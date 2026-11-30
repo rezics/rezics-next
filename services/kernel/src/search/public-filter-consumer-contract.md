@@ -77,6 +77,13 @@ The page layer can certify EOF only at `consumed === examined && window.exhauste
 continuation retains the actual execution/consumed locator within its existing bound. Native exhaustion does not
 replace final `readStatus` authorization. No raw frontier or new authority is public.
 
+If an unpublished Subject observation has adopted its original Source cut while receiver
+acknowledgments are pending, Search moves its repair work to that observation and retains the
+registration's bootstrap pointer. A capture with either snapshot kind returns the same active
+repair while it waits. Only the matching snapshot kind can take the observation after joined
+Source and current disclosure checks. Closing or expiring the observation releases that exact
+registration pointer, and custody remains responsible for its prior executions.
+
 ## Native identity and immutable execution
 
 The exact consumer identity is the existing Source `PublicFilterConsumer`: actual `physicalTarget`, actual

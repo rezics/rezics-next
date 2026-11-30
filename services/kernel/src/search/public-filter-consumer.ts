@@ -3040,8 +3040,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         markUnpublishedIndependentPit(q);
         return { status: 'captured', queried: q, repair: job, cost: m.cost };
       }
-    } else if (!transferred && !publication && !config.discoveryTarget && q.snapshot.kind === 'prepared') {
-      // Keep the original bootstrap locator until a fresh capture verifies and takes this build.
+    } else if (
+      !transferred &&
+      !publication &&
+      !config.discoveryTarget &&
+      (q.snapshot.kind === 'prepared' || !work.bootstrap.coveragePublication)
+    ) {
+      // Keep the original locator until its receiver acknowledgements permit serving.
       const moved = await pageSql(
         { m },
         { points: 4, keys: 8, writes: 2 },
@@ -3051,14 +3056,28 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
          ), moved AS (
            UPDATE search.public_filter_observation o SET consumer_work=$4,consumer_bootstrap=$3
            FROM owner r WHERE (o.partition_no,o.registration,o.observation)=(r.partition_no,r.id,$5)
-             AND o.prepared_build=$3 AND o.state='open' AND o.consumer_work IS NULL RETURNING r.partition_no,r.id
+             AND (CASE WHEN $6::boolean THEN o.prepared_build=$3
+                       ELSE o.prepared_build IS NULL AND o.prepared_rows IS NULL END)
+             AND o.state='open' AND o.consumer_work IS NULL RETURNING r.partition_no,r.id
          )
          UPDATE search.public_filter_registration r SET consumer_work=NULL FROM moved
          WHERE (r.partition_no,r.id)=(moved.partition_no,moved.id) RETURNING r.id`,
-        () => [work.registration.partition, work.registration.id, work.bootstrap.id, encoded, q.snapshot.observation],
+        () => [
+          work.registration.partition,
+          work.registration.id,
+          work.bootstrap.id,
+          encoded,
+          q.snapshot.observation,
+          q.snapshot.kind === 'prepared',
+        ],
       );
       if (moved.rowCount !== 1) return m.unavailable('source_pending');
-      return (await resumeUnpublishedPreparation(work.registration, m, context)) ?? m.unavailable('observation_lost');
+      if (!page && q.snapshot.kind === 'pit')
+        return { status: 'preparing', repair: { consumer, job: q.snapshot.observation }, cost: m.cost };
+      return (
+        (await resumeUnpublishedPreparation(work.registration, q.snapshot.kind, m, context)) ??
+        m.unavailable('observation_lost')
+      );
     } else if (!transferred) {
       await save(work, null, false, m);
       await m.sql(
@@ -3105,21 +3124,29 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
 
   async function resumeUnpublishedPreparation(
     registration: ConsumerWork['registration'],
+    snapshot: 'pit' | 'prepared',
     m: Meter,
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerCapture | undefined> {
     if (!bootstrapBinding(binding)) return;
     const {
       rows: [saved],
-    } = await pageSql<{ bootstrap: string; observation: string; live: boolean; work: string | null }>(
+    } = await pageSql<{
+      bootstrap: string;
+      observation: string;
+      live: boolean;
+      kind: 'pit' | 'prepared';
+      work: string | null;
+    }>(
       { m },
       { points: 2, keys: 4, writes: 0 },
       `SELECT r.consumer_bootstrap AS bootstrap,o.observation,
-         (o.state='open' AND o.expires_at>$3) AS live, o.consumer_work AS work
+         (o.state='open' AND o.expires_at>$3) AS live,o.consumer_work AS work,
+         CASE WHEN o.prepared_build=r.consumer_bootstrap THEN 'prepared' ELSE 'pit' END AS kind
        FROM search.public_filter_registration r JOIN search.public_filter_observation o
          ON (o.partition_no,o.consumer_bootstrap,o.registration)=(r.partition_no,r.consumer_bootstrap,r.id)
        WHERE (r.partition_no,r.id)=($1,$2) AND r.state='active' AND r.consumer_work IS NULL
-         AND o.prepared_build=r.consumer_bootstrap`,
+         AND (o.prepared_build=r.consumer_bootstrap OR (o.prepared_build IS NULL AND o.prepared_rows IS NULL))`,
       () => [registration.partition, registration.id, Date.now()],
     );
     if (!saved) return;
@@ -3141,9 +3168,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const q = work.queried;
     if (
       !q ||
-      q.snapshot.kind !== 'prepared' ||
+      q.snapshot.kind !== saved.kind ||
+      work.bootstrap.snapshot !== q.snapshot.kind ||
+      !isDeepStrictEqual(q.consumer, work.bootstrap.consumer) ||
       q.snapshot.observation !== saved.observation ||
-      q.snapshot.build !== saved.bootstrap ||
+      (q.snapshot.kind === 'prepared' && q.snapshot.build !== saved.bootstrap) ||
       work.bootstrap.id !== saved.bootstrap ||
       work.bootstrap.coveragePublication ||
       !work.adopted ||
@@ -3151,6 +3180,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     )
       return m.unavailable('observation_lost');
     const repaired = { consumer: q.consumer, job: q.snapshot.observation };
+    if (q.snapshot.kind !== snapshot) return { status: 'preparing', repair: repaired, cost: m.cost };
     const recovered = m.takePreparation(await binding.recover({ bootstrap: saved.bootstrap }, context));
     if (
       recovered.status !== 'adopted' ||
@@ -3313,8 +3343,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             mixedPage.captureWitness = {
               stage: retained.bootstrap.coveragePublication ? 'published-coverage' : 'retained-population-bootstrap',
             };
-          // The worker owns the original mixed enrollment through adoption and repair.
-          if (page && config.discoveryTarget && !retained.bootstrap.coveragePublication)
+          // Keep the original job addressable if another reader requested a different snapshot.
+          if (
+            retained.bootstrap.snapshot !== snapshot ||
+            (page && config.discoveryTarget && !retained.bootstrap.coveragePublication)
+          )
             return {
               status: 'preparing',
               repair: {
@@ -3354,8 +3387,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           return m.unavailable('source_pending');
         }
       }
-      if (!publication && !config.discoveryTarget && snapshot === 'prepared') {
-        const resumed = await resumeUnpublishedPreparation(registration, m, context);
+      if (!publication && !config.discoveryTarget && registered.consumerBootstrap !== null) {
+        const resumed = await resumeUnpublishedPreparation(registration, snapshot, m, context);
         if (resumed) return resumed;
       }
       if (!bootstrapBinding(binding)) return m.unavailable('source_pending');

@@ -169,6 +169,7 @@ export interface PublicFilterCustody {
     | Readonly<{
         status: 'registered';
         consumerWork?: string | null;
+        consumerBootstrap?: string | null;
         registration: CustodyRegistration;
         consumer: PublicFilterConsumer;
         cost: CustodyCost;

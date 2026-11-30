@@ -22,7 +22,7 @@ import repairState from './public-filter-custody-repair-state.sql';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import type { Pool, PoolClient, QueryResult } from 'pg';
+import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
 import {
   readSearchRepairWinner,
@@ -1629,6 +1629,12 @@ export function createPublicFilterCustody(
     };
     return { consumer, identity };
   }
+  function registrationWork(row: QueryResultRow) {
+    return {
+      consumerWork: row.consumer_work as string | null,
+      consumerBootstrap: row.consumer_bootstrap as string | null,
+    };
+  }
   // An exact registration can already be replayed under a publication fence.
   // Observe it at one current snapshot without rewriting the target shared by every query.
   async function registeredWork(
@@ -1641,7 +1647,7 @@ export function createPublicFilterCustody(
     const rows = await sql(
       pool,
       meter,
-      `SELECT r.id,r.consumer_work
+      `SELECT r.id,r.consumer_work,r.consumer_bootstrap
        FROM unnest($4::text[],$5::text[],$6::text[]) AS i(id,consumer,definition)
        JOIN search.public_filter_registration r ON (r.partition_no,r.id)=($1,i.id)
        JOIN search.public_filter_target t USING(partition_no,physical_target)
@@ -1656,7 +1662,7 @@ export function createPublicFilterCustody(
         members.map((m) => m.definition),
       ],
     );
-    return new Map(rows.rows.map((r) => [r.id as string, r.consumer_work as string | null]));
+    return new Map(rows.rows.map((row) => [row.id as string, registrationWork(row)]));
   }
   const api: PublicFilterCustody = {
     register(request, search, context) {
@@ -1724,7 +1730,7 @@ export function createPublicFilterCustody(
                           client,
                           shared,
                           fenced
-                            ? `SELECT r.id,r.consumer_work FROM jsonb_to_recordset($1) i(id text,consumer text,definition text)
+                            ? `SELECT r.id,r.consumer_work,r.consumer_bootstrap FROM jsonb_to_recordset($1) i(id text,consumer text,definition text)
                      JOIN search.public_filter_registration r ON (r.partition_no,r.id)=($2,i.id)
                      JOIN search.public_filter_target t USING(partition_no,physical_target)
                      WHERE r.physical_target=$3 AND t.incarnation=$4 AND r.consumer=i.consumer
@@ -1734,7 +1740,7 @@ export function createPublicFilterCustody(
                        i(id text,consumer text,definition text) ORDER BY i.id
                      ON CONFLICT(partition_no,id) DO UPDATE SET id=EXCLUDED.id
                        WHERE public_filter_registration.consumer=EXCLUDED.consumer AND public_filter_registration.definition=EXCLUDED.definition
-                         AND public_filter_registration.state='active' RETURNING id,consumer_work`,
+                         AND public_filter_registration.state='active' RETURNING id,consumer_work,consumer_bootstrap`,
                           [
                             JSON.stringify(members.map((m) => m.row)),
                             home,
@@ -1742,7 +1748,7 @@ export function createPublicFilterCustody(
                             ...(fenced ? [incarnation] : []),
                           ],
                         );
-                        return new Map(rows.rows.map((r) => [r.id, r.consumer_work as string | null]));
+                        return new Map(rows.rows.map((row) => [row.id, registrationWork(row)]));
                       });
                 return members.map(({ consumer, identity }, i) => ({
                   consumer,
@@ -1765,7 +1771,7 @@ export function createPublicFilterCustody(
               status: 'registered' as const,
               registration: result.identity,
               consumer: result.consumer,
-              consumerWork: result.work,
+              ...result.work,
               cost: meter,
             };
           // The scalar owner handles legacy embedded definitions and reports its exact replay error.
@@ -1778,13 +1784,13 @@ export function createPublicFilterCustody(
         const current = await registeredWork(meter, identity.partition, consumer.physicalTarget, incarnation, [
           { id: identity.id, consumer: encodedConsumer, definition: encodedDefinition },
         ]);
-        const consumerWork = current.get(identity.id);
-        if (consumerWork !== undefined) {
+        const work = current.get(identity.id);
+        if (work !== undefined) {
           return {
             status: 'registered' as const,
             registration: identity,
             consumer,
-            consumerWork,
+            ...work,
             cost: meter,
           };
         }
