@@ -36,6 +36,7 @@ import {
   type RealmClaimSnapshot,
 } from './realm-claim';
 import { RealmHomeHeader } from './realm-home-header';
+import { ReadingScheduleEditor, ReadingScheduleView } from './reading-schedule-view';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CommunityManagementContext, type CommunityManagementOperation } from './community-management';
@@ -660,6 +661,8 @@ function SpaceHome({
     (!claimRead ||
       (claimRead.kind === 'ready' && !!pageSource && sameRealmClaimSource(pageSource, claimRead.snapshot)));
   const showCommunity = presentationCurrent && page.realm && page.realm.presentation?.state !== 'hidden';
+  const readingSchedule = showCommunity && managementReader ? page.realm?.readingSchedule : undefined;
+  const scheduleHead = page.realm?.nativeSource?.realm.headRevisionId;
   const verification = page.reportVerification?.sitekey ? page.reportVerification : null;
   const sourceIsCurrent = lifetime ? () => lifetime.current() : undefined;
   const waitingForReader =
@@ -776,6 +779,9 @@ function SpaceHome({
             {spaceRemoved || realmRemoved ? m.container_lifecycle_removed_state() : m.container_lifecycle_orphaned()}
           </p>
         ) : null}
+        {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
+          <ReadingScheduleView schedule={readingSchedule} locale={locale} />
+        ) : null}
         {page.realm && !realmRemoved && readable ? (
           <CommunitySectionNavigation catalogueId={catalogueId} current={() => !lifetime || lifetime.current()} />
         ) : null}
@@ -889,6 +895,15 @@ function SpaceHome({
           {viewer && page.realm && (!nativeObservation || (entered && nativeManageAdmitted)) ? (
             <div hidden={managementRestricted} inert={managementRestricted} className="min-w-0 space-y-8">
               {realmAppearance ?? <RealmAppearancePanel realmId={page.realm.id} />}
+              {entered && nativeManageAdmitted && scheduleHead && readingSchedule ? (
+                <ReadingScheduleEditor
+                  key={scheduleHead}
+                  application={application}
+                  realmId={page.realm.id}
+                  head={scheduleHead}
+                  schedule={readingSchedule}
+                />
+              ) : null}
               {realmManagement ?? <RealmBansPanel realmId={page.realm.id} />}
             </div>
           ) : null}

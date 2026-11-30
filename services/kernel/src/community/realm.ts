@@ -45,6 +45,7 @@ import type { RealmVotes } from './realm-votes.ts';
 import type { SpaceDependencies, SpaceContext } from './space.ts';
 import { type CommunityAmbient } from './ambient.ts';
 import { emptyRealmPresentation, realmPresentation, type RealmPresentation } from './presentation.ts';
+import { realmReadingSchedule, requireReadingScheduleBooks, type RealmReadingScheduleEntry } from './reading-schedule.ts';
 import read from './realm-read.sql';
 import insert from './realm-insert.sql';
 import append from './realm-revision.sql';
@@ -70,6 +71,7 @@ export type RealmUpdate = Readonly<{
   contextId?: string;
   votes?: RealmVotes;
   presentation?: RealmPresentation;
+  readingSchedule?: readonly RealmReadingScheduleEntry[];
 }>;
 export type Realm = Readonly<{
   realmId: string;
@@ -319,6 +321,7 @@ export async function createRealm(
         author: creator,
         votes: storedVotes,
         presentation: emptyRealmPresentation,
+        reading_schedule: null,
       });
       inserted.add(tx);
       await initializeResourceGrants(tx, { resource, type: 'community.realm', creator });
@@ -350,6 +353,7 @@ export async function updateRealm(
     throw new RealmInputError();
   }
   const votes = input.votes === undefined ? undefined : voteMap(input.votes, RealmInputError);
+  const readingSchedule = input.readingSchedule === undefined ? undefined : realmReadingSchedule(input.readingSchedule);
   const body = {
     realmId: input.realmId,
     expectedHead: input.expectedHead,
@@ -359,6 +363,7 @@ export async function updateRealm(
     contextId: input.contextId,
     ...(votes === undefined ? {} : { votes }),
     ...(presentation === undefined ? {} : { presentation }),
+    ...(readingSchedule === undefined ? {} : { readingSchedule }),
   };
   const route = routeOf(body.realmId);
   if (route === null) throw new RealmInputError();
@@ -393,6 +398,7 @@ export async function updateRealm(
           ...base,
           async prepare(attempt: Parameters<NonNullable<typeof base.prepare>>[0]) {
             const proof = await base.prepare!(attempt);
+            if (readingSchedule) await requireReadingScheduleBooks(deps, readingSchedule, context.deadline);
             if (presentation?.rules) {
               try {
                 await prepareRealmRulesSelection(deps, actor, body.realmId, presentation.rules, context);
@@ -432,6 +438,7 @@ export async function updateRealm(
         author,
         votes: votes ?? inheritedVotes,
         presentation: selected,
+        reading_schedule: readingSchedule === undefined ? null : JSON.stringify(readingSchedule),
       });
       if (
         !(await moveHead.run(tx, {

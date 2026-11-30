@@ -1,0 +1,271 @@
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
+import { CalendarDayField } from '../library/calendar-day-field';
+import { m } from '../paraglide/messages.js';
+import { subjectHref } from '../subject/subject-href';
+import type { CommunityVisitApplication } from './contract/visit';
+import { publicationSubjectSearch } from './publication-subject-picker';
+import { saveRealmReadingSchedule } from './reading-schedule-action';
+import {
+  maxReadingMeetings,
+  type ReadingSchedule,
+  type ReadingScheduleCommand,
+  type ReadingScheduleEntry,
+  type ReadingScheduleSave,
+} from './reading-schedule';
+import { useSpacePageLifetime } from './space-page-lifetime';
+import { realmPageQuery, spaceQuery } from './space-queries';
+
+export function ReadingScheduleView({ schedule, locale }: { schedule: ReadingSchedule; locale: string }) {
+  const heading = useId();
+  const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
+  return (
+    <section aria-labelledby={heading} className="min-w-0 space-y-3 rounded-xl border p-4 sm:p-5">
+      <h2 id={heading} className="text-lg font-semibold">
+        {m.realm_reading_schedule_heading()}
+      </h2>
+      {schedule === null ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.realm_reading_schedule_unavailable()}
+        </p>
+      ) : (
+        <ul className="divide-y">
+          {schedule.map(({ id, date, book, reading }) => (
+            <li key={id} className="grid min-w-0 gap-x-4 gap-y-1 py-3 sm:grid-cols-[11rem_1fr]">
+              <time dateTime={date} className="text-sm font-medium">
+                {format.format(new Date(`${date}T00:00:00Z`))}
+              </time>
+              <div className="min-w-0 space-y-1">
+                {book ? (
+                  <a
+                    className="font-medium text-primary underline underline-offset-4"
+                    href={subjectHref({ id: book.id, label: book.label ?? '' }, locale).href}
+                  >
+                    {book.label || m.realm_reading_schedule_book()}
+                  </a>
+                ) : (
+                  <span className="text-sm text-muted-foreground">{m.realm_reading_schedule_book_unavailable()}</span>
+                )}
+                {reading ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{reading}</p> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+type MeetingDraft = {
+  id: string;
+  date: string;
+  reading: string;
+  book: EntityPickerSubject | null;
+};
+
+function meetingDraft({ id, date, book, reading }: ReadingScheduleEntry): MeetingDraft {
+  return {
+    id,
+    date,
+    reading,
+    book: book
+      ? {
+          id: book.id,
+          title: book.label || m.realm_reading_schedule_book(),
+          types: ['schema:Book'],
+          typeLabel: '',
+          cover: null,
+        }
+      : null,
+  };
+}
+
+const feedback = {
+  saved: m.realm_reading_schedule_saved,
+  invalid: m.realm_reading_schedule_invalid,
+  conflict: m.realm_reading_schedule_conflict,
+  denied: m.realm_reading_schedule_denied,
+  unavailable: m.realm_reading_schedule_unknown,
+} satisfies Record<ReadingScheduleSave, () => string>;
+
+export function ReadingScheduleEditor({
+  application,
+  realmId,
+  head,
+  schedule,
+}: {
+  application: CommunityVisitApplication;
+  realmId: string;
+  head: string;
+  schedule: ReadingScheduleEntry[];
+}) {
+  const heading = useId();
+  const lifetime = useSpacePageLifetime();
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const { subject, csrfToken } = application.session;
+  const { locale } = application;
+  const [draft, setDraft] = useState(() => schedule.map(meetingDraft));
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ReadingScheduleSave | null>(null);
+  const mounted = useRef(false);
+  const writing = useRef(false);
+  const pending = useRef<ReadingScheduleCommand | null>(null);
+  const search = useMemo<EntityPickerSearch>(() => {
+    const searchSubjects = publicationSubjectSearch(locale);
+    return async (text, signal) =>
+      (await searchSubjects(text, signal)).filter((item) => item.types[0] === 'schema:Book');
+  }, [locale]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const locked = busy || result === 'conflict' || result === 'saved' || result === 'denied' || result === 'unavailable';
+  const ready = draft.every(({ date, book }) => date && book);
+  const changed =
+    draft.length !== schedule.length ||
+    draft.some(({ id, date, book, reading }, index) => {
+      const original = schedule[index];
+      return (
+        !original ||
+        original.id !== id ||
+        original.date !== date ||
+        original.book?.id !== book?.id ||
+        original.reading !== reading
+      );
+    });
+  function change(id: string, fields: Partial<Pick<MeetingDraft, 'date' | 'reading' | 'book'>>) {
+    setDraft((rows) => rows.map((row) => (row.id === id ? { ...row, ...fields } : row)));
+    setResult(null);
+  }
+
+  async function refresh() {
+    const target = lifetime?.admission.target;
+    const query =
+      target?.kind === 'space'
+        ? spaceQuery(target.address, locale, 'session')
+        : realmPageQuery(realmId, locale, 'session');
+    await queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true });
+    await router.invalidate();
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const current = () => mounted.current && (lifetime?.current() ?? true);
+    if (writing.current || !current() || !csrfToken || !subject) return;
+    let command = pending.current;
+    if (!command) {
+      if (locked || !ready || !changed) return;
+      command = {
+        realmId,
+        head,
+        key: crypto.randomUUID(),
+        subject,
+        readingSchedule: draft.map(({ id, date, reading, book }) => ({ id, date, reading, bookId: book!.id })),
+      };
+      pending.current = command;
+    }
+    writing.current = true;
+    setBusy(true);
+    let outcome: ReadingScheduleSave = 'unavailable';
+    try {
+      outcome = await saveRealmReadingSchedule({ data: command, headers: { 'X-CSRF-Token': csrfToken } });
+    } catch {
+      // A retry repeats the original command key and body.
+    } finally {
+      writing.current = false;
+    }
+    if (!current()) return;
+    if (outcome !== 'unavailable') pending.current = null;
+    setBusy(false);
+    setResult(outcome);
+    if (outcome === 'saved') void refresh().catch(() => {});
+  }
+
+  return (
+    <form aria-labelledby={heading} className="min-w-0 space-y-4 rounded-xl border p-4 sm:p-5" onSubmit={save}>
+      <h3 id={heading} className="font-semibold">{m.realm_reading_schedule_edit()}</h3>
+      {draft.map(({ id, date, reading, book }) => (
+        <fieldset key={id} className="grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-2" disabled={locked}>
+          <legend className="px-1 text-sm">{book?.title || m.realm_reading_schedule_meeting()}</legend>
+          <CalendarDayField
+            id={`${heading}-date-${id}`}
+            label={m.realm_reading_schedule_date()}
+            value={date}
+            disabled={locked}
+            required
+            onChange={(value) => change(id, { date: value })}
+          />
+          <EntityPicker
+            label={m.realm_reading_schedule_choose()}
+            search={search}
+            src={application.coverSrc}
+            value={book ? [book] : []}
+            preserveSelectionOnSearch
+            disabled={locked}
+            onValueChange={(items) => change(id, { book: items[0] ?? null })}
+          />
+          <label className="grid gap-1.5 text-sm sm:col-span-2">
+            {m.realm_reading_schedule_reading()}
+            <textarea
+              className="min-h-16 w-full rounded-md border bg-background p-2"
+              maxLength={300}
+              value={reading}
+              onChange={(event) => change(id, { reading: event.target.value })}
+            />
+          </label>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="justify-self-start"
+            onClick={() => {
+              setDraft((rows) => rows.filter((row) => row.id !== id));
+              setResult(null);
+            }}
+          >
+            {m.realm_reading_schedule_remove()}
+          </Button>
+        </fieldset>
+      ))}
+      {result ? <p role="status" className="text-sm">{feedback[result]()}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        {result === 'conflict' || result === 'saved' ? (
+          <Button type="button" variant="outline" onClick={() => void refresh().catch(() => {})}>
+            {m.realm_reading_schedule_reload()}
+          </Button>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={locked || draft.length >= maxReadingMeetings}
+              onClick={() => {
+                const row = { id: crypto.randomUUID(), date: '', reading: '', book: null };
+                setDraft((rows) => [...rows, row]);
+                setResult(null);
+              }}
+            >
+              {m.realm_reading_schedule_add()}
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                busy || !csrfToken || !subject || (result !== 'unavailable' && (locked || !changed || !ready))
+              }
+            >
+              {result === 'unavailable' ? m.realm_reading_schedule_retry() : m.realm_reading_schedule_save()}
+            </Button>
+          </>
+        )}
+      </div>
+    </form>
+  );
+}
