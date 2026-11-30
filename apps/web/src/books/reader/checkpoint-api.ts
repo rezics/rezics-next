@@ -59,7 +59,9 @@ export type CheckpointView =
       subjectId: string;
       revision: string;
       address: CheckpointAddress;
-      resume: { availability: 'available'; title: string; targetPostId: string } | { availability: 'unavailable' };
+      resume:
+        | { availability: 'available'; title: string; targetPostId: string }
+        | { availability: 'unavailable'; publicContentsHref?: string };
     };
 export const checkpointCommandSchema = v.variant('kind', [
   v.strictObject({
