@@ -5,6 +5,28 @@ Context. This is derived discovery; acceptance and selection remain separate nat
 Bangumi music and live-action subjects now enter that queue as MusicAlbum, Movie or TVSeries records with
 ordinary source provenance; screenshot review of those pages remains Web-owned.
 
+## Review an Open Library Edition page-count refresh
+
+Capture the previous provider record and incoming record with `rezics-import preview` against the same
+importer baseline. Use the previous capture on the left and the incoming capture on the right.
+
+```sh
+rezics-import compare --left <previous-preview-dir> --right <incoming-preview-dir> \
+  --record /books/OL7353617M --state <importer-sqlite-path> --api <kernel-https-origin>
+```
+
+The review gives each provider observation its configured source, exact Edition key, source revision, digest
+and converter revision. It separately rereads the public Global selection on the native Edition bound to that
+key and API origin. It reports editorial or provider provenance when the selected statement is visible in the
+bounded native candidate page. An unavailable or ambiguous selection is reported as such.
+
+The optional read is for a single Open Library Edition and its released page-count property. It uses anonymous
+GETs, with at most one Subject read and one candidate page, and refuses to follow canonical redirects. The
+SQLite binding and destination are read together without mutating the ledger. The current observation is
+refreshed every time the review is opened, including when reopening a retained comparison. Without `--state`
+and `--api`, comparison runs offline. The refresh submits proposals, and changing the public selection
+requires separate authorized acceptance and adoption.
+
 ## Cross-media dump seed
 
 `scripts/datasets/cross-media-seed.ts` imports the Steins;Gate, Clannad and Fate families from extracted native

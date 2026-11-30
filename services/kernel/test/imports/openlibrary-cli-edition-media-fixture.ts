@@ -14,6 +14,7 @@ import { runImportCli } from '../../../importer/src/cli.ts';
 import type { RecordRow } from '../../../importer/src/record-store.ts';
 import type { Subject } from '../../../../specs/semantic-driver.ts';
 import { CONTENT_WORKFLOWS } from '../../src/content/work-contract.ts';
+import type { CandidateObservation, CandidatePageResult } from '../../src/semantic/candidate-contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { Statement } from '../../src/semantic/item.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
@@ -28,7 +29,7 @@ import pageRefreshSource from '../../../../specs/fixtures/imports/open-library/e
 import pageFenceSource from '../../../../specs/fixtures/imports/open-library/edition-number-of-pages-fence.synthetic.json';
 import pageWorkSource from '../../../../specs/fixtures/imports/open-library/work-number-of-pages.json';
 
-type Candidate = { id: string; statement: Statement; revision: number; retracted: number | null };
+type Candidate = Extract<CandidateObservation, { statement: Statement }>;
 type Exchange = {
   source: string;
   method: string;
@@ -121,8 +122,8 @@ export async function runOpenLibraryEditionMediaJourney() {
     let sealed = false;
     const coordinators: { source: string; converterModule: string; decoderModule: string }[] = [];
 
-    async function invoke(source: string, records: readonly OpenLibraryRow[], options: InvokeOptions = {}) {
-      const dump = join(directory!, `${source}.tsv`);
+    async function writeDump(name: string, records: readonly OpenLibraryRow[]) {
+      const dump = join(directory!, `${name}.tsv`);
       const bytes =
         records
           .map((record) =>
@@ -132,6 +133,11 @@ export async function runOpenLibraryEditionMediaJourney() {
           )
           .join('\n') + '\n';
       await writeFile(dump, bytes, { mode: 0o600 });
+      return dump;
+    }
+
+    async function invoke(source: string, records: readonly OpenLibraryRow[], options: InvokeOptions = {}) {
+      const dump = await writeDump(source, records);
       sealed = false;
       const start = exchanges.length;
       const result = await runImportCli(
@@ -343,15 +349,21 @@ export async function runOpenLibraryEditionMediaJourney() {
           command.statement.value.content !== null &&
           (command.statement.value.content as { amount?: unknown }).amount === amount,
       );
-    async function candidates(id: string, property: string, target?: string) {
+    async function candidatePage(id: string, property: string, target?: string) {
       const response = await editor.http(
         `/v1/subjects/${id}/candidates?${new URLSearchParams({ property, context: GLOBAL_CONTEXT, limit: '100', ...(target ? { target } : {}) })}`,
       );
       expect(response.status, JSON.stringify(response.body)).toBe(200);
       expect(response.body.next).toBeNull();
-      return response.body.candidates as Candidate[];
+      return {
+        candidates: response.body.candidates as Candidate[],
+        adoption: response.body.adoption as CandidatePageResult['adoption'],
+      };
     }
-    async function select(id: string, property: string, rows: Candidate[], target?: string) {
+    async function candidates(id: string, property: string, target?: string) {
+      return (await candidatePage(id, property, target)).candidates;
+    }
+    async function select(id: string, property: string, rows: Candidate[], target?: string, expectedHead?: number) {
       expect(rows.length).toBeGreaterThan(0);
       for (const row of rows) {
         const response = await editor.http(`/v1/subjects/${id}/candidates/${row.id}:accept`, {
@@ -366,9 +378,10 @@ export async function runOpenLibraryEditionMediaJourney() {
         ...(target ? { target } : {}),
         mode: 'replace',
         selection: rows.map((row) => ({ candidate: row.id, rank: 'normal' })),
-        expected_head: null,
+        expected_head: expectedHead ?? null,
       });
       expect(adopted.status, JSON.stringify(adopted.body)).toBe(200);
+      return (adopted.body.adoption as { head: number }).head;
     }
     async function subject(id: string) {
       const path = `/v1/subjects/${id}`;
@@ -465,7 +478,7 @@ export async function runOpenLibraryEditionMediaJourney() {
     const pageWorkRelation = await candidates(pageEditionId, relation, pageWorkId);
     expect(pageWorkRelation).toHaveLength(1);
     await select(pageEditionId, relation, pageWorkRelation, pageWorkId);
-    await select(pageEditionId, 'schema:numberOfPages', [pageCount96!]);
+    const firstPageHead = await select(pageEditionId, 'schema:numberOfPages', [pageCount96!]);
     const firstPageSelection = await subject(pageEditionId);
     const pageCountBeforeRefresh = firstPageSelection.statements['schema:numberOfPages']?.[0]?.value.content;
     const pageWorkRelationValue = firstPageSelection.statements[relation]?.[0]?.value.content;
@@ -478,7 +491,104 @@ export async function runOpenLibraryEditionMediaJourney() {
     });
 
     const pageProposal96Before = await pageProposal(own, pageEdition.key, '+96');
+    // A human independently corrects the exact published edition using a fixture citation.
+    const correctionValue = { type: 'value', content: { amount: '+100', unit: '1' } };
+    const correctionCitation = {
+      property: { id: 'schema:url' },
+      value: { type: 'value', content: 'https://catalogue.example.test/edition-evidence/OL7353617M' },
+    };
+    const correction = await editor.http(`/v1/subjects/${pageEditionId}/candidates`, {
+      statement: {
+        property: { id: 'schema:numberOfPages' },
+        value: correctionValue,
+        references: [{ parts: [correctionCitation] }],
+      },
+    });
+    expect(correction.status, JSON.stringify(correction.body)).toBe(201);
+    const editorialCandidate = (await candidates(pageEditionId, 'schema:numberOfPages')).find(
+      (candidate) => candidate.id === correction.body.candidate,
+    );
+    expect(editorialCandidate).toBeDefined();
+    expect(editorialCandidate!.source).toBeNull();
+    expect(editorialCandidate!.statement.references[0]?.parts).toMatchObject([correctionCitation]);
+    const editorialHead = await select(
+      pageEditionId,
+      'schema:numberOfPages',
+      [editorialCandidate!],
+      undefined,
+      firstPageHead,
+    );
+    const selectedCorrection = (await subject(pageEditionId)).statements['schema:numberOfPages'];
+    expect(selectedCorrection).toHaveLength(1);
+    expect(selectedCorrection![0]).toMatchObject({ id: editorialCandidate!.id, value: correctionValue });
+
     const pageRefreshRows = [edition, work, pageEditionRefresh, pageWork];
+    const previewDirs = [];
+    for (const [name, rows] of [
+      ['before', pageRows],
+      ['incoming', pageRefreshRows],
+    ] as const) {
+      const dump = await writeDump(name, rows);
+      const output = join(directory, `preview-${name}`);
+      const preview = await runImportCli([
+        'preview',
+        '--source',
+        'openlibrary',
+        '--source-alias',
+        own,
+        '--dump',
+        dump,
+        '--baseline',
+        state,
+        '--output-dir',
+        output,
+      ]);
+      expect(preview.code, preview.stderr).toBe(0);
+      previewDirs.push(output);
+    }
+    const comparisonDir = join(directory, 'page-count-comparison');
+    const previewReads: string[] = [];
+    const previewFetch = fixtureFetch(async (value, init) => {
+      const request = new Request(value, init);
+      const url = new URL(request.url);
+      expect(url.origin).toBe(api);
+      expect(request.method).toBe('GET');
+      expect(request.headers.has('authorization')).toBe(false);
+      expect(request.headers.has('cookie')).toBe(false);
+      previewReads.push(url.pathname);
+      return runtime.replay(request);
+    });
+    const reviewArgs = ['--record', pageEdition.key, '--state', state, '--api', api, '--json'];
+    const firstReview = await runImportCli(
+      ['compare', '--left', previewDirs[0]!, '--right', previewDirs[1]!, '--output-dir', comparisonDir, ...reviewArgs],
+      { fetch: previewFetch },
+    );
+    expect(firstReview.code, firstReview.stdout + firstReview.stderr).toBe(0);
+    const previewReview = JSON.parse(firstReview.stdout).editionReview;
+    expect(previewReview).toMatchObject({
+      property: 'schema:numberOfPages',
+      previous: {
+        source: own,
+        record: pageEdition.key,
+        revision: '28',
+        pages: '96',
+        digest: pageProposal96Before.command.source.digest,
+        converter: converter_revision,
+      },
+      incoming: { source: own, record: pageEdition.key, revision: '29', pages: '104', converter: converter_revision },
+      current: {
+        status: 'observed',
+        subject: pageEditionId,
+        statement: editorialCandidate!.id,
+        pages: '100',
+        origin: 'editorial',
+      },
+      differs: true,
+      refreshEffect: 'proposal-only',
+    });
+    expect(previewReads).toEqual([`/v1/subjects/${pageEditionId}`, `/v1/subjects/${pageEditionId}/candidates`]);
+
+    // The importer commits its competing observation, loses the reply, and redelivers the same request.
     const lostResponses: Exchange[] = [];
     const lostRefresh = await invoke(own, pageRefreshRows, {
       loseResponse: (exchange) => pageCountCommand(exchange, '+104') !== undefined,
@@ -490,12 +600,14 @@ export async function runOpenLibraryEditionMediaJourney() {
     const committedLostCommand = pageCountCommand(committedLostExchange, '+104');
     if (!committedLostCommand) throw new Error('Lost response did not contain the changed page-count operation');
     expect(committedLostCommand.op).toBe('propose');
+    expect(committedLostCommand.subject).toBe(pageEditionId);
     const committedResult = (JSON.parse(committedLostExchange.body) as BatchWriteResult).results.find(
       (entry) => entry.key === committedLostCommand.key,
     );
     expect(committedResult).toBeDefined();
     expect([200, 201]).toContain(committedResult!.status);
-    expect(await runtime.receipt(committedLostCommand.key)).toBeString();
+    const committedReceipt = await runtime.receipt(committedLostCommand.key);
+    expect(committedReceipt).toBeString();
     const reopenExchangeStart = exchanges.length;
     const reopenedRefresh = await invoke(own, pageRefreshRows);
     const replayedExchange = exchanges
@@ -510,17 +622,85 @@ export async function runOpenLibraryEditionMediaJourney() {
     expect(pageCountCommand(replayedExchange!, '+104')).toEqual(committedLostCommand);
     expect(claim(own, pageEdition.key)).toBe(pageEditionId);
     const pageProposal104BeforeFence = await pageProposal(own, pageEdition.key, '+104');
-    const pageCountAfterProposal = (await subject(pageEditionId)).statements['schema:numberOfPages']?.[0]?.value
-      .content;
-    expect(pageCountAfterProposal).toEqual({
-      amount: '+96',
-      unit: '1',
+    expect(pageProposal104BeforeFence.receipt).toBe(committedReceipt);
+    const editionAfterReplay = await subject(pageEditionId);
+    expect(editionAfterReplay).toMatchObject({ id: pageEditionId, type: 'bf:Instance' });
+    expect(editionAfterReplay.statements[relation]?.[0]?.value.content).toBe(pageWorkId);
+    const correctionAfterReplay = editionAfterReplay.statements['schema:numberOfPages'];
+    expect(correctionAfterReplay).toEqual(selectedCorrection);
+    const pageCountAfterProposal = correctionAfterReplay?.[0]?.value.content;
+    expect(pageCountAfterProposal).toEqual(correctionValue.content);
+    expect((await subject(pageWorkId)).statements).not.toHaveProperty('schema:numberOfPages');
+
+    const pageCountReview = await candidatePage(pageEditionId, 'schema:numberOfPages');
+    expect(pageCountReview.adoption).toEqual({ mode: 'replace', head: editorialHead });
+    const oldObservation = pageCountReview.candidates.find((candidate) => candidate.id === pageCount96!.id);
+    expect(oldObservation).toMatchObject({
+      source: pageProposal96Before.command.source,
+      statement: { value: pageCount96!.statement.value, references: pageCount96!.statement.references },
+      rank: null,
     });
-    const pageCount104 = (await candidates(pageEditionId, 'schema:numberOfPages')).find(
-      (candidate) => pageAmount(candidate) === '+104',
+    expect(oldObservation!.source).toMatchObject({ external_id: pageEdition.key, record_revision: '28' });
+    const competing = pageCountReview.candidates.filter((candidate) => pageAmount(candidate) === '+104');
+    expect(competing).toHaveLength(1);
+    const pageCount104 = competing[0]!;
+    expect(committedResult).toMatchObject({ value: { candidate: pageCount104.id, revision: pageCount104.revision } });
+    expect(pageCount104).toMatchObject({ source: committedLostCommand.source, decision: null, rank: null });
+    expect(pageCount104.source).toMatchObject({ external_id: pageEdition.key, record_revision: '29' });
+    expect(pageCount104.source!.digest).not.toBe(oldObservation!.source!.digest);
+    expect(previewReview.incoming.digest).toBe(pageCount104.source!.digest);
+    const replayedResult = (JSON.parse(replayedExchange!.body) as BatchWriteResult).results.find(
+      (entry) => entry.key === committedLostCommand.key,
     );
-    expect(pageCount104).toBeDefined();
-    await select(pageEditionId, 'schema:numberOfPages', [pageCount104!]);
+    expect(replayedResult).toMatchObject({ value: { candidate: pageCount104.id, revision: pageCount104.revision } });
+    expect(pageCount104.statement.references[0]?.parts).toMatchObject(
+      committedLostCommand.statement.references[0]!.parts,
+    );
+    expect(pageCountReview.candidates.find((candidate) => candidate.id === editorialCandidate!.id)).toMatchObject({
+      source: null,
+      statement: { value: correctionValue, references: editorialCandidate!.statement.references },
+      decision: 'accepted',
+      rank: 'normal',
+      retracted: null,
+    });
+    const rereview = await runImportCli(['compare', '--comparison-dir', comparisonDir, ...reviewArgs], {
+      fetch: previewFetch,
+    });
+    expect(rereview.code, rereview.stdout + rereview.stderr).toBe(0);
+    expect(JSON.parse(rereview.stdout).editionReview).toMatchObject({
+      previous: previewReview.previous,
+      incoming: previewReview.incoming,
+      current: {
+        status: 'observed',
+        subject: pageEditionId,
+        statement: editorialCandidate!.id,
+        pages: '100',
+        origin: 'editorial',
+      },
+      differs: true,
+    });
+    expect(previewReads).toHaveLength(4);
+    const wrongDestination = await runImportCli(
+      [
+        'compare',
+        '--comparison-dir',
+        comparisonDir,
+        '--record',
+        pageEdition.key,
+        '--state',
+        state,
+        '--api',
+        'https://other.import.test',
+        '--json',
+      ],
+      { fetch: previewFetch },
+    );
+    expect(wrongDestination.code, wrongDestination.stdout + wrongDestination.stderr).toBe(0);
+    expect(JSON.parse(wrongDestination.stdout).editionReview.current).toEqual({ status: 'not-bound' });
+    expect(previewReads).toHaveLength(4);
+
+    // Selecting the provider value still requires an explicit editorial transition.
+    await select(pageEditionId, 'schema:numberOfPages', [pageCount104], undefined, editorialHead);
     const pageCountAfterRefreshSelection = (await subject(pageEditionId)).statements['schema:numberOfPages']?.[0]?.value
       .content;
     expect(pageCountAfterRefreshSelection).toEqual({
@@ -687,6 +867,7 @@ export async function runOpenLibraryEditionMediaJourney() {
         editionId,
         workId,
         foreignWorkId,
+        pageCountConflict: { edition: pageEditionId, work: pageWorkId, pageCountReview, committedReceipt },
         receipts,
         bootstrap: originalBootstrapAfter,
         media: availableCovers.map((m) => ({

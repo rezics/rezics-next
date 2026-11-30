@@ -1,4 +1,6 @@
 import { DumpInputError } from './dump-input.ts';
+import { OPEN_LIBRARY_EDITION_KEY } from './plan-comparison-diff.ts';
+import { reviewEditionPageCount } from './plan-edition-review.ts';
 import { PlanComparison, PlanComparisonFailure } from './plan-comparison.ts';
 import {
   ComparisonStoreFailure,
@@ -9,6 +11,7 @@ import {
   type ComparisonKind,
   type ComparisonPlan,
 } from './plan-comparison-store.ts';
+import { normalizeApiOrigin, SourceDestinationError } from './source-destination.ts';
 
 const MAX_ARGUMENTS_WITH_COMMAND = 64;
 const MAX_ARGUMENT_BYTES = 4096;
@@ -18,14 +21,16 @@ const USAGE = [
   '       [--output-dir <path>] [--page only-left|only-right|changed|unchanged|skipped|unavailable]',
   '       [--limit 1..100] [--cursor <opaque-cursor>] [--record <native-record-key>] [--json]',
   '       rezics-import compare --comparison-dir <path> [--page ...] [--record ...] [--json]',
+  '       Add --state <sqlite-path> --api <https-origin> to review the public page count for one Open Library Edition --record.',
   '       rezics-import compare --help',
-  'Pages default to 20 rows. Comparison is local and offline; it never imports, writes import state, or contacts the API.',
+  'Pages default to 20 rows. Comparison is local and offline by default. Edition review uses public reads, never imports, and never writes import state.',
 ].join('\n');
 
 export type CompareCliResult = Readonly<{ code: number; stdout: string; stderr: string; openHandles: number }>;
 export type CompareCliOptions = Readonly<{
   signal?: AbortSignal;
   fetch?: typeof fetch;
+  testOrigin?: string;
 }>;
 
 export type ParsedCompareArgs = Readonly<{
@@ -37,6 +42,7 @@ export type ParsedCompareArgs = Readonly<{
   limit?: number;
   cursor?: string;
   record?: string;
+  editionReview?: { state: string; api: string; record: string };
   json: boolean;
 }>;
 
@@ -72,6 +78,8 @@ export function parseCompareArgs(argv: readonly string[]): ParsedCompareArgs | '
     '--limit',
     '--cursor',
     '--record',
+    '--state',
+    '--api',
   ]);
   let json = false;
   for (let index = 0; index < argv.length; index++) {
@@ -131,6 +139,15 @@ export function parseCompareArgs(argv: readonly string[]): ParsedCompareArgs | '
       throw new UsageFailure('--record must be an exact native source record key.');
     }
   }
+  const state = values.get('--state');
+  const api = values.get('--api');
+  if (
+    (state !== undefined || api !== undefined) &&
+    (!state || !api || !record || !OPEN_LIBRARY_EDITION_KEY.test(record))
+  )
+    throw new UsageFailure('Edition review requires --state, --api and an exact Open Library Edition --record.');
+  if (state !== undefined && (!state.trim() || state === '-'))
+    throw new UsageFailure('--state must be an existing importer SQLite file.');
   return {
     json,
     ...(left ? { left } : {}),
@@ -141,6 +158,7 @@ export function parseCompareArgs(argv: readonly string[]): ParsedCompareArgs | '
     ...(limit === undefined ? {} : { limit }),
     ...(cursor ? { cursor } : {}),
     ...(record ? { record } : {}),
+    ...(state && api && record ? { editionReview: { state, api, record } } : {}),
   };
 }
 
@@ -259,6 +277,30 @@ function renderPage(page: ReturnType<PlanComparison['page']>): string[] {
   return lines;
 }
 
+function renderEditionReview(review: Awaited<ReturnType<typeof reviewEditionPageCount>>): string[] {
+  const lines = ['Edition page-count review'];
+  for (const [label, observation] of [
+    ['Previous provider observation', review.previous],
+    ['Incoming provider observation', review.incoming],
+  ] as const) {
+    lines.push(
+      observation
+        ? `  ${label}: ${observation.pages ?? 'no admitted page count'} (source=${terminalString(observation.source)} record=${terminalString(observation.record)} revision=${terminalString(observation.revision)} digest=${terminalString(observation.digest)} converter=${terminalString(observation.converter)})`
+        : `  ${label}: unavailable in this capture`,
+    );
+  }
+  const current = review.current;
+  lines.push(
+    current.status === 'observed'
+      ? `  Public Global selection: ${current.pages} (origin=${current.origin}, Edition=${terminalString(current.subject)}, statement=${terminalString(current.statement)}, subject revision=${current.revision})`
+      : `  Public Global selection: ${current.status}`,
+  );
+  if (review.differs === true) lines.push('  Incoming page count differs from the public Global selection.');
+  if (review.differs === false) lines.push('  Incoming page count agrees with the public Global selection.');
+  lines.push('  Refresh submits proposals. Changing the Global selection requires separate editorial adoption.');
+  return lines;
+}
+
 function defaultKind(plan: ComparisonPlan): ComparisonKind | null {
   if (plan.changedCount > 0) return 'changed';
   if (plan.onlyLeftCount > 0) return 'only-left';
@@ -333,6 +375,7 @@ function errorMessage(error: unknown): { code: number; message: string } {
   if (error instanceof PlanComparisonFailure || error instanceof ComparisonStoreFailure)
     return { code: error.code, message: error.message };
   if (error instanceof DumpInputError) return { code: 2, message: 'Input is unavailable or invalid.' };
+  if (error instanceof SourceDestinationError) return { code: error.exitCode, message: error.message };
   if (error instanceof DOMException && error.name === 'AbortError')
     return { code: 130, message: 'Comparison was cancelled.' };
   return { code: 1, message: 'Comparison failed safely; importer state was not changed.' };
@@ -342,21 +385,11 @@ function requestedJson(argv: readonly string[]): boolean {
   return Array.isArray(argv) && argv.includes('--json');
 }
 
-/** Offline plan comparison. It does not construct credentials, transport or importer objects. */
+/** Retained comparison with an optional public Edition read. */
 export async function runCompareCli(
   argv: readonly string[],
   options: CompareCliOptions = {},
 ): Promise<CompareCliResult> {
-  if (options.fetch) {
-    const forbidden = options.fetch;
-    options = {
-      ...options,
-      fetch: (async () => {
-        throw new Error('Plan comparison must not perform network effects.');
-      }) as unknown as typeof fetch,
-    };
-    void forbidden;
-  }
   const jsonRequested = requestedJson(argv);
   let parsed: ParsedCompareArgs | 'help';
   try {
@@ -382,6 +415,7 @@ export async function runCompareCli(
   let comparison: PlanComparison | undefined;
   try {
     if (options.signal?.aborted) throw new PlanComparisonFailure('Comparison was cancelled.', 130);
+    const api = parsed.editionReview ? normalizeApiOrigin(parsed.editionReview.api, options.testOrigin) : undefined;
     comparison = parsed.comparisonDir
       ? await PlanComparison.open(parsed.comparisonDir)
       : await PlanComparison.build({
@@ -391,10 +425,24 @@ export async function runCompareCli(
           ...(options.signal ? { signal: options.signal } : {}),
         });
     const code = comparison.plan.complete ? 0 : 2;
+    if (parsed.editionReview && comparison.plan.sourceKind !== 'openlibrary')
+      throw new UsageFailure('Edition page-count review requires an Open Library comparison.');
+    const editionReview =
+      parsed.editionReview && api && comparison.plan.complete
+        ? await reviewEditionPageCount(comparison, {
+            ...parsed.editionReview,
+            api,
+            ...(options.fetch ? { fetch: options.fetch } : {}),
+            ...(options.signal ? { signal: options.signal } : {}),
+          })
+        : undefined;
     if (parsed.json)
       return {
         code,
-        stdout: `${jsonSafe(documentFor(comparison, parsed))}\n`,
+        stdout: `${jsonSafe({
+          ...documentFor(comparison, parsed),
+          ...(editionReview ? { editionReview } : {}),
+        })}\n`,
         stderr: '',
         openHandles: 0,
       };
@@ -419,6 +467,7 @@ export async function runCompareCli(
       });
       lines.push(...renderRecord(comparison.record(parsed.record), parts));
     }
+    if (editionReview) lines.push(...renderEditionReview(editionReview));
     return { code, stdout: `${lines.join('\n')}\n`, stderr: '', openHandles: 0 };
   } catch (error) {
     const detail = errorMessage(error);

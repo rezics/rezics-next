@@ -45,6 +45,21 @@ test('compare help is self-contained and rejects every import-only option', asyn
     'Unknown, import-only or repeated comparison flag',
   );
   expect(() => parseCompareArgs(['--left', 'l', '--right', 'r', '--limit', '20'])).toThrow('--limit requires --page');
+  expect(() =>
+    parseCompareArgs(['--comparison-dir', 'c', '--record', '/books/OL7353617M', '--state', 'state.sqlite']),
+  ).toThrow('Edition review requires --state, --api and an exact Open Library Edition --record');
+  expect(() =>
+    parseCompareArgs([
+      '--comparison-dir',
+      'c',
+      '--record',
+      '/works/OL45804W',
+      '--state',
+      'state.sqlite',
+      '--api',
+      'https://kernel.test',
+    ]),
+  ).toThrow('Edition review requires --state, --api and an exact Open Library Edition --record');
   const help = await runCompareCli(['--help']);
   expect(help.code).toBe(0);
   expect(help.stdout).toContain('local and offline');
