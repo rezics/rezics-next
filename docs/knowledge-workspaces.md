@@ -58,6 +58,12 @@ one path); this bounds the path and Access work without borrowing the hosted-boo
 document-count limit. Sibling pages and mutations use indexed positions and a structure revision rather than
 loading or rewriting every sibling.
 
+The exact owner notebook read returns the current title, original Subject ID and metadata revision. Renaming requires
+current owner `account:update` and the observed metadata revision. A successful command returns a native receipt with
+the notebook and accepted metadata revision, while the private title stays in the notebook row. An unchanged title
+returns the same revision. A stale revision requires a fresh read before another submission. Renaming preserves the
+notebook identity, structure revision and document addresses.
+
 Decision: reload navigation pages owned notebooks through the owner index and immediate outline children through the
 parent/order index. The first outline page selects the current structure revision; its encrypted continuation binds
 the owner, notebook, parent and selection, and returns `409 stale_cursor` after a structure change. Each outline

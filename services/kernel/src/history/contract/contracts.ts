@@ -291,6 +291,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.content.edition.unpublished.v1': personal('creator'),
   'com.rezics.content.edition.creator-indexed.v1': personal('creator'),
   'com.rezics.content.knowledge.notebook.created.v1': personal('owner'),
+  'com.rezics.content.knowledge.notebook.renamed.v1': personal('owner'),
   'com.rezics.content.knowledge.document.created.v1': personal('owner'),
   'com.rezics.content.knowledge.document.revised.v1': personal('owner'),
   'com.rezics.content.knowledge.publication.changed.v1': personal('owner'),

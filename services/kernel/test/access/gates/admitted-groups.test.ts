@@ -247,6 +247,7 @@ test('Knowledge controls receive only the mounted operations for the current Acc
     'knowledge_document.lifecycle',
     'knowledge_document.own_export',
     'knowledge_document.private_read',
+    'knowledge_notebook.metadata',
     'knowledge_notebook.outline',
     'knowledge_notebook.owned_list',
     'knowledge_notebook.structure_history',
@@ -260,6 +261,7 @@ test('Knowledge controls receive only the mounted operations for the current Acc
     'knowledge_document.trash',
     'knowledge_notebook.create',
     'knowledge_notebook.move_placement',
+    'knowledge_notebook.rename',
   ]);
 });
 

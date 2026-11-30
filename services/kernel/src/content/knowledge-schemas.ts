@@ -15,8 +15,21 @@ function documentInput() {
 }
 
 export const KnowledgeIdSchema = UUID;
+const notebookTitle = t.String({ minLength: 1, maxLength: 256 });
 export const KnowledgeNotebookCreateSchema = t.Object(
-  { subjectId: UUID, title: t.String({ minLength: 1, maxLength: 256 }) },
+  { subjectId: UUID, title: notebookTitle },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookRenameSchema = t.Object(
+  { title: notebookTitle, expectedMetadataRevisionId: UUID },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookRenameReceiptSchema = t.Object(
+  { notebookId: UUID, metadataRevisionId: UUID },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookMetadataSchema = t.Object(
+  { ...KnowledgeNotebookRenameReceiptSchema.properties, title: notebookTitle, subjectId: UUID },
   { additionalProperties: false },
 );
 export function KnowledgeDocumentCreateSchema() {
