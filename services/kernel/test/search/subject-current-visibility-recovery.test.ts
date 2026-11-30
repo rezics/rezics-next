@@ -34,7 +34,7 @@ type CheckpointLineage = {
 type CheckpointObservation = CheckpointLineage & { point: Point; startedAtMs: number };
 type Claim = Extract<RelayScheduleObservation, { kind: 'claim' }>;
 type SearchProxyBarrier = ReturnType<Awaited<ReturnType<typeof searchProxy>>['barrier']>;
-type Interruption = 'lost bulk ACK' | 'claimed retry' | 'unclaimed rejection';
+type PublicationCase = 'lost bulk ACK' | 'claimed retry' | 'unclaimed rejection' | 'finite drain';
 type Writer = {
   incarnation: string;
   owner_epoch: number;
@@ -119,10 +119,14 @@ function observedReadGrant(
   });
 }
 
-async function publishBook(driver: SearchDriver) {
+function planBook() {
   const title = `book${randomUUID()
     .replaceAll('-', '')
     .replace(/[0-9]/g, (digit) => 'abcdefghij'[Number(digit)]!)}`;
+  return Object.freeze({ title, key: randomUUID() });
+}
+
+async function publishBook(driver: SearchDriver, { title, key } = planBook()) {
   const started = Date.now();
   const sentAtMs = performance.now();
   const response = await driver.request(
@@ -130,7 +134,7 @@ async function publishBook(driver: SearchDriver) {
     'POST',
     '/v1/subjects',
     { type: 'schema:Book', labels: { en: title } },
-    { 'Idempotency-Key': JSON.stringify(randomUUID()) },
+    { 'Idempotency-Key': JSON.stringify(key) },
   );
   const acknowledgedAtMs = performance.now();
   expect(response.status).toBe(201);
@@ -244,17 +248,23 @@ async function publiclyVisible(
 
 test.each(['lost bulk ACK', 'claimed retry'] as const)(
   'installed Subject publication recovers a %s while an independent home completes',
-  verifyInstalledSubjectRecovery,
+  verifyInstalledSubjectPublication,
   360_000,
 );
 
 test(
   'installed Subject replaces an unclaimed rejection after a terms revision and worker interruption',
-  () => verifyInstalledSubjectRecovery('unclaimed rejection'),
+  () => verifyInstalledSubjectPublication('unclaimed rejection'),
   360_000,
 );
 
-async function verifyInstalledSubjectRecovery(interruption: Interruption) {
+test(
+  'installed Subject drains a fixed cohort of eight Books across independent homes',
+  () => verifyInstalledSubjectPublication('finite drain'),
+  360_000,
+);
+
+async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
   const fixtureStartedAtMs = performance.now();
   const endpoint = process.env.OPENSEARCH_URL;
   const databaseUrl = process.env.DATABASE_URL;
@@ -417,6 +427,165 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       return settlementEvidence(book, row!, hits[0]!._version);
     };
 
+    if (scenario === 'finite drain') {
+      const plan = Object.freeze(Array.from({ length: 8 }, planBook));
+      expect(new Set(plan.map(({ key }) => key)).size).toBe(plan.length);
+      expect(new Set(plan.map(({ title }) => title)).size).toBe(plan.length);
+      await driver.indexing('paused');
+      const books: (Awaited<ReturnType<typeof publishBook>> & { key: string; birth: Birth })[] = [];
+      const counts = new Map<number, number>();
+      for (const request of plan) {
+        const book = await publishBook(driver, request);
+        books.push({ ...book, key: request.key, birth: await birth(book) });
+        counts.set(book.home, (counts.get(book.home) ?? 0) + 1);
+      }
+      expect(new Set(books.map(({ id }) => id)).size).toBe(plan.length);
+      expect(counts.size).toBeGreaterThanOrEqual(2);
+      const homeCounts = Array.from(counts, ([home, count]) => ({ home, books: count })).sort(
+        (a, b) => a.home - b.home,
+      );
+      const origins = books.map(({ id, home, birth }) => ({ id, home, epoch: birth.epoch, birth }));
+      const scope = {
+        runId: database.name,
+        workload: 'installed-subject-eight-book-drain',
+        release: bundledDigest,
+        consumer,
+        incarnation,
+        index,
+      };
+      const readCut = () => captureSubjectCohortCut(native, search, scope, origins);
+      const inspectSchedule = async () => {
+        const sent = performance.now();
+        const observation = await managed.inspect();
+        const returned = performance.now();
+        const worker = observation.resources.filter((item) => item.kind === 'worker_process').at(-1);
+        const snapshot = observation.workerStats?.subjectSchedule;
+        if (!worker || worker.pid !== pid || !snapshot)
+          throw new Error('The finite Subject drain lost its worker observation');
+        expect(snapshot.events.every((event) => event.atMs <= snapshot.sampledAtMs)).toBe(true);
+        return {
+          snapshot,
+          sample: { pid: worker.pid, sampledAtMs: snapshot.sampledAtMs, fixtureBracketMs: [sent, returned] as const },
+        };
+      };
+      const earlierWorker = await inspectSchedule();
+      const first = await readCut();
+      if (!first) throw new Error('The paused Subject cohort cut was unavailable');
+      expect(first.books.map(({ id, home, epoch, birth }) => ({ id, home, epoch, birth }))).toEqual(origins);
+      expect(first.books.every(({ settlement, checkpoint }) => settlement === null && checkpoint === null)).toBe(true);
+      type Member = (typeof first.books)[number];
+      type FirstObservation = {
+        atMs: number;
+        timing: 'first-observed';
+        previousNegativeReadStartedAtMs: number;
+      };
+      const settlements = new Map<string, NonNullable<Member['settlement']> & FirstObservation>();
+      const checkpoints = new Map<string, NonNullable<Member['checkpoint']> & FirstObservation>();
+      const observeCut = async () => {
+        const cut = await readCut();
+        if (!cut) return;
+        expect(cut.resetRevision).toBe(first.resetRevision);
+        expect(cut.books.map(({ id, home, epoch, birth }) => ({ id, home, epoch, birth }))).toEqual(origins);
+        const observed = {
+          atMs: cut.readBracketMs[1],
+          timing: 'first-observed',
+          previousNegativeReadStartedAtMs: first.readBracketMs[0],
+        } as const;
+        for (const { id, settlement, checkpoint } of cut.books) {
+          const priorSettlement = settlements.get(id);
+          if (priorSettlement) {
+            if (!settlement || BigInt(settlement.sourcePosition) < BigInt(priorSettlement.sourcePosition))
+              throw new Error(`The finite Subject drain lost the observed settlement for ${id}`);
+          } else if (settlement) settlements.set(id, { ...settlement, ...observed });
+          const priorCheckpoint = checkpoints.get(id);
+          if (priorCheckpoint) {
+            if (!checkpoint || BigInt(checkpoint.position) < BigInt(priorCheckpoint.position))
+              throw new Error(`The finite Subject drain lost the observed checkpoint for ${id}`);
+          } else if (checkpoint) checkpoints.set(id, { ...checkpoint, ...observed });
+        }
+        return cut;
+      };
+
+      const resumeSentAtMs = performance.now();
+      await driver.indexing('running');
+      const resumeBracketMs = [resumeSentAtMs, performance.now()] as const;
+      const last = await eventually(
+        Date.now() + 60_000,
+        'The finite Subject drain did not settle and checkpoint every Book',
+        observeCut,
+        (cut) => cut?.books.every(({ settlement, checkpoint }) => settlement !== null && checkpoint !== null) === true,
+      );
+      if (!last) throw new Error('The terminal Subject cohort cut was unavailable');
+      const laterWorker = await inspectSchedule();
+      expect(last.readBracketMs[0]).toBeGreaterThan(first.readBracketMs[1]);
+      expect(resumeBracketMs[0]).toBeGreaterThanOrEqual(first.readBracketMs[1]);
+      expect(last.readBracketMs[0]).toBeGreaterThanOrEqual(resumeBracketMs[1]);
+      expect(earlierWorker.sample.fixtureBracketMs[1]).toBeLessThanOrEqual(first.readBracketMs[0]);
+      expect(laterWorker.sample.fixtureBracketMs[0]).toBeGreaterThanOrEqual(last.readBracketMs[1]);
+      expect(laterWorker.sample.sampledAtMs).toBeGreaterThan(earlierWorker.sample.sampledAtMs);
+
+      const sampleBook = books[0]!;
+      await publiclyVisible(driver, sampleBook, Date.now() + 15_000);
+      const publicVisibility = { id: sampleBook.id, timing: 'first-observed', atMs: performance.now() };
+      expect(await driver.request('anonymous', 'GET', '/v1/definitions/active')).toMatchObject({
+        status: 200,
+        body: release.body,
+      });
+      expect((await subjectGenerations(search, prefix)).active).toBe(generation);
+      expect(await readSubjectIndexUuid(search, prefix, generation)).toBe(incarnation);
+      await retainSubjectPublicationReceipt({
+        version: 1,
+        fixture: 'installed-subject-finite-drain',
+        release: release.body,
+        generation,
+        'installed-book-observations': {
+          clock: 'fixture-monotonic',
+          homeCounts,
+          publications: books.map(({ key, title, id, home, birth, enqueueBracketMs }) => ({
+            key,
+            title,
+            id,
+            home,
+            ...birth,
+            enqueueBracketMs,
+          })),
+          publicVisibility,
+          ordinarySubjectCohort: {
+            mode: 'finite-drain',
+            cuts: [first, last],
+            resumeBracketMs,
+            workerSamples: { before: earlierWorker.sample, after: laterWorker.sample },
+          },
+          ordinarySubjectQueue: {
+            consumer,
+            incarnation,
+            intervalMs: [fixtureStartedAtMs, performance.now()],
+            books: books.map(({ id, home, birth, enqueueBracketMs }) => ({
+              id,
+              home,
+              birth,
+              enqueueBracketMs,
+              settlement: settlements.get(id),
+              checkpoint: checkpoints.get(id),
+            })),
+          },
+        },
+        'finite-drain-subject-schedule': {
+          clock: 'worker-monotonic',
+          workerPid: laterWorker.sample.pid,
+          dropped: { before: earlierWorker.snapshot.dropped, after: laterWorker.snapshot.dropped },
+          ordinarySubjectQueue: {
+            consumer,
+            incarnation,
+            intervalMs: [earlierWorker.sample.sampledAtMs, laterWorker.sample.sampledAtMs],
+            books: [],
+            scheduleObservations: laterWorker.snapshot.events,
+          },
+        },
+      });
+      return;
+    }
+
     const normal = await publishBook(driver);
     await publiclyVisible(driver, normal, normal.started + 15_000);
     const normalBirth = await birth(normal);
@@ -442,7 +611,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       path: '/_bulk?require_alias=true&wait_for_active_shards=all&refresh=wait_for',
       bulkItem: { index: writeAlias, id: book.id },
     } as const;
-    if (interruption === 'unclaimed rejection') {
+    if (scenario === 'unclaimed rejection') {
       const preparation = { method: 'POST', path: `/${index}/_analyze`, phase: 'request' } as const;
       proof = proxy.barrier(preparation);
       disarmRejection = proxy.rejectBulkRequestOnce(bulk);
@@ -595,7 +764,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
         release: release.body,
         generation,
         interruption: {
-          kind: interruption,
+          kind: scenario,
           book: book.id,
           originalWorkerPid: pid,
           replacementWorkerPid: nextPid,
@@ -619,7 +788,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       });
       return;
     }
-    const beforeEngine = interruption === 'claimed retry';
+    const beforeEngine = scenario === 'claimed retry';
     if (beforeEngine) {
       disarmRejection = proxy.rejectBulkRequestOnce(bulk);
       interruptedWire = proxy.barrier({ ...bulk, phase: 'request', repeat: true });
@@ -972,7 +1141,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       release: release.body,
       generation,
       interruption: {
-        kind: interruption,
+        kind: scenario,
         book: book.id,
         engineHadOriginalAtCut: hitsAtCut.length === 1,
         predecessor: before,
@@ -1016,7 +1185,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     });
   } finally {
     disarmRejection?.();
-    if (interruption === 'claimed retry') interruptedWire?.discard();
+    if (scenario === 'claimed retry') interruptedWire?.discard();
     else interruptedWire?.release();
     proof?.discard();
     replayResponse?.release();

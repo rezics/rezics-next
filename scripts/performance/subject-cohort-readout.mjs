@@ -6,6 +6,10 @@ const isEpoch = (value) => Number.isSafeInteger(value) && value > 0;
 const nativeMaximum = 9_223_372_036_854_775_807n;
 const externalMaximum = BigInt(Number.MAX_SAFE_INTEGER);
 
+function isBracket(value) {
+  return Array.isArray(value) && value.length === 2 && value.every(isTime) && value[0] <= value[1];
+}
+
 function position(value) {
   if (typeof value !== 'string' || !/^[1-9]\d{0,18}$/.test(value)) return;
   const point = BigInt(value);
@@ -57,10 +61,7 @@ function readCut(cut, scope) {
   if (
     cut?.complete !== true ||
     !scopeFields.every((field) => cut[field] === scope[field]) ||
-    !Array.isArray(cut.readBracketMs) ||
-    cut.readBracketMs.length !== 2 ||
-    !cut.readBracketMs.every(isTime) ||
-    !(cut.readBracketMs[0] <= cut.readBracketMs[1]) ||
+    !isBracket(cut.readBracketMs) ||
     !Array.isArray(cut.books) ||
     cut.books.length === 0
   )
@@ -107,15 +108,45 @@ function compareBooks(previous, next) {
   return { deltas, booksAtLeast: outstandingBooks, homesAtLeast: outstandingHomes.size };
 }
 
+/** RPC ordering encloses the fixture's window on one worker clock without converting timestamps. */
+function encloseWithWorkerSamples(samples, startsAtMs, endsAtMs) {
+  const { before, after } = samples ?? {};
+  if (
+    !Number.isSafeInteger(before?.pid) ||
+    before.pid <= 0 ||
+    before.pid !== after?.pid ||
+    !isTime(before.sampledAtMs) ||
+    !isTime(after.sampledAtMs) ||
+    before.sampledAtMs >= after.sampledAtMs ||
+    !isBracket(before.fixtureBracketMs) ||
+    !isBracket(after.fixtureBracketMs) ||
+    before.fixtureBracketMs[1] > startsAtMs ||
+    after.fixtureBracketMs[0] < endsAtMs
+  )
+    return null;
+  return { pid: before.pid, intervalMs: [before.sampledAtMs, after.sampledAtMs] };
+}
+
 /** Compare complete cumulative Book cuts on one clock and one physical Subject incarnation. */
 export function summarizeSubjectCohort(capture) {
   const { mode, cuts } = capture ?? {};
-  if (!['fault-injection', 'steady-window'].includes(mode) || !Array.isArray(cuts) || cuts.length < 2) return null;
+  if (!['fault-injection', 'finite-drain', 'steady-window'].includes(mode) || !Array.isArray(cuts) || cuts.length < 2)
+    return null;
   const scope = Object.fromEntries(scopeFields.map((field) => [field, cuts[0]?.[field]]));
   if (!scopeFields.every((field) => isIdentity(scope[field]))) return null;
 
   let previous = readCut(cuts[0], scope);
   if (!previous) return null;
+  const first = previous;
+  if (
+    mode === 'finite-drain' &&
+    (!isBracket(capture.resumeBracketMs) ||
+      first.readBracketMs[1] > capture.resumeBracketMs[0] ||
+      [...first.books.values()].some(
+        ({ birth, settlement, checkpoint }) => birth === null || settlement !== null || checkpoint !== null,
+      ))
+  )
+    return null;
   const windows = [];
   for (const cut of cuts.slice(1)) {
     const next = readCut(cut, scope);
@@ -148,6 +179,24 @@ export function summarizeSubjectCohort(capture) {
     }
     windows.push(window);
     previous = next;
+  }
+  if (mode === 'finite-drain') {
+    if (
+      previous.readBracketMs[0] < capture.resumeBracketMs[1] ||
+      [...previous.books.values()].some(({ settlement, checkpoint }) => settlement === null || checkpoint === null)
+    )
+      return null;
+    return {
+      mode,
+      scope,
+      windows,
+      resumeBracketMs: capture.resumeBracketMs,
+      workerClockEnclosure: encloseWithWorkerSamples(
+        capture.workerSamples,
+        first.readBracketMs[0],
+        previous.readBracketMs[1],
+      ),
+    };
   }
   return { mode, scope, windows };
 }

@@ -110,6 +110,102 @@ test('fault cuts retain distinct deltas without claiming a throughput measuremen
   assert.ok(observed.windows.every((window) => !Object.hasOwn(window, 'rateBoundsPerSecond')));
 });
 
+function finiteDrain() {
+  const a = book('a', 7, '10');
+  const b = book('b', 8, '13');
+  return {
+    mode: 'finite-drain',
+    cuts: [
+      cut([100, 105], [a, b]),
+      cut(
+        [200, 210],
+        [
+          { ...a, settlement: settled(a, '16'), checkpoint: checkpoint(a, '18') },
+          { ...b, settlement: settled(b, '17'), checkpoint: checkpoint(b, '19') },
+        ],
+      ),
+    ],
+    resumeBracketMs: [110, 112],
+    workerSamples: {
+      before: { pid: 42, sampledAtMs: 1200, fixtureBracketMs: [91, 99] },
+      after: { pid: 42, sampledAtMs: 1342, fixtureBracketMs: [211, 219] },
+    },
+  };
+}
+
+test('finite drain records both frontiers without claiming rate or converting worker time', () => {
+  const capture = finiteDrain();
+  const { id, home, birth, settlement, checkpoint } = capture.cuts[1].books[0];
+  const { ordinarySubjectCohort: observation, ordinarySubjectQueue: queue } = summarizeSearchWorkerWindow({
+    ordinarySubjectCohort: capture,
+    ordinarySubjectQueue: {
+      consumer: scope.consumer,
+      incarnation: scope.incarnation,
+      intervalMs: [80, 230],
+      books: [
+        {
+          id,
+          home,
+          birth,
+          enqueueBracketMs: [90, 95],
+          settlement: { ...settlement, atMs: 190, timing: 'first-observed', previousNegativeReadStartedAtMs: 100 },
+          checkpoint: { ...checkpoint, atMs: 210, timing: 'first-observed', previousNegativeReadStartedAtMs: 100 },
+        },
+      ],
+    },
+  });
+  assert.deepEqual(observation, {
+    mode: 'finite-drain',
+    scope,
+    windows: [
+      {
+        startReadBracketMs: [100, 105],
+        endReadBracketMs: [200, 210],
+        deltas: { births: 0, settlements: 2, checkpoints: 2 },
+        outstandingCheckpointWork: { intervalMs: [105, 200], booksAtLeast: 0, homesAtLeast: 0 },
+      },
+    ],
+    resumeBracketMs: [110, 112],
+    workerClockEnclosure: { pid: 42, intervalMs: [1200, 1342] },
+  });
+  assert.deepEqual(queue.books[0].durableToSettlementBoundsMs, [5, 100]);
+  assert.deepEqual(queue.books[0].durableToCheckpointBoundsMs, [5, 120]);
+  assert.equal(queue.books[0].durableToSettlementMs, null);
+  assert.equal(queue.books[0].durableToCheckpointMs, null);
+});
+
+test('finite drain requires the entire fixed roster pending before resume and both frontiers complete after', () => {
+  for (const adjust of [
+    (capture) => (capture.cuts[0].books[0].birth = null),
+    (capture) => (capture.cuts[0].books[0].settlement = capture.cuts[1].books[0].settlement),
+    (capture) => (capture.cuts[0].books[1].checkpoint = capture.cuts[1].books[1].checkpoint),
+    (capture) => (capture.cuts[1].books[0].settlement = null),
+    (capture) => (capture.cuts[1].books[1].checkpoint = null),
+    (capture) => (capture.resumeBracketMs = [104, 107]),
+    (capture) => (capture.resumeBracketMs = [199, 201]),
+    (capture) => (capture.resumeBracketMs = undefined),
+  ]) {
+    const capture = finiteDrain();
+    adjust(capture);
+    assert.equal(summarizeSubjectCohort(capture), null);
+  }
+});
+
+test('a missing or incomparable worker clock does not supply a drain enclosure', () => {
+  for (const adjust of [
+    (capture) => delete capture.workerSamples,
+    ({ workerSamples }) => (workerSamples.after.pid = 43),
+    ({ workerSamples }) => (workerSamples.before.fixtureBracketMs[1] = 101),
+    ({ workerSamples }) => (workerSamples.after.fixtureBracketMs[0] = 209),
+    ({ workerSamples }) => (workerSamples.after.sampledAtMs = 1200),
+    ({ workerSamples }) => (workerSamples.before.pid = -42),
+  ]) {
+    const capture = finiteDrain();
+    adjust(capture);
+    assert.equal(summarizeSubjectCohort(capture).workerClockEnclosure, null);
+  }
+});
+
 test('outstanding checkpoint work counts persistent Books and their distinct homes over the inner interval', () => {
   const a = book('a', 7, '10');
   const b = book('b', 7, '11');

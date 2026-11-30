@@ -255,6 +255,18 @@ Fault-injection cuts omit rates. A steady window with comparable cuts can report
 dividing each count by the longest and shortest possible elapsed time. A sustained-throughput result also
 requires comparable offered load and continuous eligible backlog over the measured interval.
 
+The installed finite drain freezes eight ordinary Book requests before sending any. The paused worker leaves
+that fixed roster durable and uncovered at the opening cut. A later cut requires exact settlement and checkpoint
+coverage for every member after resume. The receipt includes the actual home distribution and the request and
+resume brackets. Each Book's age bounds use the paused negative cut and its first qualified positive cut for
+each frontier independently. Finite-drain cuts report frontier counts and omit rates.
+
+The finite-drain receipt samples the same worker through the supervisor before the opening cut and after the
+closing cut. Each sample carries its own worker timestamp and the caller's request-to-return bracket.
+`workerClockEnclosure` reports the outer interval on the worker clock only when request order brackets the
+whole cohort window and both samples identify the same worker. This interval may include time outside the
+cohort window. It establishes neither a clock conversion nor continuous scheduler coverage.
+
 The installed recovery test returns a JSON receipt through the admitted check's artifact stage when that stage is
 available. Its three windows keep Book observations on the fixture clock and schedule observations on each worker's
 own clock. Its fault-injected cohort includes only the three named Books, with one cut while recovery is held and
@@ -269,6 +281,8 @@ the separate fixture clock, and this witness cannot measure off-grant retry wait
 node scripts/performance/search-worker-receipts.mjs <receipt.json> \
   installed-book-observations interrupted-subject-schedule replacement-subject-schedule
 ```
+
+For the finite-drain receipt, select `installed-book-observations` and `finite-drain-subject-schedule`.
 
 To evaluate a worker change, first restore the same verified publication under the serving routing authority.
 Compare ordinary and ordinary-plus-rebuild windows on that input, then compare candidate and unchanged control
