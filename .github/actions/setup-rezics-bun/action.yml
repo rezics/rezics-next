@@ -1,0 +1,12 @@
+name: Set up repository Bun
+description: Install the Bun version pinned in package.json from the npm registry.
+runs:
+  using: composite
+  steps:
+    - name: Install pinned Bun
+      shell: bash
+      run: |
+        bun_package="$(node -p 'require("./package.json").packageManager')"
+        npm install --global --prefix "$RUNNER_TEMP/rezics-bun" --allow-scripts=bun --no-audit --no-fund "$bun_package"
+        "$RUNNER_TEMP/rezics-bun/bin/bun" --revision
+        echo "$RUNNER_TEMP/rezics-bun/bin" >> "$GITHUB_PATH"
