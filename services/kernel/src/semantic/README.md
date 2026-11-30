@@ -2427,6 +2427,18 @@ The global Context is inserted once by migration; native Context reads and disco
 - Bound: O(changed statements × (1 + values of both qualifiers)) per event. Key changes enqueue paged re-emission, with O(page) work per relay step and O(degree) work spread across steps. Tombstones retain source revision and security revision so replay cannot resurrect removed rows or double-count them. Merge pages carry all keys and resume through the filter value and Context. A Global change also probes the override index for its changed keys and adjusts those Context deltas; Global adoption reconciles the Contexts registered for that slot, so its work also includes the affected Context rows.
 - Growth check: `test/semantic/growth-inverse-pages.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
 
+### Adopted contribution evidence
+
+The private Achievement receiver resolves one exact Global adoption revision. It compares the
+candidate IDs with the immediately preceding slot head and checks that each new candidate remains
+in the latest Global selection. Rank-only edits contribute no new candidate. A missing or suppressed
+predecessor at a later head withholds evidence.
+
+Only an ordinary proposal with its original account write basis and authorship enrollment can
+qualify. Imported candidates and concealed, retracted or inactive contributions are withheld. The
+reader uses one snapshot, the keyed current and preceding heads, and at most 32 candidate probes.
+Achievement owns replay and retention of committed awards.
+
 ### Native lifecycle evidence
 
 `readSemanticLifecycle(client,{target,accountId,nativeT})` is trusted internal metadata, never a permission

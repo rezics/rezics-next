@@ -5,7 +5,7 @@ import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 
 export type AdoptedContributionEvidence = Readonly<{ sourceId: string; accountId: string }>;
 
-/** Read eligibility for an exact committed adoption from the worker's source snapshot. */
+/** Read newly adopted contributions that remain selected and disclosed in the worker's source snapshot. */
 export async function readAdoptedContributionEvidence(
   client: AccessClient,
   { subjectId, revision }: Readonly<{ subjectId: string; revision: number }>,

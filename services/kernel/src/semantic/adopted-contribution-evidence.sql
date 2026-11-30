@@ -16,6 +16,13 @@ WITH adopted AS MATERIALIZED (
 )
 SELECT c.candidate_id::text AS "sourceId", author.principal_id::text AS "accountId"
 FROM adopted a
+JOIN LATERAL (
+  SELECT current_slot.mode, current_slot.selection
+  FROM semantic.adoption current_slot
+  WHERE (current_slot.route, current_slot.subject_id, current_slot.slot_id, current_slot.context_id)
+    = (a.route, a.subject_id, a.slot_id, a.context_id)
+  ORDER BY current_slot.head DESC LIMIT 1
+) latest ON latest.mode = 'replace'
 LEFT JOIN semantic.adoption prior
   ON prior.route = a.route AND prior.subject_id = a.subject_id AND prior.slot_id = a.slot_id
   AND prior.context_id = a.context_id AND prior.head = a.head - 1 AND prior.mode = 'replace'
@@ -37,6 +44,7 @@ JOIN access.account account
   AND account.account_id = author.principal_id AND account.state = 'active' AND NOT account.authn_fenced
 WHERE (SELECT count(*) FROM adopted) = 1
   AND (a.head = 1 OR prior.head IS NOT NULL)
+  AND latest.selection @> jsonb_build_array(jsonb_build_object('candidate', c.candidate_id::text))
   AND NOT COALESCE(prior.selection @> jsonb_build_array(jsonb_build_object('candidate', c.candidate_id::text)), false)
   AND c.origin = 'proposal' AND NOT c.erasure_private
   AND NOT EXISTS (
