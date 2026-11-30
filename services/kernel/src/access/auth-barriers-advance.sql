@@ -12,12 +12,16 @@ WITH input AS NOT MATERIALIZED (
     AND a.minimum_authn_epoch = i.expected_floor
     AND a.state = 'active' AND a.kind = 'actor'
     AND (i.purpose = 'consent-reduction'
-      OR (i.purpose = 'recovery' AND a.operator_account_id IS NULL AND a.authn_fenced))
+      OR (i.purpose = 'recovery' AND a.operator_account_id IS NULL AND a.authn_fenced)
+      OR (i.purpose = 'email-change' AND a.operator_account_id IS NULL AND NOT a.authn_fenced))
+    AND NOT EXISTS (SELECT 1 FROM access.lifecycle_fence_receipt f
+      WHERE f.route=a.route AND f.account_id=a.account_id AND f.receipt_id=a.fence_receipt_id
+        AND a.authn_fenced AND f.barrier_purpose='email-change')
   RETURNING a.route, a.account_id, a.minimum_authn_epoch
 )
 INSERT INTO access.lifecycle_fence_receipt
-  (route, account_id, receipt_id, minimum_authn_epoch, kind, prior_operator_account_id, transaction_id)
-SELECT i.route, c.account_id, i.receipt_id, c.minimum_authn_epoch, 'fence', NULL, i.transaction_id
+  (route, account_id, receipt_id, minimum_authn_epoch, kind, prior_operator_account_id, transaction_id, barrier_purpose)
+SELECT i.route, c.account_id, i.receipt_id, c.minimum_authn_epoch, 'fence', NULL, i.transaction_id, i.purpose
 FROM changed c CROSS JOIN input i
 RETURNING receipt_id AS "receiptId", account_id AS "accountId", minimum_authn_epoch::text AS "minimumAuthnEpoch",
   kind, prior_operator_account_id AS "priorOperatorAccountId";

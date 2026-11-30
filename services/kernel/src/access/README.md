@@ -1203,12 +1203,45 @@ compares the floor again, advances once and inserts one persistent native receip
 Concurrent exact retries return that receipt; other operations at the old floor and later supersession deny.
 Committed receipt and current account state are read back before returning to Auth.
 
+Login/recovery email replacement has its own trusted capability,
+`createEmailChangeBarrierCapabilities({lifecycle, proofs})`, installed only when the Auth host supplies
+`NativeAccountBindingProofs.emailChange`. `EmailChangeProofPort` resolves the exact committed applying claim
+and, separately, the applied address compare-and-set. Mailbox challenges, normalized addresses, address
+reservations, delivery and address-generation checks remain Auth-owned. No mailbox token or address enters
+Kernel receipts. A missing verifier leaves the capability absent; consent/recovery proof purposes cannot replace it.
+
+`authorizeEmailChange` compares the original floor under the native account lock, requires an active unfenced
+human, advances once and installs an `email-change` fence receipt. `barrier_purpose` is bounded nonprivate
+receipt metadata; legacy receipts stay unclassified. Recovery and consent cannot advance or replace an active
+email fence. Credential retirement already rejects fenced accounts. An earlier committed recovery/credential
+floor wins against the stale email review. Deletion and later protective fences can supersede the cutover;
+email replay/completion then refuses and never clears their fence. The host serializes its local address claim,
+recovery issuance/consumption, credential apply and address-selected sign-in insertion as well.
+
+First execution requires the original claim's unexpired admission at authoritative T. Exact committed native
+replay may resolve that same claim after expiry; the command digest, purpose/key, current floor and original
+email receipt still have to match. It grants no new apply and never renews a mailbox proof. This keeps a lost
+Access acknowledgement recoverable without allowing an expired claim to start a new cutover.
+`confirmEmailChange` checks both the original command receipt and the current active human's exact receipt/floor.
+`completeEmailChange` resolves Auth's committed applied-CAS proof before every attempt, then clears only this
+email fence under the account lock. No session is established or preserved: sign-in must use the new address.
+Completion replay retrieves only its exact native result. Auth expiry never expires an already committed apply.
+
+Each barrier attempt uses two bounded Auth claim reads (initial and native preparation), one native account
+lock, one optional exact fence-purpose point read, and the existing one-row floor update/receipt insertion.
+Returning an advance adds its exact receipt/account reads. Confirmation uses the original receipt join and one
+current-account/receipt point read. Completion uses the initial and native-preparation applied-CAS reads, original
+receipt join, account lock, exact purpose point read and one conditional fence clear. Native receipt replay and
+command framework terms remain part of those whole calls. No fanout or new scan/index is introduced. The native
+Access tests use injected proof readers to prove policy/serialization only; actual mailbox, issuer race, delivery
+and erasure custody require Auth's receiving tests and are not established by those injected readers.
+
 An automated account's consent to a third-party client is granted only by an approved operator opening: the opening binds
 the acting human's client and exact scopes when it is created, and Auth records that consent for the opening's client and
 scopes in the transaction that installs the session. The record only adds scopes; the consent endpoint never grants or
 widens it.
 Auth also lets an operator-opened session of an automated account reduce that account's consent for a client through the same barrier and receipt.
-Only `consent-reduction` advances an automated account's floor; `recovery` still requires an account without an operator.
+Only `consent-reduction` advances an automated account's floor; `recovery` and `email-change` require an account without an operator.
 Auth sends `openingReceiptId` exactly for such a reduction and binds it into the consent proof, so Access accepts only the
 opening Auth committed for that session. The anchored read of that opening (`auth-barriers-opening-read.sql`) checks
 the receipt and floors only: it must be consumed, of purpose `session`, for this subject, operator and reservation, and
@@ -1233,7 +1266,7 @@ Both barriers advance the floor and fence the account in the same update, so Acc
 and the receipt before Auth applies any effect. A barrier always advances the floor: a reduction is possible on an
 account that is already fenced, such as an owner an operator fenced. It raises the fence and sets its receipt only when
 the account is not fenced; a fence it did not raise keeps its own receipt. Recovery needs the fence it already holds
-and replaces that fence's receipt with its own, because completing the recovery is what clears it.
+and replaces its receipt, except an active email-change fence, because completing recovery clears its own fence.
 
 Auth applies nothing until Access confirms the receipt. Auth calls `trustedAccess.confirmBarrier` with the account,
 purpose, operation key, receipt id and floor, and refuses unless it returns true. Access answers with one anchored read:

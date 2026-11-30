@@ -4012,6 +4012,8 @@ CREATE TABLE access.lifecycle_fence_receipt (
     operator_account_id uuid,
     operator_reservation_id uuid,
     operator_continuation_id uuid,
+    barrier_purpose text,
+    CONSTRAINT lifecycle_fence_barrier_purpose CHECK (((barrier_purpose IS NULL) OR ((kind = 'fence'::text) AND (prior_operator_account_id IS NULL) AND (barrier_purpose = ANY (ARRAY['consent-reduction'::text, 'recovery'::text, 'email-change'::text]))))),
     CONSTRAINT lifecycle_fence_operator_origin CHECK ((((operator_account_id IS NULL) AND (operator_reservation_id IS NULL) AND (operator_continuation_id IS NULL)) OR ((operator_account_id IS NOT NULL) AND (operator_reservation_id IS NOT NULL) AND (operator_continuation_id IS NOT NULL)))),
     CONSTRAINT lifecycle_fence_receipt_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT lifecycle_fence_receipt_kind_check CHECK ((kind = ANY (ARRAY['fence'::text, 'tombstone'::text]))),
