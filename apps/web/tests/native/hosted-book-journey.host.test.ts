@@ -125,6 +125,36 @@ async function pageObservation(page: Page): Promise<string> {
   return `url=${page.url()} alerts=${JSON.stringify(alerts.slice(-4))} statuses=${JSON.stringify(statuses.slice(-6))}`;
 }
 
+async function observeCheckpointFailure(page: Page, { subjectId, memberAccountId }: HostedReaderControl) {
+  const [browser, sampled] = await Promise.all([
+    pageObservation(page),
+    settledWithin(stack.sampleKernelRequests(), 1_200).catch(() => undefined),
+  ]);
+  const requests = (sampled ?? stack.kernelRequests()).flatMap((request) => {
+    if (request.fixtureRequest || (request.method !== 'GET' && request.method !== 'PUT')) return [];
+    const url = new URL(request.url, stack.kernelOrigin);
+    const matches =
+      request.method === 'GET'
+        ? url.pathname === '/v1/libraryHostedReading/metadata' && url.searchParams.get('subjectId') === subjectId
+        : url.pathname === '/v1/libraryHostedReading' && request.hostedReadingSubjectId === subjectId;
+    if (!matches) return [];
+    return [
+      {
+        method: request.method,
+        status: request.responseStatus ?? null,
+        authorization: !!request.authorization,
+        idempotencyKey: !!request.idempotencyKey,
+        authenticated: request.access?.authenticated ?? null,
+        authorized: request.access?.authorized ?? null,
+        expectedMember: request.access ? request.access.actorId === memberAccountId : null,
+      },
+    ];
+  });
+  const reads = requests.filter(({ method }) => method === 'GET').slice(-4);
+  const writes = requests.filter(({ method }) => method === 'PUT').slice(-4);
+  return `${browser}; checkpoint trace sampled=${sampled !== undefined} metadata reads=${JSON.stringify(reads)} saves=${JSON.stringify(writes)}`;
+}
+
 async function hydrate(page: Page) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
   await page.getByRole('main').waitFor({ state: 'attached' });
@@ -1491,7 +1521,23 @@ nativeTest(
                 omittedDraft.status,
             };
           },
-          () => pageObservation(page),
+          async () => {
+            const [browser, requests] = await Promise.all([
+              pageObservation(page),
+              settledWithin(stack.sampleKernelRequests(), 1_200).catch(() => undefined),
+            ]);
+            if (!stageId) return browser;
+            const prefix = `/v1/hostedCatalogues/${catalogueId}/publicationPreparations/${stageId}:`;
+            const operations = (requests ?? stack.kernelRequests()).flatMap(
+              ({ url, fixtureRequest, responseStatus }) => {
+                const path = new URL(url, stack.kernelOrigin).pathname;
+                return !fixtureRequest && path.startsWith(prefix)
+                  ? [{ operation: path.slice(prefix.length), status: responseStatus ?? null }]
+                  : [];
+              },
+            );
+            return `${browser}; selected stage operations=${JSON.stringify(operations.slice(-8))}`;
+          },
         );
         if (!prepared)
           journal.unreached(
@@ -1959,13 +2005,12 @@ nativeTest(
   900_000,
   async () => {
     const journal = new StageJournal();
-    let control: HostedReaderControl | undefined;
     let exactReaderHref: string | undefined;
     let currentReleaseRevisionId: string | undefined;
     let pointOccurrenceId: string | undefined;
     let partTitle = 'Later control contents';
 
-    control = await journal.run('separate one-chapter prepublished control setup', async () => {
+    const control = await journal.run('separate one-chapter prepublished control setup', async () => {
       const value = await createPrepublishedReaderControl(stack);
       return {
         value,
@@ -2311,7 +2356,7 @@ nativeTest(
             observation: `state=${saved.state} subject=${saved.subjectId} occurrence=${saved.address.occurrenceId} block=${saved.address.documentPosition?.blockId} resumed=${exactReaderHref}`,
           };
         },
-        () => pageObservation(memberPage),
+        () => observeCheckpointFailure(memberPage, control),
       );
     } else {
       journal.unreached(
@@ -2380,7 +2425,16 @@ nativeTest(
             observation: `occurrence=${moved.occurrenceId} parent=${moved.parentId} part=${part.occurrenceId}`,
           };
         },
-        () => pageObservation(movePage),
+        async () => {
+          const [browser, outline] = await Promise.all([
+            pageObservation(movePage),
+            readStructure(control.author, control.catalogueId, AbortSignal.timeout(1_200)).catch(() => null),
+          ]);
+          const part = outline?.items.find((item) => item.kind === 'part' && item.title === partTitle);
+          const chapter = outline?.items.find((item) => item.occurrenceId === control.occurrenceId);
+          const move = { read: outline !== null, part: part?.occurrenceId, chapterParent: chapter?.parentId };
+          return `${browser}; exact move readback=${JSON.stringify(move)}`;
+        },
       );
       await movePage.close();
 
