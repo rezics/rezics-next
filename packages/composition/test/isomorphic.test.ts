@@ -17,6 +17,12 @@ function reachable(file: string, graph = new Map<string, string[]>()): Map<strin
   return graph;
 }
 
+test('display helpers resolve through the public entry using only local runtime imports', () => {
+  const graph = reachable(Bun.resolveSync('@rezics/composition/display', root));
+  const external = [...graph.values()].flat().filter((specifier) => !specifier.startsWith('.'));
+  expect(external).toEqual([]);
+});
+
 test('the package entry reaches no Node built-in module', () => {
   const graph = reachable(join(root, 'src', 'index.ts'));
   expect(graph.size).toBeGreaterThan(5);

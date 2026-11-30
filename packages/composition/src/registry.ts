@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { PAGE_GLOBAL_CONTEXT } from './page-context.ts';
 import Type, { type TSchema } from 'typebox';
 import type { FilterDocument } from '@rezics/filter';
 import { publicFilterProp, typeListFilter } from './filter.ts';
@@ -18,7 +19,7 @@ import {
   safetyKind,
 } from './strings.ts';
 
-export const PAGE_GLOBAL_CONTEXT = '00000000-0000-8000-8000-000000000000';
+export { PAGE_GLOBAL_CONTEXT } from './page-context.ts';
 export type SelectedContext = {
   id: string;
   population: { kind: 'global' } | { kind: 'realm'; id: string; title: string };

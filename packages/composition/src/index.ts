@@ -16,7 +16,6 @@ export type {
 } from './registry.ts';
 export {
   APPEARANCE,
-  PAGE_GLOBAL_CONTEXT,
   MAX_COMPOSITION_BYTES,
   MAX_COMPOSITION_DEPTH,
   MAX_COMPOSITION_NODES,
@@ -24,7 +23,10 @@ export {
   defineRegistry,
   platformRegistry,
 } from './registry.ts';
-export { curie, href, localeChain, localizedText, pickLanguage, pickText, plainText } from './strings.ts';
+export { PAGE_GLOBAL_CONTEXT } from './page-context.ts';
+export { curie, href, localizedText, plainText } from './strings.ts';
+export { PLAIN_TEXT } from './string-patterns.ts';
+export { localeChain, pickLanguage, pickText } from './language.ts';
 export { compositionSchema } from './schema.ts';
 export { validateComposition } from './validate.ts';
 export {
@@ -33,22 +35,19 @@ export {
   MAX_ZONE_SCOPE,
   MAX_ZONE_INTRODUCTION_LENGTH,
   MAX_ZONE_DIRECTORY_SECTIONS,
-  UI_LOCALES,
   ZONE_HEADER_MODES,
   ZONE_IMAGE_PURPOSES,
   isZoneHeaderMode,
   isZoneImagePurpose,
   validateZoneStarter,
   validateZoneConfiguration,
-  pickZoneName,
-  zonePrimaryLanguage,
   type ZoneConfiguration,
   type ZoneHeaderMode,
   type ZoneImage,
   type ZoneImagePurpose,
-  type ZoneLanguage,
   type ZoneStarter,
 } from './zone.ts';
+export { UI_LOCALES, pickZoneName, zonePrimaryLanguage, type ZoneLanguage } from './zone-language.ts';
 export {
   MAX_PAGE_COST,
   MAX_PAGE_READS,
