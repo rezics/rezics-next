@@ -19,6 +19,8 @@ function describeFailure({ operation, reason }: LocalFailure): string {
       return 'Select a Markdown file encoded in UTF-8.';
     case 'unsupported-extension':
       return 'Choose a .md or .markdown file.';
+    case 'safe-save-unavailable':
+      return 'This location does not support safe replacement. Use Save As to keep your changes.';
     default:
       return operation === 'open'
         ? 'The file could not be opened.'
@@ -138,8 +140,15 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
       {session.conflict ? (
         <div className="notice conflict" role="region" aria-label="External file change">
           <p role="alert">
-            <strong>The file changed on disk.</strong> Your changes are still open.
+            <strong>{session.conflict.recoveryName ? 'The save needs review.' : 'The file changed on disk.'}</strong>{' '}
+            Your changes are still open.
           </p>
+          {session.conflict.recoveryName ? (
+            <p>
+              The editor kept a recovery copy beside your manuscript at <code>{session.conflict.recoveryName}</code>.{' '}
+              The selected file may already contain your submitted text.
+            </p>
+          ) : null}
           <div className="file-actions">
             <button disabled={busy} type="button" onClick={() => setDialog('compare')}>
               Compare…
@@ -238,8 +247,8 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
               <h3>Your buffer</h3>
               <pre tabIndex={0}>{session.source}</pre>
             </section>
-            <section aria-label="File on disk">
-              <h3>File on disk</h3>
+            <section aria-label={session.conflict.recoveryName ? 'Recovery copy' : 'File on disk'}>
+              <h3>{session.conflict.recoveryName ? 'Recovery copy' : 'File on disk'}</h3>
               {session.conflict.externalSource === null ? (
                 <p>The current file could not be read as Markdown.</p>
               ) : (
