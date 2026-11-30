@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import {
   currentCommand,
+  isUnconfirmedCommandCommit,
   noEffect,
   registerCommandCallback,
   runCommand,
@@ -20,6 +21,7 @@ import { serializeIdentityValue as json } from '../semantic/identity-core/encodi
 import type { IdentityReceivingEffect } from '../semantic/identity-receiving-effects-types.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { prepareRetainedIdentitySourceProjections } from '../semantic/search-source.ts';
+import { classifyWorkUnavailability } from '../work/retries.ts';
 import type { SearchIdentityReceivingSelection } from './identity-receiving-native-contract.ts';
 import type { StoredReferences, StoredSource } from './identity-receiving-native-internal.ts';
 import type { SearchReceivingConfiguration } from './identity-receiving-native.ts';
@@ -43,6 +45,17 @@ import { retainIndexWriteItem, validateIndexWriteReceipt, writeIndexActions } fr
 import { verifyCanonicalIdentityDocumentAtDispatch } from './identity-search-writer-document.ts';
 
 const unavailable = (message: string) => new IdentityEpochStoreError('identity_epoch_unavailable', message);
+
+function reportIdentityDispatchFailure(
+  phase: 'dispatch-command' | 'bulk-response' | 'receipt-write' | 'receipt-finalization',
+  error: unknown,
+): never {
+  const reason = isUnconfirmedCommandCommit(error)
+    ? 'commit-uncertain'
+    : (classifyWorkUnavailability(error) ?? 'unclassified');
+  console.warn(JSON.stringify({ event: 'search.identity_writer.dispatch_interrupted', phase, reason }));
+  throw error;
+}
 
 export async function readSearchIdentityDispatchBasis(
   pool: Pool,
@@ -394,7 +407,7 @@ async function advanceSearchIdentityDispatch(
     bindSearchIdentityJobRoles(tx, job, roles);
     await store.recordDispatch(tx, selection.native, basis.hold_id, operationId, remaining(), basis.action_bytes);
     return { value: action, events: searchIdentityWriterChanged() };
-  });
+  }).catch((error) => reportIdentityDispatchFailure('dispatch-command', error));
 
   // A lost response leaves the committed dispatch uncertain. No readback can settle it.
   const bulk = await outsideSource(async () => {
@@ -409,8 +422,9 @@ async function advanceSearchIdentityDispatch(
     };
     await writeIndexActions(transport, index, [value], { rejectConflicts: true, writeAlias: source.writeAlias });
     return retainIndexWriteItem(response, index, value);
-  });
+  }).catch((error) => reportIdentityDispatchFailure('bulk-response', error));
 
+  let phase: 'receipt-write' | 'receipt-finalization' = 'receipt-write';
   const retained = await runCommand(pool, command, async (tx) => {
     const response = JSON.stringify({
       kind: 'identity-original-bulk',
@@ -421,8 +435,9 @@ async function advanceSearchIdentityDispatch(
       throw unavailable('Original Search bulk response exceeds retained custody');
     const written = await tx.query(retainSearchIdentityBulkResponseSql, [...bulkKey, operationId, token, response]);
     if (written.rowCount !== 1) throw unavailable('Search writer lost its original bulk response');
+    phase = 'receipt-finalization';
     recordIdentityEpochNativeCommit(tx, 'search-canonical-index');
     return { value: null, events: searchIdentityWriterChanged() };
-  });
+  }).catch((error) => reportIdentityDispatchFailure(phase, error));
   return { state: 'progress', transactionId: retained.transactionId } as const;
 }

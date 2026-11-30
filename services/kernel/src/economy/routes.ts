@@ -40,6 +40,7 @@ const entry = t.Object(
   {
     position: positive,
     operationId,
+    relatedOperationId: t.Optional(t.String({ format: 'uuid' })),
     kind: t.Union([
       t.Literal('issue'),
       t.Literal('transfer'),

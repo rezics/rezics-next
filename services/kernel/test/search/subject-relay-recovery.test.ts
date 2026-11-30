@@ -38,13 +38,14 @@ function transport(hits: unknown[], failed = 0): OpenSearch {
   };
 }
 
-test('a complete proof of a subset identifies only the missing original', async () => {
-  await expect(proveSubjectRelayDispatch(transport([hit]), index, expected)).rejects.toMatchObject({
+test('a complete read keeps the exact original and identifies the missing sibling', async () => {
+  await expect(proveSubjectRelayDispatch(transport([hit]), index, expected)).resolves.toEqual({
+    actions: new Map([[action.id, action]]),
     missingIds: ['missing'],
   });
   await expect(
     proveSubjectRelayDispatch(transport([hit]), index, new Map([[action.id, subjectRelayIntent(action)]])),
-  ).resolves.toEqual(new Map([[action.id, action]]));
+  ).resolves.toEqual({ actions: new Map([[action.id, action]]), missingIds: [] });
 });
 
 test.each([
@@ -57,7 +58,8 @@ test.each([
 });
 
 test('a complete proof identifies a visible predecessor without replaying its exact sibling', async () => {
-  await expect(proveSubjectRelayDispatch(transport([hit, predecessor]), index, expected)).rejects.toMatchObject({
+  await expect(proveSubjectRelayDispatch(transport([hit, predecessor]), index, expected)).resolves.toEqual({
+    actions: new Map([[action.id, action]]),
     missingIds: [missing.id],
   });
 });
@@ -78,6 +80,7 @@ test.each([
   await expect(proof).rejects.toThrow(message);
   const error = await proof.catch((failure: unknown) => failure);
   expect((error as { missingIds?: unknown }).missingIds).toBeUndefined();
+  expect((error as { actions?: unknown }).actions).toBeUndefined();
 });
 
 function realtime(result: { status: number; body: unknown } | OpenSearchError) {
@@ -271,6 +274,23 @@ test('a request-wide HTTP breaker rejection retains replayable actions without e
   expect(outcome.kind).toBe('not_sent');
   expect(outcome.failure).toBe(failure);
   expect(outcome.items.map((item) => decodeRejectedSubjectRelay(item!))).toEqual([action, missing]);
+});
+
+test('a pre-send breaker rejection leaves an earlier uncertain Subject dispatch unresolved', async () => {
+  const failure = new OpenSearchError(429, {
+    error: { type: 'circuit_breaking_exception', reason: '[parent] Data too large, data for [<http_request>]' },
+  });
+  const { search } = bulkReply(failure);
+  await expect(
+    submitSubjectRelay(search, index, writeAlias, [action], { previousOutcomeUncertain: true }),
+  ).rejects.toBe(failure);
+
+  const accepted = bulkReply({ errors: false, items: [responseItem] });
+  const outcome = await submitSubjectRelay(accepted.search, index, writeAlias, [action], {
+    previousOutcomeUncertain: true,
+  });
+  expect(outcome.kind).toBe('response');
+  expect(JSON.parse(outcome.items[0]!).bulk.items).toEqual([responseItem]);
 });
 
 test('ambiguous transport errors propagate with no rejected-action receipt', async () => {

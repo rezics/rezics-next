@@ -4,10 +4,13 @@ import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createNativeEconomyMarket, readEconomyMarketConfig } from '../../src/composition/economy-market.ts';
 import { createNativeEconomyLedger } from '../../src/composition/economy.ts';
+import { reconcileBook } from '../../src/economy/storage/book-reconciliation.ts';
+import { createNativeMarket } from '../../src/economy/storage/market-runner.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { bookFixtureDatabase } from './fixtures/book-reconciliation-native.ts';
 import { insertRetainedTrades, retainedTrade } from './fixtures/market-trades.ts';
 
 const issuer = 'https://auth.market.test';
@@ -93,6 +96,7 @@ beforeAll(async () => {
     createKernel({
       pool: db.pool,
       routeKey: new Uint8Array(32),
+      requestDeadlineMs: 30_000,
       tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(37)]]) },
       ...(market === undefined ? {} : { economyMarket: market }),
       writeRate: {
@@ -137,16 +141,59 @@ const listingCommand = (itemId: string, key: string, amount = price) => ({
 });
 const operation = (key: string, revision = '0') => ({ key, body: { revision } });
 
-test('private market uses exact grant and operator policy through the native fixed-price receipt', async () => {
+test('private market trades a separately eligible published release and recovers its native item delivery', async () => {
   const sellerToken = await signer(seller, marketScope);
   const buyerToken = await signer(buyer, marketScope);
   const viewerToken = await signer(viewer, marketScope);
   const readOnly = await signer(seller, ['market:read']);
   const ordinaryToken = await signer(ordinary, marketScope);
   const listingRequest = listingCommand('first-item', 'listing');
-  expect(await native.custody.register({ itemId: 'first-item', holderId: seller, marketable: true })).toMatchObject({
-    kind: 'ok',
+  const release = { packageId: 'fixtures.open-game', releaseId: '1.0.0' };
+  const provenance = { repository: 'https://source.example/open-game', commit: 'a'.repeat(40), license: 'MIT' };
+  const decisionId = 'open-game-copy-1';
+  let policyVersion = '1';
+  let eligibleItem = '';
+  const registration = { itemId: 'first-item', holderId: seller, release };
+  const database = bookFixtureDatabase(db.pool);
+  const intake = createNativeMarket(database, {
+    bookId,
+    itemHomeId,
+    releaseItems: {
+      async findPublishedRelease(reference) {
+        return reference.packageId === release.packageId && reference.releaseId === release.releaseId
+          ? { ...release, ...provenance }
+          : null;
+      },
+      async findEligibility(input) {
+        expect(input).toMatchObject({ homeId: itemHomeId, release, provenance });
+        return input.itemId === eligibleItem && input.holderId === seller ? { decisionId, policyVersion } : null;
+      },
+    },
   });
+
+  // The admitted seller needs a separate eligibility decision for this published release and item.
+  expect(await native.custody.registerReleaseItem(registration)).toEqual({ kind: 'not_eligible' });
+  expect(await intake.item.registerReleaseItem(registration)).toEqual({ kind: 'not_eligible' });
+  expect((await request(`${base}/listings`, sellerToken, listingRequest)).status).toBe(404);
+  eligibleItem = registration.itemId;
+  expect(
+    await intake.item.registerReleaseItem({ ...registration, release: { ...release, releaseId: 'missing' } }),
+  ).toEqual({ kind: 'not_eligible' });
+  expect(await intake.item.registerReleaseItem({ ...registration, holderId: viewer })).toEqual({
+    kind: 'not_eligible',
+  });
+  const register = () => intake.item.registerReleaseItem(registration);
+  const accepted = { kind: 'ok', value: { itemId: registration.itemId } };
+  expect(await Promise.all([register(), register()])).toEqual([accepted, accepted]);
+  policyVersion = '2';
+  expect(await register()).toEqual({ kind: 'conflict' });
+  policyVersion = '1';
+  eligibleItem = 'second-copy';
+  expect(await intake.item.registerReleaseItem({ ...registration, itemId: eligibleItem })).toEqual({
+    kind: 'conflict',
+  });
+  expect(await intake.item.readItem(eligibleItem)).toBeNull();
+  eligibleItem = registration.itemId;
 
   const paths = Object.entries(openApiDocument(app).paths).filter(([path]) => path.startsWith(`${base}/`));
   expect(paths).toHaveLength(6);
@@ -213,7 +260,50 @@ test('private market uses exact grant and operator policy through the native fix
   expect((await request(`${base}/trades/${tradeId}`, ordinaryToken)).status).toBe(403);
   expect((await request(`${base}/trades/${tradeId}`, sellerToken)).status).toBe(200);
 
-  for (let phase = 0; phase < 4; phase++) expect((await native.sweep(8)).retry).toEqual([]);
+  // The item home delivers after escrow, then loses its acknowledgement to the market worker.
+  expect(await native.sweep(8)).toMatchObject({
+    acknowledged: [`market:prepare_item:${tradeId}`, `market:prepare_funds:${tradeId}`],
+    retry: [],
+  });
+  expect(await ledger.readBalance({ accountId: buyer, assetId })).toMatchObject({
+    kind: 'ok',
+    value: { posted: '9007199254741093', held: price, available: '100' },
+  });
+  expect(await native.sweep(8)).toMatchObject({
+    decisions: [{ tradeId, kind: 'commit' }],
+    acknowledged: [`market:escrow_funds:${tradeId}`],
+    retry: [],
+  });
+  const deliveryId = `market:deliver_item:${tradeId}`;
+  const itemOwner = { kind: 'item', id: itemHomeId } as const;
+  const claimId = crypto.randomUUID();
+  expect(await intake.market.claim(itemOwner, deliveryId, claimId)).toMatchObject({ kind: 'ok' });
+  const deliver = () => intake.item.execute({ bookId, instructionId: deliveryId, claimId });
+  const delivered = await deliver();
+  expect(delivered).toMatchObject({ kind: 'ok', value: { observedGeneration: 2n } });
+  expect(await deliver()).toEqual(delivered);
+  expect(await (await request(`${tradePath}/${tradeId}`, buyerToken)).json()).toMatchObject({ status: 'committing' });
+
+  const expiry = await db.admin.query(
+    `UPDATE economy.market_work SET available_at = statement_timestamp()
+     WHERE book_id = $1 AND instruction_id = $2 AND claim_id = $3 AND status = 'pending'`,
+    [bookId, deliveryId, claimId],
+  );
+  expect(expiry.rowCount).toBe(1);
+  const restarted = createNativeMarket(database, { bookId, itemHomeId });
+  expect(await restarted.resumeTrade(tradeId)).toMatchObject({
+    kind: 'ok',
+    value: { acknowledged: [deliveryId], retry: [] },
+  });
+  expect(await restarted.resumeTrade(tradeId)).toMatchObject({
+    kind: 'ok',
+    value: { acknowledged: [`market:release_proceeds:${tradeId}`], retry: [] },
+  });
+  expect(await restarted.resumeTrade(tradeId)).toEqual({
+    kind: 'ok',
+    value: { decisions: [], acknowledged: [], retry: [] },
+  });
+  expect(await deliver()).toEqual({ kind: 'unproved_work' });
   expect(await (await request(`${base}/trades/${tradeId}`, buyerToken)).json()).toEqual({
     tradeId,
     listingId,
@@ -229,7 +319,16 @@ test('private market uses exact grant and operator policy through the native fix
     expect(audit.headers.get('cache-control')).toBe('private, no-store');
     expect(await audit.json()).toMatchObject({ trades: [{ tradeId, status: 'completed', amount: price }], next: null });
   }
-  expect(await native.custody.readItem('first-item')).toMatchObject({ holderId: buyer, generation: 2n });
+  expect(await register()).toEqual(accepted);
+  expect(await native.custody.readItem('first-item')).toMatchObject({
+    holderId: buyer,
+    generation: 2n,
+    releaseSource: { ...release, ...provenance, decisionId, policyVersion },
+  });
+  expect(await ledger.readBalance({ accountId: buyer, assetId })).toMatchObject({
+    kind: 'ok',
+    value: { posted: '100', held: '0', available: '100' },
+  });
   expect(await ledger.readBalance({ accountId: seller, assetId })).toMatchObject({
     kind: 'ok',
     value: { posted: '6755399441055745' },
@@ -243,10 +342,15 @@ test('private market uses exact grant and operator policy through the native fix
     [bookId, tradeId],
   );
   expect(settled.rows[0]).toEqual({ n: 3 });
+  expect(await reconcileBook(database, { bookId, deadline: Date.now() + 5000 })).toMatchObject({
+    kind: 'consistent',
+    findingCount: 0,
+    assets: [{ assetId, journalNet: '0' }],
+  });
   await revoke(buyer);
   expect((await request(`${base}/trades/${tradeId}`, buyerToken)).status).toBe(403);
   expect((await request(`${listingPath}/purchases`, buyerToken, operation('buy'))).status).toBe(403);
-});
+}, 90_000);
 
 test('participants page private receipts by exact start time and trade ID within their book and home', async () => {
   const at = 9007199254740993n;

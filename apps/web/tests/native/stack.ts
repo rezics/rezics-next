@@ -172,6 +172,8 @@ export type NativeWebStackOptions = {
     successUrl: string;
     cancelUrl: string;
   };
+  /** Bind Wallet and Spot reads and commands to this stack's disposable test book. */
+  economy?: { bookId: string; node: string };
   /** Browser-visible HTTPS Auth origin for native WebAuthn ceremonies. */
   issuerOrigin?: string;
   /** Test-only certificate for the reserved HTTPS website origin. */
@@ -1228,6 +1230,26 @@ async function startStack(): Promise<
         import('../../../../services/kernel/src/work/client.ts'),
       ]);
     const commerce = process.env.NATIVE_WEB_COMMERCE === '1' ? readCommerceConfig(process.env) : null;
+    const economyBookId = process.env.NATIVE_WEB_ECONOMY_BOOK_ID;
+    const economyNode = process.env.NATIVE_WEB_ECONOMY_NODE;
+    const economy =
+      economyBookId === undefined && economyNode === undefined
+        ? undefined
+        : await (async () => {
+            const { isEconomyBookId } = await import('../../../../services/kernel/src/economy/contract.ts');
+            if (!economyBookId?.startsWith('test:') || !isEconomyBookId(economyBookId) || !economyNode?.trim())
+              throw new Error('Native Web Economy needs an isolated test book and its owner node');
+            const [{ createNativeEconomyWallet }, { createNativeEconomySpot }] = await Promise.all([
+              import('../../../../services/kernel/src/composition/economy.ts'),
+              import('../../../../services/kernel/src/composition/economy-spot.ts'),
+            ]);
+            return {
+              binding: { bookId: economyBookId, node: economyNode },
+              createNativeEconomyWallet,
+              createNativeEconomySpot,
+            };
+          })();
+
     const { readSearchConfig } = await import('../../../../services/kernel/src/search/work.ts');
     const searchConfig = readSearchConfig({ ...process.env, KERNEL_SEARCH_PREFIX: searchPrefix });
     const { createOpenSearch } = await import('../../../../services/kernel/src/search/opensearch.ts');
@@ -1385,6 +1407,12 @@ async function startStack(): Promise<
                 },
               }
             : {}),
+          ...(economy === undefined
+            ? {}
+            : {
+                economy: economy.createNativeEconomyWallet(dependencies.pool, economy.binding),
+                economySpot: economy.createNativeEconomySpot(dependencies.pool, economy.binding),
+              }),
           ...(searchService === undefined ? {} : { search: searchService }),
         });
         return kernel;
@@ -2115,6 +2143,8 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_OBSERVE_ARCHIVE_PROGRESS: options.observeArchiveProgress ? '1' : undefined,
     WEB_VITE_CACHE_DIR: viteCache?.directory,
     NATIVE_WEB_COMMERCE: options.commerce ? '1' : '0',
+    NATIVE_WEB_ECONOMY_BOOK_ID: options.economy?.bookId,
+    NATIVE_WEB_ECONOMY_NODE: options.economy?.node,
     NATIVE_WEB_SEMANTIC_FIRST_PUBLIC_EDITOR: options.semanticFirstPublicEditor ? '1' : '0',
     NATIVE_WEB_LOCAL_SHOWCASE_BOARD_CREATION: options.localShowcaseBoardCreation ? '1' : '0',
     NATIVE_WEB_OBSERVE_PERSONAL_ACCESS: options.observePersonalAccess ? '1' : '0',

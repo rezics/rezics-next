@@ -264,7 +264,15 @@ export function economySpotRoutes(
         t.Union([
           t.Object({ ...fillAmounts, status: t.Literal('pending') }, closed),
           t.Object(
-            { ...fillAmounts, status: t.Literal('settled'), settledAt: t.String({ format: 'date-time' }) },
+            {
+              ...fillAmounts,
+              status: t.Literal('settled'),
+              settledAt: t.String({ format: 'date-time' }),
+              statementOperations: t.Object(
+                { base: t.String({ format: 'uuid' }), quote: t.String({ format: 'uuid' }) },
+                closed,
+              ),
+            },
             closed,
           ),
         ]),

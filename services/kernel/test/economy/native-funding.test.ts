@@ -96,7 +96,8 @@ test('deterministic deposit credits once and keeps its signed control out of the
   const { bookId, wallet, namespace, ledger, store, intent } = await fixture();
   const deposit = intent('deposit-1', 'deposit');
   const attemptId = await prepare(store, deposit);
-  expect(ok(await ledger.readBalance(wallet))).toMatchObject({ posted: '0', available: '0' });
+  expect(ok(await ledger.readBalance(wallet))).toMatchObject({ posted: '0', pending: '100', available: '0' });
+  expect(ok(await ledger.readStatement({ ...wallet, limit: 5 })).entries).toEqual([]);
   const rail = createDeterministicFundingRail(namespace, () => 'confirmed');
   expect(await runDeterministicFundingDispatch(store, rail, deposit.intentId, crypto.randomUUID())).toEqual({
     kind: 'ok',
@@ -108,7 +109,12 @@ test('deterministic deposit credits once and keeps its signed control out of the
   expect(ok(await store.observe(deposit.intentId, { ...response.observation, units: '99' }))).toEqual({
     kind: 'conflict',
   });
-  expect(ok(await ledger.readBalance(wallet))).toMatchObject({ posted: '100', held: '0', available: '100' });
+  expect(ok(await ledger.readBalance(wallet))).toMatchObject({
+    posted: '100',
+    pending: '0',
+    held: '0',
+    available: '100',
+  });
   expect(ok(await ledger.readStatement({ ...wallet, limit: 5 }))).toMatchObject({
     entries: [{ kind: 'deposit', postedDelta: '100' }],
   });
@@ -175,6 +181,14 @@ test('accepted-unknown withdrawal remains protected through expiry, then capture
   });
   expect(ok(await store.observe(withdrawal.intentId, returned))).toEqual({ kind: 'replayed' });
   expect(ok(await ledger.readBalance(wallet))).toMatchObject({ posted: '60', held: '0', available: '60' });
+  const { entries } = ok(await ledger.readStatement({ ...wallet, limit: 5 }));
+  const withdrawalEntry = entries.find(({ kind }) => kind === 'withdrawal');
+  expect(withdrawalEntry?.operationId).toEqual(expect.any(String));
+  expect(entries[0]).toMatchObject({
+    kind: 'withdrawal_return',
+    postedDelta: '30',
+    relatedOperationId: withdrawalEntry?.operationId,
+  });
   expect(await controlPositions(bookId)).toMatchObject([{ role: 'provider_clearing', posted: '40' }]);
   expect(await postingProofs(bookId)).toEqual([
     { kind: 'withdrawal', legs: 2, sum: '0' },
@@ -237,6 +251,14 @@ test('chargeback consumes only locked availability and records the remaining rec
   });
   expect(ok(await ledger.readBalance(wallet))).toMatchObject({ posted: '20', held: '20', available: '0' });
   expect(ok(await store.observe(deposit.intentId, chargeback))).toEqual({ kind: 'replayed' });
+  const { entries } = ok(await ledger.readStatement({ ...wallet, limit: 5 }));
+  const depositEntry = entries.find(({ kind }) => kind === 'deposit');
+  expect(depositEntry?.operationId).toEqual(expect.any(String));
+  expect(entries[0]).toMatchObject({
+    kind: 'chargeback',
+    postedDelta: '-10',
+    relatedOperationId: depositEntry?.operationId,
+  });
   expect(await controlPositions(bookId)).toMatchObject([
     { role: 'chargeback_receivable', posted: '-90' },
     { role: 'provider_clearing', posted: '0' },

@@ -1,0 +1,342 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { economyHref, type MarketSearch } from './address';
+import { formatEconomyAmount } from './amount';
+import type { CommandOutcome } from './commands';
+import { EconomyFacts, EconomyLink, EconomySection, EconomyTime, PageMoves } from './frame';
+import type { EconomyAdmission, SpotViewData } from './native';
+import { CommandStatus, SpotOrderForm, type SubmitEconomyCommand } from './spot-order-form';
+
+type Selection = NonNullable<SpotViewData['selected']>;
+type Order = NonNullable<Selection['order']>;
+type Fill = NonNullable<Selection['fills']>['fills'][number];
+type Instrument = Selection['instrument'];
+
+function orderState(order: Order) {
+  switch (order.status) {
+    case 'matching':
+      return m.economy_matching();
+    case 'resting':
+      return order.lots === order.remainingLots ? m.economy_resting() : m.economy_partially_filled();
+    case 'filled':
+      return m.economy_filled();
+    case 'cancelled':
+      return m.economy_cancelled();
+  }
+}
+
+function MarketMoves({
+  search,
+  name,
+  next,
+  locale,
+}: {
+  search: MarketSearch;
+  name: 'instruments' | 'orders' | 'fills' | 'trades';
+  next: string | null;
+  locale: string;
+}) {
+  const { [name]: current, ...first } = search;
+  // The selected instrument must remain fixed while turning a dependent page.
+  return (
+    <PageMoves
+      locale={locale}
+      first={current ? { kind: 'market', search: first } : undefined}
+      next={next ? { kind: 'market', search: { ...search, [name]: next } } : undefined}
+    />
+  );
+}
+
+function CancelOrder({
+  instrument,
+  order,
+  submit,
+  refresh,
+}: {
+  instrument: string;
+  order: string;
+  submit: SubmitEconomyCommand;
+  refresh: () => void;
+}) {
+  const [status, setStatus] = useState<CommandOutcome['kind'] | null>(null);
+  const [sending, setSending] = useState(false);
+  const inFlight = useRef(false);
+
+  async function cancel() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSending(true);
+    const result = await submit({ kind: 'cancel', instrument, order });
+    setStatus(result.kind);
+    setSending(false);
+    inFlight.current = false;
+    if (result.kind === 'accepted') refresh();
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button size="sm" variant="outline" onClick={() => void cancel()} disabled={sending}>
+        {sending ? m.economy_sending() : m.economy_cancel_order()}
+      </Button>
+      <CommandStatus status={status} />
+    </div>
+  );
+}
+
+function OrderFill({
+  fill,
+  instrument,
+  wallet,
+  locale,
+}: {
+  fill: Fill;
+  instrument: Instrument;
+  wallet: boolean;
+  locale: string;
+}) {
+  const units = (value: string) => formatEconomyAmount(locale, value);
+  return (
+    <div className="space-y-2 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span className="font-semibold">
+          {fill.status === 'settled' ? m.economy_settled() : m.economy_settlement_pending()}
+        </span>
+        {fill.status === 'settled' && (
+          <span className="text-muted-foreground">
+            <EconomyTime time={fill.settledAt} locale={locale} />
+          </span>
+        )}
+      </div>
+      <EconomyFacts
+        entries={[
+          [m.economy_execution_price(), units(fill.price)],
+          [m.economy_lots(), units(fill.lots)],
+          [m.economy_asset_minor_units({ asset: instrument.baseAssetId }), units(fill.baseUnits)],
+          [m.economy_asset_minor_units({ asset: instrument.quoteAssetId }), units(fill.quoteUnits)],
+          [m.economy_fee_units({ asset: instrument.quoteAssetId }), units(fill.quoteFeeUnits)],
+        ]}
+      />
+      {wallet && fill.status === 'settled' && (
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          {(['base', 'quote'] as const).map((leg) => {
+            const asset = leg === 'base' ? instrument.baseAssetId : instrument.quoteAssetId;
+            const operation = fill.statementOperations[leg];
+            return (
+              <EconomyLink key={leg} href={economyHref(locale, { kind: 'wallet', search: { asset, operation } })}>
+                {m.economy_statement_asset({ asset })}
+              </EconomyLink>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SpotView({
+  data,
+  search,
+  locale,
+  subject,
+  admission,
+  submit,
+  refresh,
+  readAccepted,
+}: {
+  data: SpotViewData;
+  search: MarketSearch;
+  locale: string;
+  subject: string;
+  admission: EconomyAdmission;
+  submit: SubmitEconomyCommand;
+  refresh: () => void;
+  readAccepted: (instrument: string, order: string) => void;
+}) {
+  const { selected, directory } = data;
+  const { fills: _fillPosition, ...orderSearch } = search;
+  const units = (value: string) => formatEconomyAmount(locale, value);
+  return (
+    <>
+      <EconomySection title={m.economy_instruments()}>
+        {directory.instruments.length ? (
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {directory.instruments.map((instrument) => (
+              <li key={instrument.instrumentId}>
+                <EconomyLink
+                  href={economyHref(locale, {
+                    kind: 'market',
+                    search: {
+                      ...(search.instruments ? { instruments: search.instruments } : {}),
+                      instrument: instrument.instrumentId,
+                    },
+                  })}
+                >
+                  {m.economy_pair({ base: instrument.baseAssetId, quote: instrument.quoteAssetId })}
+                </EconomyLink>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground">{m.economy_no_instruments()}</p>
+        )}
+        <MarketMoves name="instruments" locale={locale} search={search} next={directory.next} />
+      </EconomySection>
+      {selected && (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <div className="min-w-0 space-y-4">
+            <EconomySection
+              title={m.economy_pair({ base: selected.instrument.baseAssetId, quote: selected.instrument.quoteAssetId })}
+            >
+              <EconomyFacts
+                entries={[
+                  [
+                    m.economy_best_bid(),
+                    selected.quote.bestBid ? units(selected.quote.bestBid) : m.economy_empty_bid(),
+                  ],
+                  [
+                    m.economy_best_ask(),
+                    selected.quote.bestAsk ? units(selected.quote.bestAsk) : m.economy_empty_ask(),
+                  ],
+                  [
+                    m.economy_latest_trade(),
+                    selected.quote.latestTrade ? units(selected.quote.latestTrade.price) : m.economy_no_trades(),
+                  ],
+                  [
+                    m.economy_units_per_lot({ asset: selected.instrument.baseAssetId }),
+                    units(selected.instrument.baseUnitsPerLot),
+                  ],
+                  [m.economy_maker_fee(), m.economy_basis_points({ units: units(selected.instrument.makerFeeBps) })],
+                  [m.economy_taker_fee(), m.economy_basis_points({ units: units(selected.instrument.takerFeeBps) })],
+                ]}
+              />
+              <p className="text-sm text-muted-foreground">
+                {m.economy_price_units({ asset: selected.instrument.quoteAssetId })}
+              </p>
+            </EconomySection>
+            {admission.place && (
+              <EconomySection title={m.economy_new_order()}>
+                <SpotOrderForm
+                  key={selected.instrument.instrumentId}
+                  instrument={selected.instrument.instrumentId}
+                  subject={subject}
+                  locale={locale}
+                  minorPerTick={units(selected.instrument.quoteUnitsPerPriceTick)}
+                  submit={submit}
+                  readAccepted={(order) => readAccepted(selected.instrument.instrumentId, order)}
+                />
+              </EconomySection>
+            )}
+          </div>
+          <EconomySection title={m.economy_your_orders()}>
+            {selected.orders.orders.length ? (
+              <ul className="divide-y">
+                {selected.orders.orders.map((order) => (
+                  <li key={order.orderId} className="space-y-1 py-3 text-sm">
+                    <EconomyLink
+                      href={economyHref(locale, {
+                        kind: 'market',
+                        search: { ...orderSearch, instrument: order.instrumentId, order: order.orderId },
+                      })}
+                    >
+                      {m.economy_order_title({
+                        sequence: units(order.sequence),
+                        side: order.side === 'buy' ? m.economy_buy() : m.economy_sell(),
+                      })}
+                    </EconomyLink>
+                    <div className="text-muted-foreground">
+                      {orderState(order)} ·{' '}
+                      {m.economy_order_remaining({ remaining: units(order.remainingLots), total: units(order.lots) })}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">{m.economy_no_orders()}</p>
+            )}
+            <MarketMoves
+              name="orders"
+              locale={locale}
+              search={{ ...search, instrument: selected.instrument.instrumentId }}
+              next={selected.orders.next}
+            />
+          </EconomySection>
+          {selected.order && selected.fills && (
+            <EconomySection
+              title={m.economy_order_title({
+                sequence: units(selected.order.sequence),
+                side: selected.order.side === 'buy' ? m.economy_buy() : m.economy_sell(),
+              })}
+            >
+              <EconomyFacts
+                entries={[
+                  [m.economy_status(), orderState(selected.order)],
+                  [m.economy_limit_price(), units(selected.order.price)],
+                  [
+                    m.economy_order_lots_left(),
+                    m.economy_order_remaining({
+                      remaining: units(selected.order.remainingLots),
+                      total: units(selected.order.lots),
+                    }),
+                  ],
+                ]}
+              />
+              {admission.cancel && selected.order.status === 'resting' && (
+                <CancelOrder
+                  key={selected.order.orderId}
+                  instrument={selected.instrument.instrumentId}
+                  order={selected.order.orderId}
+                  submit={submit}
+                  refresh={refresh}
+                />
+              )}
+              <h3 className="font-semibold">{m.economy_your_fills()}</h3>
+              {selected.fills.fills.length ? (
+                <ol className="divide-y">
+                  {selected.fills.fills.map((fill, index) => (
+                    <li key={index}>
+                      <OrderFill
+                        fill={fill}
+                        instrument={selected.instrument}
+                        wallet={admission.wallet}
+                        locale={locale}
+                      />
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-muted-foreground">{m.economy_no_fills()}</p>
+              )}
+              <MarketMoves name="fills" locale={locale} search={search} next={selected.fills.next} />
+            </EconomySection>
+          )}
+          <EconomySection title={m.economy_settled_trades()}>
+            {selected.trades.trades.length ? (
+              <ul className="divide-y">
+                {selected.trades.trades.map((trade, index) => (
+                  <li className="py-3" key={index}>
+                    <EconomyFacts
+                      entries={[
+                        [m.economy_settlement_time(), <EconomyTime time={trade.settledAt} locale={locale} />],
+                        [m.economy_execution_price(), units(trade.price)],
+                        [m.economy_lots(), units(trade.lots)],
+                      ]}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">{m.economy_no_trades()}</p>
+            )}
+            <MarketMoves
+              name="trades"
+              locale={locale}
+              search={{ ...search, instrument: selected.instrument.instrumentId }}
+              next={selected.trades.next}
+            />
+          </EconomySection>
+        </div>
+      )}
+    </>
+  );
+}

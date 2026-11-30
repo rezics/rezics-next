@@ -11,7 +11,11 @@ test('conflict and canceled Save As retain dirty bytes and original visit until 
 
   const files: LocalFilePort = {
     open: async () => ({ handle: openHandle, name: openHandle + '.md', source: disk.get(openHandle)! }),
-    save: async (handle) => ({ status: 'conflict', externalSource: disk.get(handle)! }),
+    save: async (handle) => ({
+      status: 'conflict',
+      externalSource: disk.get(handle)!,
+      recoveryName: 'rezics-recovery-test/previous.markdown',
+    }),
     saveAs: async (_, source) => {
       if (cancel) return null;
       disk.set('copy', source);
@@ -27,10 +31,12 @@ test('conflict and canceled Save As retain dirty bytes and original visit until 
   disk.set('original', externalSource);
   await session.save();
   expect(session.conflict?.externalSource).toBe(externalSource);
+  expect(session.conflict?.recoveryName).toBe('rezics-recovery-test/previous.markdown');
   await session.saveAs();
   expect(session.source).toBe(mine);
   expect(session.dirty).toBe(true);
   expect(session.visit).toBe(visit);
+  expect(session.conflict?.recoveryName).toBe('rezics-recovery-test/previous.markdown');
   expect(disk.get('original')).toBe(externalSource);
 
   session.keepBuffer();

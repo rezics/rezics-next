@@ -300,6 +300,7 @@ export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
                                     entries: {
                                         position: string;
                                         operationId: string;
+                                        relatedOperationId?: string;
                                         kind: "capture" | "chargeback" | "credit_expiry" | "deposit" | "expire" | "issue" | "redeem" | "release" | "reserve" | "transfer" | "withdrawal" | "withdrawal_refusal" | "withdrawal_return";
                                         postedDelta: string;
                                         heldDelta: string;

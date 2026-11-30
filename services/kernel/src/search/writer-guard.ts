@@ -1984,14 +1984,19 @@ export function createSearchWriterGuard(options: {
       token: string,
       receipt: IdentityNativeReceipt,
       actions: readonly IndexAction[],
-      transport = options.search,
+      {
+        transport = options.search,
+        previousOutcomeUncertain = false,
+      }: { transport?: OpenSearch; previousOutcomeUncertain?: boolean } = {},
     ) {
-      const outcomes = await submitSubjectRelay(transport, options.index, writeAlias, actions);
+      const outcomes = await submitSubjectRelay(transport, options.index, writeAlias, actions, {
+        previousOutcomeUncertain,
+      });
       const retained = outcomes.items.flatMap((item, offset) =>
         item === null ? [] : [{ id: actions[offset]!.id, item }],
       );
       if (retained.length) {
-        await runCommand(options.pool, commandOptions, async (tx, context) => {
+        const retention = await runCommand(options.pool, commandOptions, async (tx, context) => {
           const hold = await native(tx, context.transactionId);
           if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
           await gate(tx, hold, incarnation, writeAlias, false);
@@ -2017,9 +2022,15 @@ export function createSearchWriterGuard(options: {
               outcomes.kind === 'not_sent',
             ],
           );
-          if (saved.rowCount !== retained.length) throw unavailable('Search writer lost its original bulk dispatch');
-          return { value: null, events: changed() };
+          const complete = saved.rowCount === retained.length;
+          if (!complete && outcomes.kind === 'not_sent')
+            throw unavailable('Search writer lost its original bulk dispatch');
+          if (!saved.rowCount) return noEffect(false);
+          // A concurrent visibility proof can already have settled a sibling.
+          // Keep the positive receipts for rows that still have this dispatch.
+          return { value: complete, events: changed() };
         });
+        if (!retention.value) throw unavailable('Search writer lost its original bulk dispatch');
       }
 
       if (outcomes.failure) throw outcomes.failure;
@@ -2030,17 +2041,28 @@ export function createSearchWriterGuard(options: {
         options.pool,
         async (tx) =>
           (
-            await tx.query<Omit<RelayDispatch, 'source_position'> & { relay_rejected_action: string }>(
-              `SELECT original_id, owner_epoch, writer_token, writer_transaction_id, writer_position::text,
-                  relay_intent, relay_rejected_action FROM search.identity_writer
-           WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3 AND original_id=ANY($4::uuid[])
-             AND closed_job IS NULL AND dispatch_state='dispatched' AND relay_rejected_action IS NOT NULL
-           ORDER BY original_id LIMIT 1`,
+            await tx.query<
+              Omit<RelayDispatch, 'source_position'> & { relay_rejected_action: string; confirmed_siblings: boolean }
+            >(
+              `SELECT r.original_id, r.owner_epoch, r.writer_token, r.writer_transaction_id, r.writer_position::text,
+                  r.relay_intent, r.relay_rejected_action, EXISTS (
+                    SELECT FROM search.identity_writer AS w
+                    WHERE (w.partition_no,w.physical_target,w.incarnation,w.owner_epoch)=
+                          (r.partition_no,r.physical_target,r.incarnation,r.owner_epoch)
+                      AND w.original_id=ANY($4::uuid[]) AND w.dispatch_state='dispatched'
+                      AND w.writer_token IS NOT NULL AND w.relay_receipt IS NOT NULL
+                  ) AS confirmed_siblings
+           FROM search.identity_writer AS r
+           WHERE r.partition_no=$1 AND r.physical_target=$2 AND r.incarnation=$3 AND r.original_id=ANY($4::uuid[])
+             AND r.closed_job IS NULL AND r.dispatch_state='dispatched' AND r.relay_rejected_action IS NOT NULL
+           ORDER BY r.original_id LIMIT 1`,
               [partition, options.index, incarnation, ids],
             )
           ).rows[0],
       );
       if (!row) return;
+      // A second rejection must leave the checkpoint held without stranding a confirmed sibling.
+      if (row.confirmed_siblings) await recoverRelay('confirmed');
       const action = decodeRejectedSubjectRelay(row.relay_rejected_action);
       const receipt = {
         partition,
@@ -2141,6 +2163,7 @@ export function createSearchWriterGuard(options: {
       if (!admitted.value) return false;
       // External versioning handles a late original request. The retained digest
       // admits only the original body, and settlement still needs engine evidence.
+      // A pre-send rejection of this replay cannot resolve an earlier attempt.
       await checkAllocation();
       await submit(
         original.writer_token,
@@ -2151,10 +2174,13 @@ export function createSearchWriterGuard(options: {
           position,
         },
         [action],
+        { previousOutcomeUncertain: true },
       );
       return true;
     }
-    const recoverVisibleActions = async (includeLegacy: boolean) => {
+    type RecoveryEvidence = 'all' | 'withoutLegacy' | 'confirmed';
+    type VisibleRelayAction = { row: RelayDispatch; retained: string | null; action: IndexAction };
+    const recoverVisibleActions = async (evidence: RecoveryEvidence) => {
       const dispatched = await withReadTransaction(options.pool, async (tx) => {
         const owner = await readPartition(tx, partition);
         if (!owner || owner.writeState !== 'active') return [];
@@ -2165,14 +2191,14 @@ export function createSearchWriterGuard(options: {
            WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3 AND owner_epoch=$4
              AND original_id=ANY($5::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
              AND relay_rejected_action IS NULL AND (
-               (relay_receipt IS NULL AND (relay_intent IS NOT NULL OR ($6 AND repair_locator IS NULL)))
+               ($7 AND relay_receipt IS NULL AND (relay_intent IS NOT NULL OR ($6 AND repair_locator IS NULL)))
                OR (relay_receipt IS NOT NULL AND relay_receipt::jsonb->>'op'='index' AND EXISTS (
                  SELECT FROM search.type_collection_rank_build WHERE (partition_no,physical_target,incarnation)=(0,$2,$3)
                    AND phase IN ('backfill','ready')
                ))
              )
            ORDER BY original_id`,
-          [partition, options.index, incarnation, owner.epoch, ids, includeLegacy],
+          [partition, options.index, incarnation, owner.epoch, ids, evidence === 'all', evidence !== 'confirmed'],
         );
         return rows;
       });
@@ -2210,25 +2236,29 @@ export function createSearchWriterGuard(options: {
         if (!/^[1-9]\d{0,15}:[a-f0-9]{64}$/.test(row.relay_intent)) throw pending;
         expected.set(row.original_id, row.relay_intent);
       }
-      const actions = expected.size
+      const { actions, missingIds } = expected.size
         ? await proveSubjectRelayDispatch(options.search, options.index, expected)
-        : new Map<string, IndexAction>();
-      return new Map(
-        dispatched.map(({ relay_receipt, ...row }) => [
-          row.original_id,
-          { row, retained: relay_receipt, action: actions.get(row.original_id)! },
-        ]),
-      );
+        : { actions: new Map<string, IndexAction>(), missingIds: [] };
+      const proven = new Map<string, VisibleRelayAction>();
+      for (const { relay_receipt, ...row } of dispatched) {
+        const action = actions.get(row.original_id);
+        if (action) proven.set(row.original_id, { row, retained: relay_receipt, action });
+      }
+      return { proven, missingIds };
     };
     const settleRelay = async (
       ownToken: string | null,
-      includeLegacy = true,
+      evidence: RecoveryEvidence = 'all',
       submitted: readonly IndexAction[] = [],
     ) => {
       const ownActions = new Map(submitted.map((action) => [action.id, action]));
-      const proven = ownToken
-        ? new Map<string, { row: RelayDispatch; retained: string | null; action: IndexAction }>()
-        : await recoverVisibleActions(includeLegacy);
+      const { proven, missingIds } = ownToken
+        ? { proven: new Map<string, VisibleRelayAction>(), missingIds: [] }
+        : await recoverVisibleActions(evidence);
+      const pendingProof = missingIds.length
+        ? new SubjectRelayProofPending('Search relay original dispatch is not visible', missingIds)
+        : null;
+      if (pendingProof && !proven.size) throw pendingProof;
       // First prove the original allocation is still addressed by the retained write alias.
       await checkAllocation();
       const result = await runCommand(options.pool, commandOptions, async (tx, context) => {
@@ -2253,8 +2283,9 @@ export function createSearchWriterGuard(options: {
              AND original_id=ANY($5::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
              AND ($6::uuid IS NULL OR writer_token=$6)
              AND relay_rejected_action IS NULL AND (relay_receipt IS NOT NULL OR original_id=ANY($7::uuid[]))
+             AND NOT (original_id=ANY($8::uuid[]))
            ORDER BY original_id FOR UPDATE`,
-          [partition, options.index, incarnation, completion.epoch, ids, ownToken, [...proven.keys()]],
+          [partition, options.index, incarnation, completion.epoch, ids, ownToken, [...proven.keys()], missingIds],
         );
         if (ownToken && rows.length !== ids.length) throw unavailable('Search relay lost its original bulk receipt');
         if (!rows.length) return noEffect(false);
@@ -2337,21 +2368,24 @@ export function createSearchWriterGuard(options: {
         );
         return { value: true, events: changed() };
       });
+      // Record exact effects before requesting a replay, but keep batch completion behind the unresolved IDs.
+      if (pendingProof) throw pendingProof;
       return result.value;
     };
 
-    async function recoverRelay(includeLegacy = true) {
+    async function recoverRelay(evidence: RecoveryEvidence = 'all') {
       try {
-        return await settleRelay(null, includeLegacy);
+        return await settleRelay(null, evidence);
       } catch (error) {
-        if (error instanceof TypeCollectionRankReadbackRequired) return settleRelay(null, includeLegacy);
+        if (error instanceof TypeCollectionRankReadbackRequired) return settleRelay(null, evidence);
         if (
+          evidence === 'confirmed' ||
           !(error instanceof SubjectRelayProofPending) ||
           !error.missingIds?.length ||
           !(await retryReceiptlessIndex(error.missingIds))
         )
           throw error;
-        return settleRelay(null, includeLegacy);
+        return settleRelay(null, evidence);
       }
     }
 
@@ -2390,7 +2424,7 @@ export function createSearchWriterGuard(options: {
       const custody = relayCustody({ partition, deadline: context.deadline }, [original.original_id], target);
       if (original.rejected) await custody.retryRejected();
       try {
-        return await custody.recoverRelay(false);
+        return await custody.recoverRelay('withoutLegacy');
       } catch (error) {
         if (error instanceof SubjectRelayProofPending) return false;
         throw error;
@@ -3104,8 +3138,8 @@ export function createSearchWriterGuard(options: {
               }
             : options.search;
         if (relay) {
-          await submit(token, receipt, actions, transport);
-          await settleRelay(token, true, actions);
+          await submit(token, receipt, actions, { transport });
+          await settleRelay(token, 'all', actions);
           return;
         }
         await writeIndexActions(transport, options.index, actions, { rejectConflicts: true, writeAlias });

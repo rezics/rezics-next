@@ -84,6 +84,8 @@ import { economySpotRoutes, type SpotAccessPort } from '../economy/spot-routes.t
 import { economyMarketRoutes, type EconomyMarketPort } from '../economy/market-routes.ts';
 import { economyMarketRepairRoutes, type EconomyMarketRepairPort } from '../economy/market-repair-routes.ts';
 import { economyTestFundingRoutes, type EconomyTestFundingPort } from '../economy/test-funding-routes.ts';
+import { economyPredictionRoutes } from '../economy/prediction-routes.ts';
+import type { PredictionReadPort } from '../economy/prediction/contract.ts';
 import type { EconomyWalletPort } from '../economy/contract.ts';
 import { collectionRoutes } from '../library/collection-routes.ts';
 import { continueRoutes } from '../library/continue-routes.ts';
@@ -216,6 +218,7 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   economyMarket?: EconomyMarketPort;
   economyMarketRepair?: EconomyMarketRepairPort;
   economyTestFunding?: EconomyTestFundingPort;
+  economyPrediction?: PredictionReadPort;
   moneyPolicy?: CommerceMoneyPolicy;
   content?: ContentRuntime &
     Partial<Pick<ContentBoardDependencies, 'cursorNow'>> & {
@@ -694,6 +697,11 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       );
     },
   });
+  if (dependencies.economyPrediction !== undefined)
+    economyPredictionRoutes(app as unknown as ReturnType<typeof createApp>, {
+      pool: dependencies.pool,
+      prediction: dependencies.economyPrediction,
+    });
   let progress: ReturnType<typeof progressRoutes>;
   progress = progressRoutes(commercial as unknown as ReturnType<typeof definitionRoutes>, {
     routeKey: dependencies.routeKey,
@@ -1283,6 +1291,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
   ReturnType<typeof achievementRoutes> &
+  ReturnType<typeof economyPredictionRoutes> &
   ReturnType<typeof progressRoutes> &
   ReturnType<typeof readingInsightsRoutes> &
   ReturnType<typeof yearlyCompletionGoalRoutes> &
