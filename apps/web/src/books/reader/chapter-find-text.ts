@@ -83,11 +83,17 @@ export function matchChapterFindBlocks(runs: readonly TextRun[], query: string):
   return [...matches];
 }
 
-export function canJumpToChapterFindBlock(body: HTMLElement, block: HTMLElement, query: string): boolean {
+export function isVisibleChapterBlock(body: HTMLElement, block: HTMLElement): boolean {
   if (!block.isConnected || !body.contains(block)) return false;
   for (let element: HTMLElement | null = block; element; element = element.parentElement) {
     if (excludedFromFind(element)) return false;
     if (element === body) break;
   }
-  return matchChapterFindBlocks(readChapterFindText(block), query).includes(block);
+  return true;
+}
+
+export function canJumpToChapterFindBlock(body: HTMLElement, block: HTMLElement, query: string): boolean {
+  return (
+    isVisibleChapterBlock(body, block) && matchChapterFindBlocks(readChapterFindText(block), query).includes(block)
+  );
 }
