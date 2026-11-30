@@ -4191,6 +4191,7 @@
   "knowledge_navigation_changed": "Diese Ansicht hat sich geändert oder die Rückkehr ist abgelaufen. Beginne diese Ebene neu, um die aktuelle Struktur zu lesen.",
   "knowledge_navigation_children": "Untergeordnete Einträge erkunden",
   "knowledge_navigation_collapse": "Unterseiten einklappen",
+  "knowledge_navigation_create_child": "Unternotiz erstellen",
   "knowledge_navigation_denied": "Diese private Ansicht ist für dein Konto nicht verfügbar.",
   "knowledge_navigation_depth": "Dieser Zweig hat die maximale Notizbuchtiefe erreicht. Fahre in einem anderen Zweig fort.",
   "knowledge_navigation_empty": "Du besitzt noch keine Notizbücher. Erstelle zunächst eine private Notiz zu einem Thema.",

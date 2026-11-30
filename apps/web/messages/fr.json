@@ -4191,6 +4191,7 @@
   "knowledge_navigation_changed": "Cette lecture a changé ou le retour a expiré. Recommencez ce niveau pour lire sa structure actuelle.",
   "knowledge_navigation_children": "Explorer les éléments enfants",
   "knowledge_navigation_collapse": "Replier les documents enfants",
+  "knowledge_navigation_create_child": "Créer une note enfant",
   "knowledge_navigation_denied": "Cette lecture privée n’est pas accessible à votre compte.",
   "knowledge_navigation_depth": "Cette branche a atteint la profondeur maximale du carnet. Continuez dans une autre branche.",
   "knowledge_navigation_empty": "Vous ne possédez pas encore de carnet. Créez une note privée depuis un sujet pour commencer.",

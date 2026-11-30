@@ -4191,6 +4191,7 @@
   "knowledge_navigation_changed": "結構已變更或返回已過期。請重新讀取此層以查看目前結構。",
   "knowledge_navigation_children": "瀏覽子項",
   "knowledge_navigation_collapse": "收合子文件",
+  "knowledge_navigation_create_child": "建立子筆記",
   "knowledge_navigation_denied": "你的帳戶無法存取此私人閱讀。",
   "knowledge_navigation_depth": "此分支已達筆記本層級上限。請在其他分支繼續瀏覽。",
   "knowledge_navigation_empty": "你還沒有自己的筆記本。從主題頁面建立私人筆記即可開始。",

@@ -38,6 +38,9 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
   const move = useOperationAdmission('knowledge_notebook.move_placement');
   const history = useOperationAdmission('knowledge_notebook.structure_history');
   const create = useOperationAdmission('knowledge_notebook.create');
+  const createDocument = useOperationAdmission('knowledge_document.create');
+  const readDocument = useOperationAdmission('knowledge_document.private_read');
+  const canCreateChild = createDocument === 'available' && readDocument === 'available';
   const admission = notebookId === undefined ? owned : outline;
   const locale = getLocale();
   const viewer = session.state === 'signed-in' ? session.subject : null;
@@ -74,6 +77,7 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
       : 'closed';
   const operations = useMemo<KnowledgeNavigationOperations>(
     () => ({
+      canCreateChild,
       read: (request) =>
         readKnowledgeNavigationVisit({
           data: { request, expected: { viewer, csrfToken } },
@@ -117,7 +121,7 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
         };
       },
     }),
-    [binding, notebookId, move, history],
+    [binding, notebookId, move, history, canCreateChild],
   );
   const address = useMemo<KnowledgeNavigationAddress>(
     () =>

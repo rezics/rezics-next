@@ -4191,6 +4191,7 @@
   "knowledge_navigation_changed": "구조가 변경되었거나 돌아가기 유효 기간이 만료되었습니다. 이 단계를 다시 시작하여 현재 구조를 확인하세요.",
   "knowledge_navigation_children": "하위 항목 탐색",
   "knowledge_navigation_collapse": "하위 문서 접기",
+  "knowledge_navigation_create_child": "하위 노트 만들기",
   "knowledge_navigation_denied": "이 계정에서는 이 비공개 읽기를 이용할 수 없습니다.",
   "knowledge_navigation_depth": "이 분기는 노트북의 최대 깊이에 도달했습니다. 다른 분기에서 계속하세요.",
   "knowledge_navigation_empty": "아직 소유한 노트북이 없습니다. 주제에서 비공개 노트를 만들어 시작하세요.",

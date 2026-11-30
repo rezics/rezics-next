@@ -4370,6 +4370,7 @@
   "knowledge_navigation_changed": "This reading changed or its return expired. Restart this parent to read its current structure.",
   "knowledge_navigation_children": "Explore children",
   "knowledge_navigation_collapse": "Collapse children",
+  "knowledge_navigation_create_child": "Create child note",
   "knowledge_navigation_denied": "This private reading is not available to your account.",
   "knowledge_navigation_depth": "This branch has reached the notebook depth limit. Continue in another branch.",
   "knowledge_navigation_empty": "You have no owned notebooks yet. Create a private note from a Subject to begin.",
