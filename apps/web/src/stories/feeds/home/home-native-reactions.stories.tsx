@@ -5,20 +5,23 @@ import { HomeFeed } from '../../../features/pages/home-feed';
 import type { FeedItem, FeedPage } from '../../../features/pages/home-feed-read';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { Button } from '@rezics/ui/shadcn/button';
+import { reactionKinds } from '@rezics/ui/reactions';
+
+function preparedClient(anonymous: boolean) {
+  const client = new QueryClient();
+  client.setQueryData(
+    ['session'],
+    anonymous
+      ? { state: 'signed-out', subject: null, csrfToken: null }
+      : { state: 'signed-in', subject: 'prepared-reader', csrfToken: 'prepared-csrf' },
+  );
+  return client;
+}
 
 function PreparedHome({ anonymous = false }: { anonymous?: boolean }) {
   const [signedIn, setSignedIn] = useState(!anonymous);
   const [revision, setRevision] = useState(0);
-  const client = useMemo(() => {
-    const client = new QueryClient();
-    client.setQueryData(
-      ['session'],
-      anonymous
-        ? { state: 'signed-out', subject: null, csrfToken: null }
-        : { state: 'signed-in', subject: 'prepared-reader', csrfToken: 'prepared-csrf' },
-    );
-    return client;
-  }, [anonymous]);
+  const client = useMemo(() => preparedClient(anonymous), [anonymous]);
   const result = useMemo(() => {
     const feedItems = ['discussion', 'review', 'post', 'reply'].map((kind, index): FeedItem => {
       const id = `00000000-0000-7000-8000-${String(revision * 10 + index).padStart(12, '0')}`;
@@ -60,10 +63,7 @@ function PreparedHome({ anonymous = false }: { anonymous?: boolean }) {
   return (
     <QueryClientProvider client={client}>
       <div className="space-y-4 p-4">
-        <p role="note">
-          Prepared Home responses. The installed generated client omits reaction fields, so counts remain unavailable.
-          These fixtures do not prove native delivery, including anonymous Content discovery.
-        </p>
+        <p role="note">These prepared rows omit reaction fields to show unavailable counts and actions.</p>
         <div className="flex flex-wrap gap-4">
           <Button type="button" variant="link" size="sm" onClick={() => setRevision(revision + 1)}>
             Replace page
@@ -86,6 +86,44 @@ function PreparedHome({ anonymous = false }: { anonymous?: boolean }) {
   );
 }
 
+const reviewId = '00000000-0000-7000-8000-000000000419';
+const reviewTitle = 'Prepared public review';
+const reviewTarget = { targetKind: 'thread', targetId: reviewId } as const;
+const advisedReview = {
+  id: 'prepared:review',
+  source: 'discovery',
+  occurredAt: null,
+  key: { owner: 'content', kind: 'review', route: 0, id: reviewId },
+  summary: {
+    id: reviewId,
+    kind: 'review',
+    title: reviewTitle,
+    author: { displayName: 'Marisol-Fernández de la Cruz · 長谷川 鈴木', handle: 'reader' },
+    excerpt: 'A public review with disclosed reaction counts.',
+    reactionTarget: reviewTarget,
+    reactions: { like: 3, love: 1 },
+    viewerReaction: 'love',
+    reactionAdvice: { target: reviewTarget, state: 'current', allowed: [...reactionKinds] },
+  },
+  destination: { kind: 'thread', id: reviewId, title: reviewTitle },
+} satisfies FeedItem;
+
+function AdvisedReview() {
+  const [client] = useState(() => preparedClient(false));
+  const [page] = useState<FeedPage>(() => ({
+    feedItems: [advisedReview],
+    next: null,
+    asOf: '2026-11-04T00:00:00Z',
+    sources: { following: 'not_requested', discovery: 'ready', continue: 'not_requested' },
+    reactionsAsOf: { epoch: 1, position: '1' },
+  }));
+  return (
+    <QueryClientProvider client={client}>
+      <HomeFeed result={{ state: 'ready', page }} locale={getLocale()} signedIn />
+    </QueryClientProvider>
+  );
+}
+
 const meta = {
   title: 'Feeds/Home/Native Reactions',
   id: 'pages-discovery-home-native-reactions-prepared',
@@ -99,3 +137,8 @@ type Story = StoryObj<typeof meta>;
 export const CurrentViewer: Story = {};
 
 export const Anonymous: Story = { ...CurrentViewer, args: { anonymous: true } };
+
+export const ReviewWithCurrentAdvice: Story = {
+  render: () => <AdvisedReview />,
+  globals: { viewport: { value: 'phone390' }, theme: 'light', locale: 'en' },
+};
