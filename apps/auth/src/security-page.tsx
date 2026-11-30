@@ -240,6 +240,7 @@ function SecurityPageView({
   const targetReview = operation?.kind === 'review' ? operation : null;
   const recovery = operation?.kind === 'recovery' ? operation : null;
   const otherSessions = operation?.kind === 'other-sessions' ? operation : null;
+  const otherSessionsRequireStepUp = page?.actions.revoke_other_sessions === 'step-up-required';
   const registrationRecovery = operation?.kind === 'registration-review' ? operation : null;
   const reading = recovery?.reading ?? false;
   const operationBlocked = operation !== null;
@@ -1637,9 +1638,21 @@ function SecurityPageView({
                 {sessionError ? <ErrorAlert>{sessionError}</ErrorAlert> : null}
                 {otherSessions?.phase === 'review' ? (
                   <SecurityActionReview
-                    title={m.auth_security_other_sessions_review()}
-                    consequence={<p>{m.auth_security_other_sessions_consequence()}</p>}
-                    confirmLabel={m.auth_security_other_sessions_confirm()}
+                    title={
+                      otherSessionsRequireStepUp ? m.auth_step_up_heading() : m.auth_security_other_sessions_review()
+                    }
+                    consequence={
+                      <p>
+                        {otherSessionsRequireStepUp
+                          ? m.auth_security_other_sessions_step_up_consequence()
+                          : m.auth_security_other_sessions_consequence()}
+                      </p>
+                    }
+                    confirmLabel={
+                      otherSessionsRequireStepUp
+                        ? m.auth_security_other_sessions_step_up_action()
+                        : m.auth_security_other_sessions_confirm()
+                    }
                     confirm={() => void confirmOtherSessions(otherSessions)}
                     cancel={() => cancelOtherSessions(otherSessions)}
                   />
