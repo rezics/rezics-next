@@ -19,7 +19,7 @@ let large = 0;
 const directoryPageSize = 12;
 const largeFrontiers = Array.from(
   { length: Math.ceil(largeDirectoryEditions.length / directoryPageSize) - 1 },
-  (_, index) => `zone-directory-archive/+page=${index + 2}`,
+  (_, index) => `zone-directory-archive-page-${index + 2}`,
 );
 
 type HeldDirectoryRead = {
