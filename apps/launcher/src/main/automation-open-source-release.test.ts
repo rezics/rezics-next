@@ -13,6 +13,7 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
     const root = await mkdtemp(join(scratch, 'automation-open-source-release-'));
     const dataDir = join(root, 'profile');
     const script = resolve(import.meta.dir, '../../scripts/host.ts');
+    const command = join(root, 'rezics-launcher-host');
     const catalogUrl = 'https://catalog.example.test';
     const artifactUrl = 'https://artifacts.example.test';
     const catalogue = '/v1/launcher/packages';
@@ -114,7 +115,7 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       });
 
     async function invoke(args: string[], input?: object) {
-      const child = Bun.spawn([process.execPath, script, '--data-dir', dataDir, ...args], {
+      const child = Bun.spawn([command, '--data-dir', dataDir, ...args], {
         stdin: input ? new Blob([JSON.stringify(input)]) : 'ignore',
         stdout: 'pipe',
         stderr: 'pipe',
@@ -142,6 +143,12 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
     }
 
     try {
+      const built = await Bun.build({
+        entrypoints: [script],
+        compile: { outfile: command, autoloadDotenv: false, autoloadBunfig: false },
+        define: { REZICS_PACKAGED_LAUNCHER_HOST: 'true' },
+      });
+      if (!built.success) throw new AggregateError(built.logs, 'Could not build the Launcher Host CLI fixture.');
       host = await openHost();
       expect(damaged.length).toBe(intact.length);
       expect(damaged).not.toEqual(intact);
