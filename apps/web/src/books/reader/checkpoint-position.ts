@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import type { CheckpointAddress, CheckpointView } from './checkpoint-api';
+import { isVisibleChapterBlock } from './chapter-find-text';
 import type { BookPage } from './source';
 
 type DocumentPosition = NonNullable<CheckpointAddress['documentPosition']>;
@@ -8,6 +9,8 @@ type DocumentPosition = NonNullable<CheckpointAddress['documentPosition']>;
 export type CheckpointPosition = {
   capture: (controls: HTMLElement | null) => DocumentPosition | null;
   restore: (checkpoint: CheckpointView, controls: HTMLElement | null) => void;
+  hasAnchor: (position: DocumentPosition) => boolean;
+  reveal: (position: DocumentPosition, controls: HTMLElement | null) => boolean;
 };
 
 export function matchesCheckpointChapter(address: CheckpointAddress, page: BookPage): boolean {
@@ -43,6 +46,29 @@ function visibleTop(viewport: Window, controls: HTMLElement | null): number {
   // Do not select text behind the app header or an on-screen checkpoint panel.
   const covered = rect && rect.top < viewport.innerHeight && rect.bottom > header ? rect.bottom : header;
   return covered + 16;
+}
+
+function checkpointAnchor(body: HTMLElement, blockId: string): HTMLElement | undefined {
+  const css = body.ownerDocument.defaultView?.CSS;
+  if (typeof css?.escape === 'function' && !blockId.includes('\0')) {
+    return body.querySelector<HTMLElement>(`[data-block-id="${css.escape(blockId)}"]`) ?? undefined;
+  }
+  for (const element of body.querySelectorAll<HTMLElement>('[data-block-id]')) {
+    if (element.getAttribute('data-block-id') === blockId) return element;
+  }
+}
+
+function visibleAnchor(body: HTMLElement, anchor: HTMLElement | undefined): anchor is HTMLElement {
+  if (!anchor || !isVisibleChapterBlock(body, anchor)) return false;
+  const rect = anchor.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+function revealAnchor(body: HTMLElement, anchor: HTMLElement, controls: HTMLElement | null) {
+  const viewport = body.ownerDocument.defaultView!;
+  const { header, pinned } = checkpointInsets(viewport, controls);
+  const inset = header + (pinned ? (controls?.getBoundingClientRect().height ?? 0) : 0) + 16;
+  viewport.scrollBy({ top: anchor.getBoundingClientRect().top - inset, behavior: 'instant' });
 }
 
 /** One bounded, explicit Save scan. Geometry chooses a block, never a character offset. */
@@ -137,6 +163,21 @@ export function createCheckpointPosition(
       const body = currentArticle();
       return body ? captureCheckpointBlock(body, controls) : null;
     },
+    hasAnchor({ blockId }) {
+      const body = currentArticle();
+      return body !== null && visibleAnchor(body, checkpointAnchor(body, blockId));
+    },
+    reveal({ blockId }, controls) {
+      const body = currentArticle();
+      if (!body) return false;
+      const anchor = checkpointAnchor(body, blockId);
+      if (!visibleAnchor(body, anchor)) return false;
+      attempted = true;
+      if (frame !== null) body.ownerDocument.defaultView!.cancelAnimationFrame(frame);
+      frame = null;
+      revealAnchor(body, anchor, controls);
+      return true;
+    },
     restore(checkpoint, controls) {
       if (attempted) return;
       attempted = true;
@@ -151,31 +192,13 @@ export function createCheckpointPosition(
         !matchesCheckpointChapter(checkpoint.address, page)
       )
         return;
-      const { blockId } = checkpoint.address.documentPosition;
-      // Look up the exact block within the admitted article without collecting every anchor.
-      const css = body.ownerDocument.defaultView?.CSS;
-      let anchor: HTMLElement | null = null;
-      if (typeof css?.escape === 'function' && !blockId.includes('\0')) {
-        anchor = body.querySelector<HTMLElement>(`[data-block-id="${css.escape(blockId)}"]`);
-      } else {
-        for (const element of body.querySelectorAll<HTMLElement>('[data-block-id]')) {
-          if (element.getAttribute('data-block-id') !== blockId) continue;
-          anchor = element;
-          break;
-        }
-      }
+      const anchor = checkpointAnchor(body, checkpoint.address.documentPosition.blockId);
       if (!anchor) return;
       const viewport = body.ownerDocument.defaultView!;
       frame = viewport.requestAnimationFrame(() => {
         frame = null;
-        if (currentArticle() !== body || moved || changedViewport(viewport) || !body.contains(anchor)) return;
-        const rect = anchor.getBoundingClientRect();
-        // A hidden spoiler or otherwise unrendered anchor must not redirect the viewport.
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const { header, pinned } = checkpointInsets(viewport, controls);
-        // A pinned panel follows the restored block; an unpinned one scrolls out of the way.
-        const inset = header + (pinned ? (controls?.getBoundingClientRect().height ?? 0) : 0) + 16;
-        viewport.scrollBy({ top: rect.top - inset, behavior: 'instant' });
+        if (currentArticle() !== body || moved || changedViewport(viewport) || !visibleAnchor(body, anchor)) return;
+        revealAnchor(body, anchor, controls);
       });
     },
   };
