@@ -1,5 +1,6 @@
 /** Mechanical Source work leaf. Capability hubs and Source consumers import this entry. */
-import { discardConnection } from '../database/pool.ts';
+import { discardConnection, withQueryAccounting } from '../database/pool.ts';
+import { AccessWorkAccounting, type AccessWork } from '../access/work.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient, QueryConfig, QueryResult } from 'pg';
@@ -750,6 +751,48 @@ export class CollectionSourceLedger {
         if (isReceipt(receipt)) this.take(receipt);
       }
       throw error;
+    }
+  }
+  async authorize<T>(operation: (access: AccessWorkAccounting) => Promise<T>): Promise<T> {
+    const native = new NativeCollectionWork(this.allowance(), this.deadline);
+    // Access's keys account for permission lookups. Native Collection probes charge the candidate keys.
+    const dimensions = (access: AccessWork): WorkDimensions => ({
+      ...zero(),
+      nativeRows: access.rows,
+      nativePoints: access.points,
+      witnessKeys: access.witnesses,
+      emptySeeks: access.emptySeeks,
+      bytes: access.bytes,
+    });
+    const access = new AccessWorkAccounting(
+      {
+        reserve(_operation, bound) {
+          const held = native.reserve(dimensions(bound));
+          held.dispatch();
+          return { settle: (actual) => held.settle({ ...dimensions(actual), nativeRows: bound.rows }) };
+        },
+      },
+      this.deadline,
+    );
+    try {
+      return await withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          async query(sql, _values, dispatch) {
+            // The owner already charges its keyed reads, parameters and results.
+            const held = native.reserve({ ...zero(), statements: 1, bytes: Buffer.byteLength(sql) });
+            held.dispatch();
+            try {
+              return await dispatch();
+            } finally {
+              held.settle();
+            }
+          },
+        },
+        () => operation(access),
+      );
+    } finally {
+      this.take(native.receipt());
     }
   }
   async bounded<T>(

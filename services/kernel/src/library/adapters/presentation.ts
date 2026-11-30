@@ -68,6 +68,13 @@ export type NativeLibraryPresentationPorts = {
     IdentityMapping,
     SubjectReferenceObservation & Readonly<{ work: WorkDimensions }>
   >;
+  readExactSubjectReference(
+    context: LibraryIdentityContext & {
+      at: AuthoritativeTime;
+      context: AccessContext & { work: AccessWorkAccounting };
+    },
+    id: string,
+  ): Promise<SubjectReferenceObservation>;
   readMappings(
     pool: Pool,
     ids: readonly string[],
@@ -158,6 +165,7 @@ export function createNativeLibraryPresentation(ports: NativeLibraryPresentation
     builtinOriginalInputs: (pool: Pool, accountId: string, after: string | null, limit: number) =>
       readNativeBuiltinOriginalInputs(ports, pool, accountId, after, limit),
     identity: createSubjectAnchorApplication(identity),
+    readExactSubjectReference: ports.readExactSubjectReference,
     readMappings,
     admitOwner: createBuiltinOwnerAdmission(ports.accountEligibility),
     fullMembers(

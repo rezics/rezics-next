@@ -20,7 +20,7 @@ import {
   type CollectionSourceWorkState,
 } from './collection-source-work-native.ts';
 
-import { peekLibraryDomain } from './domain-binding.ts';
+import { peekLibraryDomain, requireLibraryPresentation } from './domain-binding.ts';
 import { builtinCollectionId, type BuiltinCollectionKey } from './builtin-identity.ts';
 import { librarySemanticObservations } from './semantic-observation.ts';
 import type { LibrarySemanticObservationCapability } from './contract/semantic-observation.ts';
@@ -445,15 +445,33 @@ function createCollectionSourceRuntime(
       if (probe.result !== 'present') return probe.result;
       // Work has a live owner transaction. Ordinary reads release the home before resolving both Subject anchors.
       if (input.work) return 'present';
-      const resolved = await l.bounded(
-        { nativeRows: 8192, nativePoints: 128, statements: 128, bytes: 1024 * 1024 },
-        () =>
-          resolveSubject(dependencies, input.actor, originalId, input.at, {
-            pool: dependencies.pool,
-            deadline: input.deadline,
-          }),
-      );
-      if (resolved?.subjectId !== input.subjectId) return 'absent';
+      const context = { pool: dependencies.pool, deadline: input.deadline };
+      let exact = false;
+      // The current canonical identity still requires a fresh native reference and Access decision.
+      if (originalId === input.subjectId && saved.metadata.authority === 'curated') {
+        const { canonical } = semanticObservations();
+        const [mapping] = await l.bounded(canonical.mappingWork([originalId]), async () => {
+          const result = await canonical.readMappings(dependencies.pool, [originalId]);
+          return result.value;
+        });
+        if (mapping?.state === 'mapped' && mapping.terminal === originalId) {
+          const reference = await l.authorize((work) =>
+            requireLibraryPresentation().readExactSubjectReference(
+              { ...dependencies, actor: input.actor, at: input.at, context: { ...context, work } },
+              originalId,
+            ),
+          );
+          if (reference.state === 'absent') return 'absent';
+          exact = reference.state === 'present';
+        }
+      }
+      if (!exact) {
+        const resolved = await l.bounded(
+          { nativeRows: 8192, nativePoints: 128, statements: 128, bytes: 1024 * 1024 },
+          () => resolveSubject(dependencies, input.actor, originalId, input.at, context),
+        );
+        if (resolved?.subjectId !== input.subjectId) return 'absent';
+      }
       await revalidate(input, l, current);
       // The exact fact and the source admission may move while the Subject anchors are read.
       const final = await l.run((allowance) =>

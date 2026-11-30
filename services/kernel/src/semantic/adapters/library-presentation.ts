@@ -12,6 +12,10 @@ import type {
   LibrarySemanticSummaryContext,
 } from '../../library/contract/semantic-observation.ts';
 import type { WorkDimensions } from '../../library/contract/work-dimensions.ts';
+import { accessCheckout, EMPTY_ACCESS_WORK, type AccessWorkAccounting } from '../../access/work.ts';
+import { nativeSourceQuery } from '../../database/native-source-query.ts';
+import { withBoundedReadOnlyTransaction } from '../../database/pool.ts';
+import referenceRead from '../read-subject-reference.sql';
 
 export type LibrarySubjectIdentityContext = Readonly<{
   pool: Pool;
@@ -61,6 +65,40 @@ export function createLibrarySubjectIdentityAdapter(
       };
     },
   };
+}
+
+/** One current Subject reference for a caller that already established the identity mapping. */
+export async function readExactLibrarySubjectReference(
+  { pool, access, actor, at, context }: LibrarySubjectIdentityContext & {
+    at: AuthoritativeTime;
+    context: AccessContext & { work: AccessWorkAccounting };
+  },
+  id: string,
+): Promise<SubjectReferenceObservation> {
+  const route = routeOf(id);
+  if (route === null) return { state: 'absent' };
+  const { work, deadline } = context;
+  if (!access.prepare) work.unavailable('Semantic exact Subject Access preparation');
+  const check = await accessCheck(
+    access,
+    actor,
+    'subject:read',
+    { route, id, eligibility: subjectReadEligibility({ route, id }) },
+    { ...context, time: at },
+  );
+  if (!check.work) work.unavailable('Semantic exact Subject Access decision');
+  return accessCheckout(work, () =>
+    withBoundedReadOnlyTransaction<SubjectReferenceObservation>(pool, deadline, async (client) => {
+      // One Subject point and the latest redirect point. Both projected values are UUIDs.
+      const source = await work.run(
+        'semantic.subject-reference',
+        { ...EMPTY_ACCESS_WORK, rows: 10, points: 2, bytes: 256, emptySeeks: 2 },
+        () => nativeSourceQuery(client, referenceRead, { route, subject_id: id }),
+      );
+      if (!source || source.id !== id || !(await check(client, at))) return { state: 'absent' };
+      return source.redirect ? { state: 'redirect', from: id, to: source.redirect } : { state: 'present' };
+    }),
+  );
 }
 
 /** One native bounded summary observation; all its Source, cover and disclosure fences survive composition. */
