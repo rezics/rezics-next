@@ -24,6 +24,7 @@ import {
   QUESTION,
   RATING_SOURCES,
   type RatingSource,
+  type RatingSources,
   type SubjectOwnRating,
 } from './subject-ratings';
 import { readReactionCounts, readOwnReaction, type SubjectOwnReaction } from './subject-reactions';
@@ -831,7 +832,7 @@ export const subjectReactionsQuery = (id: string, locale: string) =>
   });
 
 export const subjectRatingQuery = (id: string, locale: string, source?: RatingSource) =>
-  queryOptions({
+  queryOptions<RatingSources>({
     ...publicRead,
     // The public question has no Work operand. Keep it out of the Work prefix invalidated after a vote.
     queryKey:
