@@ -226,3 +226,69 @@ test.serial('readers cannot enumerate the management roster and suspension or co
   const suspended = await call('GET', memberPath(publicRealm), fixture.owner);
   expect(suspended.status).toBe(401);
 });
+
+test.serial(
+  'a Realm manager removes only the reviewed current membership and retains a replayable receipt',
+  async () => {
+    const currentRealm = await realm();
+    const roster = memberPath(currentRealm);
+    const removal = `${roster}/${fixture.member.id}`;
+    const inspect = async () =>
+      json<{
+        viewer: { authority: string };
+        items: { accountId: string }[];
+        selected: {
+          episode: string;
+          membership: 'member' | 'none';
+          banState: string;
+          actions: { removeMember: unknown };
+        };
+      }>(await call('GET', `${roster}?accountId=${fixture.member.id}`));
+    await json(await call('POST', roster, fixture.owner, { accountId: fixture.member.id }), 202);
+    await driver.settle();
+    const original = await inspect();
+    const reviewed = { episode: original.selected.episode, authority: original.viewer.authority };
+    expect(original.selected.actions.removeMember).toMatchObject({
+      state: 'available',
+      method: 'DELETE',
+      path: removal,
+      body: { episode: reviewed.episode },
+      expectedStatus: 202,
+    });
+    expect((await call('DELETE', removal, fixture.outsider, reviewed)).status).toBe(403);
+    expect(
+      (
+        await call('DELETE', removal, fixture.owner, {
+          ...reviewed,
+          episode: reviewed.authority.replace('mra1', 'mep1'),
+        })
+      ).status,
+    ).toBe(412);
+
+    const key = JSON.stringify(crypto.randomUUID());
+    const receipt = await json<{ realmId: string; accountId: string; episode: string; workflowId: string }>(
+      await call('DELETE', removal, fixture.owner, reviewed, key),
+      202,
+    );
+    expect(receipt).toEqual({
+      realmId: currentRealm.realmId,
+      accountId: fixture.member.id,
+      episode: reviewed.episode,
+      workflowId: expect.any(String),
+    });
+    await driver.settle();
+    const after = await inspect();
+    expect(after.items).toEqual([]);
+    expect(after.selected).toMatchObject({ membership: 'none', banState: 'clear' });
+
+    await json(await call('POST', roster, fixture.owner, { accountId: fixture.member.id }), 202);
+    await driver.settle();
+    const rejoined = await inspect();
+    expect(rejoined.selected.membership).toBe('member');
+    expect(rejoined.selected.episode).not.toBe(reviewed.episode);
+    expect((await call('DELETE', removal, fixture.owner, reviewed)).status).toBe(412);
+    expect(await json(await call('DELETE', removal, fixture.owner, reviewed, key), 202)).toEqual(receipt);
+    await driver.settle();
+    expect((await inspect()).selected.episode).toBe(rejoined.selected.episode);
+  },
+);

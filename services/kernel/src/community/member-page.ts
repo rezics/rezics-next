@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { readCurrentResourceRolePage } from '../access/current-resource-roles.ts';
 import { readPublicIdentities } from './domain-ports.ts';
@@ -185,6 +185,39 @@ function cursorBinding(realmId: string, viewerAccountId: string): MemberCursorBi
     operation: 'community.realm.members',
     parameters: { realmId, viewer: viewerAccountId, limit: REALM_MEMBER_PAGE_SIZE },
   };
+}
+
+function sameRosterToken(expected: string, supplied: string): boolean {
+  const left = Buffer.from(expected);
+  const right = Buffer.from(supplied);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/** Resolve one current, certified episode in the command that accepts the removal. */
+export async function resolveRealmMemberRemoval(
+  client: Pick<PoolClient, 'query'>,
+  input: {
+    route: number;
+    realmId: string;
+    viewerAccountId: string;
+    accountId: string;
+    at: string;
+    tokens: KeyRing;
+    episode: string;
+    authority: string;
+  },
+): Promise<MemberAnchor | null> {
+  const partition = await readPartition(client, partitionOf(input.route));
+  if (!partition || partition.writeState !== 'active') return null;
+  const binding = { ...input, epoch: partition.epoch };
+  if (!sameRosterToken(realmMemberAuthorityToken(binding), input.authority)) return null;
+  const members = await readCurrentMembers(client, { ...input, accountIds: [input.accountId] });
+  const anchor = members.get(input.accountId);
+  return anchor?.committed &&
+    !anchor.terminalized &&
+    sameRosterToken(realmMemberEpisodeToken({ ...binding, anchor }), input.episode)
+    ? anchor
+    : null;
 }
 
 async function readCurrentMembers(

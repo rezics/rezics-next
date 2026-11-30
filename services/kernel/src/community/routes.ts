@@ -76,7 +76,9 @@ import { createRealmParticipationCheck } from './participation.ts';
 import {
   enqueueRealmJoin,
   enqueueRealmLeave,
+  enqueueRealmManagerRemoval,
   readOwnRealmMembership,
+  RealmMemberEpisodeChangedError,
   RealmMembershipConflictError,
   type MembershipDependencies,
 } from './join.ts';
@@ -323,6 +325,18 @@ const membershipState = t.Object(
   closed,
 );
 const addMemberInput = t.Object({ accountId: id }, closed);
+const membershipEpisode = t.String({ pattern: '^mep1\\.[0-9]{1,3}\\.[A-Za-z0-9_-]{43}$', maxLength: 64 });
+const removeMemberInput = t.Object(
+  {
+    episode: membershipEpisode,
+    authority: t.String({ pattern: '^mra1\\.[0-9]{1,3}\\.[A-Za-z0-9_-]{43}$', maxLength: 64 }),
+  },
+  closed,
+);
+const removeMemberReceipt = t.Object(
+  { realmId: id, accountId: id, episode: membershipEpisode, workflowId: accepted.properties.workflowId },
+  closed,
+);
 const publicationParams = t.Object({ realmId: t.String(), subjectId: t.String() }, closed);
 
 const lifecycleVersion = t.String({ pattern: '^(0|[1-9][0-9]{0,18})$' });
@@ -459,6 +473,7 @@ const memberAction = t.Union([
       body: t.Union([
         t.Object({ accountId: id }, closed),
         t.Object({ reason: t.String({ maxLength: 1024 }) }, closed),
+        t.Object({ episode: membershipEpisode }, closed),
         t.Null(),
       ]),
       expectedStatus: t.Union([t.Literal(202), t.Literal(200), t.Literal(204)]),
@@ -811,6 +826,7 @@ function communityProblem(error: unknown): never {
   if (error instanceof SpaceConflictError || error instanceof RealmConflictError)
     throw new ProblemError('precondition_failed');
   if (error instanceof RealmMembershipConflictError) throw new ProblemError('idempotency_conflict');
+  if (error instanceof RealmMemberEpisodeChangedError) throw new ProblemError('precondition_failed');
   throw error;
 }
 
@@ -868,7 +884,7 @@ function unavailableMemberAction() {
 function availableMemberAction(
   method: 'POST' | 'PUT' | 'DELETE',
   path: string,
-  body: { accountId: string } | { reason: string } | null,
+  body: { accountId: string } | { reason: string } | { episode: string } | null,
   expectedStatus: 202 | 200 | 204,
   outcome: string,
 ) {
@@ -886,6 +902,8 @@ function memberActionAdvice(input: {
   realmId: string;
   accountId: string;
   membership: 'member' | 'none';
+  viewerId: string;
+  episode: string;
   identity: ReturnType<typeof publicMemberIdentity>['identity'];
   banPermission: MemberBanPermission;
   ban: { banned: boolean; protectedRole: boolean | null } | undefined;
@@ -951,11 +969,26 @@ function memberActionAdvice(input: {
           'The ban ends; membership is not restored.',
         )
       : prohibitedMemberAction('not_banned'));
+  let removeMember;
+  if (input.membership === 'none' || input.viewerId === input.accountId)
+    removeMember = prohibitedMemberAction('not_authorized');
+  else if (missingIdentity) removeMember = uncertainMemberAction('identity_unavailable');
+  else if (!activeIdentity) removeMember = prohibitedMemberAction('deleted_account');
+  else if (input.ban?.protectedRole == null) removeMember = uncertainMemberAction();
+  else if (input.ban.protectedRole) removeMember = prohibitedMemberAction('protected_owner_or_moderator');
+  else
+    removeMember = availableMemberAction(
+      'DELETE',
+      `/v1/realms/${input.realmId}/members/${input.accountId}`,
+      { episode: input.episode },
+      202,
+      'Accepted; a membership workflow may still be pending.',
+    );
   return {
     addMember,
     ban,
     unban,
-    removeMember: unavailableMemberAction(),
+    removeMember,
     reviseRole: unavailableMemberAction(),
   };
 }
@@ -2595,6 +2628,48 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
         }
       },
     )
+    .delete(
+      '/v1/realms/:realmId/members/:accountId',
+      {
+        params: banParams,
+        headers: commandHeaders(),
+        body: strict(removeMemberInput),
+        response: { 202: strict(removeMemberReceipt), ...writeFailures(), 412: problemSchema('precondition_failed') },
+        detail: {
+          operationId: 'realm.remove_member',
+          summary: 'Remove one current Realm membership',
+          'x-exposure': 'public',
+          'x-action': 'realm:manage',
+          'x-resource-types': ['community.realm'],
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { realmId, accountId }, body, headers, actor, admission, job, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        if (routeOf(realmId) === null || routeOf(accountId) === null) throw new ProblemError('not_found');
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        try {
+          return await admission.run('normal', job, async () => {
+            const realm = await readRealm(realmDependencies(), actor, realmId, { deadline: job.deadline });
+            if (!realm) throw new ProblemError('not_found');
+            const receipt = await enqueueRealmManagerRemoval(await membershipDependencies(), {
+              actor,
+              realmId,
+              spaceId: realm.spaceId,
+              memberAccountId: accountId,
+              idempotencyKey: key,
+              deadline: job.deadline,
+              roster: body,
+            });
+            set.status = 202;
+            return { realmId, accountId, episode: body.episode, ...receipt };
+          });
+        } catch (error) {
+          communityProblem(error);
+        }
+      },
+    )
     .get(
       '/v1/realms/:realmId/members/me',
       {
@@ -2736,18 +2811,11 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
               }
             };
             let banPermission = await checkBanPermission();
-            let banObservations = new Map<string, { banned: boolean; protectedRole: boolean | null }>();
-            if (banPermission) {
-              banObservations = await readRealmMemberActions(
-                { pool: dependencies.pool, deadline: job.deadline },
-                { realmId, accountIds, at: observedAt() },
-              );
-              const finalBanPermission = await checkBanPermission();
-              if (finalBanPermission !== true) {
-                banPermission = finalBanPermission;
-                banObservations = new Map();
-              }
-            }
+            const actionObservations = await readRealmMemberActions(
+              { pool: dependencies.pool, deadline: job.deadline },
+              { realmId, accountIds, at: observedAt() },
+            );
+            if (banPermission) banPermission = await checkBanPermission();
 
             const latestIdentities = await readRealmMemberIdentities(dependencies.pool, accountIds, job.deadline);
             // Withhold changed names and controls if the public identity moved during action hydration.
@@ -2809,14 +2877,15 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
               });
             const banState = (accountId: string) => {
               if (!banPermission) return 'unknown' as const;
-              const action = banObservations.get(accountId);
+              const action = actionObservations.get(accountId);
               return action ? (action.banned ? ('banned' as const) : ('clear' as const)) : ('unknown' as const);
             };
             const items = selection.members.map((member) => {
               const identity = present(member.accountId);
+              const memberEpisode = episode(member.accountId, member);
               return {
                 accountId: member.accountId,
-                episode: episode(member.accountId, member),
+                episode: memberEpisode,
                 membership: 'member' as const,
                 identity: identity.identity,
                 displayName: identity.displayName,
@@ -2824,38 +2893,40 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
                 actions: memberActionAdvice({
                   realmId,
                   accountId: member.accountId,
+                  viewerId: actor.accountId,
+                  episode: memberEpisode,
                   membership: 'member',
                   identity: identity.identity,
                   banPermission,
-                  ban: banObservations.get(member.accountId),
+                  ban: actionObservations.get(member.accountId),
                 }),
               };
             });
             const selected =
               selection.selected === null
                 ? null
-                : (() => {
-                    const identity = present(selection.selected!.accountId);
+                : ((selected) => {
+                    const identity = present(selected.accountId);
+                    const memberEpisode = episode(selected.accountId, selected.anchor);
                     return {
-                      accountId: selection.selected!.accountId,
-                      episode: episode(
-                        selection.selected!.accountId,
-                        selection.selected!.membership === 'member' ? selection.selected!.anchor : null,
-                      ),
-                      membership: selection.selected!.membership,
+                      accountId: selected.accountId,
+                      episode: memberEpisode,
+                      membership: selected.membership,
                       identity: identity.identity,
                       displayName: identity.displayName,
-                      banState: banState(selection.selected!.accountId),
+                      banState: banState(selected.accountId),
                       actions: memberActionAdvice({
                         realmId,
-                        accountId: selection.selected!.accountId,
-                        membership: selection.selected!.membership,
+                        accountId: selected.accountId,
+                        viewerId: actor.accountId,
+                        episode: memberEpisode,
+                        membership: selected.membership,
                         identity: identity.identity,
                         banPermission,
-                        ban: banObservations.get(selection.selected!.accountId),
+                        ban: actionObservations.get(selected.accountId),
                       }),
                     };
-                  })();
+                  })(selection.selected);
             return assertRealmMemberPageBytes({
               realmId,
               realmLabel: finalRealm.title,
