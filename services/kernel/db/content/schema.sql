@@ -2386,6 +2386,20 @@ CREATE TABLE content.conversation_activity_repair_frontier (
 
 
 --
+-- Name: conversation_notice_mute; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.conversation_notice_mute (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    unmuted_at timestamp with time zone,
+    CONSTRAINT conversation_notice_mute_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT conversation_notice_mute_unmuted_at_check CHECK (isfinite(unmuted_at))
+);
+
+
+--
 -- Name: creator_edition; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -5840,6 +5854,14 @@ ALTER TABLE ONLY content.conversation_activity_repair_frontier
 
 
 --
+-- Name: conversation_notice_mute conversation_notice_mute_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.conversation_notice_mute
+    ADD CONSTRAINT conversation_notice_mute_pkey PRIMARY KEY (route, account_id, thread_id);
+
+
+--
 -- Name: creator_edition creator_edition_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -7467,6 +7489,13 @@ CREATE INDEX conversation_activity_public_post_page_idx ON content.post USING bt
 --
 
 CREATE INDEX conversation_activity_repair_idx ON content.conversation_activity_episode USING btree (route, thread_id, post_id) WHERE (opening AND (coverage_state = ANY (ARRAY['uncovered'::text, 'repairing'::text])));
+
+
+--
+-- Name: conversation_notice_mute_expire_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX conversation_notice_mute_expire_idx ON content.conversation_notice_mute USING btree (route, unmuted_at, account_id, thread_id) WHERE (unmuted_at IS NOT NULL);
 
 
 --

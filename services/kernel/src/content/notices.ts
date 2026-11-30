@@ -18,6 +18,12 @@ import noticePartitionState from './read-notice-partition-state.sql';
 import writeNoticeRows from './write-notices.sql';
 import watchNoticeIsActive from './watch-active-at-send.sql';
 import deleteWatchNoticeWorkPage from './delete-watch-notice-work-page.sql';
+import {
+  conversationMuteApplies,
+  deleteAccountConversationMutes,
+  deleteExpiredConversationMutes,
+  lockConversationMute,
+} from './conversation-mute-store.ts';
 
 export const NOTICE_WRITE_LIMIT = 100;
 export const NOTICE_PAGE_SIZE = 1000;
@@ -192,6 +198,12 @@ export async function finalizeOptionalNotice(
               recipient: notice.recipientId,
               kind: notice.kind,
             });
+            let muted = false;
+            if (allowed && notice.threadId !== null) {
+              const thread = { route, accountId: notice.recipientId, threadId: notice.threadId };
+              await lockConversationMute(client, thread);
+              muted = await conversationMuteApplies(client, thread, notice.createdAt);
+            }
             const watching =
               watch === undefined ||
               ('threadId' in watch
@@ -223,7 +235,13 @@ export async function finalizeOptionalNotice(
             // intervening suspension at the current native account point,
             // without another Access checkout under the recipient transaction.
             const sent =
-              readable && account.state === 'active' && !account.fenced && allowed && watching && !overlapping;
+              readable &&
+              account.state === 'active' &&
+              !account.fenced &&
+              allowed &&
+              !muted &&
+              watching &&
+              !overlapping;
             const claimed = await recordFinalization.run(client, {
               ...key,
               sent,
@@ -278,7 +296,8 @@ export async function deleteExpiredNoticesPage(pool: Pool, route: number, cutoff
          WHERE w.ctid=ANY(ARRAY(SELECT row_id FROM page)) RETURNING w.post_id`,
       [route, cutoff.toISOString(), NOTICE_PAGE_SIZE - deleted - finalized - work],
     );
-    return deleted + finalized + work + boardWork.rows.length;
+    const removed = deleted + finalized + work + boardWork.rows.length;
+    return removed + (await deleteExpiredConversationMutes(client, route, cutoff, NOTICE_PAGE_SIZE - removed));
   });
 }
 
@@ -312,7 +331,8 @@ export async function deleteAccountNoticePage(pool: Pool, accountId: string): Pr
       accountId,
       NOTICE_PAGE_SIZE - deleted - finalized - watches,
     );
-    return deleted + finalized + watches + boards;
+    const removed = deleted + finalized + watches + boards;
+    return removed + (await deleteAccountConversationMutes(client, route, accountId, NOTICE_PAGE_SIZE - removed));
   });
 }
 
@@ -438,7 +458,8 @@ export async function eraseAccountNoticesPage(
         WHERE position.route=$1 AND position.account_id=$2 AND position.thread_id=page.thread_id`,
         [route, accountId],
       );
-      const found = result.rowCount ?? 0;
+      const positions = result.rowCount ?? 0;
+      const found = positions + (await deleteAccountConversationMutes(client, route, accountId, 50 - positions));
       return { found, pending: found === 50 ? 1 : 0, next: found === 50 ? JSON.stringify(cursor) : null };
     }
     if (cursor.stage === 'board-watches') {
