@@ -7,9 +7,11 @@ Decision: Zone membership work and mounted Collection pages consume a Zone-owned
 Decision: Ordinary `createKernel` binds the native Content cover/tuple lifecycle so Zone page reads work without identity participants; composed Semantic domain adapters from origin/dev are received in this outcome. GET `/v1/zones/:id/subjects` is mounted with the default list-cursor profile. A stale or expired GET continuation is `409 stale_cursor` and never a silent restart; the Zone reader restarts that token once under current authority. TypeList on a Zone route stays on that route and opens Zone subject destinations; related composition links may leave the Zone. A TypeList full page is selected by the `list` query identity on that same localized route; its continuation cursor never promotes a sibling list. Collection members 200/202 keep the Collection `strict()` JSON producer, return preparing separately, and copy readonly members into a mutable page so Elysia keeps JSON typing. TypeList membership, observed keys and the subject list live in the Zone page runtime; the Zone reader TypeList lives in the shared page TypeList module so Search does not import Zones and routed Zone files add no new public-entry edges. Generated OpenAPI/client publication remains a promotion output. Focused tests pin destinations, TypeList staying on the Zone, concurrent editor reapply, stale-cursor restart and the installed GET subjects client; native six-surface, growth, persona and served browser acceptance stay deferred.
 
 A Zone is an owner-controlled routed site over saved catalogue scopes and mounted Collections. It uses the
-one catalogue, the one Collection model and the common composition renderer. It is neither a Realm nor a
-Space, grants no rights in its sources, and creates no vertical-specific backend. This document owns the
-first public Zone resource, lifecycle and page-read contract under [scope](scope.md) and [deletion](deletion.md).
+shared catalogue, Collection model and composition renderer. Zone and Realm share routed site capabilities.
+A Zone has its own routed identity and lifecycle, and its reads require current admission from each applicable
+source. See the shared [identity, publication and routed presentation boundary](architecture.md#content-identity-publication-and-routed-presentation).
+This document owns the first public Zone resource, lifecycle and page-read contract under [scope](scope.md)
+and [deletion](deletion.md).
 The eight `packages/definitions/presentation/*/zone.json` starters are inert input data. They instantiate
 nothing until a person submits a create command; subsequent definition releases never rewrite a Zone.
 
@@ -587,8 +589,11 @@ or codec change is selected here.
 A configured route containing one admitted list can carry its current route and cursor into a scoped Subject
 link. The Subject shell offers the return while that route is disclosed in the same Zone and locale. Configured
 POST pages retain the delivered window's native locators and continuation in the existing preparation slot.
-Reopening its retained cursor rereads those locators under current Zone, source, membership and Subject authority.
-It preserves the successor frontier and returns the same continuation or terminal null.
+Web preserves the opening cursor in the list URL while it follows preparation internally. Reopening the
+retained cursor rereads those locators under current Zone, source, membership and Subject authority. It preserves
+the successor frontier and returns the same continuation or terminal null. The preparation store has 32 keyed
+slots per viewer and Zone, with a 1 MiB position limit per slot. A completed replay entry keeps the native
+locators, the opening coordinates and the opaque successor in that same budget.
 
 If the retained window no longer matches current source or membership evidence, the replay returns readiness
 without a document or continuation. Older, evicted or otherwise unusable valid-shaped POST cursors start a

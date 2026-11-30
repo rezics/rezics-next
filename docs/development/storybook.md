@@ -144,6 +144,8 @@ the local catalogue.
 Use the full Web catalogue for canonical review links. For joint Zone review, keep stories, fixtures and assets in one
 integration worktree with one full Web process. A scoped configuration can shorten an isolated check. Reuse preview
 annotations, assets and request stubs, then verify canonical links in the full index.
+For Zone visual review, capture the named routed story in Storybook at desktop and phone sizes. Inspect the page
+and its navigation at both sizes before sharing the captures.
 
 The full index includes all configured stories and docs. Vite transforms preview modules on demand. Track indexing,
 first canvas load, manifest extraction and static build costs separately. For manual review, `STORYBOOK_REVIEW=1`

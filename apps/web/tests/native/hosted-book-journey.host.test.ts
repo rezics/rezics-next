@@ -24,7 +24,7 @@ let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
-  stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+  stack = await startNativeWebStack({ localShowcaseBoardCreation: true, observePersonalAccess: true });
   const progress = await stack.kernel(
     '/v1/platform/exposure/reading_progress:open',
     { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
@@ -125,20 +125,67 @@ async function pageObservation(page: Page): Promise<string> {
   return `url=${page.url()} alerts=${JSON.stringify(alerts.slice(-4))} statuses=${JSON.stringify(statuses.slice(-6))}`;
 }
 
+async function observeCheckpointFailure(page: Page, { subjectId, memberAccountId }: HostedReaderControl) {
+  const [browser, sampled] = await Promise.all([
+    pageObservation(page),
+    settledWithin(stack.sampleKernelRequests(), 1_200).catch(() => undefined),
+  ]);
+  const requests = (sampled ?? stack.kernelRequests()).flatMap((request) => {
+    if (request.fixtureRequest || (request.method !== 'GET' && request.method !== 'PUT')) return [];
+    const url = new URL(request.url, stack.kernelOrigin);
+    const matches =
+      request.method === 'GET'
+        ? url.pathname === '/v1/libraryHostedReading/metadata' && url.searchParams.get('subjectId') === subjectId
+        : url.pathname === '/v1/libraryHostedReading' && request.hostedReadingSubjectId === subjectId;
+    if (!matches) return [];
+    return [
+      {
+        method: request.method,
+        status: request.responseStatus ?? null,
+        authorization: !!request.authorization,
+        idempotencyKey: !!request.idempotencyKey,
+        authenticated: request.access?.authenticated ?? null,
+        authorized: request.access?.authorized ?? null,
+        expectedMember: request.access ? request.access.actorId === memberAccountId : null,
+      },
+    ];
+  });
+  const reads = requests.filter(({ method }) => method === 'GET').slice(-4);
+  const writes = requests.filter(({ method }) => method === 'PUT').slice(-4);
+  return `${browser}; checkpoint trace sampled=${sampled !== undefined} metadata reads=${JSON.stringify(reads)} saves=${JSON.stringify(writes)}`;
+}
+
 async function hydrate(page: Page) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
   await page.getByRole('main').waitFor({ state: 'attached' });
 }
 
-async function readAnonymousChapter(href: string, chapter: JourneyPost): Promise<string> {
+async function readAnonymousChapter(href: string, { chapter, chapterTitle }: HostedReaderControl): Promise<string> {
   const page = await (await auth.context('anonymous')).newPage();
+  let status: number | undefined;
   try {
     page.setDefaultTimeout(30_000);
-    await page.goto(href, { waitUntil: 'domcontentloaded' });
+    status = (await page.goto(href, { waitUntil: 'domcontentloaded' }))?.status();
     await hydrate(page);
-    await page.getByRole('heading', { name: chapter.title, exact: true }).waitFor({ state: 'visible' });
+    await page.getByRole('heading', { name: chapterTitle, exact: true }).waitFor({ state: 'visible' });
     await page.getByText(documentText(chapter.body), { exact: true }).waitFor({ state: 'visible' });
     return page.url();
+  } catch (cause) {
+    const [browser, headings, mounted] = await Promise.all([
+      pageObservation(page),
+      page
+        .getByRole('heading', { level: 1 })
+        .allInnerTexts()
+        .catch(() => [] as string[]),
+      page
+        .locator('[data-slot="hosted-book-reader"]')
+        .count()
+        .catch(() => 0),
+    ]);
+    throw new Error(
+      `Anonymous exact reader status=${status ?? 'unknown'} mounted=${mounted > 0} ${browser} headings=${JSON.stringify(headings.slice(0, 3))}: ${errorText(cause)}`,
+      { cause },
+    );
   } finally {
     await page.close();
   }
@@ -175,7 +222,7 @@ nativeTest(
     const unrelatedId = unrelated.data.subject.id;
     const page = pageFrom(await hostedSignIn('bob'));
     const locale = 'zh-Hant';
-    const chapter = 'Control chapter · Beside the harbor steps';
+    const chapter = control.chapterTitle;
     const chooser = `${stack.web.replace(/\/$/u, '')}/${locale}/books/${control.subjectId}/read?view=catalogues`;
     const exactBody = page.getByText(documentText(control.chapter.body), { exact: true });
     const action = page.getByRole('button', { name: '討論', exact: true });
@@ -387,24 +434,27 @@ async function saveChapterDraft(
           .waitFor({ state: 'visible' });
       } catch (cause) {
         const selected = [upload, ...polls];
-        const states = await settledWithin(
-          Promise.all(
-            selected.map(async (response) => {
-              const body = (await response.json().catch(() => null)) as { media?: { state?: unknown } } | null;
-              const state = body?.media?.state;
-              const knownState =
-                state === 'reserved' || state === 'uploaded' || state === 'available' || state === 'rejected';
-              return {
-                method: response.request().method(),
-                status: response.status(),
-                state: knownState ? state : null,
-              };
-            }),
-          ),
-          1_000,
-        ).catch(() => undefined);
+        const [work, states] = await Promise.all([
+          observeCoverWork(mediaId),
+          settledWithin(
+            Promise.all(
+              selected.map(async (response) => {
+                const body = (await response.json().catch(() => null)) as { media?: { state?: unknown } } | null;
+                const state = body?.media?.state;
+                const knownState =
+                  state === 'reserved' || state === 'uploaded' || state === 'available' || state === 'rejected';
+                return {
+                  method: response.request().method(),
+                  status: response.status(),
+                  state: knownState ? state : null,
+                };
+              }),
+            ),
+            1_000,
+          ).catch(() => undefined),
+        ]);
         throw new Error(
-          `${errorText(cause)}; exact cover responses=${JSON.stringify(states ?? selected.map((response) => ({ method: response.request().method(), status: response.status() })))}; preview response=${JSON.stringify(preview ?? null)}`,
+          `${errorText(cause)}; exact cover responses=${JSON.stringify(states ?? selected.map((response) => ({ method: response.request().method(), status: response.status() })))}; preview response=${JSON.stringify(preview ?? null)}; exact image work=${work}`,
           { cause },
         );
       }
@@ -541,6 +591,36 @@ async function observeContentFailure(statement: string, parameters: (number | st
   } finally {
     await settledWithin(pool.end(), 1_000);
   }
+}
+
+async function observeCoverWork(mediaId: string): Promise<string> {
+  const route = routeOf(mediaId);
+  if (route === null) return 'unavailable';
+  return observeContentFailure(
+    `SELECT m.state,b.transaction_id IS NOT NULL AS upload_basis,
+       o.event_seq IS NOT NULL AS upload_event,
+       CASE WHEN o.event_seq IS NULL OR c.epoch IS NULL THEN NULL
+            WHEN c.epoch<>o.epoch THEN 'other-epoch'
+            WHEN c.position>=o.position THEN 'reached'
+            ELSE 'behind' END AS effects_checkpoint,
+       relay.status AS image_effect,s.status AS image_work,
+       (SELECT count(*)::int FROM (
+          SELECT 1 FROM content.media_variant v WHERE (v.route,v.media_id)=(m.route,m.media_id) LIMIT 13
+        ) variants) AS variant_count
+     FROM content.media m
+     LEFT JOIN editorial.write_basis b ON (b.partition_no,b.transaction_id)=($3,m.transaction_id)
+     LEFT JOIN core.outbox o ON (o.partition_no,o.position,o.epoch)=(b.partition_no,b.position,b.epoch)
+       AND o.type='com.rezics.content.media.uploaded.v1' AND o.subject=m.media_id::text
+     LEFT JOIN core.consumer_checkpoint c ON c.partition_no=o.partition_no AND c.consumer='effects'
+     LEFT JOIN dbos.workflow_status relay
+       ON relay.workflow_uuid=concat('fx:',o.epoch,':',o.partition_no,':',o.position,':',o.event_seq,':content_media_image')
+       AND o.event_seq IS NOT NULL
+     LEFT JOIN dbos.workflow_status s
+       ON s.workflow_uuid=concat('fx:',o.epoch,':',o.partition_no,':',o.position,':',o.event_seq,':content_image')
+       AND o.event_seq IS NOT NULL
+     WHERE (m.route,m.media_id)=($1,$2) LIMIT 1`,
+    [route, mediaId, partitionOf(route)],
+  ).catch(() => 'unavailable');
 }
 
 async function observeSavedDraft(authorId: string, postId: string, revisionId: string): Promise<string> {
@@ -787,11 +867,16 @@ async function assertPublishedLanguage(
     throw new Error(`Exact ${language} body returned HTTP ${result.status}`);
   const value = result.data as {
     selectedLanguage: string | null;
-    occurrence: { availability: string; target?: { postId: string; revisionId: string; sha256: string } };
+    occurrence: {
+      availability: string;
+      title?: string;
+      target?: { postId: string; revisionId: string; sha256: string };
+    };
     document: { canonicalBytes: string; sha256: string; licence: string } | null;
   };
   expect(value.selectedLanguage).toBe(language);
   expect(value.occurrence.availability).toBe('available');
+  expect(value.occurrence.title).toBe(expected.title);
   expect(value.occurrence.target).toMatchObject({
     postId: expected.postId,
     revisionId: expected.revisionId,
@@ -1474,7 +1559,23 @@ nativeTest(
                 omittedDraft.status,
             };
           },
-          () => pageObservation(page),
+          async () => {
+            const [browser, requests] = await Promise.all([
+              pageObservation(page),
+              settledWithin(stack.sampleKernelRequests(), 1_200).catch(() => undefined),
+            ]);
+            if (!stageId) return browser;
+            const prefix = `/v1/hostedCatalogues/${catalogueId}/publicationPreparations/${stageId}:`;
+            const operations = (requests ?? stack.kernelRequests()).flatMap(
+              ({ url, fixtureRequest, responseStatus }) => {
+                const path = new URL(url, stack.kernelOrigin).pathname;
+                return !fixtureRequest && path.startsWith(prefix)
+                  ? [{ operation: path.slice(prefix.length), status: responseStatus ?? null }]
+                  : [];
+              },
+            );
+            return `${browser}; selected stage operations=${JSON.stringify(operations.slice(-8))}`;
+          },
         );
         if (!prepared)
           journal.unreached(
@@ -1508,6 +1609,8 @@ nativeTest(
               page,
               'Publish the catalogue opening as an article in Studio, then reopen this sealed candidate.',
             );
+            const beforeOpening = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
+            expect(beforeOpening.item.publicationId).toBeNull();
             expect((await seed!.anonymous.posts({ id: catalogueId! }).get()).status).toBe(404);
             await reopenAuthorPage();
             await publishCatalogueOpening(page, seed!.opening);
@@ -1654,12 +1757,14 @@ nativeTest(
               expect(laterFrench.post.revisionId).not.toBe(chapterFrench!.revisionId);
               const frozenEnglish = {
                 ...seed!.chapterOne,
+                title: chapterOneTitle!,
                 revisionId: chapterOne!.revisionId,
                 sha256: chapterOne!.sha256,
                 body: chapterOne!.body,
               };
               const frozenFrench = {
                 ...seed!.chapterFrench,
+                title: frenchTitle,
                 revisionId: chapterFrench!.revisionId,
                 sha256: chapterFrench!.sha256,
                 body: chapterFrench!.body,
@@ -1705,6 +1810,7 @@ nativeTest(
             () => pageObservation(page),
           );
 
+          await page.close();
           await journal.run(
             'anonymous reader chooses a published French body, Automatic and exact browser history without changing interface locale',
             async () => {
@@ -1910,7 +2016,7 @@ nativeTest(
           'No acknowledged initial activation receipt is available',
         );
       }
-      await page.close();
+      if (!page.isClosed()) await page.close();
     } else {
       for (const label of [
         'private saved chapter preview and revision comparison',
@@ -1941,13 +2047,12 @@ nativeTest(
   900_000,
   async () => {
     const journal = new StageJournal();
-    let control: HostedReaderControl | undefined;
     let exactReaderHref: string | undefined;
     let currentReleaseRevisionId: string | undefined;
     let pointOccurrenceId: string | undefined;
     let partTitle = 'Later control contents';
 
-    control = await journal.run('separate one-chapter prepublished control setup', async () => {
+    const control = await journal.run('separate one-chapter prepublished control setup', async () => {
       const value = await createPrepublishedReaderControl(stack);
       return {
         value,
@@ -1997,7 +2102,7 @@ nativeTest(
 
     const ownerJourney = await hostedSignIn('alice', studioDraftPath(control.chapter));
     const ownerViewport = { width: 1440, height: 1000 };
-    let ownerPage = pageFrom(ownerJourney);
+    const ownerPage = pageFrom(ownerJourney);
     await ownerPage.setViewportSize(ownerViewport);
     let pointRevision: Awaited<ReturnType<typeof readNativePost>> | undefined;
     const revisedText = 'A later saved version adds a westward tide mark to the harbor map.';
@@ -2220,14 +2325,10 @@ nativeTest(
         await memberPage.goto(new URL(discoveryPath, stack.web).href, { waitUntil: 'domcontentloaded' });
         await hydrate(memberPage);
         await memberPage.getByRole('link', { name: catalogueTitle, exact: true }).click();
-        await memberPage
-          .getByRole('link', { name: 'Read chapter · Control chapter · Beside the harbor steps', exact: true })
-          .click();
-        await memberPage
-          .getByRole('heading', { name: 'Control chapter · Beside the harbor steps', exact: true })
-          .waitFor({
-            state: 'visible',
-          });
+        await memberPage.getByRole('link', { name: `Read chapter · ${control.chapterTitle}`, exact: true }).click();
+        await memberPage.getByRole('heading', { name: control.chapterTitle, exact: true }).waitFor({
+          state: 'visible',
+        });
         await memberPage.getByText(documentText(control!.chapter.body), { exact: true }).waitFor({ state: 'visible' });
         exactReaderHref = memberPage.url();
         return { value: exactReaderHref, observation: `discovery-index=${index + 1} exact-url=${exactReaderHref}` };
@@ -2288,18 +2389,16 @@ nativeTest(
             .getByRole('link', { name: 'Continue reading', exact: true })
             .click();
           await memberPage.waitForURL((url) => url.searchParams.get('occurrence') === control!.occurrenceId);
-          await memberPage
-            .getByRole('heading', { name: 'Control chapter · Beside the harbor steps', exact: true })
-            .waitFor({
-              state: 'visible',
-            });
+          await memberPage.getByRole('heading', { name: control.chapterTitle, exact: true }).waitFor({
+            state: 'visible',
+          });
           exactReaderHref = memberPage.url();
           return {
             value: saved,
             observation: `state=${saved.state} subject=${saved.subjectId} occurrence=${saved.address.occurrenceId} block=${saved.address.documentPosition?.blockId} resumed=${exactReaderHref}`,
           };
         },
-        () => pageObservation(memberPage),
+        () => observeCheckpointFailure(memberPage, control),
       );
     } else {
       journal.unreached(
@@ -2340,22 +2439,22 @@ nativeTest(
             target: { postId: chapter.postId, revisionId: chapter.revisionId, sha256: chapter.sha256 },
           },
         });
-        const url = await readAnonymousChapter(exactReaderHref!, chapter);
+        const url = await readAnonymousChapter(exactReaderHref!, control);
         return {
           value: url,
           observation: `status=mounted visible-body=true exact-url=${url} metadata=${metadata.status}`,
         };
       });
 
-      ownerPage = await ownerJourney.context.newPage();
-      ownerPage.setDefaultTimeout(30_000);
-      await ownerPage.setViewportSize(ownerViewport);
+      const movePage = await ownerJourney.context.newPage();
+      movePage.setDefaultTimeout(30_000);
+      await movePage.setViewportSize(ownerViewport);
       await journal.run(
         'move the control placement after publication through Book Studio',
         async () => {
-          await openBookStudio(ownerPage, control!.catalogueId);
-          await addPartInStudio(ownerPage, partTitle);
-          await movePlacementUnderPart(ownerPage, 'Control chapter · Beside the harbor steps', partTitle);
+          await openBookStudio(movePage, control!.catalogueId);
+          await addPartInStudio(movePage, partTitle);
+          await movePlacementUnderPart(movePage, control.chapterTitle, partTitle);
           const { part, moved } = await readMovedPlacement(
             control!.author,
             control!.catalogueId,
@@ -2368,11 +2467,21 @@ nativeTest(
             observation: `occurrence=${moved.occurrenceId} parent=${moved.parentId} part=${part.occurrenceId}`,
           };
         },
-        () => pageObservation(ownerPage),
+        async () => {
+          const [browser, outline] = await Promise.all([
+            pageObservation(movePage),
+            readStructure(control.author, control.catalogueId, AbortSignal.timeout(1_200)).catch(() => null),
+          ]);
+          const part = outline?.items.find((item) => item.kind === 'part' && item.title === partTitle);
+          const chapter = outline?.items.find((item) => item.occurrenceId === control.occurrenceId);
+          const move = { read: outline !== null, part: part?.occurrenceId, chapterParent: chapter?.parentId };
+          return `${browser}; exact move readback=${JSON.stringify(move)}`;
+        },
       );
+      await movePage.close();
 
       await journal.run('the emitted old reader URL still serves its exact release after a later move', async () => {
-        await readAnonymousChapter(exactReaderHref!, control!.chapter);
+        await readAnonymousChapter(exactReaderHref!, control);
         const exact = await assertPublishedBody(
           control!.anonymous,
           control!.catalogueId,
@@ -2386,15 +2495,18 @@ nativeTest(
         };
       });
 
+      const withdrawalPage = await ownerJourney.context.newPage();
+      withdrawalPage.setDefaultTimeout(30_000);
+      await withdrawalPage.setViewportSize(ownerViewport);
       await journal.run(
         'withdraw the control through Studio and preserve its old exact release',
         async () => {
-          await openBookStudio(ownerPage, control!.catalogueId);
+          await openBookStudio(withdrawalPage, control!.catalogueId);
           const before = await readOwnedBook(control!.author, control!.authorAccountId, control!.catalogueId);
           expect(before.item.publicationId).toBe(currentReleaseRevisionId);
-          const disclosure = ownerPage.getByRole('button', { name: 'Prepare and publish', exact: true });
+          const disclosure = withdrawalPage.getByRole('button', { name: 'Prepare and publish', exact: true });
           if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
-          const publication = ownerPage.getByRole('region', { name: 'Publication', exact: true });
+          const publication = withdrawalPage.getByRole('region', { name: 'Publication', exact: true });
           await publication.getByRole('button', { name: 'Review Book withdrawal…', exact: true }).click();
           await publication
             .getByRole('heading', { name: 'Review Book withdrawal', exact: true })
@@ -2414,7 +2526,7 @@ nativeTest(
             })
             .click();
           await withdraw.click();
-          await ownerPage.getByText('The Book was withdrawn from current discovery.', { exact: true }).waitFor({
+          await withdrawalPage.getByText('The Book was withdrawn from current discovery.', { exact: true }).waitFor({
             state: 'visible',
             timeout: 90_000,
           });
@@ -2443,15 +2555,19 @@ nativeTest(
             control!.occurrenceId,
             control!.chapter,
           );
-          await readAnonymousChapter(exactReaderHref!, control!.chapter);
+          await withdrawalPage.close();
+          await readAnonymousChapter(exactReaderHref!, control);
           return {
             value: true,
             observation: `current-discovery=${discoveryPage.items.length} historical-occurrence=${control!.occurrenceId} sha256=${historical.document?.sha256} old-url=${exactReaderHref}`,
           };
         },
-        () => pageObservation(ownerPage),
+        () =>
+          withdrawalPage.isClosed()
+            ? Promise.resolve('Studio withdrawal and native readback completed')
+            : pageObservation(withdrawalPage),
       );
-      await ownerPage.close();
+      if (!withdrawalPage.isClosed()) await withdrawalPage.close();
     } else {
       for (const label of [
         'anonymous direct exact-reader address after a later move',

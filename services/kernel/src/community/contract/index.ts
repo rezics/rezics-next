@@ -34,6 +34,7 @@ export type {
   CommunityPublicationCustodyInput,
   CommunityPublicationCustodyPort,
   CommunityPublicationCustodyResult,
+  CommunityPublicationFinalizeResult,
   CommunityPublicationPreparationInput,
   CommunityPublicationPreparationObservation,
   CommunityPublicationPreparationPort,

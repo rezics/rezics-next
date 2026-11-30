@@ -9,6 +9,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { COMMUNITY_PLATFORM_BASIS, COMMUNITY_WORKER_STEP_MS, isCommunityUuid } from './contract/index.ts';
 import { deadlineClient } from './domain-ports.ts';
 import { COMMUNITY_EVENTS } from './events.ts';
+import { acknowledgeAdoptedPublication } from './publication-subject-abort-ack.ts';
 
 const sourceTypes = [
   'com.rezics.community.publication.adopted.v1',
@@ -69,14 +70,16 @@ export function createPublicationSubjectCandidateEffect(pool: Pool): Effect {
       const deadline = deadlineFor(COMMUNITY_WORKER_STEP_MS);
       // Durable delivery can execute after the source home advances its epoch.
       // The retained outbox row supplies the event epoch under the active Realm snapshot.
-      const sourceExists = await withBoundedReadOnlyTransaction(pool, deadline, async (connection) => {
+      const nativeDecision = await withBoundedReadOnlyTransaction(pool, deadline, async (connection) => {
         const client = deadlineClient(connection, deadline);
-        const result = await client.query(
-          `SELECT 1 FROM core.partition p
+        const result = await client.query<{ intent_id: string | null }>(
+          `SELECT i.intent_id FROM core.partition p
            JOIN core.outbox e ON (e.partition_no,e.position,e.epoch)=(p.partition_no,$3::bigint,$2)
              AND e.id=$4 AND e.type=$5 AND e.subject=$6::uuid::text
              AND e.payload_state='present' AND e.data=$7::jsonb
            JOIN community.publication d ON (d.route,d.publication_id,d.realm_id,d.subject_id,d.verdict)=($8,$9,$6,$10,$11)
+           LEFT JOIN community.publication_intent i ON (i.route,i.adopted_publication_id)=(d.route,d.publication_id)
+             AND d.verdict='adopt'
            WHERE p.partition_no=$1 AND p.write_state='active' AND p.epoch >= $2 AND p.position >= $3::bigint`,
           [
             realmHome,
@@ -92,9 +95,14 @@ export function createPublicationSubjectCandidateEffect(pool: Pool): Effect {
             decision.verdict,
           ],
         );
-        return result.rowCount === 1;
+        return result.rows[0];
       });
-      if (!sourceExists) throw new CommandUnavailableError('contention', realmHome);
+      if (!nativeDecision) throw new CommandUnavailableError('contention', realmHome);
+      if (nativeDecision.intent_id) {
+        // A finalized dispatch already committed the private candidate at the Work home.
+        await acknowledgeAdoptedPublication(pool, deadline, event, { intentId: nativeDecision.intent_id, ...decision });
+        return;
+      }
 
       const { subjectId, realmId } = decision;
       await runCommand(

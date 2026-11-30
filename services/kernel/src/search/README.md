@@ -348,9 +348,8 @@ The native [consumer factory](public-filter-consumer.ts) now consumes the same c
 result decoder. Its full operations view adds `captureDiscovery`/`queryDiscovery` on the existing consumer; legacy
 Subject callers retain their original operations view. Mixed capture requires the fixed registry, a complete native
 generation with exactly its configured kinds, the immutable mixed mapping/comparator and the current physical UUID.
-The actual [Source binding](../semantic/public-filter-source-binding.ts) remains a provisional typed-unavailable
-adapter. Current returned-row checks and Account witnesses cannot substitute for its immutable whole-query
-observation, including excluded rows, order and counts. Missing owner composition returns readiness.
+The native [Source binding](../semantic/public-filter-source-binding.ts) checks the original population and current
+whole-query disclosure, including excluded rows, order and counts. Missing owner composition returns readiness.
 
 [discovery-documents.ts](discovery-documents.ts) constructs bounded actions from an already authorized source
 snapshot, without additional source enumeration or profile reads. Ordinary projection may request a Subject's
@@ -1994,16 +1993,13 @@ while preserving two-argument Subject calls. Root AST/text/meaning/principal/sou
 every derived batch retains its own execution/start/own rows under the root allowance. The native factory fixes
 its registry at construction and must reject incomplete mixed generations, never fall back to Subjects.
 
-The mixed-public-v1 successor is [discovery-mixed-v1.json](../../db/search/indices/discovery-mixed-v1.json),
-`document_format: 2`. Both owners carry the actual tagged `identity`, shared names/descriptions/name_sort and
-native id/kind/identity comparator ties. Accounts use only eligible displayName and active handle, with empty
-descriptions. Both owners use the existing native ICU normalized512/missing-last preparation. Format-1 documents,
-mapping and helpers keep their meaning; mixed execution requires a complete rebuild into format 2 before activation.
+Mixed-public-v1 uses the canonical Discovery mapping and comparator described in the
+[mixed-kind foundation](#mixed-kind-foundation).
 
-Production provider assembly still requires native implementations behind `semantic/public-filter-source.ts` and
-`search/public-filter-consumer.ts`; their current modules are explicitly provisional unavailable adapters. Kernel's optional `discovery` dependency
-accepts the completed consumer adapter; without it the opt-in operation returns `index_not_ready`. No Subject-only
-capture, callback ACK, Account census or returned-row check substitutes for those exact integration boundaries.
+The [native runtime](public-runtime.ts) composes the Search consumer with Semantic's Source binding. The opt-in
+operation returns `index_not_ready` while its configured registry, physical allocation or Source proof is unavailable.
+The [terminal lexical path](public-filter-consumer-contract.md#terminal-lexical-discovery-reads) uses the same
+native ownership and disclosure boundaries.
 
 The prior identity-home certificate/coverage storage, coordinator and no-write settlement exports are superseded
 scaffolding, not the authority for the adopted indexed/prepared/identity-epoch lifecycle. Existing code and frozen

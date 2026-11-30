@@ -55,7 +55,7 @@ async function observeRealmSource(deps: PublicationDependencies, context: Public
        LEFT JOIN community.publication_head h ON (h.route,h.realm_id,h.subject_id)=(i.route,i.realm_id,i.subject_id)
        WHERE (i.route,i.intent_id)=($1,$2) AND i.realm_id=$3 AND i.realm_revision_id=$4 AND i.subject_id=$5
          AND i.expected_head IS NOT DISTINCT FROM $6::uuid AND h.publication_id IS NOT DISTINCT FROM $6::uuid
-         AND i.accepted_transaction_id=$7 AND i.aborted_transaction_id IS NULL
+         AND i.accepted_transaction_id=$7 AND i.aborted_transaction_id IS NULL AND i.adopted_transaction_id IS NULL
          AND i.created_at <= $11::timestamptz AND $11::timestamptz < i.expires_at
          AND i.xmin=b.xmin AND b.xmin=e.xmin`,
       [

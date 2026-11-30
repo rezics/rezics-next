@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { lazy, Suspense } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PendingPage } from '../../shell/pending';
 import { createBooksPreview } from '../../zones/previews/books';
@@ -39,6 +40,40 @@ export const Index: Story = {
   parameters: { __id: 'pages-books-catalogue--anonymous-browse' },
 };
 export const Home: Story = {};
+export const IndexBookReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { path: 'works', search: 'q=harbours' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = (name: string) =>
+      waitFor(() => expect(canvas.getByRole('heading', { name, level: 1, exact: true })).toBeVisible());
+    const follow = async (link: HTMLElement) => {
+      link.focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    const title = 'The Quiet Harbours Atlas';
+    const zonePath = `/${getLocale()}/zones/preview/books`;
+    await heading('All Books');
+    const book = canvas.getByRole('link', { name: title, exact: true });
+    expect(book).toHaveAttribute('href', `${zonePath}/works/book/quiet-harbours?q=harbours`);
+    await follow(book);
+    await heading(title);
+
+    const back = canvas.getByRole('link', { name: 'Back to Books index' });
+    expect(back).toHaveAttribute('href', `${zonePath}/works?q=harbours#entry-work-quiet-harbours`);
+    await follow(back);
+    await heading('All Books');
+    expect(canvas.getByRole('searchbox', { name: 'Search', exact: true })).toHaveValue('harbours');
+    const returnedBook = canvas.getByRole('link', { name: title, exact: true });
+    const entry = returnedBook.closest('li');
+    expect(entry).toHaveAttribute('id', 'entry-work-quiet-harbours');
+    await waitFor(() => expect(entry).toHaveFocus());
+
+    const zone = within(canvas.getByRole('region', { name: 'Books Zone sample' }));
+    await follow(zone.getByRole('link', { name: 'Books', exact: true }));
+    await heading('Books');
+  },
+};
 export const SerialUpdates: Story = {
   ...zonePreviewState('works/updates', 'Serial updates', '', 'Chapter 8 · The Last Ferry'),
 };

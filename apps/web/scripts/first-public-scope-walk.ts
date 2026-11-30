@@ -19,7 +19,13 @@ import {
   type WebFixture,
 } from './first-public-scope-fixture.ts';
 import { readZonePage, subjectHref, type KernelCall, type KernelOptions } from './semantic-first-public-native.ts';
-import { FIRST_PUBLIC_SCOPE_PATHS, type PathAuth, type PathId, type PathStatus } from './first-public-scope-paths.ts';
+import {
+  FIRST_PUBLIC_SCOPE_PATHS,
+  firstPublicAcceptanceCommand,
+  type PathAuth,
+  type PathId,
+  type PathStatus,
+} from './first-public-scope-paths.ts';
 
 export { FIRST_PUBLIC_SCOPE_PATHS, type PathAuth, type PathId, type PathStatus } from './first-public-scope-paths.ts';
 
@@ -1019,7 +1025,6 @@ async function walkPaths<Fixture extends CommunityFixture>(
       path.id === 'W29' || path.id === 'W31' ? 'mixed' : path.auth === 'signed-in' ? 'signed-in' : 'anonymous';
     try {
       if ('nativeHost' in path) {
-        const acceptanceCommand = ['bun', 'apps/web/scripts/check.ts', '--host', path.nativeHost];
         const cause = SEPARATE_NATIVE_JOURNEY_CAUSE;
         results.push({
           id: path.id,
@@ -1030,7 +1035,7 @@ async function walkPaths<Fixture extends CommunityFixture>(
           elapsedMs: Math.round(performance.now() - started),
           source,
           evidence: { cause },
-          acceptanceCommand,
+          acceptanceCommand: firstPublicAcceptanceCommand(path),
           firstWrong: cause,
         });
         hourly(results, paths.length);
@@ -1178,7 +1183,7 @@ export async function run(args: readonly string[] = []): Promise<PathResult[]> {
         ...('nativeHost' in path
           ? {
               evidence: { cause: SEPARATE_NATIVE_JOURNEY_CAUSE },
-              acceptanceCommand: ['bun', 'apps/web/scripts/check.ts', '--host', path.nativeHost],
+              acceptanceCommand: firstPublicAcceptanceCommand(path),
               firstWrong: SEPARATE_NATIVE_JOURNEY_CAUSE,
             }
           : { evidence: { prerequisite: 'setup' } }),

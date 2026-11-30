@@ -160,3 +160,19 @@ export const FIRST_PUBLIC_SCOPE_PATHS = [
 export type PathId = (typeof FIRST_PUBLIC_SCOPE_PATHS)[number]['id'];
 export type PathAuth = (typeof FIRST_PUBLIC_SCOPE_PATHS)[number]['auth'];
 export type PathStatus = 'PASS' | 'FAIL' | 'FAIL-unreached';
+
+export function firstPublicAcceptanceCommand(path: { id: PathId; nativeHost: string }): string[] {
+  const command = ['bun', 'apps/web/scripts/check.ts', '--host'];
+  if (path.id === 'W13') return ['env', 'NATIVE_WEB_HOME_FILTERS_ONLY=1', ...command, path.nativeHost];
+  if (path.id === 'W17')
+    return [
+      'env',
+      'NATIVE_WEB_COLLECTION_FILTERS=1',
+      'NATIVE_WEB_BUNDLED_CLIENT=prebuild',
+      ...command,
+      '--test-name-pattern',
+      '^W17',
+      path.nativeHost,
+    ];
+  return [...command, path.nativeHost];
+}
