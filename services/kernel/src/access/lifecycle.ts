@@ -1365,7 +1365,7 @@ export function createLifecycleInternals(
                 account.state === 'active' &&
                   account.kind === 'actor' &&
                   automated === (input.openingReceiptId !== undefined) &&
-                  (input.purpose !== 'recovery' || (!automated && account.fenced)),
+                  (input.purpose !== 'recovery' || !automated),
               );
               const floor = BigInt(account.minimumAuthnEpoch);
               requireAllowed(

@@ -12,7 +12,7 @@ WITH input AS NOT MATERIALIZED (
     AND a.minimum_authn_epoch = i.expected_floor
     AND a.state = 'active' AND a.kind = 'actor'
     AND (i.purpose = 'consent-reduction'
-      OR (i.purpose = 'recovery' AND a.operator_account_id IS NULL AND a.authn_fenced)
+      OR (i.purpose = 'recovery' AND a.operator_account_id IS NULL)
       OR (i.purpose = 'email-change' AND a.operator_account_id IS NULL AND NOT a.authn_fenced))
     AND NOT EXISTS (SELECT 1 FROM access.lifecycle_fence_receipt f
       WHERE f.route=a.route AND f.account_id=a.account_id AND f.receipt_id=a.fence_receipt_id

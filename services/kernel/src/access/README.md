@@ -1197,7 +1197,8 @@ Both calls require Auth's actual `proofReference` and `operationKey`. Consent pr
 session and exact reducing consent revision; recovery proofs bind the consumed native verification and intended
 credential establishment. Missing, unavailable, expired, consumed or mismatched proof resolution denies before
 mutation. Proof resolution repeats for every native attempt, including receipt replay. The account lock checks
-active human eligibility and proof expiry at authoritative T; recovery additionally requires the native fence.
+active human eligibility and proof expiry at authoritative T. A consumed native recovery proof can raise a
+new fence on an unfenced human or replace a protective fence, but cannot take an active email-change fence.
 The command digest binds purpose, expected current floor, operation key and exact proof identity. Its SQL
 compares the floor again, advances once and inserts one persistent native receipt in that transaction.
 Concurrent exact retries return that receipt; other operations at the old floor and later supersession deny.
@@ -1265,8 +1266,11 @@ refusal advances nothing. An exact replay of a committed floor advance returns i
 Both barriers advance the floor and fence the account in the same update, so Access holds the new floor, the fence
 and the receipt before Auth applies any effect. A barrier always advances the floor: a reduction is possible on an
 account that is already fenced, such as an owner an operator fenced. It raises the fence and sets its receipt only when
-the account is not fenced; a fence it did not raise keeps its own receipt. Recovery needs the fence it already holds
-and replaces its receipt, except an active email-change fence, because completing recovery clears its own fence.
+the account is not fenced; a fence it did not raise keeps its own receipt. Recovery establishes its own fence from a valid consumed native proof, replacing an existing protective receipt
+when necessary; it cannot take an active email-change fence. Completion clears only its own exact receipt.
+Requiring a pre-existing fence would contradict Auth's active-human recovery source and make recovery after a
+completed email change unreachable. Ordinary recovery and email cutover therefore compete on the same original
+floor under the account lock; only one commits.
 
 Auth applies nothing until Access confirms the receipt. Auth calls `trustedAccess.confirmBarrier` with the account,
 purpose, operation key, receipt id and floor, and refuses unless it returns true. Access answers with one anchored read:

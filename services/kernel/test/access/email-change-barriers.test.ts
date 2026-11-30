@@ -256,3 +256,47 @@ test('completion compares every native binding and cannot clear a later protecti
   await expect(f.access.completeEmailChange(input)).rejects.toThrow();
   expect(await floor(f)).toEqual(later);
 });
+
+test('fresh new-floor recovery can protect an unfenced human after email completion', async () => {
+  const f = await fixture();
+  const email = await f.access.authorizeEmailChange(f.request);
+  await f.access.completeEmailChange(f.apply(email));
+  const recovery = (
+    await f.lifecycle.advanceAuthenticationFloor(
+      {
+        accountId: f.accountId,
+        key: 'new-address-recovery',
+        purpose: 'recovery',
+        expectedMinimumAuthnEpoch: 2,
+        proofReference: 'd'.repeat(64),
+        proofDigest: 'e'.repeat(64),
+        proofExpiresAt: f.barrier().expiresAt,
+      },
+      async () => true,
+    )
+  ).value;
+  expect(await floor(f)).toMatchObject({ minimumAuthnEpoch: '3', fenced: true, receiptId: recovery.receiptId });
+  expect(await f.access.confirmEmailChange({ ...f.request, ...email })).toBe(false);
+});
+
+test('email and proven recovery competing from an active human share one native winner', async () => {
+  const f = await fixture();
+  const competing = await Promise.allSettled([
+    f.access.authorizeEmailChange(f.request),
+    f.lifecycle.advanceAuthenticationFloor(
+      {
+        accountId: f.accountId,
+        key: 'competing-recovery',
+        purpose: 'recovery',
+        expectedMinimumAuthnEpoch: 1,
+        proofReference: 'd'.repeat(64),
+        proofDigest: 'e'.repeat(64),
+        proofExpiresAt: f.barrier().expiresAt,
+      },
+      async () => true,
+    ),
+  ]);
+  expect(competing.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+  expect(competing.filter((result) => result.status === 'rejected')).toHaveLength(1);
+  expect(await floor(f)).toMatchObject({ minimumAuthnEpoch: '2', fenced: true });
+});
