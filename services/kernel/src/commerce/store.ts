@@ -34,6 +34,7 @@ import orderSettlement from './store-order-settlement.sql';
 import orderLock from './store-order-lock.sql';
 import orderRefresh from './store-order-refresh.sql';
 import orderDecision from './store-order-decision.sql';
+import orderFirstPaid from './store-order-first-paid.sql';
 import entitlementRead from './store-entitlement-read.sql';
 import entitlementOrder from './store-entitlement-order.sql';
 import entitlementLock from './store-entitlement-lock.sql';
@@ -273,6 +274,41 @@ export async function readOrder(client: Client, route: number, id: string): Prom
   return asOrder(order);
 }
 
+/** Historical settlement evidence. The caller owns current buyer admission and benefit-specific payment status. */
+export async function readOrderFirstPaid(
+  client: Client,
+  input: Readonly<{
+    orderId: string;
+    buyerAccountId: string;
+    creatorAccountId: string;
+    offerId: string;
+    offerRevision: number;
+  }>,
+): Promise<Readonly<{ firstPaidAt: string; transactionId: string }> | null> {
+  const route = routeOf(input.buyerAccountId);
+  const sellerRoute = routeOf(input.creatorAccountId);
+  if (
+    route === null ||
+    routeOf(input.orderId) !== route ||
+    sellerRoute === null ||
+    routeOf(input.offerId) !== sellerRoute ||
+    !Number.isInteger(input.offerRevision) ||
+    input.offerRevision < 1 ||
+    input.offerRevision > 2_147_483_647
+  )
+    return null;
+  const row = await orderFirstPaid.run(queryClient(client), {
+    route,
+    order_id: input.orderId,
+    buyer_account_id: input.buyerAccountId,
+    creator_account_id: input.creatorAccountId,
+    offer_id: input.offerId,
+    offer_revision: input.offerRevision,
+  });
+  if (!row?.firstPaidAt || !row.transactionId) return null;
+  return { firstPaidAt: iso(row.firstPaidAt), transactionId: row.transactionId };
+}
+
 /** One order anchor plus two exact Session/context seeks, each capped at one row. */
 export async function readBuyerOrder(client: Client, route: number, id: string) {
   const row = await orderRead.run(queryClient(client), { route, id, receipt: true });
@@ -496,7 +532,7 @@ export async function applyCheckoutDecision(
   route: number,
   state: SettlementState,
   decision: CheckoutDecision,
-  context: WriteContext & { newEntitlementId: string; amountTaxMinor?: number | null },
+  context: WriteContext & { newEntitlementId: string; amountTaxMinor?: number | null; recordFirstPaid?: boolean },
 ): Promise<AppliedCheckoutDecision> {
   if (!decision.changed) return { changed: false };
   if (context.amountTaxMinor != null && (!Number.isSafeInteger(context.amountTaxMinor) || context.amountTaxMinor < 0))
@@ -535,6 +571,7 @@ export async function applyCheckoutDecision(
         payment_intent_id: decision.paymentIntentId ?? '',
         observed_at: decision.observedAt,
         amount_tax_minor: decision.settlement === 'paid' ? (context.amountTaxMinor ?? -1) : -1,
+        record_first_paid: context.recordFirstPaid === true,
         ...write(context),
       }),
     ),

@@ -1325,6 +1325,8 @@ export function createCommerceCommands(config: {
               time: authoritativeTimeValue(command.time),
               newEntitlementId: newId(r),
               amountTaxMinor: snapshot.amountTaxMinor,
+              // The paid receipt's original observation survives later delivery or reconciliation.
+              recordFirstPaid: snapshot.status === 'complete' && snapshot.paymentStatus === 'paid',
             });
             if (!result.changed) throw new Unchanged();
             applied = result;
