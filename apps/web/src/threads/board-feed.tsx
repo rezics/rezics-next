@@ -355,8 +355,8 @@ function BoardFeedVisit({
   const [authors, setAuthors] = useState(initialAuthors);
   const [cards, setCards] = useState(openingCards);
   const [rows, setRows] = useState(openingRows);
-  const section = nativePinnedSection(reading.pinnedThreads);
-  const ordinarySource = ordinaryBoardThreads(reading);
+  const section = useMemo(() => nativePinnedSection(reading.pinnedThreads), [reading.pinnedThreads]);
+  const ordinarySource = useMemo(() => ordinaryBoardThreads(reading), [reading]);
   const pinVisitKey = boardPinVisitKey({
     boardId,
     sort,
@@ -491,14 +491,14 @@ function BoardFeedVisit({
     pinFocusIntent.current = { threadId, control: 'refresh' };
     pins.refresh();
   };
-  const openingCohorts = rows
-    ? {
-        pinned: rows.pinnedThreads.filter((card) => card.thread.availability === 'available'),
-        ordinary: rows.threads.filter(
-          (card) => !(reading.pinnedThreads ?? []).some((pin) => pin.id === card.thread.id),
-        ),
-      }
-    : undefined;
+  const openingCohorts = useMemo(() => {
+    if (!rows) return;
+    const pinnedIds = new Set(reading.pinnedThreads?.map((pin) => pin.id));
+    return {
+      pinned: rows.pinnedThreads.filter((card) => card.thread.availability === 'available'),
+      ordinary: rows.threads.filter((card) => !pinnedIds.has(card.thread.id)),
+    };
+  }, [reading.pinnedThreads, rows]);
   const card = (thread: BoardFeedThread, occurrence: BoardRowOccurrence, pinnedRow?: BoardPinThread) => {
     // Pair the supplied occurrence, rather than borrowing the first row with this ID.
     const selected = openingCohorts?.[occurrence.section][occurrence.index];
