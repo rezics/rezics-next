@@ -171,6 +171,54 @@ test('native Achievement routes require exact trial and operator authority and p
         { ...hiddenVersion, state: 'published' },
       ],
     });
+
+    // A read-only operator compares the retired version and a private draft using the exact trial grant.
+    const nextVersion: AchievementDefinition = {
+      ...visible,
+      version: 2,
+      title: 'Private catalogue work',
+      description: 'Publish one post and get two catalogue corrections adopted.',
+      hidden: true,
+      profileEligible: false,
+      inboxEligible: false,
+      approvedPosts: 1,
+      adoptedCorrections: 2,
+    };
+    await operated('draft', nextVersion);
+    const compare = (key: string, fromVersion: number, toVersion: number) =>
+      `${operatorPath}/compare?${new URLSearchParams({
+        key,
+        fromVersion: String(fromVersion),
+        toVersion: String(toVersion),
+      })}`;
+    const comparison = compare(visible.key, 1, 2);
+    const reader = await system.auth.issue({
+      accountId: ungranted.actor.accountId,
+      clientId: system.auth.ordinaryClient.id,
+      scopes: ['exposure:manage_read'],
+    });
+    await grant(reader, 'exposure:manage_read');
+    expect(await request(comparison, reader, 403)).toMatchObject({ code: 'platform_closed' });
+    await grant(reader);
+    expect(await request(comparison, member, 403)).toMatchObject({ code: 'forbidden' });
+    expect(await request(comparison, reader, 200)).toEqual({
+      from: { ...visible, state: 'retired' },
+      to: { ...nextVersion, state: 'draft' },
+    });
+    expect(await request(compare(hidden.key, 1, 2), reader, 404)).toMatchObject({ code: 'not_found' });
+    expect(await request(compare(visible.key, 1, 0), reader, 400)).toMatchObject({ code: 'invalid_request' });
+    expect(await request(`${comparison}&accountId=${accountId}`, reader, 400)).toMatchObject({
+      code: 'invalid_request',
+    });
+
+    // Checking an account's qualifying evidence still requires the preview authority.
+    const draftSample = { key: nextVersion.key, version: nextVersion.version, accountId };
+    expect(await request(`${operatorPath}/preview`, reader, 403, draftSample)).toMatchObject({ code: 'forbidden' });
+    expect(await request(`${operatorPath}/preview`, operator, 200, draftSample)).toEqual([
+      { source: 'approved-post', count: 1, required: 1 },
+      { source: 'adopted-catalogue-correction', count: 1, required: 2 },
+    ]);
+
     expect(await request(memberPath, viewer, 200)).toEqual({ rows: [], next: null });
     expect(await request(profilePath, viewer, 200)).toEqual([visibleBadge]);
     const revoke = {
