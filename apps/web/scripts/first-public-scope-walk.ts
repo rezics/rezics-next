@@ -438,7 +438,7 @@ async function walkW11(ctx: WalkContext): Promise<unknown> {
   const href = subjectHref(subjectId, title);
   if ((await link.getAttribute('href')) !== href)
     throw new Error(`Home Discovery did not link its exact native Subject ${subjectId}`);
-  await link.click();
+  await link.click({ position: { x: 8, y: 8 } });
   await page.waitForURL(new URL(href, stack.web).href);
   await hydrated(page);
   await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor({ state: 'visible' });
