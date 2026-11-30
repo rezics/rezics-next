@@ -112,6 +112,14 @@ mock.module('../src/search/search', () => {
     Search: () => null,
   };
 });
+const queueAdmission = await import('../src/moderation/community/admission');
+const originalQueueTargets = queueAdmission.loadCommunityQueueTargets;
+let loadQueueTargets = originalQueueTargets;
+mock.module('../src/moderation/community/admission', () => ({
+  ...queueAdmission,
+  loadCommunityQueueTargets: (...args: Parameters<typeof originalQueueTargets>) => loadQueueTargets(...args),
+}));
+const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
 const { bindNativeRealmHomeOperations, readNativeRealmHome, nativeRealmHomeShelves } =
   await import('../src/community/realm-home-native');
 const { readRealmJoinAdvice: readInstalledRealmJoinAdvice } = await import('../src/community/native-operations');
@@ -540,6 +548,55 @@ test('one typed native page renders 0/1/6/12 works and explicit nonmember advice
     expect(host.querySelectorAll('a[href*="?realm="]')).toHaveLength(count);
     expect(host.textContent).not.toContain(m.community_manage());
     if (!count) expect(host.textContent).toContain(m.realm_published_empty());
+  }
+});
+
+test('Realm Home offers only the report scope admitted for its promoted signed-in reader', async () => {
+  const sessionKey = sessionModule.sessionQuery.queryKey;
+  client.removeQueries({ queryKey: sessionKey });
+  client.getQueryCache().build(client, { queryKey: sessionKey, gcTime: Infinity });
+  client.setQueryData(sessionKey, session);
+  const readerOrigin = { subject: session.subject, csrfFingerprint: await privateReaderFingerprint(session.csrfToken) };
+  const advice = mock(async ({ data }: Parameters<typeof originalQueueTargets>[0]) => ({
+    readerOrigin,
+    targets: data.filter((target) => target.kind === 'space'),
+  }));
+  loadQueueTargets = advice;
+  try {
+    native = fixture(0, 'anonymous');
+    const anonymousPage = await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' });
+    const anonymous = captureSpacePageAdmission(client, { target, locale: 'en', credentialMode: 'anonymous' });
+    await paint(anonymousPage, operations, bindSpacePageResult(anonymousPage, anonymous, { kind: 'anonymous' })!);
+    expect(controls()).not.toContain(m.community_manage());
+    expect(advice).not.toHaveBeenCalled();
+
+    native = fixture(0, 'none');
+    const signedInPage = await readNativeRealmHome(operations, input);
+    const signedIn = bindSpacePageResult(signedInPage, capture(), { kind: 'signed-in', subject: session.subject })!;
+    await paint(signedInPage, operations, signedIn);
+    expect(advice).toHaveBeenCalledTimes(1);
+    expect(advice.mock.calls[0]?.[0].data).toEqual([
+      { kind: 'space', id: id(2) },
+      { kind: 'realm', id: id(1) },
+    ]);
+    const manage = [...host.querySelectorAll('button')].find((button) => button.textContent === m.community_manage());
+    expect(manage).toBeDefined();
+    await settle(() => manage!.click());
+    expect(manage?.getAttribute('aria-expanded')).toBe('true');
+    const workspace = host.querySelector('[data-slot="community-management-workspace"]');
+    expect(workspace?.hasAttribute('hidden')).toBe(false);
+    const links = [...workspace!.querySelectorAll('a')];
+    const spaceReports = links.find((link) => link.textContent === m.moderation_scope_space_reports());
+    expect(spaceReports).toBeDefined();
+    expect(new URL(spaceReports!.href).pathname).toMatch(/\/moderation\/workbench$/);
+    expect(new URL(spaceReports!.href).searchParams.get('scope')).toBe('space');
+    expect(new URL(spaceReports!.href).searchParams.get('container')).toBe(id(2));
+    expect(links.some((link) => link.textContent === m.moderation_scope_realm_reports())).toBe(false);
+
+    await settle(() => client.setQueryData(sessionKey, { state: 'signed-out' }));
+    expect(controls()).not.toContain(m.moderation_scope_space_reports());
+  } finally {
+    loadQueueTargets = originalQueueTargets;
   }
 });
 
