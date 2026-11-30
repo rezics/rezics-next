@@ -1,7 +1,7 @@
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
-import { useId, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useId, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -115,12 +115,14 @@ function ReleaseFidelityLive({
   search,
   initialReview,
   returnTo,
+  acquisition,
 }: {
   id: string;
   context: string;
   locale: string;
   transport: ReleaseFidelityTransport;
   search: EntityPickerSearch;
+  acquisition?: ReactNode;
   returnTo?: string | undefined;
   initialReview?: { property: string; candidate: string } | undefined;
 }) {
@@ -743,6 +745,7 @@ function ReleaseFidelityLive({
                   {pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).text}
                 </span>
               </p>
+              {readable && acquisition}
               <ReleaseStatementGate
                 statement={selectedStatements(read.public.subject.statements['schema:exampleOfWork'])[0]}
                 locale={locale}

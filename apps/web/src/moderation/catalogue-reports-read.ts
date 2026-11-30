@@ -20,7 +20,7 @@ export type CatalogueReport = {
   reason: string;
   evidence: string | null;
   createdAt: string;
-  outcome: 'actioned' | 'dismissed' | null;
+  outcome: 'actioned' | 'dismissed' | 'withdrawn' | null;
   resolvedAt: string | null;
 };
 export type CatalogueReportsResult =

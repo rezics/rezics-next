@@ -14,6 +14,7 @@ import {
   nativeFailure,
   noticeId,
   resolveInboxItems,
+  type InboxKindFilter,
   type InboxSelection,
   type NativeInboxFailure,
   type ResolvedInboxPage,
@@ -37,6 +38,7 @@ export {
   noticeId,
   readyInboxPage,
   resolveInboxItems,
+  type InboxKindFilter,
   type InboxNotice,
   type InboxPageActions,
   type InboxPageMarkSeen,
@@ -60,6 +62,7 @@ export type InboxPage =
       next: string | null;
       viewer: ResolvedInboxPage['viewer'];
       selection: InboxSelection;
+      kind?: InboxKindFilter;
       actions: ResolvedInboxPage['actions'];
     }
   | {
@@ -104,7 +107,7 @@ function authHeaders(authorization: string) {
   return { authorization };
 }
 
-export type InboxPageQuery = { selection: InboxSelection; cursor?: string };
+export type InboxPageQuery = { selection: InboxSelection; kind?: InboxKindFilter; cursor?: string };
 
 async function readNoticePage(
   client: Pick<KernelClient, 'accounts'>,
@@ -118,6 +121,7 @@ async function readNoticePage(
     query: {
       limit: INBOX_PAGE_SIZE,
       selection: query.selection,
+      ...(query.kind === undefined ? {} : { kind: query.kind }),
       ...(query.cursor ? { cursor: query.cursor } : {}),
     },
     headers: authHeaders(authorization),
@@ -125,7 +129,9 @@ async function readNoticePage(
   });
   if (result.error || result.status !== 200)
     throw new InboxReadError(transportFailure(result.error, result.status, result.headers, mediaFailure));
-  return decodeInboxPage(result.data, accountId);
+  const page = decodeInboxPage(result.data, accountId);
+  if (page.selection !== query.selection || page.kind !== query.kind) throw new InboxReadError({ status: 200 });
+  return page;
 }
 
 async function inboxSessionEnv(): Promise<Partial<SessionEnv>> {
@@ -142,7 +148,7 @@ async function inboxKernelClient() {
 function inboxPageQueryOf(value: InboxPageQuery | string | undefined): InboxPageQuery {
   if (value === undefined) return { selection: 'all' };
   if (typeof value === 'string') return { selection: 'all', cursor: value };
-  return { selection: value.selection, ...(value.cursor ? { cursor: value.cursor } : {}) };
+  return value;
 }
 
 /** One native page contains all current disclosure and exact admitted destinations. */
@@ -176,8 +182,11 @@ export const readInboxPage = createServerFn({ method: 'GET' })
       throw new Error('Invalid inbox cursor');
     const selection = value.selection === undefined ? 'all' : value.selection;
     if (!isInboxSelection(selection)) throw new Error('Invalid inbox selection');
+    const kind = value.kind;
+    if (kind !== undefined && kind !== 'mention') throw new Error('Invalid inbox notice kind');
     return {
       selection,
+      ...(kind === undefined ? {} : { kind }),
       ...(typeof value.cursor === 'string' && value.cursor ? { cursor: value.cursor } : {}),
     };
   })

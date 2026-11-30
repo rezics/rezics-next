@@ -48,7 +48,9 @@ test('review keeps the current session, takes one confirmation and refreshes aft
   origin.focus();
   await click(ui.host, action());
   const review = ui.host.querySelector('[role="dialog"]')!;
+  expect(review.querySelector('h2')?.textContent).toBe(m.auth_security_other_sessions_review());
   expect(review.textContent).toContain(m.auth_security_other_sessions_consequence());
+  expect(button(ui.host, m.auth_security_other_sessions_step_up_action())).toBeUndefined();
   expect(document.activeElement?.textContent).toBe(m.auth_inventory_cancel());
   expect(button(ui.host, m.auth_security_sign_out())!.disabled).toBe(true);
   await flush(() => review.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
@@ -93,16 +95,23 @@ test('uncertainty gets one deliberate current read and never turns absence into 
   expect(ui.calls).toHaveLength(1);
 });
 
-test('step-up dispatches no command, and readback for a different session clears the old account view', async () => {
+test('the step-up review explains session replacement and signs in before any command can be sent', async () => {
   const stale = structuredClone(otherSessionsInitial);
   stale.page.actions.revoke_other_sessions = 'step-up-required';
   const ui = await mount(stale);
   await click(ui.host, action());
-  await click(ui.host, confirm());
+  const review = ui.host.querySelector('[role="dialog"]')!;
+  expect(review.querySelector('h2')?.textContent).toBe(m.auth_step_up_heading());
+  expect(review.textContent).toContain(m.auth_security_other_sessions_step_up_consequence());
+  expect(review.textContent).not.toContain(m.auth_security_other_sessions_consequence());
+  expect(button(ui.host, confirm())).toBeUndefined();
+  await click(ui.host, m.auth_security_other_sessions_step_up_action());
   expect(window.location.pathname).toBe('/step-up');
   expect(window.location.search).toBe('?return_to=%2Fsecurity');
   expect(ui.calls).toHaveLength(0);
+});
 
+test('readback for a different session clears the old account view', async () => {
   const other = await mount();
   await click(other.host, action());
   await click(other.host, confirm());

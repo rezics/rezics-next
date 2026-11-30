@@ -26,6 +26,7 @@ import {
   type KnowledgeOutlinePageInput,
   type KnowledgeOwnedNotebookPageInput,
   type KnowledgePageInput,
+  type KnowledgeReadContext,
   type KnowledgeStructureHistoryInput,
   type KnowledgeStructureChangeAction,
   type KnowledgeStructureChangeKind,
@@ -347,6 +348,45 @@ function ownedNotebookView(row: KnowledgeOwnedNotebookRow) {
     structureRevisionId: row.structure_revision_id,
     createdAt: row.created_at.toISOString(),
   };
+}
+
+/** Reads an exact owned notebook and its current title revision with one primary-key lookup. */
+export async function readKnowledgeNotebookMetadata(
+  deps: KnowledgeDependencies,
+  accountId: string,
+  notebookId: string,
+  context: KnowledgeReadContext,
+) {
+  const { actor, deadline } = context;
+  const sourceRoute = routeOf(notebookId);
+  if (
+    sourceRoute === null ||
+    actor.kind !== 'account' ||
+    actor.accountId !== accountId ||
+    routeOf(accountId) !== sourceRoute
+  )
+    throw new KnowledgeNotFoundError();
+  const check = await accessCheck(
+    deps.access,
+    actor,
+    'account:read',
+    { route: sourceRoute, id: accountId },
+    { pool: deps.pool, deadline },
+  );
+  const result = await snapshot(deps, notebookId, context, async (client) => {
+    if (!(await check(client))) return null;
+    const metadata = await client.query<{ title: string; subject_id: string; metadata_revision_id: string }>(
+      `SELECT title,subject_id,metadata_revision_id FROM content.knowledge_notebook
+       WHERE route=$1 AND notebook_id=$2 AND owner_account_id=$3 AND NOT account_erased`,
+      [sourceRoute, notebookId, accountId],
+    );
+    const row = metadata.rows[0];
+    return row
+      ? { notebookId, title: row.title, subjectId: row.subject_id, metadataRevisionId: row.metadata_revision_id }
+      : null;
+  });
+  if (!result.value) throw new KnowledgeNotFoundError();
+  return { value: result.value, anchors: [result.anchor] };
 }
 
 /** Pages the immediate children of the current selected outline. Each request examines at most

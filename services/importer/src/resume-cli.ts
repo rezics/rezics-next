@@ -1,6 +1,7 @@
 import type { SourceId } from '@rezics/conversion';
 import { createImporter, type Importer, type ImporterOptions, type ImportRunResult } from './importer.ts';
 import { createImportTransport } from './import-client.ts';
+import { quarantineReviewHint } from './conversion-diagnostics.ts';
 import { composeReviewedCatalogueHost, releasedReviewedVocabulary } from './showcase-cross-media.ts';
 import { createMediaResolver } from './media-resolver.ts';
 import { createSourceRegistration } from './source-registry.ts';
@@ -607,6 +608,7 @@ export async function runResumeCli(argv: readonly string[], options: ImportCliOp
       },
     });
     output = resultFor(run, lastHttpStatus, signal);
+    output.stderr += quarantineReviewHint(run);
   } catch (error) {
     const interrupted = signal.aborted || (error instanceof DOMException && error.name === 'AbortError');
     output = {

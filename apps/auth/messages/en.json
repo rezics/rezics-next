@@ -589,6 +589,8 @@
   "auth_security_other_sessions_none": "There were no other active sessions to sign out.",
   "auth_security_other_sessions_only_current": "Only this session is currently active. The earlier sign-out result is still unknown.",
   "auth_security_other_sessions_review": "Review sign-out of other sessions",
+  "auth_security_other_sessions_step_up_action": "Sign in again to review",
+  "auth_security_other_sessions_step_up_consequence": "Signing in again replaces your current REZICS account session. You may need to sign in to the website again. Review and confirm the sign-out when you return.",
   "auth_security_passkey_absent": "This passkey is not in the complete list. That does not show what the earlier removal did.",
   "auth_security_passkey_account_changed": "The account changed while that passkey result was still unresolved. This account's passkeys are not linked to that registration.",
   "auth_security_passkey_add": "Add a passkey",

@@ -7,14 +7,19 @@ import {
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
 import type { NativeWebStack } from './stack.ts';
 
-const originalChapterText =
-  'At dusk I placed a paper lantern beside the headland path and watched the first boat turn home.';
-const chapterTitle = 'The headland lantern';
+const headlandChapter = {
+  chapterText: 'At dusk I placed a paper lantern beside the headland path and watched the first boat turn home.',
+  publicationTitle: 'Headland offline Book',
+  chapterTitle: 'The headland lantern',
+};
 
 /** Explicitly offer this original CC0 text for local retention in the isolated app acceptance fixture. */
-export async function createHostedBookOfflineFixture(stack: NativeWebStack) {
-  const book = await createPrepublishedReaderControl(stack, originalChapterText, {
-    publicationTitle: 'Headland offline Book',
+export async function createHostedBookOfflineFixture(
+  stack: NativeWebStack,
+  { chapterText, chapterTitle, publicationTitle }: typeof headlandChapter = headlandChapter,
+) {
+  const book = await createPrepublishedReaderControl(stack, chapterText, {
+    publicationTitle,
     chapterTitle,
     chapterLicence: 'CC0-1.0',
   });
@@ -75,5 +80,5 @@ export async function createHostedBookOfflineFixture(stack: NativeWebStack) {
   if (!download) throw new Error('The exact authorized CC0 fixture failed the mounted offline-source contract');
   const href = offlineBookHref(download.address, download.locale);
   download.retire();
-  return { href, authorId: book.authorAccountId, chapterTitle, chapterText: originalChapterText, manifest };
+  return { href, authorId: book.authorAccountId, chapterTitle, chapterText, manifest };
 }

@@ -5,6 +5,7 @@ import { nativeBookPreference } from './languages';
 import { bookPreferenceFromSearch, type HostedBookVisitInput } from './address';
 import type { HostedBookViewer } from './native-read';
 import type { NativeHostedBookAdmission } from './native-source';
+import { chapterPrintHref } from './chapter-print-offer';
 import type { BookAddress, BookContentsAddress, BookSelection } from './source';
 
 export type HostedBookVisit =
@@ -13,6 +14,8 @@ export type HostedBookVisit =
   | Readonly<{
       state: 'ready';
       subjectId?: string;
+      epubExportHref?: string;
+      printHref?: string;
       address: BookAddress;
       contentsReturn: BookContentsAddress | null;
       admission: Extract<NativeHostedBookAdmission, { state: 'current' }>;
@@ -27,6 +30,7 @@ export async function observeHostedBookVisit(
   input: HostedBookVisitInput,
   viewer: HostedBookViewer,
   fallbackTitle: string,
+  printOffer?: string,
 ): Promise<HostedBookVisit> {
   const { catalogueId, search } = input;
   const preference = bookPreferenceFromSearch(search);
@@ -97,9 +101,11 @@ export async function observeHostedBookVisit(
   // Native disclosure selected the exact frozen target. The reader rechecks its current access on every read.
   const address: BookAddress =
     chapter && selection ? { kind: 'chapter', publication, selection, ...preferenceAddress } : contents;
+  const printHref = printOffer ? chapterPrintHref(printOffer, address, input.locale) : undefined;
   return {
     state: 'ready',
     ...(search.subject ? { subjectId: search.subject } : {}),
+    ...(printHref ? { printHref } : {}),
     address,
     contentsReturn: chapter
       ? {

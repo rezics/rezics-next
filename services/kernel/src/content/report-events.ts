@@ -22,6 +22,7 @@ export const REPORT_EVENTS = {
   ),
   'com.rezics.content.catalogue-report.projected.v1': Type.Object({ reportId: UUID }, { additionalProperties: false }),
   'com.rezics.content.report.resolved.v1': Type.Object({ reportId: UUID }, { additionalProperties: false }),
+  'com.rezics.content.report.withdrawn.v1': Type.Object({ reportId: UUID }, { additionalProperties: false }),
   'com.rezics.content.report.created.v1': Type.Object(
     {
       reportId: UUID,

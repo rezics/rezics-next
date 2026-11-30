@@ -520,6 +520,24 @@ test('withheld saved destination retains Clear without a resume link, and denial
   expect(host.querySelector('details')).toBeNull();
 });
 
+test('a withdrawn checkpoint offers the admitted public contents without disclosing the saved chapter', async () => {
+  const publicContentsHref = `/en/books/${id(1)}/read?subject=${id(7)}&view=contents`;
+  const write = mock(async (): Promise<CheckpointWrite> => ({ state: 'denied' }));
+  await mount({
+    read: async () => observation({ ...saved, resume: { availability: 'unavailable', publicContentsHref } }),
+    write,
+  });
+
+  const links = [...host.querySelectorAll('a')];
+  expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    [m.book_reader_root(), publicContentsHref],
+  ]);
+  expect(host.textContent).toContain(m.book_reader_checkpoint_withheld());
+  expect(host.textContent).not.toContain('Previously saved chapter');
+  expect(button(m.book_reader_checkpoint_clear()).disabled).toBe(false);
+  expect(write).not.toHaveBeenCalled();
+});
+
 test('Strict Mode replacement setup owns a fresh signal and rejects the retired setup response', async () => {
   const late = deferred<CheckpointObservation>();
   const requests: Parameters<CheckpointTransport['read']>[0][] = [];

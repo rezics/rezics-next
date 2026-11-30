@@ -15,8 +15,21 @@ function documentInput() {
 }
 
 export const KnowledgeIdSchema = UUID;
+const notebookTitle = t.String({ minLength: 1, maxLength: 256 });
 export const KnowledgeNotebookCreateSchema = t.Object(
-  { subjectId: UUID, title: t.String({ minLength: 1, maxLength: 256 }) },
+  { subjectId: UUID, title: notebookTitle },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookRenameSchema = t.Object(
+  { title: notebookTitle, expectedMetadataRevisionId: UUID },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookRenameReceiptSchema = t.Object(
+  { notebookId: UUID, metadataRevisionId: UUID },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookMetadataSchema = t.Object(
+  { ...KnowledgeNotebookRenameReceiptSchema.properties, title: notebookTitle, subjectId: UUID },
   { additionalProperties: false },
 );
 export function KnowledgeDocumentCreateSchema() {
@@ -321,6 +334,28 @@ export function KnowledgeDocumentCompareSchema() {
 const knowledgeGeneration = t.String({ pattern: '^(?:0|[1-9][0-9]{0,18})$' });
 const knowledgeRestoreProgress = t.Object(
   { processedDocuments: knowledgeGeneration, pendingPlacements: knowledgeGeneration },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookTrashQuerySchema = t.Object(
+  { ...KnowledgePageQuerySchema.properties, q: t.Optional(t.String({ minLength: 1, maxLength: 128 })) },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookTrashSchema = t.Object(
+  {
+    documents: t.Array(
+      t.Object(
+        {
+          documentId: UUID,
+          title: t.String({ minLength: 1, maxLength: 512 }),
+          trashedAt: t.String({ format: 'date-time' }),
+          restoreUntil: t.String({ format: 'date-time' }),
+        },
+        { additionalProperties: false },
+      ),
+      { maxItems: 50 },
+    ),
+    next: t.Union([t.String(), t.Null()]),
+  },
   { additionalProperties: false },
 );
 export const KnowledgeLifecycleCommandSchema = t.Object(

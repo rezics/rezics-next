@@ -589,6 +589,8 @@
   "auth_security_other_sessions_none": "Il n’y avait aucune autre session active à fermer.",
   "auth_security_other_sessions_only_current": "Seule cette session est actuellement active. Le résultat de la déconnexion précédente reste inconnu.",
   "auth_security_other_sessions_review": "Vérifier la déconnexion des autres sessions",
+  "auth_security_other_sessions_step_up_action": "Se reconnecter pour vérifier",
+  "auth_security_other_sessions_step_up_consequence": "La reconnexion remplace la session actuelle de votre compte REZICS. Vous devrez peut-être aussi vous reconnecter au site web. À votre retour, vérifiez et confirmez la déconnexion des autres sessions.",
   "auth_security_passkey_absent": "Cette clé d’accès n’est pas dans la liste complète. Cela n’indique pas ce qu’a fait la suppression précédente.",
   "auth_security_passkey_account_changed": "Le compte a changé alors que le résultat de cette clé d’accès était encore non résolu. Les clés d’accès de ce compte ne sont pas liées à cette inscription.",
   "auth_security_passkey_add": "Ajouter une clé d’accès",
