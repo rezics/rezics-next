@@ -856,6 +856,12 @@ Worker-on phase those ordinary p95s were 205/158 ms and Discovery p95s were 157/
 Each raw input, including punctuation, kept its original expectations. Percentiles here
 use linear interpolation over each 72-request cohort.
 
+#### Reproducing a measured Search change on the historical catalogue
+
+The two private copies of the historical 852-migration fixture now reproduce both stores. Each returned the same rows in eleven selected PostgreSQL relation families for 111 reference identities and the same live document, version and stored source for every identity in both physical G3 indexes. A separate comparison joined all 3,498 previously verified durable Books on 2,332 homes to each copy's writer, Discovery settlement, checkpoints and both physical documents. On all four consumer/arm combinations 4,094 of 4,096 homes were caught up. The two one-position gaps are Source advances on already published Books. Their ordinary and Discovery selectors require no new physical write. Both arms can start with the observed common lag. New durable arrivals, their first public visibility, and whether each queue keeps pace require a live window. [Clone and native read receipts](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/historical-pair-recovery/README.md)
+
+The exact historical Search comparison is available on that dataset. A code-only child of `bab799855fc8` matches the two previously measured resolver overlays. The control matches all 7,247 mounted source-manifest entries. Regrading the 144 retained request pairs gives 37.115 versus 28.470 process CPU-ms per original with 21,009 PostgreSQL commands per arm. The 8.64 ms saving came from reusing the verified Definitions release's relation directions. The named current performance branch already contains it. This pair tests whether an installed run reproduces a known change before pricing new work. [Source pair, bundle and native sample](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/historical-pair-recovery/search-directions-852/README.md)
+
 #### Identity mapping for signed Discovery pages
 
 Discovery resolves original and canonical Subject IDs for private viewer facts before assembling
