@@ -48,6 +48,7 @@ import {
   type HostedPublicationPreparationDependencies,
 } from './hosted-publication-preparation.ts';
 import {
+  HostedPublicationActivationEmptySchema,
   HostedPublicationActivationProgressSchema,
   HostedPublicationPreparationAdvanceSchema,
   HostedPublicationPreparationBatchSchema,
@@ -405,8 +406,7 @@ export function hostedPublicationPreparationRoutes(
     );
 }
 
-/** Typed startActivation, advanceActivation and activate. Ordinary Kernel
- * composition does not register these; the later mount reuses this factory. */
+/** Mount the three Book activation commands on the preparation resource. */
 export function hostedPublicationActivationRoutes(
   app: ReturnType<typeof hostedPublicationPreparationRoutes>,
   deps: HostedPublicationPreparationDependencies,
@@ -417,7 +417,7 @@ export function hostedPublicationActivationRoutes(
       {
         params: stageParams(),
         headers,
-        body: strictContentSchema(HostedPublicationPreparationEmptySchema()),
+        body: strictContentSchema(HostedPublicationActivationEmptySchema()),
         response: activationResponse(),
         detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_start_activation' },
       },
@@ -438,7 +438,7 @@ export function hostedPublicationActivationRoutes(
       {
         params: stageParams(),
         headers,
-        body: strictContentSchema(HostedPublicationPreparationEmptySchema()),
+        body: strictContentSchema(HostedPublicationActivationEmptySchema()),
         response: activationResponse(),
         detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_advance_activation' },
       },
@@ -459,7 +459,7 @@ export function hostedPublicationActivationRoutes(
       {
         params: stageParams(),
         headers,
-        body: strictContentSchema(HostedPublicationPreparationEmptySchema()),
+        body: strictContentSchema(HostedPublicationActivationEmptySchema()),
         response: activationResponse(),
         detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_activate' },
       },

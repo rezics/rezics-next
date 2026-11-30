@@ -1,4 +1,5 @@
 import { t } from 'elysia';
+import type { TNever } from 'typebox';
 import { memoizedValue } from '../memoized.ts';
 import { HostedIdSchema } from './hosted-chapters-schemas.ts';
 import { HOSTED_PUBLICATION_STAGING_BATCH_LIMIT } from './hosted-publication-staging-model.ts';
@@ -40,6 +41,11 @@ export function HostedPublicationPreparationAdvanceSchema() {
 
 export function HostedPublicationPreparationEmptySchema() {
   return memoizedValue(HostedPublicationPreparationEmptySchema, () => t.Object({}, closed));
+}
+
+export function HostedPublicationActivationEmptySchema() {
+  // A closed object with no properties accepts only an empty request body.
+  return memoizedValue(HostedPublicationActivationEmptySchema, () => t.Object<Record<string, TNever>>({}, closed));
 }
 
 function staging() {

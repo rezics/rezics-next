@@ -281,6 +281,12 @@ test('hosted publication preparation exposes all mounted commands with typed ope
     await stage.$advanceActivation.post({});
     // @ts-expect-error activate requires an idempotency key
     await stage.$activate.post({});
+    // @ts-expect-error activation commands take an empty object
+    await stage.$startActivation.post({ passId: ID }, options);
+    // @ts-expect-error activation commands take an empty object
+    await stage.$advanceActivation.post({ stepId: ID }, options);
+    // @ts-expect-error activation commands take an empty object
+    await stage.$activate.post({ publicationId: ID }, options);
     // @ts-expect-error start requires the expected source and publication heads
     await book.$prepareRelease.post({ stageId: ID, mode: 'whole' }, options);
     // @ts-expect-error selection batches require an array of occurrence IDs
