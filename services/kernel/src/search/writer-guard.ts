@@ -69,8 +69,8 @@ import { OpenSearchError, type OpenSearch, type SearchRequestOptions, type Searc
 import { subjectPartition, type SubjectListingSource, type SubjectSource } from './source.ts';
 import {
   decodeRejectedSubjectRelay,
-  decodeSubjectRelayRetry,
-  findSubjectRelayReplayCandidate,
+  findSubjectRelayReplayCandidates,
+  matchSubjectRelayReplay,
   proveSubjectRelayDispatch,
   retainSubjectRelayRetry,
   SubjectRelayProofPending,
@@ -2135,25 +2135,32 @@ export function createSearchWriterGuard(options: {
         if (version >= BigInt(row.writer_position) && version <= BigInt(Number.MAX_SAFE_INTEGER))
           versions.set(row.original_id, version);
       }
-      const selected = await findSubjectRelayReplayCandidate(options.search, options.index, versions);
-      if (!selected) return false;
-      const original = originals.find((row) => row.original_id === selected)!;
-      const version = versions.get(selected)!;
+      const eligible = await findSubjectRelayReplayCandidates(options.search, options.index, versions);
+      if (!eligible.length) return false;
+      const byId = new Map(originals.map((row) => [row.original_id, row]));
+      const floor = eligible.reduce((max, id) => {
+        const position = BigInt(byId.get(id)!.writer_position);
+        return position > max ? position : max;
+      }, 0n);
+      // Observe the current Source once for this bounded home and send only its first exact original.
+      const { actions } = await prepareActions(partition, eligible, floor);
+      let replay: { original: RelayDispatch; action: IndexAction } | undefined;
+      for (const current of actions) {
+        const original = byId.get(current.id)!;
+        const action = matchSubjectRelayReplay(
+          current,
+          versions.get(current.id)!,
+          original.relay_intent,
+          original.relay_rejected_action,
+        );
+        if (action) {
+          replay = { original, action };
+          break;
+        }
+      }
+      if (!replay) return false;
+      const { original, action } = replay;
       const position = BigInt(original.writer_position);
-      const {
-        actions: [current],
-      } = await prepareActions(partition, [original.original_id], position);
-      if (current?.op !== 'index') return false;
-      const currentAction = { ...current, version };
-      if (subjectRelayIntent(currentAction) !== original.relay_intent) return false;
-      const action = original.relay_rejected_action
-        ? decodeSubjectRelayRetry(original.relay_rejected_action)
-        : currentAction;
-      if (
-        action.id !== original.original_id ||
-        (original.relay_rejected_action && subjectRelayIntent(action) !== original.relay_intent)
-      )
-        return false;
       const admitted = await runCommand(options.pool, commandOptions, async (tx, context) => {
         const own = await native(tx, context.transactionId);
         if (own.epoch !== original.owner_epoch) return noEffect(false);
@@ -2205,19 +2212,20 @@ export function createSearchWriterGuard(options: {
       const dispatched = await withReadTransaction(options.pool, async (tx) => {
         const owner = await readPartition(tx, partition);
         if (!owner || owner.writeState !== 'active') return [];
-        const { rows } = await tx.query<RelayDispatch & { relay_receipt: string | null }>(
+        const { rows } = await tx.query<RelayDispatch & { relay_receipt: string | null; needs_rank_readback: boolean }>(
           `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
-                  writer_position::text,relay_intent,source_position::text,relay_receipt,relay_rejected_action
+                  writer_position::text,relay_intent,source_position::text,relay_receipt,relay_rejected_action,
+                  CASE WHEN relay_receipt::jsonb->>'op'='index' THEN EXISTS (
+                    SELECT FROM search.type_collection_rank_build WHERE (partition_no,physical_target,incarnation)=(0,$2,$3)
+                      AND phase IN ('backfill','ready')
+                  ) ELSE false END AS needs_rank_readback
            FROM search.identity_writer
            WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3 AND owner_epoch=$4
              AND original_id=ANY($5::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
              AND (relay_rejected_action IS NULL OR relay_rejected_action::jsonb->>'rejected'='${subjectRelayRetryState}')
              AND (
                ($7 AND relay_receipt IS NULL AND (relay_intent IS NOT NULL OR ($6 AND repair_locator IS NULL)))
-               OR (relay_receipt IS NOT NULL AND relay_receipt::jsonb->>'op'='index' AND EXISTS (
-                 SELECT FROM search.type_collection_rank_build WHERE (partition_no,physical_target,incarnation)=(0,$2,$3)
-                   AND phase IN ('backfill','ready')
-               ))
+               OR relay_receipt IS NOT NULL
              )
            ORDER BY original_id`,
           [partition, options.index, incarnation, owner.epoch, ids, evidence === 'all', evidence !== 'confirmed'],
@@ -2245,7 +2253,12 @@ export function createSearchWriterGuard(options: {
           expected.set(action.id, subjectRelayIntent({ ...action, version }));
         }
       }
+      let hasDirectReceipts = false;
       for (const row of dispatched) {
+        if (row.relay_receipt !== null && !row.needs_rank_readback) {
+          hasDirectReceipts = true;
+          continue;
+        }
         if (row.relay_intent === null) {
           if (row.relay_receipt !== null) {
             const { op, version, bulk } = JSON.parse(row.relay_receipt);
@@ -2262,11 +2275,11 @@ export function createSearchWriterGuard(options: {
         ? await proveSubjectRelayDispatch(options.search, options.index, expected)
         : { actions: new Map<string, IndexAction>(), missingIds: [] };
       const proven = new Map<string, VisibleRelayAction>();
-      for (const { relay_receipt, ...row } of dispatched) {
+      for (const { relay_receipt, needs_rank_readback: _rankReadback, ...row } of dispatched) {
         const action = actions.get(row.original_id);
         if (action) proven.set(row.original_id, { row, retained: relay_receipt, action });
       }
-      return { proven, missingIds };
+      return { proven, missingIds, hasDirectReceipts };
     };
     const settleRelay = async (
       ownToken: string | null,
@@ -2274,13 +2287,13 @@ export function createSearchWriterGuard(options: {
       submitted: readonly IndexAction[] = [],
     ) => {
       const ownActions = new Map(submitted.map((action) => [action.id, action]));
-      const { proven, missingIds } = ownToken
-        ? { proven: new Map<string, VisibleRelayAction>(), missingIds: [] }
+      const { proven, missingIds, hasDirectReceipts } = ownToken
+        ? { proven: new Map<string, VisibleRelayAction>(), missingIds: [], hasDirectReceipts: false }
         : await recoverVisibleActions(evidence);
       const pendingProof = missingIds.length
         ? new SubjectRelayProofPending('Search relay original dispatch is not visible', missingIds)
         : null;
-      if (pendingProof && !proven.size) throw pendingProof;
+      if (pendingProof && !proven.size && !hasDirectReceipts) throw pendingProof;
       // First prove the original allocation is still addressed by the retained write alias.
       await checkAllocation();
       const result = await runCommand(options.pool, commandOptions, async (tx, context) => {

@@ -152,14 +152,14 @@ function needsReplay(document: unknown, index: string, id: string, originalVersi
   return BigInt(version) < originalVersion;
 }
 
-/** Choose at most one replay after validating all realtime metadata in this home. */
-export async function findSubjectRelayReplayCandidate(
+/** Return ordered absent or older candidates after validating the entire realtime response. */
+export async function findSubjectRelayReplayCandidates(
   search: OpenSearch,
   index: string,
   versions: ReadonlyMap<string, bigint>,
-): Promise<string | undefined> {
+): Promise<string[]> {
   const entries = [...versions];
-  if (!entries.length) return;
+  if (!entries.length) return [];
   if (entries.length === 1) {
     const [id, version] = entries[0]!;
     const { status, body } = await search
@@ -169,9 +169,9 @@ export async function findSubjectRelayReplayCandidate(
         return { status: 404, body: error.body as { found?: boolean } };
       });
     if ((status === 404 && body?.found === false) || (status === 200 && body?.found === true)) {
-      if (needsReplay(body, index, id, version)) return id;
+      if (needsReplay(body, index, id, version)) return [id];
     }
-    return;
+    return [];
   }
 
   const { status, body } = await search.request<{ docs?: unknown[] }>(
@@ -180,14 +180,29 @@ export async function findSubjectRelayReplayCandidate(
     { ids: entries.map(([id]) => id) },
     { query: { realtime: true, refresh: false, _source: false } },
   );
-  if (status !== 200 || !Array.isArray(body?.docs) || body.docs.length !== entries.length) return;
-  let selected: string | undefined;
+  if (status !== 200 || !Array.isArray(body?.docs) || body.docs.length !== entries.length) return [];
+  const candidates: string[] = [];
   for (const [offset, [id, version]] of entries.entries()) {
     const eligible = needsReplay(body.docs[offset], index, id, version);
-    if (eligible === undefined) return;
-    if (eligible && selected === undefined) selected = id;
+    if (eligible === undefined) return [];
+    if (eligible) candidates.push(id);
   }
-  return selected;
+  return candidates;
+}
+
+/** Bind one current index action to the exact original version and body. */
+export function matchSubjectRelayReplay(
+  current: IndexAction,
+  version: bigint,
+  intent: string | null,
+  retryAction: string | null,
+): IndexAction | undefined {
+  if (current.op !== 'index') return;
+  const action = { ...current, version };
+  if (subjectRelayIntent(action) !== intent) return;
+  if (retryAction === null) return action;
+  const retained = decodeSubjectRelayRetry(retryAction);
+  if (retained.id === current.id && subjectRelayIntent(retained) === intent) return retained;
 }
 
 /** Each expected entry is keyed by its original dispatch row. A delete needs an actual bulk receipt. */

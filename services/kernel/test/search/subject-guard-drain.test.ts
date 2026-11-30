@@ -1251,6 +1251,140 @@ test('ordinary recovery settles a visible Book before a failed sibling replay an
   expect(await checkpoint(t)).toBe(previous);
 }, 60_000);
 
+test('ordinary recovery skips a changed Subject and settles its unchanged sibling at the original version', async () => {
+  const { t, books } = await sameHomeBookTarget();
+  const [lower, higher] = books;
+  const initial = recoverableSubjectRelay(t);
+  let warmed = await initial.run(t.partition);
+  while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await initial.run(t.partition);
+  expect(warmed.status).toBe('read');
+  const previous = await checkpoint(t);
+  for (const { id, key } of books) {
+    const created = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: id } }, key);
+    expect(created.subject.id).toBe(id);
+  }
+  const writers = async () =>
+    (
+      await f.admin.query<{
+        original_id: string;
+        writer_token: string | null;
+        writer_transaction_id: string | null;
+        writer_position: string | null;
+        dispatch_state: string;
+        relay_intent: string | null;
+        relay_receipt: string | null;
+        relay_rejected_action: string | null;
+        source_position: string | null;
+        visible_transaction_id: string | null;
+        settled_transaction_id: string | null;
+      }>(
+        `SELECT original_id,writer_token,writer_transaction_id,writer_position::text,dispatch_state,relay_intent,
+                relay_receipt,relay_rejected_action,source_position::text,visible_transaction_id,settled_transaction_id
+         FROM search.identity_writer WHERE (partition_no,physical_target)=($1,$2)
+           AND original_id=ANY($3::uuid[]) ORDER BY original_id`,
+        [t.partition, t.index, [lower.id, higher.id]],
+      )
+    ).rows;
+  const visible = async () =>
+    (
+      await f.search.request<{ hits: { hits: { _index: string; _id: string; _version: number }[] } }>(
+        'POST',
+        '/' + t.index + '/_search',
+        { version: true, query: { ids: { values: [lower.id, higher.id] } } },
+        { query: { allow_partial_search_results: false } },
+      )
+    ).body.hits.hits;
+  const lost = new Error('Injected loss before the original Subject bulk reached OpenSearch');
+  let original: { version: number; higher: readonly unknown[] } | undefined;
+  await expect(
+    recoverableSubjectRelay(t, {
+      ...f.search,
+      async bulk(lines, options) {
+        expect(lines).toHaveLength(4);
+        const { version } = (lines[0] as { index: { version: number } }).index;
+        expect(lines[0]).toMatchObject({ index: { _id: lower.id } });
+        expect(lines[2]).toMatchObject({ index: { _id: higher.id, version } });
+        expect(options?.query?.refresh).toBe('wait_for');
+        original = { version, higher: lines.slice(2) };
+        throw lost;
+      },
+    }).run(t.partition),
+  ).rejects.toBe(lost);
+  if (!original) throw new Error('The original dispatch did not prepare both Book actions');
+  const saved = original;
+  const [lowerBefore, higherBefore] = await writers();
+  expect(lowerBefore).toMatchObject({
+    original_id: lower.id,
+    writer_token: expect.any(String),
+    writer_transaction_id: expect.any(String),
+    dispatch_state: 'dispatched',
+    relay_intent: expect.stringContaining(String(saved.version) + ':'),
+    relay_receipt: null,
+    relay_rejected_action: null,
+    source_position: null,
+  });
+  expect(higherBefore).toMatchObject({
+    original_id: higher.id,
+    writer_token: lowerBefore!.writer_token,
+    writer_transaction_id: lowerBefore!.writer_transaction_id,
+    writer_position: lowerBefore!.writer_position,
+    dispatch_state: 'dispatched',
+    relay_intent: expect.stringContaining(String(saved.version) + ':'),
+    relay_receipt: null,
+    relay_rejected_action: null,
+    source_position: null,
+  });
+  expect(await visible()).toEqual([]);
+
+  await f.post('/v1/subjects/' + lower.id + ':hide', { reason: 'Source changed before ordinary recovery' });
+  expect((await f.source.read(t.partition, [lower.id, higher.id])).subjects).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: lower.id, visibility: 'hidden' }),
+      expect.objectContaining({ id: higher.id, visibility: 'visible' }),
+    ]),
+  );
+  let replays = 0;
+  const realtimeReads: unknown[] = [];
+  await expect(
+    recoverableSubjectRelay(t, {
+      ...f.search,
+      async request<T>(...args: Parameters<typeof f.search.request>) {
+        if (args[1] === '/' + t.index + '/_mget') realtimeReads.push(args[2]);
+        return f.search.request<T>(...args);
+      },
+      async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]): Promise<T> {
+        replays++;
+        expect(lines).toEqual(saved.higher);
+        expect(options?.query?.refresh).toBe('wait_for');
+        expect(await checkpoint(t)).toBe(previous);
+        return f.search.bulk<T>(lines, options);
+      },
+    }).run(t.partition),
+  ).rejects.toThrow('Search relay original dispatch is not visible');
+  expect(realtimeReads).toEqual([{ ids: [lower.id, higher.id] }]);
+  expect(replays).toBe(1);
+  const [lowerAfter, higherAfter] = await writers();
+  expect(lowerAfter).toEqual(lowerBefore);
+  expect(higherAfter).toMatchObject({
+    original_id: higher.id,
+    writer_token: null,
+    writer_transaction_id: higherBefore!.writer_transaction_id,
+    writer_position: higherBefore!.writer_position,
+    dispatch_state: 'settled',
+    relay_intent: null,
+    relay_receipt: null,
+    relay_rejected_action: null,
+    source_position: String(saved.version),
+    visible_transaction_id: expect.any(String),
+    settled_transaction_id: expect.any(String),
+  });
+  expect(higherAfter!.visible_transaction_id).toBe(higherAfter!.settled_transaction_id);
+  expect(await visible()).toEqual([
+    expect.objectContaining({ _index: t.index, _id: higher.id, _version: saved.version }),
+  ]);
+  expect(await checkpoint(t)).toBe(previous);
+}, 60_000);
+
 test('a lost Subject bulk response skips a realtime exact original and replays only its older sibling', async () => {
   const {
     t,
@@ -1543,7 +1677,17 @@ test('an acknowledged mixed Subject bulk retains the successful original and rep
     async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]): Promise<T> {
       if (!replayed.length) {
         expect(lines).toEqual(original.missingLines);
-        expect(await readWriters()).toEqual(dispatched);
+        const [confirmed, outstanding] = await readWriters();
+        expect(confirmed).toMatchObject({
+          original_id: applied,
+          dispatch_state: 'settled',
+          writer_token: null,
+          relay_receipt: null,
+          source_position: String(original.version),
+          visible_transaction_id: expect.any(String),
+        });
+        expect(confirmed!.visible_transaction_id).toBe(confirmed!.settled_transaction_id);
+        expect(outstanding).toEqual(dispatched[1]);
       } else {
         for (const row of await readWriters()) {
           expect(row.source_position).toBe(String(original.version));

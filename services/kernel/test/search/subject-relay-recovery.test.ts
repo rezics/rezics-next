@@ -4,7 +4,8 @@ import { OpenSearchError, type OpenSearch } from '../../src/search/opensearch.ts
 import {
   decodeRejectedSubjectRelay,
   decodeSubjectRelayRetry,
-  findSubjectRelayReplayCandidate,
+  findSubjectRelayReplayCandidates,
+  matchSubjectRelayReplay,
   proveSubjectRelayDispatch,
   retainSubjectRelayRetry,
   submitSubjectRelay,
@@ -104,14 +105,14 @@ const present = (id: string, version: number) => ({ _index: index, _id: id, foun
 test.each([
   [present('older', 3), absent('missing')],
   [absent('missing'), present('older', 3)],
-] as const)('one ordered realtime read selects the first absent or older original', async (first, second) => {
+] as const)('one ordered realtime read retains all absent or older originals in order', async (first, second) => {
   const ids = ['newer', 'exact', first._id, second._id];
   const versions = new Map(ids.map((id) => [id, 4n]));
   const { search, requests } = realtime({
     status: 200,
     body: { docs: [present('newer', 5), present('exact', 4), first, second] },
   });
-  await expect(findSubjectRelayReplayCandidate(search, index, versions)).resolves.toBe(first._id);
+  await expect(findSubjectRelayReplayCandidates(search, index, versions)).resolves.toEqual([first._id, second._id]);
   expect(requests).toEqual([
     ['POST', `/${index}/_mget`, { ids }, { query: { realtime: true, refresh: false, _source: false } }],
   ]);
@@ -137,7 +138,7 @@ test.each([
   ['item error', [missingFirst, { ...exactSecond, error: { type: 'shard_not_available_exception' } }]],
 ] as const)('realtime docs that are %s invalidate the whole candidate read', async (_name, docs) => {
   const { search } = realtime({ status: 200, body: { docs } });
-  await expect(findSubjectRelayReplayCandidate(search, index, twoVersions)).resolves.toBeUndefined();
+  await expect(findSubjectRelayReplayCandidates(search, index, twoVersions)).resolves.toEqual([]);
 });
 
 test('a single original uses GET and requires an exact missing or older document', async () => {
@@ -153,10 +154,31 @@ test('a single original uses GET and requires an exact missing or older document
     [new OpenSearchError(404, { ...present(id, 3) }), undefined],
   ] as const) {
     const { search, requests } = realtime(response);
-    await expect(findSubjectRelayReplayCandidate(search, index, versions)).resolves.toBe(candidate);
+    await expect(findSubjectRelayReplayCandidates(search, index, versions)).resolves.toEqual(
+      candidate ? [candidate] : [],
+    );
     expect(requests).toHaveLength(1);
     expect(requests[0]?.slice(0, 2)).toEqual(['GET', `/${index}/_doc/${id}`]);
   }
+});
+
+test('replay matching skips changed Source and binds a preserved sibling to its original version', () => {
+  const retained = retainSubjectRelayRetry(action);
+  const intent = subjectRelayIntent(action);
+  expect(matchSubjectRelayReplay({ ...action, version: 9n }, action.version, intent, retained)).toEqual(action);
+  expect(matchSubjectRelayReplay({ ...action, version: 9n }, action.version, intent, null)).toEqual(action);
+  expect(
+    matchSubjectRelayReplay(
+      { ...action, document: { ...action.document, names: ['Changed Book'] } },
+      action.version,
+      intent,
+      retained,
+    ),
+  ).toBeUndefined();
+  expect(
+    matchSubjectRelayReplay({ op: 'delete', id: action.id, version: 9n }, action.version, intent, retained),
+  ).toBeUndefined();
+  expect(matchSubjectRelayReplay(action, action.version, intent, retainSubjectRelayRetry(missing))).toBeUndefined();
 });
 
 const writeAlias = 'subjects-writer';
