@@ -482,6 +482,12 @@ The frozen worktree must contain only the original inputs, with declared outputs
 matching the caller receipt. A legacy slot diagnostic without an invocation ID needs the exact executor transcript
 and frozen source binding. The pinned retirement retains the original declarations, outcome and caller receipt.
 
+For a declared Kernel schema, the caller receipt must match the original Git blob and the generated revision must
+retain the published schema bytes. An inherited base difference is accepted only when the full contextual patch
+matches at both ends of the stack and every authored schema transition matches its published counterpart. An original
+controller cancellation can use this operation when its durable `cancelledBeforeCommand` observation and exit-75
+executor transcript agree. The transcript must end at the exact frozen-source notice with no command start.
+
 For a cancelled check whose command started but returned no native result, use
 `bun scripts/check-run-settlement.ts retire-interrupted-run-snapshot --decision <absolute-private-json> --transcript <absolute-private-file>`.
 The original executor must have exit 75 or exit 130 with a recorded SIGINT and a verified absent original

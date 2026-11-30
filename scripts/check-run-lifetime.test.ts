@@ -1923,21 +1923,31 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   expect(retire(decision).status).toBe(0);
 }
 
-test('historical transport retirement preserves declarations and the proof of unproduced returns', async () => {
+test.each(['base lookup', 'pre-command cancellation'] as const)(
+  'historical transport retirement preserves unproduced returns after %s',
+  testHistoricalUnproducedReturns,
+);
+
+async function testHistoricalUnproducedReturns(step: 'base lookup' | 'pre-command cancellation') {
   const root = fixtureRoot();
   const { candidate } = gitCandidate(root);
   const options = { stateDirectory: privateDirectory(root, 'state') };
   const openApi = 'contracts/openapi.json';
+  const schema = 'services/kernel/db/library/schema.sql';
   const declaration = `${KERNEL_CLIENT_OUTPUT.root}/example.d.ts`;
-  const returns = [KERNEL_CLIENT_OUTPUT.transport, openApi];
+  const returns = [KERNEL_CLIENT_OUTPUT.transport, openApi, schema];
+  const baseSchema = `CREATE TABLE baseline (id integer);\n${Array.from({ length: 12 }, (_, index) => `-- existing schema line ${index}\n`).join('')}`;
   mkdirSync(join(candidate, 'contracts'), { recursive: true });
+  mkdirSync(join(candidate, 'services/kernel/db/library'), { recursive: true });
   mkdirSync(join(candidate, KERNEL_CLIENT_OUTPUT.root), { recursive: true });
   writeFileSync(join(candidate, openApi), '{}\n');
+  writeFileSync(join(candidate, schema), baseSchema);
   writeFileSync(join(candidate, declaration), 'export type Prior = string;\n');
   git(candidate, ['add', '--all']);
   git(candidate, ['commit', '-m', 'retain prior generated outputs']);
   const base = git(candidate, ['rev-parse', 'HEAD']);
   writeFileSync(join(candidate, 'source.txt'), 'authored native source\n');
+  writeFileSync(join(candidate, schema), `CREATE TABLE exact (id integer);\n${baseSchema}`);
   git(candidate, ['commit', '-am', 'prepare authored source']);
   const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
   const frozen = await prepareCandidateSnapshot(candidate, sourceRevision, undefined, returns);
@@ -1946,7 +1956,8 @@ test('historical transport retirement preserves declarations and the proof of un
 
   const published = join(root, 'published');
   git(candidate, ['worktree', 'add', '-b', 'published', published, base]);
-  git(published, ['commit', '--allow-empty', '-m', 'independent published base']);
+  writeFileSync(join(published, schema), `${baseSchema}-- independently published baseline addition\n`);
+  git(published, ['commit', '-am', 'inherit independent generated schema content']);
   git(published, ['cherry-pick', sourceRevision]);
   const commit = git(published, ['rev-parse', 'HEAD']);
   writeFileSync(join(published, openApi), '{"paths":{}}\n');
@@ -1968,8 +1979,13 @@ test('historical transport retirement preserves declarations and the proof of un
   const physical = { host: 'a', run: 'original-run-1' };
   await markCheckRunQueued(invocationId, nonce, options);
   await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
-  const failure = 'remote-check: connection to a failed during base lookup before a result';
-  const record = await setCheckRunUnknown(invocationId, nonce, failure, options);
+  const cancelled = step === 'pre-command cancellation';
+  if (cancelled) await cancelCheckRunInvocation(invocationId, nonce, 15, options);
+  const failure = cancelled ? '' : 'remote-check: connection to a failed during base lookup before a result';
+  const record = await setCheckRunUnknown(invocationId, nonce, failure, {
+    ...options,
+    ...(cancelled && { preCommandPhysical: physical }),
+  });
   const observed = reconcileCheckRunPhysicalCleanup(physical, record, precommandCleanup(), 'unknown');
   if (observed.disposition !== 'physical-cleanup') throw new Error('expected exact physical cleanup');
   await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
@@ -1992,6 +2008,15 @@ test('historical transport retirement preserves declarations and the proof of un
   };
   const evidence = { ...options, uploadTranscript: Buffer.from(transcript) };
   const verify = () => verifyRegisteredHistoricalCheckRunSnapshot(decision, evidence);
+  if (cancelled) {
+    const afterLaunch = `remote-check: running on a\n${transcript}`;
+    await expect(
+      verifyRegisteredHistoricalCheckRunSnapshot(
+        { ...decision, uploadTranscriptSha256: digest(afterLaunch) },
+        { ...options, uploadTranscript: Buffer.from(afterLaunch) },
+      ),
+    ).rejects.toThrow('needs the original pre-command transport transcript');
+  }
   writeFileSync(join(frozen.workspace, openApi), '{"unexpected":true}\n');
   await expect(verify()).rejects.toThrow('declared returns were produced');
   unlinkSync(join(frozen.workspace, openApi));
@@ -2006,9 +2031,10 @@ test('historical transport retirement preserves declarations and the proof of un
     returns,
     native: null,
     final: null,
+    ...(cancelled && { cancelledBeforeCommand: true, cancellation: { requested: true, signal: 15 } }),
     historicalSnapshotRetirement: decision,
   });
-});
+}
 
 test.each(['gone-or-replaced', 'unknown'] as const)(
   'pre-PID slot-take failure retains verified physical cleanup separately from native outcome (original transport: %s)',

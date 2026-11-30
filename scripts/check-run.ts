@@ -64,6 +64,7 @@ import {
   artifactRelativePath,
   CHECK_ARTIFACTS_MAX_BYTES,
   CHECK_ARTIFACTS_MAX_FILES,
+  artifactFileContentSha256,
   captureArtifactPublicationState,
   assertArtifactPublicationState,
   publishArtifactReturns,
@@ -1418,6 +1419,60 @@ async function assertPublishedSnapshot(
 
 const historicalOpenApi = 'contracts/openapi.json';
 
+function schemaTransition(workspace: string, base: string, tip: string, path: string): string | undefined {
+  const result = gitResult(
+    workspace,
+    [
+      '--literal-pathspecs',
+      '-c',
+      'diff.algorithm=myers',
+      'diff',
+      '--text',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-renames',
+      '--full-index',
+      '--unified=3',
+      base,
+      tip,
+      '--',
+      path,
+    ],
+    sourceReplayGitEnv,
+  );
+  const patch = result.stdout.toString('utf8');
+  if (result.exitCode !== 0 || patch.includes('\0') || !Buffer.from(patch).equals(result.stdout)) return undefined;
+  // Preserve context, modes, line counts and every changed byte. Only Git object IDs and offsets can move.
+  return patch
+    .replace(/^index [a-f0-9]+\.\.[a-f0-9]+ (\d{6})$/gm, 'index $1')
+    .replace(/^@@ -\d+(,\d+)? \+\d+(,\d+)? @@/gm, '@@ -$1 +$2 @@');
+}
+
+function matchesInheritedSchema(
+  workspace: string,
+  path: string,
+  authored: [base: string, tip: string][],
+  receivingTip: string,
+): boolean {
+  let receivingBase = receivingTip;
+  for (const [base, tip] of authored) {
+    const parent = singleParent(workspace, receivingBase, sourceReplayGitEnv);
+    const original = schemaTransition(workspace, base, tip, path);
+    if (!parent || original === undefined || original !== schemaTransition(workspace, parent, receivingBase, path))
+      return false;
+    receivingBase = parent;
+  }
+  const originalBase = authored.at(-1)![0];
+  const inherited = schemaTransition(workspace, originalBase, receivingBase, path);
+  return (
+    Boolean(inherited) &&
+    gitResult(workspace, ['merge-base', '--is-ancestor', originalBase, receivingBase], sourceReplayGitEnv).exitCode ===
+      0 &&
+    inherited === schemaTransition(workspace, authored[0]![1], receivingTip, path)
+  );
+}
+
 async function assertUnproducedReturnSnapshot(
   record: CheckRunInvocationRecord,
   decision: CheckRunHistoricalSnapshotRetirement,
@@ -1427,12 +1482,11 @@ async function assertUnproducedReturnSnapshot(
   const { workspace } = snapshot;
   const { sourceRevision, indexTree, sourceSha256 } = record.binding;
   const declarations = record.returns.filter((path) => path !== KERNEL_CLIENT_OUTPUT.transport);
+  const schemas = declarations.filter((path) => path !== historicalOpenApi);
   if (
     !hasOutputTreeReturn(record.returns) ||
     !declarations.includes(historicalOpenApi) ||
-    declarations.some(
-      (path) => path !== historicalOpenApi && !/^services\/kernel\/db\/[a-z-]+\/schema\.sql$/.test(path),
-    )
+    schemas.some((path) => !/^services\/kernel\/db\/[a-z-]+\/schema\.sql$/.test(path))
   )
     throw new CheckRunUnavailable('check-run: unproduced return proof requires the known Kernel contract output paths');
 
@@ -1457,6 +1511,12 @@ async function assertUnproducedReturnSnapshot(
     outputTreeInputExclusions(record.returns).some((path) => existsSync(safeOutputTreePath(workspace, path)))
   )
     throw new CheckRunUnavailable('check-run: declared returns were produced or original input custody differs');
+  for (const path of schemas) {
+    const prior = original.find((entry) => entry.path === path);
+    const blob = gitResult(workspace, ['cat-file', 'blob', `${sourceRevision}:${path}`], sourceReplayGitEnv);
+    if (blob.exitCode !== 0 || prior?.content !== artifactFileContentSha256(blob.stdout))
+      throw new CheckRunUnavailable('check-run: original caller schema differs from its captured Git object');
+  }
 
   const dev = ['rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'];
   const published = git(workspace, dev, sourceReplayGitEnv);
@@ -1481,6 +1541,7 @@ async function assertUnproducedReturnSnapshot(
   const nonLocales = paths.filter((path) => !webLocaleCatalogue.test(path));
   if (paths.length === 0 || paths.length > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
     throw new CheckRunUnavailable('check-run: authored return source path bound exceeded');
+  const authored: [base: string, tip: string][] = [];
   for (let revision = sourceRevision, count = 0; revision !== base; count++) {
     const parent = singleParent(workspace, revision, sourceReplayGitEnv);
     if (
@@ -1489,6 +1550,7 @@ async function assertUnproducedReturnSnapshot(
       changedSourcePaths(workspace, parent, revision).some((path) => !paths.includes(path))
     )
       throw new CheckRunUnavailable('check-run: reviewed coverage omits part of the authored source history');
+    authored.push([parent, revision]);
     revision = parent;
   }
 
@@ -1509,8 +1571,17 @@ async function assertUnproducedReturnSnapshot(
       );
   }
   const changedLocales = locales.filter((path) => !hasPublishedStagedPaths(workspace, sourceRevision, source, [path]));
+  const inheritedSchemas = schemas.filter(
+    (path) => nonLocales.includes(path) && !hasPublishedStagedPaths(workspace, sourceRevision, source, [path]),
+  );
   if (
-    !hasPublishedStagedPaths(workspace, successor ?? sourceRevision, source, nonLocales) ||
+    !hasPublishedStagedPaths(
+      workspace,
+      successor ?? sourceRevision,
+      source,
+      nonLocales.filter((path) => !inheritedSchemas.includes(path)),
+    ) ||
+    inheritedSchemas.some((path) => !matchesInheritedSchema(workspace, path, authored, source)) ||
     (changedLocales.length > 0 &&
       !sameCommitDiff(workspace, [base, sourceRevision], [sourceParent, source], true, changedLocales))
   )
@@ -1525,6 +1596,7 @@ async function assertUnproducedReturnSnapshot(
   if (
     !generated.includes(historicalOpenApi) ||
     !generated.some((path) => path.startsWith(`${KERNEL_CLIENT_OUTPUT.root}/`)) ||
+    !hasPublishedStagedPaths(workspace, source, proof.generatedCommit, schemas) ||
     files.exitCode !== 0 ||
     files.stdout.toString('utf8').split('\0').filter(Boolean).length !== declarations.length
   )
