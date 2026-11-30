@@ -83,6 +83,7 @@ import {
   type OutputTreeBinding,
 } from './check-output-tree.ts';
 import { environmentCommandIsSafe, performanceHosts } from './check-placement.ts';
+import { hasCheckGitPublicationJournals } from './check-git.ts';
 import { nativeUnitContext } from '../tools/goal/src/native-unit-context.ts';
 import { observeNativeUnitContext } from '../tools/goal/src/native-units.ts';
 import { recordNativeUnitSourceObservation } from '../tools/goal/src/native-unit-provenance.ts';
@@ -787,6 +788,8 @@ function cleanupWorktree(worktree: string, scratch: string): void {
     resolve(gitDir, readFileSync(join(gitDir, 'gitdir'), 'utf8').trimEnd()) !== join(worktree, '.git')
   )
     throw new CheckRunUnavailable('check-run: frozen worktree registration differs from its scratch path');
+  if (hasCheckGitPublicationJournals(worktree))
+    throw new CheckRunUnavailable('check-run: frozen workspace still owns Git publication journals');
   const result = gitResult(worktree, ['worktree', 'remove', '--force', worktree]);
   if (result.exitCode !== 0)
     throw new CheckRunUnavailable(`check-run: frozen worktree cleanup failed: ${result.stderr.toString().trim()}`);
@@ -1862,6 +1865,7 @@ async function runCheckLegacy(
       runtimeProducer: candidateRoot,
       runtime,
       reuseGitSnapshotCache: false,
+      publishGitSnapshot: false,
       ...(preparation.length === 0 ? {} : { prepare: preparation }),
       expectedSourceSha256: snapshot.sourceHash,
       expectedSourceManifest: await buildCandidateSourceManifest(snapshot, returns),
@@ -2209,6 +2213,7 @@ async function runCheckWithFinalSettlement(
       runtimeProducer: candidateRoot,
       runtime,
       reuseGitSnapshotCache: false,
+      publishGitSnapshot: false,
       ...(preparation.length === 0 ? {} : { prepare: preparation }),
       cancellation: establishedRegistration.cancellation,
       ...(requestedPriority == null ? {} : { priority: requestedPriority }),

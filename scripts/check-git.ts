@@ -235,9 +235,29 @@ type PublicationOptions = {
   backoff?: (ms: number) => Promise<void>;
 };
 
-function publicationRecord(workspace: string, ref: string): string {
-  return join(resolve(workspace), '.temp/check-git-publications', `${ref.slice('refs/checks/'.length)}.json`);
+const PUBLICATION_JOURNAL_NAME = /^[a-zA-Z0-9-]+\.json$/;
+
+function publicationDirectory(workspace: string): string {
+  return join(resolve(workspace), '.temp/check-git-publications');
 }
+
+function publicationRecord(workspace: string, ref: string): string {
+  return join(publicationDirectory(workspace), `${ref.slice('refs/checks/'.length)}.json`);
+}
+
+/** Keep the owning checkout while any exact or unclassified publication journal remains. */
+export function hasCheckGitPublicationJournals(workspace: string): boolean {
+  const directory = publicationDirectory(workspace);
+  try {
+    return (
+      !lstatSync(directory).isDirectory() || readdirSync(directory).some((name) => PUBLICATION_JOURNAL_NAME.test(name))
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
 function originUrl(workspace: string, direction: 'fetch' | 'push', timeoutMs = 2000): string | null {
   if (timeoutMs <= 0) return null;
   try {
@@ -315,12 +335,13 @@ export async function releaseCheckGit(
       !['active', 'retained', 'releasable'].includes(record.ownership.state)
     )
       return;
+    const pushOrigin = originUrl(workspace, 'push', deadlineMs - Date.now());
     if (
       record.remote.ref !== manifest.remote.ref ||
       record.remote.commit !== manifest.remote.commit ||
       !validObjectId(record.remote.commit, record.objectFormat) ||
-      record.ownership.origin === null ||
-      record.ownership.origin !== originIdentity(originUrl(workspace, 'push', deadlineMs - Date.now()))
+      pushOrigin === null ||
+      record.ownership.origin !== originIdentity(pushOrigin)
     )
       return;
     if (record.ownership.state === 'retained' && !options.settled) return;
@@ -334,6 +355,8 @@ export async function releaseCheckGit(
     owned = { path, record };
     savePublication(path, record);
     if (record.ownership.release.attempts > 1) {
+      if (originUrl(workspace, 'fetch', deadlineMs - Date.now()) !== pushOrigin)
+        throw new Error('check-git: fetch origin differs from the recorded push origin');
       const observed = await observeRemoteRef(workspace, record.remote.ref, deadlineMs);
       if (observed === null) {
         rmSync(path, { force: true });
@@ -389,8 +412,8 @@ export async function sweepCheckGit(
   options: { deadlineMs?: number; limit?: number; signal?: AbortSignal } = {},
 ): Promise<CheckGitSweepResult> {
   const deadlineMs = Math.min(Date.now() + RELEASE_TIMEOUT_MS, options.deadlineMs ?? Infinity);
-  const directory = join(resolve(workspace), '.temp/check-git-publications');
-  const pattern = /^[a-zA-Z0-9-]+\.json$/;
+  const directory = publicationDirectory(workspace);
+  const pattern = PUBLICATION_JOURNAL_NAME;
   const cursorPath = join(directory, '.sweep-cursor');
   let visited = 0;
   let lease: ReturnType<typeof acquireDirectoryLease> | undefined;

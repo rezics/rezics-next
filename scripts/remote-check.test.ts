@@ -4095,7 +4095,7 @@ test.each([
   },
 );
 
-test.each(['push', 'fetch'])('a disposable worktree remains removable after Git %s fallback', async (failure) => {
+test.each(['push', 'fetch', 'pack'])('a disposable worktree remains removable with %s', async (mode) => {
   const fixture = scenario({ a: { available: 8e9, gitFetchExit: 1 } });
   const candidate = workspace();
   const frozen = join(candidate, '.temp/frozen');
@@ -4107,10 +4107,12 @@ test.each(['push', 'fetch'])('a disposable worktree remains removable after Git 
   git('init', '--bare', '-q', origin);
   git('remote', 'add', 'origin', origin);
   git('push', '-q', 'origin', 'HEAD:refs/heads/dev');
-  if (failure === 'push') writeFileSync(join(origin, 'hooks/pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o700 });
+  if (mode !== 'fetch')
+    writeFileSync(join(origin, 'hooks/pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o700 });
   git('worktree', 'add', '--detach', frozen, 'HEAD');
   writeFileSync(join(frozen, '.gitignore'), '/.temp/\n');
   const cache = join(frozen, '.temp/remote-check-git-cache/rezics-native-git-snapshot-v1');
+  const trace = join(candidate, '.temp/git-trace');
   try {
     const script = `
       import { remoteCheck, readHosts } from ${JSON.stringify(remoteCheck)};
@@ -4119,16 +4121,23 @@ test.each(['push', 'fetch'])('a disposable worktree remains removable after Git 
         workspace: ${JSON.stringify(frozen)},
         runtimeProducer: ${JSON.stringify(candidate)},
         reuseGitSnapshotCache: false,
+        publishGitSnapshot: ${mode !== 'pack'},
         command: ['bun', 'test'],
       }, new AbortController().signal);
     `;
     const { status, stderr } = spawnSync(process.execPath, ['--eval', script], {
-      env: fixture.env,
+      env: { ...fixture.env, GIT_TRACE: trace },
       encoding: 'utf8',
       timeout: 10_000,
     });
     expect(status, stderr).toBe(0);
-    expect(stderr).toContain(`GitHub ${failure === 'push' ? 'publication' : 'fetch'} unavailable`);
+    if (mode === 'pack') {
+      expect(readFileSync(trace, 'utf8')).not.toMatch(/built-in: git push\b/);
+      expect(fixture.events().filter((event) => event.kind === 'github-fetch')).toHaveLength(0);
+      expect(existsSync(join(frozen, '.temp/check-git-publications'))).toBe(false);
+    } else {
+      expect(stderr).toContain(`GitHub ${mode === 'push' ? 'publication' : 'fetch'} unavailable`);
+    }
     const upload = fixture.events().find((event) => event.kind === 'rsync');
     expect((upload?.files as string[]).filter((file) => file.endsWith('/snapshot.pack'))).toHaveLength(1);
     git('worktree', 'remove', '--force', frozen);

@@ -875,8 +875,14 @@ remain separate questions for the existing compiler/health chain; this cohort su
    final failure retains full snapshot upload. Local authentication never enters a manifest or host checkout.
    An owner-only journal under `.temp/check-git-publications` records intent before pushing, including a lost response
    or failed manifest write. Ordinary terminal runs release only their exact candidate with a compare-and-delete lease;
-   cleanup runs after result delivery and cannot change the result. Frozen runs retain their refs until the controller
-   calls `releaseCheckGit(workspace, manifestOrJournalPath, { settled: true })` after settlement.
+   cleanup runs after result delivery and cannot change the result. Disposable check-run worktrees transfer a native
+   Git pack directly to the check host. Their removal preserves any existing publication journal until its exact
+   owner releases it. Explicitly retained refs require controller settlement through
+   `releaseCheckGit(workspace, manifestOrJournalPath, { settled: true })`.
+   For archived publishers, recover the original journal from the owning checkout or its private backup. Verify its
+   origin, ref and candidate against the live advertisement, confirm terminal ownership, then use the same release
+   path. A receiver cache identifies its fetched commit by physical run. Archival retirement still requires the
+   publisher's binding to the exact origin ref, including its retention state.
    Ref release keeps its two-second foreground bound. Explicit deadline cancellation records the absolute deadline,
    elapsed time and actual Git exit/signal separately from genuine Git rejection; the owned transport group is stopped
    and reaped. Deferred custody retains its first and latest failure and becomes eligible after 60 seconds; eligibility
@@ -886,8 +892,9 @@ remain separate questions for the existing compiler/health chain; this cohort su
    shared ten-second budget; malformed and symlink entries grant no authority and do not starve later entries.
    A retry can use that remaining sweep budget;
    it does not receive another unbounded timeout. Legacy explicitly releasable records use their creation time for
-   backoff. Origin and exact candidate leases remain required; an exact successful absence observation can reclaim a
-   lost-delete acknowledgement. A proven different remote commit records blocked/replaced custody and stops delete
+   backoff. Origin and exact candidate leases remain required. A retry observes absence or replacement only when the
+   fetch origin matches the recorded push origin. An exact absence observation can reclaim a lost-delete
+   acknowledgement. A proven different remote commit records blocked/replaced custody and stops delete
    RPCs without claiming cleanup. Active, retained, unknown, replaced and foreign refs stay intact. Cleanup remains
    independent of the delivered native check result.
    Uploads use zstd compression when both rsync endpoints support it, and checksum against the host's

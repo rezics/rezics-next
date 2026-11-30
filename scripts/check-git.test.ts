@@ -909,6 +909,35 @@ test('actual Git rejection is not a deadline and deferred cleanup cannot rewrite
   expect(result).toEqual({ exitCode: 0, passed: 20, failed: 0 });
 }, 10_000);
 
+test('a release retry keeps its journal when absence would be observed on a different origin', async () => {
+  const { root, source, origin } = publicationFixture('exit 0');
+  const ref = 'refs/checks/split-origin';
+  const manifest = await stageCheckGit(source, join(root, 'split-origin'), { ref });
+  const journal = join(source, '.temp/check-git-publications/split-origin.json');
+  const commit = git(origin, 'rev-parse', ref);
+  const hook = join(origin, 'hooks/pre-receive');
+  writeFileSync(hook, '#!/bin/sh\ncat >/dev/null\nexit 1\n');
+  await releaseCheckGit(source, manifest);
+
+  const other = join(root, 'other.git');
+  git(root, 'init', '--bare', other);
+  git(source, 'remote', 'set-url', '--push', 'origin', origin);
+  git(source, 'remote', 'set-url', 'origin', other);
+  await sweepCheckGit(source, Date.now() + CHECK_GIT_RELEASE_RETRY_MS + 1);
+  expect(git(origin, 'rev-parse', ref)).toBe(commit);
+  const record = JSON.parse(readFileSync(journal, 'utf8'));
+  expect(record.ownership).toMatchObject({
+    state: 'releasable',
+    release: { attempts: 2, failure: { stderr: expect.stringContaining('fetch origin differs') } },
+  });
+
+  writeFileSync(hook, '#!/bin/sh\ncat >/dev/null\nexit 0\n');
+  git(source, 'remote', 'set-url', 'origin', origin);
+  await sweepCheckGit(source, Date.now() + CHECK_GIT_RELEASE_RETRY_MS + 1);
+  expect(existsSync(journal)).toBe(false);
+  expect(git(origin, 'for-each-ref', '--format=%(refname)', ref)).toBe('');
+});
+
 test('actual Git SIGTERM before its deadline stays a signal failure with retained owned custody', async () => {
   const { root, source, origin } = publicationFixture('exit 0');
   const manifest = await stageCheckGit(source, join(root, 'signal'), { ref: 'refs/checks/signal-release' });

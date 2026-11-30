@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { releaseCheckGit, stageCheckGit } from './check-git.ts';
 import {
   discardRegisteredCheckRunFailedSnapshot,
   prepareCandidateSnapshot,
@@ -360,21 +361,39 @@ afterAll(() => {
   for (const fixture of fixtures) rmSync(fixture, { recursive: true, force: true });
 });
 
-test('bounded maintenance removes a successful artifact-free snapshot through Git cleanup and records release', async () => {
+test('bounded maintenance keeps a successful snapshot until its retained Git publication is released', async () => {
   const root = fixtureRoot();
   const state = privateDirectory(root, 'state');
   const { candidate, sourceRevision } = gitCandidate(root);
   const invocationId = '00000000-0000-4000-8000-000000000003';
   const { registration, snapshot } = await registerMaintenanceSnapshot(state, candidate, sourceRevision, invocationId);
   await finishMaintenanceInvocation(registration, state, maintenanceFinal(registration));
-
-  const report = await maintainCheckRunSnapshots({
-    stateDirectory: state,
-    limit: 1,
-    apply: true,
-    maxRemovals: 1,
-    readIoPressure: () => 0,
+  const origin = join(root, 'origin.git');
+  git(candidate, ['init', '--bare', origin]);
+  git(candidate, ['remote', 'add', 'origin', origin]);
+  git(candidate, ['push', 'origin', 'HEAD:refs/heads/dev']);
+  const ref = 'refs/checks/maintenance';
+  const manifest = await stageCheckGit(snapshot.workspace, join(root, 'git-stage'), { ref, retain: true });
+  const publication = git(origin, ['rev-parse', ref]);
+  const settled = await getCheckRunStatus(invocationId, { stateDirectory: state });
+  const maintain = () =>
+    maintainCheckRunSnapshots({
+      stateDirectory: state,
+      limit: 1,
+      apply: true,
+      maxRemovals: 1,
+      readIoPressure: () => 0,
+    });
+  const held = await maintain();
+  expect(held.items[0]).toMatchObject({
+    disposition: 'retained',
+    reason: expect.stringContaining('publication journals'),
   });
+  expect(git(origin, ['rev-parse', ref])).toBe(publication);
+  expect(await getCheckRunStatus(invocationId, { stateDirectory: state })).toEqual(settled);
+
+  await releaseCheckGit(snapshot.workspace, manifest, { settled: true });
+  const report = await maintain();
   expect(report.accounting).toMatchObject({ recordsChecked: 1, ready: 0, removed: 1 });
   expect(report.items[0]).toMatchObject({
     invocationId,
@@ -383,7 +402,10 @@ test('bounded maintenance removes a successful artifact-free snapshot through Gi
   });
   expect(existsSync(snapshot.workspace)).toBe(false);
   expect(existsSync(snapshot.scratch)).toBe(false);
-  expect((await getCheckRunStatus(invocationId, { stateDirectory: state })).snapshotCustody).toBe('removed');
+  expect(await getCheckRunStatus(invocationId, { stateDirectory: state })).toMatchObject({
+    snapshotCustody: 'removed',
+    final: settled.final,
+  });
 });
 
 test('bounded maintenance resumes by checked UUID and releases only completed prelaunch fences', async () => {

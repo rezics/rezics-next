@@ -335,6 +335,8 @@ export type RemoteCheck = {
   workspace: string;
   /** Disable reusable immutable Git packs in a disposable workspace owned by the caller. */
   reuseGitSnapshotCache?: boolean;
+  /** Use direct Git pack transfer when the caller cannot keep a durable publisher journal. */
+  publishGitSnapshot?: boolean;
   cwd?: string;
   command: string[];
   /** Repository-declared workspace preparation, run after frozen install and before the command. */
@@ -8530,17 +8532,20 @@ async function uploadRun(
       if (!transfer.stage) {
         const directory = mkdtempSync(join(localTemp, `remote-check-git-${id}-`));
         try {
-          const publication = {
-            ref: `refs/checks/${randomUUID()}`,
-            retain: retainCheckGit(options),
-            deadlineMs:
-              Date.now() +
-              configuredTimeout(
-                options.preparationTimeoutMs,
-                'REMOTE_CHECK_PREPARATION_TIMEOUT_MS',
-                DEFAULT_PREPARATION_TIMEOUT_MS,
-              ),
-          };
+          const publication =
+            options.publishGitSnapshot === false
+              ? undefined
+              : {
+                  ref: `refs/checks/${randomUUID()}`,
+                  retain: retainCheckGit(options),
+                  deadlineMs:
+                    Date.now() +
+                    configuredTimeout(
+                      options.preparationTimeoutMs,
+                      'REMOTE_CHECK_PREPARATION_TIMEOUT_MS',
+                      DEFAULT_PREPARATION_TIMEOUT_MS,
+                    ),
+                };
           const manifest = await stageCheckGit(options.workspace, directory, publication, staging);
           transfer.stage = { directory, manifest };
         } catch (error) {
