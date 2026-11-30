@@ -1316,6 +1316,14 @@ The page returns the current viewer, applied selection, applied kind when reques
 Bulk `markSeen.through` is a displayed notice identity. An unread continuation omits this global action. Any Mention
 page offers only individual acknowledgement because a global through mark could include other kinds.
 
+`GET` and `PUT /v1/accounts/{accountId}/notification-mutes/{threadId}` read and set the signed-in account's
+exact discussion mute. The current account and a readable thread with an available opening are required to
+read or set a mute. Clearing a choice after access changes updates only an existing own row. The recipient
+transaction serializes this point with optional delivery for the same thread. An unmute retains its cutoff
+through the notice redrive horizon. Later publications can deliver using normal preference and source checks.
+Compulsory moderation producers and existing Inbox rows are independent of this send gate. Indexed retention
+elects idle routes with expired cutoffs, and account erasure removes active and cleared rows in bounded pages.
+
 Each item contains its installed kind, a current actor projection, current board/thread labels where disclosed, an
 exact target action, a one-item seen action and `unread`. Current actor names come from bounded Accounts identity observations on this
 request; admitted avatar summaries come independently from Content Media; deleted or unavailable actors have the explicit `Former or unavailable account` form. Moderation notices use
@@ -1823,6 +1831,13 @@ Only the target's author may appeal, once per decision, with a statement of at m
 deadline is the decision time plus 183 days, inclusive; the next instant is late. A second appeal returns 409,
 including after resolution. A first appeal after the deadline returns 422. An unrelated account cannot read or
 appeal the decision (404); an overlong statement returns 422 without consuming the author's appeal opportunity.
+
+The returned appeal ID opens `GET /v1/moderation-appeals/{id}` through current self-account `account:read`.
+The same ID appears on the affected author's retained decision page. The exact appeal receipt reads the one
+routed appeal row for its submitting account and returns `id`, `decisionId` and `status`
+(`pending`, `upheld` or `reversed`) with a private, no-store response and its native causal anchor.
+The appeal receipt remains independent of target readability and excludes statements, evidence and actor
+identities. A missing appeal and an authenticated non-owner both receive 404.
 
 An account with `moderation:takedown` on the target, other than the original decider, resolves a pending appeal
 with a statement. The original decider and accounts lacking that authorization receive 403. `uphold` keeps the

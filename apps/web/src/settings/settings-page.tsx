@@ -39,6 +39,7 @@ import { SearchPreferences } from './search-preferences';
 import { EditorPreferencesCard } from './editor-preferences-card';
 import { confirmAccountPreferenceVersion } from '../editor/preference-version';
 import { NotificationsCard } from './notifications';
+import { notificationPreferenceTarget } from './notification-target';
 import { PublicViewsSection } from './public-views';
 import type { NativePreferenceFailure, SettingsPage } from './preferences';
 import { usePreferenceRetry } from './preferences';
@@ -413,6 +414,7 @@ function SettingsSections({
     readingState: 'preferences' in page ? undefined : page.state,
   });
   const hash = new URL(location.publicHref, 'https://rezics.local').hash.slice(1);
+  const notificationTarget = notificationPreferenceTarget(location.publicHref);
   // Query-only managed links are also destinations; an explicit category still permits navigating away.
   const selected =
     sections.find((section) => section.id === hash)?.id ??
@@ -472,6 +474,7 @@ function SettingsSections({
               io={io.notifications}
               action={location.publicHref.split(/[?#]/, 1)[0]!}
               initialFailed={notificationError}
+              focusKind={notificationTarget}
               onVersionChange={io.notifications.confirmed}
             />
           ) : (

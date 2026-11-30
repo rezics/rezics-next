@@ -15,6 +15,7 @@ import {
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { DecisionPageView } = await import('../src/moderation/decision-page');
 const { loadDecisionPage, decisionReadAdapters } = await import('../src/moderation/decision-read');
+const { loadOwnAppealStatus } = await import('../src/moderation/own-appeal-status-read');
 
 test('the generated composed response renders the producer context variants independently of its receipt in eight locales', async () => {
   const restored = resolvedDecision('reversed').decision;
@@ -118,5 +119,57 @@ test('served decision fixtures retain readable concealed receipts with native ad
     expect(markup).toContain(page!.decision.statement);
     expect(markup).toContain(m.decision_target_concealed());
     expect(markup).not.toContain('/posts/decision-post');
+  }
+});
+
+test('the installed appeal receipt reader requests the exact ID and accepts only the paired current outcome', async () => {
+  const selection = {
+    id: '01a17a3b-0884-721b-91ef-d7ffd7bb58f3',
+    decisionId: '01a17a3b-0884-721b-91ef-d7ffd7bb58f4',
+  };
+  let body: unknown;
+  let status = 200;
+  let anchored = true;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      expect(request.method).toBe('GET');
+      expect(new URL(request.url).pathname).toBe(`/v1/moderation-appeals/${selection.id}`);
+      expect(request.headers.get('authorization')).toBe('Bearer owner');
+      expect(request.cache).toBe('no-store');
+      return Response.json(body, { status, headers: anchored ? { [SESSION_HEADER]: 'opaque-appeal-position' } : {} });
+    },
+  });
+  for (const outcome of ['pending', 'upheld', 'reversed'] as const) {
+    body = { ...selection, status: outcome };
+    expect(await loadOwnAppealStatus(client, selection, 'Bearer owner')).toBe(outcome);
+  }
+  for (const malformed of [
+    { ...selection, id: selection.decisionId, status: 'upheld' },
+    { ...selection, decisionId: selection.id, status: 'reversed' },
+    { ...selection, status: 'internal-review' },
+  ]) {
+    body = malformed;
+    expect(await loadOwnAppealStatus(client, selection, 'Bearer owner')).toBeNull();
+  }
+  anchored = false;
+  body = { ...selection, status: 'upheld' };
+  expect(await loadOwnAppealStatus(client, selection, 'Bearer owner')).toBeNull();
+  status = 404;
+  body = { code: 'not_found' };
+  expect(await loadOwnAppealStatus(client, selection, 'Bearer owner')).toBeNull();
+});
+
+test('only the affected author sees the exact status control in their existing decision receipt', () => {
+  const source = resolvedDecision('upheld');
+  for (const affectedAuthor of [true, false]) {
+    const page = {
+      ...source,
+      readerOrigin: { subject: 'author', csrfFingerprint: 'prepared-reader' },
+      decision: { ...source.decision, viewer: { ...source.decision.viewer, affectedAuthor } },
+    };
+    const markup = renderToStaticMarkup(createElement(DecisionPageView, { page, now: decisionNow }));
+    expect(markup.includes(m.decision_current_readback())).toBe(affectedAuthor);
+    expect(markup).toContain(m.decision_appeal_upheld());
   }
 });

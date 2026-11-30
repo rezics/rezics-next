@@ -27,6 +27,11 @@ exposure, route and native source replacement. Explicit recovery admits a fresh 
 its exact decision, statement, key and credentials for explicit retry; acknowledgement and current readback remain
 independent. Original intent, drafts and late callbacks retire with the visit.
 
+When the affected author's decision contains an existing appeal, its appeal section can check the exact appeal
+receipt through `GET /v1/moderation-appeals/{id}`. The response must match the displayed appeal and decision
+IDs and the original private reader before the current outcome is shown. The existing decision and Inbox routes
+remain the places to rediscover the appeal.
+
 ### Cost
 
 - Touches: one selected composed decision read plus existing session preparation; one explicit appeal command and
