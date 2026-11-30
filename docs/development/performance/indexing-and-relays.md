@@ -166,6 +166,27 @@ original demand. Measure each birth-bearing lane's command, SQL/lock time, physi
 visibility and settlement separately before nominating a larger candidate. See the [Subject phase
 discriminator](subject-relay-phase.md) for native evidence and its limits.
 
+### Ordinary Subject writers in different homes update the same revision row
+
+A signed eight-Book publication fixture used eight distinct homes. Five mapped to revision lane 3 and three to lane 0. The Subject writer and its gate have row triggers that advance a revision under the unique key `(physical_target, home % 4)`. Consequently, a change to one home's dispatch, receipt or settlement can update the same PostgreSQL row as a different home's work on the same physical index. Each Book still owns its normal external version and independent checkpoint. [Writer and gate triggers](../../../services/kernel/db/search/schema.sql#L5736) · [Revision upsert](../../../services/kernel/db/search/schema.sql#L87)
+
+The local PostgreSQL 19rc1 log and the application's unsuccessful SQL statements agree by backend and writer stage. All 48 errors on the four measured cells' backend PIDs arose inside this revision update. PostgreSQL reported 35 concurrent updates and 13 serializable read/write dependency errors. The latter identify where PostgreSQL detected the problem. The log identifies the point of detection but leaves the other edges of each dependency cycle unknown. Two additional errors outside those PIDs occurred while initializing a generation lock. [PostgreSQL serializable transactions](https://www.postgresql.org/docs/19/transaction-iso.html#XACT-SERIALIZABLE)
+
+| Ordinary cell, eight visible Books each | Distinct homes | Failed transactions detected at gate creation / dispatch / receipt / settlement | Worker connection-ms per Book |
+| --- | ---: | --- | ---: |
+| One Book per home, stock | 8 | 6 / 4 / 7 / 1 | 138.43 |
+| One Book per home, credit-read candidate | 8 | 4 / 8 / 8 / 4 | 154.84 |
+| Two Books per home, stock | 4 | 1 / 1 / 0 / 0 | 70.03 |
+| Two Books per home, credit-read candidate | 4 | 1 / 0 / 1 / 2 | 71.48 |
+
+For the singleton stock cell, even removing the longest 18 leases on the corresponding backend PIDs leaves at least 93.9 connection-ms per Book at fixed surrounding prices. The same calculation leaves at least 81.5 in the credit-read cell. The actual timing of other transactions can change when conflicts disappear. Per-stage application counts, database errors and the numerical bound are reproducible from the original receipts. [Attribution and inputs](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/writer-lanes/attribution.json) · [Reproducer](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/writer-lanes/attribute.py)
+
+A second check replayed the observed times when individual Books were ready for their engine call. A two-millisecond collector paired zero requests across six blocks of eight distinct-home sends. Even giving the entire transport interval away leaves 153.53 occupied grant-ms per Book in the singleton stock Source cell and 172.33 in its credit-read counterpart, at the recorded prices. At 100 Books/s the lower of those values would require 15.35 grants against nine shared by all relays. Shortening the bulk wait alone cannot qualify this path. [Per-block ready times and grant sensitivity](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/cross-home-submit/ready-window.json) · [Official bulk item and visibility behavior](https://docs.opensearch.org/latest/api-reference/document-apis/bulk/)
+
+Each singleton cell completed 32 successful serializable writer commands for eight visible Books, four per Book. Suppose a single writer process admits these four phases by revision lane and a fraction `p` of Books maps to the hottest lane. At 100 Books/s the sum of their mean occupied lane times per Book must be below `10/p` ms. Perfectly balanced arrivals allow less than 40 ms total, or 10 ms per command on average. Repeating the observed 5/8 lane share allows less than 16 ms total, or 4 ms per command. Other writers, retries and utilization reserve consume additional time. These are capacity thresholds for the proposed admission policy.
+
+The direct writer comparison admits ordinary database commands touching the same revision lane one at a time **before** they acquire their serializable snapshot. Release that turn after the command settles and before any external request. Keep the native triggers, isolation, original retry behavior, per-home receipt CAS and checkpoint intact. Price the resulting queue alongside retries, held grants, leases, engine visibility and oldest unacknowledged Book. A lower retry count alone does not establish more settled Books per second.
+
 ## Large reverse dependencies
 
 [Discovery reverse credit lookup](../../../services/kernel/src/search/account-discovery.ts) paginates in 500s
