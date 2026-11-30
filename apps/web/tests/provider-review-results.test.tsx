@@ -1,8 +1,23 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
+import * as sharedAlertDialog from '@rezics/ui/shadcn/alert-dialog';
 import type { ProviderDecision, ProviderReading } from '../src/features/import-review/provider-review-actions';
 import type { ProviderReviewTransport } from '../src/features/import-review/provider-review-actions-view';
+
+// Keep the decision component and confirmation controls mounted while isolating Base UI's browser portal.
+const DialogPart = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+const dialogExports = { ...sharedAlertDialog };
+mock.module('@rezics/ui/shadcn/alert-dialog', () => ({
+  ...dialogExports,
+  AlertDialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
+    open ? <section role="alertdialog">{children}</section> : null,
+  AlertDialogContent: DialogPart,
+  AlertDialogDescription: DialogPart,
+  AlertDialogFooter: DialogPart,
+  AlertDialogHeader: DialogPart,
+  AlertDialogTitle: DialogPart,
+}));
 
 test('Provider results show only attempts that still need attention without changing sealed retries', async () => {
   const window = new Window({ url: 'https://site.test/en/imports/review' });
@@ -82,7 +97,6 @@ test('Provider results show only attempts that still need attention without chan
       },
     };
     const locale = { locale: 'en' as const };
-    const body = within(window.document.body as unknown as HTMLElement);
     const canvas = within(host as unknown as HTMLElement);
     const user = userEvent.setup({ document: window.document as unknown as Document });
     const button = (name: string) => canvas.getByRole('button', { name });
@@ -104,8 +118,7 @@ test('Provider results show only attempts that still need attention without chan
     const accept = button(m.candidate_accept({}, locale));
     expect((accept as HTMLButtonElement).disabled).toBe(false);
     await act(async () => user.click(accept));
-    const dialog = await body.findByRole('alertdialog');
-    await waitFor(() => expect(dialog.hasAttribute('data-open')).toBe(true));
+    const dialog = await canvas.findByRole('alertdialog');
     await act(async () =>
       user.click(within(dialog).getByRole('button', { name: m.provider_confirm_accept({}, locale) })),
     );
