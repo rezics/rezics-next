@@ -68,7 +68,13 @@ export function chooseLabel(
   ranges: readonly string[],
   original?: string | null,
 ): { value: string; language: string } | null {
-  const languages = Object.keys(labels).sort();
+  const languages = Object.keys(labels);
+  if (languages.length === 0) return null;
+  if (languages.length === 1) {
+    const language = languages[0]!;
+    return { value: labels[language]!, language };
+  }
+  languages.sort();
   const tags = new Map<string, string>();
   for (const language of languages) if (!tags.has(language.toLowerCase())) tags.set(language.toLowerCase(), language);
   for (const range of [...ranges, ...(original ? [original] : []), 'en']) {
@@ -83,6 +89,6 @@ export function chooseLabel(
     }
     if (language !== undefined) return { value: labels[language]!, language };
   }
-  const language = languages[0];
-  return language === undefined ? null : { value: labels[language]!, language };
+  const language = languages[0]!;
+  return { value: labels[language]!, language };
 }
