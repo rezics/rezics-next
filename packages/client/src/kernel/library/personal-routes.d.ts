@@ -10266,6 +10266,8 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     subjectId?: string;
                     kind?: string;
                     status?: string;
+                    location?: string;
+                    locationState?: "unassigned";
                 };
                 headers: unknown;
                 response: {
@@ -11037,6 +11039,8 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 params: {};
                 query: {
                     filter?: "history" | "open";
+                    direction?: "borrowed" | "lent";
+                    dueThrough?: string;
                     cursor?: string;
                     limit?: number;
                 };
@@ -11070,19 +11074,24 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 startedOn: string;
                                 dueOn: string | null;
                                 returnedOn: string | null;
+                                voidedOn?: string;
                                 revision: number;
-                                state: "due" | "overdue" | "returned" | "undated";
+                                state: "due" | "overdue" | "returned" | "undated" | "voided";
                                 viewer: {
                                     state: "owner";
                                 };
                                 actions: {
                                     extend: {
                                         allowed: boolean;
-                                        reason: "copy_unavailable" | "returned" | null;
+                                        reason: "copy_unavailable" | "returned" | "voided" | null;
                                     };
                                     return: {
                                         allowed: boolean;
-                                        reason: "copy_unavailable" | "returned" | null;
+                                        reason: "copy_unavailable" | "returned" | "voided" | null;
+                                    };
+                                    void?: {
+                                        allowed: boolean;
+                                        reason: "copy_unavailable" | "returned" | "voided" | null;
                                     };
                                 };
                             };
@@ -11273,19 +11282,24 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                             startedOn: string;
                             dueOn: string | null;
                             returnedOn: string | null;
+                            voidedOn?: string;
                             revision: number;
-                            state: "due" | "overdue" | "returned" | "undated";
+                            state: "due" | "overdue" | "returned" | "undated" | "voided";
                             viewer: {
                                 state: "owner";
                             };
                             actions: {
                                 extend: {
                                     allowed: boolean;
-                                    reason: "copy_unavailable" | "returned" | null;
+                                    reason: "copy_unavailable" | "returned" | "voided" | null;
                                 };
                                 return: {
                                     allowed: boolean;
-                                    reason: "copy_unavailable" | "returned" | null;
+                                    reason: "copy_unavailable" | "returned" | "voided" | null;
+                                };
+                                void?: {
+                                    allowed: boolean;
+                                    reason: "copy_unavailable" | "returned" | "voided" | null;
                                 };
                             };
                         };
@@ -11315,19 +11329,24 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                             startedOn: string;
                             dueOn: string | null;
                             returnedOn: string | null;
+                            voidedOn?: string;
                             revision: number;
-                            state: "due" | "overdue" | "returned" | "undated";
+                            state: "due" | "overdue" | "returned" | "undated" | "voided";
                             viewer: {
                                 state: "owner";
                             };
                             actions: {
                                 extend: {
                                     allowed: boolean;
-                                    reason: "copy_unavailable" | "returned" | null;
+                                    reason: "copy_unavailable" | "returned" | "voided" | null;
                                 };
                                 return: {
                                     allowed: boolean;
-                                    reason: "copy_unavailable" | "returned" | null;
+                                    reason: "copy_unavailable" | "returned" | "voided" | null;
+                                };
+                                void?: {
+                                    allowed: boolean;
+                                    reason: "copy_unavailable" | "returned" | "voided" | null;
                                 };
                             };
                         };
@@ -11456,19 +11475,24 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 startedOn: string;
                                 dueOn: string | null;
                                 returnedOn: string | null;
+                                voidedOn?: string;
                                 revision: number;
-                                state: "due" | "overdue" | "returned" | "undated";
+                                state: "due" | "overdue" | "returned" | "undated" | "voided";
                                 viewer: {
                                     state: "owner";
                                 };
                                 actions: {
                                     extend: {
                                         allowed: boolean;
-                                        reason: "copy_unavailable" | "returned" | null;
+                                        reason: "copy_unavailable" | "returned" | "voided" | null;
                                     };
                                     return: {
                                         allowed: boolean;
-                                        reason: "copy_unavailable" | "returned" | null;
+                                        reason: "copy_unavailable" | "returned" | "voided" | null;
+                                    };
+                                    void?: {
+                                        allowed: boolean;
+                                        reason: "copy_unavailable" | "returned" | "voided" | null;
                                     };
                                 };
                             };
@@ -11599,19 +11623,172 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                     startedOn: string;
                                     dueOn: string | null;
                                     returnedOn: string | null;
+                                    voidedOn?: string;
                                     revision: number;
-                                    state: "due" | "overdue" | "returned" | "undated";
+                                    state: "due" | "overdue" | "returned" | "undated" | "voided";
                                     viewer: {
                                         state: "owner";
                                     };
                                     actions: {
                                         extend: {
                                             allowed: boolean;
-                                            reason: "copy_unavailable" | "returned" | null;
+                                            reason: "copy_unavailable" | "returned" | "voided" | null;
                                         };
                                         return: {
                                             allowed: boolean;
-                                            reason: "copy_unavailable" | "returned" | null;
+                                            reason: "copy_unavailable" | "returned" | "voided" | null;
+                                        };
+                                        void?: {
+                                            allowed: boolean;
+                                            reason: "copy_unavailable" | "returned" | "voided" | null;
+                                        };
+                                    };
+                                };
+                                boundary: {
+                                    calendar: "gregorian";
+                                    zone: "UTC";
+                                    today: string;
+                                };
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            409: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        "copy-loans": {
+            ":loanId": {
+                void: {
+                    post: {
+                        body: {
+                            revision: number;
+                        };
+                        params: {
+                            loanId: string;
+                        };
+                        query: unknown;
+                        headers: {
+                            "idempotency-key": string;
+                        };
+                        response: {
+                            200: {
+                                loan: {
+                                    id: string;
+                                    copyId: string;
+                                    direction: "borrowed" | "lent";
+                                    counterparty: {
+                                        kind: "name";
+                                        name: string;
+                                    } | {
+                                        kind: "person";
+                                        state: "available";
+                                        personId: string;
+                                        displayName: string;
+                                    } | {
+                                        kind: "person";
+                                        state: "concealed";
+                                    };
+                                    startedOn: string;
+                                    dueOn: string | null;
+                                    returnedOn: string | null;
+                                    voidedOn?: string;
+                                    revision: number;
+                                    state: "due" | "overdue" | "returned" | "undated" | "voided";
+                                    viewer: {
+                                        state: "owner";
+                                    };
+                                    actions: {
+                                        extend: {
+                                            allowed: boolean;
+                                            reason: "copy_unavailable" | "returned" | "voided" | null;
+                                        };
+                                        return: {
+                                            allowed: boolean;
+                                            reason: "copy_unavailable" | "returned" | "voided" | null;
+                                        };
+                                        void?: {
+                                            allowed: boolean;
+                                            reason: "copy_unavailable" | "returned" | "voided" | null;
                                         };
                                     };
                                 };
