@@ -48,6 +48,7 @@ import {
 import { accessCommandAuthorization, type Actor } from '../request/access.ts';
 import type { Access } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
+import { withBoundedReadConnection } from '../database/pool.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { offerParentAnchor, platformRootAnchor } from './catalogue.ts';
 import { declareCommerceCommandHistory } from './erasure-history.ts';
@@ -89,7 +90,12 @@ import {
   type WorkUpgradeReceipt,
 } from './work-upgrade-checkout.ts';
 import { quoteWorkUpgrade, type ChapterCreditEvidence } from './work-upgrade-quote.ts';
-import { finalizeWorkUpgradeCredit, readWorkUpgradeCredit, reserveWorkUpgradeCredit } from './work-upgrade-storage.ts';
+import {
+  countLockedWorkUpgradeSources,
+  finalizeWorkUpgradeCredit,
+  readWorkUpgradeCredit,
+  reserveWorkUpgradeCredit,
+} from './work-upgrade-storage.ts';
 
 export class OfferUnavailableError extends Error {
   constructor() {
@@ -313,6 +319,30 @@ export function createCommerceCommands(config: {
   async function mechanicalCapture(order: Order, deadline: number): Promise<Capture> {
     if (order.workBuyout) return work?.captured(order) ?? {};
     return requireMechanicalCapturedContentBenefit(order, { pool, access, ...saleConsent }, { deadline });
+  }
+  async function prepareReservedWorkUpgrade(order: Order, time: AuthoritativeTime, deadline: number) {
+    if (!readUpgradeEvidence || !order.workBuyout) return null;
+    try {
+      const sources = await withBoundedReadConnection(pool, deadline, (client) =>
+        readWorkUpgradeCredit(client, order.buyerAccountId, order.id),
+      );
+      const reserved = sources.filter((row) => row.state === 'reserved');
+      if (!reserved.length) return null;
+      return structuredClone(
+        await readUpgradeEvidence({
+          workId: order.workBuyout.workId,
+          programmeId: order.workBuyout.programmeId,
+          buyerAccountId: order.buyerAccountId,
+          creatorAccountId: order.creatorAccountId,
+          sourceOrderIds: reserved.map((row) => row.orderId),
+          time,
+          deadline,
+        }),
+      );
+    } catch {
+      // A missing current proof prevents a provider attempt or fulfilment. Replay and proven release may proceed.
+      return null;
+    }
   }
   async function quoteWorkOffer(actor: Actor, id: string) {
     if (!work) throw new GrantDeniedError();
@@ -809,12 +839,16 @@ export function createCommerceCommands(config: {
       throw new GrantDeniedError();
     const attemptId = Bun.randomUUIDv7();
     const physical = new Map<string, number>();
-    const sale = withSalePreparation(creationAuthorization(order), async (_attempt, deadline) => {
+    const sale = withSalePreparation(creationAuthorization(order), async (attempt, deadline) => {
       const current = await store.readOrder(pool, r, id);
       if (!current || current.buyerAccountId !== order.buyerAccountId) throw new GrantDeniedError();
       return {
         order: current,
         ...(await mechanicalCapture(current, deadline)),
+        creditEvidence:
+          current.checkoutSessionId === null && current.settlement !== 'failed' && current.settlement !== 'paid'
+            ? await prepareReservedWorkUpgrade(current, attempt.time, deadline)
+            : null,
       };
     });
     const result = await runCommand<CheckoutCreationAdmission>(
@@ -841,6 +875,13 @@ export function createCommerceCommands(config: {
         // Pre-migration uncertainty has no trustworthy request/first-call evidence. Never guess it.
         if (!stored && current.settlement === 'unknown') return done({ kind: 'unknown' });
         if (!stored && (!current.moneyUnit || current.taxBehavior !== 'exclusive')) return done({ kind: 'unknown' });
+        if (
+          !stored &&
+          current.workBuyout &&
+          Math.max(Date.now(), Date.parse(observedAt)) >=
+            checkoutExpiryCutoff(orderCheckoutExpiresAt(current.createdAt))
+        )
+          return done({ kind: 'failed' });
         // Released current native target authority is indispensable before any fresh provider call.
         const prepared = sale.at(tx, command.time);
         const nativeCapture = prepared.contentPost ?? prepared.contentEdition;
@@ -886,6 +927,16 @@ export function createCommerceCommands(config: {
         };
         if (Math.max(Date.now(), Date.parse(observedAt)) >= creationRetryUntil(attempt))
           return done({ kind: stored ? 'unknown' : 'failed' });
+        if (current.workBuyout) {
+          const sources = await readWorkUpgradeCredit(tx, current.buyerAccountId, id);
+          if (
+            sources.length &&
+            (!prepared.creditEvidence ||
+              !confirmsWorkUpgradeCredit(current, sources, prepared.creditEvidence) ||
+              (await countLockedWorkUpgradeSources(tx, current.buyerAccountId, id)) !== sources.length)
+          )
+            throw new WorkUpgradeSourceConflictError();
+        }
         if (!stored) {
           await creationInsert.run(tx, {
             route: r,
@@ -1163,33 +1214,13 @@ export function createCommerceCommands(config: {
       if (!current || current.buyerAccountId !== order.buyerAccountId) throw new GrantDeniedError();
       try {
         const capture = await mechanicalCapture(current, deadline);
-        let creditEvidence;
-        if (readUpgradeEvidence && capture.workBuyout && snapshot.paymentStatus === 'paid') {
-          const reserved = (await readWorkUpgradeCredit(pool, current.buyerAccountId, id)).filter(
-            (row) => row.state === 'reserved',
-          );
-          if (reserved.length) {
-            try {
-              creditEvidence = structuredClone(
-                await readUpgradeEvidence({
-                  workId: capture.workBuyout.workId,
-                  programmeId: capture.workBuyout.programmeId,
-                  buyerAccountId: current.buyerAccountId,
-                  creatorAccountId: current.creatorAccountId,
-                  sourceOrderIds: reserved.map((row) => row.orderId),
-                  time: attempt.time,
-                  deadline,
-                }),
-              );
-            } catch {
-              // Owner unavailability blocks fulfilment. Receipt replay and release can still proceed.
-            }
-          }
-        }
         return {
           order: current,
           ...capture,
-          creditEvidence,
+          creditEvidence:
+            capture.workBuyout && snapshot.paymentStatus === 'paid'
+              ? await prepareReservedWorkUpgrade(current, attempt.time, deadline)
+              : null,
         };
       } catch (error) {
         if (!isContentEditionUnavailable(error)) throw error;
@@ -1316,7 +1347,6 @@ export function createCommerceCommands(config: {
               // Ordinary Work and previously consumed upgrades use the existing restoration path.
               if (sources.some((source) => source.state !== 'consumed')) {
                 if (
-                  sources.some((source) => source.state !== 'reserved') ||
                   !creditEvidence ||
                   !confirmsWorkUpgradeCredit(applied.order, sources, creditEvidence) ||
                   (await finalizeWorkUpgradeCredit(tx, applied.order.buyerAccountId, id, 'consumed')) !== sources.length

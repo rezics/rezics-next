@@ -76,7 +76,7 @@ export function confirmsWorkUpgradeCredit(
     byOrder.size === reserved.length &&
     reserved.every((source) => {
       const row = byOrder.get(source.orderId);
-      if (!row) return false;
+      if (source.state !== 'reserved' || !row) return false;
       const adjustment = row.adjustment;
       return (
         row.buyerAccountId === order.buyerAccountId &&

@@ -65,12 +65,13 @@ the admitted offer and a trusted owner evidence reader. It inserts the exact
 residual as the provider subtotal and reserves the sources in the same
 buyer-home transaction. The command receipt retains the original Work price,
 credit, due and consent binding. Exact replay retains the original order and
-provider key. On fulfilment, Commerce rereads the reserved sources without
-advancing their revisions and checks their membership and payment evidence
-before consuming credit in the entitlement transaction. A stale contribution
-leaves the paid observation eligible for reconciliation. A verified terminal
-release frees reservations, including an elapsed first-call window with no
-recorded provider attempt.
+provider key. Before admitting a provider attempt, Commerce rereads the
+reserved sources and locks their current buyer-home revisions. Fulfilment
+rereads membership and payment evidence again without advancing the source
+revisions, then consumes credit in the entitlement transaction. A stale
+contribution leaves the paid observation eligible for reconciliation. A
+verified terminal release frees reservations, including an elapsed first-call
+window with no recorded provider attempt.
 
 The composition requires an installed evidence reader and the existing loopback
 Checkout provider. Content membership production, zero-residual fulfilment

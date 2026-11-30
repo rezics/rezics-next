@@ -5,6 +5,7 @@ import type { quoteWorkUpgrade } from './work-upgrade-quote.ts';
 import finalize from './work-upgrade-finalize.sql';
 import read from './work-upgrade-credit-read.sql';
 import reserve from './work-upgrade-reserve.sql';
+import sourceLock from './work-upgrade-source-lock.sql';
 
 type WorkQuote = ReturnType<typeof quoteWorkUpgrade>;
 
@@ -16,6 +17,15 @@ function anchor(buyerAccountId: string, orderId: string) {
 
 export function readWorkUpgradeCredit(client: CommandTransaction, buyerAccountId: string, orderId: string) {
   return read.run(client, anchor(buyerAccountId, orderId));
+}
+
+/** Hold the exact native sources until the provider attempt is admitted. The destination order is already locked. */
+export async function countLockedWorkUpgradeSources(
+  client: CommandTransaction,
+  buyerAccountId: string,
+  orderId: string,
+): Promise<number> {
+  return (await sourceLock.run(client, anchor(buyerAccountId, orderId))).length;
 }
 
 /** Internal command effect only. Caller owns current authority and admission,

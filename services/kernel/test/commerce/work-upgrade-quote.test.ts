@@ -215,6 +215,9 @@ test('fulfilment requires every reserved source to retain both current owner pro
   }));
   const destination = { ...offer, buyerAccountId: buyer, unitAmountMinor: 50 };
   expect(confirmsWorkUpgradeCredit(destination, sources, [other, paid])).toBe(true);
+  expect(
+    confirmsWorkUpgradeCredit(destination, [{ ...sources[0]!, state: 'released' }, sources[1]!], [paid, other]),
+  ).toBe(false);
   expect(confirmsWorkUpgradeCredit(destination, sources, [paid, paid])).toBe(false);
   expect(confirmsWorkUpgradeCredit(destination, sources, [paid])).toBe(false);
   for (const change of [
