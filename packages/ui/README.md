@@ -23,6 +23,9 @@ The package uses the official shadcn Maia style (`base-maia`) with Base UI and t
 
 - The shadcn CLI owns `src/shadcn/`. Import them as `@rezics/ui/shadcn/<name>`; the package root is empty and consumers use explicit component entries.
 - `src/components/` holds only what shadcn does not offer: the site's components (`Cover`, `Reactions`, `ContentActions`, `ReportDialog`, the rating components, `MediaImage`, `EntityPicker`) and a few small helpers and display pieces with no shadcn counterpart. A component there never wraps a control that shadcn provides.
+- `src/patterns/` holds shared compositions for arranging fields and actions, selecting files, and revealing
+  details. Export each pattern through its own `@rezics/ui/<name>` entry. Patterns use the shared theme and base
+  controls. Product forms supply localized copy, field values, validation, permissions, and submission.
 - Official Neutral tokens live in `src/styles.css`. Rezics keeps font stacks, CJK fallbacks, system and explicit dark handling, animation hooks still required by custom components, safe-area and scroll behavior, the hitbox utility, logo identity, and minimal aliases so those components keep working. The aliases point at official surfaces and tokens. They do not recreate a palette, radius scale, shadow language or control-state theme. `aura-canvas` and `aura-surface` are flat official surfaces. Domain status colors are semantic aliases of official tokens.
 - Stories for shadcn components live in `src/components/shadcn-<name>.stories.tsx`, beside other stories
   outside the CLI-owned source directory. Browse them by use in the [UI Library](../../apps/web/.storybook/README.md#ui-library).
@@ -36,6 +39,18 @@ The package uses the official shadcn Maia style (`base-maia`) with Base UI and t
 Maia gives catalogue pages open spacing, rounded controls and lightly outlined surfaces. Use its standard Button for ordinary actions, `lg` for the main action, `sm` for repeated row controls and `xs` for inline tools. Use the matching icon size with an accessible name. Links styled with `buttonVariants` share these choices. Let controls with long translated labels wrap, and provide room for touch actions in the layouts that need it.
 
 ## Form fields
+
+Compose `FormSection`, `FormFields`, and `FormActions` from `@rezics/ui/form-layout` for forms that need a
+labelled section, fields that stack on a phone, or a wrapping action row. Hosts supply section headings and
+localized help. Compose shadcn `Field` controls inside the layout and keep submission, errors, and field names
+with their owning form.
+
+Use `FileDropzone` from `@rezics/ui/file-dropzone` for a native file field that also takes dropped files.
+Supply localized instructions and drop errors, a field label, and the accepted types. The caller owns file reads,
+validation for submission, and upload. The native input carries the selected files for both interactions.
+
+Use `NativeDisclosure` from `@rezics/ui/native-disclosure` for inline details that need to work before hydration.
+The browser handles summary activation and the expanded state. Hosts provide the label and panel content.
 
 Fixed-choice fields and toolbar selectors default to `Select` from `@rezics/ui/shadcn/select`. Use a labelled
 `SelectTrigger`, `SelectValue`, and `SelectItem`s inside a `SelectGroup`. For a form, use `Field` and `FieldLabel`
@@ -158,6 +173,9 @@ React label and the compact control size; chip presentations retain the text tri
 `Reactions`, `ContentActions`, `ReportDialog` and the rating components use the shared `Menu` for choices and overflow actions, with shadcn primitives for buttons, confirmations, dialogs, fields, textareas, sliders and badges.
 
 - On a detail page the reaction cluster sits top right and reporting lives in the `ContentActions` overflow menu; there is no visible report button.
+- `ReportDialog` groups the reason choices and additional details in consecutive form sections. The selected reason
+  has a visible row state, and the character count sits beside the details hint when space permits. The verification
+  slot and submission actions follow the fields within the dialog's scroll area.
 - `Reactions` offers upvote, downvote, like, love, laugh, insightful and sad unless the caller narrows the permitted kinds. Each reader has one slot per target. `disabled` turns the chips and the React trigger off until the page has hydrated.
 - `RatingSummary` takes the aggregates the rating module returns (count, sum and histogram per population, plus the threshold) and never shows a score without its population and count. The headline is the page's own population; every other population is a labelled list and is never averaged or substituted; imported source scores follow, labelled with their source and scale. Below the threshold it shows the count, the votes still needed and why the distribution is hidden; with no votes it draws nothing.
 - `RatingInput` is one slider over the question's scale plus a clear button. It works in displayed points and reports stored units, saves optimistically and rolls back with an announced message when saving fails.

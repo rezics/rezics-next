@@ -47,6 +47,12 @@ import {
 import { ValueExplanationEntry } from '../catalogue/value-explanation-entry';
 import { SourceTagWeight } from '../catalogue/source-tag-weight';
 import {
+  EditionTranslatorCredit,
+  editionTranslatorProperty,
+  type EditionTranslatorScope,
+} from '../catalogue/credit-inspection/edition-translator';
+import { LiteraryStatus } from '../catalogue/literary-reader/sections';
+import {
   bindDisclosedClassificationAssociation,
   disclosedClassificationAssociations,
   type DisclosedClassificationAssociation,
@@ -119,6 +125,7 @@ type Options = {
   overview?: boolean;
   naturalDates?: boolean;
   headerActions?: ReactNode;
+  editionTranslator?: EditionTranslatorScope;
 };
 type SubjectRead = {
   subject: Subject;
@@ -443,6 +450,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   };
 
   for (const [property, all] of Object.entries(read.subject.statements)) {
+    const translator = property === editionTranslatorProperty ? options.editionTranslator : undefined;
     let chosen: Stmt[];
     if (all.some((statement) => statement.property.data_type === 'document')) {
       const candidate = pageDocumentReferences(read.subject, [property], options.locale)[0]?.candidate;
@@ -467,10 +475,23 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         return !isRecord(content) || content.language === language;
       });
     }
-    const label = relatedLabel(property);
-    const values = (options.overview ? chosen.slice(0, 3) : chosen).flatMap((statement) => {
+    const label = translator
+      ? pageText(translator.definitions.properties[property]?.labels, options.locale)
+      : relatedLabel(property);
+    const blocked = translator && translator.state !== 'admitted' ? translator.state : undefined;
+    const preview = blocked ? [] : options.overview && !translator ? chosen.slice(0, 3) : chosen;
+    const values = preview.flatMap((statement) => {
       // A value the page cannot present, such as a language with no name, stays out of the reading view.
-      const value = presentable(statement);
+      const value = translator ? (
+        <EditionTranslatorCredit
+          edition={read.subject}
+          statement={statement}
+          related={read.related}
+          scope={translator}
+          locale={options.locale}
+          link={options.link}
+        />
+      ) : presentable(statement);
       if (value === null) return [];
       const gated = spoilerLevel(statement) > reader.spoilerLevel;
       const content = statement.value.type === 'value' ? statement.value.content : undefined;
@@ -505,7 +526,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
             dates[property] = options.naturalDates ? <ReadingDate value={content} locale={options.locale} /> : date;
         }
       }
-      const qualifiers = statement.qualifiers.flatMap((qualifier) => {
+      const qualifiers = (translator ? [] : statement.qualifiers).flatMap((qualifier) => {
         if (qualifier.property.id === SPOILER_PROPERTY || SOURCE_TAG_WEIGHT_PROPERTIES.has(qualifier.property.id))
           return [];
         const shownValue = inlineValue(qualifier, read.related, options);
@@ -565,7 +586,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           })()}
         </div>
       );
-      const wholeRecipe = read.subject.type === 'schema:Recipe' && gated;
+      const wholeStatement = (read.subject.type === 'schema:Recipe' || !!translator) && gated;
       return [
         <dd
           key={statement.id}
@@ -585,11 +606,11 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
                 hideLabel={options.labels.spoilerHide}
               >
                 {body}
-                {wholeRecipe ? actions : null}
+                {wholeStatement ? actions : null}
               </SubjectArtworkDisclosure>
-              {!wholeRecipe ? actions : null}
+              {!wholeStatement ? actions : null}
             </>
-          ) : wholeRecipe ? (
+          ) : wholeStatement ? (
             <SpoilerGate
               key={JSON.stringify([
                 read.subject.id,
@@ -600,9 +621,11 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
                 statement.property,
                 statement.value,
                 statement.qualifiers,
+                ...(translator ? [statement.references] : []),
               ])}
               label={options.messages.spoilerShow}
               hideLabel={options.labels.spoilerHide}
+              unmountOnHide={!!translator}
             >
               {body}
               {actions}
@@ -635,7 +658,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         </dd>,
       ];
     });
-    if (!values.length) continue;
+    if (!values.length && !blocked) continue;
     groups.set(
       property,
       <div
@@ -645,7 +668,13 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         <dt lang={label.lang} className="min-w-0 font-semibold [overflow-wrap:anywhere]">
           {fieldLabel(label, options.locale).text || options.messages.unlabelled}
         </dt>
-        {values}
+        {blocked ? (
+          <dd className="sm:col-start-2">
+            <LiteraryStatus state={blocked} locale={options.locale} />
+          </dd>
+        ) : (
+          values
+        )}
       </div>,
     );
   }
@@ -771,6 +800,7 @@ export function PageData({
   viewer,
   releaseDigest,
   propertyLabels,
+  editionTranslator,
   listTarget,
   listHref,
   memberHref,
@@ -811,6 +841,7 @@ export function PageData({
   };
   releaseDigest?: string;
   propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
+  editionTranslator?: EditionTranslatorScope | undefined;
   listTarget?: TypeListTarget | undefined;
   listHref?: (node: string, cursor?: string) => string | undefined;
   memberHref?: (subject: { id: string; label: string }) => string;
@@ -888,7 +919,11 @@ export function PageData({
     const result = Object.hasOwn(reads, key) ? reads[key] : undefined;
     if (result?.status !== 200 || !isRecord(result.body)) continue;
     if (planned.kind === 'subject' && isRecord(result.body.subject) && isRecord(result.body.related)) {
-      const read = prepareSubject(result.body as SubjectRead, options, shown);
+      const read = prepareSubject(
+        result.body as SubjectRead,
+        editionTranslator && planned.id === subject ? { ...options, editionTranslator } : options,
+        shown,
+      );
       prepared.set(key, read);
       if (planned.id === subject) {
         artworkRelease = (result.body as SubjectRead).subject.release;

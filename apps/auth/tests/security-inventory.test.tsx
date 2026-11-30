@@ -246,7 +246,7 @@ test('fixed Security readers apply the public byte caps before parsing and retir
     let sessionReads = 0, failSession = 0;
     const id = '\\u0000'.repeat(1024), date = '2026-11-05T00:00:00.000Z';
     const page = { viewer: { account_id: id, session_id: 'session', client_id: id },
-      actions: { change_password: 'step-up-required', register_passkey: 'step-up-required' },
+      actions: { change_password: 'step-up-required', register_passkey: 'step-up-required', revoke_other_sessions: 'step-up-required' },
       sessions: { kind: 'unavailable' }, passkeys: { kind: 'unavailable' } };
     const passkeys = { passkeys: [{ id, name: '', created_at: date, last_used_at: date }] };
     const registration = { kind: 'already-signed-in', viewer: { account_id: id }, requirements: {

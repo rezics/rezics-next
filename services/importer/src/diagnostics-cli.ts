@@ -1,6 +1,5 @@
 import { Database } from 'bun:sqlite';
 import { closeSync, constants, fstatSync, openSync } from 'node:fs';
-import type { SourceId } from '@rezics/conversion';
 import {
   ConversionDiagnosticError,
   ConversionDiagnosticsView,
@@ -16,8 +15,6 @@ import {
   type ConversionDiagnosticPhase,
   type ConversionDiagnosticRecordView,
 } from './conversion-diagnostics.ts';
-
-const VALID_SOURCE = /^(?:bangumi|vndb|openlibrary|wikidata)$/;
 
 export type DiagnosticsCliResult = {
   code: number;
@@ -37,7 +34,7 @@ class InputFailure extends Error {}
 type Config =
   | 'help'
   | {
-      source: SourceId;
+      source: string;
       state: string;
       generation?: string;
       record?: string;
@@ -49,10 +46,10 @@ type Config =
 
 export function diagnosticsUsage(): string {
   return [
-    'Usage: rezics-import diagnostics --source <bangumi|vndb|openlibrary|wikidata> --state <sqlite-path>',
-    '       [--generation <id>] [--record <key>] [--limit <1..100>] [--cursor <token>] [--phase staging|application] [--format json|text]',
+    'Usage: rezics-import diagnostics --source <configured-source-id> --state <sqlite-path>',
+    '       [--generation <id>] [--record <key>] [--limit <1..100>] [--cursor <token>] [--phase staging|application|quarantine] [--format json|text]',
     'Options: --source --state --generation --record --limit --cursor --phase --format --help',
-    'Reviews retained converter field omissions. Repair admitted source input and reimport through the ordinary CLI.',
+    'Reviews retained converter field omissions and quarantined records. Repair admitted source input and reimport through the ordinary CLI.',
   ].join('\n');
 }
 
@@ -87,14 +84,14 @@ function parse(argv: readonly string[]): Config {
   }
   const source = values.get('--source');
   const state = values.get('--state');
-  if (!source || !VALID_SOURCE.test(source) || !state || !state.trim() || state === '-') throw new InputFailure();
+  if (!source || !state || !state.trim() || state === '-') throw new InputFailure();
   admitSourceId(source);
   const limitText = values.get('--limit');
   const limit = limitText === undefined ? 20 : Number(limitText);
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new InputFailure();
   const format = values.get('--format') ?? 'text';
   if (format !== 'json' && format !== 'text') throw new InputFailure();
-  const result: Exclude<Config, 'help'> = { source: source as SourceId, state, limit, format };
+  const result: Exclude<Config, 'help'> = { source, state, limit, format };
   const generation = values.get('--generation');
   if (generation !== undefined) {
     admitGenerationId(generation);
@@ -171,7 +168,7 @@ function coverageLine(generation: ConversionDiagnosticGenerationView): string {
 function renderRecord(record: ConversionDiagnosticRecordView): string {
   const identity = [
     escapeDiagnosticText(record.recordKey),
-    `digest=${record.digest}`,
+    `${record.phase === 'quarantine' ? 'diagnosticFingerprint' : 'digest'}=${record.digest}`,
     `converter=${escapeDiagnosticText(record.converterRevision)}`,
     `revision=${escapeDiagnosticText(record.recordRevision)}`,
     `phase=${record.phase}`,
@@ -202,6 +199,8 @@ function renderText(
     coverageLine(generation),
   ];
   if (generation.live) lines.push('A live generation can change between invocations.');
+  if (records.some((record) => record.phase === 'quarantine'))
+    lines.push('Quarantined records identify rejected source fields. This capture supplies no disappearance evidence.');
   if (generation.coverage === 'recorded') {
     if (!records.length)
       lines.push(
@@ -240,6 +239,7 @@ function renderJson(
       recordKey: record.recordKey,
       phase: record.phase,
       digest: record.digest,
+      ...(record.phase === 'quarantine' ? { digestKind: 'diagnostic-fingerprint' } : {}),
       converterRevision: record.converterRevision,
       recordRevision: record.recordRevision,
       diagnostics: record.diagnostics.map((diagnostic) => {

@@ -174,7 +174,8 @@ export function membersFactsDimensions(limit: number): WorkDimensions {
     candidateKeys: limit,
     nativeRows: 32 * limit + 32,
     identityMetadataRows: 0,
-    nativePoints: 5,
+    // The shared Library directory includes exact personal-entry and first source-observation seeks.
+    nativePoints: 8,
     witnessKeys: limit,
     statements: 1,
     bytes: 256 * limit + 4096,

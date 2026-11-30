@@ -24,6 +24,8 @@ import {
 import { ModerationDirectory } from './directory-view';
 import { ManualModerationScope } from './manual-scope';
 import { workbenchQueueScope, type WorkbenchCase, type WorkbenchRead } from './read';
+import { relatedReportsOnPage } from './related-reports';
+import { RelatedReports } from './related-reports-view';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from '../reports-bulk-controls';
 import type { WorkbenchWindowMove, WorkbenchWindowRetry, WorkbenchWindowView } from './window-history';
@@ -72,6 +74,7 @@ function CaseRow({
   identity,
   selection,
   number,
+  related,
   isCurrent,
   onOpenCase,
   requestDeparture,
@@ -81,17 +84,50 @@ function CaseRow({
   identity: string;
   selection?: ReportsBulkAction;
   number: number;
+  related?: readonly WorkbenchCase[];
   isCurrent?: () => boolean;
   onOpenCase?: (item: WorkbenchCase, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
   requestDeparture: (proceed: () => void) => void;
 }) {
   const scope = workbenchQueueScope(search);
   if (!scope) return null;
-  const href = localizeHref(workbenchCaseHref(item, search));
+  const caseLink = (record: WorkbenchCase, inGroup = false) => {
+    const href = localizeHref(workbenchCaseHref(record, search));
+    return (
+      <a
+        aria-label={
+          inGroup
+            ? m.moderation_workbench_related_case({ id: record.id })
+            : m.moderation_workbench_open_case({ id: record.id })
+        }
+        className={buttonVariants({ variant: 'outline', className: `${control} text-center lg:self-start` })}
+        href={href}
+        onClick={(event) => {
+          if (isCurrent && !isCurrent()) event.preventDefault();
+          else if (
+            onOpenCase &&
+            event.button === 0 &&
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.shiftKey &&
+            !event.altKey
+          ) {
+            event.preventDefault();
+            const source = event.currentTarget;
+            const keyboard = event.detail === 0 && source.ownerDocument.activeElement === source;
+            requestDeparture(() => onOpenCase(record, href, source, keyboard));
+          }
+        }}
+        {...(record.kind === 'appeal' ? { 'data-workbench-appeal-activator': encodeURIComponent(record.id) } : {})}
+      >
+        {m.moderation_case_open()}
+      </a>
+    );
+  };
   return (
     <li
       id={item.kind === 'report' ? `workbench-case-${encodeURIComponent(item.id)}` : undefined}
-      className="min-w-0 rounded-xl border bg-card p-4 sm:p-5"
+      className="min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
     >
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
         <div className="min-w-0 space-y-3">
@@ -103,32 +139,16 @@ function CaseRow({
             <WorkbenchTriageDetails item={item} identity={identity} />
           </div>
         </div>
-        <a
-          aria-label={m.moderation_workbench_open_case({ id: item.id })}
-          className={buttonVariants({ variant: 'outline', className: `${control} text-center lg:self-start` })}
-          href={href}
-          onClick={(event) => {
-            if (isCurrent && !isCurrent()) event.preventDefault();
-            else if (
-              onOpenCase &&
-              event.button === 0 &&
-              !event.metaKey &&
-              !event.ctrlKey &&
-              !event.shiftKey &&
-              !event.altKey
-            ) {
-              event.preventDefault();
-              const source = event.currentTarget;
-              const keyboard = event.detail === 0 && source.ownerDocument.activeElement === source;
-              const open = () => onOpenCase(item, href, source, keyboard);
-              requestDeparture(open);
-            }
-          }}
-          {...(item.kind === 'appeal' ? { 'data-workbench-appeal-activator': encodeURIComponent(item.id) } : {})}
-        >
-          {m.moderation_case_open()}
-        </a>
+        {caseLink(item)}
       </div>
+      {related && (scope.kind === 'board' || scope.kind === 'container') ? (
+        <RelatedReports
+          cases={related}
+          search={search}
+          {...(isCurrent ? { isCurrent } : {})}
+          caseLink={(record) => caseLink(record, true)}
+        />
+      ) : null}
     </li>
   );
 }
@@ -176,6 +196,7 @@ export function WorkbenchView({
     !search.case &&
     (queueScope?.kind === 'board' || queueScope?.kind === 'container') &&
     (search.queue === 'reports' || search.queue === 'resolved');
+  const related = isWindowQueue && page.state === 'ready' ? relatedReportsOnPage(page.cases) : undefined;
   const leaveFor = (
     event: MouseEvent<HTMLButtonElement>,
     proceed: (source: HTMLButtonElement, keyboard: boolean) => void,
@@ -520,6 +541,7 @@ export function WorkbenchView({
                         search={search}
                         identity={identity}
                         number={index + 1}
+                        {...(related?.has(item.id) ? { related: related.get(item.id)! } : {})}
                         {...(selection && boardId ? { selection } : {})}
                         {...(isCurrent ? { isCurrent } : {})}
                         {...(onOpenCase ? { onOpenCase } : {})}

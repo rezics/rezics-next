@@ -3,13 +3,16 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
+import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
+import { validatePublicOrigin } from '../shell/origin';
 import { collectionRequestVariant, loadEditableCollectionPage } from './collection-load';
 import type { CollectionPublicContext } from './collection-public-document';
 import {
   finishCollectionExport,
   validateCollectionExportCapture,
   type CollectionExportCapture,
+  type CollectionExportFormat,
 } from './collection-export-request';
 
 /** Reconstruct the exact addressed read; later pages and malformed address claims cannot silently restart. */
@@ -47,27 +50,41 @@ export async function loadCollectionExport(
   sessionEnv: Partial<SessionEnv>,
   capture: CollectionExportCapture,
   context: CollectionPublicContext,
+  format: CollectionExportFormat = 'item-list',
 ) {
-  return finishCollectionExport(capture, context, () =>
-    loadEditableCollectionPage(
-      client,
-      request,
-      sessionEnv,
-      {
-        ...exportAddress(capture),
-        ...(capture.filter ? { filter: capture.filter } : {}),
-      },
-      capture.provenance.mode,
-    ),
+  return finishCollectionExport(
+    capture,
+    context,
+    () =>
+      loadEditableCollectionPage(
+        client,
+        request,
+        sessionEnv,
+        {
+          ...exportAddress(capture),
+          ...(capture.filter ? { filter: capture.filter } : {}),
+        },
+        capture.provenance.mode,
+      ),
+    format,
   );
 }
 
 export const readCollectionExport = createServerFn({ method: 'POST' })
-  .validator((input: { capture: unknown; context: CollectionPublicContext }) => ({
-    capture: validateCollectionExportCapture(input.capture),
-    context: input.context,
-  }))
+  .validator((input: { capture: unknown; context: CollectionPublicContext; format?: CollectionExportFormat }) => {
+    const format = input.format ?? 'item-list';
+    if (format !== 'item-list' && format !== 'markdown') throw new Error('Invalid Collection export format');
+    if (format === 'markdown' && !locales.includes(input.context?.locale)) throw new Error('Invalid Markdown locale');
+    return { capture: validateCollectionExportCapture(input.capture), context: input.context, format };
+  })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
-    return loadCollectionExport(kernelClient(), getRequest(), env as Partial<SessionEnv>, data.capture, data.context);
+    const request = getRequest();
+    const environment = env as Partial<SessionEnv> & { PUBLIC_ORIGIN?: string };
+    const context =
+      data.format === 'markdown'
+        ? { ...data.context, origin: validatePublicOrigin(environment.PUBLIC_ORIGIN, request.url) }
+        : data.context;
+    const client = kernelClient(data.format === 'markdown' ? context.locale : undefined);
+    return loadCollectionExport(client, request, environment, data.capture, context, data.format);
   });

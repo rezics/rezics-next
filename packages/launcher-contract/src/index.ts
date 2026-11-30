@@ -215,6 +215,15 @@ export type MinecraftSettingsPatch = {
 };
 export const minecraftMemoryMiB = { min: 512, max: 32768 } as const;
 
+export type ModrinthPackUpdatePreview = {
+  revision: string;
+  installed: { name: string; versionId: string } | null;
+  added: { path: string; bytes: number }[];
+  changed: { path: string; beforeBytes: number; bytes: number }[];
+  removed: { path: string; bytes: number }[];
+  downloadBytes: number;
+};
+
 export type ModrinthPackPreview = {
   name: string;
   versionId: string;
@@ -222,6 +231,7 @@ export type ModrinthPackPreview = {
   selection: MinecraftSelection;
   files: { path: string; bytes: number; client: 'required' | 'optional' | 'unsupported' }[];
   overrides: { path: string; bytes: number; kind: 'shared' | 'client' }[];
+  update?: ModrinthPackUpdatePreview;
 };
 
 export type Instance = {
@@ -281,6 +291,7 @@ export type SaveRestoreReview = { revision: string; choices?: VisualNovelRestore
 export type RestorePreview = {
   snapshot: Snapshot;
   targets: { path: string; files: number; bytes: number }[];
+  currentSaves: Partial<Record<string, { files: number; bytes: number }>>;
   review?: SaveRestoreReview;
   minecraftVersionRisk?: MinecraftRestoreVersionRisk;
   visualNovel?: {
@@ -339,6 +350,18 @@ export type OpenSourceReleaseReview = {
   artifact: OpenSourceArtifact;
 };
 
+export type OpenSourceArtifactIdentity = Omit<OpenSourceArtifact, 'url'>;
+export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance'> & {
+  publisher: CatalogPackage['publisher'];
+  artifact: OpenSourceArtifactIdentity;
+};
+export type InstalledOpenSourceRelease = {
+  installed: OpenSourceInstallation & { artifact: OpenSourceArtifactIdentity };
+} & (
+  | { status: 'published' | 'metadata-changed' | 'unknown' }
+  | { status: 'unavailable'; replacements: Page<OpenSourceReplacement> | null }
+);
+
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
 export type PackageInstallProgress =
@@ -357,8 +380,12 @@ export type PackageInstallControl = {
   report?: (progress: PackageInstallProgress) => void;
 };
 export type CatalogInstallReview = PackageInstallControl & { revision: string };
+export type ModInstallSpace =
+  | { status: 'ready' | 'insufficient'; requiredBytes: string; availableBytes: string }
+  | { status: 'unavailable' | 'different-volume' };
 export type CatalogInstallPreview = ReleaseRef & {
   instanceId?: string;
+  space?: ModInstallSpace;
   revision: string;
   changes: (ReleaseRef & {
     title: string;
@@ -376,6 +403,7 @@ export type ModrinthProject = { id: string; title: string; summary: string };
 export type ModrinthVersion = { id: string; projectId: string; version: string; title: string };
 export type ModrinthInstallPreview = {
   revision: string;
+  space?: ModInstallSpace;
   release: ModrinthVersion;
   changes: (ModrinthVersion & {
     action: 'install' | 'replace' | 'enable' | 'reinstall';
@@ -451,6 +479,13 @@ export type LaunchIssue = {
   summary: string;
 };
 
+export type LaunchSummary = {
+  finishedAt: number;
+  state: 'exited' | 'failed';
+  exitCode: number | null;
+  issue?: LaunchIssue['kind'];
+};
+
 export type LaunchReport = {
   state: 'running' | 'exited' | 'failed';
   output: string;
@@ -460,6 +495,7 @@ export type LaunchReport = {
   error?: string;
   issue?: LaunchIssue;
   crashReport?: { text: string; truncated: boolean };
+  terminalSummaries?: LaunchSummary[];
 };
 
 export type ModrinthPackInstallControl = { signal: AbortSignal; beginCommit?: () => void };
@@ -497,13 +533,18 @@ export interface LauncherApi {
   setMinecraftJava(instanceId: string, executable: string): Promise<Instance>;
   checkMinecraftJava(instanceId: string): Promise<MinecraftJavaStatus>;
   instanceFolder(instanceId: string): Promise<string>;
-  inspectModrinthPack(source: string, signal?: AbortSignal): Promise<{ digest: string; preview: ModrinthPackPreview }>;
+  inspectModrinthPack(
+    source: string,
+    signal?: AbortSignal,
+    instanceId?: string,
+  ): Promise<{ digest: string; preview: ModrinthPackPreview }>;
   searchModrinthPacks(query: string, cursor?: string): Promise<Page<ModrinthProject>>;
   listModrinthPackVersions(projectId: string, cursor?: string): Promise<Page<ModrinthPackRelease>>;
   stageOnlineModrinthPack(
     projectId: string,
     versionId: string,
     signal?: AbortSignal,
+    instanceId?: string,
   ): Promise<{
     source: string;
     digest: string;
@@ -639,9 +680,13 @@ export interface LauncherApi {
   ): Promise<void>;
   listPackages(kind: PackageKind, q?: string, cursor?: string): Promise<Page<CatalogPackage>>;
   listReleases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>>;
+  readInstalledOpenSourceRelease(instanceId: string, cursor?: string): Promise<InstalledOpenSourceRelease>;
   reviewOpenSourceRelease(ref: ReleaseRef): Promise<OpenSourceReleaseReview>;
   openOpenSourceCommit(review: ReleaseRef & { revision: string }): Promise<void>;
-  installOpenSourceRelease(review: ReleaseRef & { revision: string }): Promise<Instance>;
+  installOpenSourceRelease(
+    review: ReleaseRef & { revision: string },
+    control?: PackageInstallControl,
+  ): Promise<Instance>;
   repairOpenSourceGame(instanceId: string): Promise<Instance>;
   listInstalled(instanceId?: string): Promise<InstalledPackage[]>;
   installPackage(ref: ReleaseRef, instanceId?: string): Promise<void>;

@@ -10,8 +10,11 @@ import type {
   AchievementPreviewInput,
   AchievementRequirement,
   AchievementUnlockNotice,
+  AchievementVersionComparison,
+  AchievementVersionComparisonInput,
   AchievementVisibility,
 } from '../achievements';
+import { isAchievementVersionComparisonInput, matchesAchievementVersionComparison } from '../achievements/contracts';
 import type { AchievementReadResult, NativeAchievementCall } from './transport.server';
 
 export type AchievementPage<Row> = { rows: Row[]; next: string | null };
@@ -61,6 +64,20 @@ export const readAchievementOperatorPage = createServerFn({ method: 'GET' })
       client.platform.achievements.get({ ...options, query: data ? { after: data } : {} }),
     ),
   );
+
+export const compareAchievementVersions = createServerFn({ method: 'GET' })
+  .validator((value: AchievementVersionComparisonInput) => {
+    if (!isAchievementVersionComparisonInput(value)) throw new Error('Invalid achievement version comparison');
+    return value;
+  })
+  .handler(async ({ data }): Promise<AchievementReadResult<AchievementVersionComparison>> => {
+    const result = await achievementRequest<AchievementVersionComparison>((client, options) =>
+      client.platform.achievements.compare.get({ ...options, query: data }),
+    );
+    return result.state === 'ready' && !matchesAchievementVersionComparison(data, result.value)
+      ? { state: 'unavailable', stage: 'kernel-request' }
+      : result;
+  });
 
 export const readAchievementBadges = createServerFn({ method: 'GET' })
   .validator((value: string) => accountId(value))

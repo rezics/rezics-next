@@ -16,7 +16,7 @@ import {
   validId,
 } from './cookies.ts';
 import { LOGIN_RETURN_COOKIE, recoveryReturnLocale, safeRecoveryReturn } from './unavailable';
-import { returnTarget } from './return-target';
+import { accountSwitchReturnTarget, returnTarget } from './return-target';
 import {
   nativeHandoffCompletePath,
   nativeHandoffReturnPath,
@@ -48,13 +48,24 @@ function oidcFailureNames(error: unknown): string {
 async function signIn(request: Request, env: SessionEnv): Promise<Response> {
   const url = new URL(request.url);
   const native = nativeLoginBinding(url, env.NATIVE_SIGN_IN_ORIGIN);
+  const switches = url.searchParams.getAll('switch_account');
+  const switchAccount = switches.length > 0;
+  if (
+    switchAccount &&
+    (native || switches.length !== 1 || switches[0] !== '1' || url.searchParams.getAll('return_to').length > 1)
+  )
+    throw invalid();
   const target = url.searchParams.get('return_to');
-  const returnTo = native ? nativeHostedBookReturn(target ?? '', url.origin) : returnTarget(target, url.origin);
+  const returnTo = native
+    ? nativeHostedBookReturn(target ?? '', url.origin)
+    : switchAccount
+      ? accountSwitchReturnTarget(target, url.origin)
+      : returnTarget(target, url.origin);
   const config = await authClient(env);
   const verifier = oidc.randomPKCECodeVerifier();
   const state = oidc.randomState();
   const nonce = oidc.randomNonce();
-  const location = oidc.buildAuthorizationUrl(config, {
+  const authorization = oidc.buildAuthorizationUrl(config, {
     response_type: 'code',
     redirect_uri: `${url.origin}/auth/callback`,
     resource: env.API_RESOURCE,
@@ -64,6 +75,9 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
     code_challenge_method: 'S256',
   });
+  const location = switchAccount ? new URL(`/login${authorization.search}`, env.AUTH_ISSUER) : authorization;
+  // The Auth login page consumes this choice and removes it before resuming ordinary /authorize.
+  if (switchAccount) location.searchParams.set('prompt', 'select_account');
   const id = randomId();
   await env.SESSIONS.get(env.SESSIONS.idFromName(`login:${id}`)).create({
     kind: 'login',
@@ -75,6 +89,7 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     expiresAt: Date.now() + LOGIN_SECONDS * 1000,
   });
   const response = redirect(location.href, 302);
+  if (switchAccount) response.headers.set('referrer-policy', 'no-referrer');
   response.headers.append('set-cookie', setCookie(LOGIN_COOKIE, id, LOGIN_SECONDS));
   response.headers.append(
     'set-cookie',

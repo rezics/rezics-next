@@ -121,7 +121,22 @@ export function EconomyCurrent({ destination, locale }: { destination: EconomyDe
         </Button>
       )}
       {data.kind === 'wallet' && destination.kind === 'wallet' && (
-        <WalletView data={data.data} search={destination.search} locale={locale} refresh={refresh} />
+        <WalletView
+          data={data.data}
+          search={destination.search}
+          locale={locale}
+          refresh={refresh}
+          readForExport={async (signal) => {
+            if (signal.aborted || !stillOwns()) return null;
+            const current = await readEconomyPage({
+              data: { subject: observation.subject, locale, address: destination },
+              signal,
+            });
+            if (signal.aborted || !stillOwns()) return null;
+            if (current.kind === 'denied') refresh();
+            return current.kind === 'wallet' ? current.data : null;
+          }}
+        />
       )}
       {data.kind === 'spot' && destination.kind === 'market' && (
         <SpotView

@@ -58,6 +58,12 @@ one path); this bounds the path and Access work without borrowing the hosted-boo
 document-count limit. Sibling pages and mutations use indexed positions and a structure revision rather than
 loading or rewriting every sibling.
 
+The exact owner notebook read returns the current title, original Subject ID and metadata revision. Renaming requires
+current owner `account:update` and the observed metadata revision. A successful command returns a native receipt with
+the notebook and accepted metadata revision, while the private title stays in the notebook row. An unchanged title
+returns the same revision. A stale revision requires a fresh read before another submission. Renaming preserves the
+notebook identity, structure revision and document addresses.
+
 Decision: reload navigation pages owned notebooks through the owner index and immediate outline children through the
 parent/order index. The first outline page selects the current structure revision; its encrypted continuation binds
 the owner, notebook, parent and selection, and returns `409 stale_cursor` after a structure change. Each outline
@@ -424,6 +430,14 @@ are checked before receipt replay. The owner-only document `/lifecycle` address 
 bytes or titles. Restore requires trash within 30 days and no purge start. Legal holds do not extend that deadline.
 Transitions advance generation and clear publication. Identity and private revisions survive; republication is
 explicit and creates a fresh publication.
+
+`GET /v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/trash` uses the exact notebook owner and current
+`account:read`. It shows the current working title, document ID, trash time and recovery deadline of each recoverable
+trash root. A root under another trashed placement stays concealed until that ancestor is restored. Search matches a
+literal case-insensitive title substring. Each request seeks by trash time and document ID in one notebook, examines
+at most 129 indexed candidates and returns at most 50 rows. A sparse page can carry a continuation even with no matches.
+The selected document's lifecycle read supplies the current restore preconditions and progress. The partial index on
+the existing document rows drops entries as restore, purge or account erasure changes their lifecycle.
 
 Shared eligibility checks at most 32 primary placements, rejecting hidden/purging ancestors and incomplete chains.
 It fences private/history/compare, current/historical outlines, public selection, lagged discovery, copy/export and

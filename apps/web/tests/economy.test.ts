@@ -4,6 +4,7 @@ import { economyHref, marketSearch, walletSearch } from '../src/economy/address'
 import { formatEconomyAmount } from '../src/economy/amount';
 import { pendingCommand, type PlaceOrder } from '../src/economy/commands';
 import { readEconomy, runEconomyCommand } from '../src/economy/native';
+import { walletStatementCsv } from '../src/economy/wallet-statement-csv';
 
 const subject = '0a300000-0000-4000-8000-000000000001';
 const other = '0a300000-0000-4000-8000-000000000002';
@@ -97,6 +98,51 @@ test('private data stays absent if discovery names another account or the grant 
       : Response.json({ code: 'forbidden' }, { status: 403 }),
   );
   expect(await readEconomy(revoked, subject, walletRequest)).toEqual({ kind: 'denied' });
+});
+
+test('statement CSV preserves exact UTC and minor units and escapes operation IDs', () => {
+  const balance = {
+    asset: { id: 'test-credit', scale: 2, transferable: true },
+    available: '9223372036854775807',
+    held: '0',
+    posted: '9223372036854775807',
+    restricted: '0',
+    pending: '0',
+  };
+  const entry = {
+    position: '5',
+    kind: 'capture',
+    operationId: 'original,"receipt"',
+    relatedOperationId: 'related-id',
+    postedDelta: '-9223372036854775807',
+    heldDelta: '9007199254740993',
+    recordedAt: '2026-11-30T18:00:00+08:00',
+  } as const;
+  expect(
+    walletStatementCsv({
+      balance,
+      statement: {
+        entries: [
+          entry,
+          { ...entry, position: '4', operationId: ' =SUM(1,2)' },
+          { ...entry, position: '3', operationId: 'pct:literal' },
+        ],
+        next: '3',
+      },
+    }),
+  ).toBe(
+    [
+      '"recorded_at_utc","asset_id","scale","posted_delta_minor_units","held_delta_minor_units","operation_id"',
+      '"2026-11-30T10:00:00.000Z","test-credit","2","-9223372036854775807","9007199254740993","original,""receipt"""',
+      '"2026-11-30T10:00:00.000Z","test-credit","2","-9223372036854775807","9007199254740993","pct:%20%3DSUM(1%2C2)"',
+      '"2026-11-30T10:00:00.000Z","test-credit","2","-9223372036854775807","9007199254740993","pct:pct%3Aliteral"',
+      '',
+    ].join('\r\n'),
+  );
+  expect(walletStatementCsv({ balance, statement: { entries: [], next: null } })).toBeNull();
+  expect(
+    walletStatementCsv({ balance, statement: { entries: [{ ...entry, postedDelta: '=1+1' }], next: null } }),
+  ).toBeNull();
 });
 
 test('an interrupted order reload keeps the exact structured idempotency key and operands', async () => {

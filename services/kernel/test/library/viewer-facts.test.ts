@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test as bunTest } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
+import { bundledDigest } from '@rezics/definitions/bundled';
+import { STANDARD_QUESTION_ID, VOTE_SCOPE } from '../../src/rating/votes.ts';
 import {
   compileViewerActionBindings,
   type ViewerActionBindings,
@@ -13,7 +14,9 @@ import {
   viewerFactsCurrent,
 } from '../../src/library/viewer-facts.ts';
 import { readViewerPersonalActionsPage } from '../../src/library/viewer-personal-actions.ts';
+import type { LibraryProfilePin } from '../../src/library/profile.ts';
 import { subjectViewerActionResources } from '../../src/semantic/viewer-actions.ts';
+import { readSubjectSummaryObservation } from '../../src/semantic/summaries.ts';
 import { createCollectionReads } from '../../src/library/collection-reads.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { routeOf } from '../../src/route/route.ts';
@@ -67,12 +70,12 @@ async function vote(id: string, units: number | null) {
   );
   expect(response.status, await response.clone().text()).toBe(units === null ? 204 : 200);
 }
-async function entry(id: string, state: string) {
+async function entry(id: string, state: string, pin: LibraryProfilePin | null = null) {
   await fixture.database.admin.query(
     `INSERT INTO library.entry
-    (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
-    VALUES($1,$2,$3,$4,1,now(),now(),$5,$6)`,
-    [routeOf(owner.accountId), owner.accountId, id, state, randomUUID(), randomUUID()],
+    (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id,library_profile_pin)
+    VALUES($1,$2,$3,$4,1,now(),now(),$5,$6,$7)`,
+    [routeOf(owner.accountId), owner.accountId, id, state, randomUUID(), randomUUID(), pin],
   );
 }
 async function staged(id: string) {
@@ -256,6 +259,83 @@ bunTest.serial(
     expect(concealed).toMatchObject({
       viewerFacts: { state: 'unavailable', reason: 'identity', retryable: true },
     });
+  },
+  180_000,
+);
+
+bunTest.serial(
+  'Collection viewer facts mark completion only from the accepted Book profile',
+  async () => {
+    const figures = fixture.nativeFigures!;
+    const [pinned, legacy] = figures.subjectIds;
+    if (!pinned || !legacy) throw new Error('Expected two released Books in the native fixture');
+    await entry(pinned, 'completed', {
+      provenance: 'profile',
+      releaseDigest: bundledDigest,
+      acceptingType: 'schema:Book',
+      profileId: 'book.reading',
+    });
+    await entry(legacy, 'completed', {
+      provenance: 'legacy',
+      releaseDigest: bundledDigest,
+      acceptingType: 'schema:Book',
+      profileId: 'legacy-fixed-v1',
+    });
+    await figures.drain();
+
+    const reader = { ...owner, scopes: owner.scopes.filter((scope) => scope !== VOTE_SCOPE) };
+    const summary = await readSubjectSummaryObservation({ ...deps(), actor: reader, deadline: deadline() }, [
+      pinned,
+      legacy,
+    ]);
+    expect([summary.summaries.get(pinned)?.type, summary.summaries.get(legacy)?.type]).toEqual([
+      'schema:Book',
+      'schema:Book',
+    ]);
+    const runtime = personalDependencies();
+    let observed: Awaited<ReturnType<typeof readViewerPersonalActionsPage>> | undefined;
+    let failure: unknown;
+    const reads = createCollectionReads({
+      ...deps(),
+      routeKey: fixture.routeKey,
+      tokens: testTokens(),
+      async viewerPersonalActions(actor, rows, question, deadline, bookCompletion) {
+        try {
+          observed = await readViewerPersonalActionsPage(runtime, actor, rows, question, deadline, bookCompletion);
+          return observed;
+        } catch (error) {
+          failure = error;
+          throw error;
+        }
+      },
+    });
+    const { viewerFacts } = await reads.withViewerFacts(
+      reader,
+      {
+        members: [
+          { id: 'pinned', subjectId: pinned },
+          { id: 'legacy', subjectId: legacy },
+        ],
+      },
+      deadline(),
+    );
+
+    if (failure !== undefined) throw failure;
+    const expected = {
+      state: 'current',
+      rows: [
+        {
+          rowKey: 'pinned',
+          subjectId: pinned,
+          entry: { state: 'present', entryState: 'completed', bookCompleted: true },
+        },
+        { rowKey: 'legacy', subjectId: legacy, entry: { state: 'present', entryState: 'completed' } },
+      ],
+    };
+    expect(observed).toMatchObject(expected);
+    expect(viewerFacts).toMatchObject(expected);
+    if (viewerFacts?.state !== 'current') throw new Error('Expected current Collection viewer facts');
+    expect(viewerFacts.rows[1]!.entry).not.toHaveProperty('bookCompleted');
   },
   180_000,
 );

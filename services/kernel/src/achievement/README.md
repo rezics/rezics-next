@@ -54,6 +54,17 @@ only selected badge labels. Inbox has a separate private achievements section. T
 page uses the same single-column workflow at narrow widths: create a draft, preview a specific account,
 publish or retire a version, and append an award correction with a reason.
 
+Definition comparison reads one key and two distinct, exact versions under the existing private trial grant and
+`exposure:manage_read`. It returns the versions in the requested order, including their title, description,
+thresholds, publication state and disclosure choices. Each comparison uses two primary-key reads in one bounded
+snapshot and checks current admission again before returning the result. An absent version withholds the pair.
+
+A definition version can set a first and last qualifying UTC date. Both dates count. A version without dates
+accepts contributions on any date. Qualification uses the source's recorded occurrence, and preview and member
+progress count the same in-window evidence. An earned award retains its original version, proof and dates.
+Operator lists and comparisons show the exact version dates. Account qualification preview remains independent.
+The account qualification preview keeps its independent authority and evidence read.
+
 There are at most 32 concurrently published definitions, each with up to 100 contributions per included
 source. Evidence access uses the account/source/time/ID index and bounded prefixes. Native evidence
 uniqueness uses (account, source, source ID), award uniqueness uses (account, definition key), and replay

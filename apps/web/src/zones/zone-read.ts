@@ -1,5 +1,5 @@
 import type { KernelClient, ZoneDirectoryPage } from '@rezics/client';
-import { isView, type View } from '@rezics/composition';
+import { isView, type View, type ZoneLanguage } from '@rezics/composition';
 import { notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server';
@@ -16,7 +16,12 @@ import { isolatePublicZonePage, receiveZonePage, type ReceivedZonePage } from '.
 import { nextKernelSession, zoneKernelHeaders } from './session.ts';
 import { applyZoneTransport, zoneRequestTransport, zoneTransportHeaders } from './transport.ts';
 import { validZoneCursor } from './visit.ts';
-import { admittedDirectoryZoneRole, validDirectoryCursor, type DirectoryZoneEnvironment } from './directory/role';
+import {
+  admittedDirectoryZoneRole,
+  validDirectoryCursor,
+  validDirectoryLanguage,
+  type DirectoryZoneEnvironment,
+} from './directory/role';
 
 export { zoneConfiguredRoute, zoneLocationSearch, zonePageSearch } from './visit';
 
@@ -74,6 +79,7 @@ export type ZonePageInput = {
   target: ZonePageRequest['target'];
   cursor?: ZonePageQuery['cursor'];
   directoryCursor?: string;
+  directoryPrimaryLanguage?: ZoneLanguage;
   credentialMode?: ReadCredentialMode;
 };
 
@@ -100,7 +106,15 @@ function validTarget(value: unknown): value is ZonePageRequest['target'] {
 }
 
 export function validateZonePageInput(input: unknown): ZonePageInput {
-  const allowedKeys = new Set(['id', 'locale', 'target', 'cursor', 'directoryCursor', 'credentialMode']);
+  const allowedKeys = new Set([
+    'id',
+    'locale',
+    'target',
+    'cursor',
+    'directoryCursor',
+    'directoryPrimaryLanguage',
+    'credentialMode',
+  ]);
   if (
     !isRecord(input) ||
     Object.keys(input).some((key) => !allowedKeys.has(key)) ||
@@ -113,6 +127,10 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     ('directoryCursor' in input &&
       input.directoryCursor !== undefined &&
       (!('route' in input.target) || input.target.route !== '' || !validDirectoryCursor(input.directoryCursor))) ||
+    (input.directoryPrimaryLanguage !== undefined &&
+      (!('route' in input.target) ||
+        input.target.route !== '' ||
+        !validDirectoryLanguage(input.directoryPrimaryLanguage))) ||
     ('credentialMode' in input &&
       input.credentialMode !== undefined &&
       input.credentialMode !== 'anonymous' &&
@@ -125,6 +143,9 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     target: input.target,
     ...(typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
     ...(typeof input.directoryCursor === 'string' ? { directoryCursor: input.directoryCursor } : {}),
+    ...(input.directoryPrimaryLanguage !== undefined
+      ? { directoryPrimaryLanguage: input.directoryPrimaryLanguage }
+      : {}),
     ...(input.credentialMode === 'session' ? { credentialMode: 'session' } : {}),
   };
 }
@@ -301,7 +322,10 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
       const { readZoneDirectoryPage } = await import('./directory/server');
       const listing = await capturePageRead(async () => ({
         kind: 'ready' as const,
-        page: await readZoneDirectoryPage(input.locale, request.signal, input.directoryCursor),
+        page: await readZoneDirectoryPage(input.locale, request.signal, {
+          ...(input.directoryCursor ? { cursor: input.directoryCursor } : {}),
+          ...(input.directoryPrimaryLanguage ? { primaryLanguage: input.directoryPrimaryLanguage } : {}),
+        }),
       }));
       outcome = { ...outcome, directory: { kind: role, listing } };
     }

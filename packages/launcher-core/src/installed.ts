@@ -1,13 +1,14 @@
 import type {
   InstalledPackage,
   MinecraftModStatePreview,
+  ModInstallSpace,
   OverlayPanel,
   PackageInstallControl,
   PackageInstallProgress,
 } from '@rezics/launcher-contract';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, type Stats } from 'node:fs';
-import { copyFile, mkdir, rename, rm } from 'node:fs/promises';
+import { copyFile, mkdir, rename, rm, statfs } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import * as v from 'valibot';
 import { hashArtifactFile, installedOverlayPanel, type ArtifactFingerprint } from './artifact.ts';
@@ -106,6 +107,20 @@ export function verifyInstalled(packages: Installed[]) {
   }
 }
 
+type ReadVolumeSpace = (path: string) => Promise<{ bsize: bigint; bavail: bigint }>;
+
+async function volumeDirectory(path: string) {
+  let info = await fileInfo(path);
+  while (!info) {
+    const parent = dirname(path);
+    if (parent === path) throw new Error('The installation volume is unavailable.');
+    path = parent;
+    info = await fileInfo(path);
+  }
+  if (!info.isDirectory()) throw new Error('The installation folder is unavailable or is a link.');
+  return { path, device: info.dev };
+}
+
 export class InstalledStore {
   private readonly ledger: string;
   private readonly stage: string;
@@ -113,9 +128,36 @@ export class InstalledStore {
   constructor(
     private readonly root: string,
     private readonly mods?: string,
+    private readonly readVolumeSpace: ReadVolumeSpace = (path) => statfs(path, { bigint: true }),
   ) {
     this.ledger = join(root, 'installed.json');
     this.stage = join(root, 'install-staging');
+  }
+
+  async modInstallSpace(artifactBytes: number): Promise<ModInstallSpace | undefined> {
+    if (!this.mods) return;
+    try {
+      const [stage, target] = await Promise.all([volumeDirectory(this.stage), volumeDirectory(this.mods)]);
+      if (stage.device !== target.device) return { status: 'different-volume' };
+      const [stageSpace, targetSpace] = await Promise.all([
+        this.readVolumeSpace(stage.path),
+        stage.path === target.path ? undefined : this.readVolumeSpace(target.path),
+      ]);
+      if (stageSpace.bsize <= 0n || (targetSpace && targetSpace.bsize <= 0n)) return { status: 'unavailable' };
+      const blocks = (BigInt(artifactBytes) + stageSpace.bsize - 1n) / stageSpace.bsize;
+      // The downloaded JAR, the journal's next file and the publication copy coexist.
+      const required = 3n * blocks * stageSpace.bsize;
+      const stageBytes = stageSpace.bavail * stageSpace.bsize;
+      const targetBytes = targetSpace ? targetSpace.bavail * targetSpace.bsize : stageBytes;
+      const available = stageBytes < targetBytes ? stageBytes : targetBytes;
+      return {
+        status: available < required ? 'insufficient' : 'ready',
+        availableBytes: String(available < 0n ? 0n : available),
+        requiredBytes: String(required),
+      };
+    } catch {
+      return { status: 'unavailable' };
+    }
   }
 
   private async read() {

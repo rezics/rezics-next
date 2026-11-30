@@ -11,6 +11,9 @@
     "./hooks/*": "./src/hooks/*.tsx",
     "./lib/*": "./src/lib/*.tsx",
     "./list-row": "./src/components/list-row.tsx",
+    "./file-dropzone": "./src/patterns/file-dropzone.tsx",
+    "./form-layout": "./src/patterns/form-layout.tsx",
+    "./native-disclosure": "./src/patterns/native-disclosure.tsx",
     "./*": "./src/components/*.tsx",
     ".": "./src/index.ts"
   },

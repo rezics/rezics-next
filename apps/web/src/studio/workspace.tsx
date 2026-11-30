@@ -10,6 +10,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -18,8 +19,12 @@ import { uploadReplyImage, UploadRefusal } from '../threads/upload';
 import type { BookOrganizerPort, StudioInput, StudioPort, StudioPresentation } from './contract';
 import { StudioController, type WorkingDocument } from './controller';
 import { NativeDraftComposer } from './native-draft-composer';
+import { useDraftEditPosition } from './draft-edit-position';
+import { DraftWordTargetSettings, maxDraftWordTarget, useDraftWordTarget } from './draft-word-target';
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
+import { BookOutlineImport } from './book-outline-import-view';
+import { outlineHeadingBlocks, type OutlineReviewRow } from './book-outline-import';
 import { StudioDraftNavigation } from './studio-draft-navigation';
 import {
   BookOrganizationCanvas,
@@ -120,7 +125,9 @@ export function StudioWorkbench({
   const [historyVisited, setHistoryVisited] = useState(Boolean(state.historical));
   const [returnToAuthoring, setReturnToAuthoring] = useState(false);
   const [focusHistory, setFocusHistory] = useState(false);
+  const [draftFilter, setDraftFilter] = useState('');
   const writingCanvas = useRef<HTMLElement>(null);
+  const appendOutlineBlocks = useRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>(null);
   const historyHeading = useRef<HTMLHeadingElement>(null);
   const [canvas, setCanvas] = useState<'document' | 'create' | 'organize'>('document');
   const [creationVisited, setCreationVisited] = useState(false);
@@ -167,11 +174,40 @@ export function StudioWorkbench({
     ),
   );
   const draftDocuments = state.documents.items.filter((document) => !placedPosts.has(document.postId));
+  const draftQuery = input.nativeDrafts ? draftFilter.trim().normalize('NFC').toLocaleLowerCase(locale) : '';
+  const visibleDrafts = draftQuery
+    ? draftDocuments.filter(
+        (document) =>
+          document.state === 'draft' &&
+          document.openable !== false &&
+          document.title.normalize('NFC').toLocaleLowerCase(locale).includes(draftQuery),
+      )
+    : draftDocuments;
   const editorGeneration = selected?.editorGeneration ?? 0;
   const conflictKey = selected?.conflicted && canvas === 'document' ? `${postId}:${editorGeneration}` : null;
   const conflictOpen = conflictKey !== null && reviewingConflict === conflictKey;
   const authoringSelection = useAuthoringSelection(writingCanvas, `${postId}:${editorGeneration}`);
   const editorCurrent = () => postId !== null && controller.isEditorCurrent(postId, editorGeneration);
+  const draftDeviceAccount = port.draftDeviceAccount?.();
+  const draftDeviceIdentity =
+    draftDeviceAccount && postId && selected?.source.visibility === 'draft' && selected.source.permissions.edit
+      ? { accountId: draftDeviceAccount, postId }
+      : null;
+  const draftDeviceCurrent = () => {
+    const live = controller.snapshot().selected;
+    return (
+      draftDeviceIdentity !== null &&
+      port.draftDeviceAccount?.() === draftDeviceIdentity.accountId &&
+      live?.source.revision.exact.postId === draftDeviceIdentity.postId &&
+      live.editorGeneration === editorGeneration &&
+      live.source.visibility === 'draft' &&
+      live.source.permissions.edit
+    );
+  };
+  const editPosition = useDraftEditPosition(draftDeviceIdentity, draftDeviceCurrent);
+  const wordTarget = useDraftWordTarget(draftDeviceIdentity, draftDeviceCurrent);
+  const positionVisit = draftDeviceIdentity ? JSON.stringify([draftDeviceAccount, postId, editorGeneration]) : null;
+  const [positionUnavailable, setPositionUnavailable] = useState<string | null>(null);
   const uploadThreadId =
     input.nativeDrafts && selected?.source.permissions.edit ? selected.source.native?.threadId : null;
   const upload =
@@ -183,6 +219,7 @@ export function StudioWorkbench({
         }
       : undefined);
   const unresolved = controller.hasUnresolvedCommand();
+  const pendingDraftBlock = controller.hasPendingDraftBlock();
   const atRisk = Boolean(
     organization.dirty ||
     organization.pending ||
@@ -195,6 +232,35 @@ export function StudioWorkbench({
     startingBook,
   );
   const blocked = Boolean(state.operation) || unresolved || startingBook;
+  const canImportOutline = Boolean(
+    selected?.source.permissions.edit &&
+    selected.body.profile === 'blocks' &&
+    (selected.source.visibility === undefined || selected.source.visibility === 'draft'),
+  );
+
+  function importOutline(reviewed: DocumentSnapshot, rows: readonly OutlineReviewRow[]) {
+    const live = controller.snapshot();
+    const draft = live.selected;
+    if (
+      !editorCurrent() ||
+      canvas !== 'document' ||
+      view !== 'write' ||
+      historyOpen ||
+      startingBook ||
+      nativeCreationPending ||
+      live.operation ||
+      controller.hasUnresolvedCommand() ||
+      !draft?.source.permissions.edit ||
+      (draft.source.visibility !== undefined && draft.source.visibility !== 'draft') ||
+      draft.conflicted ||
+      draft.snapshotPending ||
+      draft.invalid ||
+      draft.uploading ||
+      draft.body !== reviewed
+    )
+      return 'stale';
+    return appendOutlineBlocks.current?.(reviewed, outlineHeadingBlocks(rows)) ? 'applied' : 'invalid';
+  }
   const navigationFocus = useCallback(
     (target: HTMLElement | null) => (controller.current() && visibleWorkbenchTarget(target) ? target : null),
     [controller],
@@ -653,6 +719,18 @@ export function StudioWorkbench({
                   ? m.studio_workspace_book_drafts_help({}, options)
                   : m.studio_workspace_article_drafts_help({}, options)}
               </p>
+              {input.nativeDrafts ? (
+                <div className="grid min-w-0 gap-2">
+                  <label htmlFor={`${id}-draft-filter`}>{copy.draftFilter}</label>
+                  <Input
+                    id={`${id}-draft-filter`}
+                    type="search"
+                    maxLength={512}
+                    value={draftFilter}
+                    onChange={(event) => setDraftFilter(event.currentTarget.value)}
+                  />
+                </div>
+              ) : null}
               {draftPicker ? (
                 <HostedDraftPickerView
                   picker={draftPicker}
@@ -661,12 +739,17 @@ export function StudioWorkbench({
                 />
               ) : null}
               <StudioDraftNavigation
-                documents={draftDocuments}
+                documents={visibleDrafts}
                 activePostId={canvas === 'document' ? postId : null}
                 disabled={blocked}
                 onOpen={open}
               />
-              {!draftDocuments.length ? <p>{m.studio_workspace_empty_page({}, options)}</p> : null}
+              {!visibleDrafts.length &&
+                (draftQuery ? (
+                  <p role="status">{copy.noMatchingDrafts}</p>
+                ) : (
+                  <p>{m.studio_workspace_empty_page({}, options)}</p>
+                ))}
               {state.documents.nextCursor ? (
                 <Button
                   type="button"
@@ -893,10 +976,46 @@ export function StudioWorkbench({
                     startingBook ||
                     state.operation === 'publish' ||
                     state.operation === 'withdraw' ||
+                    pendingDraftBlock ||
                     (unresolved && Boolean(state.review))
                   }
                   onChange={(event) => controller.changeTitle(event.target.value)}
                 />
+                {draftDeviceIdentity && editPosition.hasPosition ? (
+                  <div className="studio-action-row">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={blocked}
+                      onClick={() => {
+                        if (!editorCurrent() || !visibleWorkbenchTarget(writingCanvas.current)) return;
+                        setPositionUnavailable(editPosition.resume() ? null : positionVisit);
+                      }}
+                    >
+                      {m.studio_workspace_resume_editing({}, options)}
+                    </Button>
+                    {positionUnavailable === positionVisit ? (
+                      <p role="status">{m.studio_workspace_edit_position_unavailable({}, options)}</p>
+                    ) : null}
+                  </div>
+                ) : null}
+                {canImportOutline ? (
+                  <BookOutlineImport
+                    key={`outline:${postId}:${editorGeneration}`}
+                    body={selected.body}
+                    disabled={
+                      canvas !== 'document' ||
+                      blocked ||
+                      nativeCreationPending ||
+                      selected.conflicted ||
+                      selected.snapshotPending ||
+                      selected.invalid ||
+                      selected.uploading
+                    }
+                    apply={importOutline}
+                  />
+                ) : null}
                 <RichTextEditor
                   {...editorPresentation}
                   {...(upload ? { upload } : {})}
@@ -904,6 +1023,7 @@ export function StudioWorkbench({
                   lang={editorPresentation?.lang ?? locale}
                   key={`${postId}:${selected.editorGeneration}`}
                   value={selected.body}
+                  appendBlocksRef={appendOutlineBlocks}
                   label={
                     input.profile.kind === 'book'
                       ? m.studio_workspace_chapter_document({}, options)
@@ -917,8 +1037,38 @@ export function StudioWorkbench({
                     startingBook ||
                     state.operation === 'publish' ||
                     state.operation === 'withdraw' ||
+                    pendingDraftBlock ||
                     (unresolved && Boolean(state.review))
                   }
+                  {...(draftDeviceIdentity
+                    ? {
+                        onEditPosition: editPosition.record,
+                        editPositionRef: editPosition.restoreRef,
+                        outlineWordTarget: {
+                          words: wordTarget.target,
+                          progressLabel: m.studio_word_target_progress(
+                            { count: '{count}', target: '{target}' },
+                            options,
+                          ),
+                          settings: (
+                            <DraftWordTargetSettings
+                              preference={wordTarget}
+                              labels={{
+                                label: m.studio_word_target_label({}, options),
+                                save: m.studio_word_target_save({}, options),
+                                remove: m.studio_word_target_remove({}, options),
+                                invalid: m.studio_word_target_invalid(
+                                  { max: maxDraftWordTarget.toLocaleString(locale) },
+                                  options,
+                                ),
+                                unavailable: m.studio_word_target_unavailable({}, options),
+                                updateFailed: m.studio_word_target_update_failed({}, options),
+                              }}
+                            />
+                          ),
+                        },
+                      }
+                    : {})}
                   onChange={(body) => {
                     if (editorCurrent()) controller.changeBody(body);
                   }}

@@ -11,11 +11,13 @@ import { m } from '../paraglide/messages.js';
 import { useSession } from '../session';
 import { searchContentSubjects } from '../threads/content-subject-search';
 import { addCollectionMember } from './collection-edit';
+import { CollectionEditionLinkPaste } from './collection-edition-link-paste';
 
 type CollectionAddMembersProps = {
   collectionId: string;
   onAdded: () => Promise<void>;
   onClose: () => void;
+  pasteAllowed?: boolean;
   /** Rejection from the enclosing page's native action/read lifetime. */
   isCurrent?: () => boolean;
 };
@@ -49,6 +51,7 @@ function CollectionAddMembersForm({
   collectionId,
   onAdded,
   onClose,
+  pasteAllowed = false,
   currentCsrf: admittedCsrf,
   retained,
   ready,
@@ -66,6 +69,7 @@ function CollectionAddMembersForm({
   const [textSubmitted, setTextSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
+  const [pasting, setPasting] = useState(false);
   const locked = useRef<object | null>(null);
   const receipt = useRef<AddReceipt | null>(null);
   const accepted = receipt.current?.accepted ?? false;
@@ -135,6 +139,20 @@ function CollectionAddMembersForm({
     }
   }
 
+  if (pasting)
+    return (
+      <CollectionEditionLinkPaste
+        collectionId={collectionId}
+        canStart={pasteAllowed}
+        currentCsrf={currentCsrf}
+        retained={retained}
+        onAdded={onAdded}
+        onBack={() => {
+          if (currentCsrf()) setPasting(false);
+        }}
+      />
+    );
+
   return (
     <form
       hidden={!ready}
@@ -144,6 +162,18 @@ function CollectionAddMembersForm({
       aria-describedby={failure ? `${noteId}-error` : undefined}
     >
       <h2 className="min-w-0 font-semibold">{m.library_collection_add_items()}</h2>
+      {pasteAllowed ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!ready || pending || frozen}
+          onClick={() => {
+            if (currentCsrf() && !locked.current && !frozen) setPasting(true);
+          }}
+        >
+          {m.library_collection_paste_links()}
+        </Button>
+      ) : null}
       <EntityPicker
         className="[&_input]:min-w-0"
         label={m.library_collection_find_subject()}

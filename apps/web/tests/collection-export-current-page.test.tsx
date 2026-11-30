@@ -2,6 +2,7 @@ import { expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import type { CollectionPublicContext, CollectionPublicPage } from '../src/library/collection-public-document';
+import type { CollectionExportCapture, CollectionExportFormat } from '../src/library/collection-export-request';
 
 function deferred() {
   let resolve!: () => void;
@@ -84,6 +85,7 @@ test('a replacement public Collection export stays usable while retired clipboar
     })),
   };
   let page = pageA;
+  let publicPage: CollectionPublicPage | undefined;
   let context: CollectionPublicContext = { origin: 'https://rezics.com', locale: 'en' };
   let laterPage = false;
   let preparation: ReturnType<typeof deferred> | null = null;
@@ -92,24 +94,38 @@ test('a replacement public Collection export stays usable while retired clipboar
     const file = collectionPublicDocument(page, context)!;
     return { ...file, filename: `prepared-${file.filename}`, text: `${file.text}\n` };
   };
-  const request = mock(async () => {
-    const file = preparedFile();
-    if (preparation) await preparation.promise;
-    return nativeUnavailable ? { state: 'unavailable' as const } : { state: 'complete' as const, file };
-  });
+  const request = mock(
+    async (capture: CollectionExportCapture, _context: CollectionPublicContext, format: CollectionExportFormat) => {
+      const file =
+        format === 'markdown'
+          ? { filename: 'checklist.md', mediaType: 'text/markdown', text: `- [ ] ${capture.population[0]!.subjectId}` }
+          : preparedFile();
+      if (preparation) await preparation.promise;
+      return nativeUnavailable ? { state: 'unavailable' as const } : { state: 'complete' as const, file };
+    },
+  );
   const render = async (visible = true) => {
     await act(async () => {
       root.render(
         <StrictMode>
-          {visible ? <CollectionExport page={page} context={context} laterPage={laterPage} request={request} /> : null}
+          {visible ? (
+            <CollectionExport
+              page={page}
+              {...(publicPage ? { publicPage } : {})}
+              context={context}
+              laterPage={laterPage}
+              request={request}
+            />
+          ) : null}
         </StrictMode>,
       );
     });
   };
   const button = (name: string) =>
     [...host.querySelectorAll<HTMLButtonElement>('button')].find((control) => control.textContent === name)!;
-  const copy = () => button(m.library_collection_export_copy());
-  const download = () => button(m.library_collection_export_download());
+  const copy = () => button(m.library_collection_export_copy({}, localeOptions()));
+  const download = () => button(m.library_collection_export_download({}, localeOptions()));
+  const localeOptions = () => ({ locale: context.locale });
   const status = () => host.querySelector('[role="status"]')!.textContent;
   const expectReady = (message = '') => {
     expect(copy().disabled).toBe(false);
@@ -155,7 +171,7 @@ test('a replacement public Collection export stays usable while retired clipboar
     expect(await blobs[count]!.text()).toBe(expected.text);
     expect(blobs[count]!.type).toBe(expected.mediaType);
     expect(filenames[count]).toBe(expected.filename);
-    expectReady(m.library_collection_export_downloaded());
+    expectReady(m.library_collection_export_downloaded({}, localeOptions()));
   };
 
   try {
@@ -164,7 +180,7 @@ test('a replacement public Collection export stays usable while retired clipboar
     await act(async () => download().click());
     expectPending();
     const cancel = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.library_collection_cancel(),
+      (button) => button.textContent === m.library_collection_cancel({}, localeOptions()),
     )!;
     await act(async () => cancel.click());
     expectReady();
@@ -189,7 +205,7 @@ test('a replacement public Collection export stays usable while retired clipboar
     await act(async () => copy().click());
     expect(writes).toHaveLength(2);
     await act(async () => b.resolve());
-    expectReady(m.library_collection_export_copied());
+    expectReady(m.library_collection_export_copied({}, localeOptions()));
 
     const oldOrigin = await copyCurrent();
     context = { ...context, origin: 'https://library.example' };
@@ -197,7 +213,7 @@ test('a replacement public Collection export stays usable while retired clipboar
     expectReady();
     await downloadCurrent();
     await act(async () => oldOrigin.resolve());
-    expectReady(m.library_collection_export_downloaded());
+    expectReady(m.library_collection_export_downloaded({}, localeOptions()));
 
     const oldLocale = await copyCurrent();
     context = { ...context, locale: 'ja' };
@@ -207,7 +223,7 @@ test('a replacement public Collection export stays usable while retired clipboar
     await act(async () => oldLocale.resolve());
     expectPending();
     await act(async () => localized.reject(new Error('Current clipboard denied')));
-    expectReady(m.library_collection_export_delivery_failed());
+    expectReady(m.library_collection_export_delivery_failed({}, localeOptions()));
 
     laterPage = true;
     await render();
@@ -237,17 +253,17 @@ test('a replacement public Collection export stays usable while retired clipboar
     await act(async () => unmounted.resolve());
     expectPending();
     await act(async () => remounted.resolve());
-    expectReady(m.library_collection_export_copied());
+    expectReady(m.library_collection_export_copied({}, localeOptions()));
     const cancelDelivery = async () => {
-      await act(async () => button(m.library_collection_cancel()).click());
+      await act(async () => button(m.library_collection_cancel({}, localeOptions())).click());
       expectReady();
-      expect(button(m.library_collection_cancel())).toBeUndefined();
+      expect(button(m.library_collection_cancel({}, localeOptions()))).toBeUndefined();
     };
     await cancelDelivery();
     Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: undefined });
     const requests = request.mock.calls.length;
     await act(async () => copy().click());
-    expectReady(m.library_collection_export_delivery_failed());
+    expectReady(m.library_collection_export_delivery_failed({}, localeOptions()));
     expect(request).toHaveBeenCalledTimes(requests + 1);
     await downloadCurrent();
     expect(request).toHaveBeenCalledTimes(requests + 1);
@@ -255,10 +271,10 @@ test('a replacement public Collection export stays usable while retired clipboar
     const retry = await copyCurrent();
     expect(request).toHaveBeenCalledTimes(requests + 1);
     await act(async () => retry.reject(new Error('Clipboard denied again')));
-    expectReady(m.library_collection_export_delivery_failed());
+    expectReady(m.library_collection_export_delivery_failed({}, localeOptions()));
     const successfulRetry = await copyCurrent();
     await act(async () => successfulRetry.resolve());
-    expectReady(m.library_collection_export_copied());
+    expectReady(m.library_collection_export_copied({}, localeOptions()));
     expect(request).toHaveBeenCalledTimes(requests + 1);
 
     const cancelledWrite = await copyCurrent();
@@ -275,10 +291,30 @@ test('a replacement public Collection export stays usable while retired clipboar
     await cancelDelivery();
     nativeUnavailable = true;
     await act(async () => copy().click());
-    expectReady(m.library_collection_export_unavailable());
+    expectReady(m.library_collection_export_unavailable({}, localeOptions()));
     await act(async () => download().click());
-    expectReady(m.library_collection_export_unavailable());
+    expectReady(m.library_collection_export_unavailable({}, localeOptions()));
     expect(request).toHaveBeenCalledTimes(requests + 5);
+
+    nativeUnavailable = false;
+    page = { ...page, publicExport: false };
+    publicPage = pageA;
+    await render();
+    expect(copy()).toBeUndefined();
+    expect(download()).toBeUndefined();
+    const markdown = () => button(m.library_collection_export_markdown_copy({}, localeOptions()));
+    await act(async () => markdown().click());
+    const sent = request.mock.calls.at(-1)!;
+    expect(sent[0].provenance.mode).toBe('anonymous');
+    expect(sent[0].population.map(({ subjectId }) => subjectId)).toEqual(['subject-a']);
+    expect(sent[2]).toBe('markdown');
+    expect(writes.at(-1)!.text).toBe('- [ ] subject-a');
+    await act(async () => writes.at(-1)!.work.reject(new Error('Clipboard denied')));
+    expect(status()).toBe(m.library_collection_export_markdown_failed({}, localeOptions()));
+    await act(async () => markdown().click());
+    expect(request).toHaveBeenCalledTimes(requests + 6);
+    await act(async () => writes.at(-1)!.work.resolve());
+    expect(status()).toBe(m.library_collection_export_markdown_copied({}, localeOptions()));
     expect(fetch).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());

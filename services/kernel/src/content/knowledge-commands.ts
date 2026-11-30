@@ -33,7 +33,9 @@ import {
   type KnowledgeDependencies,
   type KnowledgeDocumentInput,
   type KnowledgeMovePlacementInput,
+  type KnowledgeNotebookRenameReceipt,
   type KnowledgePublicationInput,
+  type KnowledgeRenameNotebookInput,
   type KnowledgeReviseDocumentInput,
   type KnowledgeStructureChangeAction,
   type KnowledgeStructureChangeKind,
@@ -51,6 +53,7 @@ import { claimKnowledgeMedia, publishKnowledgeMedia } from './knowledge-media.ts
 
 const PUBLICATION_EVENT = 'com.rezics.content.knowledge.publication.changed.v1';
 const NOTEBOOK_CREATED_EVENT = 'com.rezics.content.knowledge.notebook.created.v1';
+const NOTEBOOK_RENAMED_EVENT = 'com.rezics.content.knowledge.notebook.renamed.v1';
 const DOCUMENT_CREATED_EVENT = 'com.rezics.content.knowledge.document.created.v1';
 const DOCUMENT_REVISED_EVENT = 'com.rezics.content.knowledge.document.revised.v1';
 const STRUCTURE_CHANGED_EVENT = 'com.rezics.content.knowledge.structure.changed.v1';
@@ -423,6 +426,11 @@ async function rebalanceKnowledgeSiblings(
   return changes;
 }
 
+function requireKnowledgeNotebookTitle(title: string): void {
+  if (typeof title !== 'string' || !title.trim() || title.includes('\0') || title.length > 256)
+    throw new KnowledgeInvalidInputError();
+}
+
 export async function createKnowledgeNotebook(
   deps: KnowledgeDependencies,
   actor: Actor,
@@ -431,8 +439,7 @@ export async function createKnowledgeNotebook(
 ) {
   context = { ...context };
   input = structuredClone(input);
-  if (typeof input.title !== 'string' || !input.title.trim() || input.title.includes('\0') || input.title.length > 256)
-    throw new KnowledgeInvalidInputError();
+  requireKnowledgeNotebookTitle(input.title);
   const owner = accountId(actor);
   const route = routed(owner);
   const kind = 'content.knowledge.notebook.create';
@@ -502,6 +509,51 @@ export async function createKnowledgeNotebook(
           },
         ],
       };
+    },
+  );
+}
+
+export async function renameKnowledgeNotebook(
+  deps: KnowledgeDependencies,
+  actor: Actor,
+  notebookId: string,
+  input: KnowledgeRenameNotebookInput,
+  context: KnowledgeCommandContext,
+) {
+  context = { ...context };
+  input = { ...input };
+  const owner = accountId(actor);
+  const route = routed(owner);
+  if (routeOf(notebookId) !== route) throw new KnowledgeNotFoundError();
+  requireKnowledgeNotebookTitle(input.title);
+  const authorization = fenceKnowledgeAuthorization(
+    await accountUpdateAuthorization(deps, actor, owner, context),
+    route,
+    notebookId,
+    owner,
+  );
+  const kind = 'content.knowledge.notebook.rename';
+  return runCommand<KnowledgeNotebookRenameReceipt>(
+    deps.pool,
+    commandOptions(actor, route, context, kind, notebookId, input, authorization),
+    async (tx) => {
+      const current = await tx.query<{ title: string; metadata_revision_id: string }>(
+        `SELECT title,metadata_revision_id FROM content.knowledge_notebook WHERE route=$1 AND notebook_id=$2`,
+        [route, notebookId],
+      );
+      const notebook = current.rows[0];
+      if (!notebook || notebook.metadata_revision_id !== input.expectedMetadataRevisionId)
+        throw new RevisionPreconditionError();
+      if (notebook.title === input.title)
+        return noEffect({ notebookId, metadataRevisionId: notebook.metadata_revision_id });
+
+      const updated = await tx.query<{ metadata_revision_id: string }>(
+        `UPDATE content.knowledge_notebook SET title=$3,metadata_revision_id=DEFAULT
+         WHERE route=$1 AND notebook_id=$2 RETURNING metadata_revision_id`,
+        [route, notebookId, input.title],
+      );
+      const value = { notebookId, metadataRevisionId: updated.rows[0]!.metadata_revision_id };
+      return { value, events: [{ type: NOTEBOOK_RENAMED_EVENT, subject: notebookId, data: value }] };
     },
   );
 }

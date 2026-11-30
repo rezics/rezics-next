@@ -119,11 +119,13 @@ export function useAutomaticBackup(
 
 export function Saves({
   instanceId,
+  instanceName,
   running,
   minecraft,
   automatic,
 }: {
   instanceId: string;
+  instanceName: string;
   running: boolean;
   minecraft: boolean;
   automatic: ReturnType<typeof useAutomaticBackup>;
@@ -405,6 +407,14 @@ export function Saves({
             {preview?.snapshot.id === snapshot.id && (
               <div className="version-list stack" aria-label="Restore preview">
                 <h3>Restore destinations</h3>
+                <p className="[overflow-wrap:anywhere]">
+                  Restore to <strong>{instanceName}</strong>
+                </p>
+                {minecraft && (
+                  <p className="[overflow-wrap:anywhere]">
+                    {preview.snapshot.selection ? `World ${preview.snapshot.selection.id}` : 'All worlds'}
+                  </p>
+                )}
                 {preview.visualNovel && (
                   <VisualNovelRestoreFolders
                     plan={preview.visualNovel}
@@ -428,12 +438,32 @@ export function Saves({
                   </Alert>
                 )}
                 <ul className="rows">
-                  {preview.targets.map((target) => (
-                    <li key={target.path} className="target">
-                      <span>{target.path}</span>
-                      <MetaLine className="muted" items={[formatFileCount(target.files), formatSize(target.bytes)]} />
-                    </li>
-                  ))}
+                  {preview.targets.map(({ path, files, bytes }) => {
+                    const current = preview.currentSaves[path];
+                    return (
+                      <li key={path} className="target">
+                        <strong>{path}</strong>
+                        <dl className="grid gap-2 sm:grid-cols-2">
+                          <div>
+                            <dt className="font-medium">Current save</dt>
+                            <dd>
+                              {current ? (
+                                <MetaLine items={[formatFileCount(current.files), formatSize(current.bytes)]} />
+                              ) : (
+                                'No save at this location'
+                              )}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="font-medium">Replacement from {backupTitle(preview.snapshot)}</dt>
+                            <dd>
+                              <MetaLine items={[formatFileCount(files), formatSize(bytes)]} />
+                            </dd>
+                          </div>
+                        </dl>
+                      </li>
+                    );
+                  })}
                 </ul>
                 <div className="actions">
                   {versionRisk ? (

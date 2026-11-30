@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { readCheckInScope, submitCheckInScope, type CheckInScope } from '../src/features/check-in/server';
+import {
+  readCheckInScope,
+  readCheckInScopeXpHistory,
+  submitCheckInScope,
+  type CheckInScope,
+} from '../src/features/check-in/server';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed';
 
 const spaceId = '12800000-0000-7000-8000-000000000001';
@@ -55,4 +60,44 @@ test('a real XP dependency failure leaves independent attendance available and o
     xp: null,
     xpUnavailable: true,
   });
+});
+
+test('recent XP uses the exact scope grant and returns only intended activity fields', async () => {
+  const calls: { method: string; path: string }[] = [];
+  const fetcher = (async (input, init) => {
+    const request = new Request(input, init);
+    const path = new URL(request.url).pathname;
+    calls.push({ method: request.method, path });
+    if (path.startsWith('/v1/checkIn/spaces/'))
+      return Response.json(
+        { code: 'platform_closed' },
+        { status: 403, headers: { 'content-type': 'application/problem+json' } },
+      );
+    return Response.json({
+      rows: [
+        { day: attendance.day, kind: 'award', xpDelta: 25, subjectId },
+        {
+          day: attendance.day,
+          kind: 'correction',
+          xpDelta: -25,
+          reason: 'eligibility_corrected',
+          entryId: 'private',
+        },
+      ],
+    });
+  }) as typeof fetch;
+  const client = withPlatformClosedRecognition(createKernelClient('https://kernel.test', { fetch: fetcher }));
+  const signal = new AbortController().signal;
+  expect(await readCheckInScopeXpHistory(client, global, signal)).toEqual({
+    kind: 'ready',
+    rows: [
+      { day: attendance.day, kind: 'award', xpDelta: 25 },
+      { day: attendance.day, kind: 'correction', xpDelta: -25, reason: 'eligibility_corrected' },
+    ],
+  });
+  expect(await readCheckInScopeXpHistory(client, space, signal)).toEqual({ kind: 'denied' });
+  expect(calls).toEqual([
+    { method: 'GET', path: '/v1/checkIn/global/xp/history' },
+    { method: 'GET', path: `/v1/checkIn/spaces/${spaceId}/xp/history` },
+  ]);
 });

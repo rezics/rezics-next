@@ -9,13 +9,13 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@rezics/ui/shadcn/dialog';
@@ -68,6 +68,7 @@ export interface ReportDialogProps {
   verified: boolean;
   verification?: ReactNode;
   maxDetails?: number;
+  fixedReason?: ReportReason;
   labels?: Partial<ReportDialogLabels>;
   finalFocus?: ComponentProps<typeof DialogContent>['finalFocus'];
 }
@@ -91,12 +92,14 @@ export function ReportDialog({
   verified,
   verification,
   maxDetails = 2000,
+  fixedReason,
   labels: labelOverrides,
   finalFocus,
 }: ReportDialogProps) {
   const labels = { ...reportDialogLabels, ...labelOverrides };
   const detailsLimit = Number.isFinite(maxDetails) && maxDetails >= 0 ? Math.floor(maxDetails) : 2000;
-  const [reason, setReason] = useState<ReportReason | ''>('');
+  const [selectedReason, setSelectedReason] = useState<ReportReason | ''>('');
+  const reason = fixedReason ?? selectedReason;
   const [details, setDetails] = useState('');
   const [pending, setPending] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -116,6 +119,7 @@ export function ReportDialog({
   const withinDetailsLimit = details.length <= detailsLimit;
   const canSubmit = Boolean(reason) && verified && hasRequiredDetails && withinDetailsLimit && !pending && !success;
   const detailsId = `${id}-details`;
+  const detailsLabelId = `${id}-details-label`;
   const detailsHintId = `${id}-details-hint`;
   const characterCountId = `${id}-character-count`;
   const reasonsLabelId = `${id}-reasons-label`;
@@ -134,7 +138,7 @@ export function ReportDialog({
     successRef.current = false;
 
     if (open) {
-      setReason('');
+      setSelectedReason('');
       setDetails('');
       setPending(false);
       setSuccess(false);
@@ -221,7 +225,7 @@ export function ReportDialog({
       open={open}
     >
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+        className="max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto p-4 sm:max-w-lg sm:p-6"
         finalFocus={finalFocus}
         showCloseButton={false}
       >
@@ -230,60 +234,71 @@ export function ReportDialog({
           <DialogDescription>{labels.description}</DialogDescription>
         </DialogHeader>
         {success ? (
-          <div aria-label={labels.success} className="flex flex-col gap-2" role="status">
+          <div
+            aria-label={labels.success}
+            className="grid min-w-0 gap-1 rounded-xl border bg-card p-4 [overflow-wrap:anywhere]"
+            role="status"
+          >
             <p className="font-medium">{labels.success}</p>
             <p className="text-muted-foreground text-sm">{labels.successDescription}</p>
           </div>
         ) : (
-          <form className="flex min-w-0 flex-col gap-5" onSubmit={submit}>
-            <div className="flex flex-col gap-3">
-              <p className="font-medium text-sm" id={reasonsLabelId}>
-                {labels.reasons}
-              </p>
-              <RadioGroup
-                aria-labelledby={reasonsLabelId}
-                className="gap-3"
-                disabled={pending}
-                name="report-reason"
-                onValueChange={(next) => {
-                  setReason(next as ReportReason);
-                  setFailure('');
-                }}
-                value={reason}
-              >
-                {reasons.map(({ value, label, description }) => {
-                  const radioId = `${id}-reason-${value}`;
-                  const descriptionId = `${radioId}-description`;
+          <form className="grid min-w-0 gap-3" onSubmit={submit}>
+            {fixedReason === undefined && (
+              <FormSection aria-labelledby={reasonsLabelId} className="gap-2 p-3 sm:gap-2 sm:p-4">
+                <h2 className="text-sm font-semibold" id={reasonsLabelId}>
+                  {labels.reasons}
+                </h2>
+                <RadioGroup
+                  aria-labelledby={reasonsLabelId}
+                  className="gap-1"
+                  disabled={pending}
+                  name="report-reason"
+                  onValueChange={(next) => {
+                    setSelectedReason(next as ReportReason);
+                    setFailure('');
+                  }}
+                  value={selectedReason}
+                >
+                  {reasons.map(({ value, label, description }) => {
+                    const radioId = `${id}-reason-${value}`;
+                    const descriptionId = `${radioId}-description`;
 
-                  return (
-                    <Field key={value} orientation="horizontal">
-                      <RadioGroupItem
-                        aria-describedby={descriptionId}
-                        aria-labelledby={`${radioId}-label`}
-                        id={radioId}
-                        value={value}
-                      />
-                      <FieldContent className="min-w-0">
-                        <FieldLabel htmlFor={radioId} id={`${radioId}-label`}>
-                          {labels[label]}
-                        </FieldLabel>
-                        <FieldDescription id={descriptionId}>{labels[description]}</FieldDescription>
-                      </FieldContent>
-                    </Field>
-                  );
-                })}
-              </RadioGroup>
-            </div>
+                    return (
+                      <Field
+                        key={value}
+                        orientation="horizontal"
+                        className="items-start gap-3 rounded-lg border border-transparent px-2 py-1.5 has-data-checked:border-border has-data-checked:bg-muted"
+                      >
+                        <RadioGroupItem
+                          aria-describedby={descriptionId}
+                          aria-labelledby={`${radioId}-label`}
+                          className="mt-0.5"
+                          id={radioId}
+                          value={value}
+                        />
+                        <FieldContent className="min-w-0">
+                          <FieldLabel htmlFor={radioId} id={`${radioId}-label`}>
+                            {labels[label]}
+                          </FieldLabel>
+                          <FieldDescription id={descriptionId}>{labels[description]}</FieldDescription>
+                        </FieldContent>
+                      </Field>
+                    );
+                  })}
+                </RadioGroup>
+              </FormSection>
+            )}
 
-            <div className="flex flex-col gap-2">
-              <FieldLabel htmlFor={detailsId}>
+            <FormSection aria-labelledby={detailsLabelId} className="gap-2 p-3 sm:gap-2 sm:p-4">
+              <FieldLabel htmlFor={detailsId} id={detailsLabelId}>
                 {labels.details}
                 {requiresDetails ? <span aria-hidden="true"> *</span> : null}
               </FieldLabel>
               <Textarea
                 aria-describedby={`${detailsHintId} ${characterCountId}`}
                 aria-required={requiresDetails}
-                className="resize-y"
+                className="min-h-20 resize-y"
                 disabled={pending}
                 id={detailsId}
                 maxLength={detailsLimit}
@@ -291,22 +306,31 @@ export function ReportDialog({
                 required={requiresDetails}
                 value={details}
               />
-              <FieldDescription id={detailsHintId}>{labels.detailsRequiredHint}</FieldDescription>
-              <p
-                aria-label={labels.characterCount}
-                aria-live="polite"
-                className="text-end text-muted-foreground text-sm tabular-nums"
-                id={characterCountId}
-                role="status"
-              >
-                {labels.characterCountText
-                  .replace('{count}', String(details.length))
-                  .replace('{max}', String(detailsLimit))}
-              </p>
-            </div>
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                <FieldDescription id={detailsHintId} className="grow">
+                  {labels.detailsRequiredHint}
+                </FieldDescription>
+                <p
+                  aria-label={labels.characterCount}
+                  aria-live="polite"
+                  className="ms-auto text-end text-sm text-muted-foreground tabular-nums"
+                  id={characterCountId}
+                  role="status"
+                >
+                  {labels.characterCountText
+                    .replace('{count}', String(details.length))
+                    .replace('{max}', String(detailsLimit))}
+                </p>
+              </div>
+            </FormSection>
 
             {verification ? (
-              <div aria-label={labels.verification} data-slot="report-verification" role="group">
+              <div
+                aria-label={labels.verification}
+                className="min-w-0 overflow-x-auto py-1"
+                data-slot="report-verification"
+                role="group"
+              >
                 {verification}
               </div>
             ) : null}
@@ -316,17 +340,35 @@ export function ReportDialog({
               </p>
             ) : null}
             {failure ? (
-              <p className="text-destructive text-sm" role="alert">
+              <p
+                className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive [overflow-wrap:anywhere]"
+                role="alert"
+              >
                 {failure}
               </p>
             ) : null}
-            <DialogFooter>
-              <DialogClose render={<Button disabled={pending} variant="outline" />}>{labels.cancel}</DialogClose>
-              <Button aria-busy={pending} disabled={!canSubmit} type="submit">
-                {pending ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" /> : null}
+            <FormActions className="flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end">
+              <DialogClose
+                render={
+                  <Button
+                    className="h-auto min-h-9 py-2 text-center whitespace-normal"
+                    disabled={pending}
+                    variant="outline"
+                  />
+                }
+              >
+                {labels.cancel}
+              </DialogClose>
+              <Button
+                aria-busy={pending}
+                className="h-auto min-h-9 py-2 text-center whitespace-normal"
+                disabled={!canSubmit}
+                type="submit"
+              >
+                {pending ? <LoaderCircleIcon aria-hidden="true" className="motion-safe:animate-spin" /> : null}
                 {labels.submit}
               </Button>
-            </DialogFooter>
+            </FormActions>
           </form>
         )}
       </DialogContent>

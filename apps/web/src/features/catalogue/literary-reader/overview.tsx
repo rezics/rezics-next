@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { useLiteraryVisitLocation } from '../literary-visit/location';
+import { literaryFocusId } from '../literary-visit/navigation';
 import type { SelectedContext } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { literaryAddress } from './navigation';
@@ -17,6 +18,7 @@ export function LiteraryOverviewDestinations({
   realm,
   anchor = false,
   readingType,
+  source,
 }: {
   subject: string;
   locale: string;
@@ -25,20 +27,30 @@ export function LiteraryOverviewDestinations({
   realm?: string | undefined;
   anchor?: boolean;
   readingType?: string | undefined;
+  source?: object;
 }) {
   const visit = useLiteraryVisitLocation();
   const heading = useRef<HTMLHeadingElement>(null);
-  const missingFocus = anchor && !visit.invalid && !!visit.focus;
+  const requestedFocus = anchor && !visit.invalid ? visit.focus : undefined;
+  const contextMatches = !visit.hasContext || visit.context === context?.id;
+  const [missingFocus, setMissingFocus] = useState(false);
   useEffect(() => {
-    if (missingFocus && document.activeElement === document.body) heading.current?.focus();
-  }, [missingFocus, subject]);
+    if (!requestedFocus) {
+      setMissingFocus(false);
+      return;
+    }
+    const row = contextMatches ? document.getElementById(literaryFocusId(requestedFocus)) : null;
+    const target = row?.closest('[data-slot="edition-translator-credit"]') ? row : null;
+    setMissingFocus(!target);
+    if (document.activeElement === document.body) (target ?? heading.current)?.focus();
+  }, [requestedFocus, contextMatches, subject, source]);
   const o = { locale: locale as never };
   const destinations = [
     { view: 'contents', label: m.subject_contents({}, o) },
     { view: 'editions', label: m.subject_editions({}, o) },
     { view: 'relations', label: m.subject_relations({}, o) },
   ].filter(({ view }) => views.includes(view));
-  if (!destinations.length && !missingFocus && !readingType) return null;
+  if (!destinations.length && !requestedFocus && !readingType) return null;
   return (
     <nav
       id={anchor ? 'literary-reader' : undefined}
@@ -54,7 +66,7 @@ export function LiteraryOverviewDestinations({
       >
         {m.literary_reader_explore({}, o)}
       </h2>
-      {missingFocus && (
+      {requestedFocus && missingFocus && (
         <p role="status" className={literaryStyle.muted}>
           {m.literary_visit_currentness({}, o)}
         </p>

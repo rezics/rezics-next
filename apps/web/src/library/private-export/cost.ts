@@ -92,11 +92,13 @@ export class ExportCostLedger {
   retain(input: {
     recordBytes: number;
     pageBytes: number;
+    indexBytes: number;
     manifest: ExportManifest | null;
     artifactBytes: number;
   }): void {
     const manifestBytes = input.manifest ? encodedBytes(input.manifest) : 0;
-    this.snapshot.retainedBytes = input.recordBytes + manifestBytes + input.pageBytes + input.artifactBytes;
+    this.snapshot.retainedBytes =
+      input.recordBytes + manifestBytes + input.pageBytes + input.artifactBytes + input.indexBytes;
   }
 
   withinCaps(): boolean {

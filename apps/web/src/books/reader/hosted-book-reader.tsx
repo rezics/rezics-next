@@ -1,7 +1,8 @@
 import { QueryClientContext } from '@tanstack/react-query';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, List, Pin, PinOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, List, Pin, PinOff } from 'lucide-react';
 import {
   Component,
   useCallback,
@@ -23,8 +24,10 @@ import { ShellContextNavigation } from '../../shell/contextual-navigation';
 import { BookOutlineView } from './outline';
 import { ReaderWorkspace } from './reader-workspace';
 import { BookDisplaySettings, useBookDisplay } from './display-settings';
+import { useMobileReaderTools } from './mobile-tools';
 import { sameBookLanguagePreference } from './languages';
 import { BookLanguageControls } from './language-controls';
+import { ChapterProgress } from './chapter-progress';
 import { PostReadingBody } from '../../threads/post-reading-body';
 import type { BookContentsMovement, BookContentsNavigation } from './contents-navigation';
 import { createCheckpointPosition, type CheckpointPosition } from './checkpoint-position';
@@ -40,6 +43,7 @@ import {
   type BookNavigation,
   type HostedBookSource,
 } from './source';
+import { ChapterFind } from './chapter-find';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
 const readingControl = 'min-h-11 sm:min-h-8';
@@ -235,6 +239,10 @@ function BookReaderView({
   const isPageCurrent = useCallback(
     () => reader.current() && reader.getSnapshot() === state && state.state === 'ready',
     [reader, state],
+  );
+  const { hidden: mobileToolsHidden, ...bodyTouches } = useMobileReaderTools(
+    page?.kind === 'chapter' && state.state === 'ready' ? state : null,
+    isPageCurrent,
   );
   const checkpointPosition = useMemo(
     () => createCheckpointPosition(page, article, isPageCurrent),
@@ -452,6 +460,15 @@ function BookReaderView({
       }
     : null;
   const rootPage = page?.kind === 'contents' && page.address.parentOccurrenceId === null;
+  const progress =
+    page?.kind === 'chapter' && state.state === 'ready' ? (
+      <ChapterProgress
+        key={JSON.stringify(page.address)}
+        article={article}
+        label={m.book_reader_chapter_position({}, options)}
+        pinned={pinNavigation}
+      />
+    ) : null;
   const outline = (
     <BookOutlineView
       reader={reader}
@@ -511,7 +528,10 @@ function BookReaderView({
         }
         controls={
           page?.kind === 'chapter' && !offline ? (
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-1">
+            <div
+              data-book-reader-tools
+              className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-1"
+            >
               <Button
                 className={cn(control, readingControl, 'gap-2 px-2')}
                 variant="ghost"
@@ -555,6 +575,7 @@ function BookReaderView({
         locale={locale}
         readingMode={pinNavigation ? 'pinned' : 'flow'}
         pinReadingPosition={pinCheckpoint}
+        mobileToolsHidden={mobileToolsHidden}
       >
         {page?.kind === 'chapter' ? (
           <>
@@ -563,7 +584,7 @@ function BookReaderView({
                 {m.book_reader_language_location_unavailable({}, options)}
               </p>
             )}
-            <div className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
+            <div data-book-reader-tools className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
               <BookDisplaySettings {...display} locale={locale} />
               {languageSource && (
                 <BookLanguageControls
@@ -575,13 +596,24 @@ function BookReaderView({
                 />
               )}
             </div>
+            {state.state === 'ready' ? (
+              <ChapterFind
+                key={JSON.stringify(page.address)}
+                article={article}
+                current={isPageCurrent}
+                locale={locale}
+              />
+            ) : null}
             <article
               ref={article}
+              {...bodyTouches}
               data-size={display.display.size}
               data-width={display.display.width}
               data-face={display.display.face}
               data-indent={display.display.indent}
               data-spacing={display.display.spacing}
+              data-line-spacing={display.display.lineSpacing}
+              data-paragraph-spacing={display.display.paragraphSpacing}
               data-punctuation={display.display.punctuation}
               aria-labelledby={headingId}
               lang={page.language ?? ''}
@@ -598,31 +630,26 @@ function BookReaderView({
                 isReaderCurrent={isPageCurrent}
                 wideVisitKey={JSON.stringify(page.address)}
                 locale={locale}
+                returnFromFootnotes
               />
             </article>
             {renderProgress ? (
-              <details className="group min-w-0 border-t pt-3">
-                <summary
-                  className={`flex cursor-pointer items-center justify-between gap-3 text-sm font-medium ${focusable}`}
+              <NativeDisclosure label={m.book_reader_progress_review({}, options)}>
+                <ProgressRegion
+                  key={JSON.stringify(page.address)}
+                  unavailable={m.book_reader_progress_unavailable({}, options)}
                 >
-                  {m.book_reader_progress_review({}, options)}
-                  <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
-                </summary>
-                <div className="min-w-0 py-3">
-                  <ProgressRegion
-                    key={JSON.stringify(page.address)}
-                    unavailable={m.book_reader_progress_unavailable({}, options)}
-                  >
-                    <ProgressOwner render={renderProgress} page={page} current={isPageCurrent} />
-                  </ProgressRegion>
-                </div>
-              </details>
+                  <ProgressOwner render={renderProgress} page={page} current={isPageCurrent} />
+                </ProgressRegion>
+              </NativeDisclosure>
             ) : null}
             {!offline ? (
               <nav
+                data-book-reader-tools
                 aria-label={m.book_reader_navigation({}, options)}
-                className={`${pinNavigation ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10' : ''} grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] pt-2 [overflow-wrap:anywhere]`}
+                className={`${pinNavigation ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10' : ''} grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 bg-background/95 pb-[env(safe-area-inset-bottom)] [overflow-wrap:anywhere]`}
               >
+                {progress}
                 {step(page.previous, false)}
                 <Button
                   variant="ghost"
@@ -635,7 +662,11 @@ function BookReaderView({
                 </Button>
                 {step(page.next, true)}
               </nav>
-            ) : null}
+            ) : (
+              <div data-book-reader-tools className={pinNavigation ? 'sticky bottom-0 z-10 bg-background' : undefined}>
+                {progress}
+              </div>
+            )}
           </>
         ) : page?.kind === 'contents' ? (
           <>

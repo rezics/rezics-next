@@ -13,6 +13,9 @@ import {
   readKnowledgeOrganizationVisit,
   prepareKnowledgeOrganizationVisit,
   moveKnowledgeOrganizationPlacement,
+  readKnowledgeNotebookMetadataVisit,
+  readKnowledgeNotebookTrashVisit,
+  renameKnowledgeNotebookVisit,
 } from './private-server';
 import {
   KnowledgeNavigationEntry,
@@ -23,6 +26,8 @@ import type { KnowledgeNavigationAddress } from './navigation-read';
 import { knowledgeNavigationBinding } from './navigation-return';
 import { useKnowledgeNavigationReturn } from './navigation-return-link';
 import { knowledgeLink } from './workspace';
+import { KnowledgeNotebookRenamePanel } from './notebook-rename-panel';
+import { KnowledgeNotebookTrashPanel, type KnowledgeNotebookTrashOperations } from './notebook-trash-panel';
 
 /** Public SSR renders preparation only. Account-private operands start after browser session/exposure admission. */
 export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId?: string; subjectId?: string }) {
@@ -38,6 +43,12 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
   const move = useOperationAdmission('knowledge_notebook.move_placement');
   const history = useOperationAdmission('knowledge_notebook.structure_history');
   const create = useOperationAdmission('knowledge_notebook.create');
+  const createDocument = useOperationAdmission('knowledge_document.create');
+  const readDocument = useOperationAdmission('knowledge_document.private_read');
+  const canCreateChild = createDocument === 'available' && readDocument === 'available';
+  const metadata = useOperationAdmission('knowledge_notebook.metadata');
+  const rename = useOperationAdmission('knowledge_notebook.rename');
+  const trash = useOperationAdmission('knowledge_notebook.trash_list');
   const admission = notebookId === undefined ? owned : outline;
   const locale = getLocale();
   const viewer = session.state === 'signed-in' ? session.subject : null;
@@ -74,6 +85,7 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
       : 'closed';
   const operations = useMemo<KnowledgeNavigationOperations>(
     () => ({
+      canCreateChild,
       read: (request) =>
         readKnowledgeNavigationVisit({
           data: { request, expected: { viewer, csrfToken } },
@@ -117,8 +129,21 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
         };
       },
     }),
-    [binding, notebookId, move, history],
+    [binding, notebookId, move, history, canCreateChild],
   );
+  const trashOperations = useMemo<KnowledgeNotebookTrashOperations | undefined>(() => {
+    const { current, subscribeRetirement } = operations;
+    if (!notebookId || !current || !subscribeRetirement || trash !== 'available') return;
+    return {
+      read: (request) =>
+        readKnowledgeNotebookTrashVisit({
+          data: { notebookId, request, expected: { viewer, csrfToken } },
+          headers: { 'X-CSRF-Token': csrfToken ?? '' },
+        }),
+      current,
+      subscribeRetirement,
+    };
+  }, [operations, notebookId, trash, viewer, csrfToken]);
   const address = useMemo<KnowledgeNavigationAddress>(
     () =>
       notebookId === undefined
@@ -128,6 +153,47 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
   );
   const attached = subjectId !== undefined;
   if (attached && (session.state !== 'signed-in' || !viewer || !isKnowledgeId(subjectId))) return null;
+  const renameCurrent = metadata === 'available' && rename === 'available' ? operations.current : undefined;
+  const notebookActions =
+    !attached && notebookId && access === 'available' && (renameCurrent || trashOperations) ? (
+      <div className="min-w-0 space-y-3">
+        {renameCurrent ? (
+          <KnowledgeNotebookRenamePanel
+            key={binding}
+            notebookId={notebookId}
+            locale={locale}
+            read={(notebookId) =>
+              readKnowledgeNotebookMetadataVisit({
+                data: { notebookId, expected: { viewer, csrfToken } },
+                headers: { 'X-CSRF-Token': csrfToken ?? '' },
+              })
+            }
+            prepare={() =>
+              prepareKnowledgeOrganizationVisit({
+                data: { viewer, csrfToken },
+                headers: { 'X-CSRF-Token': csrfToken ?? '' },
+              })
+            }
+            rename={(intent) =>
+              renameKnowledgeNotebookVisit({
+                data: intent,
+                headers: { 'X-CSRF-Token': intent.binding.csrfToken },
+              })
+            }
+            current={renameCurrent}
+            subscribeRetirement={operations.subscribeRetirement}
+          />
+        ) : null}
+        {trashOperations ? (
+          <KnowledgeNotebookTrashPanel
+            binding={binding}
+            notebookId={notebookId}
+            locale={locale}
+            operations={trashOperations}
+          />
+        ) : null}
+      </div>
+    ) : undefined;
   const navigation = (
     <KnowledgeNavigationEntry
       address={address}
@@ -136,6 +202,7 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
       access={access}
       operations={operations}
       embedded={attached}
+      notebookActions={notebookActions}
       returning={attached ? undefined : returning}
       retryAccess={() => {
         void client.invalidateQueries({ queryKey: ['session'], exact: true });

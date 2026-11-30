@@ -132,6 +132,28 @@ function installRecord({ artifact: _artifact, ...candidate }: Candidate): Instal
   return { ...candidate, enabled: true };
 }
 
+function singleNewModSpace(store: InstalledStore, installed: Installed[], plan: Candidate[]) {
+  const [candidate] = plan;
+  if (plan.length === 1 && candidate && !installed.some(({ id }) => id === candidate.id)) {
+    return store.modInstallSpace(candidate.artifact.size);
+  }
+}
+
+async function requireSingleNewModSpace(store: InstalledStore, installed: Installed[], plan: Candidate[]) {
+  const space = await singleNewModSpace(store, installed, plan);
+  if (space?.status === 'different-volume') {
+    throw new Error('The mod folder and Launcher staging are on different volumes.');
+  }
+  if (space?.status === 'insufficient') {
+    const format = new Intl.NumberFormat();
+    const required = format.format(BigInt(space.requiredBytes));
+    const available = format.format(BigInt(space.availableBytes));
+    throw new Error(
+      `Not enough space to install this mod. Staging needs ${required} bytes and ${available} are available.`,
+    );
+  }
+}
+
 async function installPlan(
   fetcher: typeof fetch,
   current: Installed[],
@@ -219,7 +241,10 @@ export class Packages {
   }
 
   async previewCatalog(store: InstalledStore, ref: ReleaseRef, target?: ModInstallTarget, signal?: AbortSignal) {
-    return (await this.planCatalog(await store.list(), ref, target, signal)).preview;
+    const installed = await store.list();
+    const { plan, preview } = await this.planCatalog(installed, ref, target, signal);
+    const space = target && (await singleNewModSpace(store, installed, plan));
+    return space ? { ...preview, space } : preview;
   }
 
   installCatalog(store: InstalledStore, ref: ReleaseRef, target?: ModInstallTarget, review?: CatalogInstallReview) {
@@ -229,6 +254,7 @@ export class Packages {
       if (review && review.revision !== preview.revision) {
         throw new Error('The release or installed packages changed. Preview the installation again.');
       }
+      if (target) await requireSingleNewModSpace(store, installed, plan);
       return installPlan(this.fetcher, installed, stage, plan, target?.loader ?? 'panel', review);
     }, review);
   }
@@ -329,9 +355,10 @@ export class Packages {
     target: ModInstallTarget,
     signal?: AbortSignal,
   ) {
-    const { preview, retained } = await this.planModrinth(installed, versionId, target, signal);
+    const { candidates, preview, retained } = await this.planModrinth(installed, versionId, target, signal);
     await store.requireModFiles(retained, modrinthInstallOperation, signal);
-    return preview;
+    const space = await singleNewModSpace(store, installed, candidates);
+    return space ? { ...preview, space } : preview;
   }
 
   async installModrinth(
@@ -349,6 +376,7 @@ export class Packages {
         throw new Error('The mod installation has changed. Refresh the preview before installing.');
       }
       await store.requireModFiles(retained, modrinthInstallOperation, signal);
+      await requireSingleNewModSpace(store, installed, candidates);
       const staged = await installPlan(
         this.modrinthRequests.fetch,
         installed,

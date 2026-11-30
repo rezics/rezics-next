@@ -16,14 +16,17 @@ import { dirname, join } from 'node:path';
 import { isSubjectId, isSubjectLocale } from './protocol';
 
 export type WorkspaceSubject = { id: string; locale?: string };
+export type WorkspacePin = { id: string; locale: string };
 export type WindowBounds = { x: number; y: number; width: number; height: number };
 export type WorkspaceState = {
   version: 1;
   subject?: WorkspaceSubject;
+  pins?: WorkspacePin[];
   bounds?: WindowBounds;
   maximized?: boolean;
 };
 
+export const maximumWorkspacePins = 5;
 const maximumStateBytes = 1024;
 const maximumCoordinate = 1_000_000;
 
@@ -118,6 +121,11 @@ function workspaceState(value: unknown): WorkspaceState | undefined {
       state.subject.locale = value.subject.locale;
     }
   }
+  if (value.pins !== undefined) {
+    const pins = workspacePins(value.pins);
+    if (!pins) return undefined;
+    state.pins = pins;
+  }
   if (value.bounds !== undefined) {
     const bounds = windowBounds(value.bounds);
     if (!bounds) return undefined;
@@ -128,6 +136,22 @@ function workspaceState(value: unknown): WorkspaceState | undefined {
     state.maximized = value.maximized;
   }
   return state;
+}
+
+function workspacePins(value: unknown): WorkspacePin[] | undefined {
+  if (!Array.isArray(value) || value.length > maximumWorkspacePins) return undefined;
+  const pins: WorkspacePin[] = [];
+  const identities = new Set<string>();
+  for (const pin of value) {
+    if (!record(pin)) return undefined;
+    const { id, locale } = pin;
+    if (!isSubjectId(id) || id !== id.toLowerCase() || !isSubjectLocale(locale)) return undefined;
+    const identity = `${id}/${locale}`;
+    if (identities.has(identity)) return undefined;
+    identities.add(identity);
+    pins.push({ id, locale });
+  }
+  return pins;
 }
 
 function windowBounds(value: unknown): WindowBounds | undefined {

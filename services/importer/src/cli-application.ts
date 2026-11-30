@@ -39,6 +39,7 @@ import type { Owner } from './record-bindings.ts';
 import { createWritableProgressSink, ImportProgressReporter, type ImportProgressOutcome } from './import-progress.ts';
 import { CredentialInputError, IMPORTER_SCOPES, VNDB_IMPORTER_SCOPES } from './credentials.ts';
 import { diagnosticsUsage, runDiagnosticsCli } from './diagnostics-cli.ts';
+import { quarantineReviewHint } from './conversion-diagnostics.ts';
 import { captureComparisonUsage, runCaptureComparisonCli } from './capture-comparison-cli.ts';
 import { disappearanceReviewUsage, runDisappearanceReviewCli } from './disappearance-review-cli.ts';
 import { runBindingInspectionCli } from './binding-inspection-cli.ts';
@@ -910,12 +911,13 @@ async function executeOrdinaryImport(
                   progress?.add('materializedRecords', count);
                 },
               });
-          if (tracked && run.status === 'interrupted')
+          if (tracked && run.status === 'interrupted' && run.continuation !== 'sealed')
             output = {
               ...resultFor(run, lastHttpStatus, signal),
-              stderr: diagnostic(
-                `Import interrupted; last valid VNDB table checkpoint remains recoverable. Resume with --resume-acquisition --acquisition ${acquisition} and the original file.`,
-              ),
+              stderr:
+                diagnostic(
+                  `Import interrupted; last valid VNDB table checkpoint remains recoverable. Resume with --resume-acquisition --acquisition ${acquisition} and the original file.`,
+                ) + quarantineReviewHint(run),
             };
           else output = resultFor(run, lastHttpStatus, signal);
         } finally {
@@ -1143,70 +1145,42 @@ function resultFor(
   const counts = run.counts;
   const summary = `new=${counts.new} changed=${counts.changed} unchanged=${counts.unchanged} vanished=${counts.vanished} skipped=${run.skipped}`;
   const prefix = run.committedPrefix !== undefined ? ` committedPrefix=${run.committedPrefix}` : '';
-  if (run.status === 'committed')
-    return { code: 0, stdout: `Import complete: ${summary}${prefix}\n`, stderr: '', openHandles: 0 };
-  if (run.status === 'invalid-dump')
-    return {
-      code: 2,
-      stdout: '',
-      stderr: diagnostic(run.diagnostic || 'Input is incomplete or invalid.', counts, run.skipped),
-      openHandles: 0,
-    };
-  if (run.status === 'mass-disappearance')
-    return {
-      code: 3,
-      stdout: '',
-      stderr: diagnostic('Disappearance threshold exceeded.', counts, run.skipped),
-      openHandles: 0,
-    };
-  if (run.status === 'busy')
-    return {
-      code: 5,
-      stdout: '',
-      stderr: diagnostic(
-        run.diagnostic.startsWith('Local importer history cleanup')
-          ? run.diagnostic
-          : 'This source already has an active import.',
-        counts,
-        run.skipped,
-      ),
-      openHandles: 0,
-    };
-  if (run.status === 'interrupted' || signal.aborted)
-    return {
-      code: 130,
-      stdout: '',
-      stderr: diagnostic(
-        run.checkpointed && run.runId
-          ? `Import interrupted; last valid staging checkpoint remains recoverable. Resume with --resume-staging --generation ${run.runId} and the original input.`
-          : 'Import interrupted; durable state is retained for resume.',
-        counts,
-        run.skipped,
-      ),
-      openHandles: 0,
-    };
-  if (run.status === 'observation-conflict')
-    return {
-      code: 6,
-      stdout: '',
-      stderr: diagnostic(
-        'Source observation requires explicit operator resolution. Use rezics-import observations or rezics-import classifications to inspect and resolve.',
-        counts,
-        run.skipped,
-      ),
-      openHandles: 0,
-    };
-  if (httpStatus === 401 || httpStatus === 403)
-    return {
-      code: 4,
-      stdout: '',
-      stderr: diagnostic('Import authorization was denied.', counts, run.skipped),
-      openHandles: 0,
-    };
-  return {
-    code: 1,
+  const review = quarantineReviewHint(run);
+  const failure = (code: number, message: string): ImportCliResult => ({
+    code,
     stdout: '',
-    stderr: diagnostic('Import failed; durable state is retained for resume.', counts, run.skipped),
+    stderr: diagnostic(message, counts, run.skipped) + review,
     openHandles: 0,
-  };
+  });
+  if (run.status === 'committed') {
+    const outcome = review ? 'Import complete with quarantined records' : 'Import complete';
+    return { code: 0, stdout: `${outcome}: ${summary}${prefix}\n`, stderr: review, openHandles: 0 };
+  }
+  if (run.status === 'invalid-dump') return failure(2, run.diagnostic || 'Input is incomplete or invalid.');
+  if (run.status === 'mass-disappearance') return failure(3, 'Disappearance threshold exceeded.');
+  if (run.status === 'busy')
+    return failure(
+      5,
+      run.diagnostic.startsWith('Local importer history cleanup')
+        ? run.diagnostic
+        : 'This source already has an active import.',
+    );
+  if (run.status === 'interrupted' || signal.aborted) {
+    const restart =
+      run.continuation === 'staging'
+        ? `Resume checkpoint ${run.committedPrefix ?? 0} with --resume-staging --generation ${run.runId} and the original input.`
+        : run.continuation === 'sealed'
+          ? 'Use rezics-import resume to continue the sealed generation.'
+          : run.continuation === 'fresh'
+            ? 'Start a fresh import with the original input.'
+            : '';
+    return failure(130, restart ? `Import interrupted. ${restart}` : 'Import interrupted.');
+  }
+  if (run.status === 'observation-conflict')
+    return failure(
+      6,
+      'Source observation requires explicit operator resolution. Use rezics-import observations or rezics-import classifications to inspect and resolve.',
+    );
+  if (httpStatus === 401 || httpStatus === 403) return failure(4, 'Import authorization was denied.');
+  return failure(1, 'Import failed; durable state is retained for resume.');
 }

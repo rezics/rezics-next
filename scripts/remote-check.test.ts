@@ -1256,7 +1256,7 @@ const writeProgress = async (value, tick) => {
   if (progressMode === 'fragmented') {
     process.stdout.write(value.toLocaleString('en-US'));
     await Bun.sleep(1);
-    process.stdout.write('B   7%   12.34MB/s    0:00:12' + (tick % 2 === 0 ? '\\r' : '\\n'));
+    process.stdout.write('B  14%    451KB/s    0:15:59' + (tick % 2 === 0 ? '\\r' : '\\n'));
   } else if (progressMode === 'malformed') {
     process.stdout.write('bytes=' + record + '\\r');
   } else if (progressMode === 'diagnostic-only') {
@@ -1274,7 +1274,7 @@ if (progressMode === 'progress-then-stall') {
 }
 const slowFor = isBack ? (config.slowReturnsMs ?? 0) : (config.slowUploadMs ?? 0);
 const started = Date.now();
-let bytes = progressMode === 'fragmented' ? 24_736_404 - 1024 : 0;
+let bytes = progressMode === 'fragmented' ? 70_668_257 - 1024 : 0;
 let tick = 0;
 while (Date.now() - started < slowFor) {
   tick += 1;
@@ -3978,6 +3978,40 @@ test('rsync connection errors retry on another host before the command runs', as
         .filter((event) => event.kind === 'run')
         .map((event) => event.address),
     ).toEqual(['ops@b.test']);
+  }
+});
+
+test('transport retries reconsider recovered hosts when the last untried host is pressure-paused', async () => {
+  const { env, events } = scenario({
+    a: { available: 9e9, rsyncFailures: 1, rsyncFailureCode: 30 },
+    b: { available: 8e9, rsyncFailures: 1, rsyncFailureCode: 255 },
+    c: { pressurePaused: true },
+  });
+  env.REMOTE_CHECK_POLL_MS = '100';
+  env.REMOTE_CHECK_RETRY_BACKOFF_MS = '1';
+  const run = startRemote(env, workspace(), ['true']);
+  try {
+    await waitFor(() => run.child.exitCode !== null, 7_000);
+    const stderr = await run.stderr;
+    expect(await run.child.exited, stderr).toBe(0);
+    expect(stderr).toContain('retrying transport failure on a with code 30');
+    expect(stderr).toContain('retrying transport failure on b with code 255');
+    expect(
+      events()
+        .filter((event) => event.kind === 'rsync' && event.step === 'workspace upload')
+        .map((event) => String(event.destination).split(':')[0]),
+    ).toEqual(['ops@a.test', 'ops@b.test', 'ops@a.test']);
+    expect(
+      events()
+        .filter((event) => event.kind === 'run')
+        .map((event) => event.address),
+    ).toEqual(['ops@a.test']);
+    expect(slotMarkers(env, 'a')).toEqual([]);
+    expect(slotMarkers(env, 'b')).toEqual([]);
+    expect(slotMarkers(env, 'c')).toEqual([]);
+  } finally {
+    if (run.child.exitCode === null) run.child.kill('SIGTERM');
+    await Promise.all([run.child.exited, run.stdout, run.stderr]);
   }
 });
 
@@ -6725,7 +6759,7 @@ test('transfer progress from rsync stdout keeps uploads and returns alive beyond
   const result = await remote(fixture.env, directory, ['true'], ['--returns', '.temp/output']);
 
   expect(result.code, result.stderr).toBe(0);
-  expect(result.stdout).toContain('24,736,404B   7%');
+  expect(result.stdout).toContain('70,668,257B  14%    451KB/s    0:15:59');
   expect(result.stderr).toContain('1234 bytes sent');
   expect(result.stderr).not.toContain('retrying transport failure');
   expect(readFileSync(join(directory, '.temp/output'), 'utf8')).toBe('fake returned artifact\n');

@@ -10,7 +10,14 @@ import {
   type PreviewPlan,
   type PreviewRecordRow,
 } from './dump-preview-store.ts';
-import { compareRetainedProjections, parseJsonField, type SideProjection } from './plan-comparison-diff.ts';
+import { MAX_DUMP_RECORD_BYTES } from './dumps-bytes.ts';
+import {
+  compareRetainedProjections,
+  editionCandidateEvidence,
+  OPEN_LIBRARY_EDITION_KEY,
+  parseJsonField,
+  type SideProjection,
+} from './plan-comparison-diff.ts';
 import {
   ComparisonStoreFailure,
   DEFAULT_COMPARISON_PAGE,
@@ -340,6 +347,59 @@ async function closePlan(opened: OpenedPlan | undefined): Promise<void> {
     // The snapshot is already finished.
   }
   await opened.descriptor.close().catch(() => {});
+}
+
+export async function compareEditionCandidates(input: {
+  previewDir: string;
+  record: string;
+  other: string;
+  signal?: AbortSignal;
+}) {
+  const { previewDir, record, other, signal } = input;
+  for (const key of [record, other]) {
+    if (key.length > 255 || OPEN_LIBRARY_EDITION_KEY.exec(key)?.[0] !== key)
+      throw new PlanComparisonFailure('Edition comparison requires exact Open Library Edition keys.', 2);
+  }
+  if (record === other) throw new PlanComparisonFailure('Edition comparison requires two distinct records.', 2);
+  throwIfAborted(signal);
+  const opened = await openPreviewSqlite(previewDir);
+  try {
+    throwIfAborted(signal);
+    const { previewId, source, sourceKind } = opened.plan;
+    if (sourceKind !== 'openlibrary')
+      throw new PlanComparisonFailure('Edition comparison requires a completed Open Library preview.', 2);
+
+    // The preview primary key locates exactly the two operator-selected records.
+    const rows = opened.database
+      .query(
+        `SELECT record_key AS recordKey, record_revision AS recordRevision, digest,
+                converter_revision AS converterRevision,
+                CASE WHEN length(CAST(comparison_json AS BLOB)) <= ? THEN comparison_json END AS comparisonJson
+         FROM preview_records WHERE preview_id=? AND source=? AND record_key IN (?,?) AND skipped=0
+         LIMIT 2`,
+      )
+      .all(MAX_DUMP_RECORD_BYTES, previewId, source, record, other) as Parameters<
+      typeof editionCandidateEvidence
+    >[0][];
+    const candidates = [record, other].map((key) => {
+      const row = rows.find((row) => row.recordKey === key);
+      const evidence = row && editionCandidateEvidence(row);
+      if (!evidence)
+        throw new PlanComparisonFailure(`Edition evidence is unavailable for ${JSON.stringify(key)} in this preview.`, 2);
+      return evidence;
+    });
+    throwIfAborted(signal);
+    const titleKey = (title: string) => title.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase();
+    return {
+      previewId,
+      source,
+      sourceKind,
+      sameTitle: titleKey(candidates[0]!.title) === titleKey(candidates[1]!.title),
+      candidates,
+    };
+  } finally {
+    await closePlan(opened);
+  }
 }
 
 function sideFromRecord(record: PreviewRecordRow): { side: SideProjection | null; unavailable: boolean } {

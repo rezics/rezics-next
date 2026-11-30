@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../src/kernel/fake/directory-zone-identity';
 import { type ReceivedZonePage } from '../src/zones/receive';
-import { admittedDirectoryZoneRole, directoryZoneSearch } from '../src/zones/directory/role';
+import { admittedDirectoryZoneRole, directoryZoneSearch, zoneDirectorySearch } from '../src/zones/directory/role';
 
 const env = {
   ZONES_DIRECTORY_ZONE_ID: directoryZoneFixtureIds.zones,
@@ -43,13 +43,21 @@ test('a real directory mounts only from its configured exact public home read', 
   expect(admittedDirectoryZoneRole({ ZONES_DIRECTORY_ZONE_ID: page.zone.id + '\n' }, input, page)).toBeUndefined();
 });
 
-test('Zone composition continuation is separate from bounded directory continuation and sort', () => {
-  expect(directoryZoneSearch({ cursor: 'zone-revision', directoryCursor: 'native-next', sort: 'popular' })).toEqual({
-    cursor: 'zone-revision',
-    directoryCursor: 'native-next',
-    sort: 'popular',
-  });
+test('Zone composition continuation is separate from bounded directory continuation and criteria', () => {
+  expect(
+    directoryZoneSearch({
+      cursor: 'zone-revision',
+      directoryCursor: 'native-next',
+      sort: 'popular',
+      primaryLanguage: 'zh-Hant',
+    }),
+  ).toEqual({ cursor: 'zone-revision', directoryCursor: 'native-next', sort: 'popular', primaryLanguage: 'zh-Hant' });
   expect(directoryZoneSearch({ directoryCursor: 'x'.repeat(4096) })).toEqual({ directoryCursor: 'x'.repeat(4096) });
   for (const invalid of ['x'.repeat(4097), '/outside', ['two', 'cursors']])
     expect(directoryZoneSearch({ directoryCursor: invalid, sort: 'not-a-sort' })).toEqual({});
+  expect(zoneDirectorySearch({ cursor: 'native-next', primaryLanguage: 'en' })).toEqual({
+    cursor: 'native-next',
+    primaryLanguage: 'en',
+  });
+  expect(zoneDirectorySearch({ primaryLanguage: 'ZH-hant' })).toEqual({});
 });

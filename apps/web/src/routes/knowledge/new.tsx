@@ -2,7 +2,11 @@ import { createFileRoute, notFound } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { KnowledgePrivatePage } from '../../knowledge/private-page';
-import { parseKnowledgePrivateSubjectSearch } from '../../knowledge/private-knowledge';
+import {
+  parseKnowledgeChildNoteAddress,
+  parseKnowledgePrivateSubjectSearch,
+  type KnowledgeChildNoteAddress,
+} from '../../knowledge/private-knowledge';
 import { ProgressPicker, type ProgressPickerSubject } from '../../library/progress-picker';
 import { m } from '../../paraglide/messages.js';
 import { pageHead } from '../../shell/head';
@@ -13,16 +17,26 @@ export const Route = createFileRoute('/knowledge/new')({
   staleTime: 0,
   gcTime: 0,
   shouldReload: true,
-  validateSearch(search: Record<string, unknown>): { subjectId?: string } {
+  validateSearch(search: Record<string, unknown>): { subjectId?: string } | KnowledgeChildNoteAddress {
+    if (
+      ['notebookId', 'parentDocumentId', 'parentPlacementId', 'structureRevisionId'].some(
+        (key) => search[key] !== undefined,
+      )
+    ) {
+      const child = parseKnowledgeChildNoteAddress(search);
+      if (!child || search.subjectId !== undefined) throw notFound();
+      return child;
+    }
     if (search.subjectId === undefined) return {};
     return { subjectId: typeof search.subjectId === 'string' ? search.subjectId : '' };
   },
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => {
+    if ('notebookId' in deps) return { kind: 'create' as const, child: deps };
     if (deps.subjectId === undefined) return null;
     const parsed = parseKnowledgePrivateSubjectSearch(deps);
     if (!parsed) throw notFound();
-    return parsed;
+    return { kind: 'create' as const, ...parsed };
   },
   head: ({ match }) =>
     pageHead(
@@ -33,8 +47,8 @@ export const Route = createFileRoute('/knowledge/new')({
 });
 
 function KnowledgePrivateNewRoute() {
-  const subject = Route.useLoaderData();
-  return subject ? <KnowledgePrivatePage address={{ kind: 'create', ...subject }} /> : <ChooseSubject />;
+  const address = Route.useLoaderData();
+  return address ? <KnowledgePrivatePage address={address} /> : <ChooseSubject />;
 }
 
 function ChooseSubject() {

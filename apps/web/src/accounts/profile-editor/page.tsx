@@ -12,11 +12,14 @@ import {
   AlertDialogAction,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { m } from '../../paraglide/messages.js';
+import { localizeHref } from '../../paraglide/runtime.js';
+import { websiteAccountSwitchHref, websiteSignInHref } from '../../session/return-target';
 import { PageHeading } from '../../shell/page-heading';
 import type * as ProfilePresentation from '../../settings/ports/profile-editor-view';
 import { usePreferenceRetry } from '../../settings/ports/profile-editor';
 import { useSettingsAmbient } from '../../settings/adapters/ambient-view.tsx';
 import type { AccountProfileRuntime, ProfileSessionObservation } from './ports';
+import { VisitorProfilePreview } from '../public-profile/reader-presentation/visitor-preview';
 import { AccountProfileEditor } from './editor';
 import { profilePageReadError, type ProfilePage } from './data';
 
@@ -191,12 +194,19 @@ export function AccountProfileView({
             </>
           )}
           {page.state === 'signed-out' ? (
-            <a
-              className="text-primary underline"
-              href={`/auth/sign-in?return_to=${encodeURIComponent(accountProfileHref(accountId))}`}
-            >
+            <a className="text-primary underline" href={websiteSignInHref(accountProfileHref(accountId))}>
               {m.managed_sign_in_title()}
             </a>
+          ) : null}
+          {page.state === 'denied' || page.state === 'missing' ? (
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <a className="text-primary underline" href={websiteAccountSwitchHref(accountProfileHref(accountId))}>
+                {m.account_switch()}
+              </a>
+              <a className="text-primary underline" href={localizeHref('/settings#profile')}>
+                {m.settings_heading()}
+              </a>
+            </div>
           ) : null}
         </AlertDescription>
       </Alert>
@@ -205,6 +215,9 @@ export function AccountProfileView({
     <>
       <header className="space-y-2">
         <h2 className="text-lg font-semibold">{page.profile.displayName || m.managed_unnamed()}</h2>
+        {page.viewerId === accountId && state.readAuthority === 'allowed' && page.publishedHandle ? (
+          <VisitorProfilePreview key={page.publishedHandle} accountId={accountId} handle={page.publishedHandle} />
+        ) : null}
       </header>
       <ProfileCard editor={editor} />
       <PublicViewsCard editor={editor} />

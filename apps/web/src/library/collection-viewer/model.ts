@@ -1,12 +1,13 @@
-import { QUESTION } from '../../features/pages/subject-ratings';
+import { QUESTION } from '../../features/pages/subject-ratings-ids';
 import type { CollectionViewerFacts, CollectionMember } from '../reads';
 
 type CurrentViewerFacts = Extract<CollectionViewerFacts, { state: 'current' }>;
 export type CollectionViewerFact = CurrentViewerFacts['rows'][number];
 export type CollectionViewerQuestion = CurrentViewerFacts['question'];
 
-export type CollectionViewerMember = Pick<CollectionMember, 'subjectId' | 'subject'> & {
+export type CollectionViewerMember = Pick<CollectionMember, 'subject'> & {
   id?: string;
+  subjectId?: string;
   viewerRowKey?: string;
 };
 
@@ -42,6 +43,27 @@ export function collectionViewerFactForMember(
   if (!rowKey) return undefined;
   const matches = projection.rows.filter((row) => row.rowKey === rowKey && row.subjectId === member.subjectId);
   return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** The owner positively identifies a finished Book under its accepted profile. */
+export function completedBookPositions(
+  projection: CollectionViewerProjection | undefined,
+  members: readonly CollectionViewerMember[],
+): ReadonlySet<number> {
+  const positions = new Set<number>();
+  if (projection?.state !== 'current') return positions;
+  members.forEach((member, index) => {
+    const subject = member.subject;
+    if (
+      !subject ||
+      subject.id !== member.subjectId ||
+      (subject.type !== 'schema:Book' && subject.type !== 'bf:Instance')
+    )
+      return;
+    const entry = collectionViewerFactForMember(projection, member)?.entry;
+    if (entry?.state === 'present' && 'bookCompleted' in entry && entry.bookCompleted === true) positions.add(index);
+  });
+  return positions;
 }
 
 export function collectionViewerVoteCurrent(row: CollectionViewerFact, question: CollectionViewerQuestion): boolean {

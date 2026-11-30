@@ -51,6 +51,7 @@ import {
   isConversionDiagnosticPhase,
   sanitizeConversionDiagnostics,
   type ConversionDiagnosticPhase,
+  type StagingQuarantine,
 } from './conversion-diagnostics.ts';
 import { SOURCE_DESTINATION_DDL } from './source-destination.ts';
 
@@ -1111,6 +1112,43 @@ export class RunStore<Projection = BatchStatement[]> {
     if (typeof parsed.digest !== 'string') fail();
     return { digest: parsed.digest, projection: row.projection_json };
   }
+  stagingQuarantineDigest(run: Run, recordKey: string): string | null {
+    validateRun(run);
+    keyId(recordKey);
+    return (
+      this.get<{ digest: string }>(
+        `SELECT digest FROM run_conversion_diagnostics WHERE source=? AND run_id=? AND record_key=? AND phase='quarantine'`,
+        run.source,
+        run.id,
+        recordKey,
+      )?.digest ?? null
+    );
+  }
+
+  hasStagingQuarantine(source: string, runId: string): boolean {
+    sourceId(source);
+    identifier(runId, 32, /^[1-9][0-9]*$/u);
+    return (
+      this.get(
+        `SELECT 1 FROM run_conversion_diagnostics INDEXED BY run_conversion_diagnostics_phase_review
+        WHERE source=? AND run_id=? AND phase='quarantine' AND diagnostic_count>0 LIMIT 1`,
+        source,
+        runId,
+      ) !== null
+    );
+  }
+
+  quarantineStagingRecord(run: Run, rejected: StagingQuarantine): void {
+    keyId(rejected.recordKey);
+    this.transaction(() => {
+      if (this.generation(run).status !== 'staging') throw new Error('Run is sealed');
+      if (this.entry(run, rejected.recordKey) || this.stagingQuarantineDigest(run, rejected.recordKey))
+        throw new Error('Duplicate staged key invalidates input');
+      const { diagnostic, ...identity } = rejected;
+      this.retainConversionDiagnostics(run, { ...identity, phase: 'quarantine', diagnostics: [diagnostic] });
+    });
+  }
+
   commitStagingRecord(run: Run, record: StagingPrefixRecord, skippedDelta = 0): StagingCheckpoint {
     validateRun(run);
     keyId(record.recordKey);
@@ -1370,12 +1408,17 @@ export class RunStore<Projection = BatchStatement[]> {
       if (g.status !== 'staging') throw new Error('Run is sealed');
       const inserted = this.write(
         `INSERT OR IGNORE INTO run_entries(source,run_id,record_key,row_json,projection_json)
-        VALUES(?,?,?,?,?)`,
+        SELECT ?,?,?,?,? WHERE NOT EXISTS (
+          SELECT 1 FROM run_conversion_diagnostics WHERE source=? AND run_id=? AND record_key=? AND phase='quarantine'
+        )`,
         run.source,
         run.id,
         record.row.recordKey,
         rowBytes(record.row),
         projection,
+        run.source,
+        run.id,
+        record.row.recordKey,
       );
       if (!inserted.changes) {
         this.write('UPDATE run_generations SET invalid=1 WHERE source=? AND id=?', run.source, run.id);
@@ -1420,9 +1463,12 @@ export class RunStore<Projection = BatchStatement[]> {
       const g = this.generation(run);
       if (g.status !== 'staging') throw new Error('Run is already sealed');
       const skippedCount = input.complete === true ? (input.skipped ?? 0) : 0;
-      const missing = g.acquisition_mode === 'selected' ? 0 : g.prior - g.survivors;
+      // A partially usable capture can refresh good records. Its missing keys carry no disappearance proof.
+      const quarantined = input.complete && this.hasStagingQuarantine(run.source, run.id);
+      const mode = quarantined ? 'selected' : g.acquisition_mode;
+      const missing = mode === 'selected' ? 0 : g.prior - g.survivors;
       const status =
-        !input.complete || g.invalid
+        !input.complete || g.invalid || (quarantined && g.supplied === 0)
           ? 'invalid-input'
           : g.prior > 0 && (missing === g.prior || missing / g.prior > g.threshold)
             ? 'mass-disappearance'
@@ -1431,8 +1477,9 @@ export class RunStore<Projection = BatchStatement[]> {
       if (status !== 'ready') this.release(run, status);
       else
         this.write(
-          'UPDATE run_generations SET status=?,expected=?,skipped=? WHERE source=? AND id=?',
+          'UPDATE run_generations SET status=?,acquisition_mode=?,expected=?,skipped=? WHERE source=? AND id=?',
           'ready',
+          mode,
           g.supplied + missing,
           skippedCount,
           run.source,

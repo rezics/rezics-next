@@ -11,6 +11,7 @@ import {
   subjectLinkFromArguments,
   type SubjectRoute,
 } from './protocol';
+import { checkPublicSubjectPin, pinnedSubjectUrl, sameSubjectPin, subjectPinAt } from './public-subject-pin';
 import {
   cancelSubjectChannel,
   openSubjectChannel,
@@ -20,7 +21,14 @@ import {
   shellUrl,
   showSubjectEntryChannel,
 } from './shell-bridge';
-import { readWorkspaceState, restoreWindowBounds, writeWorkspaceState, type WorkspaceState } from './workspace-restore';
+import {
+  maximumWorkspacePins,
+  readWorkspaceState,
+  restoreWindowBounds,
+  writeWorkspaceState,
+  type WorkspacePin,
+  type WorkspaceState,
+} from './workspace-restore';
 
 const productionOrigins = { webOrigin: 'https://rezics.com', authOrigin: 'https://auth.rezics.com' };
 const originFile = join(import.meta.dirname, 'origins.json');
@@ -149,6 +157,8 @@ function start(): (route?: SubjectRoute) => void {
         retry(): void;
         setSubjectEntry(visible: boolean): void;
         openSubject(input: unknown): boolean;
+        pinSubject(): Promise<void>;
+        openPin(pin: WorkspacePin): Promise<void>;
         back(): void;
         forward(): void;
         reload(): void;
@@ -174,37 +184,54 @@ function start(): (route?: SubjectRoute) => void {
     if (fromShell(event) && args.length === 0) actions?.setSubjectEntry(false);
   });
 
-  const menu: Electron.MenuItemConstructorOptions[] = [
-    {
-      label: 'File',
+  function setMenu() {
+    const pins: Electron.MenuItemConstructorOptions[] = (state.pins ?? []).map((pin) => ({
+      label: `${pin.locale} · ${pin.id}`,
       submenu: [
+        { label: 'Open', click: () => void actions?.openPin(pin) },
         {
-          label: 'Open Subject Link…',
-          accelerator: 'CmdOrCtrl+L',
-          click: () => actions?.setSubjectEntry(true),
-        },
-        {
-          label: 'Open Collection Export…',
+          label: 'Remove Pin',
           click: () => {
-            if (current) void chooseCollectionExport(current);
+            if (!forgetPin(pin) && current) pinNotice(current, 'The pin could not be removed.');
           },
         },
-        { type: 'separator' },
-        { role: process.platform === 'darwin' ? 'close' : 'quit' },
       ],
-    },
-    { role: 'editMenu' },
-    {
-      label: 'View',
-      submenu: [
-        { label: 'Back', accelerator: 'Alt+Left', click: () => actions?.back() },
-        { label: 'Forward', accelerator: 'Alt+Right', click: () => actions?.forward() },
-        { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => actions?.reload() },
-      ],
-    },
-  ];
-  if (process.platform === 'darwin') menu.unshift({ role: 'appMenu' });
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
+    }));
+    const menu: Electron.MenuItemConstructorOptions[] = [
+      {
+        label: 'File',
+        submenu: [
+          {
+            label: 'Open Subject Link…',
+            accelerator: 'CmdOrCtrl+L',
+            click: () => actions?.setSubjectEntry(true),
+          },
+          { label: 'Pin Current Subject', click: () => void actions?.pinSubject() },
+          { label: 'Pinned Subjects', enabled: pins.length !== 0, submenu: pins },
+          {
+            label: 'Open Collection Export…',
+            click: () => {
+              if (current) void chooseCollectionExport(current);
+            },
+          },
+          { type: 'separator' },
+          { role: process.platform === 'darwin' ? 'close' : 'quit' },
+        ],
+      },
+      { role: 'editMenu' },
+      {
+        label: 'View',
+        submenu: [
+          { label: 'Back', accelerator: 'Alt+Left', click: () => actions?.back() },
+          { label: 'Forward', accelerator: 'Alt+Right', click: () => actions?.forward() },
+          { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => actions?.reload() },
+        ],
+      },
+    ];
+    if (process.platform === 'darwin') menu.unshift({ role: 'appMenu' });
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
+  }
+  setMenu();
 
   return (requested) => {
     if (current) {
@@ -217,12 +244,29 @@ function start(): (route?: SubjectRoute) => void {
     }
   };
 
-  function persist() {
+  function persist(next = state): boolean {
     try {
-      writeWorkspaceState(checkpoint, state);
+      writeWorkspaceState(checkpoint, next);
+      state = next;
+      return true;
     } catch {
       console.warn('REZICS Desktop could not save its workspace.');
+      return false;
     }
+  }
+
+  function updatePins(pins: WorkspacePin[], removeRestore?: WorkspacePin): boolean {
+    const next = { ...state, pins };
+    if (removeRestore && sameSubjectPin(removeRestore, next.subject)) delete next.subject;
+    if (!persist(next)) return false;
+    setMenu();
+    return true;
+  }
+
+  function forgetPin(pin: WorkspacePin, concealed = false): boolean {
+    const pins = state.pins ?? [];
+    const remaining = pins.filter((item) => !sameSubjectPin(pin, item));
+    return remaining.length === pins.length || updatePins(remaining, concealed ? pin : undefined);
   }
 
   function guardProductContents(contents: Electron.WebContents, window: BrowserWindow) {
@@ -317,9 +361,12 @@ function start(): (route?: SubjectRoute) => void {
     window.webContents.on('will-redirect', (event) => event.preventDefault());
     window.webContents.on('will-attach-webview', (event) => event.preventDefault());
 
-    let lastWebsiteUrl = requested?.href ?? restoredWebsiteUrl(state);
+    const restoredPin = requested ? undefined : state.pins?.find((pin) => sameSubjectPin(pin, state.subject));
+    let lastWebsiteUrl = requested?.href ?? (restoredPin ? origins.webOrigin : restoredWebsiteUrl(state));
     let checkpointTimer: NodeJS.Timeout | undefined;
     let responseAdmitted = false;
+    let pinCheck: AbortController | undefined;
+    let pinnedNavigation: { pin: WorkspacePin; restoring: boolean } | undefined;
     let subjectEntry = false;
     let recovery = false;
     const updateVisibleView = () => {
@@ -359,13 +406,37 @@ function start(): (route?: SubjectRoute) => void {
       persist();
     };
 
+    const cancelPinCheck = () => {
+      pinCheck?.abort();
+      pinCheck = undefined;
+    };
+    const verifyPin = async (pin: WorkspacePin) => {
+      cancelPinCheck();
+      const check = new AbortController();
+      pinCheck = check;
+      const outcome = await checkPublicSubjectPin(origins.webOrigin, pin, check.signal);
+      if (pinCheck !== check || window.isDestroyed()) return;
+      pinCheck = undefined;
+      return outcome;
+    };
+
     contents.on('did-start-navigation', (event) => {
+      if (event.isMainFrame) cancelPinCheck();
       if (event.isMainFrame && !event.isSameDocument) {
         responseAdmitted = false;
-        if (isTrustedNavigation(event.url, websiteOnly)) lastWebsiteUrl = event.url;
+        if (!pinnedNavigation && isTrustedNavigation(event.url, websiteOnly)) lastWebsiteUrl = event.url;
       }
     });
+    contents.on('will-redirect', (event) => {
+      if (
+        event.isMainFrame &&
+        pinnedNavigation &&
+        !sameSubjectPin(pinnedNavigation.pin, subjectPinAt(event.url, origins.webOrigin))
+      )
+        event.preventDefault();
+    });
     contents.on('did-navigate', (_event, url, status) => {
+      pinnedNavigation = undefined;
       responseAdmitted = status >= 200 && status < 300;
       if (responseAdmitted) remember(url);
       recovery = false;
@@ -377,15 +448,47 @@ function start(): (route?: SubjectRoute) => void {
     contents.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
       if (mainFrame && code !== -3) showRecovery();
     });
-    contents.on('render-process-gone', showRecovery);
-    const navigate = (href: string) => {
+    contents.on('render-process-gone', () => {
+      cancelPinCheck();
+      showRecovery();
+    });
+    const navigate = (href: string, pin?: WorkspacePin, restoring = false) => {
       if (!isTrustedNavigation(href, origins)) return;
+      cancelPinCheck();
+      const visit = pin ? { pin, restoring } : undefined;
+      pinnedNavigation = visit;
       setSubjectEntry(false);
       void contents.loadURL(href).catch(() => {
+        if (visit && pinnedNavigation === visit && !contents.isDestroyed()) {
+          pinnedNavigation = undefined;
+          if (visit.restoring) navigate(origins.webOrigin);
+          else pinNotice(window, 'The pinned Subject could not be opened.');
+          return;
+        }
         if (!contents.isDestroyed() && !contents.getURL() && !contents.isLoadingMainFrame()) showRecovery();
       });
     };
     const retry = () => navigate(lastWebsiteUrl);
+    const hasPin = (pin: WorkspacePin) => state.pins?.some((item) => sameSubjectPin(pin, item));
+    const openPin = async (pin: WorkspacePin, restoring = false) => {
+      if (!hasPin(pin)) return;
+      const outcome = await verifyPin(pin);
+      if (!outcome || !hasPin(pin)) return;
+      if (outcome === 'public') {
+        navigate(pinnedSubjectUrl(origins.webOrigin, pin), pin, restoring);
+        return;
+      }
+      if (outcome === 'concealed') forgetPin(pin, true);
+      if (
+        restoring ||
+        (outcome === 'concealed' && sameSubjectPin(pin, subjectPinAt(contents.getURL(), origins.webOrigin)))
+      )
+        navigate(origins.webOrigin);
+      pinNotice(
+        window,
+        outcome === 'concealed' ? 'This Subject is no longer public.' : 'The pinned Subject could not be checked.',
+      );
+    };
     actions = {
       navigate,
       retry,
@@ -397,6 +500,32 @@ function start(): (route?: SubjectRoute) => void {
         navigate(route.href);
         return true;
       },
+      async pinSubject() {
+        const pin =
+          responseAdmitted && !subjectEntry && !recovery && !contents.isLoadingMainFrame()
+            ? subjectPinAt(contents.getURL(), origins.webOrigin)
+            : undefined;
+        if (!pin) {
+          pinNotice(window, 'Open a public Subject overview to pin it.');
+          return;
+        }
+        if (hasPin(pin)) return;
+        if ((state.pins?.length ?? 0) >= maximumWorkspacePins) {
+          pinNotice(window, `Remove a pin before adding more than ${maximumWorkspacePins}.`);
+          return;
+        }
+        const outcome = await verifyPin(pin);
+        if (!outcome || hasPin(pin)) return;
+        if (outcome !== 'public') {
+          pinNotice(
+            window,
+            outcome === 'concealed' ? 'This Subject is not public.' : 'The Subject could not be checked.',
+          );
+          return;
+        }
+        if (!updatePins([...(state.pins ?? []), pin])) pinNotice(window, 'The pin could not be saved.');
+      },
+      openPin,
       back: () => {
         if (contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack();
       },
@@ -424,6 +553,7 @@ function start(): (route?: SubjectRoute) => void {
       persist();
     });
     window.on('closed', () => {
+      cancelPinCheck();
       contents.close();
       current = undefined;
       actions = undefined;
@@ -438,8 +568,13 @@ function start(): (route?: SubjectRoute) => void {
         window.show();
       })
       .catch(() => {});
-    retry();
+    if (restoredPin) void openPin(restoredPin, true);
+    else retry();
   }
+}
+
+function pinNotice(window: BrowserWindow, message: string): void {
+  if (!window.isDestroyed()) void dialog.showMessageBox(window, { message, buttons: ['OK'] }).catch(() => {});
 }
 
 function restoredWebsiteUrl(state: WorkspaceState): string {

@@ -11,9 +11,10 @@ import {
 } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { QueryClientContext } from '@tanstack/react-query';
+import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import {
@@ -163,7 +164,7 @@ export function CreatorPriceField({
           : 'unsupported-currency'
       : null;
   return (
-    <Field>
+    <Field className="min-w-0">
       <FieldLabel htmlFor={id}>{m.creator_amount()}</FieldLabel>
       <Input
         id={id}
@@ -180,27 +181,31 @@ export function CreatorPriceField({
         aria-describedby={`${id}-help ${id}-preview`}
         className="tabular-nums"
       />
-      <p id={`${id}-help`} className="text-sm leading-relaxed text-muted-foreground">
-        {m.creator_price_convention()}
-      </p>
-      {rule && (
-        <>
-          <p className="text-sm text-muted-foreground">
-            {m.creator_price_range({
-              min: formatMinorAmount(locale, rule.currency, rule.minAmountMinor, rule.unit) ?? '',
-              max: formatMinorAmount(locale, rule.currency, rule.maxAmountMinor, rule.unit) ?? '',
-            })}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {m.creator_price_meaning({
-              currency: rule.currency.toUpperCase(),
-              exponent: String(rule.unit.exponent),
-              tax: m.commerce_before_tax(),
-            })}
-          </p>
-        </>
-      )}
-      <p id={`${id}-preview`} className="min-h-6 break-words font-medium tabular-nums" aria-live="polite">
+      <div id={`${id}-help`} className="space-y-1 text-sm leading-relaxed text-muted-foreground">
+        <p>{m.creator_price_convention()}</p>
+        {rule && (
+          <>
+            <p>
+              {m.creator_price_range({
+                min: formatMinorAmount(locale, rule.currency, rule.minAmountMinor, rule.unit) ?? '',
+                max: formatMinorAmount(locale, rule.currency, rule.maxAmountMinor, rule.unit) ?? '',
+              })}
+            </p>
+            <p>
+              {m.creator_price_meaning({
+                currency: rule.currency.toUpperCase(),
+                exponent: String(rule.unit.exponent),
+                tax: m.commerce_before_tax(),
+              })}
+            </p>
+          </>
+        )}
+      </div>
+      <p
+        id={`${id}-preview`}
+        className={`rounded-lg bg-muted px-3 py-2.5 text-sm font-medium tabular-nums [overflow-wrap:anywhere] ${issue ? 'text-destructive' : 'text-foreground'}`}
+        aria-live="polite"
+      >
         {issue
           ? priceIssueText(issue, locale, rule)
           : preview && rule
@@ -231,7 +236,7 @@ export function CreatorPriceFields({
   const rule = rules.find((row) => row.currency === intent.currency);
   return (
     <>
-      <Field>
+      <Field className="min-w-0">
         <FieldLabel htmlFor={id}>{m.creator_currency()}</FieldLabel>
         <Select
           items={[
@@ -258,9 +263,7 @@ export function CreatorPriceFields({
             </SelectGroup>
           </SelectContent>
         </Select>
-        <p id={`${id}-help`} className="text-sm text-muted-foreground">
-          {m.creator_currency_change()}
-        </p>
+        <FieldDescription id={`${id}-help`}>{m.creator_currency_change()}</FieldDescription>
       </Field>
       <CreatorPriceField
         rule={rule}
@@ -556,7 +559,10 @@ function CreatorOfferForm({
               )}
             </CreatorOfferWorkspacePanel>
           </section>
-          <form onSubmit={submit} className="space-y-6 rounded-xl border bg-card p-5 text-card-foreground sm:p-6">
+          <form
+            onSubmit={submit}
+            className="min-w-0 divide-y divide-border rounded-xl border bg-card text-card-foreground"
+          >
             <CreatorOfferDraftState
               guard={guard}
               dirty={result?.kind !== 'saved' && !!(title || taxCode || currency || text)}
@@ -570,93 +576,108 @@ function CreatorOfferForm({
                 setResult(null);
               }}
             />
-            <Field>
-              <FieldLabel htmlFor={`${fieldId}-title`}>{m.creator_title()}</FieldLabel>
-              <Input
-                id={`${fieldId}-title`}
-                name="title"
-                required
-                maxLength={1024}
-                value={title}
-                disabled={frozen}
-                onChange={(event) => {
-                  if (guard.isCurrent() && !frozen) {
-                    keepDraft({ title: event.target.value });
-                    setTitle(event.target.value);
-                  }
-                }}
-              />
-            </Field>
-            <CreatorPriceFields
-              rules={rules}
-              intent={intent}
-              onChange={(next) => {
-                if (guard.isCurrent() && !frozen) {
-                  keepDraft({ intent: next });
-                  setIntent(next);
-                }
-              }}
-              locale={locale}
-              disabled={frozen}
-            />
-            {rules.length === 0 && (
-              <p role="status" className="text-sm text-muted-foreground">
-                {m.creator_price_unavailable()}
-              </p>
-            )}
-            <Field>
-              <FieldLabel htmlFor={`${fieldId}-tax`}>{m.creator_tax_code()}</FieldLabel>
-              <Input
-                id={`${fieldId}-tax`}
-                name="taxCode"
-                required
-                maxLength={256}
-                value={taxCode}
-                disabled={frozen}
-                onChange={(event) => {
-                  if (guard.isCurrent() && !frozen) {
-                    keepDraft({ taxCode: event.target.value });
-                    setTaxCode(event.target.value);
-                  }
-                }}
-              />
-              <p className="text-sm text-muted-foreground">{m.creator_tax_code_hint()}</p>
-            </Field>
-            <div className="space-y-4 border-t pt-4">
+            <FormSection className="p-4 sm:p-6">
+              <Field>
+                <FieldLabel htmlFor={`${fieldId}-title`}>{m.creator_title()}</FieldLabel>
+                <Input
+                  id={`${fieldId}-title`}
+                  name="title"
+                  required
+                  maxLength={1024}
+                  value={title}
+                  disabled={frozen}
+                  onChange={(event) => {
+                    if (guard.isCurrent() && !frozen) {
+                      keepDraft({ title: event.target.value });
+                      setTitle(event.target.value);
+                    }
+                  }}
+                />
+              </Field>
+            </FormSection>
+            <FormSection title={m.offer_price()} className="p-4 sm:p-6">
+              <FormFields>
+                <CreatorPriceFields
+                  rules={rules}
+                  intent={intent}
+                  onChange={(next) => {
+                    if (guard.isCurrent() && !frozen) {
+                      keepDraft({ intent: next });
+                      setIntent(next);
+                    }
+                  }}
+                  locale={locale}
+                  disabled={frozen}
+                />
+              </FormFields>
+              {rules.length === 0 && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {m.creator_price_unavailable()}
+                </p>
+              )}
+            </FormSection>
+            <FormSection className="p-4 sm:p-6">
+              <Field>
+                <FieldLabel htmlFor={`${fieldId}-tax`}>{m.creator_tax_code()}</FieldLabel>
+                <Input
+                  id={`${fieldId}-tax`}
+                  name="taxCode"
+                  required
+                  maxLength={256}
+                  value={taxCode}
+                  disabled={frozen}
+                  aria-describedby={`${fieldId}-tax-help`}
+                  onChange={(event) => {
+                    if (guard.isCurrent() && !frozen) {
+                      keepDraft({ taxCode: event.target.value });
+                      setTaxCode(event.target.value);
+                    }
+                  }}
+                />
+                <FieldDescription id={`${fieldId}-tax-help`}>{m.creator_tax_code_hint()}</FieldDescription>
+              </Field>
+            </FormSection>
+            <div className="grid gap-3 rounded-b-xl bg-muted/40 p-4 [overflow-wrap:anywhere] sm:p-6">
               {result && <p role={result.kind === 'saved' ? 'status' : 'alert'}>{creatorNotice(result.kind)}</p>}
-              {requiresReview && onReview && (
-                <Button
-                  type="button"
-                  variant="outline"
-
-                  disabled={checking}
-                  onClick={() => void reviewCurrent()}
-                >
-                  {checking ? m.creator_offers_preparing() : m.offer_review_terms()}
-                </Button>
-              )}
-              {result?.kind === 'saved' ? (
-                <a
-                  href={`/${locale}/offers/${result.id}`}
-                  className="inline-flex items-center text-primary underline underline-offset-4"
-                >
-                  {m.creator_view_offer()}
-                </a>
-              ) : (
-                <Button
-                  type="submit"
-
-                  disabled={
-                    busy ||
-                    checking ||
-                    requiresReview ||
-                    !canSubmit ||
-                    (!uncertain && (amount === null || !title.trim() || !taxCode.trim()))
-                  }
-                >
-                  {busy ? m.creator_saving() : uncertain ? m.creator_retry() : m.creator_create()}
-                </Button>
-              )}
+              <FormActions>
+                {requiresReview && onReview && (
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="h-auto min-h-10 py-2 text-center whitespace-normal"
+                    disabled={checking}
+                    onClick={() => void reviewCurrent()}
+                  >
+                    {checking ? m.creator_offers_preparing() : m.offer_review_terms()}
+                  </Button>
+                )}
+                {result?.kind === 'saved' ? (
+                  <Button
+                    nativeButton={false}
+                    size="lg"
+                    className="h-auto min-h-10 py-2 text-center whitespace-normal"
+                    render={<a href={`/${locale}/offers/${result.id}`} />}
+                  >
+                    {m.creator_view_offer()}
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    size="lg"
+                    variant={requiresReview ? 'outline' : 'default'}
+                    className="h-auto min-h-10 py-2 text-center whitespace-normal"
+                    disabled={
+                      busy ||
+                      checking ||
+                      requiresReview ||
+                      !canSubmit ||
+                      (!uncertain && (amount === null || !title.trim() || !taxCode.trim()))
+                    }
+                  >
+                    {busy ? m.creator_saving() : uncertain ? m.creator_retry() : m.creator_create()}
+                  </Button>
+                )}
+              </FormActions>
             </div>
           </form>
           <CreatorOfferWorkspaceDisclosure

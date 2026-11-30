@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { statementFixture } from '../src/kernel/fake/catalogue-statements';
 import { candidateContext, candidateIsPublic } from '../src/subject/candidates';
+import { duplicateReferenceGroups } from '../src/features/catalogue/reference-reuse';
 import {
   applyEditorReload,
   correctionInspectionAvailability,
@@ -14,6 +15,30 @@ import {
   correctionProperty,
   readStatementEditor,
 } from '../src/features/catalogue/statement-editor';
+
+test('duplicate evidence notices use complete ordered groups and preserve the proposed references', async () => {
+  const read = await statementFixture().editor.read();
+  if (!read.ok || !read.source) throw new Error('Expected a selected public statement');
+  const statement = statementInput(read.source);
+  const url = (content: string) => ({ property: { id: 'schema:url' }, value: { type: 'value' as const, content } });
+  const first = url('https://example.org/edition');
+  const second = url('https://example.org/catalogue');
+  statement.references = [
+    { parts: [first, second] },
+    { parts: [structuredClone(first), structuredClone(second)] },
+    { parts: [second, first] },
+    { parts: [first, url('')] },
+    { parts: [first, url('')] },
+    { parts: [] },
+    { parts: [] },
+  ];
+  const original = structuredClone(statement.references);
+  expect([...duplicateReferenceGroups(statement, read.release)]).toEqual([[1, 0]]);
+  expect(statement.references).toEqual(original);
+  expect([
+    ...duplicateReferenceGroups({ ...statement, references: statement.references.slice(1) }, read.release),
+  ]).toEqual([]);
+});
 
 test('Read correction operations once for the exact Subject and Global Context and keep unavailable separate from denied', async () => {
   const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';

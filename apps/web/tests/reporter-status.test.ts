@@ -43,9 +43,16 @@ test('reporter presentation retains submission and reference after removal, with
     [null, 'Pending review'],
     ['actioned', 'Actioned'],
     ['dismissed', 'Dismissed'],
+    ['withdrawn', 'Withdrawn'],
   ] as const) {
     const report = { ...submission, outcome, resolvedAt: outcome ? '2026-10-31T10:00:00.000Z' : null };
-    const html = renderToStaticMarkup(createElement(ReporterStatusView, { report }));
+    const html = renderToStaticMarkup(
+      createElement(ReporterStatusView, {
+        report,
+        withdrawal: { submit: () => {}, failed: false, pending: false },
+      }),
+    );
+    expect(html.includes('Withdraw report')).toBe(outcome === null);
     for (const value of [
       label,
       submission.evidence!,
@@ -71,6 +78,9 @@ test('only the own-submission DTO is accepted and private additions cannot cross
     reporterStatusResponse({ report: { ...moderator, partition: 1, transactionId: 'transaction' } }),
   ).toThrow();
   expect(() => reporterStatusResponse({ report: { ...submission, reporterId: null } })).toThrow();
+  const withdrawn = { ...submission, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
+  expect(reporterStatusResponse({ report: withdrawn })).toEqual(withdrawn);
+  expect(() => reporterStatusResponse({ report: { ...withdrawn, resolvedAt: null } })).toThrow();
 });
 
 test('successful receipt is retained and the served status route uses the private owning reader', async () => {
@@ -291,6 +301,57 @@ test('actual submitted report page resolves its owned source and renders exactly
     queryClient.clear();
     if (previousContext) runtime.__rezicsStoryContext = previousContext;
     else delete runtime.__rezicsStoryContext;
+  }
+});
+
+test('withdrawal readback re-admits a rotated native position for the same private receipt', async () => {
+  const { loadPrivateReporterStatus } = await import('../src/moderation/reporter-status-read');
+  const { createReporterStatusJourney, prepareReporterStatusRead } =
+    await import('../src/moderation/reporter-status-read-model');
+  const viewer = { subject: submission.reporterId, csrfToken: 'reporter-session' };
+  for (const readback of ['withdrawn', 'refused', 'unavailable', 'ordinary-refresh', 'other-reporter'] as const) {
+    const cache = new QueryClient();
+    cache.setQueryData(['session'], { state: 'signed-in', ...viewer });
+    let report = submission;
+    let source = 'native-before-withdrawal';
+    let status = 200;
+    const client = createKernelClient('https://kernel.test', {
+      fetch: (async () =>
+        Response.json(status === 200 ? { report } : { code: 'dependency_unavailable' }, {
+          status,
+          headers: { 'rezics-session-token': source },
+        })) as typeof fetch,
+    });
+    const read: import('../src/moderation/reporter-status-read-model').ReporterStatusReader = ({ id, generation }) =>
+      loadPrivateReporterStatus(client, id, generation, 'Bearer reporter', viewer);
+    const initial = await prepareReporterStatusRead(cache, submission.id, read);
+    const journey = createReporterStatusJourney(cache, initial, read);
+    const stop = journey.subscribe(() => {});
+    try {
+      expect(journey.canWithdraw()).toBe(true);
+      source = 'native-after-withdrawal';
+      if (readback === 'withdrawn' || readback === 'unavailable')
+        report = { ...submission, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
+      if (readback === 'unavailable') status = 503;
+      if (readback === 'other-reporter') report = { ...submission, reporterId: submission.target.id };
+      if (readback === 'ordinary-refresh') await journey.refresh();
+      else await journey.revalidateWithdrawal();
+      if (readback === 'unavailable') {
+        expect(journey.snapshot()).toEqual({ state: 'unavailable' });
+        status = 200;
+        await journey.retry();
+      }
+      if (readback === 'ordinary-refresh' || readback === 'other-reporter')
+        expect(journey.snapshot()).toEqual({ state: 'concealed' });
+      else {
+        expect(journey.snapshot()).toMatchObject({ state: 'loaded', report });
+        await journey.refresh();
+        expect(journey.snapshot()).toMatchObject({ state: 'loaded', report });
+      }
+    } finally {
+      stop();
+      cache.clear();
+    }
   }
 });
 

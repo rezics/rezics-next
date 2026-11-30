@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.13"
+    "version": "1.0.14"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -718,7 +718,8 @@
         "keyFacts": [
           "schema:author",
           "schema:datePublished",
-          "schema:numberOfPages"
+          "schema:numberOfPages",
+          "schema:exampleOfWork"
         ]
       },
       "schemaOrgType": "https://schema.org/Book",

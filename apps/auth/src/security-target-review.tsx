@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { AuthButton as Button } from './button';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { m } from './paraglide/messages.js';
@@ -87,6 +87,47 @@ export function SecurityTargetReview({
   confirm: () => void;
   cancel: () => void;
 }) {
+  const isSession = selected.kind === 'session';
+  return (
+    <SecurityActionReview
+      title={isSession ? m.auth_security_review_session() : m.auth_security_review_passkey()}
+      confirmLabel={isSession ? m.auth_security_confirm_session() : m.auth_security_confirm_passkey()}
+      consequence={
+        <>
+          <p>
+            {!isSession
+              ? m.auth_security_passkey_remove_confirmation()
+              : selected.row.current
+                ? m.auth_security_current_consequence()
+                : m.auth_security_session_consequence()}
+          </p>
+          {!isSession ? <p>{m.auth_security_passkey_removal_rule()}</p> : null}
+          {retry ? <p>{m.auth_security_retry_explanation()}</p> : null}
+        </>
+      }
+      confirm={confirm}
+      cancel={cancel}
+    >
+      <TargetDescription selected={selected} locale={locale} />
+    </SecurityActionReview>
+  );
+}
+
+export function SecurityActionReview({
+  title,
+  confirmLabel,
+  consequence,
+  children,
+  confirm,
+  cancel,
+}: {
+  title: string;
+  confirmLabel: string;
+  consequence: ReactNode;
+  children?: ReactNode;
+  confirm: () => void;
+  cancel: () => void;
+}) {
   const cancelButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     cancelButton.current?.focus();
@@ -105,27 +146,15 @@ export function SecurityTargetReview({
         }
       }}
     >
-      <h2 id="security-target-review-title">
-        {selected.kind === 'session' ? m.auth_security_review_session() : m.auth_security_review_passkey()}
-      </h2>
-      <TargetDescription selected={selected} locale={locale} />
-      <div id="security-target-consequence">
-        <p>
-          {selected.kind === 'passkey'
-            ? m.auth_security_passkey_remove_confirmation()
-            : selected.row.current
-              ? m.auth_security_current_consequence()
-              : m.auth_security_session_consequence()}
-        </p>
-        {selected.kind === 'passkey' ? <p>{m.auth_security_passkey_removal_rule()}</p> : null}
-        {retry ? <p>{m.auth_security_retry_explanation()}</p> : null}
-      </div>
+      <h2 id="security-target-review-title">{title}</h2>
+      {children}
+      <div id="security-target-consequence">{consequence}</div>
       <div className="flex flex-wrap gap-2">
         <Button ref={cancelButton} type="button" variant="outline" onClick={cancel}>
           {m.auth_inventory_cancel()}
         </Button>
         <Button type="button" onClick={confirm}>
-          {selected.kind === 'session' ? m.auth_security_confirm_session() : m.auth_security_confirm_passkey()}
+          {confirmLabel}
         </Button>
       </div>
     </section>

@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { SecurityPage } from '../../../routes/security';
 import { PasskeyEnrollmentView } from '../../../passkey-enrollment-view';
 import { m } from '../../../paraglide/messages.js';
-import { initial } from './fixtures';
+import { initial, otherSessionsInitial } from './fixtures';
 import type { AccountIdentitySource } from '../../../account-identity';
 import type { SecuritySource } from '../../../security-reconciliation';
 import {
@@ -280,6 +280,18 @@ export const CurrentSessionReview = {
   ),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     (await waitFor(() => button(canvasElement, m.auth_security_sign_out()))).click();
+    await waitFor(() => canvasElement.querySelector('[role="dialog"]'));
+  },
+};
+
+export const OtherSessionsReview = {
+  render: () => (
+    <AuthStory>
+      <SecurityPage identitySource={identitySource} initial={otherSessionsInitial} inventorySource={emptyInventory} />
+    </AuthStory>
+  ),
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    (await waitFor(() => button(canvasElement, m.auth_security_other_sessions_action()))).click();
     await waitFor(() => canvasElement.querySelector('[role="dialog"]'));
   },
 };

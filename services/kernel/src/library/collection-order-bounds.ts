@@ -619,6 +619,9 @@ function memberResult() {
 function memberResultBytes() {
   return memoizedValue(memberResultBytes, () => jsonSize(memberResult()));
 }
+function addResultBytes() {
+  return memoizedValue(addResultBytes, () => jsonSize({ ...memberResult(), collectionRevision: 2_147_483_647 }));
+}
 const memberEventBytes = jsonSize({
   type: 'com.rezics.library.collection.member.changed.v1',
   subject: uuid,
@@ -631,6 +634,7 @@ const httpAddBytes = jsonSize({
   note: '\0'.repeat(NOTE_LIMIT),
   after: uuid,
   position: 'after',
+  privateCollectionRevision: 2_147_483_647,
 });
 const httpMoveBytes = jsonSize({ collectionId: uuid, memberId: uuid, after: uuid });
 const httpBeginBytes = jsonSize({
@@ -1018,21 +1022,23 @@ const addRespace = (count: number) => sumBounds(deferredConstraint(), respaceRew
 function addSuccessDirect() {
   return memoizedValue(addSuccessDirect, () =>
     sumBounds(
-      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, memberResultBytes(), memberEventBytes, true),
+      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, addResultBytes(), memberEventBytes, true),
       subjectDisclosure(),
       addPlacementDirect(),
       addInsert(),
+      collectionRow(),
     ),
   );
 }
 function addSuccessRespace() {
   return memoizedValue(addSuccessRespace, () =>
     sumBounds(
-      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, memberResultBytes(), memberEventBytes, true),
+      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, addResultBytes(), memberEventBytes, true),
       subjectDisclosure(),
       addPlacementWindow(),
       addRespace(ORDER_WINDOW_SIZE - 2),
       addInsert(),
+      collectionRow(),
     ),
   );
 }
@@ -1043,7 +1049,7 @@ function addFailed() {
       accessPreparation(),
       actorControls(),
       currentAuthorization(true),
-      receiptLookup(memberResultBytes()),
+      receiptLookup(addResultBytes()),
       subjectDisclosure(),
       addPlacementFailed(),
       rollbackControl(),
@@ -1059,10 +1065,10 @@ function addReplay() {
       accessPreparation(),
       actorControls(),
       currentAuthorization(true),
-      receiptLookup(memberResultBytes()),
+      receiptLookup(addResultBytes()),
       commitControl(),
       commandHistoryAbsence(COLLECTION_ORDER_COMMAND_KINDS.add),
-      dimensions({ bytes: httpAddBytes + memberResultBytes() }),
+      dimensions({ bytes: httpAddBytes + addResultBytes() }),
     ),
   );
 }

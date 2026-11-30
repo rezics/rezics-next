@@ -46,6 +46,7 @@ function dateLabel(value: string) {
 function outcomeLabel(report: CatalogueReport) {
   if (report.outcome === 'actioned') return m.moderation_actioned();
   if (report.outcome === 'dismissed') return m.moderation_dismissed();
+  if (report.outcome === 'withdrawn') return m.reporter_status_withdrawn();
   return null;
 }
 
@@ -281,7 +282,7 @@ export function CatalogueReportsView({
                     </div>
                   </fieldset>
                 ) : null}
-                {canRestore && selected.outcome !== 'dismissed' ? (
+                {canRestore && (selected.outcome === null || selected.outcome === 'actioned') ? (
                   <fieldset className="mt-6 grid gap-3 border-t pt-5" disabled={locked}>
                     <label className="grid gap-2 text-sm font-medium">
                       {m.moderation_reason_label()}

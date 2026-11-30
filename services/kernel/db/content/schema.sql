@@ -4063,6 +4063,7 @@ CREATE TABLE content.knowledge_notebook (
     created_at timestamp with time zone NOT NULL,
     structure_revision_number bigint DEFAULT 1 NOT NULL,
     account_erased boolean DEFAULT false NOT NULL,
+    metadata_revision_id uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT knowledge_notebook_check CHECK ((route = ((get_byte(uuid_send(notebook_id), 10) * 256) + get_byte(uuid_send(notebook_id), 11)))),
     CONSTRAINT knowledge_notebook_check1 CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
     CONSTRAINT knowledge_notebook_created_at_check CHECK (isfinite(created_at)),
@@ -5111,7 +5112,7 @@ CREATE TABLE content.report (
     CONSTRAINT report_check1 CHECK (((octet_length(reason) + COALESCE(octet_length(evidence), 0)) <= 2097152)),
     CONSTRAINT report_check2 CHECK (((revision_id IS NULL) OR (target_kind = ANY (ARRAY['thread'::text, 'post'::text])))),
     CONSTRAINT report_evidence_check CHECK ((char_length(evidence) <= 4096)),
-    CONSTRAINT report_outcome_shape CHECK ((((outcome IS NULL) AND (resolved_at IS NULL) AND (resolved_by IS NULL) AND (decision_id IS NULL)) OR ((outcome IS NOT NULL) AND (outcome = ANY (ARRAY['actioned'::text, 'dismissed'::text])) AND (resolved_at IS NOT NULL) AND (((outcome = 'actioned'::text) AND (((target_kind = 'subject'::text) AND (decision_id IS NULL)) OR ((target_kind <> 'subject'::text) AND (decision_id IS NOT NULL)))) OR ((outcome = 'dismissed'::text) AND (decision_id IS NULL) AND (resolved_by IS NOT NULL)))))),
+    CONSTRAINT report_outcome_shape CHECK ((((outcome IS NULL) AND (resolved_at IS NULL) AND (resolved_by IS NULL) AND (decision_id IS NULL)) OR ((outcome IS NOT NULL) AND (resolved_at IS NOT NULL) AND (((outcome = 'actioned'::text) AND (((target_kind = 'subject'::text) AND (decision_id IS NULL)) OR ((target_kind <> 'subject'::text) AND (decision_id IS NOT NULL)))) OR ((outcome = 'dismissed'::text) AND (decision_id IS NULL) AND (resolved_by IS NOT NULL)) OR ((outcome = 'withdrawn'::text) AND (decision_id IS NULL) AND (resolved_by IS NULL) AND ((reporter_account_id IS NOT NULL) OR reporter_erased)))))),
     CONSTRAINT report_reason_check CHECK ((reason = ANY (ARRAY['off_topic'::text, 'inappropriate'::text, 'spam'::text, 'illegal'::text, 'other'::text]))),
     CONSTRAINT report_reporter_account_id_check CHECK (((reporter_account_id IS NULL) OR (reporter_account_id <> '00000000-0000-0000-0000-000000000000'::uuid))),
     CONSTRAINT report_reporter_erased_shape CHECK (((NOT reporter_erased) OR ((reporter_account_id IS NULL) AND (evidence IS NULL)))),
@@ -7715,6 +7716,13 @@ CREATE INDEX knowledge_document_hold ON content.knowledge_document USING btree (
 
 
 --
+-- Name: knowledge_document_trash_page; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_document_trash_page ON content.knowledge_document USING btree (route, notebook_id, deleted_at DESC, document_id DESC) WHERE ((deleted_at IS NOT NULL) AND (purge_started_at IS NULL) AND (NOT purge_completed) AND (NOT account_erased));
+
+
+--
 -- Name: knowledge_lifecycle_frontier_pending; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -7895,6 +7903,13 @@ CREATE INDEX notice_finalization_route_created_idx ON content.notice_finalizatio
 --
 
 CREATE INDEX notice_recipient_created_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC);
+
+
+--
+-- Name: notice_recipient_mention_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_recipient_mention_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC) WHERE (kind = 'mention'::text);
 
 
 --

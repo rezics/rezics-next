@@ -1,3 +1,4 @@
+import { UI_LOCALES, type ZoneLanguage } from '@rezics/composition';
 import type { RealmDiscoverySort } from '../../community/realm-discovery';
 import type { ZonePageRequest } from '../appearance';
 import type { ReceivedZonePage } from '../receive';
@@ -49,17 +50,35 @@ export function validDirectoryCursor(value: unknown): value is string {
   return validZoneCursor(value) && value.length <= 4096;
 }
 
+export function validDirectoryLanguage(value: unknown): value is ZoneLanguage {
+  return UI_LOCALES.some((language) => language === value);
+}
+
+export type ZoneDirectorySearch = { cursor?: string; primaryLanguage?: ZoneLanguage };
+
+export function zoneDirectorySearch(value: unknown): ZoneDirectorySearch {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {};
+  if (Object.keys(value).some((key) => key !== 'cursor' && key !== 'primaryLanguage')) return {};
+  const { cursor, primaryLanguage } = value as Record<string, unknown>;
+  return {
+    ...(validDirectoryCursor(cursor) ? { cursor } : {}),
+    ...(validDirectoryLanguage(primaryLanguage) ? { primaryLanguage } : {}),
+  };
+}
+
 export type DirectoryZoneSearch = ZonePageSearch & {
   directoryCursor?: string;
+  primaryLanguage?: ZoneLanguage;
   sort?: Exclude<RealmDiscoverySort, 'all'>;
 };
 
 /** Listing cursors belong to the directory endpoint. The composition read retains its own cursor. */
 export function directoryZoneSearch(search: Record<string, unknown>): DirectoryZoneSearch {
-  const { directoryCursor, sort, ...zoneSearch } = search;
+  const { directoryCursor, primaryLanguage, sort, ...zoneSearch } = search;
   return {
     ...zonePageSearch(zoneSearch),
     ...(validDirectoryCursor(directoryCursor) ? { directoryCursor } : {}),
+    ...(validDirectoryLanguage(primaryLanguage) ? { primaryLanguage } : {}),
     ...(sort === 'popular' || sort === 'trending' ? { sort } : {}),
   };
 }

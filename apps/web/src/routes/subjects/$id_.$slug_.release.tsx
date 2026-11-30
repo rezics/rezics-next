@@ -8,6 +8,14 @@ import { subjectVisitReturn } from '../../features/pages/subject-visit-navigatio
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { canonicalRedirect, keepSearch, subjectHref } from '../../subject/subject-href';
+import { candidateContext } from '../../features/catalogue/candidate-context';
+import {
+  launcherReleaseRef,
+  projectReleaseHref,
+  readProjectRelease,
+  type LauncherReleaseRef,
+} from '../../open-source-market/project-release-data';
+import { ProjectRelease } from '../../open-source-market/project-release';
 
 const canonicalRelease = createServerFn({ method: 'GET', strict: false })
   .validator(
@@ -19,6 +27,7 @@ const canonicalRelease = createServerFn({ method: 'GET', strict: false })
       hash: string;
       context: string;
       realm?: string;
+      launcher?: LauncherReleaseRef;
     }) => {
       if (
         !input ||
@@ -32,6 +41,8 @@ const canonicalRelease = createServerFn({ method: 'GET', strict: false })
       )
         throw notFound();
       if (input.hash && !releaseVisitFromHash(input.hash)) throw notFound();
+      if (input.launcher !== undefined && !launcherReleaseRef(input.launcher?.packageId, input.launcher?.releaseId))
+        throw notFound();
       releaseSearch({ context: input.context, realm: input.realm });
       return input;
     },
@@ -63,7 +74,18 @@ const canonicalRelease = createServerFn({ method: 'GET', strict: false })
     );
     if (canonical.params.id !== data.id || canonical.params.slug !== data.slug)
       throw redirect(canonicalRedirect(`${canonical.href}/release`, data.search, data.hash));
-    return { id: current.data.subject.id };
+    const { id, type } = current.data.subject;
+    if (!data.launcher || data.context !== candidateContext) return { id };
+    const { kernelClient } = await import('../../kernel/client');
+    const selected = await readProjectRelease(kernelClient(data.locale), id, data.launcher);
+    const alternatives =
+      selected?.state === 'unavailable'
+        ? selected.alternatives.map(({ ref, version }) => ({
+            href: projectReleaseHref(canonical, ref, data.search, data.hash),
+            version,
+          }))
+        : [];
+    return { id, projectRelease: selected?.state === 'published' ? selected.data : undefined, alternatives, type };
   });
 
 export const Route = createFileRoute('/subjects/$id_/$slug_/release')({
@@ -73,10 +95,18 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/release')({
   shouldReload: true,
   validateSearch: (input: Record<string, unknown>) => {
     try {
-      const selected = releaseSearch(input);
+      const { launcherPackage, launcherRelease, ...reader } = input;
+      const launcher = launcherReleaseRef(launcherPackage, launcherRelease);
+      if ((launcherPackage !== undefined || launcherRelease !== undefined) && !launcher) throw notFound();
+      const selected = releaseSearch(reader);
       const via = subjectVisitReturn(input.via, getLocale());
       if (input.via !== undefined && !via) throw notFound();
-      return { ...selected, via };
+      return {
+        ...selected,
+        via,
+        launcherPackage: launcher?.packageId,
+        launcherRelease: launcher?.releaseId,
+      };
     } catch {
       throw notFound();
     }
@@ -84,7 +114,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/release')({
   loaderDeps: ({ search }) => search,
   loader: ({ params, deps, location }) => {
     const query = new URLSearchParams({ context: deps.context });
-    for (const key of ['realm', 'reviewProperty', 'candidate', 'via'] as const)
+    for (const key of ['realm', 'reviewProperty', 'candidate', 'via', 'launcherPackage', 'launcherRelease'] as const)
       if (deps[key]) query.set(key, deps[key]);
     return canonicalRelease({
       data: {
@@ -92,6 +122,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/release')({
         locale: getLocale(),
         context: deps.context,
         ...(deps.realm ? { realm: deps.realm } : {}),
+        ...(deps.launcherPackage && deps.launcherRelease
+          ? { launcher: { packageId: deps.launcherPackage, releaseId: deps.launcherRelease } }
+          : {}),
         hash: location.hash ? `#${location.hash.replace(/^#/, '')}` : '',
         search: keepSearch('', query.toString()),
       },
@@ -103,10 +136,21 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/release')({
 
 function ReleaseRoute() {
   const { reviewProperty, candidate, context, realm, via } = Route.useSearch();
+  const page = Route.useLoaderData();
+  const locale = getLocale();
   return (
     <ReleaseFidelitySession
-      id={Route.useLoaderData().id}
-      locale={getLocale()}
+      id={page.id}
+      locale={locale}
+      acquisition={
+        'type' in page && page.type ? (
+          <ProjectRelease
+            data={page.projectRelease}
+            alternatives={page.alternatives ?? []}
+            context={{ subjectId: page.id, subjectType: page.type, locale }}
+          />
+        ) : undefined
+      }
       context={context}
       realm={realm}
       returnTo={via}

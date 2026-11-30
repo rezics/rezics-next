@@ -88,7 +88,8 @@ function entry(value: unknown): ReporterHistoryEntry {
       : advice.target === null
         ? null
         : invalid();
-  if (row.outcome !== null && row.outcome !== 'actioned' && row.outcome !== 'dismissed') return invalid();
+  if (row.outcome !== null && row.outcome !== 'actioned' && row.outcome !== 'dismissed' && row.outcome !== 'withdrawn')
+    return invalid();
   const resolvedAt = row.resolvedAt === null ? null : timestamp(row.resolvedAt);
   if ((row.outcome === null) !== (resolvedAt === null)) return invalid();
   return {

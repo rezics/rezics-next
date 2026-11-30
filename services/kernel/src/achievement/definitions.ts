@@ -115,6 +115,31 @@ export async function retireAchievementDefinition(
   );
 }
 
+function definitionDisplay({
+  startsOn,
+  endsOn,
+  ...definition
+}: NonNullable<Awaited<ReturnType<typeof definitionRead.run>>>) {
+  const activeWindow = achievementActiveWindow({ startsOn, endsOn });
+  return { ...definition, ...(activeWindow ? { activeWindow } : {}) };
+}
+
+export async function compareAchievementDefinitions(
+  pool: Pool,
+  { key, fromVersion, toVersion }: { key: string; fromVersion: number; toVersion: number },
+  deadline?: number,
+) {
+  return readAchievementSnapshot(
+    pool,
+    async (client) => {
+      const from = await definitionRead.run(client, { key, version: fromVersion });
+      const to = await definitionRead.run(client, { key, version: toVersion });
+      return from && to ? { from: definitionDisplay(from), to: definitionDisplay(to) } : null;
+    },
+    deadline,
+  );
+}
+
 export async function previewAchievementDefinition(
   pool: Pool,
   { accountId, ...version }: AchievementUnlock & { accountId: string },
@@ -152,10 +177,7 @@ export async function listAchievementDefinitions(pool: Pool, after?: string) {
   const listed = await page.run(pool, { after_key: key, after_version: version, items: ACHIEVEMENT_PAGE_SIZE + 1 });
   const last = listed[ACHIEVEMENT_PAGE_SIZE - 1];
   return {
-    rows: listed.slice(0, ACHIEVEMENT_PAGE_SIZE).map(({ startsOn, endsOn, ...definition }) => {
-      const activeWindow = achievementActiveWindow({ startsOn, endsOn });
-      return { ...definition, ...(activeWindow ? { activeWindow } : {}) };
-    }),
+    rows: listed.slice(0, ACHIEVEMENT_PAGE_SIZE).map(definitionDisplay),
     next: last && listed.length > ACHIEVEMENT_PAGE_SIZE ? `${last.key}:${last.version}` : null,
   };
 }

@@ -171,6 +171,61 @@ test('native Achievement routes require exact trial and operator authority and p
         { ...hiddenVersion, state: 'published' },
       ],
     });
+
+    // A read-only operator compares the retired version and a private draft using the exact trial grant.
+    const nextVersion: AchievementDefinition = {
+      ...visible,
+      version: 2,
+      title: 'Private catalogue work',
+      description: 'Publish one post and get two catalogue corrections adopted.',
+      hidden: true,
+      profileEligible: false,
+      inboxEligible: false,
+      approvedPosts: 1,
+      adoptedCorrections: 2,
+    };
+    await operated('draft', nextVersion);
+    const compare = (key: string, fromVersion: number, toVersion: number) =>
+      `${operatorPath}/compare?${new URLSearchParams({
+        key,
+        fromVersion: String(fromVersion),
+        toVersion: String(toVersion),
+      })}`;
+    const comparison = compare(visible.key, 1, 2);
+    const reader = await system.auth.issue({
+      accountId: ungranted.actor.accountId,
+      clientId: system.auth.ordinaryClient.id,
+      scopes: ['exposure:manage_read'],
+    });
+    await grant(reader, 'exposure:manage_read');
+    expect(await request(comparison, reader, 403)).toMatchObject({ code: 'platform_closed' });
+    await grant(reader);
+    expect(await request(comparison, member, 403)).toMatchObject({ code: 'forbidden' });
+    expect(await request(comparison, reader, 200)).toEqual({
+      from: { ...visible, state: 'retired' },
+      to: { ...nextVersion, state: 'draft' },
+    });
+    expect(await request(compare(visible.key, 2, 1), reader, 200)).toEqual({
+      from: { ...nextVersion, state: 'draft' },
+      to: { ...visible, state: 'retired' },
+    });
+    expect(await request(compare(hidden.key, 1, 2), reader, 404)).toMatchObject({ code: 'not_found' });
+    expect(await request(compare(visible.key, 1, 1), reader, 400)).toMatchObject({ code: 'invalid_request' });
+    expect(await request(compare(visible.key, 1, 0), reader, 400)).toMatchObject({ code: 'invalid_request' });
+    expect(await request(`${comparison}&accountId=${accountId}`, reader, 400)).toMatchObject({
+      code: 'invalid_request',
+    });
+
+    // Checking an account's qualifying evidence still requires the preview authority.
+    const draftSample = { key: nextVersion.key, version: nextVersion.version, accountId };
+    expect(await request(`${operatorPath}/preview`, reader, 403, draftSample)).toMatchObject({
+      code: 'platform_closed',
+    });
+    expect(await request(`${operatorPath}/preview`, operator, 200, draftSample)).toEqual([
+      { source: 'approved-post', count: 1, required: 1 },
+      { source: 'adopted-catalogue-correction', count: 1, required: 2 },
+    ]);
+
     expect(await request(memberPath, viewer, 200)).toEqual({ rows: [], next: null });
     expect(await request(profilePath, viewer, 200)).toEqual([visibleBadge]);
     const revoke = {
@@ -228,6 +283,82 @@ test('native Achievement routes require exact trial and operator authority and p
     expect(await request(`${memberPath}/visibility`, member, 200, show)).toEqual({ ok: true });
     expect(await request(profilePath, viewer, 200)).toEqual([visibleBadge]);
     expect(await request(noticesPath, member, 200)).toEqual([{ ...visibleBadge, id: visible.key }]);
+
+    await operated('retire', hiddenVersion);
+    const undated = { ...visible, key: 'leap-day', title: 'Leap day', approvedPosts: 1 };
+    const activeWindow = { startsOn: '2024-02-29', endsOn: '2024-02-29' };
+    const windowPin = { key: undated.key, version: 2 };
+    const dated = { ...undated, ...windowPin, activeWindow };
+    expect(
+      await request(`${operatorPath}/draft`, operator, 400, {
+        ...dated,
+        activeWindow: { startsOn: '2023-02-29', endsOn: '2023-02-29' },
+      }),
+    ).toMatchObject({ code: 'invalid_request' });
+    await operated('draft', undated);
+    await operated('publish', { key: undated.key, version: undated.version });
+    await operated('draft', dated);
+    await operated('draft', dated);
+    expect(
+      await request(`${operatorPath}/draft`, operator, 409, {
+        ...dated,
+        activeWindow: { ...activeWindow, endsOn: '2024-03-01' },
+      }),
+    ).toMatchObject({ code: 'conflict' });
+    await operated('publish', windowPin);
+    expect(await request(compare(dated.key, 1, 2), reader, 200)).toEqual({
+      from: { ...undated, state: 'retired' },
+      to: { ...dated, state: 'published' },
+    });
+    expect(await request(operatorPath, operator, 200)).toMatchObject({
+      rows: expect.arrayContaining([{ ...dated, state: 'published' }]),
+    });
+
+    const dateAccount = viewer.actor.accountId;
+    const windowPreview = { ...windowPin, accountId: dateAccount };
+    const fact = (source: AchievementSource, occurredAt: string) => ({
+      accountId: dateAccount,
+      source,
+      sourceId: crypto.randomUUID(),
+      eventId: crypto.randomUUID(),
+      occurredAt,
+      profileSafe: true,
+    });
+    const beforeStart = fact('approved-post', '2024-02-29T00:59:59.999999+01:00');
+    const afterEnd = fact('adopted-catalogue-correction', '2024-03-01T00:00:00Z');
+    for (const outside of [beforeStart, afterEnd]) {
+      const result = await recordAchievementEvidence(pool, outside);
+      expect(result.receipt?.sourceId).toBe(outside.sourceId);
+      expect(result.unlocks).toEqual([]);
+    }
+    const emptyRequirements = [
+      { source: 'approved-post', count: 0, required: 1 },
+      { source: 'adopted-catalogue-correction', count: 0, required: 1 },
+    ];
+    expect(await request(`${operatorPath}/preview`, operator, 200, windowPreview)).toEqual(emptyRequirements);
+    expect(await request(memberPath, viewer, 200)).toMatchObject({
+      rows: [{ ...windowPin, activeWindow, state: 'in-progress', requirements: emptyRequirements }],
+    });
+    const atStart = fact('approved-post', '2024-02-29T01:00:00+01:00');
+    const atEnd = fact('adopted-catalogue-correction', '2024-02-29T23:59:59.999999Z');
+    expect((await recordAchievementEvidence(pool, atStart)).unlocks).toEqual([]);
+    const result = await recordAchievementEvidence(pool, atEnd);
+    expect(result.unlocks).toEqual([windowPin]);
+    await operated('retire', windowPin);
+    expect(await recordAchievementEvidence(pool, atEnd)).toEqual(result);
+    expect(await request(memberPath, viewer, 200)).toMatchObject({
+      rows: [
+        {
+          ...windowPin,
+          activeWindow,
+          state: 'earned',
+          evidence: [
+            expect.objectContaining({ reference: atStart.sourceId }),
+            expect.objectContaining({ reference: atEnd.sourceId }),
+          ],
+        },
+      ],
+    });
   } finally {
     await system.close();
   }

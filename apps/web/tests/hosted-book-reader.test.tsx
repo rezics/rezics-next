@@ -2529,6 +2529,8 @@ test('Book reading display persists locally without replacing exact content or r
   const content = document?.innerHTML;
   expect(article.dataset.size).toBe('17');
   expect(article.dataset.face).toBe('sans');
+  expect(article.dataset.lineSpacing).toBe('standard');
+  expect(article.dataset.paragraphSpacing).toBe('standard');
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
   await click(button(m.book_reader_hide_controls()));
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
@@ -2536,6 +2538,18 @@ test('Book reading display persists locally without replacing exact content or r
   await click(button(m.book_reader_display_narrow()));
   await click(button(m.book_reader_display_serif()));
   await click(button(m.book_reader_display_indent()));
+  const displayGroup = (title: string) =>
+    [...host.querySelectorAll('fieldset')].find((fieldset) => fieldset.querySelector('legend')?.textContent === title)!;
+  const relaxed = (title: string) =>
+    [...displayGroup(title).querySelectorAll('button')].find(
+      (option) => option.textContent === m.book_reader_display_relaxed(),
+    )!;
+  await click(relaxed(m.book_reader_display_line_spacing()));
+  expect(article.dataset.lineSpacing).toBe('relaxed');
+  expect(article.dataset.paragraphSpacing).toBe('standard');
+  await click(relaxed(m.book_reader_display_paragraph_spacing()));
+  expect(article.dataset.paragraphSpacing).toBe('relaxed');
+  expect(article.dataset.spacing).toBe('auto');
   expect(article.dataset.size).toBe('18');
   expect(article.dataset.width).toBe('narrow');
   expect(article.dataset.face).toBe('serif');
@@ -2549,7 +2563,9 @@ test('Book reading display persists locally without replacing exact content or r
   expect(Object.keys(JSON.parse(saved)).sort()).toEqual([
     'face',
     'indent',
+    'lineSpacing',
     'navigation',
+    'paragraphSpacing',
     'punctuation',
     'size',
     'spacing',
@@ -2567,6 +2583,8 @@ test('Book reading display persists locally without replacing exact content or r
   expect((await waitForChapter('The keeper opened the eastern shutters.')).dataset.size).toBe('18');
   expect(host.querySelector('article')?.dataset.width).toBe('narrow');
   expect(host.querySelector('article')?.dataset.face).toBe('serif');
+  expect(host.querySelector('article')?.dataset.lineSpacing).toBe('relaxed');
+  expect(host.querySelector('article')?.dataset.paragraphSpacing).toBe('relaxed');
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
   await click(button(m.book_reader_display_reset()));
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
@@ -2574,6 +2592,8 @@ test('Book reading display persists locally without replacing exact content or r
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
   expect(host.querySelector('article')?.dataset.size).toBe('17');
   expect(host.querySelector('article')?.dataset.face).toBe('sans');
+  expect(host.querySelector('article')?.dataset.lineSpacing).toBe('standard');
+  expect(host.querySelector('article')?.dataset.paragraphSpacing).toBe('standard');
   expect(JSON.stringify(admitted.exactDocument)).toBe(original);
 });
 
@@ -2607,9 +2627,14 @@ test('Book reading display keeps the previous pin default for old or invalid sto
     size: 24,
     face: 'serif',
     navigation: 'pinned',
+    lineSpacing: 'standard',
+    paragraphSpacing: 'standard',
   });
   expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'flow' })).navigation).toBe('flow');
   expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'unknown' })).navigation).toBe('pinned');
+  expect(
+    parseBookDisplay(JSON.stringify({ version: 1, lineSpacing: 'not-a-preset', paragraphSpacing: 'relaxed' })),
+  ).toMatchObject({ lineSpacing: 'standard', paragraphSpacing: 'relaxed' });
 });
 
 test('Book reading display remains usable with blocked storage and bounds text size choices', async () => {

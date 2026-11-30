@@ -65,6 +65,7 @@ export async function readBaseReleases(
   db: Db,
   digests: readonly string[],
   requireActiveHome = false,
+  maxColdBodies?: number,
 ): Promise<Map<string, Release | null>> {
   const requested = [...new Set(digests)].filter((digest) => DIGEST.exec(digest)?.[0] === digest);
   const result = new Map<string, Release | null>();
@@ -74,11 +75,11 @@ export async function readBaseReleases(
     const rows = await nativeSourceQuery(client, releaseBodies, {
       digests: requested,
       require_active_home: requireActiveHome,
-      missing: requested.filter((digest) => !cached.get(digest)),
+      missing: requested.filter((digest) => !cached.get(digest)).slice(0, maxColdBodies),
     });
     for (const { digest, body } of rows) {
       let found = cached.get(digest);
-      if (!found) {
+      if (!found && body !== null) {
         try {
           const release = validated(body);
           if (releaseDigest(release) === digest) {

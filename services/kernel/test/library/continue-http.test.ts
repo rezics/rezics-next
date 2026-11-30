@@ -4,6 +4,7 @@ import { Value } from 'typebox/value';
 import type { Static } from 'typebox';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
+import { libraryScopeSourceKey } from '../../src/semantic/identity-scoped-observations.ts';
 import readSummaries from '../../src/semantic/summaries-read.sql';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createReleasedDiscoveryFixture, discoveryKey } from '../support/released-discovery.ts';
@@ -100,6 +101,36 @@ test('Continue FULL adds current bounded subject summaries while BASIC and view-
       status(saved, 201);
     }
     await f.prepareOwnerIndex('alice');
+
+    const accountId = f.personas.alice.accountId;
+    const route = routeOf(accountId)!;
+    const collectionId = builtinCollectionId(accountId, { kind: 'everything' });
+    const incarnation = `${collectionId}:everything`;
+    const sourceKey = libraryScopeSourceKey(
+      { route, collectionId, incarnation, scope: 'private_builtin' },
+      { accountId },
+    );
+    // Keep the installed custody precondition for a terminal release fixture alongside the real Source producer.
+    const custody = await f.inspect(
+      `SELECT s.active,s.scan_complete AS "scanComplete",h.released,
+              EXISTS(SELECT 1 FROM library.identity_scope_plan p
+                WHERE (p.route,p.capture_id)=(c.route,c.capture_id)) AS "retainedPlan"
+       FROM library.canonical_source_head head
+       JOIN library.canonical_source_generation g USING (route,collection_id,generation)
+       JOIN semantic.identity_scope_summary s
+         ON (s.partition_no,s.source_key,s.scope_id)=($4,$5,'collection-source')
+        AND (s.capture_id,s.revision)=(g.query_capture_id,g.query_capture_revision)
+       JOIN library.native_source_capture c
+         ON (c.route,c.capture_id)=(g.route,s.capture_id)
+        AND (c.collection_id,c.account_id,c.incarnation,c.scope)=($2,$3,$6,'private_builtin')
+       JOIN library.native_source_receipt r ON (r.route,r.capture_id)=(c.route,c.capture_id)
+       JOIN library.native_source_hold h
+         ON (h.route,h.capture_id,h.hold_id,h.transaction_id)=(r.route,r.capture_id,s.registration,r.transaction_id)
+       WHERE (head.route,head.collection_id,g.logical_owner_id)=($1,$2,$3)
+         AND g.state='complete' AND g.source_exhausted AND c.complete AND s.state='ready'`,
+      [route, collectionId, accountId, partitionOf(route), sourceKey, incarnation],
+    );
+    expect(custody.rows).toEqual([{ active: 0, scanComplete: true, released: false, retainedPlan: false }]);
 
     const request = (suffix = '', headers: Record<string, string> = {}) =>
       f.request('alice', 'GET', `/v1/libraryContinue?limit=1${suffix}`, undefined, headers);

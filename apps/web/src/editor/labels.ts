@@ -89,6 +89,17 @@ export function localizedEditorWorkbench(): EditorWorkbenchLabels {
     noCommands: m.editor_workbench_no_commands(),
     outline: m.editor_workbench_outline(),
     outlineEmpty: m.editor_workbench_outline_empty(),
+    outlineEmptyHeading: m.editor_workbench_outline_empty_heading({ number: '{number}', level: '{level}' }),
+    outlineIssues: m.editor_workbench_outline_issues(),
+    outlineSkippedHeading: m.editor_workbench_outline_skipped_heading({
+      number: '{number}',
+      previousLevel: '{previousLevel}',
+      level: '{level}',
+    }),
+    outlineSkippedOpeningHeading: m.editor_workbench_outline_skipped_opening_heading({
+      number: '{number}',
+      level: '{level}',
+    }),
     wordCount: m.editor_workbench_word_count({ count: '{count}' }),
     characterCount: m.editor_workbench_character_count({ count: '{count}' }),
     readingTime: m.editor_workbench_reading_time({ count: '{count}' }),

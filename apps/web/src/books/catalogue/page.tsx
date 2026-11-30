@@ -6,7 +6,10 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
+import { locales } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
+import { BookIsbnIntake } from './isbn-intake-view';
+import type { ReadBookIsbn } from './isbn-intake';
 import { bookDiscoveryHref, type BookCatalogueChoice } from './model';
 import { BookShelfLink, bookLinkClass } from './shelf-link';
 
@@ -127,9 +130,18 @@ function TypeRow({ locale, choice }: { locale: string; choice: BookCatalogueChoi
   );
 }
 
-export function BookCataloguePage({ locale, choices }: { locale: string; choices: readonly BookCatalogueChoice[] }) {
+export function BookCataloguePage({
+  locale,
+  choices,
+  readIsbn,
+}: {
+  locale: string;
+  choices: readonly BookCatalogueChoice[];
+  readIsbn?: ReadBookIsbn;
+}) {
   const options = { locale: locale as never };
   const ready = choices.filter((choice) => choice.state === 'ready');
+  const isbnLocale = locales.find((candidate) => candidate === locale);
   return (
     <section className="mx-auto min-w-0 max-w-3xl space-y-5" data-slot="book-catalogue">
       <header className="space-y-3">
@@ -139,6 +151,7 @@ export function BookCataloguePage({ locale, choices }: { locale: string; choices
         </p>
       </header>
       {ready.length > 0 && <BookSearch key={ready.map(({ type }) => type).join('|')} locale={locale} choices={ready} />}
+      {readIsbn && isbnLocale && <BookIsbnIntake locale={isbnLocale} read={readIsbn} />}
       <ul className="min-w-0 divide-y border-y" data-slot="book-catalogue-types">
         {choices.map((choice) => (
           <TypeRow key={choice.type} locale={locale} choice={choice} />

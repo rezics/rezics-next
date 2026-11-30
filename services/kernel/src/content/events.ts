@@ -92,6 +92,10 @@ export function CONTENT_EVENTS() {
           { notebookId: UUID, subjectId: UUID, structureRevisionId: UUID },
           { additionalProperties: false },
         ),
+        'com.rezics.content.knowledge.notebook.renamed.v1': Type.Object(
+          { notebookId: UUID, metadataRevisionId: UUID },
+          { additionalProperties: false },
+        ),
         'com.rezics.content.knowledge.document.created.v1': Type.Object(
           { notebookId: UUID, documentId: UUID, placementId: UUID, revisionId: UUID, structureRevisionId: UUID },
           { additionalProperties: false },

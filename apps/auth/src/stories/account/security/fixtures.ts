@@ -30,7 +30,7 @@ export const initial: Extract<SecurityLoadResult, { kind: 'ready' }> = {
 };
 initial.page = {
   viewer: { account_id: storyAccount, session_id: 'current', client_id: 'login' },
-  actions: { change_password: 'allowed', register_passkey: 'allowed' },
+  actions: { change_password: 'allowed', register_passkey: 'allowed', revoke_other_sessions: 'allowed' },
   sessions: {
     kind: 'ready',
     rows: initial.sessions.map((row) => ({ ...row, client_display_name: null, revoke: 'allowed' })),
@@ -43,6 +43,31 @@ initial.page = {
       initial.passkeys.kind === 'ready' ? initial.passkeys.passkeys.map((row) => ({ ...row, remove: 'allowed' })) : [],
     limit: 32,
     truncated: false,
+  },
+};
+
+const otherSession = {
+  ...initial.sessions[0]!,
+  id: 'other',
+  client_id: 'rezics-website',
+  client_display_name: null,
+  current: false,
+  revoke: 'allowed' as const,
+};
+export const otherSessionsInitial = {
+  ...initial,
+  sessions: [...initial.sessions, otherSession],
+  page: {
+    ...initial.page,
+    sessions: {
+      kind: 'ready' as const,
+      rows: [
+        ...initial.sessions.map((row) => ({ ...row, client_display_name: null, revoke: 'allowed' as const })),
+        otherSession,
+      ],
+      limit: 64,
+      truncated: false,
+    },
   },
 };
 

@@ -3065,6 +3065,13 @@ reference-project source was needed for these existing controls and command surf
 
 ## Thread reading
 
+`GET /boards/<id>/atom.xml` subscribes to one public Board. The public Board page advertises the feed in
+its alternate link metadata. Both `GET` and `HEAD` check current anonymous visibility. The Worker reads
+the exact Board and the first newest native thread page at a limit of 20. That page considers at most 200
+ordinary candidates and up to five admitted pins. The Worker orders both groups by creation time, then
+publishes up to 20 titles, canonical thread links and creation times for available published threads with
+available published opening posts. The response uses `no-store` and the configured canonical origin.
+
 Canonical thread links retain `?post=<id>#post-<id>` through both redirects. A linked post takes precedence over a
 supplied cursor: one private native `post.locate` read supplies a signed predecessor cursor, then the existing post
 page independently admits current content. There is no page scan or exact-body fallback. An unavailable or

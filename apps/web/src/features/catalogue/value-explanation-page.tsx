@@ -43,6 +43,51 @@ function ExplanationValue({ snak, page, locale }: { snak: Snak & { id?: string }
   );
 }
 
+function CopyPublicFactLink({
+  href,
+  locale,
+  isCurrent,
+  busy,
+}: {
+  href: string;
+  locale: string;
+  isCurrent: () => boolean;
+  busy: boolean;
+}) {
+  const [outcome, setOutcome] = useState<'pending' | 'copied' | 'failed'>();
+  const pending = useRef(false);
+  const o = { locale: locale as never };
+  async function copy({ currentTarget: button }: MouseEvent<HTMLButtonElement>) {
+    const view = button.ownerDocument.defaultView;
+    if (pending.current || busy || !view || !button.isConnected || !isCurrent()) return;
+    pending.current = true;
+    setOutcome('pending');
+    let result: 'copied' | 'failed';
+    try {
+      await view.navigator.clipboard.writeText(new URL(href, view.location.origin).href);
+      result = 'copied';
+    } catch {
+      result = 'failed';
+    }
+    pending.current = false;
+    if (button.isConnected && isCurrent()) setOutcome(result);
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button type="button" variant="outline" disabled={busy} aria-disabled={outcome === 'pending'} onClick={copy}>
+        {m.value_copy_public_link({}, o)}
+      </Button>
+      <p role="status" className="text-sm text-muted-foreground">
+        {outcome === 'copied'
+          ? m.value_public_link_copied({}, o)
+          : outcome === 'failed'
+            ? m.value_public_link_copy_failed({}, o)
+            : null}
+      </p>
+    </div>
+  );
+}
+
 /** Read-only explanation of one native selected statement, using the ordinary value renderer. */
 export function ValueExplanationPage({
   result,
@@ -55,6 +100,7 @@ export function ValueExplanationPage({
   actionResult,
   reading,
   isCurrent = () => true,
+  copyIsCurrent = isCurrent,
   embedded,
   link: Link = PlainLink,
 }: {
@@ -70,6 +116,7 @@ export function ValueExplanationPage({
   actionResult?: ValueActionResult | undefined;
   reading?: unknown;
   isCurrent?: () => boolean;
+  copyIsCurrent?: () => boolean;
 }) {
   const headingId = useId();
   const explanationHeading = useRef<HTMLHeadingElement>(null);
@@ -252,6 +299,15 @@ export function ValueExplanationPage({
                   <div data-content-item-slot="preview" className="min-w-0 text-lg leading-relaxed">
                     <ExplanationValue snak={statement} page={page} locale={locale} />
                   </div>
+                  {page.context === candidateContext && page.publicFactHref && (
+                    <CopyPublicFactLink
+                      key={JSON.stringify([page.publicFactHref, statement.rezics.release, statement.rezics.revision])}
+                      href={page.publicFactHref}
+                      locale={locale}
+                      isCurrent={copyIsCurrent}
+                      busy={busy}
+                    />
+                  )}
                   {!!statement.qualifiers.length && (
                     <dl className="space-y-3">
                       <dt className="font-medium">{m.value_qualifiers({}, o)}</dt>
@@ -570,6 +626,7 @@ function ValueEpisode({
       actionResult={actionResult}
       reading={work.generation}
       isCurrent={work.active}
+      copyIsCurrent={() => work.active() && offered === generation.current && !running.current}
       onMore={(cursor, action) => {
         if (offered === generation.current) load({ cursor, session: session.current }, action);
       }}

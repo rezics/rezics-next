@@ -2,7 +2,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useEffect, useId, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { VndbAction } from './controls';
-import { ImportFileInput } from './presentation';
+import { ImportFileInput, ImportUploadPanel } from './presentation';
 
 export function VndbUploadForm({
   busy,
@@ -55,28 +55,34 @@ export function VndbUploadForm({
         void submit();
       }}
     >
-      <p>{m.library_vndb_intro()}</p>
-      <p>{m.library_vndb_own_export()}</p>
-      <p id={helpId} className="text-sm text-muted-foreground">
-        {m.library_vndb_bounds()}
-      </p>
-      <Field>
-        <FieldLabel htmlFor={inputId} className="items-center">
-          {m.library_vndb_file_label()}
-        </FieldLabel>
-        <ImportFileInput
-          ref={input}
-          id={inputId}
-
-          onChange={edit}
-          accept="application/xml,text/xml,.xml"
-          aria-describedby={helpId}
-          disabled={busy || disabled}
-        />
-      </Field>
-      <VndbAction type="submit" disabled={busy || disabled} aria-busy={busy}>
-        {busy ? m.library_vndb_uploading() : m.library_vndb_upload()}
-      </VndbAction>
+      <div className="max-w-prose space-y-2">
+        <p>{m.library_vndb_intro()}</p>
+        <p className="text-sm text-muted-foreground">{m.library_vndb_own_export()}</p>
+      </div>
+      <ImportUploadPanel
+        action={
+          <VndbAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
+            {busy ? m.library_vndb_uploading() : m.library_vndb_upload()}
+          </VndbAction>
+        }
+      >
+        <Field>
+          <FieldLabel htmlFor={inputId} className="items-center">
+            {m.library_vndb_file_label()}
+          </FieldLabel>
+          <ImportFileInput
+            ref={input}
+            id={inputId}
+            onChange={edit}
+            accept="application/xml,text/xml,.xml"
+            aria-describedby={helpId}
+            disabled={busy || disabled}
+          />
+          <p id={helpId} className="text-sm text-muted-foreground">
+            {m.library_vndb_bounds()}
+          </p>
+        </Field>
+      </ImportUploadPanel>
     </form>
   );
 }

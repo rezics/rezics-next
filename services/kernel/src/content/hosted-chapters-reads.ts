@@ -27,6 +27,7 @@ import type { RevisionDisclosureMembership } from './revision-disclosure.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { readHostedDraftPointSnapshot } from './hosted-version-draft-write.ts';
 import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
+import { collectHostedPartPath } from './hosted-part-path.ts';
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 import { readHostedVersionSnapshot } from './hosted-version-store.ts';
 import type { HostedVersionSnapshot } from './hosted-version-model.ts';
@@ -183,6 +184,37 @@ async function placementAt(
     if (!versioned) throw new ContentNotFoundError();
     return readVersionedHostedPlacement(client, versioned, occurrenceId);
   });
+}
+
+/**
+ * Read the inclusive Part path of an exact retained release. The owner selects
+ * the catalogue once, reads all placements in one ordered snapshot, and closes
+ * against its original native catalogue disclosure before returning the path.
+ */
+export async function readHostedPublicationPartPath(
+  deps: HostedDependencies,
+  catalogueId: string,
+  revisionId: string,
+  firstPartId: string,
+  context: ReadContext,
+) {
+  if (!revisionId) throw new InvalidHostedStructureError('Exact publication revision is required');
+  const selected = await selectHostedCatalogue(deps, catalogueId, { kind: 'publication', revisionId }, context);
+  const checkRoute = (id: string) => {
+    if (routeOf(id) !== selected.route) throw new InvalidHostedStructureError('Invalid occurrence');
+  };
+  checkRoute(firstPartId);
+  const found = await snapshot(deps, catalogueId, context, async (client) => {
+    const versioned = await readHostedDraftPointSnapshot(client, catalogueId, selected.view.revisionId);
+    if (!versioned) throw new ContentNotFoundError();
+    return collectHostedPartPath(firstPartId, (id) => {
+      checkRoute(id);
+      return readVersionedHostedPlacement(client, versioned, id);
+    });
+  });
+  if (found.anchor.epoch !== selected.epoch || found.value.state === 'not-found') throw new ContentNotFoundError();
+  const final = await selected.finish();
+  return { value: { ...selected.view, ...found.value }, anchors: [found.anchor, final.anchor] };
 }
 
 /** Shared catalogue/occurrence admission for language metadata and body resolution. */

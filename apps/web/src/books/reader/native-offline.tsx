@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
+import * as v from 'valibot';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { readerSessionSource } from '../../reader/lifetime';
 import { hostedBookHref, type HostedBookVisitInput } from './address';
+import { deviceCheckpointResponseSchema, type CheckpointAddress, type DeviceCheckpoint } from './checkpoint-api';
+import type { CheckpointPosition } from './checkpoint-position';
 import { HostedBookReader } from './hosted-book-reader';
 import { createOfflineHostedBookSource, offlineBookHref, type OfflineHostedBook } from './offline-source';
+import type { BookPage } from './source';
 
 type ExactChapter = {
   release: string;
@@ -19,8 +25,16 @@ type ExactChapter = {
 
 type NativeOfflineBookBridge = {
   readExactChapter(input: { href: string }): Promise<unknown>;
+  listExactChapters?(): Promise<unknown>;
   storeExactChapter?(input: { href: string; manifest: unknown }): Promise<void>;
   removeExactChapter?(input: { href: string }): Promise<void>;
+  readExactPosition?(input: { href: string; viewer: string }): Promise<unknown>;
+  removeExactPosition?(input: { href: string; viewer: string; revision: string }): Promise<unknown>;
+  storeExactPosition?(input: {
+    href: string;
+    viewer: string;
+    position: NonNullable<CheckpointAddress['documentPosition']>;
+  }): Promise<unknown>;
 };
 
 type NativeBookWindow = Window & {
@@ -33,6 +47,20 @@ type NativeBookWindow = Window & {
 type OfflineVisit =
   | { state: 'offline-unavailable' }
   | { state: 'offline-ready'; book: OfflineHostedBook; remove?: () => Promise<void> };
+
+type OfflineBookChange = { kind: 'saved' | 'removed'; href: string };
+const offlineBookListeners = new Set<(change: OfflineBookChange) => void>();
+
+export function subscribeOfflineBookChanges(listener: (change: OfflineBookChange) => void) {
+  offlineBookListeners.add(listener);
+  return () => {
+    offlineBookListeners.delete(listener);
+  };
+}
+
+export function notifyOfflineBookChange(change: OfflineBookChange) {
+  offlineBookListeners.forEach((listener) => listener(change));
+}
 
 export function offlineChapterSelection(input: HostedBookVisitInput): ExactChapter | undefined {
   const { view, release, occurrence, bodyPost, bodyRevision, bodySha256, bodyLanguage } = input.search;
@@ -61,12 +89,46 @@ export function offlineChapterHref(input: HostedBookVisitInput): string | undefi
   if (selection) return hostedBookHref(input.catalogueId, input.locale, selection);
 }
 
-function bridgeForNativeHost(): NativeOfflineBookBridge | undefined {
+export function bridgeForNativeHost(): NativeOfflineBookBridge | undefined {
   if (typeof window === 'undefined') return;
   const capacitor = (window as NativeBookWindow).Capacitor;
   if (capacitor?.isNativePlatform?.() !== true) return;
   const bridge = capacitor.Plugins?.RezicsOfflineBook;
   return typeof bridge?.readExactChapter === 'function' ? bridge : undefined;
+}
+
+export type DeviceCheckpointObservation =
+  | { state: 'ready'; position: DeviceCheckpoint | null; discard?: (signal: AbortSignal) => Promise<boolean> }
+  | { state: 'unavailable' };
+
+/** A device position is scoped by the same viewer and exact download as the native write. */
+export async function readDeviceCheckpoint(
+  href: string | undefined,
+  viewer: string,
+  signal: AbortSignal,
+): Promise<DeviceCheckpointObservation> {
+  const bridge = bridgeForNativeHost();
+  if (!href || !bridge?.readExactPosition) return { state: 'ready', position: null };
+  try {
+    const value = await readWithin(() => bridge.readExactPosition!({ href, viewer }), signal, 5_000);
+    signal.throwIfAborted();
+    const parsed = v.safeParse(deviceCheckpointResponseSchema, value);
+    if (!parsed.success) return { state: 'unavailable' };
+    const position = parsed.output.position;
+    const remove = bridge.removeExactPosition?.bind(bridge);
+    if (!position || !remove) return { state: 'ready', position };
+    return {
+      state: 'ready',
+      position,
+      discard: async (signal) => {
+        const result = await readWithin(() => remove({ href, viewer, revision: position.revision }), signal, 5_000);
+        return !!result && typeof result === 'object' && 'removed' in result && result.removed === true;
+      },
+    };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return { state: 'unavailable' };
+  }
 }
 
 /** Reopen the current exact route against the device source after a change in connectivity. */
@@ -126,14 +188,21 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
     if (typeof bridgeForNativeHost()?.storeExactChapter !== 'function') return;
     const controller = new AbortController();
     lifetime.current = controller.signal;
+    const stop = subscribeOfflineBookChanges((change) => {
+      if (change.kind === 'removed' && change.href === href)
+        setStatus((current) => (current === 'saved' ? 'offered' : current));
+    });
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)]);
     void fetch(offer, { method: 'HEAD', credentials: 'omit', redirect: 'error', signal })
       .then((response) => {
         if (response.status === 204 && !signal.aborted) setStatus('offered');
       })
       .catch(() => {});
-    return () => controller.abort();
-  }, [offer]);
+    return () => {
+      controller.abort();
+      stop();
+    };
+  }, [href, offer]);
   if (!status) return null;
 
   async function download() {
@@ -153,6 +222,7 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
       signal.throwIfAborted();
       if (!exact) throw new Error('Offline chapter does not match the active reading');
       await bridge.storeExactChapter({ href, manifest });
+      notifyOfflineBookChange({ kind: 'saved', href });
       if (!current.aborted) setStatus('saved');
     } catch {
       if (!current.aborted) setStatus('error');
@@ -187,8 +257,22 @@ export function OfflineBookVisitView({
 }) {
   type Status = 'removing' | 'removed' | 'error';
   const [removal, setRemoval] = useState<{ visit: OfflineVisit; status: Status }>();
+  const session = readerSessionSource(useContext(QueryClientContext));
+  const sessionRevision = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
+  const observed = session.read();
+  const viewer = observed?.state === 'signed-in' ? observed.subject : null;
   const status = removal?.visit === visit ? removal.status : undefined;
   const options = { locale };
+  useEffect(() => {
+    if (visit.state !== 'offline-ready') return;
+    const { book } = visit;
+    const href = offlineBookHref(book.address, book.locale);
+    return subscribeOfflineBookChanges((change) => {
+      if (change.kind !== 'removed' || change.href !== href) return;
+      book.retire();
+      setRemoval({ visit, status: 'removed' });
+    });
+  }, [visit]);
   if (visit.state === 'offline-unavailable' || status === 'removed')
     return (
       <section className="mx-auto grid max-w-3xl gap-4 px-4 py-8">
@@ -207,14 +291,18 @@ export function OfflineBookVisitView({
       await remove();
       book.retire();
       setRemoval({ visit, status: 'removed' });
+      notifyOfflineBookChange({ kind: 'removed', href: offlineBookHref(book.address, book.locale) });
     } catch {
       setRemoval({ visit, status: 'error' });
     }
   }
   return (
     <div data-slot="downloaded-book-chapter">
-      {remove ? (
-        <div className="mx-auto grid max-w-3xl gap-2 px-4 pt-4">
+      <div className="mx-auto flex max-w-3xl flex-wrap gap-2 px-4 pt-4">
+        <Button variant="outline" disabled={status === 'removing'} onClick={reload}>
+          {m.book_reader_retry({}, options)}
+        </Button>
+        {remove ? (
           <Button
             variant="outline"
             className="w-fit"
@@ -223,9 +311,9 @@ export function OfflineBookVisitView({
           >
             {m.book_reader_offline_remove({}, options)}
           </Button>
-          {status === 'error' ? <p role="status">{m.book_reader_unavailable({}, options)}</p> : null}
-        </div>
-      ) : null}
+        ) : null}
+        {status === 'error' ? <p role="status">{m.book_reader_unavailable({}, options)}</p> : null}
+      </div>
       <HostedBookReader
         address={book.address}
         source={book.source}
@@ -233,7 +321,98 @@ export function OfflineBookVisitView({
         readingIdentity={book}
         credentialMode="offline-public"
         onReload={reload}
+        {...(viewer && bridgeForNativeHost()?.storeExactPosition
+          ? {
+              renderCheckpoint: (_page: BookPage, isCurrent: () => boolean, position: CheckpointPosition) => (
+                <OfflineDeviceCheckpoint
+                  key={sessionRevision}
+                  href={offlineBookHref(book.address, book.locale)}
+                  viewer={viewer}
+                  locale={locale}
+                  position={position}
+                  isCurrent={() =>
+                    isCurrent() && session.snapshot() === sessionRevision && session.read()?.subject === viewer
+                  }
+                />
+              ),
+            }
+          : {})}
       />
     </div>
+  );
+}
+
+function OfflineDeviceCheckpoint({
+  href,
+  viewer,
+  locale,
+  position,
+  isCurrent,
+}: {
+  href: string;
+  viewer: string;
+  locale: Locale;
+  position: CheckpointPosition;
+  isCurrent: () => boolean;
+}) {
+  const controls = useRef<HTMLElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const [status, setStatus] = useState<'saving' | 'saved' | 'unavailable'>();
+  const options = { locale };
+
+  useEffect(() => {
+    setStatus(undefined);
+    return () => request.current?.abort();
+  }, [href, viewer, position]);
+
+  async function save() {
+    const bridge = bridgeForNativeHost();
+    if (!bridge?.storeExactPosition || !isCurrent() || request.current) return;
+    const captured = position.capture(controls.current);
+    if (!captured || !position.hasAnchor(captured)) {
+      setStatus('unavailable');
+      return;
+    }
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus('saving');
+    try {
+      const result = await readWithin(
+        () => bridge.storeExactPosition!({ href, viewer, position: captured }),
+        controller.signal,
+        5_000,
+      );
+      const parsed = v.safeParse(deviceCheckpointResponseSchema, result);
+      const saved = parsed.success ? parsed.output.position : null;
+      if (isCurrent() && !controller.signal.aborted) {
+        setStatus(saved?.blockId === captured.blockId && saved.offset === captured.offset ? 'saved' : 'unavailable');
+      }
+    } catch {
+      if (isCurrent() && !controller.signal.aborted) setStatus('unavailable');
+    } finally {
+      if (request.current === controller) request.current = null;
+    }
+  }
+
+  return (
+    <section
+      ref={controls}
+      aria-label={m.editor_preferences_device({}, options)}
+      className="grid justify-items-start gap-2 border-y py-2"
+    >
+      <span className="text-sm font-medium">{m.editor_preferences_device({}, options)}</span>
+      <Button variant="outline" disabled={status === 'saving'} onClick={() => void save()}>
+        {m.book_reader_checkpoint_save({}, options)}
+      </Button>
+      <p role="status" className="text-sm text-muted-foreground">
+        {status === 'saving'
+          ? m.book_reader_checkpoint_saving({}, options)
+          : status === 'saved'
+            ? m.book_reader_checkpoint_saved({}, options)
+            : status === 'unavailable'
+              ? m.book_reader_checkpoint_unavailable({}, options)
+              : null}
+      </p>
+    </section>
   );
 }

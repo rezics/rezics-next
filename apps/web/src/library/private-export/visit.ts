@@ -1,8 +1,6 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useMemo, useSyncExternalStore } from 'react';
-import { sessionQuery } from '../../session';
-
-type SessionValue = { state?: string; subject?: string | null; csrfToken?: string | null };
+import { useLibraryApplication } from '../application';
 
 export type ExportVisit = {
   subject: string;
@@ -12,47 +10,43 @@ export type ExportVisit = {
   retire: () => void;
 };
 
-function sessionIdentity(session: SessionValue | undefined): string {
-  return JSON.stringify([session?.state ?? 'unknown', session?.subject ?? null, session?.csrfToken ?? null]);
-}
+type ObservedExportVisit = ExportVisit & { key: string };
 
-function useSessionValue(): SessionValue | undefined {
+/** Retire the export on the first owner or admission replacement, including a batched A/B/A switch. */
+export function useExportVisit(): ObservedExportVisit | null {
+  const application = useLibraryApplication();
   const client = useContext(QueryClientContext);
-  return useSyncExternalStore(
-    (notify) => client?.getQueryCache().subscribe(() => notify()) ?? (() => {}),
-    () => client?.getQueryData<SessionValue>(sessionQuery.queryKey),
-    () => undefined,
-  );
-}
-
-/** Private visit bound to the current signed-in viewer and CSRF. Replacement retires export bytes. */
-export function useExportVisit(): ExportVisit | null {
-  const session = useSessionValue();
-  const owner = sessionIdentity(session);
-  const ready =
-    session?.state === 'signed-in' &&
-    typeof session.subject === 'string' &&
-    session.subject.length > 0 &&
-    typeof session.csrfToken === 'string' &&
-    session.csrfToken.length > 0;
-  const subject = ready ? session?.subject : null;
-  const csrfToken = ready ? session?.csrfToken : null;
-  return useMemo(() => {
-    if (!ready || !subject || !csrfToken) return null;
-    const state: ExportVisit & { retired: boolean; owner: string } = {
-      controller: new AbortController(),
-      retired: false,
-      owner,
-      subject,
-      csrfToken,
-      retire() {
-        state.retired = true;
-        state.controller.abort();
-      },
-      current(signal) {
-        return !state.retired && !state.controller.signal.aborted && signal?.aborted !== true;
-      },
+  const store = useMemo(() => {
+    const observer = application.recoveryObservation(client);
+    let identity: object | null = null;
+    let visit: ObservedExportVisit | null = null;
+    const read = () => {
+      const next = observer.read();
+      if (next.identity === identity) return visit;
+      visit?.retire();
+      identity = next.identity;
+      visit = null;
+      if (next.initializing || !next.subject || !next.csrfToken) return null;
+      const controller = new AbortController();
+      const current: ObservedExportVisit = {
+        key: crypto.randomUUID(),
+        controller,
+        subject: next.subject,
+        csrfToken: next.csrfToken,
+        retire: () => controller.abort(),
+        current: (signal) => !controller.signal.aborted && signal?.aborted !== true && read() === current,
+      };
+      visit = current;
+      return visit;
     };
-    return state;
-  }, [csrfToken, owner, ready, subject]);
+    return {
+      read,
+      subscribe: (notify: () => void) =>
+        observer.subscribe(() => {
+          read();
+          notify();
+        }),
+    };
+  }, [application, client]);
+  return useSyncExternalStore(store.subscribe, store.read, () => null);
 }

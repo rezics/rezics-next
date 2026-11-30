@@ -19,12 +19,14 @@ mock.module('@tanstack/react-start/server', () => ({
   },
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
 }));
-mock.module('../src/kernel/client', () => ({ kernelClient: () => configuredKernel }));
+const kernelBindings = { ...(await import('../src/kernel/client')) };
+mock.module('../src/kernel/client', () => ({ ...kernelBindings, kernelClient: () => configuredKernel }));
 import type { InboxNotice } from '../src/inbox/inbox-read';
 const {
   decodeInboxPage,
   decodeUnreadCount,
   inboxPageActions,
+  loadInboxPage,
   loadUnreadCount,
   nativeInboxEnvelope,
   readUnreadCount,
@@ -141,7 +143,6 @@ test('loadInboxPage sends All or Unread with the page size and retries the same 
       return Response.json(nativeInboxEnvelope([notice('unread-1')], 'opaque-next', 'alice', 'unread'));
     }) as typeof fetch,
   });
-  const { loadInboxPage } = await import('../src/inbox/inbox-read');
   const page = await loadInboxPage(
     client,
     'alice',
@@ -165,6 +166,37 @@ test('loadInboxPage sends All or Unread with the page size and retries the same 
     'limit=20&selection=unread&cursor=opaque%2F%2Binput%3D%3D',
     'limit=20&selection=unread&cursor=opaque%2F%2Binput%3D%3D',
   ]);
+});
+
+test('Mention sends the exact native address and closes the filtered page to Mention items and individual actions', async () => {
+  const mention = { ...notice('mention-1'), kind: 'mention' };
+  const filtered = nativeInboxEnvelope([mention], null, 'alice', 'unread', 'mention');
+  const unfiltered = nativeInboxEnvelope([mention], null, 'alice', 'unread');
+  const requests: Request[] = [];
+  let response: unknown = filtered;
+  const client = createKernelClient('http://kernel.local', {
+    fetch: (async (input, init) => {
+      requests.push(new Request(input, init));
+      return Response.json(response);
+    }) as typeof fetch,
+  });
+  const query = { selection: 'unread', kind: 'mention', cursor: 'mention/+seek==' } as const;
+  const page = await loadInboxPage(client, 'alice', 'Bearer alice', query, inboxContent);
+  expect(page).toMatchObject({
+    kind: 'mention',
+    items: [{ id: 'mention-1', actions: { markSeen: mention.actions.markSeen } }],
+    actions: { markSeen: null },
+  });
+  expect([...new URL(requests[0]!.url).searchParams]).toEqual([
+    ['limit', '20'],
+    ['selection', 'unread'],
+    ['kind', 'mention'],
+    ['cursor', 'mention/+seek=='],
+  ]);
+  expect(() => decodeInboxPage({ ...filtered, items: [notice('reply-1')] }, 'alice')).toThrow();
+  expect(() => decodeInboxPage({ ...filtered, actions: unfiltered.actions }, 'alice')).toThrow();
+  response = unfiltered;
+  await expect(loadInboxPage(client, 'alice', 'Bearer alice', query, inboxContent)).rejects.toThrow();
 });
 
 test('readyInboxPage is the consumer envelope for a retained current page', () => {

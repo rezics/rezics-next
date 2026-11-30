@@ -10,7 +10,7 @@ export const launchDiagnosticsCommands = {
     async run(core, id) {
       const report = await core.readLaunchReport(text(id));
       if (!report) return { value: null };
-      const { state, exitCode, signal, issue, crashReport } = report;
+      const { state, exitCode, signal, issue, crashReport, terminalSummaries } = report;
       return {
         value: {
           state,
@@ -18,6 +18,7 @@ export const launchDiagnosticsCommands = {
           signal,
           issue: issue ? { kind: issue.kind, action: issue.action } : null,
           ...(crashReport && { crashReport: { truncated: crashReport.truncated } }),
+          ...(terminalSummaries && { terminalSummaries }),
         },
       };
     },

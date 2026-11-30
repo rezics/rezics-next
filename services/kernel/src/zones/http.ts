@@ -29,6 +29,7 @@ import {
   ZoneConfigurationResponseSchema,
   ZoneListSchema,
   ZoneDirectorySchema,
+  ZonePrimaryLanguageSchema,
   ZonePageRequestSchema,
   ZonePageResponseSchema,
   ZoneSubjectListResponseSchema,
@@ -206,6 +207,7 @@ export function zoneRoutes(
           {
             limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|2[0-4])$' })),
             cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+            primaryLanguage: t.Optional(ZonePrimaryLanguageSchema()),
           },
           closed,
         ),
@@ -220,6 +222,7 @@ export function zoneRoutes(
             {
               ...(query.limit ? { limit: Number(query.limit) } : {}),
               ...(query.cursor ? { cursor: query.cursor } : {}),
+              ...(query.primaryLanguage ? { primaryLanguage: query.primaryLanguage } : {}),
             },
             job.deadline,
           ),

@@ -169,3 +169,89 @@ test('native withdrawal, other authors or licences, and changed selection or byt
     expect(await response.text()).toBe('');
   }
 });
+
+test('two exact offers read only the requested chapter and match its own author and CC0 licence', async () => {
+  const secondBytes = Buffer.from(serializeDocument(fromPlainText('The second boat passed under the stone bridge.')));
+  const secondDigest = createHash('sha256').update(secondBytes).digest('hex');
+  const secondTitle = {
+    ...title,
+    catalogueId: id(11),
+    revisionId: id(12),
+    sourceRevisionId: id(13),
+    title: 'The stone bridge',
+  };
+  const secondBody = {
+    ...body,
+    catalogueId: secondTitle.catalogueId,
+    revisionId: secondTitle.revisionId,
+    sourceRevisionId: secondTitle.sourceRevisionId,
+    occurrence: {
+      ...body.occurrence,
+      occurrenceId: id(14),
+      target: { threadId: id(15), postId: id(16), revisionId: id(17), sha256: secondDigest },
+    },
+    document: {
+      ...body.document,
+      canonicalBytes: secondBytes.toString('base64'),
+      sha256: secondDigest,
+      authorId: id(18),
+    },
+  };
+  const secondAddress = hostedBookHref(secondTitle.catalogueId, 'fr', {
+    view: 'chapter',
+    release: secondTitle.revisionId,
+    occurrence: secondBody.occurrence.occurrenceId,
+    bodyPost: secondBody.occurrence.target.postId,
+    bodyRevision: secondBody.occurrence.target.revisionId,
+    bodySha256: secondDigest,
+    bodyLanguage: 'en',
+  });
+  const twoOffers = JSON.stringify([
+    { href: chapterAddress, authorId },
+    { href: secondAddress, authorId: secondBody.document.authorId },
+  ]);
+
+  for (const [href, catalogueValue, chapterValue] of [
+    [chapterAddress, title, body],
+    [secondAddress, secondTitle, secondBody],
+  ] as const) {
+    const { calls, reader } = kernelFixture({ catalogueValue, chapterValue });
+    const head = await offlineBookOfferResponse(request(href, 'HEAD'), twoOffers, reader);
+    expect(head.status).toBe(204);
+    expect(calls).toHaveLength(0);
+    const downloaded = await offlineBookOfferResponse(request(href), twoOffers, reader);
+    expect(downloaded.status).toBe(200);
+    expect(await downloaded.json()).toMatchObject({ resolution: chapterValue, publicationTitle: catalogueValue.title });
+    expect(calls.map((url) => url.pathname)).toEqual([
+      `/v1/hostedCatalogues/${catalogueValue.catalogueId}`,
+      `/v1/hostedCatalogues/${catalogueValue.catalogueId}/occurrences/${chapterValue.occurrence.occurrenceId}/body`,
+    ]);
+  }
+
+  for (const fixture of [
+    { chapterValue: { ...secondBody, document: { ...secondBody.document, authorId } } },
+    { chapterValue: { ...secondBody, document: { ...secondBody.document, licence: 'CC-BY-4.0' } } },
+    { chapterValue: secondBody, chapterStatus: 403 },
+  ]) {
+    const { reader } = kernelFixture({ catalogueValue: secondTitle, ...fixture });
+    expect((await offlineBookOfferResponse(request(secondAddress), twoOffers, reader)).status).toBe(404);
+  }
+});
+
+test('malformed offer pairs are refused before reading Content', async () => {
+  const first = { href: chapterAddress, authorId };
+  const second = { href: chapterAddress.replace(occurrenceId, id(9)), authorId: id(10) };
+  const { calls, reader } = kernelFixture();
+  for (const offers of [
+    [],
+    [first],
+    [first, second, { ...second, href: chapterAddress.replace(occurrenceId, id(11)) }],
+    [first, { ...first, authorId: second.authorId }],
+    [first, { ...second, all: true }],
+    [first, { ...second, href: second.href + '&subject=' + id(1) }],
+    [first, { ...second, authorId: 'bad' }],
+  ]) {
+    expect((await offlineBookOfferResponse(request(), JSON.stringify(offers), reader)).status).toBe(404);
+  }
+  expect(calls).toHaveLength(0);
+});

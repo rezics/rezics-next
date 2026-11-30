@@ -7,7 +7,7 @@ import { downloadArtifact } from '../artifact.ts';
 import { modrinthApi, type ModrinthRequests } from '../modrinth-requests.ts';
 import { fileInfo } from '../storage.ts';
 import { maxPackArchive } from './modrinth-pack-format.ts';
-import type { ModrinthPacks } from './modrinth-pack.ts';
+import type { ModrinthPacks, ModrinthPackUpdateTarget } from './modrinth-pack.ts';
 
 const archiveHost = 'cdn.modrinth.com';
 const pageSize = 25;
@@ -193,7 +193,12 @@ export class ModrinthPackProvider {
     return this.startup;
   }
 
-  async stage(projectId: string, versionId: string, signal?: AbortSignal): Promise<StagedModrinthPack> {
+  async stage(
+    projectId: string,
+    versionId: string,
+    signal?: AbortSignal,
+    target?: ModrinthPackUpdateTarget,
+  ): Promise<StagedModrinthPack> {
     signal?.throwIfAborted();
     const canonicalProject = checked(id, projectId);
     const canonicalVersion = checked(id, versionId);
@@ -243,7 +248,7 @@ export class ModrinthPackProvider {
         signal,
       );
       signal?.throwIfAborted();
-      const inspected = await this.packs.inspect(source, signal);
+      const inspected = await this.packs.inspect(source, signal, target);
       signal?.throwIfAborted();
       if (!matchesRelease(inspected.preview, exact)) {
         throw new Error('The archive Minecraft version or loader does not match the Modrinth release.');

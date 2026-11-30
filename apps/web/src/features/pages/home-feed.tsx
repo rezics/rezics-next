@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } fro
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { publicCollectionDirectoryHref } from '../../search/contracts/collection-directory';
 import { FeedResults, type FeedResultsResult } from '../feed/feed-results';
 import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-empty-state';
 import { homeFeedItemPresentation } from '../feed/home-feed-item';
@@ -150,6 +151,15 @@ export function HomeFeed({
       : stream === 'following'
         ? 'following'
         : 'discovery';
+  // The ready personal lanes distinguish this result from the anonymous Home seed.
+  const canStartBookDiscovery =
+    signedIn &&
+    emptyContext === 'discovery' &&
+    page?.next === null &&
+    page.feedItems.length === 0 &&
+    page.sources.discovery === 'ready' &&
+    page.sources.following === 'ready' &&
+    page.sources.continue === 'ready';
   const resultMessages = homeFeedRecoveryMessages(locale, emptyContext);
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
   return (
@@ -282,6 +292,22 @@ export function HomeFeed({
                 >
                   {m.search_filters({}, options)}
                 </Button>
+              ) : null}
+              {canStartBookDiscovery ? (
+                <>
+                  <a
+                    href={`/${locale}/books`}
+                    className={`${buttonVariants()} h-auto min-h-7 max-w-full whitespace-normal`}
+                  >
+                    {m.books_catalogue_browse({}, options)}
+                  </a>
+                  <a
+                    href={publicCollectionDirectoryHref(locale, { presentationKind: 'schema:Book' })}
+                    className={`${buttonVariants({ variant: 'outline' })} h-auto min-h-7 max-w-full whitespace-normal`}
+                  >
+                    {m.collection_discovery_heading({}, options)}
+                  </a>
+                </>
               ) : null}
               <a
                 href={`/${locale}/search`}

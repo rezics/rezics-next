@@ -33,6 +33,7 @@ export const hostDesktopCommands = [
   'restoreSnapshot',
   'listPackages',
   'listReleases',
+  'readInstalledOpenSourceRelease',
   'reviewOpenSourceRelease',
   'openOpenSourceCommit',
   'installOpenSourceRelease',

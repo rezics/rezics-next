@@ -539,6 +539,104 @@ test('mounted canonical coverage reaches the completed download state with all 2
   }
 });
 
+test('mounted note export includes only selected owner notes and their exact source references', async () => {
+  const owner = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+  const other = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+  const firstTitle = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
+  const secondTitle = '0192f3a0-6c1e-7b2a-9d4e-000000000020';
+  const firstText = 'First title\nowner note';
+  const secondText = 'Second title owner note';
+  const annotations: ExportRecord[] = [
+    { section: 'annotations', accountId: owner, subjectId: firstTitle, note: firstText, priority: 2 },
+    { section: 'annotations', accountId: owner, subjectId: secondTitle, note: secondText, priority: 3 },
+  ];
+  const provenance: ExportRecord[] = [
+    {
+      section: 'provenance',
+      accountId: owner,
+      subjectId: firstTitle,
+      observation: { provider: 'vndb', recordId: 'v012', privacy: { status: 'unknown' } },
+    },
+    {
+      section: 'provenance',
+      accountId: owner,
+      subjectId: secondTitle,
+      observation: { provider: 'anilist', recordId: '0024', privacy: { status: 'cleared' } },
+    },
+    {
+      section: 'provenance',
+      accountId: other,
+      subjectId: firstTitle,
+      observation: { provider: 'mal', recordId: 'another-owner' },
+    },
+  ];
+  const records = [recordOf(12), ...annotations, ...provenance];
+  const finalManifest = manifest(records);
+  const fixture = recordingPort([pageOf(records, { state: 'ready', manifest: finalManifest })]);
+  const files: ExportArtifact[] = [];
+  await mount(fixture.port, visit(owner), {
+    deliver: (file) => {
+      files.push(file);
+      return true;
+    },
+  });
+  await click(m.library_export_capture());
+  await waitFor(m.library_export_ready());
+  const original = completedArchiveFor(owner)!;
+  const preview = [...host.querySelectorAll('summary')]
+    .find((summary) => summary.textContent === m.library_export_preview_rows())!
+    .closest('details')!;
+  await act(async () => {
+    preview.open = true;
+    preview.dispatchEvent(new window.Event('toggle'));
+  });
+  const sections = preview.querySelector('select')!;
+  await act(async () => {
+    sections.value = 'annotations';
+    sections.dispatchEvent(new window.Event('change', { bubbles: true }));
+  });
+  await act(async () => preview.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+  await click(m.library_export_note_download({ count: 1 }));
+
+  const firstNote = {
+    note: firstText,
+    subject: { id: firstTitle, href: `https://rezics.com/subjects/${firstTitle}` },
+    sourceRecords: [{ provider: 'vndb', recordId: 'v012' }],
+  };
+  const secondNote = {
+    note: secondText,
+    subject: { id: secondTitle, href: `https://rezics.com/subjects/${secondTitle}` },
+    sourceRecords: [{ provider: 'anilist', recordId: '0024' }],
+  };
+  const header = { format: 'rezics-personal-notes', version: 1, privacy: 'private' };
+  const readNotes = (file: ExportArtifact) => JSON.parse(new TextDecoder().decode(file.bytes));
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatchObject({ filename: 'rezics-personal-notes.json', mediaType: 'application/json' });
+  expect(readNotes(files[0]!)).toEqual({ ...header, notes: [firstNote] });
+
+  const row = preview.querySelector<HTMLInputElement>('input[type=number]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(row, '2');
+    row.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  expect(preview.textContent).toContain(secondNote.note);
+  await act(async () => preview.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+  await click(m.library_export_note_download({ count: 2 }));
+  expect(files).toHaveLength(2);
+  expect(readNotes(files[1]!)).toEqual({ ...header, notes: [firstNote, secondNote] });
+  expect(completedArchiveFor(owner)).toBe(original);
+  expect(parseAssembledArtifact(original.bytes)).toEqual({ manifest: finalManifest, records });
+  expect(fixture.pageCursors).toEqual([first]);
+  expect(fixture.statuses).toEqual([]);
+
+  const foreignDelivery = mock(() => true);
+  const foreign = createExportJourney({ port: fixture.port, visit: visit(other), deliver: foreignDelivery });
+  await foreign.capture();
+  expect(foreign.snapshot().stage).toBe('ready');
+  expect(await foreign.downloadNotes([0, 1])).toBe(false);
+  expect(foreignDelivery).not.toHaveBeenCalled();
+});
+
 test('canonical export refuses missing or malformed journal assessment fields', async () => {
   for (const record of [journalRecord(8), journalRecord(9, 21)]) {
     const page = pageOf([record], { state: 'ready', manifest: manifest([record]) });
@@ -551,7 +649,6 @@ test('canonical export refuses missing or malformed journal assessment fields', 
 
 test('mixed captures and section totals refuse the final artifact', async () => {
   const capture = exportRecording();
-  const records = capture.pages.flatMap((page) => page.records);
   const last = capture.pages.at(-1)!;
   const good = last.manifest!;
   const wrongTotals = {

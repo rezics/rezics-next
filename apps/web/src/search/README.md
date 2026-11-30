@@ -391,6 +391,10 @@ work region, while closing, replacement, disposal or moving focus cancels recove
 
 Decision: Draft release criteria against the current native-admitted controls, retain incompatible operands for explicit correction, and apply only a valid GET that starts a fresh result traversal. Display-language preferences reuse Search's bounded ordered-language control; release-language conditions remain separate, and header suggestions are labelled but not role-restricted, so native validation remains final.
 
+The global release form groups matching criteria and result display preferences into two sections under one
+submit action. Date bounds and age-rating bounds stay together. The error summary links back to the original
+controls for correction before a new result traversal.
+
 ## Personal entry and score recovery
 
 Entry and score settlement retires private facts immediately after successful or uncertain delivery, then waits for

@@ -205,6 +205,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { CollectionSourceLedger } from './collection-native-work.ts';
 import {
+  captureCanonicalEverythingFirstPage,
   createNativeLibrarySourceCustody,
   type NativeSourceIdentity,
   type NativeSourceFrontier,
@@ -1096,11 +1097,25 @@ export async function advanceCanonicalSourceCapture(
     if (!row) {
       const identity = nativeSourceIdentity(metadata);
       await mutate(pool, input, l, metadata, async (tx) => {
-        const retained = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().retainedScopes, [
+        const retained = await query<{ source_fence: string }>(tx, l, CANONICAL_SOURCE_STATEMENTS().retainedScopes, [
           input.route,
           input.collectionId,
         ]);
-        if (retained.length === 2) return; // Missing disposition retains custody and consumes capacity.
+        if (retained.length === 2) {
+          if (metadata.createdAt !== null || retained.some((scope) => scope.source_fence === fence)) return;
+          // The worker holds the current logical Source and fact head. A superseded empty reservation
+          // that never opened native custody can be dropped before admitting the new cut.
+          const retired = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().retireEmptyLogicalScope, [
+            input.route,
+            input.collectionId,
+            retained.map((scope) => scope.source_fence),
+            fence,
+            metadata.curatorAccountId,
+            metadata.sourceGeneration,
+            metadata.stamp.epoch,
+          ]);
+          if (retired.length !== 1) return;
+        }
         await query(tx, l, CANONICAL_SOURCE_STATEMENTS().insertScope, [
           input.route,
           input.collectionId,
@@ -1141,16 +1156,17 @@ export async function advanceCanonicalSourceCapture(
     const custody = createNativeLibrarySourceCustody({ pool });
     if (!row.frontier || row.frontier.driver !== 'done') {
       if (l.allowance().remaining.candidateKeys < 1) return notReady(l, 'allowance');
-      const page = await l.run((allowance) =>
-        custody.capturePage({
-          identity: row.identity,
+      const page = await l.run((allowance) => {
+        const capture = { identity: row.identity, deadline: input.deadline, allowance };
+        if (metadata.createdAt === null && row.frontier === null)
+          return captureCanonicalEverythingFirstPage(pool, capture);
+        return custody.capturePage({
+          ...capture,
           frontier: row.frontier,
           limit: Math.min(100, allowance.remaining.candidateKeys),
           replayCommittedPage: true,
-          deadline: input.deadline,
-          allowance,
-        }),
-      );
+        });
+      });
       if (page.status !== 'pending') {
         if (page.reason === 'writer' && (await restartUnpublishedCapture(pool, input, l, metadata, row, fence)))
           return notReady(l, 'incomplete');

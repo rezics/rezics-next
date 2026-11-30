@@ -10,6 +10,7 @@ import finishQuery from './native-source-custody-finish.sql';
 import heldQuery from './native-source-custody-held.sql';
 import holdQuery from './native-source-custody-hold.sql';
 import nextCapture from './native-source-custody-next.sql';
+import openCanonicalEverything from './native-source-custody-open-canonical-everything.sql';
 import outputQuery from './native-source-custody-output.sql';
 import partitionQuery from './native-source-custody-partition.sql';
 import proofQuery from './native-source-custody-proof.sql';
@@ -52,6 +53,7 @@ type StatementId =
   | 'hold'
   | 'identityCapture'
   | 'identityPartition'
+  | 'openCanonicalEverything'
   | 'output'
   | 'proof'
   | 'rawAssignment'
@@ -82,6 +84,7 @@ type StatementId =
   | 'terminalScope';
 type CustodyOperation =
   | 'capturePage'
+  | 'captureCanonicalEverythingFirstPage'
   | 'finishCapture'
   | 'readAndHold'
   | 'revalidateHold'
@@ -216,6 +219,7 @@ type NativeSourceCustodyQueries = Readonly<{
   fences: Query;
   read: Query;
   start: Query;
+  openCanonicalEverything: Query;
   advance: Query;
   identityCapture: Query;
   proof: Query;
@@ -264,6 +268,7 @@ export function nativeSourceCustodyQueries(): NativeSourceCustodyQueries {
       fences: fencesQuery,
       read: readQuery,
       start: startQuery,
+      openCanonicalEverything,
       advance: advanceQuery,
       identityCapture,
       proof: proofQuery,
@@ -336,6 +341,7 @@ function statementSpecs(): readonly StatementSpec[] {
       spec('start', startQuery, 32, 1, 0, 0, 0),
       spec('advance', advanceQuery, 32, 1, 0, 0, 0),
       spec('read', readQuery, 16, 1, 0, 0, captureProjectionBytes),
+      spec('openCanonicalEverything', openCanonicalEverything, 48, 2, 0, 0, captureProjectionBytes),
       spec('finish', finishQuery, 81, 4, 1, 1, receiptProjectionBytes),
       spec('hold', holdQuery, 48, 1, 0, 0, holdProjectionBytes),
       spec('held', heldQuery, 16, 1, 0, 0, holdProjectionBytes),
@@ -531,6 +537,23 @@ const operationDefinitions: Readonly<Record<CustodyOperation, OperationDefinitio
     controls: Object.freeze({ BEGIN: 1, COMMIT: 1, ROLLBACK: 1 }),
     checkout: 1,
     frontier: Object.freeze({ minLimit: 1, maxLimit: 100, sessionLimit: 1 }),
+  }),
+  captureCanonicalEverythingFirstPage: Object.freeze({
+    fixed: Object.freeze({
+      identityPartition: 1,
+      account: 1,
+      source: 1,
+      ensure: 1,
+      fences: 1,
+      openCanonicalEverything: 1,
+      rawMember: 1,
+      advance: 1,
+    }),
+    optional: Object.freeze({}),
+    choices: Object.freeze({}),
+    controls: Object.freeze({ BEGIN: 1, COMMIT: 1, ROLLBACK: 1 }),
+    checkout: 1,
+    frontier: Object.freeze({ minLimit: 1, maxLimit: 1, sessionLimit: 1 }),
   }),
   finishCapture: Object.freeze({
     fixed: Object.freeze({ identityPartition: 1, account: 1, source: 1, fences: 1, read: 1 }),
@@ -1087,6 +1110,11 @@ export function NATIVE_SOURCE_CUSTODY_OPERATION_PLAN() {
           declaration: operationDeclarations.capturePage,
           ceiling: operationBounds().capturePage,
           cost: operationCosts().capturePage,
+        },
+        captureCanonicalEverythingFirstPage: {
+          declaration: operationDeclarations.captureCanonicalEverythingFirstPage,
+          ceiling: operationBounds().captureCanonicalEverythingFirstPage,
+          cost: operationCosts().captureCanonicalEverythingFirstPage,
         },
         finishCapture: {
           declaration: operationDeclarations.finishCapture,

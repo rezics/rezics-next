@@ -1,11 +1,14 @@
 import type { ZoneDirectoryPage as DirectoryPage } from '@rezics/client';
+import { UI_LOCALES, type ZoneLanguage } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
 import { ZoneDirectoryCard } from './card';
+import { validDirectoryLanguage } from './role';
 
 export function ZoneDirectoryPage({
   page,
@@ -13,19 +16,55 @@ export function ZoneDirectoryPage({
   cursor,
   zoneId,
   heading,
+  primaryLanguage,
+  onLanguageChange,
 }: {
   page: DirectoryPage;
   locale: ReturnType<typeof getLocale>;
   cursor?: string;
   zoneId?: string;
   heading?: string;
+  primaryLanguage?: ZoneLanguage;
+  onLanguageChange: (language: ZoneLanguage | undefined) => void;
 }) {
   const messages = { locale };
   const title = heading ?? m.zone_directory_heading({}, messages);
+  const languageFieldId = useId();
+  const names = new Intl.DisplayNames([locale], { type: 'language' });
+  const directory = {
+    ...(zoneId ? { zoneId } : {}),
+    ...(primaryLanguage ? { primaryLanguage } : {}),
+  };
+  const empty =
+    page.next || cursor
+      ? m.zone_directory_empty_page({}, messages)
+      : primaryLanguage
+        ? m.zone_directory_empty_language({}, messages)
+        : m.zone_directory_empty({}, messages);
   return (
     <section className="mx-auto w-full min-w-0 max-w-5xl flex flex-col gap-6 pb-8" data-slot="zone-directory">
-      <header className="border-b border-border/70 pb-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-4">
         <PageHeading>{title}</PageHeading>
+        <div className="flex min-w-0 max-w-full flex-col gap-1.5">
+          <label className="text-sm font-medium" htmlFor={languageFieldId}>
+            {m.zone_name_language({}, messages)}
+          </label>
+          <NativeSelect
+            id={languageFieldId}
+            className="max-w-full"
+            value={primaryLanguage ?? ''}
+            onChange={({ currentTarget: { value } }) =>
+              onLanguageChange(validDirectoryLanguage(value) ? value : undefined)
+            }
+          >
+            <NativeSelectOption value="">{m.zone_directory_all_languages({}, messages)}</NativeSelectOption>
+            {UI_LOCALES.map((language) => (
+              <NativeSelectOption key={language} value={language}>
+                {names.of(language) ?? language}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
       </header>
       {page.zones.length ? (
         <ul aria-label={title} className="grid gap-4 sm:grid-cols-2">
@@ -37,14 +76,14 @@ export function ZoneDirectoryPage({
         </ul>
       ) : (
         <p role="status" className="text-sm text-muted-foreground">
-          {page.next || cursor ? m.zone_directory_empty_page({}, messages) : m.zone_directory_empty({}, messages)}
+          {empty}
         </p>
       )}
       {cursor || page.next ? (
         <nav aria-label={title} className="flex flex-wrap gap-2">
-          {cursor ? <ZoneDirectoryFirstPage locale={locale} {...(zoneId ? { zoneId } : {})} /> : null}
+          {cursor ? <ZoneDirectoryFirstPage locale={locale} {...directory} /> : null}
           {page.next ? (
-            <DirectoryPageLink {...(zoneId ? { zoneId } : {})} cursor={page.next}>
+            <DirectoryPageLink {...directory} cursor={page.next}>
               {m.zone_directory_next_page({}, messages)}
             </DirectoryPageLink>
           ) : null}
@@ -54,27 +93,43 @@ export function ZoneDirectoryPage({
   );
 }
 
-function DirectoryPageLink({ zoneId, cursor, children }: { zoneId?: string; cursor?: string; children: ReactNode }) {
+function DirectoryPageLink({
+  zoneId,
+  cursor,
+  primaryLanguage,
+  children,
+}: {
+  zoneId?: string;
+  cursor?: string;
+  primaryLanguage?: ZoneLanguage;
+  children: ReactNode;
+}) {
   const className = buttonVariants({ variant: 'outline' });
+  const filter = primaryLanguage ? { primaryLanguage } : {};
   return zoneId ? (
     <Link
       to="/zones/$id"
       params={{ id: zoneId }}
-      search={cursor ? { directoryCursor: cursor } : {}}
+      search={{ ...(cursor ? { directoryCursor: cursor } : {}), ...filter }}
       preload={false}
       className={className}
     >
       {children}
     </Link>
   ) : (
-    <Link to="/zones" search={cursor ? { cursor } : {}} preload={false} className={className}>
+    <Link to="/zones" search={{ ...(cursor ? { cursor } : {}), ...filter }} preload={false} className={className}>
       {children}
     </Link>
   );
 }
 
-export function ZoneDirectoryFirstPage({ locale, zoneId }: { locale: ReturnType<typeof getLocale>; zoneId?: string }) {
-  return (
-    <DirectoryPageLink {...(zoneId ? { zoneId } : {})}>{m.zone_directory_first_page({}, { locale })}</DirectoryPageLink>
-  );
+export function ZoneDirectoryFirstPage({
+  locale,
+  ...directory
+}: {
+  locale: ReturnType<typeof getLocale>;
+  zoneId?: string;
+  primaryLanguage?: ZoneLanguage;
+}) {
+  return <DirectoryPageLink {...directory}>{m.zone_directory_first_page({}, { locale })}</DirectoryPageLink>;
 }

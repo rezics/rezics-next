@@ -58,6 +58,7 @@ export type KnowledgePrivateRow = Readonly<{
   owner_account_id: string;
   subject_id: string;
   structure_revision_id: string;
+  notebook_title: string;
   document_id: string;
   head_revision_id: string;
   revision_id: string;

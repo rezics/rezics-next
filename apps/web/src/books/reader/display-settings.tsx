@@ -12,6 +12,8 @@ export type BookDisplay = {
   face: 'sans' | 'serif';
   indent: boolean;
   spacing: 'auto' | 'none';
+  lineSpacing: 'standard' | 'relaxed';
+  paragraphSpacing: 'standard' | 'relaxed';
   punctuation: 'standard' | 'strict';
   navigation: 'pinned' | 'flow';
 };
@@ -21,6 +23,8 @@ export const defaultBookDisplay: Readonly<BookDisplay> = {
   face: 'sans',
   indent: false,
   spacing: 'auto',
+  lineSpacing: 'standard',
+  paragraphSpacing: 'standard',
   punctuation: 'standard',
   navigation: 'pinned',
 };
@@ -39,6 +43,8 @@ export function parseBookDisplay(value: string | null): BookDisplay {
       face: row.face === 'serif' ? 'serif' : 'sans',
       indent: row.indent === true,
       spacing: row.spacing === 'none' ? 'none' : 'auto',
+      lineSpacing: row.lineSpacing === 'relaxed' ? 'relaxed' : 'standard',
+      paragraphSpacing: row.paragraphSpacing === 'relaxed' ? 'relaxed' : 'standard',
       punctuation: row.punctuation === 'strict' ? 'strict' : 'standard',
       navigation: row.navigation === 'flow' ? 'flow' : 'pinned',
     };
@@ -75,13 +81,13 @@ export function useBookDisplay() {
 }
 
 type DisplayOwner = ReturnType<typeof useBookDisplay>;
-const control = 'h-auto min-h-11 whitespace-normal sm:min-h-8';
+const control = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal text-start wrap-anywhere sm:min-h-8';
 const sizeControl = 'min-h-11 min-w-11 sm:min-h-8 sm:min-w-8';
 
 export function BookDisplaySettings({ display, change, storageAvailable, locale }: DisplayOwner & { locale: string }) {
   const options = { locale: locale as never };
   const index = bookTextSizes.indexOf(display.size as (typeof bookTextSizes)[number]);
-  const group = <Key extends 'width' | 'face' | 'spacing' | 'punctuation'>(
+  const group = <Key extends 'width' | 'face' | 'spacing' | 'punctuation' | 'lineSpacing' | 'paragraphSpacing'>(
     key: Key,
     label: string,
     choices: readonly (readonly [BookDisplay[Key], string])[],
@@ -107,14 +113,14 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
   );
   return (
     <details data-slot="book-display-settings" className="group/display min-w-0 border-b pb-3">
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium sm:min-h-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium wrap-anywhere sm:min-h-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
         {m.book_reader_display_settings({}, options)}
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/display:rotate-180" />
       </summary>
       <div className="grid min-w-0 gap-5 pt-4 sm:grid-cols-2">
         <fieldset className="min-w-0 space-y-2">
           <legend className="text-sm font-medium">{m.book_reader_display_size({}, options)}</legend>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               type="button"
               variant="outline"
@@ -166,6 +172,14 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
         {group('spacing', m.book_reader_display_spacing({}, options), [
           ['auto', m.book_reader_display_auto({}, options)],
           ['none', m.book_reader_display_none({}, options)],
+        ])}
+        {group('lineSpacing', m.book_reader_display_line_spacing({}, options), [
+          ['standard', m.book_reader_display_standard({}, options)],
+          ['relaxed', m.book_reader_display_relaxed({}, options)],
+        ])}
+        {group('paragraphSpacing', m.book_reader_display_paragraph_spacing({}, options), [
+          ['standard', m.book_reader_display_standard({}, options)],
+          ['relaxed', m.book_reader_display_relaxed({}, options)],
         ])}
         {group('punctuation', m.book_reader_display_punctuation({}, options), [
           ['standard', m.book_reader_display_standard({}, options)],

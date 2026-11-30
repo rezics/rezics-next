@@ -59,6 +59,7 @@ export function workbenchTriageOutcome(outcome: WorkbenchCase['outcome'] | strin
 } {
   if (outcome === 'actioned') return { value: m.moderation_actioned(), presence: 'present' };
   if (outcome === 'dismissed') return { value: m.moderation_dismissed(), presence: 'present' };
+  if (outcome === 'withdrawn') return { value: m.reporter_status_withdrawn(), presence: 'present' };
   if (outcome === null) return { value: m.reporter_status_pending(), presence: 'absent' };
   return { value: m.moderation_workbench_triage_outcome_unavailable(), presence: 'unavailable' };
 }

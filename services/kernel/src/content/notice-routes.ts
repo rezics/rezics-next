@@ -191,6 +191,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
             limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 })),
             cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
             selection: t.Optional(t.Union([t.Literal('all'), t.Literal('unread')])),
+            kind: t.Optional(t.Literal('mention')),
           },
           { additionalProperties: false },
         ),
@@ -202,6 +203,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
                 next: t.Union([t.String(), t.Null()]),
                 viewer: t.Object({ accountId: t.String() }, { additionalProperties: false }),
                 selection: t.Union([t.Literal('all'), t.Literal('unread')]),
+                kind: t.Optional(t.Literal('mention')),
                 actions: t.Object(
                   {
                     markSeen: t.Union([
@@ -250,6 +252,7 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
               {
                 limit: query.limit ?? 20,
                 selection: query.selection ?? DEFAULT_INBOX_SELECTION,
+                ...(query.kind === undefined ? {} : { kind: query.kind }),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
               },
             ),

@@ -401,6 +401,9 @@ delegated journey consumes that narrow command/read contract and receives the ac
 Confirmation, immutable command custody, original retry, private advice preflight and current readback retain their
 existing owner semantics. Profile address construction is a separate leaf and does not load an editor.
 
+Both profile routes group display name, biography and avatar together and present public links as separate editable
+rows. The save area carries local draft feedback while field and validation-summary links retain their focus targets.
+
 **Verification choice:** Extend the existing managed-session, managed-action/detail, rename and delegated Profile suites
 with composed-capability coverage, retain their behavior assertions and existing named stories, and add no story states.
 Worker landing runs the Web workspace typecheck, including both official programs, through the check wrapper. Integration

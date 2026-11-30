@@ -766,6 +766,14 @@ response `client_display_name` is used when present; `login` maps to the localiz
 marked This device. Each row offers Sign out with an accessible name containing its device. Signing out asks for
 confirmation. An accepted response for another session leaves the row until an explicit current inventory read; an accepted current-session revocation clears private page data and requires sign-in.
 
+Sign out other sessions uses the current Security page's complete session window and native action advice.
+The review holds the shared Security operation boundary and binds the exact account and current session in memory.
+Step-up returns to Security for a new review. The BFF checks the same account and session through the native
+Security page before sending one `POST /sessions/revoke-others` with `{ current_session_id }`. An exact
+`{ revoked_count }` confirms the number of other active sessions ended, including zero. A fresh private Security
+read refreshes the displayed list. A lost or malformed reply offers that same read explicitly and remains unknown
+even if the current list contains only this device. An unavailable or truncated result cannot establish absence.
+
 Passkeys have their own section with an `h2`. Each passkey is an outlined item with its name, created date and last-used
 date (or "Never used"), formatted for the page locale and time zone, and a Remove button whose accessible name contains
 the passkey's name. The add form has an optional name that defaults to the browser and system. Adding sends

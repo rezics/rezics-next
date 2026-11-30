@@ -319,25 +319,52 @@ test('repeated native Source capture keeps one write-basis row and reopens a com
     await capture();
     const owned = await row();
     expect(owned).toBeDefined();
-    const pending = await client.query(
-      "SELECT 1 FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2 AND role='actor' AND store='write_basis' AND record_key=$3 AND state='pending'",
-      [home, actor.accountId, owned.key],
-    );
-    expect(pending.rowCount).toBe(1);
+    const locatorAddress = [home, actor.accountId, owned.key];
+    const locator = async () =>
+      (
+        await client.query<{ state: string; position: string; version: string }>(
+          `SELECT state,source_position::text AS position,ctid::text AS version
+           FROM semantic.erasure_locator
+           WHERE partition_no=$1 AND account_id=$2 AND role='actor' AND store='write_basis' AND record_key=$3`,
+          locatorAddress,
+        )
+      ).rows[0]!;
+    const homeState = async () =>
+      (
+        await client.query<{ state: string }>(
+          'SELECT state FROM semantic.erasure_home WHERE partition_no=$1 AND account_id=$2',
+          [home, actor.accountId],
+        )
+      ).rows[0]?.state;
+    const pending = await locator();
+    expect(pending.state).toBe('pending');
     await client.query(
       "INSERT INTO semantic.erasure_home(partition_no,account_id,at,state) VALUES($1,$2,now(),'complete')",
       [home, actor.accountId],
     );
+    await client.query('SAVEPOINT before_reopen');
     await capture();
     expect(await row()).toEqual(owned);
-    expect(
-      (
-        await client.query('SELECT state FROM semantic.erasure_home WHERE partition_no=$1 AND account_id=$2', [
-          home,
-          actor.accountId,
-        ])
-      ).rows[0]?.state,
-    ).toBe('local');
+    expect(await locator()).toEqual(pending);
+    expect(await homeState()).toBe('local');
+    await client.query('ROLLBACK TO SAVEPOINT before_reopen');
+    expect(await homeState()).toBe('complete');
+
+    await client.query(
+      `UPDATE semantic.erasure_locator SET state='minimized'
+       WHERE partition_no=$1 AND account_id=$2 AND role='actor' AND store='write_basis' AND record_key=$3`,
+      locatorAddress,
+    );
+    const minimized = await locator();
+    expect(minimized.state).toBe('minimized');
+    // Report only this locator. The Subject's other pending locators must not reopen the home on its behalf.
+    await client.query("SELECT semantic.record_erasure_locator($1,$2,'actor','write_basis',$3,$4,$5)", [
+      ...locatorAddress,
+      revision.tx,
+      minimized.position,
+    ]);
+    expect(await locator()).toEqual(minimized);
+    expect(await homeState()).toBe('complete');
   } finally {
     await client.query('ROLLBACK');
     client.release();

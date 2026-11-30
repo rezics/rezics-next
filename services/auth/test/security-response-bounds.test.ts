@@ -24,6 +24,7 @@ const viewer = {
   now: now / 1000,
   fresh: true,
   credentialScope: true,
+  sessionRevokeScope: true,
   credentialCommands: true,
   passwordCommands: true,
 };
@@ -34,6 +35,7 @@ const session = {
   created_at: date,
   expires_at: new Date(now + 60000),
   user_agent: '\u0000'.repeat(512),
+  sessions_bounded: true,
 };
 const key = { id, name: '\u0000'.repeat(128), created_at: date, last_used_at: date, secret: 'must not escape' };
 const pool = (sessions: unknown[], passkeys: unknown[]) =>

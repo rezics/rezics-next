@@ -228,6 +228,8 @@ test('the complete Subject history family keeps independent headings, bounded su
       a.querySelector<HTMLAnchorElement>('nav a')!.focus();
       await user.tab();
     });
+    expect(document.activeElement).toBe(revisions(a).querySelector('input[type="checkbox"]'));
+    await act(async () => user.tab());
     expect(document.activeElement).toBe(button(a, selectFive));
     await act(async () => user.keyboard('{Enter}'));
     await settle();

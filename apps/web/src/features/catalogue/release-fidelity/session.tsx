@@ -1,7 +1,7 @@
 import { candidateSession } from '../../../subject/candidate-lifetime';
 import { editorRequest } from '../editor-request';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
-import { useCallback } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { useSession } from '../../../session/query';
 import { csrfHeaders } from '../../../threads/composer';
 import { m } from '../../../paraglide/messages.js';
@@ -23,12 +23,14 @@ function ReleaseFidelitySessionLive({
   realm,
   initialReview,
   returnTo,
+  acquisition,
 }: {
   id: string;
   locale: string;
   context?: string | undefined;
   realm?: string | undefined;
   returnTo?: string | undefined;
+  acquisition?: ReactNode;
   initialReview?: { property: string; candidate: string } | undefined;
 }) {
   const editorWork = useCatalogueLifetime('transport');
@@ -56,6 +58,7 @@ function ReleaseFidelitySessionLive({
       search={search}
       initialReview={initialReview}
       returnTo={returnTo}
+      acquisition={acquisition}
       transport={{
         read: (stream, cursor, detail, session, returning) =>
           readSubjectReleaseFidelity({

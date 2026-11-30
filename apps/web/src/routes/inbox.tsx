@@ -22,8 +22,7 @@ function InboxRoutePage() {
   });
   return (
     <InboxShellProvider port={inboxShell}>
-      <InboxPageView historyKey={historyKey} content={inboxContent} />
-      <InboxAchievementNotices />
+      <InboxPageView historyKey={historyKey} content={inboxContent} additionalNotices={<InboxAchievementNotices />} />
     </InboxShellProvider>
   );
 }

@@ -106,6 +106,44 @@ export type LiteraryWindow = {
   withheld: boolean;
 };
 
+/** Place bounded gap notices before exact ordinals in the current native page. */
+export function literaryVolumeGaps({ native, state, rows, withheld }: LiteraryWindow, continued: boolean) {
+  if (state !== 'ready' || withheld || native.property !== 'wdt:P179' || native.direction !== 'inverse') return;
+  const gaps = new Map<string, { first: number; last: number }>();
+
+  // An opaque cursor supplies no preceding position, and a stated count supplies no ending position.
+  let previous = 0;
+  let hasLowerBound = !continued && !native.cursor;
+  for (const row of rows) {
+    const qualifiers = row.statement.qualifiers.filter(({ property }) => property.id === 'schema:position');
+    const qualifier = qualifiers[0];
+    if (!qualifier) continue;
+
+    // A statement with several positions can occupy an ordinal elsewhere in the sorted page.
+    if (qualifiers.length > 1) return;
+
+    // The series relation uses one-based integer strings. An ambiguous row cannot establish a gap.
+    const position = qualifier.value.type === 'value' ? qualifier.value.content : undefined;
+    if (
+      qualifier.property.data_type !== 'string' ||
+      typeof position !== 'string' ||
+      !/^[1-9][0-9]{0,3}$/.test(position)
+    ) {
+      hasLowerBound = false;
+      continue;
+    }
+
+    const ordinal = Number(position);
+    if (ordinal < previous) return;
+    if (hasLowerBound && ordinal > previous + 1) {
+      gaps.set(row.key, { first: previous + 1, last: ordinal - 1 });
+    }
+    previous = ordinal;
+    hasLowerBound = true;
+  }
+  return gaps;
+}
+
 /** Traverse only the delivered released hierarchy. An unknown Type never gains a literary identity. */
 export function literaryGrain(type: string, definitions?: LiteraryDefinitions): LiteraryGrain | undefined {
   if (!definitions?.types[type]) return;

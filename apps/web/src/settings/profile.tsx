@@ -9,6 +9,8 @@ import {
   ContentSectionHeader,
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
+import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
@@ -210,7 +212,7 @@ export function ProfileCard({
   const profile = canRead && state.readAuthority === 'allowed' ? state.draft : null;
   const ids = useId();
   const [validationAttempt, setValidationAttempt] = useState(0);
-  const controls = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | HTMLDivElement | null>>({});
+  const controls = useRef<Record<string, HTMLElement | null>>({});
   const pendingFocus = useRef<string | undefined>(undefined);
   const submittedDraft = useRef<typeof profile>(null);
   const validationErrors = profile ? profileFieldErrors(profile) : {};
@@ -285,15 +287,9 @@ export function ProfileCard({
           <h2>{m.settings_profile_heading()}</h2>
         </ContentSectionTitle>
         <ContentSectionDescription>{m.settings_profile_text()}</ContentSectionDescription>
-        <ContentSectionDescription>{m.settings_profile_save_help()}</ContentSectionDescription>
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-4">
         <ProfileFeedback editor={editor} scope="profile" writable={writable} readable={canRead} />
-        <div role="status" aria-live="polite" aria-atomic="true" className="text-sm font-medium">
-          {changed && !closed && !busy && !state.attempt && state.phase !== 'uncertain'
-            ? m.settings_profile_unsaved()
-            : null}
-        </div>
         {profile ? (
           <form
             className="space-y-5"
@@ -344,74 +340,79 @@ export function ProfileCard({
                 </AlertDescription>
               </Alert>
             ) : null}
-            <label htmlFor={`${ids}-displayName`} className="grid gap-2 text-sm font-medium">
-              {m.settings_profile_display_name()}
-              <Input
-                id={`${ids}-displayName`}
-                ref={(control) => {
-                  controls.current.displayName = control;
-                }}
-                value={profile.displayName ?? ''}
-                maxLength={4096}
-                disabled={closed || !admitted('displayName')}
-                aria-invalid={!!errors.displayName}
-                aria-describedby={errors.displayName ? `${ids}-displayName-error` : undefined}
-                onFocus={() => rememberFocus('displayName')}
-                onChange={(event) => editor.edit({ displayName: event.target.value || null })}
-              />
-              {fieldError('displayName')}
-            </label>
-            <label htmlFor={`${ids}-biography`} className="grid gap-2 text-sm font-medium">
-              {m.settings_profile_biography()}
-              <Textarea
-                id={`${ids}-biography`}
-                ref={(control) => {
-                  controls.current.biography = control;
-                }}
-                value={profile.biography ?? ''}
-                rows={6}
-                maxLength={4096}
-                disabled={closed || !admitted('biography')}
-                aria-invalid={!!errors.biography}
-                aria-describedby={errors.biography ? `${ids}-biography-error` : undefined}
-                onFocus={() => rememberFocus('biography')}
-                onChange={(event) => editor.edit({ biography: event.target.value || null })}
-              />
-              {fieldError('biography')}
-            </label>
-            <div
-              id={`${ids}-avatar`}
-              ref={(control) => {
-                controls.current.avatar = control;
-              }}
-              onFocusCapture={() => rememberFocus('avatar')}
-            >
-              <ProfileAvatar
-                avatar={profile.avatar}
-                known={state.known?.avatar ?? null}
-                upload={avatar}
-                mediaSource={content.coverSrc}
-                disabled={unreadable || busy || !!state.attempt}
-                referenceDisabled={closed || busy || !!state.attempt || !admitted('avatar')}
-                saving={state.phase === 'saving' || state.phase === 'reloading' || state.phase === 'uncertain'}
-              />
-            </div>
-            <div
+            <FormSection>
+              <FormFields className="sm:grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(14rem,2fr)] lg:gap-6">
+                <div className="grid min-w-0 gap-4">
+                  <Field className="min-w-0" data-invalid={!!errors.displayName}>
+                    <FieldLabel htmlFor={`${ids}-displayName`}>{m.settings_profile_display_name()}</FieldLabel>
+                    <Input
+                      id={`${ids}-displayName`}
+                      ref={(control) => {
+                        controls.current.displayName = control;
+                      }}
+                      value={profile.displayName ?? ''}
+                      maxLength={4096}
+                      disabled={closed || !admitted('displayName')}
+                      aria-invalid={!!errors.displayName}
+                      aria-describedby={errors.displayName ? `${ids}-displayName-error` : undefined}
+                      onFocus={() => rememberFocus('displayName')}
+                      onChange={(event) => editor.edit({ displayName: event.target.value || null })}
+                    />
+                    {fieldError('displayName')}
+                  </Field>
+                  <Field className="min-w-0" data-invalid={!!errors.biography}>
+                    <FieldLabel htmlFor={`${ids}-biography`}>{m.settings_profile_biography()}</FieldLabel>
+                    <Textarea
+                      id={`${ids}-biography`}
+                      ref={(control) => {
+                        controls.current.biography = control;
+                      }}
+                      value={profile.biography ?? ''}
+                      rows={6}
+                      maxLength={4096}
+                      disabled={closed || !admitted('biography')}
+                      aria-invalid={!!errors.biography}
+                      aria-describedby={errors.biography ? `${ids}-biography-error` : undefined}
+                      onFocus={() => rememberFocus('biography')}
+                      onChange={(event) => editor.edit({ biography: event.target.value || null })}
+                    />
+                    {fieldError('biography')}
+                  </Field>
+                </div>
+                <div
+                  id={`${ids}-avatar`}
+                  ref={(control) => {
+                    controls.current.avatar = control;
+                  }}
+                  className="min-w-0 border-t pt-4 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0"
+                  onFocusCapture={() => rememberFocus('avatar')}
+                >
+                  <ProfileAvatar
+                    avatar={profile.avatar}
+                    known={state.known?.avatar ?? null}
+                    upload={avatar}
+                    mediaSource={content.coverSrc}
+                    disabled={unreadable || busy || !!state.attempt}
+                    referenceDisabled={closed || busy || !!state.attempt || !admitted('avatar')}
+                    saving={state.phase === 'saving' || state.phase === 'reloading' || state.phase === 'uncertain'}
+                  />
+                </div>
+              </FormFields>
+            </FormSection>
+            <FormSection
               id={`${ids}-links`}
               ref={(control) => {
                 controls.current.links = control;
               }}
+              title={m.settings_profile_links()}
+              headingLevel={3}
               role="group"
               tabIndex={-1}
-              aria-labelledby={`${ids}-links-heading`}
               aria-invalid={!!errors.links}
               aria-describedby={errors.links ? `${ids}-links-error` : undefined}
-              className="min-w-0 space-y-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="focus-visible:outline-2 focus-visible:outline-offset-2"
               onFocusCapture={() => rememberFocus('links')}
             >
-              <h3 id={`${ids}-links-heading`} className="font-medium">
-                {m.settings_profile_links()}
-              </h3>
               {fieldError('links')}
               <ProfileLinks
                 links={profile.links}
@@ -421,7 +422,7 @@ export function ProfileCard({
                 errors={errors}
                 fieldError={fieldError}
               />
-            </div>
+            </FormSection>
             {previewActive && profile && !closed ? (
               <ProfilePreview
                 displayName={profile.displayName}
@@ -437,26 +438,36 @@ export function ProfileCard({
                 }))}
               />
             ) : null}
-            <div className="flex flex-wrap gap-3">
-              <Button
-                type="submit"
-                className="h-auto max-w-full whitespace-normal break-words min-h-7"
-                disabled={closed || busy || uploading || !!state.attempt || commandWaiting || !canSubmitPatch}
-              >
-                {state.phase === 'saving' && state.scope === 'profile'
-                  ? m.settings_saving()
-                  : m.settings_profile_save()}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-auto max-w-full whitespace-normal break-words min-h-7"
-                disabled={!canRead || busy || readWaiting}
-                onClick={() => void editor.reload()}
-              >
-                {m.settings_profile_reload_current()}
-              </Button>
-            </div>
+            <FormActions className="justify-between gap-y-3">
+              <div className="min-w-0 space-y-1 text-sm">
+                <div role="status" aria-live="polite" aria-atomic="true" className="font-medium">
+                  {changed && !closed && !busy && !state.attempt && state.phase !== 'uncertain'
+                    ? m.settings_profile_unsaved()
+                    : null}
+                </div>
+                <p className="max-w-prose text-muted-foreground">{m.settings_profile_save_help()}</p>
+              </div>
+              <div className="flex min-w-0 flex-wrap gap-2">
+                <Button
+                  type="submit"
+                  className="h-auto min-h-9 max-w-full whitespace-normal break-words"
+                  disabled={closed || busy || uploading || !!state.attempt || commandWaiting || !canSubmitPatch}
+                >
+                  {state.phase === 'saving' && state.scope === 'profile'
+                    ? m.settings_saving()
+                    : m.settings_profile_save()}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-9 max-w-full whitespace-normal break-words"
+                  disabled={!canRead || busy || readWaiting}
+                  onClick={() => void editor.reload()}
+                >
+                  {m.settings_profile_reload_current()}
+                </Button>
+              </div>
+            </FormActions>
           </form>
         ) : null}
       </ContentSectionBody>

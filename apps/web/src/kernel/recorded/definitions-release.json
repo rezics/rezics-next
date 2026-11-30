@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:8dbf37b1bdc1bec1cd68d026a559220ad597e070aebeccf0d7ad672ba22e2b4a",
+  "digest": "sha256:e847176a8144f6355ae684eb6cc8b9dd220a34c2f6629c239101071daaaf3a5f",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -369,7 +369,7 @@
         },
         "schemaOrgType": "https://schema.org/Book",
         "listPresentation": {
-          "keyFacts": ["schema:author", "schema:datePublished", "schema:numberOfPages"],
+          "keyFacts": ["schema:author", "schema:datePublished", "schema:numberOfPages", "schema:exampleOfWork"],
           "imageAspect": "portrait"
         }
       },
@@ -2781,7 +2781,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.13" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.14" },
     "generator": { "name": "@neverblink/linkml", "version": "0.17.2" },
     "properties": {
       "wdt:P31": {

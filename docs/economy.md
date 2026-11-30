@@ -64,6 +64,10 @@ places keyboard focus on the updated section. Storybook's Wallet, Wallet Sparse,
 Pages use the private route with synthetic responses. The large population contains 241 assets and 257 statement
 entries for the selected asset, including varied denominations, long references and a partial final page.
 
+Wallet CSV exports the displayed statement page after a fresh read for the same viewer, asset and statement cursor.
+The file contains UTC time, asset ID, scale, signed posted and held minor-unit deltas, and operation ID in statement
+order. Operation IDs beginning with `pct:` in the file recover their exact value by percent-decoding the suffix once.
+
 A hold moves value from available to held. Partial capture transfers the captured amount and keeps the remainder
 occupied. Final capture releases unused value. Release or expiry frees eligible outstanding value. A durable fill
 allocation remains protected until settlement or a fenced abort. Capture, release, expiry and funds checks serialize
@@ -113,6 +117,12 @@ order and attribution references, book and an economic digest as compared terms.
 their own provider identities and signed economics. This evidence registration leaves wallets, reserves, creator
 payables and the provider movement consumption guard unchanged. Recognition and payout use separately adopted
 Commerce financial policy. There is no HTTP operation for this port.
+
+The unmounted test accrual port takes a separate trusted approval for one positive registered charge in a `test:`
+book. The approval fixes the creator, order, movement, evidence digest, asset, units and expense reference.
+The book transaction locks current direct creator admission, checks the retained evidence and asset scale, then posts
+one balanced expense and payable. Duplicate delivery returns the retained journal transaction and command operation.
+The approved units come from the test owner. General recognition still requires the adopted Commerce financial policy.
 
 Unique items transfer by generation at their item home. A trade protects both its item and its funding reservation
 before recording a durable commit or abort. After commit, reconcile ownership delivery and then release clearing

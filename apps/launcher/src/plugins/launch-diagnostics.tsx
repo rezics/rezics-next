@@ -1,4 +1,10 @@
-import { launchDiagnosticsPlugin, type Instance, type LaunchIssue, type LaunchReport } from '@rezics/launcher-contract';
+import {
+  launchDiagnosticsPlugin,
+  type Instance,
+  type LaunchIssue,
+  type LaunchReport,
+  type LaunchSummary,
+} from '@rezics/launcher-contract';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
@@ -27,6 +33,57 @@ const recoveryPanels: Record<
   saves: { panel: 'saves', label: 'Open save history', focus: 'saves-heading' },
 };
 
+const issueLabel: Record<LaunchIssue['kind'], string> = {
+  account: 'Account',
+  java: 'Java runtime',
+  memory: 'Memory',
+  installation: 'Installation',
+  mods: 'Mods',
+  modpack: 'Modpack',
+  saves: 'Save restore',
+  executable: 'Game executable',
+  'open-source-game': 'Open-source game files',
+  crash: 'Crash report',
+  unknown: 'Unclassified',
+};
+const launchTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+
+function LaunchOutcome({ label, summary }: { label: string; summary: LaunchSummary }) {
+  const finished = new Date(summary.finishedAt);
+  return (
+    <li className="grid min-w-0 gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">{label}</span>
+        <Badge variant={summary.state === 'failed' ? 'destructive' : 'secondary'}>{stateLabel[summary.state]}</Badge>
+      </div>
+      <time className="text-xs text-muted-foreground" dateTime={finished.toISOString()}>
+        {launchTime.format(finished)}
+      </time>
+      {summary.exitCode !== null && <p className="text-xs">Exit code {summary.exitCode}</p>}
+      {summary.issue && <p className="text-xs">{issueLabel[summary.issue]}</p>}
+    </li>
+  );
+}
+
+function LaunchComparison({ latest, previous }: { latest: LaunchSummary; previous: LaunchSummary }) {
+  const changed =
+    latest.state !== previous.state || latest.exitCode !== previous.exitCode || latest.issue !== previous.issue;
+  return (
+    <section className="grid min-w-0 gap-2 rounded-lg border p-3" aria-labelledby="launch-comparison-heading">
+      <h3 id="launch-comparison-heading" className="text-sm font-medium">
+        Recent launch outcomes
+      </h3>
+      <p className="text-xs text-muted-foreground">
+        {changed ? 'The recorded outcome changed.' : 'The recorded outcomes match.'}
+      </p>
+      <ol className="grid gap-3 sm:grid-cols-2">
+        <LaunchOutcome label="Latest launch" summary={latest} />
+        <LaunchOutcome label="Previous launch" summary={previous} />
+      </ol>
+    </section>
+  );
+}
+
 function LaunchDiagnostics({
   api,
   instance: { id: instanceId, kind, openSource },
@@ -50,6 +107,7 @@ function LaunchDiagnostics({
   const copy = useAction();
   const [copied, setCopied] = useState(false);
   const issue = data?.issue;
+  const [latest, previous] = data?.terminalSummaries ?? [];
   const next = issue?.action;
   const recovery =
     next &&
@@ -130,6 +188,7 @@ function LaunchDiagnostics({
               {data.truncated && `${data.exitCode !== null || data.signal !== null ? ' · ' : ''}Recent output only`}
             </p>
           )}
+          {latest && previous && <LaunchComparison latest={latest} previous={previous} />}
           {data.crashReport && (
             <section className="grid min-w-0 gap-2" aria-labelledby="minecraft-crash-report-heading">
               <h3 id="minecraft-crash-report-heading" className="text-sm font-medium">

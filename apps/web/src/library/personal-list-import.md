@@ -163,6 +163,14 @@ There is no inspection I/O: one FULL page of at most eight, O(N) projection and 
 VNDB return regression and original Results/LibraryReturn stories cover shared-family placement, table semantics,
 native facts, keyboard/pointer behavior and retirement as source; compiler, test and browser acceptance are deferred.
 
+Decision: the VNDB Results action downloads one local version-1 JSON reconciliation file from the same projection
+that renders the current effects. The file carries each source ordinal (zero-based), effect kind, review ID,
+disclosed target ID or null, and the exact result or pending state. Multiple reviewed effects for one ordinal stay
+separate. Applying, uncertain, refused and unattempted remain distinct; stopped outcome and scope are explicit.
+The click rechecks the current account, operation admissions, mounted address and effect projection. It reads no
+additional provider rows and retains only the current view and one transient local download. Source XML, titles,
+notes, vote values, private upload addresses and native command operands stay out of the file.
+
 Selecting another catalogue target reads that owner's current Entry before replacement consent. The extra cost is
 one authenticated point read per selection and one eight-row native page refresh after a changed-target review.
 

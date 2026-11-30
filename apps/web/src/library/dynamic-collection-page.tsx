@@ -138,8 +138,10 @@ function DynamicCollectionPageLifetime({
   // The route's reader closes over the originating filter; callback churn must not retarget a timer.
   const origin = useRef({ read: readMembers, id: page.id, cursor: page.cursor });
   const active = useRef(false);
+  const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => {
     active.current = true;
+    setMounted(true);
     return () => {
       active.current = false;
     };
@@ -482,12 +484,7 @@ function DynamicCollectionPageLifetime({
             comparisonDefinitions={current.comparisonDefinitions}
             currentHref={resultsHref}
             collection={{ ...(current.builtinKind ? { builtinKind: current.builtinKind } : {}) }}
-            viewerProjection={collectionViewerProjection(
-              current.viewerFacts,
-              current.provenance,
-              viewerId,
-              Boolean(viewerId && active.current),
-            )}
+            viewerProjection={collectionViewerProjection(current.viewerFacts, current.provenance, viewerId, mounted)}
             onCopy={({ subject }) => {
               if (!subject) return;
               const title = displayLibraryTitle(subject.label, locale).text;

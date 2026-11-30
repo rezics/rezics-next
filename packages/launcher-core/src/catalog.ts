@@ -141,10 +141,10 @@ export class Catalog {
     return found;
   }
 
-  async releases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>> {
+  async releases(packageId: string, cursor?: string, signal?: AbortSignal): Promise<Page<CatalogRelease>> {
     const url = this.packageUrl(packageId, '/releases');
     if (cursor) url.searchParams.set('cursor', cursor);
-    return v.parse(releasePage, await getJson(this.fetcher, url));
+    return v.parse(releasePage, await getJson(this.fetcher, url, signal));
   }
 
   async exact(ref: ReleaseRef, signal?: AbortSignal): Promise<CatalogRelease> {

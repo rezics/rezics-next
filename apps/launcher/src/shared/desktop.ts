@@ -84,6 +84,7 @@ export type DesktopApi = Omit<
   | 'setVisualNovelAssociation'
   | 'readRezicsLibraryPage'
   | 'installPackage'
+  | 'installOpenSourceRelease'
   | 'exportSnapshot'
   | 'importSnapshot'
   | 'restoreSnapshot'
@@ -111,6 +112,7 @@ export type DesktopApi = Omit<
     attemptId: string,
     instanceId?: string,
   ): Promise<boolean>;
+  installOpenSourceRelease(review: ReleaseRef & { revision: string }, attemptId: string): Promise<Instance | false>;
   cancelPackageInstall(attemptId: string): Promise<boolean>;
   listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
   reorderOverlayExtensions(packageIds: string[], orderRevision: string): Promise<void>;
