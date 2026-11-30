@@ -5,7 +5,9 @@ import type { AccessClient, AccountActor, AccessContext, Resource } from '../../
 import { isExposureGroup } from '@rezics/access';
 export declare const GLOBAL_CONTEXT: Resource;
 export { isExposureGroup };
-/** Private trials require the account's exact platform grant. */
+export declare const CHECKIN_GLOBAL_XP_GATE = "checkin_global_xp";
+export declare const CHECKIN_SPACE_XP_GATE = "checkin_space_xp";
+/** Private reward and contribution groups require the account's exact platform grant. */
 export declare function requiresExplicitExposureGrant(group: string): boolean;
 export declare function gateAuthorityActions(group: string): readonly string[];
 export declare function readExplicitExposureGrant(client: AccessClient, group: string, accountId: string, at?: string): Promise<boolean>;

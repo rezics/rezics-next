@@ -71,6 +71,17 @@ END),
 
 
 --
+-- Name: scope_check_in; Type: TABLE; Schema: incentive; Owner: -
+--
+
+CREATE TABLE incentive.scope_check_in (
+    account_id uuid NOT NULL,
+    scope_id uuid NOT NULL,
+    day date NOT NULL
+);
+
+
+--
 -- Name: first_post_action first_post_action_action_id_key; Type: CONSTRAINT; Schema: incentive; Owner: -
 --
 
@@ -100,6 +111,14 @@ ALTER TABLE ONLY incentive.first_post
 
 ALTER TABLE ONLY incentive.first_post
     ADD CONSTRAINT first_post_source_event_id_key UNIQUE (source_event_id);
+
+
+--
+-- Name: scope_check_in scope_check_in_pkey; Type: CONSTRAINT; Schema: incentive; Owner: -
+--
+
+ALTER TABLE ONLY incentive.scope_check_in
+    ADD CONSTRAINT scope_check_in_pkey PRIMARY KEY (account_id, scope_id);
 
 
 --

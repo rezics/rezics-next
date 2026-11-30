@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { AccessClient } from '../request/access.ts';
 declare const track = "contribution";
 declare const version = 1;
 export type ContributionProgress = Readonly<{
@@ -45,7 +46,9 @@ export declare class ProgressionConflictError extends Error {
 export declare function findFirstPostXpGrant(pool: Pool, input: GrantInput): Promise<XpEntryReceipt | null>;
 /** Trusted owner port for a previously admitted first-post action. */
 export declare function grantFirstPostXp(pool: Pool, input: GrantInput, guard?: (client: PoolClient) => Promise<void>): Promise<XpEntryReceipt>;
-/** Append the sole compensation against an admitted grant and preserve its history. */
+/** Append the sole compensation on the owning write transaction and preserve its history. */
+export declare function applyContributionXpCorrection(client: AccessClient, input: CorrectionInput): Promise<XpEntryReceipt>;
+/** Trusted correction port for callers already responsible for the account fence. */
 export declare function correctContributionXp(pool: Pool, input: CorrectionInput): Promise<XpEntryReceipt>;
 /** The composition must admit the current recipient before reaching this private owner read. */
 export declare function readContributionProgress(pool: Pool, accountId: string): Promise<ContributionProgress>;

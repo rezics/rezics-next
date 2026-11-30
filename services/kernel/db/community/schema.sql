@@ -223,6 +223,7 @@ CREATE FUNCTION community.guard_publication() RETURNS trigger
 BEGIN
   IF TG_OP = 'UPDATE' AND OLD.actor IS NOT NULL AND NEW.actor IS NULL
      AND (to_jsonb(NEW) - 'actor') = (to_jsonb(OLD) - 'actor') THEN
+    NEW.recorded_transaction_id := NULL;
     RETURN NEW;
   END IF;
   RAISE EXCEPTION 'Publication records are append-only' USING ERRCODE = '23514';
@@ -1131,6 +1132,7 @@ CREATE TABLE community.publication (
     subject_revision_id uuid,
     actor uuid,
     created_at timestamp with time zone NOT NULL,
+    recorded_transaction_id uuid,
     CONSTRAINT publication_check CHECK ((predecessor <> publication_id)),
     CONSTRAINT publication_check1 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
     CONSTRAINT publication_check2 CHECK ((route = ((get_byte(uuid_send(publication_id), 10) * 256) + get_byte(uuid_send(publication_id), 11)))),

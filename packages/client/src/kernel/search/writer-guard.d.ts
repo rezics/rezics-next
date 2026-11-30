@@ -7,6 +7,7 @@ import type { StoredSource } from './identity-receiving-native-internal.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
 import repairWriters from './public-filter-custody-repair-writers.sql.d.ts';
 import { type IndexAction, type SubjectDocument } from './document.ts';
+import type { PreparedIdentityIndexDocument } from './identity-search-writer-document.ts';
 import { type OpenSearch, type SearchRequestWork } from './opensearch.ts';
 import { type SubjectListingSource, type SubjectSource } from './source.ts';
 import { readDiscoveryWriterPhysicalTarget, type DiscoveryProjection, type DiscoveryRepairEffect } from './account-discovery.ts';
@@ -194,7 +195,7 @@ export type SearchWriterNativeCustody = SearchWriterGuard & Readonly<{
         fenceGeneration: string;
         close: string | null;
     }>>;
-    prepareIdentityAction(tx: CommandTransaction, job: IdentityJobRef, original: string, planId: string, admission: SearchIdentityWriterAdmission, document?: SubjectDocument): Promise<Readonly<{
+    prepareIdentityAction(tx: CommandTransaction, job: IdentityJobRef, original: string, planId: string, admission: SearchIdentityWriterAdmission, canonical?: Pick<PreparedIdentityIndexDocument, 'document' | 'compare'>): Promise<Readonly<{
         close: IdentityNativeReceipt;
         physicalGeneration: number;
         enrollmentGeneration: bigint;

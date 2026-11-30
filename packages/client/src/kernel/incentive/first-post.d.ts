@@ -49,12 +49,14 @@ type Admission = {
 };
 export declare function firstPostSourceTime(value: string): string;
 export declare function readFirstPostReceipt(pool: Pool, accountId: string, deadline?: number): Promise<FirstPostReceipt | null>;
+/** Read the original claim identity without disclosing action or owner receipts. */
+export declare function readFirstPostClaimEventId(client: AccessClient, accountId: string): Promise<string | null>;
 /** Select a takedown only for the configured recipient's existing source claim. */
 export declare function firstPostClaimMatches(client: AccessClient, accountId: string, postId: string): Promise<boolean>;
 /** A new owner write holds this claim open on its own transaction until commit. */
 export declare function lockFirstPostIssuance(client: AccessClient, accountId: string): Promise<boolean>;
 /** A producer-attested withdrawal stops new issuance and survives lost acknowledgement. */
-export declare function retainFirstPostWithdrawal(pool: Pool, accountId: string, original: OpeningPublicationLocator, withdrawalEventId: string): Promise<boolean>;
+export declare function retainFirstPostWithdrawal(client: AccessClient, accountId: string, original: OpeningPublicationLocator, withdrawalEventId: string): Promise<boolean>;
 export declare function createFirstPostIncentive(pool: Pool, ports: FirstPostPorts): {
     admit: (input: RetainedFirstPostSource) => Promise<Admission>;
     settle: (accountId: string) => Promise<void>;

@@ -268,9 +268,9 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
       CheckInRepresentation<T>
     >;
   }
-  const global = mountGlobalCheckIn(app, handler);
-  const space = mountSpaceCheckIn(app, handler);
-  return app as typeof global & typeof space;
+  mountGlobalCheckIn(app, handler);
+  mountSpaceCheckIn(app, handler);
+  return app as unknown as CheckInRoutes;
 }
 
 type CheckInApp = ReturnType<typeof createApp>;

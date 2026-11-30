@@ -2,9 +2,12 @@ import type { Pool, PoolClient } from 'pg';
 import type { createApp } from '../http/app.ts';
 import type { Admission, AdmissionYield } from '../http/request.ts';
 import { type AccessCheck, type Resource } from '../request/access.ts';
+import { type AchievementProfilePublicationReader } from './read.ts';
 export type AchievementRouteDependencies = {
     pool: Pool;
+    node?: string;
     isProfileVisible(client: PoolClient, accountId: string): Promise<boolean>;
+    readProfilePublication?: AchievementProfilePublicationReader;
 };
 type Action = 'account:read' | 'account:update' | 'exposure:manage_read' | 'exposure:open';
 /** Private trial routes. Holding the trial gate does not authorize platform operations. */

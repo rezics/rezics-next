@@ -28,6 +28,38 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: check_in_xp_entry; Type: TABLE; Schema: progression; Owner: -
+--
+
+CREATE TABLE progression.check_in_xp_entry (
+    account_id uuid NOT NULL,
+    scope_id uuid NOT NULL,
+    day date NOT NULL,
+    version smallint NOT NULL,
+    entry_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    candidate_id uuid NOT NULL,
+    adoption_revision integer NOT NULL,
+    xp_delta smallint NOT NULL,
+    CONSTRAINT check_in_xp_entry_adoption_revision_check CHECK ((adoption_revision > 0)),
+    CONSTRAINT check_in_xp_entry_version_check CHECK ((version = 1)),
+    CONSTRAINT check_in_xp_entry_xp_delta_check CHECK ((xp_delta = 25))
+);
+
+
+--
+-- Name: check_in_xp_total; Type: TABLE; Schema: progression; Owner: -
+--
+
+CREATE TABLE progression.check_in_xp_total (
+    account_id uuid NOT NULL,
+    scope_id uuid NOT NULL,
+    total_xp bigint NOT NULL,
+    CONSTRAINT check_in_xp_total_total_xp_check CHECK (((total_xp >= 0) AND (total_xp <= '9007199254740900'::bigint) AND ((total_xp % (25)::bigint) = 0)))
+);
+
+
+--
 -- Name: xp_entry; Type: TABLE; Schema: progression; Owner: -
 --
 
@@ -53,6 +85,38 @@ END) STORED,
     CONSTRAINT xp_entry_track_check CHECK ((track = 'contribution'::text)),
     CONSTRAINT xp_entry_version_check CHECK ((version = 1))
 );
+
+
+--
+-- Name: check_in_xp_entry check_in_xp_entry_account_id_scope_id_subject_id_candidate__key; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_entry
+    ADD CONSTRAINT check_in_xp_entry_account_id_scope_id_subject_id_candidate__key UNIQUE (account_id, scope_id, subject_id, candidate_id);
+
+
+--
+-- Name: check_in_xp_entry check_in_xp_entry_entry_id_key; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_entry
+    ADD CONSTRAINT check_in_xp_entry_entry_id_key UNIQUE (entry_id);
+
+
+--
+-- Name: check_in_xp_entry check_in_xp_entry_pkey; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_entry
+    ADD CONSTRAINT check_in_xp_entry_pkey PRIMARY KEY (account_id, scope_id, day);
+
+
+--
+-- Name: check_in_xp_total check_in_xp_total_pkey; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_total
+    ADD CONSTRAINT check_in_xp_total_pkey PRIMARY KEY (account_id, scope_id);
 
 
 --
