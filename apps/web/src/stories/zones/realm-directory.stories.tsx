@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../../kernel/fake/directory-zone-identity';
+import { littlePrinceRealm, littlePrinceSpace } from '../../kernel/fake/little-prince-readers';
 import { interfaceRealmHome } from '../../kernel/fake/realm-home-interface';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -12,6 +13,13 @@ import { discoveryHomePlay, ZonePreview } from './preview';
 
 const path = `/zones/${directoryZoneFixtureIds.realms}`;
 const { realm } = interfaceRealmHome(false);
+const entries = [realm, littlePrinceRealm].map(({ realmId, spaceId, title, summary }) => ({
+  realmId,
+  spaceId,
+  name: title,
+  description: summary,
+  avatar: null,
+}));
 let current: PageStoryContext | undefined;
 
 function capture(context: PageStoryContext) {
@@ -31,18 +39,7 @@ function prepareDirectory() {
     if (request.method !== 'GET' || request.headers.has('authorization') || url.searchParams.get('limit') !== '20')
       return Response.json({ code: 'invalid_request' }, { status: 400 });
     const sort = url.searchParams.get('sort');
-    const realms =
-      sort === 'trending'
-        ? []
-        : [
-            {
-              realmId: realm.realmId,
-              spaceId: realm.spaceId,
-              name: realm.title,
-              description: realm.summary,
-              avatar: null,
-            },
-          ];
+    const realms = sort === 'trending' ? [] : entries;
     return Response.json({ realms, next: null });
   }) as typeof fetch;
   globalThis.fetch = fetcher;
@@ -82,37 +79,57 @@ export const PublicHome: Story = {
   name: 'Home',
   play: async (context) => {
     const { canvas } = await directory(context);
-    await expect(await canvas.findByRole('link', { name: realm.title })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/realms/${realm.realmId}`,
-    );
+    for (const entry of entries)
+      await expect(await canvas.findByRole('link', { name: entry.name })).toHaveAttribute(
+        'href',
+        `/${getLocale()}/realms/${entry.realmId}`,
+      );
   },
 };
 
-export const Catalogue: Story = {
-  name: 'Trending and All Realms',
-  render: () => (
+function trendingDirectory() {
+  return (
     <PageStory
       visitor="Signed Out"
       path="/realms/directory?sort=trending#directory"
       prepareFixture={prepareDirectory}
       onReady={capture}
     />
-  ),
+  );
+}
+
+async function trending(context: { canvasElement: HTMLElement }) {
+  const { canvas, title } = await directory(context);
+  const sort = within(canvas.getByRole('group', { name: title }));
+  await expect(sort.getByRole('button', { name: m.realm_discovery_trending() })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(await canvas.findByText(m.realm_discovery_empty())).toBeVisible();
+  await waitFor(() =>
+    expect(current?.router.state.location.publicHref).toBe(`/${getLocale()}${path}?sort=trending#directory`),
+  );
+  return { canvas, sort };
+}
+
+export const Catalogue: Story = {
+  name: 'Trending · empty',
+  render: trendingDirectory,
   play: async (context) => {
-    const { canvas, title } = await directory(context);
-    const sort = within(canvas.getByRole('group', { name: title }));
-    await expect(sort.getByRole('button', { name: m.realm_discovery_trending() })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(await canvas.findByText(m.realm_discovery_empty())).toBeVisible();
-    await waitFor(() =>
-      expect(current?.router.state.location.publicHref).toBe(`/${getLocale()}${path}?sort=trending#directory`),
-    );
+    await trending(context);
+  },
+};
+
+export const SortAndEnter: Story = {
+  tags: ['!dev', 'interaction'],
+  render: trendingDirectory,
+  play: async (context) => {
+    const { canvas, sort } = await trending(context);
     await userEvent.click(sort.getByRole('button', { name: m.realm_directory_all() }));
-    await expect(await canvas.findByRole('link', { name: realm.title })).toBeVisible();
+    const link = await canvas.findByRole('link', { name: littlePrinceRealm.title });
     await waitFor(() => expect(current?.router.state.location.publicHref).toBe(`/${getLocale()}${path}`));
+    await userEvent.click(link);
+    await canvas.findByRole('heading', { level: 1, name: littlePrinceSpace.title });
   },
 };
 

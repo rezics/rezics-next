@@ -46,7 +46,7 @@ export const IndexBookReturn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const heading = (name: string) =>
-      waitFor(() => expect(canvas.getByRole('heading', { name, level: 1, exact: true })).toBeVisible());
+      waitFor(() => expect(canvas.getByRole('heading', { name, level: 1 })).toBeVisible());
     const follow = async (link: HTMLElement) => {
       link.focus();
       await userEvent.keyboard('{Enter}');
@@ -54,7 +54,7 @@ export const IndexBookReturn: Story = {
     const title = 'The Quiet Harbours Atlas';
     const zonePath = `/${getLocale()}/zones/preview/books`;
     await heading('All Books');
-    const book = canvas.getByRole('link', { name: title, exact: true });
+    const book = canvas.getByRole('link', { name: title });
     expect(book).toHaveAttribute('href', `${zonePath}/works/book/quiet-harbours?q=harbours`);
     await follow(book);
     await heading(title);
@@ -63,14 +63,14 @@ export const IndexBookReturn: Story = {
     expect(back).toHaveAttribute('href', `${zonePath}/works?q=harbours#entry-work-quiet-harbours`);
     await follow(back);
     await heading('All Books');
-    expect(canvas.getByRole('searchbox', { name: 'Search', exact: true })).toHaveValue('harbours');
-    const returnedBook = canvas.getByRole('link', { name: title, exact: true });
+    expect(canvas.getByRole('searchbox', { name: 'Search' })).toHaveValue('harbours');
+    const returnedBook = canvas.getByRole('link', { name: title });
     const entry = returnedBook.closest('li');
     expect(entry).toHaveAttribute('id', 'entry-work-quiet-harbours');
     await waitFor(() => expect(entry).toHaveFocus());
 
     const zone = within(canvas.getByRole('region', { name: 'Books Zone sample' }));
-    await follow(zone.getByRole('link', { name: 'Books', exact: true }));
+    await follow(zone.getByRole('link', { name: 'Books' }));
     await heading('Books');
   },
 };

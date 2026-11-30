@@ -106,6 +106,7 @@ export const WithoutIntroductionOrSections: Story = {
 };
 
 export const ContinueAndOpen: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(canvasElement);
@@ -135,6 +136,7 @@ function captureReturnPage(context: PageStoryContext) {
 }
 
 export const HistoryReturnAfterWithdrawal: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => (
     <PageStory
       visitor="Signed Out"
