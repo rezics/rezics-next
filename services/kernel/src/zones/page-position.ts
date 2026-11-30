@@ -56,12 +56,21 @@ const position = Type.Object({
   ),
   exhausted: Type.Boolean(),
 });
+const locator = Type.Object({ generation: Type.String(), revision: Type.String() });
 export const ZonePagePositionSchema = Type.Object({
   reads: Type.Record(Type.String(), position),
-  predecessor: Type.Optional(
+  predecessor: Type.Optional(locator),
+  anchor: Type.Optional(locator),
+  replay: Type.Optional(
     Type.Object({
-      generation: Type.String(),
-      revision: Type.String(),
+      locator,
+      key: Type.String(),
+      position: Type.Object({
+        basis: Type.String(),
+        rows: Type.Array(Type.Object({ id: Type.String(), source: Type.Number() }), { maxItems: 100 }),
+        exhausted: Type.Boolean(),
+      }),
+      next: nullableText,
     }),
   ),
 });

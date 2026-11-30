@@ -87,6 +87,7 @@ export type ContainsCollectionSubject = CollectionSourceCall & {
 
 export interface CollectionSource {
   prepare(input: PrepareCollectionSource): Promise<{ source: PreparedCollectionSource; work: WorkReceipt }>;
+  canonicalFrontier(source: PreparedCollectionSource): { basis: CanonicalBasis; generation: string };
   prefix(
     input: CollectionSourceCall & { readonly afterSubjectId: string | null; readonly candidateLimit?: number },
   ): Promise<CanonicalCollectionPrefix>;
@@ -424,6 +425,59 @@ function createCollectionSourceRuntime(
         : null,
       work: l.receipt(),
     });
+    const positive = (originalSubjectId: string): CollectionSubjectMembership => ({
+      result: true,
+      subjectId: input.subjectId,
+      positiveEvidence: { [nativeEvidence]: true, originalSubjectId },
+      observation: obs,
+      work: l.receipt(),
+    });
+    async function checkOriginal(originalId: string, keyHint?: CanonicalRawKey) {
+      const probe = await l.run((allowance) =>
+        probeNativeCollectionOriginal(dependencies.pool, saved.metadata, {
+          originalId,
+          ...(keyHint ? { keyHint } : {}),
+          ...(input.work ? { tx: input.work.tx } : {}),
+          deadline: input.deadline,
+          allowance,
+        }),
+      );
+      if (probe.result !== 'present') return probe.result;
+      // Work has a live owner transaction. Ordinary reads release the home before resolving both Subject anchors.
+      if (input.work) return 'present';
+      const resolved = await l.bounded(
+        { nativeRows: 8192, nativePoints: 128, statements: 128, bytes: 1024 * 1024 },
+        () =>
+          resolveSubject(dependencies, input.actor, originalId, input.at, {
+            pool: dependencies.pool,
+            deadline: input.deadline,
+          }),
+      );
+      if (resolved?.subjectId !== input.subjectId) return 'absent';
+      await revalidate(input, l, current);
+      // The exact fact and the source admission may move while the Subject anchors are read.
+      const final = await l.run((allowance) =>
+        probeNativeCollectionOriginal(dependencies.pool, saved.metadata, {
+          originalId,
+          keyHint: probe.key,
+          deadline: input.deadline,
+          allowance,
+        }),
+      );
+      return final.result === 'present' ? 'present' : 'not_proven';
+    }
+    // A canonical Subject often remains its own original. A previous native locator can select a merged original.
+    const hinted = input.positiveEvidence?.[nativeEvidence]
+      ? (input.positiveEvidence.originalSubjectId ?? input.subjectId)
+      : input.subjectId;
+    if (
+      !input.work &&
+      !progress &&
+      saved.metadata.authority === 'curated' &&
+      routeOf(hinted) !== null &&
+      (await checkOriginal(hinted)) === 'present'
+    )
+      return positive(hinted);
     const raw = fixedPageWork
       ? COLLECTION_SOURCE_WORK_GROUP_LIMIT
       : input.work && current
@@ -492,58 +546,10 @@ function createCollectionSourceRuntime(
           };
     }
     for (const row of window.rows) {
-      // Probe current original support, then consume the ordinary Semantic original AND terminal guards at T.
-      const probe = await l.run((allowance) =>
-        probeNativeCollectionOriginal(dependencies.pool, saved.metadata, {
-          originalId: row.key.storedSubjectId,
-          keyHint: row.key,
-          ...(input.work ? { tx: input.work.tx } : {}),
-          deadline: input.deadline,
-          allowance,
-        }),
-      );
-      if (probe.result === 'not_proven') return partial('native_evidence');
-      if (probe.result === 'present') {
-        // The admitted native canonical generation supplies structural identity only. No foreign Subject
-        // read is made with the home checkout held; the final ordinary reader still checks both anchors.
-        if (input.work) {
-          return {
-            result: true,
-            subjectId: input.subjectId,
-            positiveEvidence: { [nativeEvidence]: true, originalSubjectId: probe.key.storedSubjectId },
-            observation: obs,
-            work: l.receipt(),
-          };
-        }
-        const resolved = await l.bounded(
-          { nativeRows: 8192, nativePoints: 128, statements: 128, bytes: 1024 * 1024 },
-          () =>
-            resolveSubject(dependencies, input.actor, row.key.storedSubjectId, input.at, {
-              pool: dependencies.pool,
-              deadline: input.deadline,
-            }),
-        );
-        if (resolved?.subjectId === input.subjectId) {
-          await revalidate(input, l, current);
-          // A positive is issued only after a fresh fact reread as well as source/scope admission.
-          const final = await l.run((allowance) =>
-            probeNativeCollectionOriginal(dependencies.pool, saved.metadata, {
-              originalId: row.key.storedSubjectId,
-              keyHint: probe.key,
-              deadline: input.deadline,
-              allowance,
-            }),
-          );
-          if (final.result !== 'present') return partial('native_evidence');
-          return {
-            result: true,
-            subjectId: input.subjectId,
-            positiveEvidence: { [nativeEvidence]: true, originalSubjectId: probe.key.storedSubjectId },
-            observation: obs,
-            work: l.receipt(),
-          };
-        }
-      }
+      // A current original and its current Subject anchors must both support the selected canonical member.
+      const result = await checkOriginal(row.key.storedSubjectId, row.key);
+      if (result === 'not_proven') return partial('native_evidence');
+      if (result === 'present') return positive(row.key.storedSubjectId);
       after = row.key;
     }
     if (!window.exhausted) return partial('allowance');
@@ -557,6 +563,11 @@ function createCollectionSourceRuntime(
     };
   }
   return {
+    canonicalFrontier(source) {
+      const saved = prepared.get(source);
+      if (!saved) throw new ProblemError('invalid_cursor');
+      return { basis: saved.basis, generation: saved.generation };
+    },
     prepare(input) {
       return guarded(input, async (l, current) => {
         const route = routeOf(input.collectionId);
