@@ -15,6 +15,8 @@ import { LiteraryReader } from '../src/features/catalogue/literary-reader/view';
 import { LiteraryOverviewDestinations } from '../src/features/catalogue/literary-reader/overview';
 import { literaryWorkIdentity } from '../src/features/catalogue/literary-reader/model';
 import { subjectTabs } from '../src/features/pages/views';
+import { threadLocation } from '../src/threads/thread-href';
+import { ReadingCommunity } from '../src/features/pages/reading-community';
 import { subjectPageMessages, viewTabLabels } from '../src/features/pages/route-support';
 import { CandidateValue } from '../src/features/pages/scalar-value';
 import { ReadingOverviewContext } from '../src/features/pages/reading-overview';
@@ -116,6 +118,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const header = html.indexOf('data-slot="subject-header"');
     const summary = html.indexOf('data-slot="subject-summary"');
     const reviews = html.indexOf('data-slot="review-list"');
+    const community = html.indexOf('data-slot="reading-community"');
     const tools = html.indexOf('data-slot="reading-overview-tools"');
     expect(html.match(/data-slot="subject-header"/g)).toHaveLength(1);
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
@@ -125,7 +128,8 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const ratings = html.indexOf('data-slot="work-ratings"');
     expect(ratings).toBeGreaterThan(summary);
     expect(reviews).toBeGreaterThan(ratings);
-    expect(tools).toBeGreaterThan(reviews);
+    expect(community).toBeGreaterThan(reviews);
+    expect(tools).toBeGreaterThan(community);
     expect(html).toContain('data-slot="subject-library-actions"');
     expect(html.slice(header, summary).match(/href="#work-ratings"/g)).toHaveLength(1);
     expect(html).toContain('1,203');
@@ -163,6 +167,74 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(failed.html).toContain('data-slot="reading-overview-tools"');
   });
 }
+
+test('community destinations retain population and return, distinguish supplied counts and omit closed views', () => {
+  const base = '/en/subjects/00000000-0000-4000-8000-000000007803/the-last-observatory';
+  const realm = '00000000-0000-4000-8000-000000000001';
+  const returnTo = `${base}#subject-heading`;
+  const navigation = { base, locale: 'en', realm, returnTo, labels: viewTabLabels() };
+  const html = renderToStaticMarkup(
+    <ReadingCommunity
+      {...navigation}
+      tabs={[
+        { view: 'overview' },
+        { view: 'reviews' },
+        { view: 'discussion', count: { value: 0, relation: 'exact' } },
+        { view: 'lists', count: { value: 1234, relation: 'lower_bound' } },
+      ]}
+    />,
+  );
+  for (const view of ['reviews', 'discussion', 'lists']) {
+    expect(html).toContain(`href="${base}/${view}?realm=${realm}&amp;via=${encodeURIComponent(returnTo)}"`);
+  }
+  const text = html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  expect(text).toBe('Join the conversation Discussion 0 Reviews Lists 1,234+');
+  expect(renderToStaticMarkup(<ReadingCommunity {...navigation} tabs={[{ view: 'details' }]} />)).toBe('');
+});
+
+test('community previews link directly to admitted first-page titles and leave cursor pages at the destination', () => {
+  const { page, identity } = readingOverviewExample('anime');
+  const community = page.community!;
+  const region = community.regions.review!;
+  if (region.state !== 'ready') throw new Error('expected a native review');
+  const thread = region.threads[0]!;
+  const navigation = {
+    base: '/en/subjects/work',
+    locale: 'en',
+    labels: viewTabLabels(),
+    tabs: [{ view: 'reviews' } as const],
+  };
+  const href = threadLocation('en', thread);
+  const preview = renderToStaticMarkup(<ReadingCommunity {...navigation} community={community} />);
+  expect(preview).toContain(`href="${href}"`);
+  expect(preview).toContain(thread.title!);
+  const continued = renderToStaticMarkup(
+    <ReadingCommunity
+      {...navigation}
+      community={{
+        ...community,
+        regions: {
+          review: {
+            ...region,
+            request: {
+              kind: 'subjectThreads',
+              id: identity.id,
+              threadKind: 'review',
+              place: region.context.place.id,
+              limit: 20,
+              cursor: 'next',
+            },
+          },
+        },
+      }}
+    />,
+  );
+  expect(continued).not.toContain(href);
+  expect(continued).toContain('data-view="reviews"');
+});
 
 test('shelf links preserve admitted names and languages while both literary consumers use human fallback guidance', () => {
   const fixture = readingOverviewExample('book');

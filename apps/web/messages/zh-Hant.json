@@ -12467,6 +12467,7 @@
   "subject_community_board": "開啟看板",
   "subject_community_board_unavailable": "此區塊沒有可用的看板。",
   "subject_community_citation_unavailable": "這則評論的引用無法取得。",
+  "subject_community_join": "參與討論",
   "subject_community_context_current": "目前情境：{subject} · {place}",
   "subject_community_continue": "後面可能還有貼文，請繼續查看下一頁。",
   "subject_community_discuss": "在此看板發起討論",

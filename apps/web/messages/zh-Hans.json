@@ -12467,6 +12467,7 @@
   "subject_community_board": "打开版块",
   "subject_community_board_unavailable": "此部分没有可用的版块。",
   "subject_community_citation_unavailable": "暂时无法获取这条评价的引用信息。",
+  "subject_community_join": "参与讨论",
   "subject_community_context_current": "当前上下文：{subject} · {place}",
   "subject_community_continue": "后面可能还有帖子，请继续查看下一页。",
   "subject_community_discuss": "在此版块发起讨论",

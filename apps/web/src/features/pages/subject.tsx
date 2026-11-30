@@ -93,6 +93,7 @@ import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout'
 import { CompositionRender, type PageDocument } from './render';
 import { linkClass, linkColor, PlainLink, spoilerLevel, type PageLink } from './shared';
 import { ViewTabs, viewNavigationHref, type ViewTabLabels } from './view-tabs';
+import { ReadingCommunity } from './reading-community';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
   SubjectCommunityContext,
@@ -1652,6 +1653,13 @@ export function SubjectPage({
                               components={pageComponents(framed)}
                               root={CompositionRoot}
                             />
+                            {viewNavigation && (
+                              <ReadingCommunity
+                                {...viewNavigation}
+                                community={page.community}
+                                queryKey={communityQueryKey}
+                              />
+                            )}
                             {literarySubject && (
                               <LiteraryOverviewDestinations
                                 anchor
