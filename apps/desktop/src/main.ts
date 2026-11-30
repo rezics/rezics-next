@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell, WebContentsView } from 'electron';
+import { developmentProfileName } from './development-profile';
+import { admittedExportFilename } from './export-download';
 import { openCollectionExport } from './open-export';
 import {
   externalWebLink,
@@ -24,11 +26,13 @@ const productionOrigins = { webOrigin: 'https://rezics.com', authOrigin: 'https:
 const originFile = join(import.meta.dirname, 'origins.json');
 const development = existsSync(originFile);
 const origins = development ? readDevelopmentOrigins() : productionOrigins;
+const websiteOnly = { webOrigin: origins.webOrigin, authOrigin: origins.webOrigin };
 if (app.commandLine.hasSwitch('no-sandbox')) {
   console.error('REZICS Desktop requires the Chromium sandbox.');
   process.exit(1);
 }
-const userData = join(app.getPath('appData'), development ? 'REZICS Desktop Dev' : 'REZICS Desktop');
+const profileName = development ? developmentProfileName(origins.webOrigin, origins.authOrigin) : 'REZICS Desktop';
+const userData = join(app.getPath('appData'), profileName);
 mkdirSync(userData, { recursive: true, mode: 0o700 });
 app.setPath('userData', userData);
 const checkpoint = join(userData, 'workspace.json');
@@ -92,11 +96,50 @@ function readDevelopmentOrigins(): typeof productionOrigins {
 function start(): (route?: SubjectRoute) => void {
   registerShell();
   const webSession = session.fromPartition('persist:rezics-web', { cache: false });
+  const productPreferences = {
+    session: webSession,
+    sandbox: true,
+    nodeIntegration: false,
+    contextIsolation: true,
+    webviewTag: false,
+    webSecurity: true,
+  };
   for (const partition of [session.defaultSession, webSession]) {
     partition.setPermissionCheckHandler(() => false);
     partition.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
-    partition.on('will-download', (event) => event.preventDefault());
   }
+  const productContents = new Set<Electron.WebContents>();
+  const pendingSave = new WeakSet<Electron.WebContents>();
+  session.defaultSession.on('will-download', (event) => event.preventDefault());
+  webSession.on('will-download', (event, item, contents, frame) => {
+    if (
+      !productContents.has(contents) ||
+      frame === null ||
+      frame !== contents.mainFrame ||
+      pendingSave.has(contents) ||
+      !isTrustedNavigation(frame.url, websiteOnly)
+    ) {
+      event.preventDefault();
+      return;
+    }
+    const filename = admittedExportFilename(origins.webOrigin, {
+      initiatorOrigin: item.getInitiatorOrigin(),
+      urlChain: item.getURLChain(),
+      mediaType: item.getMimeType(),
+      filename: item.getFilename(),
+    });
+    if (!filename) {
+      event.preventDefault();
+      return;
+    }
+    pendingSave.add(contents);
+    item.once('done', () => pendingSave.delete(contents));
+    item.setSaveDialogOptions({
+      title: 'Save REZICS Export',
+      defaultPath: filename,
+      properties: ['showOverwriteConfirmation', 'dontAddToRecent'],
+    });
+  });
 
   let state: WorkspaceState = readWorkspaceState(checkpoint) ?? { version: 1 };
   let current: BrowserWindow | undefined;
@@ -182,6 +225,64 @@ function start(): (route?: SubjectRoute) => void {
     }
   }
 
+  function guardProductContents(contents: Electron.WebContents, window: BrowserWindow) {
+    productContents.add(contents);
+    contents.once('destroyed', () => productContents.delete(contents));
+    contents.on('will-attach-webview', (event) => event.preventDefault());
+    contents.on('content-bounds-updated', (event) => event.preventDefault());
+    const guardNavigation = (event: { url: string; isMainFrame: boolean; preventDefault(): void }) => {
+      if (isTrustedNavigation(event.url, origins)) return;
+      if (!event.isMainFrame && externalWebLink(event.url)?.startsWith('https://')) return;
+      event.preventDefault();
+    };
+    contents.on('will-frame-navigate', guardNavigation);
+    contents.on('will-redirect', guardNavigation);
+    contents.setWindowOpenHandler(({ url, referrer, features, postBody }) => {
+      if (
+        contents.focusedFrame !== contents.mainFrame ||
+        !isTrustedNavigation(contents.getURL(), websiteOnly) ||
+        !isTrustedNavigation(url, websiteOnly) ||
+        (referrer.url && !isTrustedNavigation(referrer.url, websiteOnly)) ||
+        postBody ||
+        features.split(',').some((value) => !['', 'noopener', 'noreferrer'].includes(value.trim()))
+      )
+        return { action: 'deny' };
+      setImmediate(() => {
+        if (window.isDestroyed() || contents.isDestroyed() || !isTrustedNavigation(contents.getURL(), websiteOnly)) {
+          return;
+        }
+        const popup = new BrowserWindow({
+          parent: window,
+          width: 1100,
+          height: 760,
+          title: 'REZICS Desktop',
+          webPreferences: productPreferences,
+        });
+        guardProductContents(popup.webContents, popup);
+        void popup.loadURL(url).catch(() => {
+          if (!popup.isDestroyed() && !popup.webContents.getURL()) popup.close();
+        });
+      });
+      return { action: 'deny' };
+    });
+    contents.on('context-menu', (_event, params) => {
+      if (!(params.frame === contents.mainFrame && isTrustedNavigation(params.frameURL, origins))) return;
+      const link = externalWebLink(params.linkURL);
+      if (link && !isTrustedNavigation(link, origins)) {
+        Menu.buildFromTemplate([
+          {
+            label: 'Open link in browser…',
+            click: () => void handOff(window, link),
+          },
+        ]).popup({ window });
+      } else if (params.isEditable || params.selectionText) {
+        Menu.buildFromTemplate(
+          params.isEditable ? [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }] : [{ role: 'copy' }],
+        ).popup({ window });
+      }
+    });
+  }
+
   function createWindow(requested: SubjectRoute | undefined) {
     const primary = screen.getPrimaryDisplay();
     const workAreas = [
@@ -206,17 +307,11 @@ function start(): (route?: SubjectRoute) => void {
         preload: join(import.meta.dirname, 'preload.cjs'),
       },
     });
-    const view = new WebContentsView({
-      webPreferences: {
-        session: webSession,
-        sandbox: true,
-        nodeIntegration: false,
-        contextIsolation: true,
-      },
-    });
+    const view = new WebContentsView({ webPreferences: productPreferences });
     const contents = view.webContents;
     current = window;
     window.contentView.addChildView(view);
+    guardProductContents(contents, window);
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-frame-navigate', (event) => event.preventDefault());
     window.webContents.on('will-redirect', (event) => event.preventDefault());
@@ -255,7 +350,7 @@ function start(): (route?: SubjectRoute) => void {
       checkpointTimer = setTimeout(persist, 250);
     };
     const remember = (url: string) => {
-      if (!isTrustedNavigation(url, { ...origins, authOrigin: origins.webOrigin })) return;
+      if (!isTrustedNavigation(url, websiteOnly)) return;
       lastWebsiteUrl = url;
       const subject = parseSubjectLink(url, origins.webOrigin);
       if (!subject || (subject.id === state.subject?.id && subject.locale === state.subject.locale)) return;
@@ -264,19 +359,10 @@ function start(): (route?: SubjectRoute) => void {
       persist();
     };
 
-    contents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    contents.on('will-attach-webview', (event) => event.preventDefault());
-    const guardNavigation = (event: { url: string; isMainFrame: boolean; preventDefault(): void }) => {
-      if (isTrustedNavigation(event.url, origins)) return;
-      if (!event.isMainFrame && externalWebLink(event.url)?.startsWith('https://')) return;
-      event.preventDefault();
-    };
-    contents.on('will-frame-navigate', guardNavigation);
-    contents.on('will-redirect', guardNavigation);
     contents.on('did-start-navigation', (event) => {
       if (event.isMainFrame && !event.isSameDocument) {
         responseAdmitted = false;
-        if (isTrustedNavigation(event.url, { ...origins, authOrigin: origins.webOrigin })) lastWebsiteUrl = event.url;
+        if (isTrustedNavigation(event.url, websiteOnly)) lastWebsiteUrl = event.url;
       }
     });
     contents.on('did-navigate', (_event, url, status) => {
@@ -292,23 +378,6 @@ function start(): (route?: SubjectRoute) => void {
       if (mainFrame && code !== -3) showRecovery();
     });
     contents.on('render-process-gone', showRecovery);
-    contents.on('context-menu', (_event, params) => {
-      if (!(params.frame === contents.mainFrame && isTrustedNavigation(params.frameURL, origins))) return;
-      const link = externalWebLink(params.linkURL);
-      if (link && !isTrustedNavigation(link, origins)) {
-        Menu.buildFromTemplate([
-          {
-            label: 'Open link in browser…',
-            click: () => void handOff(window, link),
-          },
-        ]).popup({ window });
-      } else if (params.isEditable || params.selectionText) {
-        Menu.buildFromTemplate(
-          params.isEditable ? [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }] : [{ role: 'copy' }],
-        ).popup({ window });
-      }
-    });
-
     const navigate = (href: string) => {
       if (!isTrustedNavigation(href, origins)) return;
       setSubjectEntry(false);

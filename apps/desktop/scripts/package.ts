@@ -50,6 +50,7 @@ await build({
       onlyLoadAppFromAsar: true,
     },
     linux: { category: 'Network', executableArgs: [] },
+    nsis: { include: resolve(desktopRoot, 'scripts/windows-installer.nsh') },
     npmRebuild: false,
     ...(useInstalledDist ? { electronDist } : {}),
   },
