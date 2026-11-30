@@ -59,6 +59,7 @@ const nativePrefixes = [
   '/logout/',
   '/signin/',
   '/sessions/',
+  '/email-change/',
   '/passkeys/',
   '/api/',
   '/oauth2/',

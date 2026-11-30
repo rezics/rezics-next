@@ -31,6 +31,7 @@ import type {
   NativeWorkflowProofPorts as AuthWorkflowProofPorts,
   TrustedAccessPorts,
   BarrierProofPort,
+  EmailChangeProofPort,
   ProvisioningEvidencePort,
   OriginalLifecycleRequest,
 } from '@rezics/auth-contract';
@@ -56,6 +57,8 @@ export { createAuthDeletionHandleRead } from './management-source.ts';
 import { acknowledgeErasure } from './erasure.ts';
 import { createRegistrationProofBindings } from './registration-proof.ts';
 import { createAuthBarrierCapabilities, createWebsiteSessionInvalidation } from './auth-barriers.ts';
+import { createEmailChangeBarrierCapabilities } from './email-change-barriers.ts';
+import { createEmailChangeManagement } from './email-change-management.ts';
 import { createCredentialCapability } from './auth-credential-capability.ts';
 import { createOperatorSessionCapability } from './auth-session-capability.ts';
 import {
@@ -93,6 +96,8 @@ export type NativeWorkflowProofPorts = {
 export type NativeAccountBindingProofs = {
   provisioning: ProvisioningEvidencePort;
   barriers: BarrierProofPort;
+  /** Actual committed Auth email applying claim and applied address CAS. */
+  emailChange?: EmailChangeProofPort;
   workflow: NativeWorkflowProofPorts;
   recoveryEvidence?: (reference: unknown) => Promise<RecoveryEvidence | null>;
 };
@@ -398,6 +403,13 @@ export function createNativeAccountBindings(config: NativeAccountBindingsConfig)
       },
     }),
     ...barriers.trustedAccess,
+    ...(proofs.emailChange
+      ? createEmailChangeBarrierCapabilities({
+          lifecycle: internalLifecycle,
+          proofs: proofs.emailChange,
+          management: createEmailChangeManagement({ pool, access, actions }),
+        })
+      : {}),
     invalidateAccount: (input) =>
       input.reason === 'consent-reduction'
         ? barriers.trustedAccess.invalidateAccount(input)

@@ -71,6 +71,7 @@ import {
   withDevelopmentDatabase,
 } from './dev-stack-native.ts';
 import { StackFixtureLifetime } from './dev-stack-lifetime.ts';
+import { localStackEmailChangeDelivery } from './dev-email-change-delivery.ts';
 
 export const root = resolve(import.meta.dir, '../../..');
 const state = resolve(root, '.temp/local-stack');
@@ -693,6 +694,7 @@ export async function assemble(options?: {
   authDatabaseUrl: string;
   keys: DevelopmentKeys;
   recoveryDelivery?: import('../src/index.ts').AuthServiceOptions['recoveryDelivery'];
+  emailChangeDelivery?: import('../src/index.ts').AuthServiceOptions['emailChangeDelivery'];
   registrationOnly?: true;
 }) {
   const registrationOnly = options?.registrationOnly;
@@ -803,6 +805,7 @@ export async function assemble(options?: {
         workflow: proofs,
         provisioning: auth.createProvisioningEvidenceVerifier({ database }),
         barriers: auth.createBarrierProofVerifier({ database }),
+        emailChange: auth.createEmailChangeProofVerifier(database, keys.secret),
       },
     });
     const host = await phase(
@@ -820,6 +823,8 @@ export async function assemble(options?: {
         access: bindings.workflowPorts,
         siteActions: actions,
         recoveryDelivery: options?.recoveryDelivery ?? localStackRecoveryDelivery(),
+        emailChangeDelivery:
+          options?.emailChangeDelivery ?? localStackEmailChangeDelivery(resolve(state, 'email-change')),
         accountOperations: bindings.accountOperations,
         accountManagementReads: bindings.accountManagementReads,
         // The local widget and verifier never call Cloudflare. Production composition is unchanged.

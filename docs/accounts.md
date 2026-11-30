@@ -317,6 +317,19 @@ upgrade a stale session, and only trusted new-establishment evidence can clear i
 [service.ts][auth-service], [barrier-proofs.ts][barrier-proofs], [auth-barriers.ts][auth-barriers] and
 [Guarded human recovery][auth-recovery].
 
+Changing the private login/recovery email uses a dedicated Auth-owned mailbox-proof and exact address-generation
+apply, with an Access-first `email-change` barrier. The fresh own-human Security profile and mailbox proof
+admit Auth's immutable claim; first native execution additionally requires the existing full `account:manage`
+grant/deny decision on that human, including the consented client scopes. The claim's principal snapshot is not
+new authority, and exact committed continuation never approves another operation. Access advances the authentication epoch and fences the human
+before the address CAS; only the exact committed Auth apply can clear that fence. Old sessions and API credentials
+remain below the new floor, and the person signs in with the new address. A pending email fence cannot be replaced
+by recovery or consent; an earlier committed credential/recovery transition wins against a stale email review.
+Deletion and later protective fences remain authoritative. Lost-response continuation reuses the exact native
+receipt after admission expiry, without renewing proof or granting a new operation. Auth must fence delayed
+old-address sign-in and recovery at its own owner-locked admission boundaries. Addresses, mailbox tokens, delivery
+and their custody stay in Auth; the native policy boundary is [Native Auth barriers][auth-barriers-owner].
+
 Access tokens are ES256 JWTs with `typ: at+jwt` and a `kid`, issued for exactly five minutes. Claims are `iss`,
 `aud`, `sub = account_id`, `client_id`, space-separated `scope`, `authn_epoch`, `iat`, `exp`, `auth_time`, `amr`
 and optional `requested_by`. The production resource identifier and audience are exactly
@@ -958,3 +971,4 @@ external or backup erasure. No provider, retention schedule or deleted-account r
 [auth-boundary]: ../services/auth/README.md#application-boundary-and-configuration
 [auth-host]: ../services/auth/README.md#ordinary-native-host-assembly
 [auth-workflows]: ../services/auth/README.md#durable-account-workflow-host
+[auth-barriers-owner]: ../services/kernel/src/access/README.md#native-auth-barriers

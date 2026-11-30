@@ -6,6 +6,7 @@ import type {
   AuthErasureLiveReceiver,
 } from '@rezics/auth-contract';
 import type { Pool, PoolClient } from 'pg';
+import type { EmailChangeDelivery } from './email-change-delivery.ts';
 import { nativeRoleCoverageComplete } from './erasure-coverage.ts';
 import {
   AuthRestoreAdmissionError,
@@ -363,7 +364,11 @@ async function nextNativeBoundary(database: Pool, generation: string): Promise<P
 /** Isolated scheduling alternates Source and existing native replay durably.
  * No SDK/service/issuer is constructed. A restart resumes this generation's turn
  * and indexed native key; a held native consumer cannot starve other accounts. */
-export async function reconcileRestoredAuthPage(database: Pool, restored: AuthRestoredGeneration): Promise<Pending> {
+export async function reconcileRestoredAuthPage(
+  database: Pool,
+  restored: AuthRestoredGeneration,
+  emailChangeDelivery?: Pick<EmailChangeDelivery, 'erase'>,
+): Promise<Pending> {
   const deadline = Date.now() + 5000;
   const local = restoreDatabaseWithin(database, deadline);
   const turn = (
@@ -394,7 +399,14 @@ export async function reconcileRestoredAuthPage(database: Pool, restored: AuthRe
     restored.generation,
     row.obligation_id,
   ]);
-  const result = await replayRestoredAuthPage(database, restored, row.obligation_id, undefined, deadline);
+  const result = await replayRestoredAuthPage(
+    database,
+    restored,
+    row.obligation_id,
+    undefined,
+    deadline,
+    emailChangeDelivery,
+  );
   await local.query(
     `UPDATE auth_restore_live_work SET state=CASE WHEN r.phase<>${NATIVE_PHASE_END} THEN 'native' WHEN r.copies_completed_at IS NOT NULL THEN 'external'
      WHEN r.native_completed_at IS NOT NULL AND r.consent_completed_at IS NOT NULL THEN 'receiving' ELSE 'native' END

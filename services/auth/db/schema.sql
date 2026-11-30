@@ -463,6 +463,49 @@ END $$;
 
 
 --
+-- Name: auth_email_change_claim_immutable(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_email_change_claim_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF ROW(NEW.account_id,NEW.operation_id,NEW.from_epoch,NEW.claim_digest,NEW.from_verified,NEW.expires_at)
+     IS DISTINCT FROM ROW(OLD.account_id,OLD.operation_id,OLD.from_epoch,OLD.claim_digest,OLD.from_verified,OLD.expires_at)
+     OR (ROW(NEW.source_session_id,NEW.source_client_id,NEW.source_scopes,NEW.bound_claim_digest,NEW.admission_expires_at)
+         IS DISTINCT FROM ROW(OLD.source_session_id,OLD.source_client_id,OLD.source_scopes,OLD.bound_claim_digest,OLD.admission_expires_at)
+         AND (OLD.state<>'pending' OR NEW.state<>'applying'))
+     OR (OLD.receipt_id IS NOT NULL AND
+         ROW(NEW.receipt_id,NEW.applied_epoch) IS DISTINCT FROM ROW(OLD.receipt_id,OLD.applied_epoch))
+     OR (OLD.current_confirmed AND NOT NEW.current_confirmed) OR (OLD.new_confirmed AND NOT NEW.new_confirmed)
+     OR (OLD.notice_status='delivered' AND NEW.notice_status IS DISTINCT FROM OLD.notice_status)
+     OR NOT (NEW.state=OLD.state OR (OLD.state='pending' AND NEW.state IN ('applying','released'))
+         OR (OLD.state='applying' AND NEW.state IN ('applied','released'))
+         OR (OLD.state='applied' AND NEW.state='complete'))
+     OR (ROW(NEW.current_email,NEW.new_email,NEW.current_token_hash,NEW.new_token_hash) IS DISTINCT FROM
+         ROW(OLD.current_email,OLD.new_email,OLD.current_token_hash,OLD.new_token_hash)
+         AND NEW.state<>'released' AND (NEW.state<>'complete' OR NEW.notice_status IS DISTINCT FROM 'delivered'))
+  THEN
+    RAISE EXCEPTION 'Auth email change claim is immutable' USING ERRCODE='55000';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: auth_email_change_owner_admission(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_email_change_owner_admission() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM auth_erasure_admit(NEW.account_id);
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: auth_erasure_admit(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1267,6 +1310,38 @@ END $$;
 
 
 --
+-- Name: auth_guard_email_address(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_guard_email_address() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  applying_operation uuid;
+  applying_email text;
+  apply_context text := current_setting('auth.email_change_operation',true);
+BEGIN
+  IF TG_OP='UPDATE' AND (NEW.email,NEW."emailVerified") IS NOT DISTINCT FROM
+      (OLD.email,OLD."emailVerified") THEN RETURN NEW; END IF;
+
+  SELECT operation_id,new_email INTO applying_operation,applying_email
+    FROM auth_email_change WHERE account_id=NEW.id AND state='applying';
+  IF FOUND AND (TG_OP<>'UPDATE' OR applying_operation::text IS DISTINCT FROM apply_context
+      OR NEW.email IS DISTINCT FROM applying_email OR NOT NEW."emailVerified") THEN
+    RAISE EXCEPTION 'Auth email change already applying' USING ERRCODE='55000';
+  END IF;
+
+  IF NEW.email IS NULL THEN RETURN NEW; END IF;
+  PERFORM auth_lock_email_address(NEW.email);
+  IF EXISTS (SELECT 1 FROM auth_email_change WHERE new_email=lower(NEW.email) AND state='applying'
+      AND (account_id<>NEW.id OR operation_id::text IS DISTINCT FROM apply_context)) THEN
+    RAISE EXCEPTION 'Auth email address unavailable' USING ERRCODE='23505';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: auth_kind_consent_dependency_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1524,6 +1599,17 @@ BEGIN
   END IF;
   RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
 END $$;
+
+
+--
+-- Name: auth_lock_email_address(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.auth_lock_email_address(address text) RETURNS void
+    LANGUAGE sql STRICT
+    AS $$
+  SELECT pg_advisory_xact_lock(hashtextextended('auth-email-address:'||lower(address),0))
+$$;
 
 
 --
@@ -3876,6 +3962,70 @@ CREATE TABLE public.auth_effect_receipt (
 
 
 --
+-- Name: auth_email_change; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_email_change (
+    account_id text NOT NULL,
+    operation_id uuid NOT NULL,
+    from_epoch integer NOT NULL,
+    claim_digest text NOT NULL,
+    current_email text,
+    new_email text,
+    from_verified boolean NOT NULL,
+    current_confirmed boolean NOT NULL,
+    new_confirmed boolean NOT NULL,
+    current_token_hash bytea,
+    new_token_hash bytea,
+    expires_at timestamp with time zone NOT NULL,
+    state text NOT NULL,
+    source_session_id text,
+    source_client_id text,
+    source_scopes text[],
+    bound_claim_digest text,
+    admission_expires_at timestamp with time zone,
+    applied_epoch integer,
+    receipt_id text,
+    notice_status text,
+    CONSTRAINT auth_email_change_application CHECK (((((state = 'pending'::text) AND (source_session_id IS NULL)) OR (state = 'released'::text) OR ((state = ANY (ARRAY['applying'::text, 'applied'::text, 'complete'::text])) AND (source_session_id IS NOT NULL) AND current_confirmed AND new_confirmed)) IS TRUE)),
+    CONSTRAINT auth_email_change_bound_claim_digest_check CHECK ((bound_claim_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT auth_email_change_check CHECK ((admission_expires_at <= expires_at)),
+    CONSTRAINT auth_email_change_claim_digest_check CHECK ((claim_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT auth_email_change_current_email_check CHECK (((length(current_email) >= 1) AND (length(current_email) <= 254))),
+    CONSTRAINT auth_email_change_current_token_hash_check CHECK ((octet_length(current_token_hash) = 32)),
+    CONSTRAINT auth_email_change_from_epoch_check CHECK ((from_epoch >= 0)),
+    CONSTRAINT auth_email_change_new_email_check CHECK ((((length(new_email) >= 1) AND (length(new_email) <= 254)) AND (new_email = lower(new_email)))),
+    CONSTRAINT auth_email_change_new_token_hash_check CHECK ((octet_length(new_token_hash) = 32)),
+    CONSTRAINT auth_email_change_notice_status_check CHECK ((notice_status = ANY (ARRAY['pending'::text, 'delivered'::text]))),
+    CONSTRAINT auth_email_change_payload CHECK ((
+CASE
+    WHEN ((state = 'released'::text) OR ((state = 'complete'::text) AND (notice_status = 'delivered'::text))) THEN ((current_email IS NULL) AND (new_email IS NULL) AND (current_token_hash IS NULL) AND (new_token_hash IS NULL))
+    ELSE ((lower(current_email) <> new_email) AND (new_token_hash IS NOT NULL) AND (from_verified = (current_token_hash IS NULL)) AND ((NOT from_verified) OR current_confirmed))
+END IS TRUE)),
+    CONSTRAINT auth_email_change_principal CHECK (((ROW(source_session_id, source_client_id, source_scopes, bound_claim_digest, admission_expires_at) IS NULL) OR (ROW(source_session_id, source_client_id, source_scopes, bound_claim_digest, admission_expires_at) IS NOT NULL))),
+    CONSTRAINT auth_email_change_receipt CHECK (((((state = ANY (ARRAY['applied'::text, 'complete'::text])) AND ((applied_epoch)::bigint = ((from_epoch)::bigint + 1)) AND (receipt_id IS NOT NULL) AND (notice_status IS NOT NULL)) OR ((state = ANY (ARRAY['pending'::text, 'applying'::text, 'released'::text])) AND (applied_epoch IS NULL) AND (receipt_id IS NULL) AND (notice_status IS NULL))) IS TRUE)),
+    CONSTRAINT auth_email_change_receipt_id_check CHECK (((octet_length(receipt_id) >= 1) AND (octet_length(receipt_id) <= 1024))),
+    CONSTRAINT auth_email_change_source_client_id_check CHECK (((length(source_client_id) >= 1) AND (length(source_client_id) <= 1024))),
+    CONSTRAINT auth_email_change_source_scopes_check CHECK ((((cardinality(source_scopes) >= 1) AND (cardinality(source_scopes) <= 1000)) AND (array_position(source_scopes, NULL::text) IS NULL) AND ('account:manage'::text = ANY (source_scopes)))),
+    CONSTRAINT auth_email_change_source_session_id_check CHECK (((octet_length(source_session_id) >= 1) AND (octet_length(source_session_id) <= 1024))),
+    CONSTRAINT auth_email_change_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'applying'::text, 'applied'::text, 'complete'::text, 'released'::text])))
+);
+
+
+--
+-- Name: auth_email_change_delivery; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_email_change_delivery (
+    account_id text NOT NULL,
+    delivery_id text NOT NULL,
+    kind text NOT NULL,
+    CONSTRAINT auth_email_change_delivery_delivery_id_check CHECK (((octet_length(delivery_id) >= 1) AND (octet_length(delivery_id) <= 80))),
+    CONSTRAINT auth_email_change_delivery_kind_check CHECK ((kind = ANY (ARRAY['verify-current'::text, 'verify-new'::text, 'changed'::text])))
+);
+
+
+--
 -- Name: auth_erased_client; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5137,6 +5287,30 @@ ALTER TABLE ONLY public.auth_effect_receipt
 
 
 --
+-- Name: auth_email_change_delivery auth_email_change_delivery_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_email_change_delivery
+    ADD CONSTRAINT auth_email_change_delivery_pkey PRIMARY KEY (account_id, delivery_id);
+
+
+--
+-- Name: auth_email_change auth_email_change_operation_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_email_change
+    ADD CONSTRAINT auth_email_change_operation_id_key UNIQUE (operation_id);
+
+
+--
+-- Name: auth_email_change auth_email_change_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_email_change
+    ADD CONSTRAINT auth_email_change_pkey PRIMARY KEY (account_id);
+
+
+--
 -- Name: auth_erased_client auth_erased_client_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5717,6 +5891,20 @@ CREATE UNIQUE INDEX auth_credential_reference ON public.auth_effect_receipt USIN
 
 
 --
+-- Name: auth_email_change_address_reservation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX auth_email_change_address_reservation ON public.auth_email_change USING btree (new_email) WHERE (state = 'applying'::text);
+
+
+--
+-- Name: auth_email_change_maintenance; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_email_change_maintenance ON public.auth_email_change USING btree (account_id) WHERE ((state = ANY (ARRAY['applying'::text, 'applied'::text])) OR ((state = 'complete'::text) AND (notice_status = 'pending'::text)));
+
+
+--
 -- Name: auth_erasure_copy_pending; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5819,6 +6007,13 @@ CREATE INDEX auth_restore_live_work_state ON public.auth_restore_live_work USING
 --
 
 CREATE INDEX auth_session_opening_subject_account_id_idx ON public.auth_session_opening USING btree (subject_account_id);
+
+
+--
+-- Name: auth_user_email_normalized; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX auth_user_email_normalized ON public."user" USING btree (lower(email)) WHERE (email IS NOT NULL);
 
 
 --
@@ -7292,6 +7487,27 @@ CREATE TRIGGER auth_credential_stage_immutable BEFORE UPDATE ON public.auth_effe
 
 
 --
+-- Name: auth_email_change auth_email_change_claim_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_email_change_claim_immutable BEFORE UPDATE ON public.auth_email_change FOR EACH ROW EXECUTE FUNCTION public.auth_email_change_claim_immutable();
+
+
+--
+-- Name: auth_email_change_delivery auth_email_change_delivery_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_email_change_delivery_admission BEFORE INSERT OR UPDATE ON public.auth_email_change_delivery FOR EACH ROW EXECUTE FUNCTION public.auth_email_change_owner_admission();
+
+
+--
+-- Name: auth_email_change auth_email_change_owner_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_email_change_owner_admission BEFORE INSERT OR UPDATE ON public.auth_email_change FOR EACH ROW EXECUTE FUNCTION public.auth_email_change_owner_admission();
+
+
+--
 -- Name: auth_erasure auth_erasure_proof_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -7803,6 +8019,13 @@ CREATE TRIGGER erasure_zero_children BEFORE DELETE ON public."user" FOR EACH ROW
 
 
 --
+-- Name: user guard_email_change_address; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER guard_email_change_address BEFORE INSERT OR UPDATE OF email, "emailVerified" ON public."user" FOR EACH ROW EXECUTE FUNCTION public.auth_guard_email_address();
+
+
+--
 -- Name: auth_native_consumer_proof native_proof_minimize; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -8167,6 +8390,22 @@ ALTER TABLE ONLY public.auth_copy_role
 
 ALTER TABLE ONLY public.auth_copy_work
     ADD CONSTRAINT auth_copy_work_parent_workflow_id_fkey FOREIGN KEY (parent_workflow_id) REFERENCES public.auth_copy_work(workflow_id);
+
+
+--
+-- Name: auth_email_change auth_email_change_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_email_change
+    ADD CONSTRAINT auth_email_change_account_id_fkey FOREIGN KEY (account_id) REFERENCES public."user"(id) ON DELETE CASCADE;
+
+
+--
+-- Name: auth_email_change_delivery auth_email_change_delivery_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_email_change_delivery
+    ADD CONSTRAINT auth_email_change_delivery_account_id_fkey FOREIGN KEY (account_id) REFERENCES public."user"(id) ON DELETE RESTRICT;
 
 
 --

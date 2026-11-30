@@ -1,3 +1,14 @@
+import type { EmailChangeAccessPorts } from './email-change-barrier.ts';
+export type {
+  EmailChangePrincipal,
+  EmailChangeBarrierRequest,
+  EmailChangeBarrierReceipt,
+  EmailChangeCompletionRequest,
+  EmailChangeBarrierProof,
+  EmailChangeCompletionProof,
+  EmailChangeProofPort,
+  EmailChangeAccessPorts,
+} from './email-change-barrier.ts';
 export * from './membership-response-bounds';
 export * from './passkey-enrollment-response-bounds';
 export * from './operator-page-response-bounds';
@@ -243,7 +254,11 @@ export type AuthErasureProofPorts = {
 
 /** Internal application ports. Never construct these results from HTTP fields. */
 interface SharedAccessPorts
-  extends AuthErasureProofPorts, Partial<AuthErasureObligationPorts>, Partial<AuthReceivingClosurePorts> {
+  extends
+    AuthErasureProofPorts,
+    Partial<AuthErasureObligationPorts>,
+    Partial<AuthReceivingClosurePorts>,
+    Partial<EmailChangeAccessPorts> {
   /** Private attribution only, resolved before creating a new private copy. */
   readNativeCreationContext?: ReadNativeCreationContext;
   /** Private mechanical consumer only; never current user disclosure or authority. */

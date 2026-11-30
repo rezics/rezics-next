@@ -78,7 +78,6 @@ import {
 import { sanitizedClientIp, verifyTurnstile, type TurnstileConfiguration } from './turnstile.ts';
 import type { Pool } from 'pg';
 import type { AuthService } from './index.ts';
-import { redriveNativeErasure } from './erasure-native.ts';
 import { recordRegistrationActivation, type NativeConsumerRuntime } from './erasure-consumers.ts';
 import { readRegistrationPage, REGISTRATION_EMAIL_MAX_LENGTH } from './registration-page.ts';
 
@@ -1807,10 +1806,7 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       await install({ ...input, registrationId: ref.registrationId });
       return activateRegistration(ref.registrationId);
     },
-    redriveNativeErasure: () =>
-      redriveNativeErasure(database, nativeConsumers, (obligationId) =>
-        auth.internal.fenceKindConsentErasure(obligationId),
-      ),
+    redriveNativeErasure: () => auth.internal.redriveNativeErasure(nativeConsumers),
     async expireDueRegistrations() {
       active();
       let afterExpiry = '-infinity';

@@ -33,8 +33,14 @@ export function createPassageReopen() {
     take(owner: string, page: BookChapterPage) {
       const intent = pending;
       if (!intent) return;
+      if (intent.owner !== owner) {
+        cancel();
+        return;
+      }
+      // The outgoing chapter can still render while the exact destination is loading.
+      if (!matchesCheckpointChapter(intent.address, page)) return;
       cancel();
-      if (intent.owner === owner && matchesCheckpointChapter(intent.address, page)) return intent.address;
+      return intent.address;
     },
     cancel,
   };

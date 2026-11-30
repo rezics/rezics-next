@@ -73,6 +73,7 @@ import {
 import { listSubjectLinks, listSubjectRelations, waitForSubjectLinks } from '../links.ts';
 import { listSubjectGraph } from '../graph.ts';
 import { readSubjectRelationCounts, type SubjectRelationCountResponse } from '../counts.ts';
+import { isNormalizedEditionIsbn, MAX_ISBN_EDITIONS, readIsbnEditions } from '../isbn-editions.ts';
 import { customMethod } from '../../http/custom-method.ts';
 import {
   moderateStatement,
@@ -1218,6 +1219,51 @@ function subjectRoutes(
           if (error instanceof GrantDeniedError) return conceal();
           return candidateError(error);
         }
+      },
+    )
+    .get(
+      '/v1/subjects/isbn',
+      {
+        query: t.Object({ isbn: t.String({ pattern: '^97[89][0-9]{10}$' }) }, { additionalProperties: false }),
+        response: {
+          200: t.Object({
+            complete: t.Boolean(),
+            editions: t.Array(t.Object({ id: t.String({ format: 'uuid' }), label: t.String() }), {
+              maxItems: MAX_ISBN_EDITIONS,
+            }),
+          }),
+          400: problemSchema('invalid_request'),
+          401: unauthorized(),
+          403: problemSchema('forbidden'),
+          503: problemSchema(
+            'semantic_not_ready',
+            'overloaded',
+            'partition_unavailable',
+            'transaction_retry_exhausted',
+            'deadline_exceeded',
+          ),
+        },
+        detail: {
+          operationId: 'subject.lookup_isbn',
+          [requiresNativeAdmission]: true,
+          'x-exposure': 'public',
+          'x-action': 'subject:read',
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      async ({ query, admission, job, set, request }) => {
+        set.headers['cache-control'] = 'no-store';
+        if (!isNormalizedEditionIsbn(query.isbn))
+          throw new ProblemError('invalid_request', { errors: [{ pointer: '/isbn', code: 'invalid_format' }] });
+        const languages = languageRanges(request.headers.get('accept-language'));
+        const result = await admission.run('normal', job, () =>
+          readIsbnEditions(
+            { pool, access: access(), routeKey },
+            { isbn: query.isbn, languages, deadline: job.deadline },
+          ),
+        );
+        requireLiveJob(job);
+        return result;
       },
     )
     .get(

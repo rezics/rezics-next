@@ -773,6 +773,26 @@ Fresh authentication itself replaces the previous issuer session when one is pre
 before that replacement still belongs to its original issuer session. After an interrupted response the Security
 page can read current sessions again, without claiming a count for the interrupted operation or reissuing it.
 
+#### Verified login and recovery email change
+
+Security opens a private change review for the cookie-authenticated interactive account after password or
+passkey step-up. An unverified existing address requires a current mailbox code. The new address always
+requires its own code. Entering a code only confirms its address. The account owner reviews the two addresses
+and explicitly applies the change within the same operation.
+
+Auth reserves the normalized destination before asking Access to advance the account's credential epoch.
+The exact Auth apply transaction changes the verified login and recovery address, revokes sessions from the
+previous epoch, and records the previous-address notice. The member signs in with the new address. A competing
+credential or recovery action that commits first makes the old review stale. Exact previously admitted work
+can finish after the original mailbox expiry, and Auth maintenance reconciles an interrupted apply or notice.
+
+Deployment supplies `emailChangeDelivery` and installs `createEmailChangeProofVerifier` in the native Access
+binding. The receiver supports current/new verification codes and the previous-address notice under separate
+stable IDs. The notice carries no credential or new address. An accepted receipt proves receiver custody.
+Without these capabilities, Security reports the feature unavailable. Local Auth assembly installs the
+owner-only sink in `.temp/local-stack/email-change`. The owner can copy the development code from the private
+message record into Security. File names hash the delivery IDs and contain neither address nor code.
+
 Every own-human credential stage, approval and application requires `auth_time`
 within the last 600 seconds, read from the native session row with cookie caching
 and refresh disabled. This includes `/credential-effects/approve`, password

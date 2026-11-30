@@ -17,11 +17,9 @@ export const saveRealmReadingSchedule = createServerFn({ method: 'POST' })
     if (!authorization || sessionSubject(request) !== data.subject) return 'denied';
 
     try {
-      const route = kernelClient().realms({ realmId: data.realmId });
-      const command = { readingSchedule: data.readingSchedule };
-      const result = await route.patch(command as Parameters<typeof route.patch>[0] & typeof command, {
+      const route = kernelClient(undefined, authorization).realms({ realmId: data.realmId });
+      const result = await route.patch({ readingSchedule: data.readingSchedule }, {
         headers: {
-          authorization,
           'if-match': JSON.stringify(data.head),
           'idempotency-key': JSON.stringify(data.key),
         },

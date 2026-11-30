@@ -9,6 +9,7 @@ import type {
   AuthErasureObligationVerification,
 } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
+import type { EmailChangeDelivery } from './email-change-delivery.ts';
 import { nativeErasurePage } from './erasure-native.ts';
 import { erasureHistoryPage } from './erasure-history.ts';
 import { installNativeRoleCoverage, reconcileNativeRoleCoveragePage } from './erasure-coverage.ts';
@@ -532,6 +533,7 @@ export async function replayRestoredAuthPage(
   id: string,
   runtime?: NativeConsumerRuntime,
   deadline = Date.now() + 5000,
+  emailChangeDelivery?: Pick<EmailChangeDelivery, 'erase'>,
 ): Promise<{ pending: AuthRestorePendingCode }> {
   const inventory = await inventoryFor(database, restored, deadline);
   database = restoreDatabaseWithin(database, deadline);
@@ -576,7 +578,15 @@ export async function replayRestoredAuthPage(
     return { pending: 'receiving-closure-pending' };
   if (await reconcileRestoredAuthCoverage(database, restored)) return { pending: 'native-replay-pending' };
   if (row.phase !== NATIVE_PHASE_END || !row.native_completed_at || !row.consent_completed_at) {
-    const page = await nativeErasurePage(database, id, runtime, restored.generation);
+    const page = await nativeErasurePage(
+      database,
+      id,
+      runtime,
+      restored.generation,
+      undefined,
+      emailChangeDelivery,
+      deadline,
+    );
     return { pending: page.code === 'native-source' ? 'source-consumer-pending' : 'native-replay-pending' };
   }
   if (!(await erasureHistoryPage(database, id, restored.generation))) return { pending: 'receiving-closure-pending' };
@@ -900,12 +910,16 @@ async function checkpointVerification(
 /** Admission precedes handler/issuer/SDK/maintenance construction. Native Source
  * staging is useful progress, never an assertion of external or physical custody.
  */
-export async function requireRestoredAuthAdmission(database: Pool, restored?: AuthRestoredGeneration): Promise<void> {
+export async function requireRestoredAuthAdmission(
+  database: Pool,
+  restored?: AuthRestoredGeneration,
+  emailChangeDelivery?: Pick<EmailChangeDelivery, 'erase'>,
+): Promise<void> {
   if (!restored) {
     const marked = await database.query('SELECT generation FROM auth_restore_generation LIMIT 1');
     if (marked.rowCount) fail('restore-lineage-unavailable');
     return;
   }
-  const result = await reconcileRestoredAuthPage(database, restored);
+  const result = await reconcileRestoredAuthPage(database, restored, emailChangeDelivery);
   fail(result.pending);
 }
