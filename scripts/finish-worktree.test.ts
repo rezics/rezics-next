@@ -1,0 +1,133 @@
+import { afterEach, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const script = join(import.meta.dir, 'finish-worktree.ts');
+const branch = 'codex/credit-closeout';
+const ref = 'refs/heads/' + branch;
+const temporary = join(import.meta.dir, '..', '.temp');
+const fixtures: string[] = [];
+
+afterEach(() => {
+  for (const path of fixtures.splice(0)) rmSync(path, { recursive: true, force: true });
+});
+
+function git(cwd: string, ...args: string[]) {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(result.stderr || result.error?.message || String(result.status));
+  return result.stdout.trim();
+}
+
+function fixture() {
+  mkdirSync(temporary, { recursive: true });
+  const directory = mkdtempSync(join(temporary, 'finish-worktree-test-'));
+  fixtures.push(directory);
+  const origin = join(directory, 'origin.git');
+  const root = join(directory, 'primary');
+  const work = join(directory, 'task with spaces');
+  const env = {
+    ...process.env,
+    GOAL_MAIN_CHECKOUT: root,
+    GOAL_STATE_DIRECTORY: join(root, '.temp', 'goal'),
+    GOAL_LOCAL_CONFIG: join(root, '.temp', 'goal', 'local.json'),
+  };
+  git(directory, 'init', '--bare', origin);
+  git(directory, 'init', '-b', 'dev', root);
+  git(root, 'config', 'user.name', 'Closeout Test');
+  git(root, 'config', 'user.email', 'closeout@example.test');
+  git(root, 'config', 'commit.gpgsign', 'false');
+  writeFileSync(join(root, '.gitignore'), '/.temp/\n');
+  writeFileSync(join(root, 'shared.txt'), 'start\n');
+  git(root, 'add', '.');
+  git(root, 'commit', '-m', 'Start shared development');
+  const base = git(root, 'rev-parse', 'HEAD');
+  git(root, 'remote', 'add', 'origin', origin);
+  git(root, 'push', 'origin', 'dev');
+  git(root, 'worktree', 'add', '-b', branch, work);
+  function commit(cwd: string, path: string, value: string) {
+    writeFileSync(join(cwd, path), value + '\n');
+    git(cwd, 'add', '--', path);
+    git(cwd, 'commit', '-m', value);
+    return git(cwd, 'rev-parse', 'HEAD');
+  }
+  function finish(name = branch, cwd = root) {
+    const result = spawnSync(process.execPath, ['--no-env-file', script, name], { cwd, env, encoding: 'utf8' });
+    return { status: result.status, message: result.stdout + result.stderr };
+  }
+  const refs = () => ({
+    local: git(root, 'for-each-ref', '--format=%(objectname)', ref),
+    remote: git(origin, 'for-each-ref', '--format=%(objectname)', ref),
+    live: git(origin, 'rev-parse', 'refs/heads/dev'),
+    dev: git(root, 'rev-parse', 'refs/heads/dev'),
+  });
+  return { origin, root, work, base, commit, finish, refs };
+}
+
+test('lands only the nominated source, preserving divergent live dev and closing exact refs', () => {
+  const f = fixture();
+  const source = f.commit(f.work, 'task.txt', 'task source');
+  git(f.work, 'push', 'origin', branch);
+  const other = f.commit(f.root, 'other.txt', 'upstream change');
+  git(f.root, 'push', 'origin', 'dev');
+  git(f.root, 'reset', '--hard', f.base);
+
+  const run = f.finish();
+  expect(run.status, run.message).toBe(0);
+  const settled = f.refs();
+  expect(settled).toMatchObject({ dev: settled.live, local: '', remote: '' });
+  expect(git(f.root, 'show', '-s', '--format=%P', settled.live)).toBe(other + ' ' + source);
+  expect(git(f.root, 'show', 'HEAD:task.txt')).toBe('task source');
+  expect(git(f.root, 'show', 'HEAD:other.txt')).toBe('upstream change');
+  expect(existsSync(f.work)).toBe(false);
+});
+
+test('retries failed publication and then exact remote retirement after source removal', () => {
+  const f = fixture();
+  const source = f.commit(f.work, 'task.txt', 'task source');
+  git(f.work, 'push', 'origin', branch);
+  const hook = join(f.origin, 'hooks', 'pre-receive');
+  writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  expect(f.finish().message).toContain('pre-receive hook declined');
+  expect(f.refs()).toEqual({ dev: f.base, live: f.base, local: source, remote: source });
+  expect(existsSync(f.work)).toBe(true);
+  rmSync(hook);
+  git(f.origin, 'config', 'receive.denyDeletes', 'true');
+
+  const first = f.finish();
+  expect(first.status, first.message).toBe(1);
+  expect(first.message).toContain('deletion prohibited');
+  expect(f.refs()).toEqual({ dev: source, live: source, local: source, remote: source });
+  expect(existsSync(f.work)).toBe(false);
+
+  git(f.origin, 'config', '--unset', 'receive.denyDeletes');
+  const retry = f.finish();
+  expect(retry.status, retry.message).toBe(0);
+  expect(f.refs()).toEqual({ dev: source, live: source, local: '', remote: '' });
+});
+
+test('refuses conflicts, unpublished dev, locked, dirty, foreign and protected sources before cleanup', () => {
+  const f = fixture();
+  const source = f.commit(f.work, 'shared.txt', 'task update');
+  git(f.work, 'push', 'origin', branch);
+  const unrelated = f.commit(f.root, 'shared.txt', 'upstream update');
+
+  expect(f.finish('dev').message).toContain('unprotected local task branch');
+  expect(f.finish(branch, f.work).message).toContain('primary dev checkout');
+  expect(f.finish().message).toContain('unpublished or divergent');
+  expect(f.refs()).toEqual({ dev: unrelated, live: f.base, local: source, remote: source });
+  git(f.root, 'push', 'origin', 'dev');
+  expect(f.finish().message).toContain('conflicts with Origin dev');
+  expect(f.refs()).toEqual({ dev: unrelated, live: unrelated, local: source, remote: source });
+
+  writeFileSync(join(f.work, 'untracked.txt'), 'unfinished work');
+  expect(f.finish().message).toContain('has changes');
+  rmSync(join(f.work, 'untracked.txt'));
+  git(f.root, 'worktree', 'lock', f.work);
+  expect(f.finish().message).toContain('locked');
+  git(f.root, 'worktree', 'unlock', f.work);
+  git(f.origin, 'update-ref', ref, unrelated, source);
+  expect(f.finish().message).toContain('differs from the approved tip');
+  expect(f.refs()).toEqual({ dev: unrelated, live: unrelated, local: source, remote: unrelated });
+  expect(existsSync(f.work)).toBe(true);
+});
