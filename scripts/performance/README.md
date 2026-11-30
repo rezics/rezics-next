@@ -115,6 +115,22 @@ Its latency is the later of the two first successful responses. Each Book contri
 
 The reported successful requests/s count semantically valid responses completed inside the fixed arrival window. The report includes late completions in total successes, along with failure causes, per-operation 503 problem codes, unfinished arrivals, dropped work, per-operation latency and visibility samples. Supply `MIXED_MIN_RPS` for a measured throughput threshold. Keep the report with the server revision, hardware, dataset, durability settings and worker configuration for the run.
 
+### Repeating capacity inputs and proving which Books were created
+
+`MIXED_RUN_ID` optionally fixes the 16 lowercase hexadecimal characters used to build Create labels and idempotency keys. Run each arm against an independent copy of the same initial database and index state, with the same ordered account and catalogue fixtures. Use a different capture ID per execution. A repeated Create can return the same successful HTTP 201 and body from an old receipt.
+
+With the normal benchmark PostgreSQL connection selected through libpq environment variables, save the pre-run partition heads before starting k6. Set `MIXED_ACK_CAPTURE_ID` for the driver and retain its raw or JSON log and ordinary JSON report. Run the second command after the issuer and its requests drain. The three processes use a common host wall clock. The commands below use capture ID `baseline-01`.
+
+```sh
+node scripts/performance/mixed-create-receipts.mjs before baseline-01 > baseline-before.json
+# Run the usual capacity command with MIXED_ACK_CAPTURE_ID=baseline-01 and k6 --log-format raw.
+node scripts/performance/mixed-create-receipts.mjs after baseline-before.json result.json k6.log > baseline-births.json
+```
+
+The read-only audit joins every checked load Create to its Book, revision one, actor, transaction, native command receipt and ordered Create event. Its partition position must advance past the pre-run head in the same epoch. Its native receipt timestamp must fall within the issuer's request and ACK millisecond buckets. Keep the planned keys exclusive to that execution. The digest covers the sorted distinct in-window Subject UUIDs in lowercase, each followed by a newline. Drained late successes retain their own records. Missing log entries, old births and unmatched native evidence reject the audit. A separate same-key replay checks the exact returned response bytes.
+
+The ACK observer adds hashing and one log entry per successful Create, after the existing scoring timestamp. Use the same capture settings in both arms. The native audit runs outside the timed load. Its receipt lookup can grow with the addressed actor's Create history in one home. It uses retained, present evidence. The resulting Book roster can be joined to independent, target-bound Subject and Discovery observations to measure visibility and checkpoint age. It establishes the input to that comparison.
+
 ## Database controls
 
 Run the PostgreSQL control on the test host with Docker. The script starts a private, disk-backed instance,

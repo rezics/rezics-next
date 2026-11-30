@@ -71,6 +71,9 @@ const setupLimit = positiveInteger('MIXED_READY_MS', probeLimit);
 const replayFallback = __ENV.MIXED_REPLAY_FALLBACK ?? 'per-actor';
 if (!['per-actor', 'shared'].includes(replayFallback)) throw new Error('Invalid MIXED_REPLAY_FALLBACK');
 const seedBatchSize = 4;
+const ackCapture = __ENV.MIXED_ACK_CAPTURE_ID;
+if (ackCapture !== undefined && !/^[a-zA-Z0-9_-]{1,64}$/.test(ackCapture))
+  throw new Error('MIXED_ACK_CAPTURE_ID must contain 1 to 64 letters, digits, underscores or hyphens');
 
 // One dispatch per slot. Count the occurrence of each operation in this cycle once, outside the measured loop.
 const profiles = {
@@ -84,6 +87,9 @@ if (!Object.hasOwn(profiles, profile)) throw new Error('Invalid MIXED_PROFILE');
 if (profile === 'capacity' && !rawCorpus) throw new Error('Capacity acceptance requires MIXED_PUBLIC_READ_FIXTURE');
 if (profile === 'capacity' && target && (!rankFixture || !detailFixture))
   throw new Error('Scored capacity acceptance requires frozen Search orders and full public Detail digests');
+const deterministicRunId = __ENV.MIXED_RUN_ID;
+if (deterministicRunId !== undefined && !/^[0-9a-f]{16}$/.test(deterministicRunId))
+  throw new Error('MIXED_RUN_ID must be exactly 16 lowercase hexadecimal characters');
 const mix = profiles[profile].split(' ');
 const mixCounts = {};
 const slots = mix.map((name) => {
@@ -383,7 +389,7 @@ async function observeIndex(account, book, ack, measured, limit = probeLimit) {
 
 export async function setup() {
   const receipts = mixCounts.replay ? prepareReplayReceipts() : [];
-  const run = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  const run = deterministicRunId ?? crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   const key = `q${run}seed`;
   const { id, response, acknowledgedAt } = create(accounts[0], key);
   if (!id)
@@ -421,7 +427,7 @@ export function mixed({ run, seed, receipts }) {
   const subject = subjects.length ? subjects[occurrence % subjects.length] : { id: seed.id, text: seed.key };
   started.add(1);
   const start = Date.now();
-  let response, ok;
+  let response, ok, createAck;
   if (name === 'subject') {
     response = request('subject.read', `/v1/subjects/${subject.id}`, 'GET');
     ok =
@@ -450,7 +456,10 @@ export function mixed({ run, seed, receipts }) {
     const made = create(account, key);
     response = made.response;
     ok = made.id !== null;
-    if (ok) lastReceipt = { account: actor, id: made.id, key };
+    if (ok) {
+      lastReceipt = { account: actor, id: made.id, key };
+      if (ackCapture) createAck = made;
+    }
   } else {
     (lastReceipt ? previousCreateReplays : seedReplays).add(1);
     const receipt = lastReceipt ?? receipts[replayFallback === 'shared' ? 0 : actor];
@@ -468,6 +477,23 @@ export function mixed({ run, seed, receipts }) {
   const successfulInWindow = ok && end < execution.scenario.startTime + seconds * 1000 ? 1 : 0;
   completedInWindow.add(successfulInWindow);
   operations[name].completedInWindow.add(successfulInWindow);
+  if (createAck) {
+    console.info(
+      'Mixed Create ACK ' +
+        JSON.stringify({
+          capture: ackCapture,
+          run,
+          windowStartMs: execution.scenario.startTime,
+          ordinal: index,
+          actorId: account.id,
+          subjectId: createAck.id,
+          startedAtMs: start,
+          acknowledgedAtMs: createAck.acknowledgedAt,
+          scoredAtMs: end,
+          responseSha256: sha256(response.body, 'hex'),
+        }),
+    );
+  }
   if (p95Budget) operations[name].withinBudget.add(successfulInWindow === 1 && end - start < p95Budget);
   if (!ok) {
     const status = response.status;
@@ -543,6 +569,8 @@ export function handleSummary({ metrics }) {
       'hex',
     ),
     profile,
+    ...(ackCapture && { createAckCapture: ackCapture }),
+    ...(deterministicRunId && { runIncarnation: deterministicRunId }),
     mixPer20Arrivals: mixCounts,
     offeredRps: rate,
     durationSeconds: seconds,
