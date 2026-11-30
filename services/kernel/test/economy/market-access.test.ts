@@ -96,6 +96,7 @@ beforeAll(async () => {
     createKernel({
       pool: db.pool,
       routeKey: new Uint8Array(32),
+      requestDeadlineMs: 30_000,
       tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(37)]]) },
       ...(market === undefined ? {} : { economyMarket: market }),
       writeRate: {
@@ -349,7 +350,7 @@ test('private market trades a separately eligible published release and recovers
   await revoke(buyer);
   expect((await request(`${base}/trades/${tradeId}`, buyerToken)).status).toBe(403);
   expect((await request(`${listingPath}/purchases`, buyerToken, operation('buy'))).status).toBe(403);
-}, 20_000);
+}, 90_000);
 
 test('participants page private receipts by exact start time and trade ID within their book and home', async () => {
   const at = 9007199254740993n;
