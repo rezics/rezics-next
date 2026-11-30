@@ -287,7 +287,7 @@ export function startFakeAuth(options: FakeAuthOptions = {}) {
               truncated: false,
             },
             passkeys: { kind: 'ready', rows: [], limit: 32, truncated: false },
-            actions: { change_password: 'allowed', register_passkey: 'allowed' },
+            actions: { change_password: 'allowed', register_passkey: 'allowed', revoke_other_sessions: 'allowed' },
           },
           { headers },
         );
