@@ -14,14 +14,6 @@ ALTER TABLE content.report ADD CONSTRAINT report_outcome_shape CHECK (
 );
 
 -- migrate:down
-ALTER TABLE content.report DROP CONSTRAINT report_outcome_shape;
-ALTER TABLE content.report ADD CONSTRAINT report_outcome_shape CHECK (
-  (outcome IS NULL AND resolved_at IS NULL AND resolved_by IS NULL AND decision_id IS NULL)
-  OR (outcome IS NOT NULL AND outcome IN ('actioned', 'dismissed') AND resolved_at IS NOT NULL AND (
-    (outcome = 'actioned' AND (
-      (target_kind = 'subject' AND decision_id IS NULL)
-      OR (target_kind <> 'subject' AND decision_id IS NOT NULL)
-    ))
-    OR (outcome = 'dismissed' AND decision_id IS NULL AND resolved_by IS NOT NULL)
-  ))
-);
+DO $$ BEGIN
+  RAISE EXCEPTION 'Report withdrawal is forward only because withdrawn outcomes are retained' USING ERRCODE = '23514';
+END $$;

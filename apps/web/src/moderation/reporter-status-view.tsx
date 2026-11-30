@@ -28,12 +28,11 @@ import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import type { ReporterHistoryFocus } from './reporter-history/focus';
 import { browserObservation } from '../reader/lifetime/index';
 import type { ReporterStatus } from './reporter-status-model';
-import type { ReporterWithdrawalResult } from './reporter-withdrawal';
 import { csrfHeaders } from '../threads/composer';
 
 type RetryActivation = { keyboard: boolean; source: HTMLButtonElement };
 type Retry = (activation?: RetryActivation) => void | Promise<void>;
-type Withdraw = () => Promise<ReporterWithdrawalResult>;
+type Withdrawal = { submit: () => void | Promise<void>; pending: boolean; failed: boolean };
 
 const statusControl = 'h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere';
 const statusHeading =
@@ -42,7 +41,7 @@ const statusHeading =
 /** The served page and its stories share this composition within the site's AppShell. */
 export function ReporterStatusPage(
   props: (
-    | { report: ReporterStatus; isCurrent?: () => boolean; onRefresh?: Retry; onWithdraw?: Withdraw }
+    | { report: ReporterStatus; isCurrent?: () => boolean; onRefresh?: Retry; withdrawal?: Withdrawal }
     | { onRetry: Retry }
     | { state: 'loading' | 'concealed' | 'closed' }
   ) & { returnHref?: string; onReturn?: () => void | Promise<void> },
@@ -135,18 +134,34 @@ function ReporterStatusVisit({
   const result = useSyncExternalStore(journey.subscribe, journey.snapshot, journey.serverSnapshot);
   const boundary = useRef<HTMLDivElement>(null);
   const withdrawalKey = useRef<string | undefined>(undefined);
-  async function withdraw(): Promise<ReporterWithdrawalResult> {
+  const withdrawalInFlight = useRef(false);
+  const [withdrawalPhase, setWithdrawalPhase] = useState<'idle' | 'pending' | 'failed'>('idle');
+  async function withdraw() {
     const current = journey.snapshot();
-    if (!journey.isCurrent() || current.state !== 'loaded' || current.report.outcome !== null) return 'refresh';
-    const { withdrawReporterStatus } = await import('./reporter-withdrawal');
-    if (!journey.isCurrent()) return 'refresh';
-    withdrawalKey.current ??= crypto.randomUUID();
-    const response = await withdrawReporterStatus({
-      data: { id: current.report.id, subject: current.report.reporterId, idempotencyKey: withdrawalKey.current },
-      headers: csrfHeaders(),
-    });
-    if (response === 'refresh' && journey.isCurrent()) await journey.refresh();
-    return response;
+    if (withdrawalInFlight.current || !journey.canWithdraw() || current.state !== 'loaded') return;
+    withdrawalInFlight.current = true;
+    setWithdrawalPhase('pending');
+    let failed = false;
+    try {
+      const { withdrawReporterStatus } = await import('./reporter-withdrawal');
+      if (!journey.canWithdraw()) return;
+      withdrawalKey.current ??= crypto.randomUUID();
+      const response = await withdrawReporterStatus({
+        data: { id: current.report.id, subject: current.report.reporterId, idempotencyKey: withdrawalKey.current },
+        headers: csrfHeaders(),
+      });
+      if (response === 'revalidate') await journey.revalidateWithdrawal();
+      failed = true;
+    } catch {
+      failed = true;
+    } finally {
+      withdrawalInFlight.current = false;
+      if (journey.isConnected()) {
+        const latest = journey.snapshot();
+        const settled = latest.state === 'loaded' && latest.report.outcome !== null;
+        setWithdrawalPhase(failed && !settled ? 'failed' : 'idle');
+      }
+    }
   }
   useEffect(() => {
     if (result.state !== 'loading' && boundary.current)
@@ -175,8 +190,14 @@ function ReporterStatusVisit({
       <ReporterStatusResultPage
         result={result}
         onRetry={() => journey.retry()}
-        onRefresh={() => journey.refresh()}
-        onWithdraw={withdraw}
+        onRefresh={() => {
+          if (!withdrawalInFlight.current) return journey.refresh();
+        }}
+        withdrawal={{
+          submit: withdraw,
+          pending: withdrawalPhase === 'pending',
+          failed: withdrawalPhase === 'failed',
+        }}
         isCurrent={journey.isCurrent}
         retryFocusScope={journey}
         isRetryFocusScopeCurrent={journey.isConnected}
@@ -191,7 +212,7 @@ export function ReporterStatusResultPage({
   result,
   onRetry,
   onRefresh,
-  onWithdraw,
+  withdrawal,
   isCurrent,
   retryFocusScope,
   isRetryFocusScopeCurrent,
@@ -201,7 +222,7 @@ export function ReporterStatusResultPage({
   result: ReporterStatusResult;
   onRetry: Retry;
   onRefresh?: Retry;
-  onWithdraw?: Withdraw;
+  withdrawal?: Withdrawal;
   isCurrent?: () => boolean;
   retryFocusScope?: object;
   isRetryFocusScopeCurrent?: () => boolean;
@@ -292,7 +313,7 @@ export function ReporterStatusResultPage({
       <ReporterStatusPage
         report={result.report}
         {...(onRefresh ? { onRefresh } : {})}
-        {...(onWithdraw ? { onWithdraw } : {})}
+        {...(withdrawal ? { withdrawal } : {})}
         {...(isCurrent ? { isCurrent } : {})}
         {...returnProps}
       />
@@ -327,12 +348,12 @@ export function ReporterStatusView({
   report,
   isCurrent,
   onRefresh,
-  onWithdraw,
+  withdrawal,
 }: {
   report: ReporterStatus;
   isCurrent?: () => boolean;
   onRefresh?: Retry;
-  onWithdraw?: Withdraw;
+  withdrawal?: Withdrawal;
 }) {
   const reason = {
     off_topic: m.report_off_topic,
@@ -380,13 +401,18 @@ export function ReporterStatusView({
         </div>
         <div className="flex flex-wrap gap-2">
           {onRefresh ? (
-            <Button variant="outline" className={statusControl} onClick={() => void onRefresh()}>
+            <Button
+              variant="outline"
+              className={statusControl}
+              disabled={withdrawal?.pending}
+              onClick={() => void onRefresh()}
+            >
               <RefreshCw aria-hidden="true" />
               {m.reporter_status_refresh()}
             </Button>
           ) : null}
-          {onWithdraw && report.outcome === null ? (
-            <WithdrawReportControl onWithdraw={onWithdraw} canAct={isCurrent ?? (() => true)} />
+          {withdrawal && report.outcome === null ? (
+            <WithdrawReportControl withdrawal={withdrawal} canAct={isCurrent ?? (() => true)} />
           ) : null}
         </div>
       </header>
@@ -690,27 +716,9 @@ export function ReporterStatusFailure({ onRetry }: { onRetry: Retry }) {
   );
 }
 
-function WithdrawReportControl({ onWithdraw, canAct }: { onWithdraw: Withdraw; canAct: () => boolean }) {
+function WithdrawReportControl({ withdrawal, canAct }: { withdrawal: Withdrawal; canAct: () => boolean }) {
   const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const inFlight = useRef(false);
-  async function submit() {
-    if (inFlight.current || !canAct()) return;
-    inFlight.current = true;
-    setOpen(false);
-    setPending(true);
-    setFailed(false);
-    try {
-      const result = await onWithdraw();
-      if (canAct()) setFailed(result === 'retry');
-    } catch {
-      if (canAct()) setFailed(true);
-    } finally {
-      inFlight.current = false;
-      setPending(false);
-    }
-  }
+  const { submit, pending, failed } = withdrawal;
   return (
     <div className="space-y-2">
       <AlertDialog open={open} onOpenChange={(value) => canAct() && setOpen(value)}>
@@ -724,7 +732,14 @@ function WithdrawReportControl({ onWithdraw, canAct }: { onWithdraw: Withdraw; c
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{m.reporter_status_withdraw_cancel()}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => void submit()}>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (!canAct()) return;
+                setOpen(false);
+                void submit();
+              }}
+            >
               {m.reporter_status_withdraw()}
             </AlertDialogAction>
           </AlertDialogFooter>

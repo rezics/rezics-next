@@ -8,7 +8,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import { moderationCommandHeaders, validateModerationKey } from './command-intent';
 import { isReporterStatusId } from './reporter-status-model';
 
-export type ReporterWithdrawalResult = 'refresh' | 'retry';
+export type ReporterWithdrawalResult = 'revalidate' | 'retry';
 
 function withdrawalInput(input: unknown) {
   if (
@@ -46,7 +46,7 @@ async function sendWithdrawal(
   const { $withdraw } = client.reports({ id: data.id }) as unknown as NativeWithdrawal;
   const result = await $withdraw.post({}, { headers: moderationCommandHeaders(authorization, data.idempotencyKey) });
   if (result.status === 401 || result.status === 403 || result.status === 404 || result.status === 409)
-    return 'refresh';
+    return 'revalidate';
   const receipt = result.data;
   return result.status === 200 &&
     !result.error &&
@@ -56,7 +56,7 @@ async function sendWithdrawal(
     receipt.reportId === data.id &&
     'outcome' in receipt &&
     receipt.outcome === 'withdrawn'
-    ? 'refresh'
+    ? 'revalidate'
     : 'retry';
 }
 
@@ -67,6 +67,6 @@ export const withdrawReporterStatus = createServerFn({ method: 'POST' })
     const request = getRequest();
     await prepareSession(request, env as Partial<SessionEnv>);
     const authorization = viewerCredential(request);
-    if (!authorization || sessionSubject(request) !== data.subject) return 'refresh';
+    if (!authorization || sessionSubject(request) !== data.subject) return 'revalidate';
     return sendWithdrawal(kernelClient(), data, authorization);
   });
