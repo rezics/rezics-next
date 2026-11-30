@@ -111,10 +111,41 @@ async function publishBook(driver: SearchDriver) {
   );
   const acknowledgedAtMs = performance.now();
   expect(response.status).toBe(201);
-  const { id, release } = response.body.subject as { id: string; release: string };
+  const { id, release, revision } = response.body.subject as { id: string; release: string; revision: number };
   expect(id).toBeString();
   expect(release).toBe(bundledDigest);
-  return { id, title, started, home: subjectPartition(id), enqueueBracketMs: [sentAtMs, acknowledgedAtMs] as const };
+  expect(revision).toBe(1);
+  const etag = response.headers.get('etag');
+  expect(etag).toBe(`"${revision}"`);
+  if (!etag) throw new Error('The published Book did not return a revision ETag');
+  return {
+    id,
+    title,
+    started,
+    revision,
+    etag,
+    home: subjectPartition(id),
+    enqueueBracketMs: [sentAtMs, acknowledgedAtMs] as const,
+  };
+}
+
+async function reviseBookTitle(driver: SearchDriver, book: Awaited<ReturnType<typeof publishBook>>) {
+  const title = 'revised' + book.title;
+  const started = Date.now();
+  const sentAtMs = performance.now();
+  const response = await driver.request(
+    'editor',
+    'PATCH',
+    `/v1/subjects/${book.id}/terms`,
+    { labels: { en: title } },
+    { 'Idempotency-Key': JSON.stringify(randomUUID()), 'If-Match': book.etag },
+  );
+  const acknowledgedAtMs = performance.now();
+  const revision = book.revision + 1;
+  expect(response.status).toBe(200);
+  expect(response.body).toMatchObject({ subject: book.id, revision });
+  expect(response.headers.get('etag')).toBe(`"${revision}"`);
+  return { id: book.id, title, started, revision, requestBracketMs: [sentAtMs, acknowledgedAtMs] as const };
 }
 
 function settlementEvidence(book: { id: string; home: number }, row: Writer, version: number) {
@@ -140,7 +171,11 @@ async function publishInAnotherHome(driver: SearchDriver, blockedHome: number) {
   throw new Error('Could not publish a Book on an independent home');
 }
 
-async function publiclyVisible(driver: SearchDriver, book: Awaited<ReturnType<typeof publishBook>>, deadline: number) {
+async function publiclyVisible(
+  driver: SearchDriver,
+  book: Pick<Awaited<ReturnType<typeof publishBook>>, 'id' | 'title' | 'started'>,
+  deadline: number,
+) {
   const { id, title, started } = book;
   const responses = await eventually(
     deadline,
@@ -182,6 +217,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
   let proof: SearchProxyBarrier | undefined;
   let replayResponse: ReleasedTransportBarrier | undefined;
   let nextSend: ReleasedTransportBarrier | undefined;
+  let successorResponse: ReleasedTransportBarrier | undefined;
   try {
     const managed = (client = createDriverClient(proxy.url, { observeSubjectSchedule: true }));
     const driver = await managed.init();
@@ -395,6 +431,20 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     const recoveringClaim = lastClaim(recoveringSchedule.events, consumer, book.home);
     if (!recoveringClaim) throw new Error('Replacement worker did not record the Subject recovery claim');
     expect(recoveringClaim.session).not.toBe(interruptedClaim.session);
+    let successor: (Awaited<ReturnType<typeof reviseBookTitle>> & { event: Birth & { event_seq: number } }) | undefined;
+    if (!beforeEngine) {
+      const revised = await reviseBookTitle(driver, book);
+      const { rows } = await native.query<Birth & { event_seq: number }>(
+        `SELECT epoch,position::text,event_seq FROM core.outbox
+         WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.subject.revised.v1' AND data=$3::jsonb`,
+        [book.home, book.id, JSON.stringify({ id: book.id, revision: revised.revision, kind: 'terms' })],
+      );
+      expect(rows).toHaveLength(1);
+      const event = rows[0]!;
+      expect(event).toMatchObject({ epoch: published.epoch, event_seq: 0 });
+      expect(BigInt(event.position)).toBeGreaterThan(BigInt(published.position));
+      successor = { ...revised, event };
+    }
     const independent = await publishInAnotherHome(driver, book.home);
     const independentBirth = await birth(independent);
     const independentDeadline = Date.now() + 60_000;
@@ -443,6 +493,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     expect(hit).toMatchObject({ _index: index, _id: book.id, _source: { id: book.id, names: [book.title] } });
     expect(Number.isSafeInteger(hit._version)).toBe(true);
     await reached(nextSend, 'Replacement Subject worker did not resume the current Source batch');
+    if (successor) successorResponse = proxy.barrier({ ...bulk, phase: 'response' });
     const recovered = await writer(book);
     expect(recovered).toMatchObject({
       incarnation,
@@ -459,12 +510,42 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     expect(recovered!.writer_token).not.toBe(original!.writer_token);
     expect(recovered!.writer_transaction_id).not.toBe(original!.writer_transaction_id);
     expect(BigInt(recovered!.writer_position!)).toBeGreaterThan(BigInt(original!.writer_position!));
+    if (successor) expect(BigInt(recovered!.writer_position!)).toBeGreaterThan(BigInt(successor.event.position));
     expect(await checkpoint(book.home)).toEqual(before);
     expect(await visible(book)).toEqual([hit]);
     const originalSettlement = settlementEvidence(book, recovered!, hit._version);
 
     interruptedWire.release();
     nextSend.release();
+    let firstSuccessor: { timing: 'first-observed'; atMs: number; physicalVersion: string; intent: string } | undefined;
+    if (successorResponse && successor) {
+      await reached(successorResponse, 'The revised Subject bulk did not produce its first physical effect');
+      const hits = await visible(book);
+      expect(hits).toHaveLength(1);
+      const first = hits[0]!;
+      expect(first).toMatchObject({
+        _index: index,
+        _id: book.id,
+        _source: { id: book.id, names: [successor.title] },
+      });
+      expect(first._version).toBeGreaterThan(hit._version);
+      const intent = subjectRelayIntent({
+        op: 'index',
+        id: book.id,
+        version: BigInt(first._version),
+        document: first._source,
+      });
+      expect(intent).toBe(recovered!.relay_intent);
+      expect(await writer(book)).toEqual(recovered);
+      expect(await checkpoint(book.home)).toEqual(before);
+      firstSuccessor = {
+        timing: 'first-observed',
+        atMs: performance.now(),
+        physicalVersion: String(first._version),
+        intent,
+      };
+      successorResponse.release();
+    }
     const deadline = Date.now() + 60_000;
     const recoveredCheckpoint = await observeCheckpoint(
       book.home,
@@ -472,12 +553,19 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       deadline,
       'Recovered Subject checkpoint did not cover the Book birth',
     );
+    const successorCheckpoint = successor
+      ? await observeCheckpoint(
+          book.home,
+          successor.event,
+          deadline,
+          'The Subject checkpoint did not cover the terms revision',
+        )
+      : undefined;
     const settled = await writer(book);
     expect(settled).toMatchObject({
       incarnation,
+      owner_epoch: published.epoch,
       writer_token: null,
-      writer_transaction_id: recovered!.writer_transaction_id,
-      writer_position: recovered!.writer_position,
       dispatch_state: 'settled',
       relay_receipt: null,
       relay_rejected_action: null,
@@ -490,16 +578,31 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     expect(current).toHaveLength(1);
     expect(current[0]!._version).toBe(Number(settled!.source_position));
     expect(current[0]!._version).toBeGreaterThan(hit._version);
-    expect(current[0]).toMatchObject({ _index: index, _id: book.id, _source: { id: book.id, names: [book.title] } });
-    expect(recovered!.relay_intent).toBe(
-      subjectRelayIntent({
-        op: 'index',
-        id: book.id,
-        version: BigInt(current[0]!._version),
-        document: current[0]!._source,
-      }),
-    );
-    await publiclyVisible(driver, book, deadline);
+    const currentBook = successor ?? book;
+    expect(current[0]).toMatchObject({
+      _index: index,
+      _id: book.id,
+      _source: { id: book.id, names: [currentBook.title] },
+    });
+    if (successor) {
+      expect(firstSuccessor).toBeDefined();
+      expect(BigInt(settled!.source_position!)).toBeGreaterThanOrEqual(BigInt(successor.event.position));
+      expect(current[0]!._version).toBeGreaterThanOrEqual(Number(firstSuccessor!.physicalVersion));
+    } else {
+      expect(settled!.writer_transaction_id).toBe(recovered!.writer_transaction_id);
+      expect(settled!.writer_position).toBe(recovered!.writer_position);
+      expect(recovered!.relay_intent).toBe(
+        subjectRelayIntent({
+          op: 'index',
+          id: book.id,
+          version: BigInt(current[0]!._version),
+          document: current[0]!._source,
+        }),
+      );
+    }
+    const successorSettlement = successor ? settlementEvidence(book, settled!, current[0]!._version) : undefined;
+    await publiclyVisible(driver, currentBook, deadline);
+    const publicVisibility = { timing: 'first-observed', atMs: performance.now() };
     await publiclyVisible(driver, independent, deadline);
     const replacementSchedule = await eventually(
       deadline,
@@ -544,6 +647,20 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
         originalVersion: String(hit._version),
         currentVersion: String(current[0]!._version),
       },
+      ...(successor && {
+        termsSuccessor: {
+          book: book.id,
+          home: book.home,
+          title: successor.title,
+          revision: successor.revision,
+          requestBracketMs: successor.requestBracketMs,
+          event: successor.event,
+          firstPhysical: firstSuccessor,
+          settlement: successorSettlement,
+          checkpoint: successorCheckpoint,
+          publicVisibility,
+        },
+      }),
       'installed-book-observations': {
         clock: 'fixture-monotonic',
         ordinarySubjectQueue: {
@@ -566,6 +683,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     proof?.discard();
     replayResponse?.release();
     nextSend?.release();
+    successorResponse?.release();
     try {
       await pool?.end();
     } finally {
