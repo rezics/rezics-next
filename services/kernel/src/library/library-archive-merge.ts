@@ -29,6 +29,7 @@ import { libraryCommandAuthorization, createLibraryCommandRunner } from './comma
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import {
+  archiveMergeSections,
   ArchiveValidationError,
   decodeLibraryArchive,
   LIBRARY_ARCHIVE_LIMITS,
@@ -62,6 +63,15 @@ import {
 } from './profile-source.ts';
 import { parseProgressSessionJournalPatch } from './progress-journal.ts';
 import { createSessionCommands, ProgressConflictError, ProgressInvalidError } from './sessions.ts';
+import {
+  historyDifferences,
+  historyEvidence,
+  readArchivedHistory,
+  readCurrentHistory,
+  validHistoryTimeline,
+  type HistoryEvidence,
+  type HistoryPreflightMapping,
+} from './personal-migration-preview/history.ts';
 
 export function LIBRARY_ARCHIVE_MERGE_LIMITS() {
   return memoizedValue(
@@ -158,10 +168,12 @@ export type ArchiveMergeReviewInput =
     };
 
 export type ArchiveMergeSelection = { ordinal: number; reviewRevision: number };
+export type ArchiveMergePreflightInput = { ordinal: number } | ArchiveMergeReviewInput | HistoryPreflightMapping;
 
 export type ArchiveFieldChoice = 'preserve' | 'set' | 'clear';
 
-type Action = 'library_entry:read' | 'library_entry:update';
+type EntryAction = 'library_entry:read' | 'library_entry:update';
+type Action = EntryAction | 'progress_session:read';
 type ItemStatus =
   | 'unresolved'
   | 'unsupported'
@@ -263,6 +275,92 @@ function archivedComponent(component: LibraryProfileAnchor['component']) {
 
 function sameJson(left: unknown, right: unknown) {
   return canonicalize(left) === canonicalize(right);
+}
+
+type PreflightClassification = 'unbound' | 'unsupported' | 'conflict' | 'exact_match' | 'new';
+type PreflightComparison = {
+  classification: PreflightClassification;
+  reasons: string[];
+  history?: {
+    source: HistoryEvidence;
+    current?: Omit<HistoryEvidence, 'editionId'> & { editionId?: string | null };
+  };
+};
+
+function comparison(classification: PreflightClassification, ...reasons: string[]): PreflightComparison {
+  return { classification, reasons };
+}
+
+function compareReviewedRecord(
+  evidence: ArchiveRecord,
+  decision: ArchiveMergeReviewInput,
+  status: ItemStatus,
+  review: Record<string, unknown>,
+): PreflightComparison {
+  const reason = typeof review.reason === 'string' ? review.reason : null;
+  if (status === 'unsupported') return comparison('unsupported', reason ?? 'unsupported-value');
+  if (status === 'unresolved') return comparison('unbound', reason ?? 'target-unavailable');
+  if ('subjectId' in decision && review.targetSubjectId && review.targetSubjectId !== decision.subjectId)
+    return comparison('conflict', 'target-not-canonical');
+  if (status === 'create') return comparison('new');
+  const current = object(review.current);
+  if (status === 'current_conflict' && reason !== 'observation-already-exists')
+    return comparison('conflict', reason ?? `${decision.kind}-changed`);
+
+  let differences: string[];
+  switch (decision.kind) {
+    case 'entry':
+      differences = evidence.state === current?.state ? [] : ['entry-state'];
+      break;
+    case 'label':
+      differences = evidence.normalized_name === review.name ? [] : ['label-name'];
+      break;
+    case 'assignment':
+      differences = status === 'already_equal' ? [] : ['assignment-membership'];
+      break;
+    case 'annotation': {
+      const fields = ['note', 'priority'] as const;
+      for (const field of fields) {
+        if (!Object.hasOwn(evidence, field) || evidence[field] === null) continue;
+        try {
+          if (field === 'note') parsePersonalNote(evidence[field]);
+          else parsePersonalPriority(evidence[field]);
+        } catch {
+          return comparison('unsupported', field);
+        }
+      }
+      differences = fields.filter(
+        (field) => Object.hasOwn(evidence, field) && !sameJson(evidence[field], current?.[field]),
+      );
+      break;
+    }
+    case 'journal': {
+      const source = object(evidence.journal);
+      if (!source || !supportedArchiveAssessment(source.assessment)) return comparison('unsupported', 'assessment');
+      const fields = ['startDate', 'finishDate', 'reflection'] as const;
+      const values: Record<string, unknown> = { revision: 0 };
+      for (const field of fields) if (Object.hasOwn(source, field)) values[field] = source[field];
+      const validated = parseProgressSessionJournalPatch(values);
+      if (!validated.ok) return comparison('unsupported', validated.field);
+      const currentAssessment = object(current?.assessment);
+      differences = fields.filter((field) => Object.hasOwn(source, field) && !sameJson(source[field], current?.[field]));
+      if (
+        source.assessment.meaningRevision !== currentAssessment?.meaningRevision ||
+        source.assessment.units !== currentAssessment?.units
+      )
+        differences.push('assessment');
+      break;
+    }
+    case 'observation': {
+      const parsed = parseArchiveObservation(evidence.observation);
+      if (!('value' in parsed)) return comparison('unsupported', parsed.reason ?? 'unsupported-source-observation');
+      if (current?.status === 'absent') return comparison('new');
+      const { value } = parsed;
+      differences = observationFieldNames.filter((field) => !sameJson(value[field], current?.[field]));
+      break;
+    }
+  }
+  return differences.length ? comparison('conflict', ...differences) : comparison('exact_match');
 }
 
 const observationFieldNames = ['privacy', 'sourceCreated', 'sourceUpdated'] as const;
@@ -515,7 +613,7 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
       pool: deps.pool,
       access: () => deps.access,
       actor,
-      group: 'personal_library',
+      group: action === 'progress_session:read' ? 'reading_progress' : 'personal_library',
       clientAction: action,
       deadline,
       clock,
@@ -765,9 +863,15 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
     });
   }
 
-  async function mapAssignmentLabel(actor: Actor, id: string, sourceLabelId: string | null, signal?: AbortSignal) {
+  async function mapAssignmentLabel(
+    actor: Actor,
+    id: string,
+    sourceLabelId: string | null,
+    signal?: AbortSignal,
+    action: EntryAction = 'library_entry:update',
+  ) {
     if (!sourceLabelId) return null;
-    return operation(actor, 'library_entry:update', signal, async (tx, route, accountId) => {
+    return operation(actor, action, signal, async (tx, route, accountId) => {
       const result = await tx.query<{
         status: ItemStatus;
         review: Record<string, unknown> | null;
@@ -796,6 +900,7 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
     item: Item,
     decision: ArchiveMergeReviewInput,
     signal?: AbortSignal,
+    action: EntryAction = 'library_entry:update',
   ): Promise<{ status: ItemStatus; review: Record<string, unknown> }> {
     const evidence = decodeRecord(item) as Record<string, unknown>;
     if (
@@ -1303,7 +1408,7 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
         identityEpoch: anchor.identityEpoch.toString(),
         action: decision.action,
       };
-      const sourceLabel = await mapAssignmentLabel(actor, id, item.source_label_id, signal);
+      const sourceLabel = await mapAssignmentLabel(actor, id, item.source_label_id, signal, action);
       const labelReview = sourceLabel?.review;
       let targetLabelId: string | null = null;
       let labelRevision: number | null = null;
@@ -1345,19 +1450,167 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
     });
   }
 
-  async function review(actor: Actor, id: string, decisions: readonly ArchiveMergeReviewInput[], signal?: AbortSignal) {
+  async function readReviewItems(
+    actor: Actor,
+    id: string,
+    decisions: readonly { ordinal: number }[],
+    action: EntryAction,
+    signal?: AbortSignal,
+  ) {
     if (
       decisions.length < 1 ||
       decisions.length > LIBRARY_ARCHIVE_MERGE_LIMITS().reviewItems ||
+      decisions.some(
+        ({ ordinal }) => !Number.isInteger(ordinal) || ordinal < 0 || ordinal >= LIBRARY_ARCHIVE_MERGE_LIMITS().records,
+      ) ||
       new Set(decisions.map((decision) => decision.ordinal)).size !== decisions.length
     )
       throw new ProblemError('invalid_request');
-    const current = await operation(actor, 'library_entry:update', signal, async (tx, route, accountId, now) => {
+    return operation(actor, action, signal, async (tx, route, accountId, now) => {
       const upload = await readUpload(tx, route, accountId, id);
       requireLive(upload, now);
       if (upload.cancelled_at !== null) throw conflict();
-      return Promise.all(decisions.map((decision) => readItem(tx, route, accountId, id, decision.ordinal)));
+      const items = await Promise.all(decisions.map((decision) => readItem(tx, route, accountId, id, decision.ordinal)));
+      return { items, now };
     });
+  }
+
+  async function preflightHistory(
+    actor: Actor,
+    evidence: ArchiveRecord,
+    decision: HistoryPreflightMapping | null,
+    duplicateTarget: boolean,
+    now: number,
+    signal?: AbortSignal,
+  ): Promise<PreflightComparison> {
+    const source = readArchivedHistory(evidence);
+    if (!source) return comparison('unsupported', 'invalid-history-evidence');
+    const history: NonNullable<PreflightComparison['history']> = { source: historyEvidence(source) };
+    const result = (classification: PreflightClassification, ...reasons: string[]) => ({
+      ...comparison(classification, ...reasons),
+      history,
+    });
+    if (
+      !['active', 'completed', 'abandoned'].includes(source.state) ||
+      !['scalar_amount', 'cursor_position', 'completed_units'].includes(source.mode)
+    )
+      return result('unsupported', 'unsupported-history-state-or-mode');
+    if (source.last_changed_at === null) return result('unsupported', 'last-change-time-unavailable');
+    if (!validHistoryTimeline(source, now)) return result('unsupported', 'invalid-history-timeline');
+    if (!decision) return result('unbound', 'session-mapping-required');
+    if (duplicateTarget) return result('conflict', 'session-target-reused');
+    const current = await operation(actor, 'progress_session:read', signal, async (tx, route, accountId) =>
+      readCurrentHistory(tx, route, accountId, decision.sessionId),
+    );
+    if (!current) return result('unbound', 'session-unavailable');
+
+    return identityTime(async (at) => {
+      const depsForRead = {
+        pool: deps.pool,
+        access: deps.access,
+        actor,
+        at,
+        deadline: deadlineFor(WORK_STEP_DEADLINE_MS),
+      };
+      const subject = await readLibraryProfileAnchor(depsForRead, decision.subjectId);
+      if (!subject) return result('unbound', 'subject-unavailable');
+      if (subject.subjectId !== decision.subjectId) return result('conflict', 'target-not-canonical');
+      if (current.subject_id !== subject.subjectId) return result('conflict', 'session-subject');
+      const edition =
+        source.version_subject_id === null
+          ? null
+          : source.version_subject_id === decision.subjectId
+            ? subject
+            : await readLibraryProfileAnchor(depsForRead, source.version_subject_id);
+      if (source.version_subject_id !== null && !edition) return result('unbound', 'edition-unavailable');
+
+      // Only known, currently readable identity may be echoed as current Edition evidence.
+      const { editionId, ...currentEvidence } = historyEvidence(current);
+      history.current = {
+        ...currentEvidence,
+        ...(editionId === null || editionId === edition?.subjectId ? { editionId } : {}),
+      };
+      const differences = historyDifferences(source, current, subject.subjectId, edition?.subjectId ?? null);
+      if (differences.length) return result('conflict', ...differences);
+      if (source.episode_completed_count === undefined || source.additional_measures === undefined)
+        return result('unsupported', 'incomplete-history-evidence');
+      if (
+        source.completed_unit_count ||
+        current.completed_unit_count ||
+        source.episode_completed_count ||
+        current.episode_completed_count
+      )
+        return result('unsupported', 'unit-identities-require-separate-review');
+      return result('exact_match');
+    });
+  }
+
+  async function preflight(
+    actor: Actor,
+    id: string,
+    input: readonly ArchiveMergePreflightInput[],
+    signal?: AbortSignal,
+  ) {
+    const { items, now } = await readReviewItems(actor, id, input, 'library_entry:read', signal);
+    const comparesProgress = input.some(
+      (candidate) => 'kind' in candidate && (candidate.kind === 'journal' || candidate.kind === 'session'),
+    );
+    if (comparesProgress) await operation(actor, 'progress_session:read', signal, async () => undefined);
+    const sessions = new Set<string>();
+    const duplicates = new Set<string>();
+    for (const candidate of input) {
+      if ('kind' in candidate && candidate.kind === 'session') {
+        if (sessions.has(candidate.sessionId)) duplicates.add(candidate.sessionId);
+        else sessions.add(candidate.sessionId);
+      }
+    }
+    const records = await Promise.all(items.map(async (item, index) => {
+      const candidate = input[index]!;
+      const decision = 'kind' in candidate ? candidate : null;
+      const evidence = decodeRecord(item);
+      let classified: PreflightComparison;
+      if (item.section === 'sessions') {
+        if (decision && decision.kind !== 'session') throw new ProblemError('invalid_request');
+        classified = await preflightHistory(
+          actor,
+          evidence,
+          decision,
+          decision !== null && duplicates.has(decision.sessionId),
+          now,
+          signal,
+        );
+      } else if (!archiveMergeSections.some((section) => section === item.section)) {
+        classified = comparison('unsupported', 'section-retained-as-evidence');
+      } else if (!decision) {
+        classified = comparison('unbound', 'mapping-required');
+      } else {
+        if (decision.kind === 'session') throw new ProblemError('invalid_request');
+        const evaluated = await reviewOne(actor, id, item, decision, signal, 'library_entry:read');
+        classified = compareReviewedRecord(evidence, decision, evaluated.status, evaluated.review);
+        if (decision.kind === 'label' && classified.classification === 'new') {
+          const collision = await operation(actor, 'library_entry:read', signal, async (tx, route, accountId) =>
+            (await tx.query(
+              `SELECT 1 FROM library.personal_label
+               WHERE route=$1 AND account_id=$2 AND normalized_name=$3 AND deleted_at IS NULL LIMIT 1`,
+              [route, accountId, evaluated.review.name],
+            )).rows.length > 0,
+          );
+          if (collision) classified = comparison('conflict', 'label-name-in-use');
+        }
+      }
+      return { ordinal: item.ordinal, section: item.section, ...classified };
+    }));
+    if (comparesProgress) await operation(actor, 'progress_session:read', signal, async () => undefined);
+    return operation(actor, 'library_entry:read', signal, async (tx, route, accountId, at) => {
+      const upload = await readUpload(tx, route, accountId, id);
+      requireLive(upload, at);
+      if (upload.cancelled_at !== null) throw conflict();
+      return { uploadId: id, records };
+    });
+  }
+
+  async function review(actor: Actor, id: string, decisions: readonly ArchiveMergeReviewInput[], signal?: AbortSignal) {
+    const { items: current } = await readReviewItems(actor, id, decisions, 'library_entry:update', signal);
     const evaluated = await Promise.all(
       current.map((item, index) =>
         reviewOne(actor, id, item, decisions[index]!, signal).then((value) => ({
@@ -2194,5 +2447,5 @@ export function createLibraryArchiveMerge(deps: LibraryArchiveMergeDependencies)
     });
   }
 
-  return { upload, get, page, review, apply, results, cancel, prune };
+  return { upload, get, page, preflight, review, apply, results, cancel, prune };
 }
