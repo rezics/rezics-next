@@ -20,6 +20,7 @@ export const FIRST_PUBLIC_SCOPE_PATHS = [
     id: 'W13',
     job: 'Home → kind, exact Space and question Context selection → next or retry',
     auth: 'signed-in',
+    nativeHost: 'tests/native/first-public-home-filters.host.test.ts',
   },
   {
     id: 'W14',

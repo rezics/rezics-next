@@ -50,6 +50,7 @@ test('historical web.capabilities evidence retains every original active path', 
 test('external paths retain their exact native/browser suites without claiming a seeded-walk pass', () => {
   const external = FIRST_PUBLIC_SCOPE_PATHS.flatMap((path) => ('nativeHost' in path ? [path] : []));
   expect(external.map(({ id, nativeHost }) => [id, nativeHost])).toEqual([
+    ['W13', 'tests/native/first-public-home-filters.host.test.ts'],
     ['W14', 'tests/native/first-public-personal.host.test.ts'],
     ['W15', 'tests/native/first-public-personal.host.test.ts'],
     ['W16', 'tests/native/native-curated-collections.host.test.ts'],
