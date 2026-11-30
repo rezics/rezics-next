@@ -630,6 +630,7 @@ function BookReaderView({
                 isReaderCurrent={isPageCurrent}
                 wideVisitKey={JSON.stringify(page.address)}
                 locale={locale}
+                returnFromFootnotes
               />
             </article>
             {renderProgress ? (
