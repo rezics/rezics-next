@@ -12,6 +12,7 @@ import type { BookOrganizationRequest } from './book-organization-canvas';
 import { HostedHistoryDisclosure } from './hosted-history-view';
 import type { HostedHistoryBinding } from './hosted-history';
 import type { StudioController, StudioState } from './controller';
+import { TranslationHandoff } from './translation-handoff';
 import './studio-navigation.css';
 
 export function BookOrganizer({
@@ -75,6 +76,24 @@ export function BookOrganizer({
         </Button>
       ) : null}
       {history ? <HostedHistoryDisclosure key={structure.catalogueId} binding={history} /> : null}
+      {history && controller.current() && controller.canBindChapterLanguage() && state.issue?.kind !== 'stale' ? (
+        <TranslationHandoff
+          key={`${controller.input.visitKey}:${history.accountId}:${structure.catalogueId}:${structure.revision}:${locale}`}
+          accountId={history.accountId}
+          catalogueId={structure.catalogueId}
+          draftRevisionId={structure.revision}
+          isCurrent={() => {
+            const live = controller.snapshot();
+            return controller.current() &&
+              history.isCurrent() &&
+              controller.canBindChapterLanguage() &&
+              live.structure?.catalogueId === structure.catalogueId &&
+              live.structure.revision === structure.revision &&
+              live.issue?.kind !== 'stale';
+          }}
+          locale={locale}
+        />
+      ) : null}
       <details className="studio-technical">
         <summary>{m.studio_book_structure_version({}, { locale })}</summary>
         <p className="studio-help">
