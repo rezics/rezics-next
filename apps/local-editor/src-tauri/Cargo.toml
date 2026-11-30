@@ -1,0 +1,20 @@
+[package]
+name = "rezics-local-editor"
+version = "0.1.0"
+description = "REZICS local Markdown manuscript editor"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2.6.3", features = [] }
+
+[dependencies]
+blake3 = "1.8.7"
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2.11.5", features = [] }
+tauri-plugin-dialog = "2.7.3"
+tempfile = "3.27.0"
+uuid = { version = "1", features = ["v4"] }
