@@ -28,4 +28,4 @@ SELECT p.order_id AS id, p.buyer_account_id AS "buyerAccountId", p.offer_id AS "
          ORDER BY m.recorded_at DESC, m.provider_api_version DESC, m.economics_hash DESC LIMIT 1
        ) END AS "presentmentEvidence"
 FROM commerce.purchase_order p CROSS JOIN input
-WHERE p.route = :route AND p.order_id = :id AND p.buyer_account_id = :buyer_account_id;
+WHERE p.route = :route AND p.order_id = :id AND p.buyer_account_id = :buyer_account_id AND p.work_buyout IS NULL;

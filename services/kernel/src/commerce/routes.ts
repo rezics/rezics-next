@@ -678,7 +678,7 @@ export function commerceRoutes(app: ReturnType<typeof definitionRoutes>, deps: D
         const languages = languagePreferences(query.languages);
         return admission.run('normal', job, async () => {
           const offer = await store.readOffer(pool, route, params.offerId);
-          if (!offer || offer.state === 'delisted') throw new ProblemError('not_found');
+          if (!offer || offer.workBuyout || offer.state === 'delisted') throw new ProblemError('not_found');
           const summaryDependencies = {
             pool,
             routeKey: deps.routeKey,

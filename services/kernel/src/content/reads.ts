@@ -39,6 +39,7 @@ import type {
   RevisionDisclosureTarget,
 } from './revision-disclosure-model.ts';
 import { revisionDisclosureSourceCurrent } from './revision-disclosure-source.ts';
+import type { ProtectedWorkSourceGuard } from './protected-work-release-source.ts';
 import { observationOf, revisionDisclosureRow } from './revision-disclosure-store.ts';
 import { DurableInitiatorUnavailableError } from '../access/contract/index.ts';
 import type { DurableOperationAnchor, InitiatorRestorer } from '../access/content-adapter.ts';
@@ -635,6 +636,23 @@ function bookGateMatchesRow(gate: RevisionDisclosureReaderGate, row: Row): boole
   );
 }
 
+type ProtectedWorkOpening = Readonly<{
+  kind: 'protected-work';
+  actor: Extract<Actor, { kind: 'account' }>;
+  source: ProtectedWorkSourceGuard;
+}>;
+
+type ScopedOpening = RevisionDisclosureReaderGate | ProtectedWorkOpening;
+
+function protectedWorkMatches(gate: ProtectedWorkOpening, row: Row, actor: Actor): boolean {
+  if (actor !== gate.actor || row.visibility !== 'draft') return false;
+  const { target } = gate.source;
+  return (
+    (row.kind === 'thread' && row.id === target.threadId) ||
+    (row.kind === 'post' && row.id === target.postId && row.thread_id === target.threadId)
+  );
+}
+
 function sameDisclosureTarget(left: RevisionDisclosureTarget, right: RevisionDisclosureTarget): boolean {
   return (
     left.threadId === right.threadId &&
@@ -678,14 +696,14 @@ function admissible(
   row: Row,
   actor: Actor,
   tombstone: boolean,
-  bookGate?: RevisionDisclosureReaderGate,
+  opening?: ScopedOpening,
   exactRestriction: 'public' | 'hard' | null = null,
 ): boolean {
   if (exactRestriction === 'hard') return false;
   if (
     row.visibility === 'draft' &&
     (actor.kind !== 'account' || row.author_id !== actor.accountId) &&
-    !(bookGate && bookGateMatchesRow(bookGate, row))
+    !(opening && ('kind' in opening ? protectedWorkMatches(opening, row, actor) : bookGateMatchesRow(opening, row)))
   )
     return false;
   if (row.visibility === 'taken_down' || row.availability === 'erased') return tombstone;
@@ -701,12 +719,14 @@ export function readResource(
   tombstone = false,
   placeholder = false,
   withheldReference = false,
-  bookGate?: RevisionDisclosureReaderGate,
+  opening?: ScopedOpening,
   revisionPubliclyWithheld = false,
   postBenefit?: ContentPostBenefit,
 ): Resource {
   const action = `${row.kind}:read`;
   const resource = { route: route(row.id), id: row.id };
+  const privateWork = opening && 'kind' in opening ? opening : undefined;
+  const bookGate = opening && !('kind' in opening) ? opening : undefined;
   const native = createReadEligibilityWork(row, resource.route, evidence, bookGate);
   const resourceWithEligibility = {
     ...resource,
@@ -727,7 +747,7 @@ export function readResource(
           !current ||
           current.title !== row.title ||
           signature(current) !== signature(row) ||
-          !admissible(current, actor, tombstone, bookGate)
+          !admissible(current, actor, tombstone, opening)
         )
           throw new ContentNotFoundError();
         if (
@@ -765,6 +785,7 @@ export function readResource(
           context,
           ((current.visibility === 'published' && !revisionPubliclyWithheld) ||
             bookEligible ||
+            (privateWork !== undefined && protectedWorkMatches(privateWork, current, actor)) ||
             (withheldReference && isCommittedWithheldReference(current) && current.visibility === 'taken_down')) &&
             ((!tombstone && current.availability === 'available') || placeholder),
         );
@@ -785,7 +806,7 @@ async function prepare(
   erasedProof?: ErasedReadProof,
   withheldReference = false,
   sharedContext?: AccessContext,
-  bookGate?: RevisionDisclosureReaderGate,
+  opening?: ScopedOpening,
   revisionPubliclyWithheld = false,
   postBenefit?: ContentPostBenefit,
 ): Promise<AccessCheck> {
@@ -796,7 +817,7 @@ async function prepare(
     tombstone,
     placeholder,
     withheldReference,
-    bookGate,
+    opening,
     revisionPubliclyWithheld,
     postBenefit,
   );
@@ -1513,7 +1534,7 @@ async function disclose(
   beforeFinal?: () => Promise<void>,
   metadataOnly: false | 'draft' | 'post' = false,
   retain?: RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>,
-  bookGate?: RevisionDisclosureReaderGate,
+  opening?: ScopedOpening,
 ): Promise<Anchored<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | null>> {
   const observed = await snapshot(dependencies, threadId, context, async (client) => {
     if (threadDetail) {
@@ -1569,7 +1590,7 @@ async function disclose(
             row === initial?.posts[0] ? erasedProof : undefined,
             withheldReference,
             accessContext,
-            bookGate,
+            opening,
             row === initial?.posts[0] && initial.revision?.revision_restriction === 'public',
             time && row.kind === 'post' && row.id === postId ? contentPostBenefitForPost(row.id) : undefined,
           );
@@ -1595,6 +1616,7 @@ async function disclose(
     // This keyed policy is checked after the fresh exact chain is selected and
     // before any metadata or body is formed. It has no author or grant bypass.
     if (current.revision?.revision_restriction === 'hard') return null;
+    if (opening && 'kind' in opening && !(await opening.source.check(client))) return null;
     if (subjectScope) {
       if (!current.revision?.subject_ids.includes(subjectScope.subjectId) || !current.thread.board_id) return null;
       const boardRoute = route(current.thread.board_id);
@@ -1614,7 +1636,7 @@ async function disclose(
           erased ||
             rows[index]!.availability === 'erased' ||
             (threadReference && isCommittedWithheldReference(rows[index]!)),
-          bookGate,
+          opening,
           rows[index] === current.posts[0] ? current.revision?.revision_restriction : null,
         ) ||
         !(await checks[index]!(client))
@@ -2333,6 +2355,49 @@ export async function readBookScopedPostMetadata(
         gate,
       )) as Anchored<NativePostMetadata | null>,
   );
+}
+
+/** Exact private opening, after the Work reader admits placement and buyer.
+ * The source guard is checked in the same snapshot as the bytes. Board,
+ * Realm and resource Access still run through the ordinary disclosure path. */
+export async function readProtectedWorkOpening(
+  dependencies: ContentReadDependencies,
+  source: ProtectedWorkSourceGuard,
+  context: ReadContext & { actor: ProtectedWorkOpening['actor'] },
+): Promise<PostEntry | null> {
+  const { target } = source;
+  const home = routeOf(target.threadId);
+  if (home === null || routeOf(target.postId) !== home || routeOf(target.revisionId) !== home) return null;
+  const disclosed = await withRealmDisclosureScope(() =>
+    disclose(
+      dependencies,
+      target.threadId,
+      context,
+      target.postId,
+      target.revisionId,
+      false,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      false,
+      undefined,
+      { source, kind: 'protected-work', actor: context.actor },
+    ),
+  );
+  const value = disclosed.value;
+  if (
+    disclosed.anchor.partition.writeState !== 'active' ||
+    !value ||
+    !('body' in value) ||
+    value.availability !== 'available' ||
+    value.id !== target.postId ||
+    value.threadId !== target.threadId ||
+    value.revisionId !== target.revisionId ||
+    value.sha256 !== target.sha256
+  )
+    return null;
+  return value;
 }
 
 export async function readPost(

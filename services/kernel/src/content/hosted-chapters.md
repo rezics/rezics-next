@@ -329,6 +329,25 @@ provenance transaction IDs are not Content-route resource IDs; only source-local
 PostgreSQL limits POSIX repetition bounds to 255 ([documentation](https://www.postgresql.org/docs/current/functions-matching.html#POSIX-MATCHING));
 rollback refuses to restore the unusable `{1,1024}` expression or reject valid non-local principals and transactions.
 
+### Private Work placement and reading
+
+The internal private Work reader selects one published occurrence on the catalogue home by catalogue,
+publication revision, occurrence and canonical body language. The retained placement fixes the Work programme
+and exact source thread, Post, revision and digest. Withdrawal is terminal for this placement key. A new
+publication receives its own placement. Private placement is separate from the public Book manifest and does
+not publish the underlying draft Thread or Post.
+
+Catalogue and source reads use ordinary Content Access checks. The private audience operand applies only to the
+selected draft opening and the authenticated buyer admitted by Commerce. Source consent must match that opening's
+current incarnation inside the same snapshot as the exact revision body. Hard revision restrictions, takedown,
+erasure and independent Board and Realm checks still run. Foreign owner reads happen on released connections.
+Content checks the canonical bytes and revisits placement, source consent and Commerce's live buyer and programme
+authority before returning a document.
+
+The private witness provisions placement, assignment and source consent around native authored openings.
+The buyer's right comes from the settled checkout. No author writer or public reader is mounted for this
+composition. The author workflow and its owner-issued rights remain separate work.
+
 ## Prepared Book publication
 
 Decision: the mounted author API uses expected draft/publication IDs only as stale-intent preconditions, gives each

@@ -289,6 +289,80 @@ $$;
 
 
 --
+-- Name: guard_work_buyout(); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.guard_work_buyout() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.work_buyout IS DISTINCT FROM OLD.work_buyout THEN
+    RAISE EXCEPTION 'Captured Work buyout is immutable' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: guard_work_programme_assignment(); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.guard_work_programme_assignment() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Work programme assignment retains its revocation lineage' USING ERRCODE = '23514';
+  ELSIF TG_OP = 'INSERT' THEN
+    IF NEW.revision <> 1 OR NEW.state <> 'eligible' THEN
+      RAISE EXCEPTION 'Invalid initial Work programme assignment' USING ERRCODE = '23514';
+    END IF;
+  ELSIF (NEW.route, NEW.work_id, NEW.programme_id, NEW.assignment_id, NEW.catalogue_id,
+         NEW.publication_revision_id, NEW.occurrence_id, NEW.body_language,
+         NEW.target_post_id, NEW.target_revision_id, NEW.target_sha256)
+        IS DISTINCT FROM
+        (OLD.route, OLD.work_id, OLD.programme_id, OLD.assignment_id, OLD.catalogue_id,
+         OLD.publication_revision_id, OLD.occurrence_id, OLD.body_language,
+         OLD.target_post_id, OLD.target_revision_id, OLD.target_sha256)
+        OR NEW.state = OLD.state OR NEW.revision <> OLD.revision + 1 THEN
+    RAISE EXCEPTION 'Work programme assignment requires an exact next lifecycle revision' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: guard_work_programme_publisher_authority(); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.guard_work_programme_publisher_authority() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Work programme publisher authority retains its revocation lineage' USING ERRCODE = '23514';
+  ELSIF TG_OP = 'INSERT' THEN
+    IF NEW.revision <> 1 OR NEW.state <> 'authorized' THEN
+      RAISE EXCEPTION 'Invalid initial Work programme publisher authority' USING ERRCODE = '23514';
+    END IF;
+  ELSIF (NEW.route, NEW.work_id, NEW.programme_id, NEW.authority_id, NEW.catalogue_id,
+         NEW.publication_revision_id, NEW.occurrence_id, NEW.body_language,
+         NEW.target_post_id, NEW.target_revision_id, NEW.target_sha256)
+        IS DISTINCT FROM
+        (OLD.route, OLD.work_id, OLD.programme_id, OLD.authority_id, OLD.catalogue_id,
+         OLD.publication_revision_id, OLD.occurrence_id, OLD.body_language,
+         OLD.target_post_id, OLD.target_revision_id, OLD.target_sha256)
+        OR NEW.state = OLD.state OR NEW.revision <> OLD.revision + 1 THEN
+    RAISE EXCEPTION 'Work programme publisher authority requires an exact next lifecycle revision' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: live_copy_intent_commit(); Type: FUNCTION; Schema: commerce; Owner: -
 --
 
@@ -336,6 +410,38 @@ BEGIN
  END IF;
  RAISE EXCEPTION 'Commerce live copy intent identity is immutable' USING ERRCODE='23514';
 END; $$;
+
+
+--
+-- Name: require_work_programme_publisher_authority(); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.require_work_programme_publisher_authority() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.publisher_authority_id IS DISTINCT FROM OLD.publisher_authority_id
+       OR (NEW.state = 'revoked' AND NEW.publisher_authority_revision IS DISTINCT FROM OLD.publisher_authority_revision) THEN
+      RAISE EXCEPTION 'Work programme assignment retains its exact publisher authority' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  -- Revoking the assignment must remain possible after the publisher authority is already revoked.
+  IF NEW.state = 'eligible' THEN
+    -- Only co-routed Work-home rows are locked. A revocation cannot slip between the point
+    -- observation and commit; unrelated Content/account owners are never locked here.
+    PERFORM 1
+    FROM commerce.work_programme_publisher_authority AS authority
+    WHERE authority.route = NEW.route AND authority.authority_id = NEW.publisher_authority_id
+      AND authority.revision = NEW.publisher_authority_revision AND authority.state = 'authorized'
+    FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Work programme assignment requires current exact publisher authority' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
 
 
 --
@@ -438,6 +544,34 @@ CREATE FUNCTION commerce.valid_money_unit(value jsonb) RETURNS boolean
     '{"system":"stripe-api","exponent":2,"factsVersion":"stripe-money-v1"}'::jsonb
   );
 $$;
+
+
+--
+-- Name: valid_work_buyout(jsonb); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.valid_work_buyout(value jsonb) RETURNS boolean
+    LANGUAGE plpgsql IMMUTABLE STRICT
+    AS $_$
+DECLARE work_id uuid; programme_id uuid;
+BEGIN
+  IF octet_length(value::text) > 1024 OR jsonb_typeof(value) <> 'object'
+     OR NOT value ?& ARRAY['kind','workId','programmeId','phase','delivery']
+     OR value - ARRAY['kind','workId','programmeId','phase','delivery'] <> '{}'::jsonb
+     OR value->>'kind' IS DISTINCT FROM 'work-buyout-v1'
+     OR COALESCE(value->>'phase', '') NOT IN ('complete','early-access')
+     OR value->>'delivery' IS DISTINCT FROM 'current-and-future-eligible-releases'
+     OR jsonb_typeof(value->'workId') IS DISTINCT FROM 'string'
+     OR jsonb_typeof(value->'programmeId') IS DISTINCT FROM 'string'
+     OR value->>'workId' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+     OR value->>'programmeId' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+  THEN RETURN false; END IF;
+  work_id := (value->>'workId')::uuid;
+  programme_id := (value->>'programmeId')::uuid;
+  RETURN get_byte(uuid_send(work_id), 10) = get_byte(uuid_send(programme_id), 10)
+     AND get_byte(uuid_send(work_id), 11) = get_byte(uuid_send(programme_id), 11);
+END;
+$_$;
 
 
 SET default_tablespace = '';
@@ -634,6 +768,7 @@ CREATE TABLE commerce.entitlement (
     transaction_id uuid NOT NULL,
     content_edition jsonb,
     content_post jsonb,
+    work_buyout jsonb,
     CONSTRAINT entitlement_check CHECK ((route = ((get_byte(uuid_send(entitlement_id), 10) * 256) + get_byte(uuid_send(entitlement_id), 11)))),
     CONSTRAINT entitlement_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT entitlement_check2 CHECK ((route = ((get_byte(uuid_send(order_id), 10) * 256) + get_byte(uuid_send(order_id), 11)))),
@@ -645,7 +780,10 @@ CREATE TABLE commerce.entitlement (
     CONSTRAINT entitlement_post_subject CHECK (((content_post IS NULL) OR ((content_post ->> 'targetSubjectId'::text) = (target_subject_id)::text))),
     CONSTRAINT entitlement_revision_check CHECK ((revision >= 1)),
     CONSTRAINT entitlement_revoke_reason_check CHECK ((revoke_reason = ANY (ARRAY['refund'::text, 'dispute'::text]))),
-    CONSTRAINT entitlement_route_check CHECK (((route >= 0) AND (route <= 65535)))
+    CONSTRAINT entitlement_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT entitlement_work_buyout_check CHECK (((work_buyout IS NULL) OR commerce.valid_work_buyout(work_buyout))),
+    CONSTRAINT entitlement_work_buyout_exclusive CHECK (((work_buyout IS NULL) OR ((content_edition IS NULL) AND (content_post IS NULL)))),
+    CONSTRAINT entitlement_work_buyout_subject CHECK (((work_buyout IS NULL) OR ((work_buyout ->> 'workId'::text) = (target_subject_id)::text)))
 );
 
 
@@ -728,6 +866,7 @@ CREATE TABLE commerce.offer (
     money_unit jsonb,
     tax_behavior text,
     content_post jsonb,
+    work_buyout jsonb,
     CONSTRAINT offer_check CHECK ((route = ((get_byte(uuid_send(offer_id), 10) * 256) + get_byte(uuid_send(offer_id), 11)))),
     CONSTRAINT offer_check1 CHECK ((route = ((get_byte(uuid_send(creator_account_id), 10) * 256) + get_byte(uuid_send(creator_account_id), 11)))),
     CONSTRAINT offer_content_edition_check CHECK (((content_edition IS NULL) OR commerce.valid_content_edition(content_edition))),
@@ -746,7 +885,10 @@ CREATE TABLE commerce.offer (
     CONSTRAINT offer_tax_behavior_check CHECK (((tax_behavior IS NULL) OR (tax_behavior = 'exclusive'::text))),
     CONSTRAINT offer_tax_code_check CHECK ((tax_code ~ '^txcd_[0-9]{8}$'::text)),
     CONSTRAINT offer_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200))),
-    CONSTRAINT offer_unit_amount_minor_check CHECK (((unit_amount_minor >= 1) AND (unit_amount_minor <= 99999999)))
+    CONSTRAINT offer_unit_amount_minor_check CHECK (((unit_amount_minor >= 1) AND (unit_amount_minor <= 99999999))),
+    CONSTRAINT offer_work_buyout_check CHECK (((work_buyout IS NULL) OR commerce.valid_work_buyout(work_buyout))),
+    CONSTRAINT offer_work_buyout_exclusive CHECK (((work_buyout IS NULL) OR ((content_edition IS NULL) AND (content_post IS NULL)))),
+    CONSTRAINT offer_work_buyout_subject CHECK (((work_buyout IS NULL) OR ((work_buyout ->> 'workId'::text) = (target_subject_id)::text)))
 );
 
 
@@ -850,9 +992,12 @@ CREATE TABLE commerce.purchase_order (
     acquisition_release text,
     checkout_minimized_at timestamp with time zone,
     content_post jsonb,
+    work_buyout jsonb,
     CONSTRAINT order_native_benefit_exclusive CHECK (((content_post IS NULL) OR (content_edition IS NULL))),
     CONSTRAINT order_post_creator CHECK (((content_post IS NULL) OR ((content_post ->> 'creatorAccountId'::text) = (creator_account_id)::text))),
     CONSTRAINT order_post_subject CHECK (((content_post IS NULL) OR ((content_post ->> 'targetSubjectId'::text) = (target_subject_id)::text))),
+    CONSTRAINT order_work_buyout_exclusive CHECK (((work_buyout IS NULL) OR ((content_edition IS NULL) AND (content_post IS NULL)))),
+    CONSTRAINT order_work_buyout_subject CHECK (((work_buyout IS NULL) OR ((work_buyout ->> 'workId'::text) = (target_subject_id)::text))),
     CONSTRAINT purchase_order_acquisition_release_check CHECK ((acquisition_release = ANY (ARRAY['no-creation'::text, 'cancelled-no-charge'::text, 'refunded'::text, 'lost-dispute'::text]))),
     CONSTRAINT purchase_order_amount_tax_minor_check CHECK ((amount_tax_minor >= 0)),
     CONSTRAINT purchase_order_check CHECK ((route = ((get_byte(uuid_send(order_id), 10) * 256) + get_byte(uuid_send(order_id), 11)))),
@@ -874,7 +1019,8 @@ CREATE TABLE commerce.purchase_order (
     CONSTRAINT purchase_order_tax_behavior_check CHECK (((tax_behavior IS NULL) OR (tax_behavior = 'exclusive'::text))),
     CONSTRAINT purchase_order_tax_code_check CHECK ((tax_code ~ '^txcd_[0-9]{8}$'::text)),
     CONSTRAINT purchase_order_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200))),
-    CONSTRAINT purchase_order_unit_amount_minor_check CHECK (((unit_amount_minor >= 1) AND (unit_amount_minor <= 99999999)))
+    CONSTRAINT purchase_order_unit_amount_minor_check CHECK (((unit_amount_minor >= 1) AND (unit_amount_minor <= 99999999))),
+    CONSTRAINT purchase_order_work_buyout_check CHECK (((work_buyout IS NULL) OR commerce.valid_work_buyout(work_buyout)))
 );
 
 
@@ -979,6 +1125,65 @@ CREATE TABLE commerce.subject_offer_reference (
     CONSTRAINT subject_offer_reference_identity_epoch_check CHECK ((identity_epoch > 0)),
     CONSTRAINT subject_offer_reference_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT subject_offer_reference_source_revision_check CHECK ((source_revision > 0))
+);
+
+
+--
+-- Name: work_programme_assignment; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.work_programme_assignment (
+    route integer NOT NULL,
+    work_id uuid NOT NULL,
+    programme_id uuid NOT NULL,
+    assignment_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid NOT NULL,
+    occurrence_id uuid NOT NULL,
+    body_language text NOT NULL,
+    target_post_id uuid NOT NULL,
+    target_revision_id uuid NOT NULL,
+    target_sha256 text NOT NULL,
+    state text NOT NULL,
+    revision bigint NOT NULL,
+    publisher_authority_id uuid,
+    publisher_authority_revision bigint,
+    CONSTRAINT work_programme_assignment_body_language_check CHECK (((char_length(body_language) >= 1) AND (char_length(body_language) <= 63))),
+    CONSTRAINT work_programme_assignment_content_home CHECK (((SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(publication_revision_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(occurrence_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(target_post_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(target_revision_id) FROM 11 FOR 2)))),
+    CONSTRAINT work_programme_assignment_home CHECK (((route = ((get_byte(uuid_send(work_id), 10) * 256) + get_byte(uuid_send(work_id), 11))) AND (route = ((get_byte(uuid_send(programme_id), 10) * 256) + get_byte(uuid_send(programme_id), 11))) AND (route = ((get_byte(uuid_send(assignment_id), 10) * 256) + get_byte(uuid_send(assignment_id), 11))))),
+    CONSTRAINT work_programme_assignment_publisher_revision CHECK ((((publisher_authority_id IS NULL) AND (publisher_authority_revision IS NULL)) OR ((publisher_authority_id IS NOT NULL) AND (publisher_authority_revision IS NOT NULL) AND (publisher_authority_revision > 0)))),
+    CONSTRAINT work_programme_assignment_revision_check CHECK ((revision > 0)),
+    CONSTRAINT work_programme_assignment_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT work_programme_assignment_state_check CHECK ((state = ANY (ARRAY['eligible'::text, 'revoked'::text]))),
+    CONSTRAINT work_programme_assignment_target_sha256_check CHECK ((target_sha256 ~ '^[a-f0-9]{64}$'::text))
+);
+
+
+--
+-- Name: work_programme_publisher_authority; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.work_programme_publisher_authority (
+    route integer NOT NULL,
+    work_id uuid NOT NULL,
+    programme_id uuid NOT NULL,
+    authority_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid CONSTRAINT work_programme_publisher_autho_publication_revision_id_not_null NOT NULL,
+    occurrence_id uuid NOT NULL,
+    body_language text NOT NULL,
+    target_post_id uuid NOT NULL,
+    target_revision_id uuid NOT NULL,
+    target_sha256 text NOT NULL,
+    state text NOT NULL,
+    revision bigint NOT NULL,
+    CONSTRAINT work_programme_publisher_authority_body_language_check CHECK (((char_length(body_language) >= 1) AND (char_length(body_language) <= 63))),
+    CONSTRAINT work_programme_publisher_authority_content_home CHECK (((SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(publication_revision_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(occurrence_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(target_post_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(target_revision_id) FROM 11 FOR 2)))),
+    CONSTRAINT work_programme_publisher_authority_home CHECK (((route = ((get_byte(uuid_send(work_id), 10) * 256) + get_byte(uuid_send(work_id), 11))) AND (route = ((get_byte(uuid_send(programme_id), 10) * 256) + get_byte(uuid_send(programme_id), 11))) AND (route = ((get_byte(uuid_send(authority_id), 10) * 256) + get_byte(uuid_send(authority_id), 11))))),
+    CONSTRAINT work_programme_publisher_authority_revision_check CHECK ((revision > 0)),
+    CONSTRAINT work_programme_publisher_authority_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT work_programme_publisher_authority_state_check CHECK ((state = ANY (ARRAY['authorized'::text, 'revoked'::text]))),
+    CONSTRAINT work_programme_publisher_authority_target_sha256_check CHECK ((target_sha256 ~ '^[a-f0-9]{64}$'::text))
 );
 
 
@@ -1151,6 +1356,38 @@ ALTER TABLE ONLY commerce.subject_offer_reference
 
 
 --
+-- Name: work_programme_assignment work_programme_assignment_identity; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_programme_assignment
+    ADD CONSTRAINT work_programme_assignment_identity UNIQUE (route, assignment_id);
+
+
+--
+-- Name: work_programme_assignment work_programme_assignment_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_programme_assignment
+    ADD CONSTRAINT work_programme_assignment_pkey PRIMARY KEY (route, work_id, programme_id, catalogue_id, publication_revision_id, occurrence_id, body_language);
+
+
+--
+-- Name: work_programme_publisher_authority work_programme_publisher_authority_binding; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_programme_publisher_authority
+    ADD CONSTRAINT work_programme_publisher_authority_binding UNIQUE (route, authority_id, work_id, programme_id, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_revision_id, target_sha256);
+
+
+--
+-- Name: work_programme_publisher_authority work_programme_publisher_authority_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_programme_publisher_authority
+    ADD CONSTRAINT work_programme_publisher_authority_pkey PRIMARY KEY (route, authority_id);
+
+
+--
 -- Name: benefit_acquisition_account_page; Type: INDEX; Schema: commerce; Owner: -
 --
 
@@ -1211,6 +1448,13 @@ CREATE INDEX entitlement_edition_buyer_lookup ON commerce.entitlement USING btre
 --
 
 CREATE INDEX entitlement_post_active ON commerce.entitlement USING btree (route, account_id, ((content_post -> 'benefit'::text)), entitlement_id) WHERE ((content_post IS NOT NULL) AND (revoked_at IS NULL) AND (revoke_reason IS NULL));
+
+
+--
+-- Name: entitlement_work_buyout_active; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX entitlement_work_buyout_active ON commerce.entitlement USING btree (route, account_id, target_subject_id, ((work_buyout ->> 'programmeId'::text)), entitlement_id) WHERE ((work_buyout IS NOT NULL) AND (revoked_at IS NULL) AND (revoke_reason IS NULL));
 
 
 --
@@ -1312,6 +1556,13 @@ CREATE INDEX purchase_order_retention_policy_buyer ON commerce.purchase_order_re
 
 
 --
+-- Name: purchase_order_work_buyout_unresolved; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE INDEX purchase_order_work_buyout_unresolved ON commerce.purchase_order USING btree (route, buyer_account_id, target_subject_id, ((work_buyout ->> 'programmeId'::text)), order_id) WHERE ((work_buyout IS NOT NULL) AND (acquisition_release IS NULL));
+
+
+--
 -- Name: royalty_line_erasure_creator; Type: INDEX; Schema: commerce; Owner: -
 --
 
@@ -1365,6 +1616,13 @@ CREATE TRIGGER entitlement_content_post_guard BEFORE UPDATE ON commerce.entitlem
 --
 
 CREATE TRIGGER entitlement_guard BEFORE UPDATE ON commerce.entitlement FOR EACH ROW EXECUTE FUNCTION commerce.guard_entitlement();
+
+
+--
+-- Name: entitlement entitlement_work_buyout_guard; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER entitlement_work_buyout_guard BEFORE UPDATE ON commerce.entitlement FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_buyout();
 
 
 --
@@ -1438,6 +1696,13 @@ CREATE TRIGGER offer_target_guard BEFORE UPDATE ON commerce.offer FOR EACH ROW E
 
 
 --
+-- Name: offer offer_work_buyout_guard; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER offer_work_buyout_guard BEFORE UPDATE ON commerce.offer FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_buyout();
+
+
+--
 -- Name: purchase_order order_content_post_guard; Type: TRIGGER; Schema: commerce; Owner: -
 --
 
@@ -1449,6 +1714,13 @@ CREATE TRIGGER order_content_post_guard BEFORE UPDATE ON commerce.purchase_order
 --
 
 CREATE TRIGGER order_transaction_guard BEFORE DELETE OR UPDATE ON commerce.order_transaction FOR EACH ROW EXECUTE FUNCTION commerce.guard_transaction();
+
+
+--
+-- Name: purchase_order order_work_buyout_guard; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER order_work_buyout_guard BEFORE UPDATE ON commerce.purchase_order FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_buyout();
 
 
 --
@@ -1494,6 +1766,27 @@ CREATE TRIGGER royalty_line_guard BEFORE DELETE OR UPDATE ON commerce.royalty_li
 
 
 --
+-- Name: work_programme_assignment work_programme_assignment_guard; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER work_programme_assignment_guard BEFORE INSERT OR DELETE OR UPDATE ON commerce.work_programme_assignment FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_programme_assignment();
+
+
+--
+-- Name: work_programme_assignment work_programme_assignment_publisher; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER work_programme_assignment_publisher BEFORE INSERT OR UPDATE ON commerce.work_programme_assignment FOR EACH ROW EXECUTE FUNCTION commerce.require_work_programme_publisher_authority();
+
+
+--
+-- Name: work_programme_publisher_authority work_programme_publisher_authority_guard; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER work_programme_publisher_authority_guard BEFORE INSERT OR DELETE OR UPDATE ON commerce.work_programme_publisher_authority FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_programme_publisher_authority();
+
+
+--
 -- Name: purchase_order_retained purchase_order_retained_route_order_id_fkey; Type: FK CONSTRAINT; Schema: commerce; Owner: -
 --
 
@@ -1507,6 +1800,14 @@ ALTER TABLE ONLY commerce.purchase_order_retained
 
 ALTER TABLE ONLY commerce.purchase_order_retention_policy
     ADD CONSTRAINT purchase_order_retention_policy_route_order_id_fkey FOREIGN KEY (route, order_id) REFERENCES commerce.purchase_order(route, order_id) ON DELETE CASCADE;
+
+
+--
+-- Name: work_programme_assignment work_programme_assignment_publisher_binding; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_programme_assignment
+    ADD CONSTRAINT work_programme_assignment_publisher_binding FOREIGN KEY (route, publisher_authority_id, work_id, programme_id, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_revision_id, target_sha256) REFERENCES commerce.work_programme_publisher_authority(route, authority_id, work_id, programme_id, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_revision_id, target_sha256);
 
 
 --

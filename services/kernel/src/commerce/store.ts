@@ -50,6 +50,7 @@ import transactionsNamed from './store-transactions-named.sql';
 import { assertTransactionBound, CheckoutMismatchError, MovementIntegrityError } from './settlement.ts';
 import { interpretedTransactions } from './money-observation.ts';
 import { MAX_ORDER_TRANSACTIONS } from './model.ts';
+import { decodeWorkBuyoutTerms } from './work-buyout.ts';
 
 type Client = Pick<PoolClient, 'query'>;
 // All projections normalize PostgreSQL scalars explicitly, so the minimal pg interface
@@ -69,9 +70,14 @@ function required<T>(value: T | null): T {
 function iso(value: string): string {
   return new Date(value).toISOString();
 }
+function workCapture(serialized: string | null | undefined): Pick<Order, 'workBuyout'> {
+  return serialized == null ? {} : { workBuyout: decodeWorkBuyoutTerms(JSON.parse(serialized)) };
+}
 function asOffer(row: OfferRow): Offer {
+  const { workBuyout, ...value } = row;
   return {
-    ...row,
+    ...value,
+    ...workCapture(workBuyout),
     contentEdition: decodeCapturedContentEdition(row.contentEdition),
     contentPost: decodeCapturedContentPost(row.contentPost),
     moneyUnit: row.moneyUnit === null ? null : (JSON.parse(row.moneyUnit) as StripeMoneyUnit),
@@ -80,8 +86,10 @@ function asOffer(row: OfferRow): Offer {
   };
 }
 function asOrder(row: OrderRow): Order {
+  const { workBuyout, ...value } = row;
   return {
-    ...row,
+    ...value,
+    ...workCapture(workBuyout),
     contentEdition: decodeCapturedContentEdition(row.contentEdition),
     contentPost: decodeCapturedContentPost(row.contentPost),
     moneyUnit: row.moneyUnit === null ? null : (JSON.parse(row.moneyUnit) as StripeMoneyUnit),
@@ -93,9 +101,11 @@ function asOrder(row: OrderRow): Order {
     observedAt: row.observedAt === null ? null : iso(row.observedAt),
   };
 }
-function asEntitlement(row: EntitlementRow): Entitlement {
+function asEntitlement(row: Omit<EntitlementRow, 'workBuyout'> & { workBuyout?: string | null }): Entitlement {
+  const { workBuyout, ...value } = row;
   return {
-    ...row,
+    ...value,
+    ...workCapture(workBuyout),
     contentEdition: decodeCapturedContentEdition(row.contentEdition),
     contentPost: decodeCapturedContentPost(row.contentPost),
     grantedAt: iso(row.grantedAt),
@@ -121,6 +131,7 @@ export async function insertOffer(
         target_subject_id: offer.targetSubjectId,
         content_edition: encodeCapturedContentEdition(offer.contentEdition) ?? '',
         content_post: encodeCapturedContentPost(offer.contentPost) ?? '',
+        work_buyout: offer.workBuyout ? JSON.stringify(decodeWorkBuyoutTerms(offer.workBuyout)) : '',
         title: offer.title,
         currency: offer.currency,
         unit_amount_minor: offer.unitAmountMinor,
@@ -188,6 +199,7 @@ export async function insertOrder(
         target_subject_id: offer.targetSubjectId,
         content_edition: encodeCapturedContentEdition(offer.contentEdition) ?? '',
         content_post: encodeCapturedContentPost(offer.contentPost) ?? '',
+        work_buyout: offer.workBuyout ? JSON.stringify(offer.workBuyout) : '',
         creator_account_id: offer.creatorAccountId,
         title: offer.title,
         currency: offer.currency,
@@ -497,7 +509,7 @@ export async function applyCheckoutDecision(
     throw new Error('Commerce entitlement revision changed');
   // Late money always applies, but another legitimate acquisition/active benefit owns the slot.
   const action =
-    (state.order.contentEdition || state.order.contentPost) &&
+    (state.order.contentEdition || state.order.contentPost || state.order.workBuyout) &&
     (decision.entitlement.kind === 'grant' || decision.entitlement.kind === 'restore') &&
     !(await canActivateBenefit(client, state.order))
       ? { kind: 'none' as const }
@@ -559,6 +571,7 @@ export async function applyCheckoutDecision(
           target_subject_id: order.targetSubjectId,
           content_edition: encodeCapturedContentEdition(order.contentEdition) ?? '',
           content_post: encodeCapturedContentPost(order.contentPost) ?? '',
+          work_buyout: order.workBuyout ? JSON.stringify(order.workBuyout) : '',
           ...write(context),
         }),
       ),

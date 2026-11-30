@@ -73,6 +73,9 @@ import {
   type CheckoutCreationAdmission,
   type CheckoutCreationAttempt,
 } from './creation-attempt.ts';
+import { privateWorkBuyoutAuthority, type PrivateWorkBuyout } from './private-work-buyout.ts';
+import { isLoopbackCheckoutSnapshot } from './stripe.ts';
+import { decodeWorkBuyoutTerms, sameWorkBuyoutTerms, type WorkBuyoutTerms } from './work-buyout.ts';
 
 export class OfferUnavailableError extends Error {
   constructor() {
@@ -102,6 +105,8 @@ export type OfferInput = Pick<Offer, 'title' | 'currency' | 'unitAmountMinor' | 
   contentEditionId?: string;
   /** Subject placement within the native Post; old receipt identity for legacy requests. */
   targetSubjectId?: string;
+  /** Native private composition only. The ordinary HTTP schema cannot supply this field. */
+  workBuyout?: WorkBuyoutTerms;
 };
 
 /** Trusted native port input, never a client operation or buyer permission. */
@@ -136,8 +141,12 @@ function key(value: string): string {
     throw new TypeError('Invalid idempotency key');
   return value;
 }
-function updated(orderId: string, revision: number): CommandEvent {
-  return { type: 'com.rezics.commerce.order.updated.v1', subject: orderId, data: { orderId, revision } };
+function updated(orderId: string, revision: number, workBuyout?: WorkBuyoutTerms): CommandEvent {
+  return {
+    type: 'com.rezics.commerce.order.updated.v1',
+    subject: orderId,
+    data: { orderId, revision, ...(workBuyout ? { testOnly: true } : {}) },
+  };
 }
 
 /** Compose internal preparation without replacing any parent authorization or
@@ -218,6 +227,7 @@ export function createCommerceCommands(config: {
   clock: () => Date;
   royaltyBasisPoints?: number;
   moneyPolicy?: CommerceMoneyPolicy;
+  privateWorkBuyout?: PrivateWorkBuyout;
 }) {
   const { pool, access } = config;
   const saleConsent = {
@@ -226,6 +236,7 @@ export function createCommerceCommands(config: {
   };
   const moneyPolicy = config.moneyPolicy ?? readCommerceMoneyPolicy(process.env);
   const royaltyBasisPoints = config.royaltyBasisPoints ?? 9000;
+  const work = config.privateWorkBuyout && privateWorkBuyoutAuthority(pool, access, config.privateWorkBuyout);
   // Never written to a receipt or workflow result. Only this physical invocation's
   // committed admission may reach a provider call, once and inside its sale lifetime.
   const liveCreations = new WeakMap<CheckoutCreationAdmission, { orderId: string; deadline: number }>();
@@ -254,6 +265,42 @@ export function createCommerceCommands(config: {
     };
   }
   const context = () => ({ pool, deadline: deadlineFor(WORK_STEP_DEADLINE_MS) });
+  type Capture = Pick<Order, 'contentEdition' | 'contentPost' | 'workBuyout'>;
+  function sameCapture(left: Capture, right: Capture) {
+    if (left.workBuyout || right.workBuyout)
+      return (
+        left.workBuyout !== undefined &&
+        right.workBuyout !== undefined &&
+        sameWorkBuyoutTerms(left.workBuyout, right.workBuyout) &&
+        sameCapturedContentBenefit(left, right)
+      );
+    return sameCapturedContentBenefit(left, right);
+  }
+  function workGate(
+    authorization: CommandAuthorization,
+    actor: Actor,
+    group: 'purchases' | 'selling',
+    action: string,
+    applies: (time: AuthoritativeTime) => boolean,
+  ): CommandAuthorization {
+    if (!work) return authorization;
+    return {
+      ...authorization,
+      async prepare(attempt) {
+        const evidence = await authorization.prepare?.(attempt);
+        if (applies(attempt.time)) await work.admit(actor, group, action, { ...context(), time: attempt.time });
+        return evidence;
+      },
+    };
+  }
+  async function mechanicalCapture(order: Order, deadline: number): Promise<Capture> {
+    if (order.workBuyout) return work?.captured(order) ?? {};
+    return requireMechanicalCapturedContentBenefit(order, { pool, access, ...saleConsent }, { deadline });
+  }
+  async function quoteWorkOffer(actor: Actor, id: string) {
+    if (!work) throw new GrantDeniedError();
+    return work.quote(actor, id, deadlineFor(WORK_STEP_DEADLINE_MS));
+  }
   function options(actor: Actor, r: number, kind: string, requestKey: string, input: unknown) {
     const identity = principalCommandIdentity(account(actor));
     return {
@@ -273,6 +320,7 @@ export function createCommerceCommands(config: {
       ...(body.postId === undefined ? {} : { postId: body.postId }),
       ...(body.contentEditionId === undefined ? {} : { contentEditionId: body.contentEditionId }),
       ...(body.targetSubjectId === undefined ? {} : { targetSubjectId: body.targetSubjectId }),
+      ...(body.workBuyout === undefined ? {} : { workBuyout: decodeWorkBuyoutTerms(body.workBuyout) }),
       title: body.title,
       currency: body.currency,
       unitAmountMinor: body.unitAmountMinor,
@@ -282,6 +330,10 @@ export function createCommerceCommands(config: {
       (input.postId !== undefined && routeOf(input.postId) === null) ||
       (input.contentEditionId !== undefined && routeOf(input.contentEditionId) === null) ||
       (input.postId !== undefined && input.contentEditionId !== undefined) ||
+      (input.workBuyout !== undefined &&
+        (input.postId !== undefined ||
+          input.contentEditionId !== undefined ||
+          (input.targetSubjectId !== undefined && input.targetSubjectId !== input.workBuyout.workId))) ||
       (input.targetSubjectId !== undefined && routeOf(input.targetSubjectId) === null) ||
       !input.title.trim() ||
       !/^[a-z]{3}$/.test(input.currency) ||
@@ -314,8 +366,12 @@ export function createCommerceCommands(config: {
         },
       },
     });
-    const sale = withSalePreparation(accountAuthorization(actor, authorization), async (_attempt, deadline) => {
+    if (input.workBuyout && !work) throw new GrantDeniedError();
+    const gated = workGate(authorization, actor, 'selling', 'offer:create', () => input.workBuyout !== undefined);
+    const sale = withSalePreparation<Capture>(accountAuthorization(actor, gated), async (_attempt, deadline) => {
       const dependencies = { pool, access, ...saleConsent };
+      if (input.workBuyout && work)
+        return { workBuyout: await work.requireCurrent(input.workBuyout, seller.accountId, actor, deadline) };
       if (input.postId !== undefined)
         return {
           contentPost: await captureCurrentContentPost(
@@ -343,12 +399,14 @@ export function createCommerceCommands(config: {
         const contentPost = capture.contentPost;
         const contentEdition = capture.contentEdition;
         const nativeCapture = contentPost ?? contentEdition;
+        const workBuyout = capture.workBuyout;
+        const targetSubjectId = workBuyout?.workId ?? nativeCapture?.targetSubjectId;
         if (
-          !nativeCapture ||
-          nativeCapture.creatorAccountId !== seller.accountId ||
+          !targetSubjectId ||
+          (!workBuyout && nativeCapture?.creatorAccountId !== seller.accountId) ||
           (contentPost && contentPost.benefit.resource.id !== input.postId) ||
           (contentEdition && contentEdition.benefit.resource.id !== input.contentEditionId) ||
-          (input.targetSubjectId !== undefined && input.targetSubjectId !== nativeCapture.targetSubjectId)
+          (input.targetSubjectId !== undefined && input.targetSubjectId !== targetSubjectId)
         )
           throw new GrantDeniedError();
         await declareCommerceCommandHistory(tx, 'commerce.offer.create', { creatorAccountId: seller.accountId });
@@ -356,14 +414,18 @@ export function createCommerceCommands(config: {
           tx,
           r,
           {
-            ...input,
+            title: input.title,
+            currency: input.currency,
+            unitAmountMinor: input.unitAmountMinor,
+            taxCode: input.taxCode,
             ...validateOfferAmount({ currency: input.currency, amountMinor: input.unitAmountMinor }, moneyPolicy),
-            targetSubjectId: nativeCapture.targetSubjectId,
+            targetSubjectId,
             ...(contentEdition ? { contentEdition } : {}),
             ...(contentPost ? { contentPost } : {}),
+            ...(workBuyout ? { workBuyout } : {}),
             id,
             creatorAccountId: seller.accountId,
-            royaltyBasisPoints,
+            royaltyBasisPoints: workBuyout ? 0 : royaltyBasisPoints,
           },
           { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) },
         );
@@ -398,7 +460,7 @@ export function createCommerceCommands(config: {
       },
       async (tx, command) => {
         const offer = await store.lockOffer(tx, r, id);
-        if (!offer) throw new GrantDeniedError();
+        if (!offer || offer.workBuyout) throw new GrantDeniedError();
         if (expectedRevision !== undefined && offer.revision !== expectedRevision)
           throw new OfferRevisionConflictError();
         await declareCommerceCommandHistory(tx, 'commerce.offer.delist', offer);
@@ -449,7 +511,7 @@ export function createCommerceCommands(config: {
       },
       async (tx, command) => {
         const current = await store.lockOffer(tx, r, id);
-        if (!current) throw new GrantDeniedError();
+        if (!current || current.workBuyout) throw new GrantDeniedError();
         if (input.expectedRevision !== undefined && current.revision !== input.expectedRevision)
           throw new OfferRevisionConflictError();
         if (current.state !== 'active') throw new OfferUnavailableError();
@@ -480,7 +542,7 @@ export function createCommerceCommands(config: {
       throw new TypeError('Invalid expected offer revision');
     // Every actual attempt gets fresh parent/account evidence at its own T.
     function admission() {
-      const parent = offerParentAnchor(offerId);
+      const parent = offerParentAnchor(offerId, work !== undefined);
       const authorization = accountAuthorization(
         actor,
         parentCreationAuthorization({
@@ -499,11 +561,18 @@ export function createCommerceCommands(config: {
           },
         }),
       );
-      return { parent, authorization };
+      return {
+        parent,
+        authorization: workGate(authorization, actor, 'purchases', 'order:create', (time) =>
+          parent.isPrivateWorkAt(time),
+        ),
+      };
     }
     const { parent, authorization } = admission();
-    const sale = withSalePreparation(authorization, async (attempt, deadline) => {
+    const sale = withSalePreparation<Capture>(authorization, async (attempt, deadline) => {
       const offer = parent.at(attempt.time);
+      if (offer.workBuyout && work)
+        return { workBuyout: await work.requireCurrent(offer.workBuyout, offer.creatorAccountId, actor, deadline) };
       if (offer.contentPost)
         return {
           contentPost: await requireMechanicalContentPost(
@@ -544,13 +613,15 @@ export function createCommerceCommands(config: {
           const capture = sale.at(tx, command.time);
           const nativeCapture = capture.contentPost ?? capture.contentEdition;
           if (
-            !nativeCapture ||
-            !sameCapturedContentBenefit(offer, capture) ||
-            offer.creatorAccountId !== nativeCapture.creatorAccountId ||
-            offer.targetSubjectId !== nativeCapture.targetSubjectId
+            !sameCapture(offer, capture) ||
+            (capture.workBuyout
+              ? offer.targetSubjectId !== capture.workBuyout.workId
+              : !nativeCapture ||
+                offer.creatorAccountId !== nativeCapture.creatorAccountId ||
+                offer.targetSubjectId !== nativeCapture.targetSubjectId)
           )
             throw new GrantDeniedError();
-          await admitBenefitAcquisition(tx, buyer, id, nativeCapture);
+          await admitBenefitAcquisition(tx, buyer, id, capture);
           await declareCommerceCommandHistory(tx, 'commerce.order.create', {
             creatorAccountId: offer.creatorAccountId,
             buyerAccountId: buyer.accountId,
@@ -563,7 +634,13 @@ export function createCommerceCommands(config: {
           );
           return {
             value: order,
-            events: [{ type: 'com.rezics.commerce.order.created.v1', subject: id, data: { orderId: id } }],
+            events: [
+              {
+                type: 'com.rezics.commerce.order.created.v1',
+                subject: id,
+                data: { orderId: id, ...(order.workBuyout ? { testOnly: true } : {}) },
+              },
+            ],
           };
         },
       );
@@ -614,11 +691,13 @@ export function createCommerceCommands(config: {
   }
   async function beginCheckoutCreation(
     id: string,
-    configuration: Pick<CheckoutRequest, 'successUrl' | 'cancelUrl' | 'managedPayments'>,
+    configuration: Pick<CheckoutRequest, 'successUrl' | 'cancelUrl' | 'managedPayments'> & { loopback?: true },
   ): Promise<CheckoutCreationAdmission> {
     const r = route(id);
     const order = await store.readOrder(pool, r, id);
     if (!order) throw new GrantDeniedError();
+    if (order.workBuyout && (!work || configuration.loopback !== true || configuration.managedPayments))
+      throw new GrantDeniedError();
     const attemptId = Bun.randomUUIDv7();
     const physical = new Map<string, number>();
     const sale = withSalePreparation(creationAuthorization(order), async (_attempt, deadline) => {
@@ -626,7 +705,7 @@ export function createCommerceCommands(config: {
       if (!current || current.buyerAccountId !== order.buyerAccountId) throw new GrantDeniedError();
       return {
         order: current,
-        ...(await requireMechanicalCapturedContentBenefit(current, { pool, access, ...saleConsent }, { deadline })),
+        ...(await mechanicalCapture(current, deadline)),
       };
     });
     const result = await runCommand<CheckoutCreationAdmission>(
@@ -659,10 +738,12 @@ export function createCommerceCommands(config: {
         if (
           current.revision !== prepared.order.revision ||
           current.buyerAccountId !== prepared.order.buyerAccountId ||
-          !nativeCapture ||
-          current.creatorAccountId !== nativeCapture.creatorAccountId ||
-          current.targetSubjectId !== nativeCapture.targetSubjectId ||
-          !sameCapturedContentBenefit(current, prepared)
+          !sameCapture(current, prepared) ||
+          (prepared.workBuyout
+            ? current.targetSubjectId !== prepared.workBuyout.workId
+            : !nativeCapture ||
+              current.creatorAccountId !== nativeCapture.creatorAccountId ||
+              current.targetSubjectId !== nativeCapture.targetSubjectId)
         )
           throw new CommandUnavailableError('contention', partitionOf(r));
         // An existing first call always retains its original parameters, even after configuration changes.
@@ -726,7 +807,7 @@ export function createCommerceCommands(config: {
         physical.set(command.transactionId, sale.deadlineAt(tx, command.time));
         return {
           value: admission,
-          events: [updated(id, changed.revision)],
+          events: [updated(id, changed.revision, current.workBuyout)],
         };
       },
     );
@@ -758,6 +839,7 @@ export function createCommerceCommands(config: {
       const order = await store.readOrder(pool, r, id);
       if (!order || order.checkoutSessionId !== null || order.settlement === 'failed' || order.settlement === 'paid')
         return unchanged;
+      if (order.workBuyout && !work) return unchanged;
       const counts = await checkoutCount.run(
         { query: pool.query.bind(pool) },
         {
@@ -833,7 +915,7 @@ export function createCommerceCommands(config: {
               )
                 await recordAcquisitionDisposition(tx, value, 'no-creation');
             }
-            return { value, events: [updated(id, value.revision)] };
+            return { value, events: [updated(id, value.revision, value.workBuyout)] };
           },
         );
       } catch (error) {
@@ -893,7 +975,7 @@ export function createCommerceCommands(config: {
     const attemptId = Bun.randomUUIDv7(); // Stable only within this physical invocation's native retries.
     const r = route(orderId);
     const order = await store.readOrder(pool, r, orderId);
-    if (!order || !sessionId || order.checkoutSessionId !== sessionId) throw new GrantDeniedError();
+    if (!order || order.workBuyout || !sessionId || order.checkoutSessionId !== sessionId) throw new GrantDeniedError();
     const intent = applyIntent(order, workflowId);
     try {
       const command = await runCommand<CheckoutRefreshClaim>(
@@ -955,6 +1037,7 @@ export function createCommerceCommands(config: {
     if (r === null || id === null) return unchanged;
     const order = await store.readOrder(pool, r, id);
     if (!order || order.checkoutSessionId !== snapshot.sessionId) return unchanged;
+    if (order.workBuyout && (!work || snapshot.livemode || !isLoopbackCheckoutSnapshot(body))) return unchanged;
     const intent = claim
       ? applyIntent(claim.order, workflowId)
       : {
@@ -971,7 +1054,7 @@ export function createCommerceCommands(config: {
       try {
         return {
           order: current,
-          ...(await requireMechanicalCapturedContentBenefit(current, { pool, access, ...saleConsent }, { deadline })),
+          ...(await mechanicalCapture(current, deadline)),
         };
       } catch (error) {
         if (!isContentEditionUnavailable(error)) throw error;
@@ -1027,18 +1110,20 @@ export function createCommerceCommands(config: {
             verified =
               prepared !== null &&
               prepared !== undefined &&
-              current !== undefined &&
               state.order.revision === prepared.order.revision &&
               state.order.buyerAccountId === prepared.order.buyerAccountId &&
-              state.order.creatorAccountId === current.creatorAccountId &&
-              state.order.targetSubjectId === current.targetSubjectId &&
-              sameCapturedContentBenefit(state.order, prepared) &&
+              (prepared.workBuyout
+                ? state.order.targetSubjectId === prepared.workBuyout.workId
+                : current !== undefined &&
+                  state.order.creatorAccountId === current.creatorAccountId &&
+                  state.order.targetSubjectId === current.targetSubjectId) &&
+              sameCapture(state.order, prepared) &&
               (!state.entitlement ||
                 (state.entitlement.accountId === state.order.buyerAccountId &&
                   state.entitlement.orderId === state.order.id &&
                   state.entitlement.offerId === state.order.offerId &&
                   state.entitlement.targetSubjectId === state.order.targetSubjectId &&
-                  sameCapturedContentBenefit(state.entitlement, prepared)));
+                  sameCapture(state.entitlement, prepared)));
           } catch (error) {
             if (!isContentEditionUnavailable(error)) throw error;
           }
@@ -1054,6 +1139,14 @@ export function createCommerceCommands(config: {
             !claim &&
             state.order.observedAt !== null &&
             Date.parse(snapshot.observedAt) < Date.parse(state.order.observedAt)
+          )
+            throw new Unchanged();
+          // An unchanged loopback observation cannot advance private Work settlement a second time.
+          if (
+            order.workBuyout &&
+            !decision.changed &&
+            state.order.observedAt !== null &&
+            Date.parse(snapshot.observedAt) === Date.parse(state.order.observedAt)
           )
             throw new Unchanged();
           const businessChanged = decision.changed;
@@ -1104,12 +1197,16 @@ export function createCommerceCommands(config: {
               moneyMetadataChanged: true,
             };
           }
-          const events: CommandEvent[] = [updated(id, applied.order.revision)];
+          const events: CommandEvent[] = [updated(id, applied.order.revision, order.workBuyout)];
           if (observations.length)
             events.push({
               type: 'com.rezics.commerce.money.observed.v1',
               subject: id,
-              data: { orderId: id, transactionIds: [...new Set(snapshot.transactions.map((t) => t.id))] },
+              data: {
+                orderId: id,
+                transactionIds: [...new Set(snapshot.transactions.map((t) => t.id))],
+                ...(order.workBuyout ? { testOnly: true } : {}),
+              },
             });
           if (applied.newTransactions.length)
             events.push({
@@ -1119,6 +1216,7 @@ export function createCommerceCommands(config: {
                 orderId: id,
                 creatorAccountId: order.creatorAccountId,
                 transactionIds: applied.newTransactions.map((t) => t.id),
+                ...(order.workBuyout ? { testOnly: true } : {}),
               },
             });
           const action = applied.entitlementAction;
@@ -1175,6 +1273,7 @@ export function createCommerceCommands(config: {
   }
   return {
     createOffer,
+    quoteWorkOffer,
     delistOffer,
     reviseOffer,
     createOrder,
