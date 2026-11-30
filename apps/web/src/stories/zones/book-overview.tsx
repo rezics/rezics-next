@@ -18,9 +18,7 @@ import { projectReadingDocument } from '../../features/pages/reading-overview';
 import definitions from '../../kernel/recorded/definitions-release.json';
 import { coverSrc } from '../../media/cover-src';
 import { PageVisitBinding } from '../../subject/page-visit-binding';
-import type { SampleWork } from './sample-page';
-
-export type SampleBookWork = SampleWork & { subjectId: string; coverMedia?: string };
+import type { SampleBookWork } from '../../zones/previews/books';
 
 const type = 'schema:Book';
 const profile = profileJson as PresentationProfile;

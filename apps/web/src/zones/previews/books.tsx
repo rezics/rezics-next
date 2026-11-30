@@ -1,14 +1,12 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, BookOpen } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
-import { getLocale } from '../../paraglide/runtime.js';
-import { PendingPage } from '../../shell/pending';
-import type { SampleBookWork } from './book-overview';
 import { DiscoveryHome, type DiscoveryHomeData } from './discovery-home';
 import { SampleCataloguePage, sampleListPage, type SampleCatalogue } from './sample-catalogue';
 import {
   sampleEntries,
+  SampleHeading,
   sampleWorkAnchor,
   type SampleEntry,
   type SampleList,
@@ -26,6 +24,8 @@ const topics = {
   family: 'Family relationships',
   travel: 'Travel',
 } as const;
+
+export type SampleBookWork = SampleWork & { subjectId: string; coverMedia?: string };
 
 type Book = Pick<SampleWork, 'id' | 'title' | 'creator' | 'summary'> & {
   topic: keyof typeof topics;
@@ -228,11 +228,17 @@ function bookDetailPath(work: SampleWork): string {
   return `works/book/${work.id}`;
 }
 
-const SampleBookOverview = lazy(() =>
-  import('./book-overview').then(({ SampleBookOverview }) => ({ default: SampleBookOverview })),
-);
+type RenderBookOverview = (work: SampleBookWork) => ReactNode;
 
-function BookDetail({ work, visit }: { work: SampleBookWork; visit: SampleVisit }) {
+function BookDetail({
+  work,
+  visit,
+  renderOverview,
+}: {
+  work: SampleBookWork;
+  visit: SampleVisit;
+  renderOverview?: RenderBookOverview | undefined;
+}) {
   const back = visit.href(catalogue.path, visit.query, sampleWorkAnchor(work.id));
   return (
     <div className="zone-sample-reading">
@@ -243,37 +249,51 @@ function BookDetail({ work, visit }: { work: SampleBookWork; visit: SampleVisit 
       <p className="text-muted-foreground mb-4 text-sm">
         {work.creator} · {work.category}
       </p>
-      <Suspense fallback={<PendingPage />}>
-        <SampleBookOverview work={work} locale={getLocale()} />
-      </Suspense>
+      {renderOverview ? (
+        renderOverview(work)
+      ) : (
+        <>
+          <SampleHeading title={work.title} />
+          <p>{work.summary}</p>
+        </>
+      )}
     </div>
   );
 }
 
-const pages = new Map<string, SamplePage>([
-  ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
-  [
-    catalogue.path,
-    {
-      title: catalogue.title,
-      render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} detailPath={bookDetailPath} />,
-    },
-  ],
-]);
-for (const work of works) {
-  pages.set(bookDetailPath(work), { title: work.title, render: (visit) => <BookDetail work={work} visit={visit} /> });
+export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZone {
+  const pages = new Map<string, SamplePage>([
+    ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
+    [
+      catalogue.path,
+      {
+        title: catalogue.title,
+        render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} detailPath={bookDetailPath} />,
+      },
+    ],
+  ]);
+  for (const work of works) {
+    pages.set(bookDetailPath(work), {
+      title: work.title,
+      render: (visit) => <BookDetail work={work} visit={visit} renderOverview={renderOverview} />,
+    });
+  }
+  const homePaths = new Set([...categories, ...featured].map(({ destination }) => destination.path));
+  for (const [path, list] of lists) pages.set(path, sampleListPage(list, catalogue, homePaths.has(path)));
+  return {
+    name: 'Books',
+    slug: 'books',
+    icon: BookOpen,
+    pages,
+    menu: [
+      { label: 'Browse', links: [allBooks, ...home.tabs.map(({ destination }) => destination)] },
+      { label: 'Topics', links: topicOptions.map(({ id }) => shelf(`works/${id}`).destination) },
+      {
+        label: 'Reading lists',
+        links: [shelf('guides/harbour').destination, shelf('collections/way-home').destination],
+      },
+    ],
+  };
 }
-const homePaths = new Set([...categories, ...featured].map(({ destination }) => destination.path));
-for (const [path, list] of lists) pages.set(path, sampleListPage(list, catalogue, homePaths.has(path)));
 
-export const booksPreview: SampleZone = {
-  name: 'Books',
-  slug: 'books',
-  icon: BookOpen,
-  pages,
-  menu: [
-    { label: 'Browse', links: [allBooks, ...home.tabs.map(({ destination }) => destination)] },
-    { label: 'Topics', links: topicOptions.map(({ id }) => shelf(`works/${id}`).destination) },
-    { label: 'Reading lists', links: [shelf('guides/harbour').destination, shelf('collections/way-home').destination] },
-  ],
-};
+export const booksPreview = createBooksPreview();

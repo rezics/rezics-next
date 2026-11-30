@@ -1,11 +1,26 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { lazy, Suspense } from 'react';
+import { getLocale } from '../../paraglide/runtime.js';
+import { PendingPage } from '../../shell/pending';
+import { createBooksPreview } from '../../zones/previews/books';
 import { zonePreviewState, ZonePreview } from './preview';
+
+const SampleBookOverview = lazy(() =>
+  import('./book-overview').then(({ SampleBookOverview }) => ({ default: SampleBookOverview })),
+);
+
+const preview = createBooksPreview((work) => (
+  <Suspense fallback={<PendingPage />}>
+    <SampleBookOverview work={work} locale={getLocale()} />
+  </Suspense>
+));
 
 const meta = {
   title: 'Zones/Books',
   id: 'zones-books',
   component: ZonePreview,
   args: { kind: 'books' },
+  render: (args) => <ZonePreview {...args} preview={preview} />,
   parameters: {
     layout: 'fullscreen',
     docs: {
