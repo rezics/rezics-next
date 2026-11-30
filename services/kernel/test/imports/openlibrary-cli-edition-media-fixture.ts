@@ -339,8 +339,9 @@ export async function runOpenLibraryEditionMediaJourney() {
       expect(journal.acknowledgement).not.toBeNull();
       return { command, journal, receipt };
     }
-    const pageCountCommand = (exchange: Exchange, amount: string) =>
-      (JSON.parse(exchange.bytes) as BatchWriteRequest).commands.find(
+    const pageCountCommand = (exchange: Exchange, amount: string) => {
+      if (exchange.path !== '/v1/subjects:batchWrite') return undefined;
+      return (JSON.parse(exchange.bytes) as BatchWriteRequest).commands.find(
         (command): command is Extract<BatchCommand, { op: 'propose' }> =>
           command.op === 'propose' &&
           command.statement.property.id === 'schema:numberOfPages' &&
@@ -349,6 +350,7 @@ export async function runOpenLibraryEditionMediaJourney() {
           command.statement.value.content !== null &&
           (command.statement.value.content as { amount?: unknown }).amount === amount,
       );
+    };
     async function candidatePage(id: string, property: string, target?: string) {
       const response = await editor.http(
         `/v1/subjects/${id}/candidates?${new URLSearchParams({ property, context: GLOBAL_CONTEXT, limit: '100', ...(target ? { target } : {}) })}`,
@@ -594,7 +596,7 @@ export async function runOpenLibraryEditionMediaJourney() {
       onLost: (exchange) => lostResponses.push(exchange),
     });
     expect(lostRefresh.code).not.toBe(0);
-    expect(lostResponses.length).toBeGreaterThan(0);
+    expect(lostResponses.length, lostRefresh.stdout + lostRefresh.stderr).toBeGreaterThan(0);
     const committedLostExchange = lostResponses[0]!;
     const committedLostCommand = pageCountCommand(committedLostExchange, '+104');
     if (!committedLostCommand) throw new Error('Lost response did not contain the changed page-count operation');
