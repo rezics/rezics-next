@@ -530,9 +530,16 @@ test('mounted canonical coverage reaches the completed download state with all 2
     await waitFor(m.library_export_downloaded());
     expect(new TextDecoder().decode(files[0])).toBe(capture.artifact);
     expect(recording.commands.map((command) => command.kind)).toEqual(['create', ...capture.pages.map(() => 'page')]);
-    expect([...host.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
-      m.library_export_download(),
-    ]);
+    const notebook = [...host.querySelectorAll('details')].find(
+      (detail) => detail.querySelector('summary')?.textContent === m.library_passage_notebook_title(),
+    )!;
+    expect(notebook.open).toBe(false);
+    expect(notebook.querySelector('button')?.textContent).toBe(m.library_passage_notebook_download());
+    expect(
+      [...host.querySelectorAll('button')]
+        .filter((control) => !control.closest('details:not([open])'))
+        .map((control) => control.textContent),
+    ).toEqual([m.library_export_download()]);
   } finally {
     URL.createObjectURL = originalCreate;
     URL.revokeObjectURL = originalRevoke;
@@ -1137,9 +1144,16 @@ test('review and ready put the primary action before inspection and restore whil
   await click(m.library_export_capture());
   await waitFor(m.library_export_ready());
   const download = button(m.library_export_download())!;
-  const inspection = host.querySelector('details')!;
-  expect(inspection.querySelector('summary')?.textContent).toBe(m.library_export_inspect_manifest());
+  const disclosures = [...host.querySelectorAll('details')];
+  const inspection = disclosures.find(
+    (detail) => detail.querySelector('summary')?.textContent === m.library_export_inspect_manifest(),
+  )!;
+  const rowPreview = disclosures.find(
+    (detail) => detail.querySelector('summary')?.textContent === m.library_export_preview_rows(),
+  )!;
   expect(inspection.open).toBe(false);
+  expect(rowPreview.open).toBe(false);
+  expect(rowPreview.querySelector('dl')).toBeNull();
   expect(download.closest('details')).toBeNull();
   expect(download.compareDocumentPosition(inspection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(inspection.compareDocumentPosition(restore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1149,11 +1163,27 @@ test('review and ready put the primary action before inspection and restore whil
   expect(omissionDetails.querySelectorAll('dd')).toHaveLength(6);
   for (const value of Object.values(omissions)) expect(omissionDetails.textContent).toContain(value);
   expect(host.textContent).toContain(m.library_export_restore_separate());
+  await act(() => {
+    rowPreview.open = true;
+    rowPreview.dispatchEvent(new Event('toggle'));
+  });
+  expect(
+    Object.fromEntries(
+      [...rowPreview.querySelectorAll('dt')].map((field) => [
+        field.textContent,
+        JSON.parse(field.nextElementSibling!.textContent!),
+      ]),
+    ),
+  ).toEqual(pagesFor(1)[0]!.records[0]);
+  await act(() => {
+    rowPreview.open = false;
+    rowPreview.dispatchEvent(new Event('toggle'));
+  });
   const cursors = [...fixture.pageCursors];
   await click(m.library_export_download());
   await waitFor(m.library_export_save_failed());
   const retry = button(m.library_export_retry_save())!;
-  expect(retry.compareDocumentPosition(host.querySelector('details')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(retry.compareDocumentPosition(inspection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await click(m.library_export_retry_save());
   await waitFor(m.library_export_downloaded());
   expect(files).toHaveLength(2);
@@ -1193,7 +1223,9 @@ test('keyboard capture orients once; late progress, completion and local save fa
   await act(async () => save.resolve(false));
   await waitFor(m.library_export_save_failed());
   expect(document.activeElement).toBe(elsewhere);
-  expect(host.querySelectorAll('[role="status"]')).toHaveLength(1);
+  expect(
+    [...host.querySelectorAll('[role="status"]')].filter((status) => !status.closest('details:not([open])')),
+  ).toHaveLength(1);
 });
 
 test('focus movement before the keyboard transition commits revokes its orientation intent', async () => {
