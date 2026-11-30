@@ -45,9 +45,18 @@ export const collectionReviewIds = {
 export const collectionReviewCursor = 'collection review /+== native frontier : second';
 export const collectionReviewLastCursor = 'collection review /+== sparse frontier : final';
 export const bookReviewCursor = 'book catalogue /+== native frontier : second';
+const directoryReviewCursor = 'collection directory /+== native frontier : second';
 export type BookListScenario = 'ready' | 'empty' | 'sparse' | 'unavailable' | 'large';
 let activeBookList: BookListScenario | undefined;
+let pagedDirectory = false;
 const failures = new Set<string>();
+
+export function prepareCollectionDirectoryContinuation() {
+  pagedDirectory = true;
+  return () => {
+    pagedDirectory = false;
+  };
+}
 
 /** A new visit resets failures; effect reattachment only resumes its transport selection. */
 export function selectBookListReview(scenario?: BookListScenario, reset = true) {
@@ -217,7 +226,8 @@ function searchEntries(input: SearchInput) {
 }
 function directoryAnswer(input: SearchInput) {
   const selection = input.collectionDirectory!;
-  if (input.cursor) return { status: 409, code: 'stale_cursor' };
+  if (input.cursor && (!pagedDirectory || input.cursor !== directoryReviewCursor))
+    return { status: 409, code: 'stale_cursor' };
   const kinds =
     selection.order === 'popular' ? (['media', 'books', 'empty'] as const) : (['books', 'media', 'empty'] as const);
   const hits: DiscoveryHit[] = [];
@@ -281,9 +291,9 @@ function directoryAnswer(input: SearchInput) {
   }
   return {
     status: 200,
-    hits,
+    hits: pagedDirectory ? (input.cursor ? hits.slice(2) : hits.slice(0, 2)) : hits,
     kinds: { values: [{ id: 'collection', labels: { en: 'Collections' }, icon: 'collection' }], next: null },
-    next: null,
+    next: pagedDirectory && !input.cursor && hits.length > 2 ? directoryReviewCursor : null,
     as_of: reviewDate,
   };
 }
