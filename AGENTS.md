@@ -17,8 +17,7 @@ and data require no compatibility shims or migration paths.
 
 Start from the assignment and the relevant owner sections. Infer the underlying requirement and fix its owning
 module and affected uses within the assigned scope. Raise cross-owner findings with the responsible owner.
-Follow [direct ownership](docs/development/ownership.md) for one responsible owner and direct peer feedback.
-Use the [owner communication rules](docs/development/ownership.md#owner-communication) for escalation and status on request.
+Follow [direct ownership](docs/development/ownership.md) for one owner, short briefs and direct collaboration.
 Follow [CONTRIBUTING](CONTRIBUTING.md#worktree-lifecycle) from task checkout through automatic closeout.
 Use the [development workflow](docs/development/README.md) when the task calls for a repository procedure.
 For ongoing work, use [visible dispatch and continuity](docs/development/delivery.md#visible-dispatch-and-continuity).
