@@ -799,7 +799,7 @@ Canonical entries for the existing publisher:
 - Direct tabs: `pages-library-books--editions`, `--contents`, `--characters`, `--credits`, `--relations`,
   `--reviews`, `--discussion`, `--lists` and `--details` (each suffix uses the same `pages-library-books` prefix).
 - The edition return is `pages-library-books--edition-return`. The series return opens under
-  **Catalogue → Series → Reading Visit** at `pages-library-books--series-return`.
+  **Subjects → Book Series → Reading Visit** at `pages-library-books--series-return`.
 - Named states: `pages-library-books--sparse-data`, `--section-retry`, `--permission-limited`,
   `--long-multilingual-text` and `--member-readback` (the same prefix applies).
 - The Books Zone index is `pages-books-catalogue--anonymous-browse`. Global Book results are under
@@ -834,13 +834,13 @@ their preserved continuation and retry assertions run in `pages-discovery-home--
 Ordinary Library Following and Progress readiness also leaves focus, menus and pointer state alone. Following's
 keyboard menu assertions live at `pages-library-following--keyboard-menu-interaction`; its action-specific menu
 and removal examples retain their named workflows.
-`src/stories/book-showcase.stories.tsx` retains complete tab navigation, Back/Forward, continuation, identity
+`src/stories/book/details/book-showcase.stories.tsx` retains complete tab navigation, Back/Forward, continuation, identity
 returns, failed-section retry and personal readback in its interaction scenarios. `tests/book-showcase.test.ts`
 pins transport, released views, locale readback and isolation across retired visits. The dev verifier runs these
 acceptance assertions and manual keyboard, phone and desktop review after landing; source work does not run browsers,
 screenshots or a navigation/resize matrix.
 
-The canonical Anime showcase lives at **Library/Anime**, with stable `pages-library-anime--*` IDs.
+The canonical Anime showcase lives at **Subjects → Screen Works → Anime Series Page**, with stable `pages-library-anime--*` IDs.
 Its invented production, The Last Observatory, has three exact Season identities, 28 exact Episode identities,
 a companion film, people, characters, original local vector/WebP art and synthetic community writing. All fixtures
 illustrate installed contracts; none is a provider recording or native API acceptance. Every entry shares canonical
@@ -868,7 +868,7 @@ keyboard and phone/desktop acceptance and capture sweeps to the dev verifier. Ex
 
 #### Game product review
 
-The canonical Game product visit is `pages-library-games--main` in `src/stories/game-showcase.stories.tsx`.
+The canonical Game product visit is `pages-library-games--main` in `src/stories/subjects/games/game-showcase.stories.tsx`.
 Harbour Lights is a synthetic CC0 catalogue with original local covers, six distinct software releases, native
 exact/partial/TBA dates, creators, characters, story acts, related games, community reviews and collections.
 Every installed tab uses the released composition and ordinary application loaders. The existing `PageStory`

@@ -3,7 +3,7 @@ import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { StudioWorkbenchReview } from './studio-workbench-review';
-import bookMeta from './hosted-book-reader.stories';
+import bookMeta from './book/reader/hosted-book-reader.stories';
 import knowledgeMeta, { NestedOutline } from './knowledge-workspace.stories';
 
 const Book = bookMeta.component;

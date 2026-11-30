@@ -605,7 +605,7 @@ remain unchanged. The Book showcase owns its comprehensive fixture family indepe
 
 ### Routed Anime reading
 
-`Library/Anime` uses the actual `PageStory` route tree and the installed Subject shell and presentation profile.
+`Subjects/Screen Works/Anime Series Page` uses the actual `PageStory` route tree and the installed Subject shell and presentation profile.
 The canonical synthetic production is shared by the page composer, Screen profile and inverse membership reader;
 seasons and episodes keep their own identities, assertions, references, position strings and private Library state.
 The main entry is a stable page with manual tabs. Contents, Characters, Credits, Relations, Reviews, Discussion,

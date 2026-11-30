@@ -63,7 +63,11 @@ test('rich page Code panels use concise static source under shared preview defau
   for (const preview of ['apps/web/.storybook/preview.tsx', 'packages/ui/.storybook/preview.tsx'])
     expect(readFileSync(resolve(root, preview), 'utf8')).toMatch(staticSourcePreview);
   for (const [file, key, code] of [
-    ['apps/web/src/stories/literary-grain-visit.stories.tsx', 'RemovedVolumeOnReturn', '<Addressed args={args} />'],
+    [
+      'apps/web/src/stories/subjects/literary-works/literary-grain-visit.stories.tsx',
+      'RemovedVolumeOnReturn',
+      '<Addressed args={args} />',
+    ],
     [
       'apps/web/src/stories/subject.stories.tsx',
       'SignedIn',

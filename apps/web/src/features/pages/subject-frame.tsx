@@ -111,6 +111,7 @@ export function SubjectFrame({
   const location = useLocation();
   const title = frame.title.text || unlabelled;
   const base = subjectHref({ id: frame.id, label: title }, locale).href;
+  const viewBase = tabBase ?? base;
   const observedContext = context ?? frame.context;
   const conceptReturnHref = observedContext
     ? conceptPublicReturnHref(base, frame.id, locale, observedContext, realm)
@@ -167,7 +168,7 @@ export function SubjectFrame({
               className={`${linkClass} ${frame.title.text ? linkColor : 'text-muted-foreground'} min-w-0 max-w-full font-sans text-lg font-semibold wrap-anywhere`}
             >
               <Link
-                href={contextHref(withSubjectVisitReturn(base, returnTo ?? '', locale), realm)}
+                href={contextHref(withSubjectVisitReturn(viewBase, returnTo ?? '', locale), realm)}
                 className="inline-flex max-w-full items-center whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
                 {...(frame.title.lang ? { lang: frame.title.lang } : {})}
               >
@@ -326,7 +327,7 @@ export function SubjectFrame({
           tabs={withCurrent(tabs, view)}
           active={view}
           locale={locale}
-          base={tabBase ?? base}
+          base={viewBase}
           labels={tabLabels}
           realm={realm}
           {...(returnTo ? { returnTo } : {})}
