@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { CompositionComponent, CompositionRegistry } from './registry.ts';
-import { NODE_ID_PATTERN } from './strings.ts';
+import { NODE_ID_PATTERN } from './string-patterns.ts';
 
 const NODE = '#/$defs/node';
 

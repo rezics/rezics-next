@@ -3,7 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import canonicalize from 'canonicalize';
 import type { FilterRelease } from '@rezics/filter';
-import { validateDocumentFilters } from './filter.ts';
+import { documentFilterValidator } from './filter.ts';
 import type {
   CompositionDocument,
   CompositionRegistry,
@@ -376,6 +376,7 @@ export function validateProfileFilters(
   release: FilterRelease,
 ): CompositionViolation[] {
   const errors: CompositionViolation[] = [];
+  const validateDocument = documentFilterValidator(registry, release);
   const templates: [string, TemplateBody | GenericTemplate][] = [
     ['/generic', profile.generic],
     ...profile.bases.map((entry, index): [string, TemplateBody] => [`/bases/${index}`, entry]),
@@ -386,7 +387,7 @@ export function validateProfileFilters(
     for (const [view, document] of Object.entries(templateViews(template))) {
       const path =
         'views' in template ? `${pointer}/views/${view}` : 'document' in template ? `${pointer}/document` : pointer;
-      for (const violation of validateDocumentFilters(registry, document!, release))
+      for (const violation of validateDocument(document!))
         errors.push({ ...violation, pointer: path + violation.pointer });
     }
   }

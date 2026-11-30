@@ -74,7 +74,7 @@ export function TypeList(props: Record<string, unknown>) {
             {title.text}
           </ListHeading>
         </div>
-        {full !== id && href && (
+        {full !== id && href && href !== value.currentHref && (
           <a data-slot="see-all" href={href} className={controlClass}>
             {m.home_see_all({}, options)}
           </a>
@@ -195,7 +195,7 @@ export function ZoneTypeList(props: Record<string, unknown>) {
             {title.text}
           </ListHeading>
         </div>
-        {!full && next && (
+        {!full && next && listHref !== value.currentHref && (
           <a data-slot="see-all" href={listHref} className={controlClass}>
             {m.home_see_all({}, options)}
           </a>

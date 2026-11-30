@@ -39,7 +39,7 @@ import {
 } from 'react';
 import { QueryClientContext, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { m } from '../../paraglide/messages.js';
-import { deLocalizeUrl, getLocale } from '../../paraglide/runtime.js';
+import { deLocalizeUrl, extractLocaleFromUrl, getLocale } from '../../paraglide/runtime.js';
 import { threadPageQuery, threadPersonalQuery } from '../../threads/thread-queries';
 import { threadPageHead } from '../../threads/thread-head';
 import {
@@ -764,7 +764,8 @@ function postDeleteFailureText(failure: WriteFailure): string {
 }
 
 export function copyThreadPostLink(post: Pick<ThreadPost, 'id' | 'threadId'>): Promise<void> {
-  const href = threadLocation(getLocale(), { id: post.threadId }, undefined, post.id);
+  const locale = extractLocaleFromUrl(window.location.href) ?? getLocale();
+  const href = threadLocation(locale, { id: post.threadId }, undefined, post.id);
   return navigator.clipboard.writeText(new URL(href, window.location.origin).href);
 }
 
