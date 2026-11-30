@@ -119,7 +119,7 @@ export type SpotTradePage = Readonly<{ trades: SpotTrade[]; after: SpotTradePosi
 export type SpotOrderFill = Readonly<
   Omit<SpotTrade, 'settledAt'> & { quoteFeeUnits: string } & (
       | { status: 'pending' }
-      | { status: 'settled'; settledAt: string }
+      | { status: 'settled'; settledAt: string; statementOperations: Readonly<{ base: string; quote: string }> }
     )
 >;
 export type SpotOrderFillsPage = Readonly<{ fills: SpotOrderFill[]; after: string | null }>;

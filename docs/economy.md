@@ -130,7 +130,8 @@ account and instrument.
 
 Under `spot:read`, `GET /v1/economy/spot/:instrumentId/orders/:orderId/fills` lists a caller's own matched fills.
 Return the price, lots, delivered units, the caller's charged quote-asset fee and whether each fill is pending or
-settled. Include settlement time only once the ledger has posted the fill. Page in stable native fill order and bind
+settled. Once the ledger posts the fill, include its settlement time and the base and quote operation IDs visible
+in the caller's wallet statements. Page in stable native fill order and bind
 the opaque continuation to the account, book, instrument and order. Keep counterparty and reservation identities
 private. Pending fills stay out of the shared trade feed.
 
