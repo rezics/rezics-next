@@ -7,6 +7,7 @@ import { walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.
 import { spawn } from 'node:child_process';
 import { lstat, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import type { FeedPage } from '@rezics/client';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { developmentKeys, firstPublicWebWalk, startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
 import { fillPasswordSignIn, parseEnv, websiteToken } from './accounts-goal-walk.ts';
@@ -17,7 +18,7 @@ import {
   type CommunityFixture,
   type WebFixture,
 } from './first-public-scope-fixture.ts';
-import { readZonePage, type KernelCall, type KernelOptions } from './semantic-first-public-native.ts';
+import { readZonePage, subjectHref, type KernelCall, type KernelOptions } from './semantic-first-public-native.ts';
 import { FIRST_PUBLIC_SCOPE_PATHS, type PathAuth, type PathId, type PathStatus } from './first-public-scope-paths.ts';
 
 export { FIRST_PUBLIC_SCOPE_PATHS, type PathAuth, type PathId, type PathStatus } from './first-public-scope-paths.ts';
@@ -394,24 +395,54 @@ async function walkW10(ctx: WalkContext) {
   return { url: page.url, canonical, accounts: accounts.status, accountId, subjectId, nativePage: agent.status };
 }
 
-async function walkW11(ctx: WalkContext): Promise<unknown> {
-  const home = await gotoPage(ctx.page, `${ctx.stack.web}/en`);
-  await shellOk(ctx.page, 'en');
-  const feed = await kernel(ctx.stack, 'GET', '/v1/feedItems', { query: { stream: 'home', limit: '20' } });
-  const items = (feed.value.feedItems as Json[] | undefined) ?? [];
-  if (feed.status !== 200) throw new Error(`home feed HTTP ${feed.status}`);
-  const card = ctx.page.locator('[data-feed-id], [data-collection-member-id] a, a[href*="/subjects/"]').first();
-  if ((await card.count()) === 0 && items.length === 0) throw new Error('signed-out Home has no discovery item');
-  if ((await card.count()) > 0) await card.click();
-  else {
-    const destination = (items[0]?.destination as Json | undefined)?.id;
-    if (typeof destination !== 'string') throw new Error('home feed item has no destination');
-    await openSubject(ctx.page, ctx.stack, destination);
+async function waitForHomeDiscoverySubject(stack: Stack, subjectIds: readonly string[]) {
+  const published = new Set(subjectIds);
+  if (published.size === 0) throw new Error('The catalogue fixture published no Book Subjects for Home Discovery');
+  const deadline = performance.now() + 180_000;
+  for (;;) {
+    const feed = await kernel(stack, 'GET', '/v1/feedItems', { query: { stream: 'home', limit: '20' } });
+    const { sources, feedItems } = feed.value as Partial<FeedPage>;
+    if (feed.status === 200 && sources?.discovery === 'ready') {
+      const item = feedItems?.find(
+        ({ source, destination }) =>
+          source === 'discovery' &&
+          destination.kind === 'subject' &&
+          !!destination.title &&
+          published.has(destination.id),
+      );
+      if (item?.destination.kind === 'subject' && item.destination.title)
+        return { rowId: item.id, subjectId: item.destination.id, title: item.destination.title };
+    }
+    if ((feed.status !== 200 && feed.status !== 503) || performance.now() >= deadline)
+      throw new Error(
+        `Native Home did not serve a published Book Subject (HTTP ${feed.status}, Discovery ${sources?.discovery ?? 'unknown'}, ${feed.value.code ?? 'no code'})`,
+      );
+    await Bun.sleep(1_000);
   }
-  await hydrated(ctx.page);
-  if (!ctx.page.url().includes('/subjects/') && !ctx.page.url().includes('/collections/'))
-    throw new Error(`discovery did not open a Subject or Collection: ${ctx.page.url()}`);
-  return { home: home.url, feed: feed.status, items: items.length, opened: ctx.page.url() };
+}
+
+async function walkW11(ctx: WalkContext): Promise<unknown> {
+  const { page, stack } = ctx;
+  const { rowId, subjectId, title } = await waitForHomeDiscoverySubject(stack, ctx.seed.homeDiscoverySubjectIds);
+  const home = await gotoPage(page, `${stack.web}/en`);
+  if (home.status !== 200) throw new Error(`Home document returned HTTP ${home.status}`);
+  await shellOk(page, 'en');
+  const feed = page.locator(
+    '[data-home-feed-mounted="true"][data-home-feed-state="ready"][data-feed-source-state~="discovery:ready"]',
+  );
+  await feed.getByRole('heading', { level: 2, name: 'Discover', exact: true }).waitFor({ state: 'visible' });
+  const link = feed
+    .locator(`[data-feed-source="discovery"][data-feed-id=${JSON.stringify(rowId)}]`)
+    .locator('a[data-slot="list-row-link"]');
+  await link.waitFor({ state: 'visible' });
+  const href = subjectHref(subjectId, title);
+  if ((await link.getAttribute('href')) !== href)
+    throw new Error(`Home Discovery did not link its exact native Subject ${subjectId}`);
+  await link.click();
+  await page.waitForURL(new URL(href, stack.web).href);
+  await hydrated(page);
+  await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor({ state: 'visible' });
+  return { home: home.url, rowId, subjectId, opened: page.url() };
 }
 
 async function walkW18(ctx: WalkContext): Promise<unknown> {

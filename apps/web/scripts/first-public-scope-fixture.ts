@@ -1,5 +1,6 @@
 import { lstat, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { fromPlainText } from '@rezics/document';
 import { decodeJwt } from 'jose';
 import {
@@ -45,6 +46,7 @@ export type WebFixture = CommunityFixture & {
   owner: CommunityFixture['owner'] & { subjectId: string };
   workId: string;
   releaseId: string;
+  homeDiscoverySubjectIds: string[];
   collectionId: string;
   collectionMembers: { id: string; subjectId: string }[];
   zone: { id: string; route: string; text: string };
@@ -380,6 +382,9 @@ export async function seedFirstPublicWeb(
   resumePersonasFrom?: string,
 ): Promise<WebFixture> {
   const { workId, secondWorkId, releaseId } = await readCatalogueSubjects(call, catalogue);
+  const homeDiscoverySubjectIds = (catalogue.showcase?.published ?? [])
+    .filter(({ nativeType }) => BOOK_CATALOGUE_TYPES.some((type) => type === nativeType))
+    .map(({ subjectId }) => subjectId);
   const { owner, outsider, bearer, outsiderBearer } = await seedOwner(
     root,
     stack,
@@ -468,6 +473,7 @@ export async function seedFirstPublicWeb(
     outsider,
     workId,
     releaseId,
+    homeDiscoverySubjectIds,
     collectionId,
     collectionMembers,
     zone: { id: zone.id, route, text },
