@@ -1,0 +1,168 @@
+import { expect } from 'bun:test';
+import { documentText, fromPlainText } from '@rezics/document';
+import type { Page, Request, Route } from 'playwright';
+import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { nativeKernelClient, readNativePost } from './hosted-book-journey-fixture.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
+import { createPublishAttachmentWorkBoard } from './publish-attachment-reply-fixture.ts';
+import { startNativeWebStack, type NativeWebStack } from './stack.ts';
+
+const lifecycle = new NativeTestLifecycle('native Studio revision conflict');
+let stack: NativeWebStack;
+let auth: NativeAuthStack;
+
+nativeBeforeAll(lifecycle, 600_000, async () => {
+  stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+  auth = await startAuthStack(stack);
+});
+
+nativeAfterAll(lifecycle, 180_000);
+
+const editorSelector = '.ProseMirror[contenteditable="true"]';
+const originalText = 'The ferry waited at the harbor steps.';
+const workingSuffix = ' Visit A kept this line.';
+const savedSuffix = ' Visit B saved this line.';
+const serverFunction = '**/_serverFn/**';
+
+function paragraph(page: Page) {
+  return page.locator(editorSelector).locator('p[data-block-id]');
+}
+
+async function appendToParagraph(page: Page, suffix: string) {
+  const text = paragraph(page);
+  await text.click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(suffix);
+  expect(await text.innerText()).toBe(originalText + suffix);
+}
+
+nativeTest(
+  '07A compares the same paragraph after a native revision conflict and preserves unsaved text and Undo',
+  180_000,
+  async () => {
+    const { boardId } = await createPublishAttachmentWorkBoard(stack);
+    const writer = nativeKernelClient(stack, 'alice');
+    const created = await writer.threads.post(
+      {
+        boardId,
+        title: 'Native Studio revision conflict',
+        body: fromPlainText(originalText, 'blocks'),
+        licence: 'LicenseRef-rezics-terms',
+        visibility: 'draft',
+      },
+      { headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
+    );
+    if (created.status !== 201 || created.error || !created.data?.thread.firstPost.id)
+      throw new Error(`Native Studio conflict draft creation returned HTTP ${created.status}`);
+    const postId = created.data.thread.firstPost.id;
+    const original = await readNativePost(writer, postId);
+    const studio = `/en/studio?postId=${encodeURIComponent(postId)}`;
+    const signedIn = await auth.signIn('alice', { returnTo: studio, context: await auth.newContext('alice') });
+    const visitA = signedIn.continueOnPage();
+    const visitB = await signedIn.context.newPage();
+    for (const page of [visitA, visitB]) page.setDefaultTimeout(30_000);
+    await visitB.goto(new URL(studio, stack.web).href, { waitUntil: 'domcontentloaded' });
+    await Promise.all([visitA, visitB].map((page) => paragraph(page).waitFor({ state: 'visible' })));
+    expect(await paragraph(visitA).innerText()).toBe(originalText);
+    expect(await paragraph(visitB).innerText()).toBe(originalText);
+    const block = await paragraph(visitA).getAttribute('data-block-id');
+    if (!block) throw new Error('Studio draft omitted the original paragraph identity');
+    expect(await paragraph(visitB).getAttribute('data-block-id')).toBe(block);
+    const originalEditor = await visitA.locator(editorSelector).elementHandle();
+    await appendToParagraph(visitA, workingSuffix);
+    await appendToParagraph(visitB, savedSuffix);
+
+    function isSave(request: Request, suffix: string) {
+      if (request.method() !== 'POST' || !new URL(request.url()).pathname.startsWith('/_serverFn/')) return false;
+      const data = request.postData();
+      return data?.includes(postId) && data.includes(original.revisionId) && data.includes(suffix.trim());
+    }
+    const arrived = Promise.withResolvers<true>();
+    const release = Promise.withResolvers<void>();
+    let held = false;
+    const holdVisitA = async (route: Route) => {
+      if (!held && isSave(route.request(), workingSuffix)) {
+        // Studio dispatches this write only after its separate revision pre-read.
+        held = true;
+        arrived.resolve(true);
+        await release.promise;
+      }
+      await route.continue();
+    };
+    await visitA.route(serverFunction, holdVisitA);
+    try {
+      await visitA.getByRole('button', { name: 'Save draft', exact: true }).click();
+      if (!(await settledWithin(arrived.promise, 30_000)))
+        throw new Error('Visit A did not dispatch its original revise');
+      const acknowledgement = visitB.waitForResponse((response) => Boolean(isSave(response.request(), savedSuffix)));
+      await visitB.getByRole('button', { name: 'Save draft', exact: true }).click();
+      await acknowledgement;
+      await visitB.getByText(/^Saved privately ·/u).waitFor({ state: 'visible' });
+      const saved = await readNativePost(writer, postId);
+      expect(saved.revisionId).not.toBe(original.revisionId);
+      expect(documentText(saved.body)).toBe(originalText + savedSuffix);
+
+      release.resolve();
+      await visitA
+        .getByText('The saved draft changed. Your unsaved changes are still in the editor.', { exact: true })
+        .waitFor({ state: 'visible' });
+      const writes = async () =>
+        (await stack.sampleKernelRequests()).filter(
+          ({ method, url, fixtureRequest }) =>
+            !fixtureRequest &&
+            method === 'POST' &&
+            new URL(url, stack.kernelOrigin).pathname === `/v1/posts/${postId}/revisions`,
+        );
+      const conflicts = await writes();
+      expect(conflicts.map(({ responseStatus }) => responseStatus)).toEqual([200, 412]);
+      const ifMatch = JSON.stringify(original.revisionId);
+      expect(conflicts.map((request) => request.ifMatch)).toEqual([ifMatch, ifMatch]);
+      const keys = conflicts.map(({ idempotencyKey }) => idempotencyKey);
+      expect(keys.every(Boolean) && new Set(keys).size === 2).toBe(true);
+      const problem = JSON.parse(conflicts[1]?.failure?.body ?? 'null') as { code?: unknown } | null;
+      expect(problem?.code).toBe('precondition_failed');
+
+      await visitA.getByRole('button', { name: 'Review revision conflict', exact: true }).click();
+      const review = visitA.getByRole('region', { name: 'Review revision conflict', exact: true });
+      const savedParagraph = review
+        .getByRole('region', { name: 'Current saved draft', exact: true })
+        .locator('p[data-block-id]');
+      const unsavedParagraph = review
+        .getByRole('region', { name: 'Your unsaved text', exact: true })
+        .locator('p[data-block-id]');
+      await Promise.all([savedParagraph, unsavedParagraph].map((text) => text.waitFor({ state: 'visible' })));
+      expect(await savedParagraph.innerText()).toBe(originalText + savedSuffix);
+      expect(await unsavedParagraph.innerText()).toBe(originalText + workingSuffix);
+      expect(await savedParagraph.getAttribute('data-block-id')).toBe(block);
+      expect(await unsavedParagraph.getAttribute('data-block-id')).toBe(block);
+      await signedIn.context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+        origin: new URL(stack.web).origin,
+      });
+      await visitA.bringToFront();
+      await review.getByRole('button', { name: 'Copy unsaved text', exact: true }).click();
+      await review.getByText('Text copied.', { exact: true }).waitFor({ state: 'visible' });
+      expect(await visitA.evaluate(() => navigator.clipboard.readText())).toBe(originalText + workingSuffix);
+      await review.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await review.waitFor({ state: 'hidden' });
+      expect(await visitA.locator(editorSelector).evaluate((node, original) => node === original, originalEditor)).toBe(
+        true,
+      );
+      expect(await paragraph(visitA).innerText()).toBe(originalText + workingSuffix);
+      await paragraph(visitA).click();
+      await visitA.keyboard.press('Control+z');
+      expect(await paragraph(visitA).innerText()).toBe(originalText);
+      const current = await readNativePost(writer, postId);
+      expect(current.revisionId).toBe(saved.revisionId);
+      expect(current.sha256).toBe(saved.sha256);
+      expect((await writes()).map(({ responseStatus }) => responseStatus)).toEqual([200, 412]);
+      console.info(
+        'Studio 07A confirmed native 200 and 412, shared If-Match, stable paragraph and unchanged saved head',
+      );
+    } finally {
+      release.resolve();
+      await visitA.unroute(serverFunction, holdVisitA);
+      await signedIn.context.close();
+    }
+  },
+  lifecycle,
+);
