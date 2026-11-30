@@ -1,7 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stageCheckGit } from './check-git.ts';
 
 const script = join(import.meta.dir, 'finish-worktree.ts');
 const branch = 'codex/credit-closeout';
@@ -107,6 +108,34 @@ test('retries failed publication and then exact remote retirement after source r
   git(f.origin, 'config', '--unset', 'receive.denyDeletes');
   const retry = f.finish();
   expect(retry.status, retry.message).toBe(0);
+  expect(f.refs()).toEqual({ dev: source, live: source, local: '', remote: '' });
+});
+
+test('retires the ignored immutable Git snapshot cache only after source approval', async () => {
+  const f = fixture();
+  const source = f.commit(f.work, 'task.txt', 'task source');
+  mkdirSync(join(f.work, '.temp'));
+  await stageCheckGit(f.work, join(f.root, '.temp', 'artifacts'));
+  const cache = join(f.work, '.temp', 'remote-check-git-cache', 'rezics-native-git-snapshot-v1');
+  const snapshot = join(cache, readdirSync(cache)[0]!);
+  expect(statSync(snapshot).mode & 0o777).toBe(0o555);
+
+  const untracked = join(f.work, 'untracked.txt');
+  writeFileSync(untracked, 'unfinished work');
+  expect(f.finish().message).toContain('has changes');
+  expect(statSync(snapshot).mode & 0o777).toBe(0o555);
+  rmSync(untracked);
+
+  const pending = join(cache, '.pending-fixture');
+  mkdirSync(pending);
+  expect(f.finish().message).toContain('snapshot cache preparation is unsettled');
+  expect(statSync(snapshot).mode & 0o777).toBe(0o555);
+  expect(f.refs()).toEqual({ dev: source, live: source, local: source, remote: '' });
+  rmSync(pending, { recursive: true });
+
+  const run = f.finish();
+  expect(run.status, run.message).toBe(0);
+  expect(existsSync(f.work)).toBe(false);
   expect(f.refs()).toEqual({ dev: source, live: source, local: '', remote: '' });
 });
 
