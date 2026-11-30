@@ -1,4 +1,6 @@
 import { isPlatformClosedError } from '../kernel/platform-closed';
+import { readWithin } from '../kernel/read-deadline';
+import { searchReadTimeout } from './search-read-timeout';
 import {
   createRealmDiscoveryWindow,
   isAdmittedRealmDiscoveryState,
@@ -91,7 +93,11 @@ export function createRealmPageProgress(input: {
     active = controller;
     update({ kind: 'loading' });
     try {
-      const page = await input.read({ ...(cursor !== undefined ? { cursor } : {}), signal: controller.signal });
+      const page = await readWithin(
+        (signal) => input.read({ ...(cursor !== undefined ? { cursor } : {}), signal }),
+        controller.signal,
+        searchReadTimeout,
+      );
       if (disposed || controller.signal.aborted) return;
       if (isAdmittedRealmDiscoveryState(page) && page.kind === 'ready') {
         const next = advanceRealmPageProgress(progress, cursor, page.next);

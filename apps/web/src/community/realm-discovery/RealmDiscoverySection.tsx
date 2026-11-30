@@ -104,7 +104,7 @@ export function RealmDiscoverySection({
             </p>
           )}
           {state.next !== null && onNext && !retry ? (
-            <Button variant="outline" disabled={pending} onClick={onNext}>
+            <Button data-realm-page-action variant="outline" disabled={pending} onClick={onNext}>
               {m.realm_discovery_continue({}, options)}
             </Button>
           ) : null}
@@ -114,7 +114,7 @@ export function RealmDiscoverySection({
             </p>
           ) : null}
           {retry && !pending && onRetry ? (
-            <Button variant="outline" onClick={onRetry}>
+            <Button data-realm-page-action variant="outline" onClick={onRetry}>
               {retryLabel}
             </Button>
           ) : null}
@@ -140,7 +140,7 @@ export function RealmDiscoverySection({
                 : m.realm_discovery_unavailable({}, options)}
           </p>
           {(state.kind === 'unavailable' || state.kind === 'restart') && onRetry ? (
-            <Button variant="outline" onClick={onRetry}>
+            <Button data-realm-page-action variant="outline" onClick={onRetry}>
               {retryLabel}
             </Button>
           ) : null}

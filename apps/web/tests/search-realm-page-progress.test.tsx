@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -15,6 +15,7 @@ import {
 } from '../src/search/realm-page-progress';
 import type { SearchRealmDiscoveryRequest } from '../src/search/realm-discovery-section';
 import type { RealmDiscoveryWindow } from '../src/search/realm-discovery-loader';
+import { searchReadTimeout } from '../src/search/search-read-timeout';
 import { m } from '../src/paraglide/messages.js';
 
 type Page = Exclude<RealmDiscoveryState, { kind: 'loading' }>;
@@ -84,6 +85,37 @@ test('More replaces the visible page, preserves it while pending or failed, and 
   expect(calls[2]).toMatchObject({ locale: 'en', sort: 'trending', cursor, limit: 20 });
   expect(snapshots.at(-1)?.state).toEqual(ready('second-page', 'next-page'));
   page.dispose();
+});
+
+test('a stalled Realm read releases the continuation for an exact retry', async () => {
+  const schedule = globalThis.setTimeout;
+  const timer = spyOn(globalThis, 'setTimeout').mockImplementation(((run, delay, ...args) =>
+    schedule(run, delay === searchReadTimeout ? 1 : delay, ...args)) as typeof setTimeout);
+  const abandoned = deferred<Page>();
+  const calls: { cursor?: string; signal: AbortSignal }[] = [];
+  const accepted = ready('first-page', cursor);
+  const replacement = ready('retried-page', null);
+  const controller = createRealmPageProgress({
+    initial: accepted,
+    read: async (request) => {
+      calls.push(request);
+      return calls.length === 1 ? abandoned.promise : replacement;
+    },
+    publish() {},
+  });
+  try {
+    await controller.next();
+    expect(calls[0]?.signal.aborted).toBe(true);
+    expect(controller.snapshot()).toMatchObject({ state: accepted, pending: false, retry: true, restart: false });
+    await controller.retry();
+    expect(calls.map((request) => request.cursor)).toEqual([cursor, cursor]);
+    abandoned.resolve(ready('late-page', null));
+    await abandoned.promise;
+    expect(controller.snapshot()).toMatchObject({ state: replacement, pending: false, retry: false });
+  } finally {
+    controller.dispose();
+    timer.mockRestore();
+  }
 });
 
 test('disposing a Search or header visit aborts its active page read and suppresses the late page', async () => {

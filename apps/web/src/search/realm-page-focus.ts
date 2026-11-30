@@ -17,7 +17,7 @@ function recoverTarget(root: HTMLElement | null, source: HTMLButtonElement): HTM
   if (!root) return null;
   if (source.isConnected && !source.disabled) return source;
   const label = source.textContent;
-  for (const button of root.querySelectorAll('button')) {
+  for (const button of root.querySelectorAll<HTMLButtonElement>('button[data-realm-page-action]')) {
     if (!button.disabled && button.isConnected && button.textContent === label) return button;
   }
   const region = root.querySelector<HTMLElement>('[data-slot="realm-discovery"]');
@@ -72,7 +72,12 @@ export function useRealmPageFocus(owner: object, pending: boolean, phase: unknow
     rootRef: rootRef as RefObject<HTMLDivElement | null>,
     captureActivation(event: { target: EventTarget | null }) {
       const source = actionButton(event.target);
-      if (!source || source.disabled || source.ownerDocument.activeElement !== source) return;
+      if (
+        !source?.hasAttribute('data-realm-page-action') ||
+        source.disabled ||
+        source.ownerDocument.activeElement !== source
+      )
+        return;
       clear();
       const document = source.ownerDocument;
       const request = {
