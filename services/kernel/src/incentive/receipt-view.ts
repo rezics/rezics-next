@@ -28,6 +28,20 @@ export interface FirstPostViewPorts {
   readTestCredit: RewardReader<TestCredit>;
 }
 
+function rewardForAction<Reward extends Achievement | TestCredit>(
+  visible: Reward | null,
+  action: FirstPostActionReceipt | undefined,
+): Reward | null {
+  if (!visible || !action) return null;
+  const recorded = action.result;
+  if (visible.status === 'pending' && recorded === null) return visible;
+  if (visible.status === 'refused' && recorded?.status === 'refused' && recorded.reason === 'not_eligible') {
+    return visible;
+  }
+  if (visible.status === 'complete' && recorded?.status === 'succeeded') return visible;
+  return null;
+}
+
 /** Self only. Owner references, source identities and other accounts are absent from the view. */
 export async function readFirstPostProgression(
   pool: Pool,
@@ -50,13 +64,15 @@ export async function readFirstPostProgression(
         deltaXp: latest.xpDelta,
       }
     : null;
-  const [achievement, testCredit] = reward
+  const [achievementView, testCreditView] = reward
     ? await Promise.all([
         ports.readAchievement(actor, reward.actions.achievement),
         ports.readTestCredit(actor, reward.actions.test_credit),
       ])
     : [null, null];
   if (!(await ports.authorize(actor))) return { admission: 'closed' };
+  const achievement = rewardForAction(achievementView, reward?.actions.achievement);
+  const testCredit = rewardForAction(testCreditView, reward?.actions.test_credit);
   return {
     admission: 'admitted',
     progress,

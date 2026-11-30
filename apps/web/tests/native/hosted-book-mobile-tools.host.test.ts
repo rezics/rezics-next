@@ -92,6 +92,11 @@ nativeTest(
       const article = page.locator('article.book-reading-display');
       const passage = article.getByText(prose[8]!, { exact: true });
       await passage.waitFor({ state: 'visible' });
+      expect(
+        await passage.evaluate((element) =>
+          element.closest('[tabindex]')?.matches('[data-slot="post-reading-body"][tabindex="-1"]'),
+        ),
+      ).toBe(true);
       await expectToolbar(page, 'visible');
 
       let point = await middle(passage);
@@ -115,7 +120,8 @@ nativeTest(
       expect(referenceHash?.startsWith('#')).toBe(true);
       point = await middle(reference);
       await page.touchscreen.tap(point.x, point.y);
-      await page.waitForURL((address) => address.hash === referenceHash);
+      await page.waitForFunction((target) => document.activeElement?.id === target, referenceHash?.slice(1));
+      await article.getByRole('button', { name: 'Return to reference' }).waitFor({ state: 'visible' });
       await expectToolbar(page, 'visible');
 
       const spoiler = article.getByRole('button', { name: 'Reveal spoiler' }).first();

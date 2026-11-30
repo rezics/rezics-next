@@ -14,6 +14,11 @@ type CheckInXp = {
 };
 type ReadFailure = { kind: 'denied' | 'unavailable' };
 export type CheckInRead = ({ kind: 'ready'; xp: CheckInXp | null; xpUnavailable: boolean } & CheckIn) | ReadFailure;
+export type CheckInXpActivity = { day: string; xpDelta: number } & (
+  | { kind: 'award' }
+  | { kind: 'correction'; reason: 'source_withdrawn' | 'eligibility_corrected' }
+);
+export type CheckInXpHistory = { kind: 'ready'; rows: CheckInXpActivity[] } | ReadFailure;
 export type CheckInAction = { kind: 'check-in' } | { kind: 'claim'; subjectId: string };
 export type CheckInResult = { kind: 'complete' | 'ineligible' } | ReadFailure;
 export type CheckInSpaces =
@@ -122,6 +127,30 @@ export async function submitCheckInScope(
   }
 }
 
+export async function readCheckInScopeXpHistory(
+  client: KernelClient,
+  scope: CheckInScope,
+  signal: AbortSignal,
+): Promise<CheckInXpHistory> {
+  const route = scopeClient(client, scope);
+  try {
+    const result = await readWithin(
+      (fetchSignal) => route.xp.history.get({ fetch: { signal: fetchSignal } }),
+      signal,
+      readDeadline,
+    );
+    if (result.error || !result.data) return failure(result.status);
+    const rows: CheckInXpActivity[] = result.data.rows.map(({ day, xpDelta, ...activity }) =>
+      activity.kind === 'correction'
+        ? { day, xpDelta, kind: 'correction', reason: activity.reason }
+        : { day, xpDelta, kind: 'award' },
+    );
+    return { kind: 'ready', rows };
+  } catch (error) {
+    return requestFailure(error);
+  }
+}
+
 export const readCheckIn = createServerFn({ method: 'GET' })
   .validator(parseViewer)
   .handler(async ({ data }): Promise<CheckInRead> => {
@@ -130,6 +159,19 @@ export const readCheckIn = createServerFn({ method: 'GET' })
       if (!reader) return { kind: 'denied' };
       const { kernelClient } = await import('../../kernel/client');
       return await readCheckInScope(kernelClient(undefined, reader.credential), data.scope, reader.signal);
+    } catch (error) {
+      return requestFailure(error);
+    }
+  });
+
+export const readCheckInXpHistory = createServerFn({ method: 'GET' })
+  .validator(parseViewer)
+  .handler(async ({ data }): Promise<CheckInXpHistory> => {
+    try {
+      const reader = await authorize(data.subject);
+      if (!reader) return { kind: 'denied' };
+      const { kernelClient } = await import('../../kernel/client');
+      return await readCheckInScopeXpHistory(kernelClient(undefined, reader.credential), data.scope, reader.signal);
     } catch (error) {
       return requestFailure(error);
     }

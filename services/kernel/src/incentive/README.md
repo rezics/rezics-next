@@ -12,7 +12,7 @@ Progression owns integer XP, level thresholds and linked compensation. Achieveme
 
 ## Recipient view
 
-A verified account with current self and trial admission reads its own progress. Reward status and details are returned only by the authorized owner read. The reason is a closed product phrase derived from Progression activity. The summary contains no post title, URL, source key, award key, issuing identity or unrelated account data. A source link requires a separate current Content disclosure check. Closed admission returns a uniform empty shape.
+A verified account with current self and trial admission reads its own progress. Reward status is visible when the authorized owner view agrees with the retained result of that action. Pending rewards explain that the original post is recorded and offer a refresh. An authoritative refusal explains that the request was ineligible under the reward's rules. The separate XP explanation comes from Progression activity. The summary contains no post title, URL, source key, award key, issuing identity or unrelated account data. A source link requires a separate current Content disclosure check. Closed admission returns a uniform empty shape.
 
 ## Cost and retention
 
@@ -60,6 +60,11 @@ old candidate in the same scope cannot make a new award. A new claim rechecks cu
 its native publication. Self readback returns the amount, level and completion state in the current scope. The
 cited contribution's identity and text are excluded from readback. Achievement, Economy, ordinary publication and
 the earlier private first-post trial keep their own authority.
+
+On Check-in the contributor can open recent XP for Global or the selected Space. The optional history read uses
+the same current self, scope and exact platform-grant checks as progress. One history is displayed at a time.
+Rows contain the UTC date, signed XP, event kind and, for a correction, its reason. Award, action and contribution
+identities stay private to their owners.
 
 Attendance retains one row per Account and scope. Reads use keyed lookups for the requested scope. A claim scans
 the latest 64 revisions of the exact Subject and considers only sourced candidates still selected in the chosen

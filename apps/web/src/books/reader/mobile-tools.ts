@@ -14,7 +14,7 @@ const interactive = [
   'img',
   'figure',
   '[contenteditable]:not([contenteditable="false"])',
-  '[tabindex]',
+  '[tabindex]:not([tabindex^="-"])',
   '[data-slot="post-reading-controls"]',
   '[role="button"]',
   '[role="link"]',
