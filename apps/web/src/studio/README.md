@@ -110,6 +110,11 @@ and block-relative caret offset per signed-in account and Post on this device. O
 record positions. Resume locates the block in the current editor, clamps the caret to the block if it has shortened,
 and reports if the block is unavailable. A selection-only transaction preserves the manuscript and its undo history.
 
+In Outline and statistics, the writer can set or remove a device-local target of 1 to 1,000,000 words for the
+current private draft. The editor's existing locale-aware count drives progress. The preference belongs to the
+current account and Post across saved revisions. Studio continues to save and review the native draft and
+publication selection through their existing commands.
+
 ## Writing workbench
 
 Decision: Book chapters and Column drafts live in the main Shell sidebar through

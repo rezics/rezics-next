@@ -6,7 +6,7 @@ import type { Node as DocumentNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { ChevronDown, X } from 'lucide-react';
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import { useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react';
 import { editorLabel, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
 import { unspacedScript, wordSegmenter } from './editor-text-segmentation.ts';
 
@@ -18,6 +18,11 @@ type HeadingIssue = { heading: Heading; number: number } & (
   | { kind: 'empty' }
   | { kind: 'skipped'; previousLevel: number | null }
 );
+export type EditorOutlineWordTarget = {
+  words: number | null;
+  progressLabel: string;
+  settings: ReactNode;
+};
 
 /** Collect outline and counts in one deferred pass over text blocks. */
 export function editorOutline(doc: DocumentNode, locale?: string) {
@@ -87,10 +92,12 @@ function LocalOutline({
   editor,
   labels,
   isCurrent,
+  wordTarget,
 }: {
   editor: Editor;
   labels: EditorWorkbenchLabels;
   isCurrent: () => boolean;
+  wordTarget?: EditorOutlineWordTarget | undefined;
 }) {
   const doc = useEditorState({ editor, selector: ({ editor: current }) => current.state.doc });
   const caret = useEditorState({ editor, selector: ({ editor: current }) => current.state.selection.head });
@@ -99,6 +106,10 @@ function LocalOutline({
   const outline = useMemo(() => editorOutline(deferred, locale), [deferred, locale]);
   const tree = useMemo(() => groupHeadings(outline.headings), [outline.headings]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const progressId = useId();
+  const target = wordTarget?.words;
+  const progressLabel =
+    wordTarget && target ? editorLabel(wordTarget.progressLabel, { count: outline.words, target }) : null;
   const currentId = outline.headings.findLast((heading) => heading.position < caret)?.id;
   function jump(heading: Heading) {
     if (!isCurrent() || editor.view.composing) return;
@@ -167,10 +178,24 @@ function LocalOutline({
   return (
     <>
       <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span>{editorLabel(labels.wordCount, { count: outline.words })}</span>
+        {progressLabel ? (
+          <label htmlFor={progressId}>{progressLabel}</label>
+        ) : (
+          <span>{editorLabel(labels.wordCount, { count: outline.words })}</span>
+        )}
         <span>{editorLabel(labels.characterCount, { count: outline.characters })}</span>
         <span>{editorLabel(labels.readingTime, { count: outline.minutes })}</span>
       </p>
+      {progressLabel && target ? (
+        <progress
+          id={progressId}
+          max={target}
+          value={Math.min(outline.words, target)}
+          aria-valuetext={progressLabel}
+          className="h-2 w-full accent-primary"
+        />
+      ) : null}
+      {wordTarget?.settings}
       {outline.issues.length ? (
         <div className="min-w-0 rounded-md border p-2">
           <h3 className="text-sm font-medium">{labels.outlineIssues}</h3>
@@ -217,12 +242,14 @@ export function EditorOutline({
   isCurrent,
   onClose,
   children,
+  wordTarget,
 }: {
   editor: Editor;
   labels: EditorWorkbenchLabels;
   isCurrent: () => boolean;
   onClose?: () => void;
   children?: ReactNode;
+  wordTarget?: EditorOutlineWordTarget | undefined;
 }) {
   const close = () => {
     if (!isCurrent() || !onClose) return;
@@ -248,7 +275,7 @@ export function EditorOutline({
           </Button>
         ) : null}
       </div>
-      {children ?? <LocalOutline editor={editor} labels={labels} isCurrent={isCurrent} />}
+      {children ?? <LocalOutline editor={editor} labels={labels} isCurrent={isCurrent} wordTarget={wordTarget} />}
     </section>
   );
 }

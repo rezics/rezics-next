@@ -19,6 +19,7 @@ import type { BookOrganizerPort, StudioInput, StudioPort, StudioPresentation } f
 import { StudioController, type WorkingDocument } from './controller';
 import { NativeDraftComposer } from './native-draft-composer';
 import { useDraftEditPosition } from './draft-edit-position';
+import { DraftWordTargetSettings, maxDraftWordTarget, useDraftWordTarget } from './draft-word-target';
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
 import { StudioDraftNavigation } from './studio-draft-navigation';
@@ -190,6 +191,7 @@ export function StudioWorkbench({
     );
   };
   const editPosition = useDraftEditPosition(draftDeviceIdentity, draftDeviceCurrent);
+  const wordTarget = useDraftWordTarget(draftDeviceIdentity, draftDeviceCurrent);
   const positionVisit = draftDeviceIdentity ? JSON.stringify([draftDeviceAccount, postId, editorGeneration]) : null;
   const [positionUnavailable, setPositionUnavailable] = useState<string | null>(null);
   const uploadThreadId =
@@ -959,7 +961,33 @@ export function StudioWorkbench({
                     (unresolved && Boolean(state.review))
                   }
                   {...(draftDeviceIdentity
-                    ? { onEditPosition: editPosition.record, editPositionRef: editPosition.restoreRef }
+                    ? {
+                        onEditPosition: editPosition.record,
+                        editPositionRef: editPosition.restoreRef,
+                        outlineWordTarget: {
+                          words: wordTarget.target,
+                          progressLabel: m.studio_word_target_progress(
+                            { count: '{count}', target: '{target}' },
+                            options,
+                          ),
+                          settings: (
+                            <DraftWordTargetSettings
+                              preference={wordTarget}
+                              labels={{
+                                label: m.studio_word_target_label({}, options),
+                                save: m.studio_word_target_save({}, options),
+                                remove: m.studio_word_target_remove({}, options),
+                                invalid: m.studio_word_target_invalid(
+                                  { max: maxDraftWordTarget.toLocaleString(locale) },
+                                  options,
+                                ),
+                                unavailable: m.studio_word_target_unavailable({}, options),
+                                updateFailed: m.studio_word_target_update_failed({}, options),
+                              }}
+                            />
+                          ),
+                        },
+                      }
                     : {})}
                   onChange={(body) => {
                     if (editorCurrent()) controller.changeBody(body);

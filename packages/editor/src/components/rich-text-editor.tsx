@@ -48,6 +48,7 @@ import { setEditorCommandPreferences } from './editor-command-preferences.ts';
 import { recordTextReplayBatch, skipProvenTextReplay } from './editor-compact-transaction.ts';
 import { editorContentRejected } from './editor-compact-commands.ts';
 import type { EditorWorkbenchLabels } from './editor-workbench-labels.ts';
+import type { EditorOutlineWordTarget } from './editor-outline.tsx';
 import {
   editedBlockPosition,
   revealEditPosition,
@@ -137,6 +138,8 @@ export interface RichTextEditorProps {
   tableLabels?: Partial<TableControlLabels>;
   /** Host-owned inspection replaces the standalone outline and statistics. */
   inspection?: ReactNode;
+  /** Optional host settings and target shown with the existing outline word count. */
+  outlineWordTarget?: EditorOutlineWordTarget | undefined;
   maxLength?: number;
   upload?: ImageUploader;
   renderImage?: DocumentImageRenderer;
@@ -318,6 +321,7 @@ export function RichTextEditor({
   emojiPicker,
   tableLabels,
   inspection,
+  outlineWordTarget,
   maxLength,
   upload,
   renderImage,
@@ -1307,6 +1311,7 @@ export function RichTextEditor({
           onTable={openTable}
           isCurrent={ownsWorkbench}
           inspection={inspection}
+          outlineWordTarget={outlineWordTarget}
           preset={selectedPreset}
           readOnly={readOnly}
           onInvalidContent={rejectContent}

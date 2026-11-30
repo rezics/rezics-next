@@ -106,3 +106,50 @@ test('a finding jumps to the stable live heading even when its outline branch is
       outlineElement.remove();
     }
   }));
+
+test('word target progress reuses the live count in the editor language', () =>
+  editorDOM(async () => {
+    const { createRoot } = await import('react-dom/client');
+    const { EditorOutline } = await import('../src/components/editor-outline.tsx');
+    const editorElement = document.body.appendChild(document.createElement('div'));
+    const outlineElement = document.body.appendChild(document.createElement('div'));
+    const editor = new Editor({
+      element: editorElement,
+      extensions: documentExtensionsForProfile('blocks'),
+      injectCSS: false,
+      editorProps: { attributes: { lang: 'zh-Hant' } },
+      content: {
+        type: 'doc',
+        content: [{ type: 'paragraph', attrs: { id: 'body' }, content: [{ type: 'text', text: '你好世界' }] }],
+      },
+    });
+    const root = createRoot(outlineElement);
+    const count = editorOutline(editor.state.doc, 'zh-Hant').words;
+    expect(count).toBe(2);
+    try {
+      await act(async () =>
+        root.render(
+          <EditorOutline
+            editor={editor}
+            labels={editorWorkbenchLabels}
+            isCurrent={() => true}
+            wordTarget={{ words: 3, progressLabel: '{count} of {target} words', settings: null }}
+          />,
+        ),
+      );
+      const progress = outlineElement.querySelector('progress')!;
+      expect(progress.value).toBe(count);
+      expect(progress.max).toBe(3);
+      expect(progress.getAttribute('aria-valuetext')).toBe('2 of 3 words');
+      await act(async () => {
+        editor.view.dispatch(editor.state.tr.insertText(' one two', 5));
+      });
+      expect(progress.value).toBe(3);
+      expect(progress.getAttribute('aria-valuetext')).toBe('4 of 3 words');
+    } finally {
+      await act(async () => root.unmount());
+      editor.destroy();
+      editorElement.remove();
+      outlineElement.remove();
+    }
+  }));
