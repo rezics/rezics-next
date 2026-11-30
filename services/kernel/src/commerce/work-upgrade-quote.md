@@ -50,3 +50,16 @@ path charges the admitted residual and consumes source credit only with verified
 payment and current Work delivery. An unavailable residual leaves the source
 credits and entitlement untouched. Settlement input comes from the owners and
 the buyer supplies exact consent. Commerce exposure remains closed.
+
+The buyer-home storage adapter reserves a payable residual against the exact
+pending Work order and current captured chapter orders and entitlements in one
+transaction. One live claim per source order and canonical chapter prevents
+concurrent reuse. A verified acquisition release frees reserved sources.
+Consumption requires the exact active Work entitlement and current source
+revisions. The eventual caller must keep reservation with original order
+creation and consumption with settlement and fulfilment, rolling back when
+the complete effect cannot be recorded.
+
+The adapter has no checkout or settlement caller. Content membership, final
+native consent admission, zero-residual fulfilment and retention qualification
+remain dependencies for exposing credit-funded acquisitions.

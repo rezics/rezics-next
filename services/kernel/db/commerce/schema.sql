@@ -1188,6 +1188,37 @@ CREATE TABLE commerce.work_programme_publisher_authority (
 
 
 --
+-- Name: work_upgrade_credit; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.work_upgrade_credit (
+    route integer NOT NULL,
+    order_id uuid NOT NULL,
+    buyer_account_id uuid NOT NULL,
+    ordinal bigint NOT NULL,
+    source_order_id uuid NOT NULL,
+    work_id uuid NOT NULL,
+    programme_id uuid NOT NULL,
+    chapter_id uuid NOT NULL,
+    source_order_revision integer NOT NULL,
+    source_entitlement_id uuid NOT NULL,
+    source_entitlement_revision integer NOT NULL,
+    settlement_evidence_id text NOT NULL,
+    chapter_binding_revision text NOT NULL,
+    credit_minor bigint NOT NULL,
+    state text NOT NULL,
+    CONSTRAINT work_upgrade_credit_chapter_binding_revision_check CHECK (((char_length(chapter_binding_revision) >= 1) AND (char_length(chapter_binding_revision) <= 256))),
+    CONSTRAINT work_upgrade_credit_credit_minor_check CHECK (((credit_minor >= 1) AND (credit_minor <= 99999999))),
+    CONSTRAINT work_upgrade_credit_ordinal_check CHECK ((ordinal > 0)),
+    CONSTRAINT work_upgrade_credit_settlement_evidence_id_check CHECK (((char_length(settlement_evidence_id) >= 1) AND (char_length(settlement_evidence_id) <= 256))),
+    CONSTRAINT work_upgrade_credit_source_entitlement_revision_check CHECK ((source_entitlement_revision > 0)),
+    CONSTRAINT work_upgrade_credit_source_home CHECK (((route = ((get_byte(uuid_send(buyer_account_id), 10) * 256) + get_byte(uuid_send(buyer_account_id), 11))) AND (route = ((get_byte(uuid_send(source_order_id), 10) * 256) + get_byte(uuid_send(source_order_id), 11))) AND (route = ((get_byte(uuid_send(source_entitlement_id), 10) * 256) + get_byte(uuid_send(source_entitlement_id), 11))) AND (order_id <> source_order_id))),
+    CONSTRAINT work_upgrade_credit_source_order_revision_check CHECK ((source_order_revision > 0)),
+    CONSTRAINT work_upgrade_credit_state_check CHECK ((state = ANY (ARRAY['reserved'::text, 'consumed'::text, 'released'::text])))
+);
+
+
+--
 -- Name: benefit_acquisition benefit_acquisition_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
 --
 
@@ -1388,6 +1419,14 @@ ALTER TABLE ONLY commerce.work_programme_publisher_authority
 
 
 --
+-- Name: work_upgrade_credit work_upgrade_credit_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_upgrade_credit
+    ADD CONSTRAINT work_upgrade_credit_pkey PRIMARY KEY (route, order_id, source_order_id);
+
+
+--
 -- Name: benefit_acquisition_account_page; Type: INDEX; Schema: commerce; Owner: -
 --
 
@@ -1581,6 +1620,27 @@ CREATE INDEX royalty_line_statement_page ON commerce.royalty_line USING btree (r
 --
 
 CREATE INDEX subject_offer_original ON commerce.subject_offer_reference USING btree (route, subject_id, original_subject_id, offer_id);
+
+
+--
+-- Name: work_upgrade_credit_live_chapter; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE UNIQUE INDEX work_upgrade_credit_live_chapter ON commerce.work_upgrade_credit USING btree (route, buyer_account_id, work_id, chapter_id) WHERE (state <> 'released'::text);
+
+
+--
+-- Name: work_upgrade_credit_live_source; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE UNIQUE INDEX work_upgrade_credit_live_source ON commerce.work_upgrade_credit USING btree (route, source_order_id) WHERE (state <> 'released'::text);
+
+
+--
+-- Name: work_upgrade_credit_one_quote; Type: INDEX; Schema: commerce; Owner: -
+--
+
+CREATE UNIQUE INDEX work_upgrade_credit_one_quote ON commerce.work_upgrade_credit USING btree (route, order_id) WHERE (ordinal = 1);
 
 
 --
@@ -1808,6 +1868,14 @@ ALTER TABLE ONLY commerce.purchase_order_retention_policy
 
 ALTER TABLE ONLY commerce.work_programme_assignment
     ADD CONSTRAINT work_programme_assignment_publisher_binding FOREIGN KEY (route, publisher_authority_id, work_id, programme_id, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_revision_id, target_sha256) REFERENCES commerce.work_programme_publisher_authority(route, authority_id, work_id, programme_id, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_revision_id, target_sha256);
+
+
+--
+-- Name: work_upgrade_credit work_upgrade_credit_order_fkey; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.work_upgrade_credit
+    ADD CONSTRAINT work_upgrade_credit_order_fkey FOREIGN KEY (route, order_id) REFERENCES commerce.purchase_order(route, order_id) ON DELETE CASCADE;
 
 
 --
