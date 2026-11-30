@@ -8,7 +8,10 @@ import { tree } from '../../../src/search/public-filter-codec.ts';
 import { PUBLIC_PREPARATION_WORKFLOW } from '../../../src/search/public-preparation-store.ts';
 import { createRatedSubjectSource } from '../../../src/search/rated-source.ts';
 import { discoveryConsumer, subjectConsumer } from '../../../src/search/consumer-name.ts';
-import { withSubjectScheduleObservation } from '../../../src/search/subject-schedule-observation.ts';
+import {
+  withSubjectScheduleObservation,
+  type SubjectTransportMode,
+} from '../../../src/search/subject-schedule-observation.ts';
 import { readMembershipRouteKey } from '../../../src/access/membership-work-config.ts';
 import type { Pool } from 'pg';
 import { workerTestEnv } from '../../support/worker-env.ts';
@@ -289,15 +292,21 @@ function initEnv(params: unknown): {
   env: Record<string, string | undefined>;
   searchDisabled: boolean;
   observeSubjectSchedule: boolean;
+  subjectTransportMode?: SubjectTransportMode;
 } {
   if (
     !record(params) ||
-    Object.keys(params).some((key) => !['env', 'clock', 'searchDisabled', 'observeSubjectSchedule'].includes(key)) ||
+    Object.keys(params).some(
+      (key) => !['env', 'clock', 'searchDisabled', 'observeSubjectSchedule', 'subjectTransportMode'].includes(key),
+    ) ||
     !record(params.env) ||
     ('searchDisabled' in params && typeof params.searchDisabled !== 'boolean') ||
-    ('observeSubjectSchedule' in params && typeof params.observeSubjectSchedule !== 'boolean')
+    ('observeSubjectSchedule' in params && typeof params.observeSubjectSchedule !== 'boolean') ||
+    ('subjectTransportMode' in params && params.subjectTransportMode !== 'durable-ready')
   ) {
-    throw new Error('init requires {env} with optional clock and boolean searchDisabled or observeSubjectSchedule');
+    throw new Error(
+      'init requires env and accepts clock, searchDisabled, observeSubjectSchedule and durable-ready mode',
+    );
   }
   const env: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(params.env)) {
@@ -308,6 +317,7 @@ function initEnv(params: unknown): {
     env: { ...process.env, ...workerTestEnv(env) },
     searchDisabled: params.searchDisabled === true,
     observeSubjectSchedule: params.observeSubjectSchedule === true,
+    ...(params.subjectTransportMode === 'durable-ready' && { subjectTransportMode: params.subjectTransportMode }),
   };
 }
 
@@ -371,7 +381,7 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
     })());
   }
 
-  async function init(env: Record<string, string | undefined>, searchDisabled: boolean): Promise<WorkerStats> {
+  async function init({ env, searchDisabled, subjectTransportMode }: ReturnType<typeof initEnv>): Promise<WorkerStats> {
     try {
       phase('startWorker:start');
       worker = await startWorker(
@@ -408,7 +418,12 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
                       const ordinal = ++serviceOrdinal;
                       phase(`service:start module=${module.name} service=${ordinal}`);
                       const service = await (capture
-                        ? withSubjectScheduleObservation(capture.observe, original, capture.observeProjection)
+                        ? withSubjectScheduleObservation(
+                            capture.observe,
+                            original,
+                            capture.observeProjection,
+                            subjectTransportMode,
+                          )
                         : original());
                       observations.startedServices[module.name] = (observations.startedServices[module.name] ?? 0) + 1;
                       if (isRunner(service)) observations.searchStarterInvocations += 1;
@@ -573,9 +588,10 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
       const options = initEnv(params);
       if (initialized) throw new Error('Outcome worker init already attempted');
       if (record(params) && 'clock' in params) workerClock.initialize(params.clock);
-      if (options.observeSubjectSchedule) subjectSchedule = createSubjectScheduleCapture();
+      if (options.observeSubjectSchedule || options.subjectTransportMode)
+        subjectSchedule = createSubjectScheduleCapture();
       initialized = true;
-      return (starting = init(options.env, options.searchDisabled));
+      return (starting = init(options));
     }
     if (method === 'close') {
       noParams(params);

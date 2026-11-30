@@ -33,6 +33,7 @@ import type { PublicPreparation } from './public-preparation.ts';
 import {
   currentSubjectProjectionObservation,
   currentSubjectScheduleObservation,
+  currentSubjectTransportMode,
 } from './subject-schedule-observation.ts';
 import type { Pool, PoolClient } from 'pg';
 import { relayConcurrencyForPool, startRelays, type RelayScheduleObservation } from '../events/relays.ts';
@@ -149,6 +150,8 @@ export async function startSearchIndexing(options: {
   const lifetime = new AbortController();
   const observeSubjectSchedule = options.observeSubjectSchedule ?? currentSubjectScheduleObservation();
   const observeSubjectProjection = currentSubjectProjectionObservation();
+  const fixtureDurableReady = currentSubjectTransportMode() === 'durable-ready';
+  const maxSubjectTransportHomes = fixtureDurableReady ? 2 : options.maxSubjectTransportHomes;
   const search = runnerSearch(options.search, lifetime.signal);
   const relayLifetime = new AbortController();
   const relaySearch = runnerSearch(options.search, relayLifetime.signal);
@@ -289,7 +292,7 @@ export async function startSearchIndexing(options: {
                 listing: options.listing,
                 index: subjectIndexName(options.prefix, generation),
                 recoverRelayEnrollment: true,
-                ...(options.durableSubjectTransportReady && { retainRelayReady: true }),
+                ...((fixtureDurableReady || options.durableSubjectTransportReady) && { retainRelayReady: true }),
               }),
             });
           }),
@@ -312,10 +315,10 @@ export async function startSearchIndexing(options: {
             ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
             ...(observeSubjectSchedule ? { observeSchedule: observeSubjectSchedule } : {}),
             ...(observeSubjectProjection ? { observeProjection: observeSubjectProjection } : {}),
-            ...(options.maxSubjectTransportHomes === undefined
-              ? {}
-              : { maxTransportHomes: options.maxSubjectTransportHomes }),
-            concurrency: options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES),
+            ...(maxSubjectTransportHomes === undefined ? {} : { maxTransportHomes: maxSubjectTransportHomes }),
+            concurrency: fixtureDurableReady
+              ? 1
+              : (options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES)),
           }),
         );
         current = next;

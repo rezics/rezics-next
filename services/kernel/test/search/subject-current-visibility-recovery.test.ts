@@ -13,6 +13,7 @@ import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import {
   decodeRejectedSubjectRelay,
+  decodeSubjectRelayReady,
   decodeSubjectRelayRetry,
   subjectRelayIntent,
 } from '../../src/search/subject-relay-recovery.ts';
@@ -36,7 +37,13 @@ type CheckpointLineage = {
 type CheckpointObservation = CheckpointLineage & { point: Point; startedAtMs: number };
 type Claim = Extract<RelayScheduleObservation, { kind: 'claim' }>;
 type SearchProxyBarrier = ReturnType<Awaited<ReturnType<typeof searchProxy>>['barrier']>;
-type PublicationCase = 'lost bulk ACK' | 'claimed retry' | 'unclaimed rejection' | 'finite drain' | 'paced writes';
+type PublicationCase =
+  | 'lost bulk ACK'
+  | 'claimed retry'
+  | 'unclaimed rejection'
+  | 'ready before send'
+  | 'finite drain'
+  | 'paced writes';
 type Writer = {
   incarnation: string;
   owner_epoch: number;
@@ -63,13 +70,13 @@ async function eventually<T>(deadline: number, detail: string, read: () => Promi
   }
 }
 
-async function reached(barrier: ReleasedTransportBarrier, detail: string) {
+async function reached(barrier: ReleasedTransportBarrier, detail: string, timeoutMs = 60_000) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
       barrier.reached,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(detail)), 60_000);
+        timer = setTimeout(() => reject(new Error(detail)), timeoutMs);
       }),
     ]);
   } finally {
@@ -259,6 +266,11 @@ test(
   () => verifyInstalledSubjectPublication('unclaimed rejection'),
   360_000,
 );
+test(
+  'installed Subject replaces a parked unsent action after a terms revision and worker interruption',
+  () => verifyInstalledSubjectPublication('ready before send'),
+  360_000,
+);
 
 test(
   'installed Subject drains a fixed cohort of eight Books across independent homes',
@@ -274,6 +286,7 @@ test(
 
 async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
   const fixtureStartedAtMs = performance.now();
+  const readyBeforeSend = scenario === 'ready before send';
   const endpoint = process.env.OPENSEARCH_URL;
   const databaseUrl = process.env.DATABASE_URL;
   if (!endpoint || !databaseUrl) throw new Error('Requires the native Search test node and kernel database');
@@ -287,7 +300,10 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
   let nextSend: ReleasedTransportBarrier | undefined;
   let successorResponse: ReleasedTransportBarrier | undefined;
   try {
-    const managed = (client = createDriverClient(proxy.url, { observeSubjectSchedule: true }));
+    const managed = (client = createDriverClient(proxy.url, {
+      observeSubjectSchedule: true,
+      ...(readyBeforeSend && { subjectTransportMode: 'durable-ready' }),
+    }));
     const driver = await managed.init();
     const release = await driver.request('anonymous', 'GET', '/v1/definitions/active');
     expect(release.status).toBe(200);
@@ -785,20 +801,36 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       bulkItem: { index: writeAlias, id: book.id },
     } as const;
     const intactWire = { dropped: 0, unobservedRequests: 0, pendingRequests: 0 };
-    if (scenario === 'unclaimed rejection') {
+    if (readyBeforeSend || scenario === 'unclaimed rejection') {
       const preparation = { method: 'POST', path: `/${index}/_analyze`, phase: 'request' } as const;
       const wire = proxy.observeBulkWire(bulk);
       proof = proxy.barrier(preparation);
-      disarmRejection = proxy.rejectBulkRequestOnce(bulk);
+      if (!readyBeforeSend) disarmRejection = proxy.rejectBulkRequestOnce(bulk);
       await driver.indexing('running');
       await reached(proof, 'Original Subject worker did not reach name preparation');
-      // Keep every retry preparation held until the killed worker can no longer claim the rejection.
-      interruptedWire = proxy.barrier({ ...preparation, repeat: true });
+      const allocation = {
+        method: 'GET',
+        path: `/${index}?` + new URLSearchParams({ filter_path: '*.settings.index.uuid,*.aliases,error,status' }),
+        phase: 'request',
+      } as const;
+      // The initial allocation lookup precedes name preparation. Bind the next lookup
+      // to the ready boundary with the retained action and the original parked grant below.
+      interruptedWire = readyBeforeSend ? proxy.barrier(allocation) : proxy.barrier({ ...preparation, repeat: true });
+      let readyDisconnected = false;
+      if (readyBeforeSend)
+        void interruptedWire.disconnected.then(() => {
+          readyDisconnected = true;
+        });
+      const holdDeadline = Date.now() + 8_000;
       proof.release();
       proof = undefined;
-      await reached(interruptedWire, 'Original Subject worker did not reach preparation before its retry claim');
+      await reached(
+        interruptedWire,
+        'Original Subject worker did not reach its before-claim boundary',
+        readyBeforeSend ? Math.max(1, holdDeadline - Date.now()) : undefined,
+      );
       const original = await writer(book);
-      if (!original?.relay_rejected_action) throw new Error('The rejected Subject lacks its unclaimed durable action');
+      if (!original?.relay_rejected_action) throw new Error('The Subject lacks its unclaimed durable action');
       expect(original).toMatchObject({
         incarnation,
         owner_epoch: published.epoch,
@@ -810,11 +842,14 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
         visible_transaction_id: null,
         settled_transaction_id: null,
       });
-      expect(JSON.parse(original.relay_rejected_action)).toMatchObject({
-        rejected: 'http_request',
-        proof: 'initial_index_not_sent',
-      });
-      const action = decodeRejectedSubjectRelay(original.relay_rejected_action);
+      if (!readyBeforeSend)
+        expect(JSON.parse(original.relay_rejected_action)).toMatchObject({
+          rejected: 'http_request',
+          proof: 'initial_index_not_sent',
+        });
+      const action = (readyBeforeSend ? decodeSubjectRelayReady : decodeRejectedSubjectRelay)(
+        original.relay_rejected_action,
+      );
       expect(action).toMatchObject({ op: 'index', id: book.id, document: { names: [book.title] } });
       expect(original.relay_intent).toBe(subjectRelayIntent(action));
       const rejectedWire = {
@@ -823,7 +858,8 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
         intent: subjectRelayIntent(action),
         disposition: 'rejected',
       } as const;
-      expect(wire.snapshot()).toEqual({ ...intactWire, actions: [rejectedWire] });
+      const originalWire = readyBeforeSend ? [] : [rejectedWire];
+      expect(wire.snapshot()).toEqual({ ...intactWire, actions: originalWire });
       const documentPath = `/${index}/_doc/${book.id}`;
       await expect(search.request('GET', documentPath)).rejects.toMatchObject({ status: 404 });
       expect(await checkpoint(book.home)).toEqual(before);
@@ -831,20 +867,40 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       const successor = await revise(book, published);
       expect(BigInt(successor.event.position)).toBeGreaterThan(action.version);
       expect(await writer(book)).toEqual(original);
+      let parkedEvidence: Record<string, unknown> | undefined;
+      if (readyBeforeSend) {
+        const parkedSample = await capturedSchedule(managed);
+        const originalClaim = lastClaim(parkedSample.events, consumer, book.home);
+        if (!originalClaim) throw new Error('Missing the original Subject grant before the ready wait');
+        const parkedRelease = releasedClaim(parkedSample.events, originalClaim);
+        expect(originalClaim.resumed).toBeUndefined();
+        expect(BigInt(originalClaim.through)).toBeGreaterThanOrEqual(BigInt(published.position));
+        expect(parkedRelease).toMatchObject({ outcome: 'parked' });
+        parkedEvidence = { workerPid: pid, originalClaim, parkedRelease };
+        expect(await checkpoint(book.home)).toEqual(before);
+        expect(wire.snapshot()).toEqual({ ...intactWire, actions: [] });
+        // The replacement must not resolve the old row until its custody has been read.
+        proof = proxy.barrier(preparation);
+      }
       nextSend = proxy.barrier({ ...bulk, phase: 'request' });
+      if (readyBeforeSend && (readyDisconnected || Date.now() >= holdDeadline))
+        throw new Error('The original Subject allocation request expired before worker interruption');
       const replacement = await managed.restartWorker({ interrupt: true });
       expect(replacement.interruptedWorker).toEqual({ pid, signal: 'SIGKILL' });
       const nextPid = replacement.resources.filter((item) => item.kind === 'worker_process').at(-1)?.pid;
       if (!nextPid || nextPid === pid) throw new Error('The installed Subject worker was not replaced');
+      if (proof) await reached(proof, 'Replacement Subject did not reobserve current Source');
       expect(await writer(book)).toEqual(original);
       expect(await checkpoint(book.home)).toEqual(before);
-      proof = proxy.barrier({
+      const staleReadback = proxy.barrier({
         method: 'GET',
         path: documentPath + '?realtime=true&refresh=false&_source=false',
         phase: 'request',
       });
-      // Release a replacement analysis that may already be parked. The original process is gone.
-      interruptedWire.release();
+      if (readyBeforeSend) interruptedWire.discard();
+      else interruptedWire.release();
+      proof?.release();
+      proof = staleReadback;
 
       await Promise.race([
         reached(nextSend, 'Replacement Subject worker did not send a fresh terms action'),
@@ -938,15 +994,16 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       const wireEvidence = wire.snapshot();
       expect(wireEvidence).toEqual({
         ...intactWire,
-        actions: [rejectedWire, { op: 'index', version: String(first._version), intent, disposition: 'forwarded' }],
+        actions: [...originalWire, { op: 'index', version: String(first._version), intent, disposition: 'forwarded' }],
       });
       wire.stop();
       await retainSubjectPublicationReceipt({
         version: 1,
-        fixture: 'installed-subject-unclaimed-rejection',
+        fixture: readyBeforeSend ? 'installed-subject-ready-before-send' : 'installed-subject-unclaimed-rejection',
         release: release.body,
         generation,
         wire: wireEvidence,
+        ...(parkedEvidence && { beforeClaimGrant: parkedEvidence }),
         interruption: {
           kind: scenario,
           book: book.id,

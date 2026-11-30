@@ -62,7 +62,11 @@ export interface SupervisorObservation {
   interruptedWorker?: { pid: number; signal: 'SIGKILL' };
   lostAliasResponses?: number;
 }
-type WorkerInitialization = { env: Record<string, string | undefined>; observeSubjectSchedule?: true };
+type WorkerInitialization = {
+  env: Record<string, string | undefined>;
+  observeSubjectSchedule?: true;
+  subjectTransportMode?: 'durable-ready';
+};
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -365,6 +369,7 @@ function supervise(parent: OutcomeRpc) {
     endpoint: string,
     advancedSearch: boolean,
     observeSubjectSchedule: boolean,
+    subjectTransportMode: WorkerInitialization['subjectTransportMode'],
   ): Promise<SupervisorReady> {
     try {
       await own({ kind: 'index_prefix', name: prefix });
@@ -447,7 +452,11 @@ function supervise(parent: OutcomeRpc) {
         OPENSEARCH_URL: proxy.url,
         KERNEL_SEARCH_PREFIX: prefix,
       });
-      workerInitialization = observeSubjectSchedule ? { env, observeSubjectSchedule: true } : { env };
+      workerInitialization = {
+        env,
+        ...(observeSubjectSchedule && { observeSubjectSchedule: true }),
+        ...(subjectTransportMode !== undefined && { subjectTransportMode }),
+      };
       const workerStats = await launchWorker(workerInitialization);
       ready = true;
       return { globalContext: semantic.globalContext, indexPrefix: prefix, workerStats };
@@ -672,18 +681,26 @@ function supervise(parent: OutcomeRpc) {
       }
       if (sealed) throw new Error('Search supervisor is closing');
       if (method === 'init') {
-        exact(params, ['endpoint', 'advancedSearch', 'observeSubjectSchedule']);
+        exact(params, ['endpoint', 'advancedSearch', 'observeSubjectSchedule', 'subjectTransportMode']);
         if (typeof params.endpoint !== 'string') throw new Error('init requires endpoint');
         if (params.advancedSearch !== undefined && typeof params.advancedSearch !== 'boolean')
           throw new Error('advancedSearch must be a boolean');
         if (params.observeSubjectSchedule !== undefined && typeof params.observeSubjectSchedule !== 'boolean')
           throw new Error('observeSubjectSchedule must be a boolean');
+        const subjectTransportMode = params.subjectTransportMode;
+        if (subjectTransportMode !== undefined && subjectTransportMode !== 'durable-ready')
+          throw new Error('Invalid Subject transport mode');
         const endpoint = new URL(params.endpoint);
         if (!['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password)
           throw new Error('Invalid OpenSearch endpoint');
         if (initialized) throw new Error('Search supervisor init already attempted');
         initialized = true;
-        return (starting = init(endpoint.href, params.advancedSearch === true, params.observeSubjectSchedule === true));
+        return (starting = init(
+          endpoint.href,
+          params.advancedSearch === true,
+          params.observeSubjectSchedule === true,
+          subjectTransportMode,
+        ));
       }
       if (
         ![
