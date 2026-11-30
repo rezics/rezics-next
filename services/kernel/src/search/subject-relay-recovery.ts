@@ -72,6 +72,55 @@ export class SubjectRelayProofPending extends SearchUnavailableError {
   }
 }
 
+function needsReplay(value: unknown, index: string, id: string, originalVersion: bigint): boolean | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const document = value as { _index?: string; _id?: string; found?: boolean; _version?: number; error?: unknown };
+  if (document._index !== index || document._id !== id || 'error' in document) return undefined;
+  if (document.found === false) return true;
+  const version = document._version;
+  if (document.found !== true || typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)
+    return undefined;
+  return BigInt(version) < originalVersion;
+}
+
+/** Choose at most one replay after validating all realtime metadata in this home. */
+export async function findSubjectRelayReplayCandidate(
+  search: OpenSearch,
+  index: string,
+  versions: ReadonlyMap<string, bigint>,
+): Promise<string | undefined> {
+  const entries = [...versions];
+  if (!entries.length) return;
+  if (entries.length === 1) {
+    const [id, version] = entries[0]!;
+    const { status, body } = await search
+      .request<{ found?: boolean }>('GET', `/${index}/_doc/${id}`)
+      .catch((error: unknown) => {
+        if (!(error instanceof OpenSearchError) || error.status !== 404) throw error;
+        return { status: 404, body: error.body as { found?: boolean } };
+      });
+    if ((status === 404 && body?.found === false) || (status === 200 && body?.found === true)) {
+      if (needsReplay(body, index, id, version)) return id;
+    }
+    return;
+  }
+
+  const { status, body } = await search.request<{ docs?: unknown[] }>(
+    'POST',
+    `/${index}/_mget`,
+    { ids: entries.map(([id]) => id) },
+    { query: { realtime: true, refresh: false, _source: false } },
+  );
+  if (status !== 200 || !Array.isArray(body?.docs) || body.docs.length !== entries.length) return;
+  let selected: string | undefined;
+  for (const [offset, [id, version]] of entries.entries()) {
+    const eligible = needsReplay(body.docs[offset], index, id, version);
+    if (eligible === undefined) return;
+    if (eligible && selected === undefined) selected = id;
+  }
+  return selected;
+}
+
 /** Each expected entry is keyed by its original dispatch row. A delete needs an actual bulk receipt. */
 export async function proveSubjectRelayDispatch(
   search: OpenSearch,
@@ -91,18 +140,28 @@ export async function proveSubjectRelayDispatch(
   if (observed.status !== 200 || !Array.isArray(hits) || hits.length > expected.size)
     throw new SubjectRelayProofPending('Search relay original dispatch is not visible');
   const actions = new Map<string, IndexAction>();
+  const seen = new Set<string>();
   for (const hit of hits) {
     // A retained successful bulk receipt fixes the exact external version even for a writer predating intent hashes.
     const identity = expected.get(hit?._id);
+    const originalVersion = Number(/^([1-9]\d{0,15})(?::[a-f0-9]{64})?$/.exec(identity ?? '')?.[1]);
     if (
       !hit ||
       hit._index !== index ||
       !Number.isSafeInteger(hit._version) ||
       hit._version < 1 ||
+      !Number.isSafeInteger(originalVersion) ||
       hit._source === null ||
       typeof hit._source !== 'object' ||
       Array.isArray(hit._source) ||
-      actions.has(hit._id) ||
+      seen.has(hit._id)
+    )
+      throw new SubjectRelayProofPending('Search relay visible winner conflicts with its original dispatch');
+    seen.add(hit._id);
+    // A predecessor in the refresh view does not establish absence at the live write boundary.
+    if (hit._version < originalVersion) continue;
+    if (
+      hit._version !== originalVersion ||
       (identity !== String(hit._version) && identity !== `${hit._version}:${documentDigest(hit._source)}`)
     )
       throw new SubjectRelayProofPending('Search relay visible winner conflicts with its original dispatch');
@@ -114,7 +173,7 @@ export async function proveSubjectRelayDispatch(
     });
   }
   if (actions.size !== expected.size) {
-    // Only a complete response with exact returned hits can identify absent originals.
+    // The caller must still verify absent or older candidates against the live document before replay.
     const missing = [...expected.keys()].filter((id) => !actions.has(id));
     throw new SubjectRelayProofPending('Search relay original dispatch is not visible', missing);
   }

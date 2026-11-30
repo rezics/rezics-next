@@ -697,7 +697,7 @@ test.each(['intent', 'legacy', 'mismatch'])(
       // A digest-bearing retry may itself submit the original while this bulk is held.
       // Only a legacy attempt lacks the retained digest required for that replay.
       if (mode === 'legacy')
-        await expect(relay().run(t.partition)).rejects.toThrow('Search relay visible winner conflicts');
+        await expect(relay().run(t.partition)).rejects.toThrow('Search relay original dispatch is not visible');
       expect(await row()).toEqual(dispatched);
       expect(await checkpoint(t)).toBe(previous);
     } finally {
@@ -717,11 +717,13 @@ test.each(['intent', 'legacy', 'mismatch'])(
     );
     expect(body.hits.hits.map((hit) => hit._version)).toEqual([returnedVersion]);
     let probes = 0;
+    let realtimeLookups = 0;
     let writes = 0;
     const retry = relay({
       ...f.search,
       async request<T>(...args: Parameters<typeof f.search.request>) {
         if (args[1] === `/${t.index}/_search`) probes++;
+        if (args[1] === `/${t.index}/_doc/${t.id}`) realtimeLookups++;
         return f.search.request<T>(...args);
       },
       async bulk<T>(...args: Parameters<typeof f.search.bulk>) {
@@ -742,6 +744,7 @@ test.each(['intent', 'legacy', 'mismatch'])(
     if (mode === 'mismatch') {
       await expect(retry.run(t.partition)).rejects.toThrow('Search relay visible winner conflicts');
       expect(probes).toBe(1);
+      expect(realtimeLookups).toBe(0);
       expect(writes).toBe(0);
       expect(await row()).toEqual(dispatched);
       expect(await checkpoint(t)).toBe(previous);
@@ -766,7 +769,7 @@ test.each(['intent', 'legacy', 'mismatch'])(
   60_000,
 );
 
-test('a lost Subject bulk response replays only the missing original from a partial visible batch', async () => {
+test('a lost Subject bulk response skips a realtime exact original and replays only its older sibling', async () => {
   const firstKey = crypto.randomUUID();
   const first = subjectTarget(f.routeKey, f.accountId, firstKey).id;
   const t = await target(first);
@@ -783,6 +786,8 @@ test('a lost Subject bulk response replays only the missing original from a part
   }
   if (!secondKey || !second) throw new Error('Could not select two Books in one home');
   const [applied, missing] = [first, second].sort() as [string, string];
+  const appliedKey = applied === first ? firstKey : secondKey;
+  const missingKey = missing === first ? firstKey : secondKey;
   const relay = (search = f.search) => {
     const options = { ...f.options(t.prefix, search), ...t };
     return createSubjectIndexer({
@@ -790,18 +795,31 @@ test('a lost Subject bulk response replays only the missing original from a part
       writer: createSearchWriterGuard({ ...options, recoverRelayEnrollment: true }),
     });
   };
+  const visibleVersions = async () => {
+    const { body } = await f.search.request<{ hits: { hits: { _id: string; _version: number }[] } }>(
+      'POST',
+      `/${t.index}/_search`,
+      { version: true, query: { ids: { values: [applied, missing] } } },
+      { query: { allow_partial_search_results: false } },
+    );
+    return new Map(body.hits.hits.map(({ _id, _version }) => [_id, _version]));
+  };
+
+  const seeded = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: 'Older Book' } }, missingKey);
+  expect(seeded.subject.id).toBe(missing);
   const initial = relay();
   let warmed = await initial.run(t.partition);
   while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await initial.run(t.partition);
   expect(warmed.status).toBe('read');
   const previous = await checkpoint(t);
-  for (const [key, id, title] of [
-    [firstKey, first, 'First Book'],
-    [secondKey, second, 'Second Book'],
-  ] as const) {
-    const created = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: title } }, key);
-    expect(created.subject.id).toBe(id);
-  }
+  const predecessor = (await visibleVersions()).get(missing);
+  if (predecessor === undefined) throw new Error('The predecessor Book did not become visible');
+  const created = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: 'New Book' } }, appliedKey);
+  expect(created.subject.id).toBe(applied);
+  await runCommand(f.pool, { partition: t.partition }, async () => ({
+    value: null,
+    events: [{ type: 'com.rezics.subject.created.v1', subject: missing, data: { id: missing } }],
+  }));
   const writers = async () =>
     (
       await f.admin.query<{
@@ -823,64 +841,127 @@ test('a lost Subject bulk response replays only the missing original from a part
     ).rows;
   const operands = (lines: readonly unknown[]) =>
     lines.filter((_, offset) => offset % 2 === 0) as { index: { _id: string; version: number } }[];
-  const lost = new Error('Lost response after a partial Book bulk was applied');
-  let missingLines: readonly unknown[] | undefined;
-  let appliedVersion: number | undefined;
-  await expect(
-    relay({
-      ...f.search,
-      async bulk(lines, options) {
-        const actions = operands(lines);
-        expect(actions.map(({ index }) => index._id)).toEqual([applied, missing]);
-        missingLines = lines.slice(2);
-        appliedVersion = actions[0]!.index.version;
-        const result = await f.search.bulk<{ errors: boolean }>(lines.slice(0, 2), options);
-        expect(result.errors).toBe(false);
-        throw lost;
-      },
-    }).run(t.partition),
-  ).rejects.toBe(lost);
-  const dispatched = await writers();
-  expect(dispatched.map(({ original_id }) => original_id)).toEqual([applied, missing]);
-  expect(dispatched[0]!.writer_token).toBeString();
-  for (const row of dispatched) {
-    expect(row).toMatchObject({ dispatch_state: 'dispatched', relay_receipt: null });
-    expect(row.writer_token).toBe(dispatched[0]!.writer_token);
-    expect(row.writer_transaction_id).toBe(dispatched[0]!.writer_transaction_id);
-  }
-  expect(await checkpoint(t)).toBe(previous);
-  const { body } = await f.search.request<{ hits: { hits: { _id: string; _version: number }[] } }>(
-    'POST',
-    `/${t.index}/_search`,
-    { version: true, query: { ids: { values: [applied, missing] } } },
-  );
-  expect(body.hits.hits.map(({ _id, _version }) => [_id, _version])).toEqual([[applied, appliedVersion]]);
+  const settings = '/' + t.index + '/_settings';
+  const { body: nativeSettings } = await f.search.request<
+    Record<string, { settings: { index: { refresh_interval: string } } }>
+  >('GET', settings + '/index.refresh_interval');
+  const nativeInterval = nativeSettings[t.index]?.settings.index.refresh_interval;
+  if (!nativeInterval || nativeInterval === '-1')
+    throw new Error('The owned Subject index lacks its native refresh interval');
+  const setRefresh = async (interval: string) => {
+    const { body } = await f.search.request('PUT', settings, { index: { refresh_interval: interval } });
+    expect(body).toMatchObject({ acknowledged: true });
+  };
+  let refreshDisabled = true;
+  const restoreRefresh = async () => {
+    if (!refreshDisabled) return;
+    await setRefresh(nativeInterval);
+    refreshDisabled = false;
+  };
 
-  const replayed: string[][] = [];
-  await relay({
-    ...f.search,
-    async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]): Promise<T> {
-      if (replayed.length === 0) {
-        expect(lines).toEqual(missingLines);
-        expect(await writers()).toEqual(dispatched);
-      } else {
-        for (const row of await writers()) {
-          expect(row.source_position).toBe(String(appliedVersion));
-          expect(row.visible_transaction_id).toBeString();
-          expect(row.visible_transaction_id).toBe(row.settled_transaction_id);
+  try {
+    // Leave the applied original absent from the refresh view until recovery chooses its replay.
+    await setRefresh('-1');
+    const lost = new Error('Lost response after a partial Book bulk was applied');
+    let missingLines: readonly unknown[] | undefined;
+    let appliedVersion: number | undefined;
+    await expect(
+      relay({
+        ...f.search,
+        async bulk(lines, options) {
+          const actions = operands(lines);
+          expect(actions.map(({ index }) => index._id)).toEqual([applied, missing]);
+          missingLines = lines.slice(2);
+          appliedVersion = actions[0]!.index.version;
+          expect(actions[1]!.index.version).toBe(appliedVersion);
+          expect(appliedVersion).toBeGreaterThan(predecessor);
+          const result = await f.search.bulk(lines.slice(0, 2), {
+            ...options,
+            query: { ...options?.query, refresh: false },
+          });
+          expect(result).toMatchObject({
+            errors: false,
+            items: [{ index: { _index: t.index, _id: applied, _version: appliedVersion } }],
+          });
+          throw lost;
+        },
+      }).run(t.partition),
+    ).rejects.toBe(lost);
+    if (appliedVersion === undefined || missingLines === undefined)
+      throw new Error('The native partial bulk did not record both original actions');
+    const missingOriginal = missingLines;
+    const dispatched = await writers();
+    expect(dispatched.map(({ original_id }) => original_id)).toEqual([applied, missing]);
+    expect(dispatched[0]!.writer_token).toBeString();
+    for (const row of dispatched) {
+      expect(row).toMatchObject({ dispatch_state: 'dispatched', relay_receipt: null });
+      expect(row.writer_token).toBe(dispatched[0]!.writer_token);
+      expect(row.writer_transaction_id).toBe(dispatched[0]!.writer_transaction_id);
+    }
+    expect(dispatched[1]!.source_position).toBe(String(predecessor));
+    expect(await checkpoint(t)).toBe(previous);
+    expect(await visibleVersions()).toEqual(new Map([[missing, predecessor]]));
+
+    const replayed: string[][] = [];
+    const realtimeLookups: string[] = [];
+    const mget = '/' + t.index + '/_mget';
+    await relay({
+      ...f.search,
+      async request<T>(...args: Parameters<typeof f.search.request>) {
+        const [method, path, body, options] = args;
+        if (path === mget || path.startsWith('/' + t.index + '/_doc/')) realtimeLookups.push(path);
+        if (path !== mget) return f.search.request<T>(...args);
+        expect(method).toBe('POST');
+        expect(body).toEqual({ ids: [applied, missing] });
+        expect(options?.query).toEqual({ realtime: true, refresh: false, _source: false });
+        expect(replayed).toHaveLength(0);
+        const observed = await f.search.request<T>(...args);
+        expect(observed).toMatchObject({
+          status: 200,
+          body: {
+            docs: [
+              { _index: t.index, _id: applied, _version: appliedVersion, found: true },
+              { _index: t.index, _id: missing, _version: predecessor, found: true },
+            ],
+          },
+        });
+        return observed;
+      },
+      async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]): Promise<T> {
+        if (replayed.length === 0) {
+          expect(lines).toEqual(missingOriginal);
+          expect(await writers()).toEqual(dispatched);
+          expect(options?.query?.refresh).toBe('wait_for');
+          await restoreRefresh();
+        } else {
+          for (const row of await writers()) {
+            expect(row.source_position).toBe(String(appliedVersion));
+            expect(row.visible_transaction_id).toBeString();
+            expect(row.visible_transaction_id).toBe(row.settled_transaction_id);
+          }
         }
-      }
-      expect(await checkpoint(t)).toBe(previous);
-      replayed.push(operands(lines).map(({ index }) => index._id));
-      return f.search.bulk<T>(lines, options);
-    },
-  }).run(t.partition);
-  expect(replayed).toEqual([[missing], [applied, missing]]);
-  expect((await writers()).map(({ dispatch_state, writer_token }) => [dispatch_state, writer_token])).toEqual([
-    ['settled', null],
-    ['settled', null],
-  ]);
-  expect(await checkpoint(t)).toBeGreaterThan(previous);
+        expect(await checkpoint(t)).toBe(previous);
+        replayed.push(operands(lines).map(({ index }) => index._id));
+        return f.search.bulk<T>(lines, options);
+      },
+    }).run(t.partition);
+    expect(realtimeLookups).toEqual([mget]);
+    expect(replayed).toEqual([[missing], [applied, missing]]);
+    const settled = await writers();
+    expect(settled.map(({ dispatch_state, writer_token }) => [dispatch_state, writer_token])).toEqual([
+      ['settled', null],
+      ['settled', null],
+    ]);
+    const versions = await visibleVersions();
+    expect(versions.size).toBe(2);
+    for (const row of settled) {
+      expect(Number(row.source_position)).toBeGreaterThan(appliedVersion);
+      expect(versions.get(row.original_id)).toBe(Number(row.source_position));
+    }
+    expect(await checkpoint(t)).toBeGreaterThan(previous);
+  } finally {
+    await restoreRefresh();
+  }
 }, 60_000);
 
 test.each(['open', 'closed', 'previous writer', 'build after receipt', 'build during readback'])(

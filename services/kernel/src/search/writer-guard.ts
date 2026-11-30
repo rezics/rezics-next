@@ -69,6 +69,7 @@ import { OpenSearchError, type OpenSearch, type SearchRequestOptions, type Searc
 import { subjectPartition, type SubjectListingSource, type SubjectSource } from './source.ts';
 import {
   decodeRejectedSubjectRelay,
+  findSubjectRelayReplayCandidate,
   proveSubjectRelayDispatch,
   SubjectRelayProofPending,
   subjectRelayIntent,
@@ -2078,46 +2079,28 @@ export function createSearchWriterGuard(options: {
       if (claimed.value) await submit(row.writer_token, receipt, [action]);
     }
     async function retryReceiptlessIndex(candidates: readonly string[]) {
-      const original = (
-        await options.pool.query<RelayDispatch>(
-          `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
+      const { rows: originals } = await options.pool.query<RelayDispatch>(
+        `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
                   writer_position::text,relay_intent,source_position::text
            FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3
              AND original_id=ANY($4::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
              AND closed_job IS NULL AND relay_receipt IS NULL AND relay_rejected_action IS NULL
              AND relay_intent ~ '^[1-9][0-9]{0,15}:[0-9a-f]{64}$'
-           ORDER BY original_id LIMIT 1`,
-          [partition, options.index, incarnation, candidates],
-        )
-      ).rows[0];
-      if (!original?.relay_intent) return false;
-      const version = BigInt(original.relay_intent.split(':', 1)[0]!);
+           ORDER BY original_id`,
+        [partition, options.index, incarnation, candidates],
+      );
+      const versions = new Map<string, bigint>();
+      for (const row of originals) {
+        if (!row.relay_intent) continue;
+        const version = BigInt(row.relay_intent.split(':', 1)[0]!);
+        if (version >= BigInt(row.writer_position) && version <= BigInt(Number.MAX_SAFE_INTEGER))
+          versions.set(row.original_id, version);
+      }
+      const selected = await findSubjectRelayReplayCandidate(options.search, options.index, versions);
+      if (!selected) return false;
+      const original = originals.find((row) => row.original_id === selected)!;
+      const version = versions.get(selected)!;
       const position = BigInt(original.writer_position);
-      if (version < position) return false;
-      const { status, body } = await options.search
-        .request<{ found?: boolean; _version?: number; _id?: string; _index?: string }>(
-          'GET',
-          `/${options.index}/_doc/${original.original_id}`,
-        )
-        .catch((error: unknown) => {
-          if (!(error instanceof OpenSearchError) || error.status !== 404) throw error;
-          return {
-            status: 404,
-            body: error.body as { found?: boolean; _index?: string; _id?: string; _version?: number },
-          };
-        });
-      if (
-        body?._id !== original.original_id ||
-        body._index !== options.index ||
-        !(
-          (status === 404 && body.found === false) ||
-          (status === 200 &&
-            body.found === true &&
-            Number.isSafeInteger(body._version) &&
-            BigInt(body._version!) < version)
-        )
-      )
-        return false;
       const {
         actions: [current],
       } = await prepareActions(partition, [original.original_id], position);
@@ -2357,7 +2340,11 @@ export function createSearchWriterGuard(options: {
         return await settleRelay(null, includeLegacy);
       } catch (error) {
         if (error instanceof TypeCollectionRankReadbackRequired) return settleRelay(null, includeLegacy);
-        if (!(error instanceof SubjectRelayProofPending) || !(await retryReceiptlessIndex(error.missingIds ?? ids)))
+        if (
+          !(error instanceof SubjectRelayProofPending) ||
+          !error.missingIds?.length ||
+          !(await retryReceiptlessIndex(error.missingIds))
+        )
           throw error;
         return settleRelay(null, includeLegacy);
       }
