@@ -63,6 +63,10 @@ export type FeedActionBarProps = {
   plain?: boolean | undefined;
   /** Detail pages retain the existing reply-intent owner. */
   reply?: { onReply(): void; disabled?: boolean; label?: string } | { href: string } | undefined;
+  /** The source has withheld reply, including a guest sign-in invitation. */
+  replyUnavailable?: boolean;
+  /** Canonical link explicitly admitted for public sharing by the source. */
+  publicShareHref?: string;
   /** An existing Subject/Library control, or navigation to its admitted owner. No private row reads. */
   library?: { href: string } | { control: ReactNode } | undefined;
   /** Existing author/report menu. Its owner retains edit, erasure and report ceremonies. */
@@ -358,6 +362,8 @@ function ActionVisit({
   reactionPresentation,
   plain,
   reply,
+  replyUnavailable = false,
+  publicShareHref,
   library,
   overflow,
   overflowPending = false,
@@ -439,14 +445,15 @@ function ActionVisit({
   }, [feedback, manualUrl]);
   const current = () => mounted.current && isCurrent();
   const signIn = websiteSignInHref(href ?? `/${locale}`);
+  const shareHref = publicShareHref ?? href;
   const available = origin?.isCurrent() ?? true;
   const activeOverflow = signedIn ? overflow : undefined;
   const shareLabel = <span className="sr-only sm:not-sr-only">{m.thread_reading_share({}, options)}</span>;
   const shareClass = actionClass;
 
   async function share(native: boolean) {
-    if (!href || !current() || running.current) return;
-    const url = new URL(href, window.location.origin).href;
+    if (!shareHref || !current() || running.current) return;
+    const url = new URL(shareHref, window.location.origin).href;
     const ticket = ++attempt.current;
     const active = () => current() && attempt.current === ticket;
     returnFocus.current = native ? 'share' : 'menu';
@@ -490,7 +497,7 @@ function ActionVisit({
       ? {
           type: 'item',
           label: m.report_copy({}, options),
-          disabled: !href || !available || busy,
+          disabled: !shareHref || !available || busy,
           onSelect: () => {
             void share(false);
           },
@@ -499,7 +506,7 @@ function ActionVisit({
   ];
   const actions = (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" data-slot="feed-secondary-actions">
-      {!signedIn ? (
+      {!signedIn && !replyUnavailable ? (
         <a
           href={signIn}
           aria-label={replyName}
@@ -545,7 +552,7 @@ function ActionVisit({
           {replyContent}
         </Button>
       )}
-      {!signedIn ? (
+      {!signedIn && !publicShareHref ? (
         <a href={signIn} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), shareClass)}>
           <Share2Icon aria-hidden />
           {shareLabel}
@@ -557,7 +564,7 @@ function ActionVisit({
           variant="ghost"
           size="sm"
           className={shareClass}
-          disabled={!href || !available || busy}
+          disabled={!shareHref || !available || busy}
           aria-busy={busy}
           onClick={() => {
             void share(true);

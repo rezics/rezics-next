@@ -1,3 +1,4 @@
+import { fromMarkdown, withDocumentIds } from '@rezics/document';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
@@ -209,7 +210,24 @@ test('opening media uses only declared grants and never repairs unavailable medi
   const card = response.pinnedThreads[0]!;
   const imageId = '0192f3a0-6c1e-7b2a-9d4e-000000000900';
   if (card.thread.firstPost.availability !== 'available') throw new Error('Expected opening');
-  card.thread = { ...card.thread, firstPost: { ...card.thread.firstPost, mediaIds: [imageId] } };
+  const secondId = '0192f3a0-6c1e-7b2a-9d4e-000000000901';
+  const body = fromMarkdown('Two views', 'blocks');
+  const document = {
+    ...body,
+    doc: withDocumentIds({
+      ...body.doc,
+      content: [
+        ...body.doc.content!,
+        { type: 'image', attrs: { src: imageId, alt: 'First photograph' } },
+        { type: 'image', attrs: { src: secondId, alt: 'Second photograph' } },
+        { type: 'image', attrs: { src: imageId, alt: 'Repeated photograph' } },
+      ],
+    }),
+  };
+  card.thread = {
+    ...card.thread,
+    firstPost: { ...card.thread.firstPost, body: document, mediaIds: [secondId, imageId] },
+  };
   card.media = {
     state: 'available',
     images: [
@@ -226,8 +244,19 @@ test('opening media uses only declared grants and never repairs unavailable medi
       },
     ],
   };
-  expect(await render(receiveBoardOpeningPage(response))).toContain('data-slot="document-image"');
-  card.media = { state: 'available', images: [{ ...card.media.images[0]!, id: 'not-declared' }] };
+  const first = card.media.images[0]!;
+  const second = { ...first, id: secondId };
+  card.media = { state: 'available', images: [second, first] };
+  const mounted = await render(receiveBoardOpeningPage(response));
+  expect([...mounted.matchAll(/data-media-id="([^"]+)"/g)].map((match) => match[1])).toEqual([imageId, secondId]);
+  expect(mounted).toContain('alt="First photograph"');
+  expect(mounted).not.toContain('Repeated photograph');
+  card.thread = { ...card.thread, firstPost: { ...card.thread.firstPost, body } };
+  const attachments = await render(receiveBoardOpeningPage(response));
+  expect([...attachments.matchAll(/data-media-id="([^"]+)"/g)].map((match) => match[1])).toEqual([secondId, imageId]);
+  card.media = { state: 'available', images: [first, first, { ...second, containerId: card.thread.firstPost.id }] };
+  expect(await render(receiveBoardOpeningPage(response))).not.toContain('data-slot="document-image"');
+  card.media = { state: 'available', images: [{ ...first, id: 'not-declared' }] };
   expect(await render(receiveBoardOpeningPage(response))).not.toContain('data-slot="document-image"');
   card.media = { state: 'unavailable', images: [] };
   const html = await render(receiveBoardOpeningPage(response));
