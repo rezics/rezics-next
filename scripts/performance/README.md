@@ -131,6 +131,48 @@ The read-only audit joins every checked load Create to its Book, revision one, a
 
 The ACK observer adds hashing and one log entry per successful Create, after the existing scoring timestamp. Use the same capture settings in both arms. The native audit runs outside the timed load. Its receipt lookup can grow with the addressed actor's Create history in one home. It uses retained, present evidence. The resulting Book roster can be joined to independent, target-bound Subject and Discovery observations to measure visibility and checkpoint age. It establishes the input to that comparison.
 
+
+### Counting all Book births for publication
+
+Use the same native pre-run heads to record the publication input after Create requests drain. This
+census includes Books that committed without an observed HTTP ACK. Retain its output separately from
+the timely ACK audit. For a scoped capacity run, use an isolated workload database and brackets that
+exclude unrelated Book creation. The cuts bound the birth census by native positions and can extend
+past the scoring window to include the drain.
+
+```sh
+node scripts/performance/mixed-publication-births.mjs close baseline-before.json > baseline-publication-births.json
+```
+
+The closer reads the database identity, all 4,096 heads, and the changed outbox ranges in one
+read-only repeatable-read transaction. An optional final argument supplies a previously saved closing
+heads file. The closer requires the same full heads and identity in its own snapshot before reading
+the retained events. Treat capture files as native evidence from the same database and clock.
+
+The query checks every position and event sequence inside the changed same-epoch ranges. It binds
+each retained creation to the routed Subject, the creation revision and the transaction at that
+outbox position. If a later identity revision could have changed the type, the census uses the
+original native `subject.create` receipt. The receipt must match the full birth coordinate, Subject
+ID, and revision one. The fallback examines at most 129 rows of the indexed home, principal, and
+command prefix, refusing prefixes above 128 rows so uniqueness can be established. Missing or
+minimized creation evidence, resets and coordinate gaps also cause refusal.
+
+A genuine eventless position produces the same gap. The current publisher-operation table records
+some eventless commands and leaves others unmarked. The enabled retention owner's per-home
+`core.subject_cleanup_v1.command_through` protects the suffix above its destruction ceiling while
+the outbox guards remain installed and enabled. An audit could use that suffix with continuous native
+retention evidence across both cuts. The retained lineage fields alone cannot prove continuity:
+the administrative path can disable the outbox guard, delete an event, and re-enable the guard
+without rotating the retention identity. The current census therefore refuses unexplained gaps.
+
+This refusal leaves publication qualification unresolved for the affected bracket. Ordinary
+publication should still run, and the independent timely ACK audit remains usable.
+
+The output includes the complete Book roster and a digest of sorted Book UUIDs, each followed by a
+newline. Use that roster for both independent publication observations. Derive successful in-window
+Create/s only from the timely ACK audit. The census supplies a population and native coordinates;
+publication visibility, settlement age, and the ACK clock come from their own observations.
+
 ## Database controls
 
 Run the PostgreSQL control on the test host with Docker. The script starts a private, disk-backed instance,
