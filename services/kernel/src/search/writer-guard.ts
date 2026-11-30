@@ -2268,18 +2268,19 @@ export function createSearchWriterGuard(options: {
           }
           continue;
         }
-        if (!/^[1-9]\d{0,15}:[a-f0-9]{64}$/.test(row.relay_intent)) throw pending;
+        const unconfirmedDelete = row.relay_receipt === null && /^[1-9]\d{0,15}:delete$/.test(row.relay_intent);
+        if (!unconfirmedDelete && !/^[1-9]\d{0,15}:[a-f0-9]{64}$/.test(row.relay_intent)) throw pending;
         expected.set(row.original_id, row.relay_intent);
       }
-      const { actions, missingIds } = expected.size
+      const { actions, missingIds, unconfirmedDeleteIds } = expected.size
         ? await proveSubjectRelayDispatch(options.search, options.index, expected)
-        : { actions: new Map<string, IndexAction>(), missingIds: [] };
+        : { actions: new Map<string, IndexAction>(), missingIds: [], unconfirmedDeleteIds: [] };
       const proven = new Map<string, VisibleRelayAction>();
       for (const { relay_receipt, needs_rank_readback: _rankReadback, ...row } of dispatched) {
         const action = actions.get(row.original_id);
         if (action) proven.set(row.original_id, { row, retained: relay_receipt, action });
       }
-      return { proven, missingIds, hasDirectReceipts };
+      return { proven, missingIds, unconfirmedDeleteIds, hasDirectReceipts };
     };
     const settleRelay = async (
       ownToken: string | null,
@@ -2287,12 +2288,23 @@ export function createSearchWriterGuard(options: {
       submitted: readonly IndexAction[] = [],
     ) => {
       const ownActions = new Map(submitted.map((action) => [action.id, action]));
-      const { proven, missingIds, hasDirectReceipts } = ownToken
-        ? { proven: new Map<string, VisibleRelayAction>(), missingIds: [], hasDirectReceipts: false }
+      const { proven, missingIds, unconfirmedDeleteIds, hasDirectReceipts } = ownToken
+        ? {
+            proven: new Map<string, VisibleRelayAction>(),
+            missingIds: [],
+            unconfirmedDeleteIds: [],
+            hasDirectReceipts: false,
+          }
         : await recoverVisibleActions(evidence);
-      const pendingProof = missingIds.length
-        ? new SubjectRelayProofPending('Search relay original dispatch is not visible', missingIds)
-        : null;
+      const pendingProof =
+        missingIds.length || unconfirmedDeleteIds.length
+          ? new SubjectRelayProofPending(
+              missingIds.length
+                ? 'Search relay original dispatch is not visible'
+                : 'Search relay original delete lacks its native acknowledgement',
+              missingIds,
+            )
+          : null;
       if (pendingProof && !proven.size && !hasDirectReceipts) throw pendingProof;
       // First prove the original allocation is still addressed by the retained write alias.
       await checkAllocation();
