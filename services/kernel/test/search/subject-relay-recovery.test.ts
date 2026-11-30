@@ -273,6 +273,23 @@ test('a request-wide HTTP breaker rejection retains replayable actions without e
   expect(outcome.items.map((item) => decodeRejectedSubjectRelay(item!))).toEqual([action, missing]);
 });
 
+test('a pre-send breaker rejection leaves an earlier uncertain Subject dispatch unresolved', async () => {
+  const failure = new OpenSearchError(429, {
+    error: { type: 'circuit_breaking_exception', reason: '[parent] Data too large, data for [<http_request>]' },
+  });
+  const { search } = bulkReply(failure);
+  await expect(
+    submitSubjectRelay(search, index, writeAlias, [action], { previousOutcomeUncertain: true }),
+  ).rejects.toBe(failure);
+
+  const accepted = bulkReply({ errors: false, items: [responseItem] });
+  const outcome = await submitSubjectRelay(accepted.search, index, writeAlias, [action], {
+    previousOutcomeUncertain: true,
+  });
+  expect(outcome.kind).toBe('response');
+  expect(JSON.parse(outcome.items[0]!).bulk.items).toEqual([responseItem]);
+});
+
 test('ambiguous transport errors propagate with no rejected-action receipt', async () => {
   for (const failure of [
     new Error('transport ended before its response'),

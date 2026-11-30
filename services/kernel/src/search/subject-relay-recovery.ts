@@ -23,6 +23,7 @@ export async function submitSubjectRelay(
   index: string,
   writeAlias: string,
   actions: readonly IndexAction[],
+  { previousOutcomeUncertain = false }: { previousOutcomeUncertain?: boolean } = {},
 ): Promise<SubjectRelaySubmission> {
   let bulk: unknown;
   try {
@@ -31,6 +32,7 @@ export async function submitSubjectRelay(
     });
   } catch (error) {
     if (
+      previousOutcomeUncertain ||
       !(error instanceof OpenSearchError) ||
       error.status !== 429 ||
       error.type !== 'circuit_breaking_exception' ||

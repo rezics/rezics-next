@@ -895,6 +895,95 @@ test('publication custody settles a confirmed receipt before retrying a lower Su
   expect(await checkpoint(t)).toBe(previous);
 }, 60_000);
 
+test('a rejected Subject replay leaves a late original eligible for exact settlement', async () => {
+  const t = await target();
+  const guard = (search = f.search) =>
+    createSearchWriterGuard({ ...f.options(t.prefix, search), ...t, recoverRelayEnrollment: true });
+  const readWriter = async () =>
+    (
+      await f.admin.query<{
+        dispatch_state: string;
+        writer_token: string | null;
+        relay_intent: string | null;
+        relay_receipt: string | null;
+        relay_rejected_action: string | null;
+        source_position: string | null;
+        visible_transaction_id: string | null;
+        settled_transaction_id: string | null;
+      }>(
+        `SELECT dispatch_state,writer_token,relay_intent,relay_receipt,relay_rejected_action,
+                source_position::text,visible_transaction_id,settled_transaction_id
+         FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
+        [t.partition, t.index, t.id],
+      )
+    ).rows[0];
+  const previous = await checkpoint(t);
+  const lost = new Error('Injected loss of the original Subject response');
+  let original: { lines: readonly unknown[]; options: Parameters<typeof f.search.bulk>[1] } | undefined;
+  await expect(
+    guard({
+      ...f.search,
+      async bulk(lines, options) {
+        original = { lines, options };
+        throw lost;
+      },
+    }).write(t.partition, [t.id], 0n),
+  ).rejects.toBe(lost);
+  if (!original) throw new Error('The first Subject dispatch did not reach transport');
+  const delayed = original;
+  const { version } = (delayed.lines[0] as { index: { version: number } }).index;
+  const pending = await readWriter();
+  expect(pending).toMatchObject({
+    dispatch_state: 'dispatched',
+    writer_token: expect.any(String),
+    relay_intent: expect.stringContaining(String(version) + ':'),
+    relay_receipt: null,
+    relay_rejected_action: null,
+    source_position: null,
+  });
+  const rejected = new OpenSearchError(429, {
+    error: {
+      type: 'circuit_breaking_exception',
+      reason: '[in_flight_requests] Data too large, data for [<http_request>]',
+    },
+  });
+  await expect(
+    guard({
+      ...f.search,
+      async bulk(lines) {
+        expect(lines).toEqual(delayed.lines);
+        const applied = await f.search.bulk(delayed.lines, delayed.options);
+        expect(applied).toMatchObject({
+          errors: false,
+          items: [{ index: { _index: t.index, _id: t.id, _version: version, status: 201 } }],
+        });
+        throw rejected;
+      },
+    }).recoverRelayDispatch!(t.partition, [t.id], readContext()),
+  ).rejects.toBe(rejected);
+  expect(await readWriter()).toEqual(pending);
+  expect(await checkpoint(t)).toBe(previous);
+
+  const proofOnly = guard({
+    ...f.search,
+    async bulk() {
+      throw new Error('The late exact original must settle without a third bulk');
+    },
+  });
+  expect(await proofOnly.recoverRelayDispatch!(t.partition, [t.id], readContext())).toBe(true);
+  const settled = await readWriter();
+  expect(settled).toMatchObject({
+    dispatch_state: 'settled',
+    writer_token: null,
+    relay_receipt: null,
+    relay_rejected_action: null,
+    source_position: String(version),
+    visible_transaction_id: expect.any(String),
+  });
+  expect(settled!.visible_transaction_id).toBe(settled!.settled_transaction_id);
+  expect(await checkpoint(t)).toBe(previous);
+}, 60_000);
+
 test('a lost Subject bulk response skips a realtime exact original and replays only its older sibling', async () => {
   const {
     t,

@@ -1984,9 +1984,14 @@ export function createSearchWriterGuard(options: {
       token: string,
       receipt: IdentityNativeReceipt,
       actions: readonly IndexAction[],
-      transport = options.search,
+      {
+        transport = options.search,
+        previousOutcomeUncertain = false,
+      }: { transport?: OpenSearch; previousOutcomeUncertain?: boolean } = {},
     ) {
-      const outcomes = await submitSubjectRelay(transport, options.index, writeAlias, actions);
+      const outcomes = await submitSubjectRelay(transport, options.index, writeAlias, actions, {
+        previousOutcomeUncertain,
+      });
       const retained = outcomes.items.flatMap((item, offset) =>
         item === null ? [] : [{ id: actions[offset]!.id, item }],
       );
@@ -2141,6 +2146,7 @@ export function createSearchWriterGuard(options: {
       if (!admitted.value) return false;
       // External versioning handles a late original request. The retained digest
       // admits only the original body, and settlement still needs engine evidence.
+      // A pre-send rejection of this replay cannot resolve an earlier attempt.
       await checkAllocation();
       await submit(
         original.writer_token,
@@ -2151,6 +2157,7 @@ export function createSearchWriterGuard(options: {
           position,
         },
         [action],
+        { previousOutcomeUncertain: true },
       );
       return true;
     }
@@ -3104,7 +3111,7 @@ export function createSearchWriterGuard(options: {
               }
             : options.search;
         if (relay) {
-          await submit(token, receipt, actions, transport);
+          await submit(token, receipt, actions, { transport });
           await settleRelay(token, true, actions);
           return;
         }
