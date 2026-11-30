@@ -2004,30 +2004,35 @@ export function createSearchWriterGuard(options: {
       actions: readonly IndexAction[],
       {
         transport = options.search,
-        previousOutcomeUncertain = false,
         retryAction = null,
-      }: { transport?: OpenSearch; previousOutcomeUncertain?: boolean; retryAction?: string | null } = {},
+        initialIntents,
+      }: { transport?: OpenSearch; retryAction?: string | null; initialIntents?: readonly string[] } = {},
     ) {
       const outcomes = await submitSubjectRelay(transport, options.index, writeAlias, actions, {
-        previousOutcomeUncertain: previousOutcomeUncertain || retryAction !== null,
+        previousOutcomeUncertain: retryAction !== null,
       });
       const retained = outcomes.items.flatMap((item, offset) =>
-        item === null ? [] : [{ id: actions[offset]!.id, item }],
+        item === null ? [] : [{ id: actions[offset]!.id, item, intent: initialIntents?.[offset] ?? null }],
       );
       if (retained.length) {
         const retention = await runCommand(options.pool, commandOptions, async (tx, context) => {
           const hold = await native(tx, context.transactionId);
           if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
           await gate(tx, hold, incarnation, writeAlias, false);
+          // A positive initial ACK can settle the exact dispatch after a replay claims it.
           const saved = await tx.query(
             `UPDATE search.identity_writer AS w SET
                relay_receipt=CASE WHEN NOT $10::boolean THEN input.receipt END,
                relay_rejected_action=CASE WHEN $10 THEN input.receipt END
-             FROM unnest($8::uuid[],$9::text[]) AS input(id,receipt)
+             FROM unnest($8::uuid[],$9::text[],$12::text[]) AS input(id,receipt,intent)
              WHERE w.partition_no=$1 AND w.physical_target=$2 AND w.incarnation=$3 AND w.owner_epoch=$4
                AND w.writer_token=$5 AND w.writer_transaction_id=$6 AND w.writer_position=$7
                AND w.original_id=input.id AND w.dispatch_state='dispatched' AND w.relay_receipt IS NULL
-               AND w.relay_rejected_action IS NOT DISTINCT FROM $11::text
+               AND (
+                 w.relay_rejected_action IS NOT DISTINCT FROM $11::text
+                 OR (NOT $10 AND $11 IS NULL AND w.relay_intent=input.intent
+                     AND w.relay_rejected_action::jsonb->>'rejected'='${subjectRelayRetryState}')
+               )
              RETURNING w.original_id`,
             [
               partition,
@@ -2041,6 +2046,7 @@ export function createSearchWriterGuard(options: {
               retained.map(({ item }) => item),
               outcomes.kind === 'not_sent',
               retryAction,
+              retained.map(({ intent }) => intent),
             ],
           );
           const complete = saved.rowCount === retained.length;
@@ -2184,7 +2190,7 @@ export function createSearchWriterGuard(options: {
       }, 0n);
       // Observe the current Source once for this bounded home and send only its first exact original.
       const { actions } = await prepareActions(partition, eligible, floor);
-      let replay: { original: RelayDispatch; action: IndexAction } | undefined;
+      let replay: { original: RelayDispatch; action: Extract<IndexAction, { op: 'index' }> } | undefined;
       for (const current of actions) {
         const original = byId.get(current.id)!;
         const action = matchSubjectRelayReplay(
@@ -2201,32 +2207,43 @@ export function createSearchWriterGuard(options: {
       if (!replay) return false;
       const { original, action } = replay;
       const position = BigInt(original.writer_position);
+      const previousRetry = original.relay_rejected_action;
+      const retryAction = previousRetry ?? retainSubjectRelayRetry(action);
       const admitted = await runCommand(options.pool, commandOptions, async (tx, context) => {
         const own = await native(tx, context.transactionId);
         if (own.epoch !== original.owner_epoch) return noEffect(false);
         await publicationAdmission(tx);
         const target = await gate(tx, own, incarnation, writeAlias, false);
         if (target.closed_token) return noEffect(false);
-        const retained = await tx.query(
-          `SELECT 1 FROM search.identity_writer
-           WHERE (partition_no,physical_target,original_id,incarnation,owner_epoch)=($1,$2,$3,$4,$5)
+        const custody = `WHERE (partition_no,physical_target,original_id,incarnation,owner_epoch)=($1,$2,$3,$4,$5)
              AND (writer_token,writer_transaction_id,writer_position,relay_intent)=($6,$7,$8,$9)
              AND closed_job IS NULL AND dispatch_state='dispatched'
-             AND relay_receipt IS NULL AND relay_rejected_action IS NOT DISTINCT FROM $10::text FOR UPDATE`,
-          [
-            partition,
-            options.index,
-            original.original_id,
-            incarnation,
-            original.owner_epoch,
-            original.writer_token,
-            original.writer_transaction_id,
-            original.writer_position,
-            original.relay_intent,
-            original.relay_rejected_action,
-          ],
+             AND relay_receipt IS NULL`;
+        const parameters = [
+          partition,
+          options.index,
+          original.original_id,
+          incarnation,
+          original.owner_epoch,
+          original.writer_token,
+          original.writer_transaction_id,
+          original.writer_position,
+          original.relay_intent,
+        ];
+        if (previousRetry !== null) {
+          const retained = await tx.query(
+            `SELECT 1 FROM search.identity_writer ${custody} AND relay_rejected_action=$10::text FOR UPDATE`,
+            [...parameters, previousRetry],
+          );
+          return noEffect(retained.rowCount === 1);
+        }
+        // The initial rejection covers only its own request once a replay can send.
+        const claimed = await tx.query(
+          `UPDATE search.identity_writer SET relay_rejected_action=$10 ${custody} AND relay_rejected_action IS NULL`,
+          [...parameters, retryAction],
         );
-        return noEffect(retained.rowCount === 1);
+        if (!claimed.rowCount) return noEffect(false);
+        return { value: true, events: changed() };
       });
       if (!admitted.value) return false;
       // External versioning handles a late original request. The retained digest
@@ -2242,7 +2259,7 @@ export function createSearchWriterGuard(options: {
           position,
         },
         [action],
-        { previousOutcomeUncertain: true, retryAction: original.relay_rejected_action },
+        { retryAction },
       );
       return true;
     }
@@ -3206,7 +3223,7 @@ export function createSearchWriterGuard(options: {
                  WHERE partition_no=$1 AND physical_target=$2 AND incarnation=$3 AND owner_epoch=$4
                    AND writer_token=$5 AND writer_transaction_id=$6 AND writer_position=$7
                    AND original_id=ANY($8::uuid[]) AND dispatch_state IN ('enrolled','dispatched')
-                   AND relay_receipt IS NULL`,
+                   AND relay_receipt IS NULL AND relay_rejected_action IS NULL`,
                 custody,
               )
             : await tx.query(settle.sql, [...custody, sourcePosition?.toString() ?? null]);
@@ -3276,8 +3293,8 @@ export function createSearchWriterGuard(options: {
                 },
               }
             : options.search;
-        if (relay) {
-          await submit(token, receipt, actions, { transport });
+        if (intents) {
+          await submit(token, receipt, actions, { transport, initialIntents: intents });
           await settleRelay(token, 'all', actions);
           return;
         }
