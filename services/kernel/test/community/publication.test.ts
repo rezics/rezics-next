@@ -342,7 +342,7 @@ test('an exact cross-home Realm abort records terminal custody while leaving the
   expect(await slot(realmId, subjectId)).toBeUndefined();
 }, 120_000);
 
-test('the staged cross-home Work command retains atomic dispatch custody after the exact Realm abort', async () => {
+test('the Work home holds atomic dispatch custody until the exact Realm abort is received', async () => {
   const { realmId, route, revisionId } = await createRealm();
   const workRoute = partitionOf(route) === partitionOf(0x4321) ? 0x4332 : 0x4321;
   const subjectId = await insertSubject(workRoute);
@@ -401,10 +401,72 @@ test('the staged cross-home Work command retains atomic dispatch custody after t
     },
   ]);
   expect(retained[0]!.recorded_transaction_id).not.toBe(dispatched.receipt.transactionId);
-  expect((await abortCrossHomePublicationIntent(deps(), f.actor, input, request)).kind).toBe('aborted');
+  const workHome = partitionOf(workRoute);
+  const fenceWork = () =>
+    admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [workHome]);
+  await expect(fenceWork()).rejects.toMatchObject({
+    code: '55P03',
+    message: 'Community publication handoff is outstanding',
+  });
+
+  const effects = communityDeclaredEffects({ pool, clock: () => new Date(), client: undefined }) as readonly Effect[];
+  const effect = effects.find((entry) => entry.name === 'community_publication_subject_abort_ack');
+  if (!effect) throw new Error('The default worker does not own Work abort acknowledgement');
+  async function eventAt(receipt: { partition: number; position: bigint }, type: string) {
+    let selected: CloudEvent | undefined;
+    await projectBatch(pool, {
+      partition: receipt.partition,
+      consumer: 'publication_abort_ack_native_test',
+      async apply(envelopes) {
+        selected = envelopes
+          .find((entry) => entry.position === receipt.position)
+          ?.events.find((event) => event.type === type);
+      },
+    });
+    if (!selected) throw new Error(`Expected native ${type} delivery`);
+    return selected;
+  }
+  const dispatchEvent = await eventAt(
+    dispatched.receipt,
+    'com.rezics.community.publication-subject-reservation.dispatched.v1',
+  );
+  await effect.run(dispatchEvent);
+  await expect(fenceWork()).rejects.toMatchObject({ code: '55P03' });
+  const abort = await abortCrossHomePublicationIntent(deps(), f.actor, input, request);
+  if (abort.kind !== 'aborted') throw new Error('Expected the exact Realm abort');
+  const abortEvent = await eventAt(abort.receipt, 'com.rezics.community.publication-intent.aborted.v1');
+  await expect(effect.run({ ...abortEvent, id: randomUUID() })).rejects.toMatchObject({ reason: 'contention' });
+  await expect(fenceWork()).rejects.toMatchObject({ code: '55P03' });
+
+  await effect.run(dispatchEvent);
+  await effect.run(abortEvent);
+  expect(
+    (
+      await admin.query(
+        `SELECT abort_transaction_id,abort_position::text,abort_event_id
+     FROM community.publication_subject_handoff WHERE (route,subject_id,intent_id)=($1,$2,$3)`,
+        [workRoute, subjectId, intent.value.intentId],
+      )
+    ).rows,
+  ).toEqual([
+    {
+      abort_transaction_id: abort.receipt.transactionId,
+      abort_position: abort.receipt.position.toString(),
+      abort_event_id: abortEvent.id,
+    },
+  ]);
   expect(await stage(request)).toEqual({ kind: 'recorded', receipt: { ...dispatched.receipt, replayed: true } });
   expect(await custody()).toEqual(retained);
   expect(await slot(realmId, subjectId)).toBeUndefined();
+  const realmHome = partitionOf(route);
+  await admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [realmHome]);
+  try {
+    await effect.run(abortEvent);
+  } finally {
+    await admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [realmHome]);
+  }
+  await fenceWork();
+  await admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [workHome]);
 }, 120_000);
 
 test('the default Community effect projects an exact native Realm slot into the Work home once', async () => {

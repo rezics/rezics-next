@@ -2402,10 +2402,25 @@ The Work stage repeats the Realm and Subject observations before dispatch. One c
 transaction records the dispatch, inserts the private original Subject and Realm candidate, and emits
 its command receipt and outbox event. The candidate identifies a slot and carries no verdict. A
 recorded response identifies the committed Work receipt and may be replayed under current account
-authorization. Unknown commits remain uncertain. An abort or elapsed expiry leaves existing dispatch
-custody outstanding. The stage is available on the bound internal application. Cross-home publication
-and custody release still require a Core movement guard or acknowledged transfer of outstanding
-custody, serialization against the Realm terminal decision, and an exact receiving settlement.
+authorization. Unknown commits remain uncertain. The stage is available on the bound internal application.
+
+Dispatch also installs the Work-home hold in the same transaction. A Core topology change checks one
+indexed pending row in the affected Work home and refuses the change while a hold exists. Position
+advancement proceeds normally. Elapsed expiry retains the hold.
+
+The worker receives the exact Realm abort for a dispatch. It first checks the original accepted basis,
+current Realm generation, and committed terminal basis and event on the Realm home. After releasing
+that connection, it locks the Work home and matches the original Realm tuple and current Work dispatch
+basis and event. It records the source abort transaction, position and event ID in the Work handoff
+receipt while retaining the original dispatch and candidate. Both original events wake the receiver.
+An abort received before dispatch has an independent dispatch wake-up. A replay from a previous Realm
+generation can recognize an identical recorded receipt. A first acknowledgement requires the current
+Realm generation. Missing, changed or unavailable proof retains the hold. An exact Realm abort
+remains terminal and any later Realm finalizer must enforce it under the existing governance lock.
+
+Successful Realm adoption and transfer across physically moved homes still require an acknowledged Core
+copy and an exact successful Realm terminal protocol. The abort acknowledgement records only the settled
+negative decision for its original intent and enables neither disclosure nor a public writer.
 
 The default Community worker also projects committed ordinary Realm adopt, withdraw and reject
 events. It checks the event ID, epoch, position and payload against the current Realm home outbox
