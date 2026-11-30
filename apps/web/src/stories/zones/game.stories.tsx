@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { videoGameZoneIds, videoGameWorks } from '../../zones/candidates/game';
 import { PageStory, pageReady } from '../page';
-import { zonePreviewState, ZonePreview } from './preview';
+import { discoveryHomePlay, zonePreviewState, ZonePreview } from './preview';
 
 const meta = {
   title: 'Zones/Game',
@@ -15,7 +15,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Home: Story = {};
+export const Home: Story = { play: discoveryHomePlay('Games', 'Play on the go', 'Find your next game') };
 export const Categories: Story = { ...zonePreviewState('topics', 'Find something to play') };
 export const Catalogue: Story = { ...zonePreviewState('games', 'All Games') };
 export const CataloguePageTwo: Story = { ...zonePreviewState('games', 'All Games', 'sort=title&page=2') };

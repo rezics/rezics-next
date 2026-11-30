@@ -8,6 +8,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageStory, pageReady, type PageStoryContext } from '../page';
 import { prepareDirectoryZoneBindings } from './directory-bindings';
+import { discoveryHomePlay, ZonePreview } from './preview';
 
 const path = `/zones/${directoryZoneFixtureIds.realms}`;
 const { realm } = interfaceRealmHome(false);
@@ -71,6 +72,11 @@ async function directory({ canvasElement }: { canvasElement: HTMLElement }) {
 }
 
 export const Home: Story = {
+  render: () => <ZonePreview kind="realms" />,
+  play: discoveryHomePlay('Realms', 'Meet the makers', 'Find your people'),
+};
+
+export const PublicHome: Story = {
   play: async (context) => {
     const { canvas } = await directory(context);
     await expect(await canvas.findByRole('link', { name: realm.title })).toHaveAttribute(

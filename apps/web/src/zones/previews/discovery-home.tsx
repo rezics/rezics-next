@@ -8,8 +8,8 @@ import {
 } from '@rezics/ui/shadcn/carousel';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowRight, Monitor, Pause, Play, Smartphone, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { ArrowRight, Monitor, Pause, Play, type LucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useId, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import {
   SampleArt,
   rememberSectionHeading,
@@ -23,23 +23,51 @@ import {
 import './discovery-home.css';
 
 type Feature = { work: SampleWork; destination: SampleDestination };
-export type DiscoveryShelf = { destination: SampleDestination; works: readonly SampleWork[] };
+export type DiscoveryShelf = { destination: SampleDestination; works: readonly SampleWork[]; catalogue?: string };
 type DiscoveryTab = DiscoveryShelf & { id: string; label: string };
+type DiscoveryTabs = readonly [DiscoveryTab, ...DiscoveryTab[]];
 type Banner = { title: string; description: string; action: SampleLink; icon: LucideIcon };
+type FeatureHeading = { title: string; description?: string; marks: readonly LucideIcon[] };
 
 export type DiscoveryHomeData = {
   title: string;
   catalogue: string;
   featured: readonly Feature[];
   daily: readonly Feature[];
-  tabs: readonly [DiscoveryTab, DiscoveryTab, DiscoveryTab, DiscoveryTab];
+  tabs: DiscoveryTabs;
   categories: readonly DiscoveryShelf[];
-  device?: { handheld: DiscoveryShelf; desktop: DiscoveryShelf };
-  related?: Banner;
+  overview?: Omit<Banner, 'action'> & { destination: SampleDestination };
+  spotlight?: FeatureHeading & DiscoveryShelf;
+  collection?: FeatureHeading & { tabs: DiscoveryTabs };
 };
 
-function workHref(visit: SampleVisit, catalogue: string, work: SampleWork) {
-  return visit.href(catalogue, new URLSearchParams({ q: work.title }), `entry-work-${work.id}`);
+const rankings = [
+  ['trending', 'Trending'],
+  ['popular', 'Popular'],
+  ['new', 'New'],
+  ['updated', 'Updated'],
+] as const;
+
+export function rankedDiscoveryTabs(
+  path: string,
+  ordered: Record<(typeof rankings)[number][0], readonly SampleWork[]>,
+) {
+  const tab = ([id, label]: (typeof rankings)[number]) => ({
+    id,
+    label,
+    destination: { path: `${path}/${id}`, label: `More ${label}` },
+    works: ordered[id],
+  });
+  return [tab(rankings[0]), tab(rankings[1]), tab(rankings[2]), tab(rankings[3])] as const;
+}
+
+function workHref(visit: SampleVisit, shelf: DiscoveryShelf, catalogue: string, work: SampleWork) {
+  const target = shelf.catalogue ?? catalogue;
+  const query = new URLSearchParams({ q: work.title });
+  const anchor = `entry-work-${work.id}`;
+  return shelf.destination.zone
+    ? visit.zoneHref(shelf.destination.zone, target, query, anchor)
+    : visit.href(target, query, anchor);
 }
 
 function useMedia(query: string) {
@@ -201,9 +229,31 @@ function FeatureCarousel({
   );
 }
 
-function DailyAndPromo({ daily, visit }: { daily: readonly Feature[]; visit: SampleVisit }) {
+function DailyAndPromo({
+  daily,
+  overview,
+  visit,
+}: {
+  daily: readonly Feature[];
+  overview?: DiscoveryHomeData['overview'];
+  visit: SampleVisit;
+}) {
   const day = Math.floor(Date.now() / 86_400_000);
   const pick = daily.length ? daily[day % daily.length] : undefined;
+  const promotion = overview
+    ? {
+        ...overview,
+        action: { label: overview.destination.label, href: sampleDestinationHref(visit, overview.destination) },
+      }
+    : {
+        title: 'REZICS Desktop',
+        description: 'Explore desktop software on REZICS.',
+        action: {
+          label: 'Browse desktop apps',
+          href: visit.zoneHref('software', 'tools', new URLSearchParams({ platform: 'desktop' })),
+        },
+        icon: Monitor,
+      };
   return (
     <div className="zone-discovery-leads">
       {pick && (
@@ -219,18 +269,7 @@ function DailyAndPromo({ daily, visit }: { daily: readonly Feature[]; visit: Sam
           </a>
         </section>
       )}
-      <Promotion
-        className="zone-discovery-desktop-promo"
-        banner={{
-          title: 'REZICS Desktop',
-          description: 'Explore desktop software on REZICS.',
-          action: {
-            label: 'Browse desktop apps',
-            href: visit.zoneHref('software', 'tools', new URLSearchParams({ platform: 'desktop' })),
-          },
-          icon: Monitor,
-        }}
-      />
+      <Promotion className="zone-discovery-overview" banner={promotion} />
     </div>
   );
 }
@@ -252,22 +291,24 @@ function Promotion({ banner, className }: { banner: Banner; className?: string }
 }
 
 function Cards({
-  works,
+  shelf,
   visit,
   catalogue,
   limit,
 }: {
-  works: readonly SampleWork[];
+  shelf: DiscoveryShelf;
   visit: SampleVisit;
   catalogue: string;
   limit: number;
 }) {
   return (
     <ul className="zone-discovery-cards">
-      {works.slice(0, limit).map((work) => (
+      {shelf.works.slice(0, limit).map((work) => (
         <li key={work.id}>
-          <a className="zone-discovery-card" href={workHref(visit, catalogue, work)}>
-            <SampleArt work={work} />
+          <a className="zone-discovery-card" href={workHref(visit, shelf, catalogue, work)}>
+            <span className="zone-discovery-mark" style={featureColors(work)}>
+              <SampleArt work={work} />
+            </span>
             <span className="zone-discovery-card-label">
               <strong>{work.title}</strong>
               <span>{work.summary}</span>
@@ -304,9 +345,15 @@ function BrowseTabs({
   tabs,
   visit,
   catalogue,
-}: Pick<DiscoveryHomeData, 'tabs' | 'catalogue'> & { visit: SampleVisit }) {
+  param = 'tab',
+  label = 'Discover',
+}: Pick<DiscoveryHomeData, 'tabs' | 'catalogue'> & {
+  visit: SampleVisit;
+  param?: 'tab' | 'collection';
+  label?: string;
+}) {
   const router = useRouter();
-  const value = tabs.find((tab) => tab.id === visit.query.get('tab'))?.id ?? tabs[0].id;
+  const value = tabs.find((tab) => tab.id === visit.query.get(param))?.id ?? tabs[0].id;
   return (
     <Tabs
       value={value}
@@ -314,22 +361,22 @@ function BrowseTabs({
       onValueChange={(id) => {
         if (typeof id !== 'string' || id === value) return;
         const query = new URLSearchParams(visit.query);
-        if (id === tabs[0].id) query.delete('tab');
-        else query.set('tab', id);
-        void router.navigate({ href: visit.href('', query), resetScroll: false });
+        if (id === tabs[0].id) query.delete(param);
+        else query.set(param, id);
+        void router.navigate({ href: visit.href('', query), resetScroll: false, hashScrollIntoView: false });
       }}
     >
-      <TabsList variant="line" aria-label="Discover">
+      <TabsList aria-label={label}>
         {tabs.map((tab) => (
           <TabsTrigger key={tab.id} value={tab.id}>
             {tab.label}
           </TabsTrigger>
         ))}
       </TabsList>
-      {tabs.map(({ id, destination, works }) => (
-        <TabsContent key={id} value={id}>
-          <Cards works={works} visit={visit} catalogue={catalogue} limit={12} />
-          <ShelfLink destination={destination} visit={visit} />
+      {tabs.map((tab) => (
+        <TabsContent key={tab.id} value={tab.id}>
+          <Cards shelf={tab} visit={visit} catalogue={catalogue} limit={12} />
+          <ShelfLink destination={tab.destination} visit={visit} />
         </TabsContent>
       ))}
     </Tabs>
@@ -337,46 +384,73 @@ function BrowseTabs({
 }
 
 function CategoryShelf({ shelf, visit, catalogue }: { shelf: DiscoveryShelf; visit: SampleVisit; catalogue: string }) {
-  const { destination, works } = shelf;
+  const { destination } = shelf;
   return (
     <section className="zone-discovery-shelf">
-      <div className="zone-discovery-shelf-heading">
-        <h2>{destination.label}</h2>
-        <ShelfLink destination={{ ...destination, label: `More ${destination.label}` }} visit={visit} restore />
-      </div>
-      <Cards works={works} visit={visit} catalogue={catalogue} limit={6} />
+      <h2>{destination.label}</h2>
+      <Cards shelf={shelf} visit={visit} catalogue={catalogue} limit={6} />
+      <ShelfLink destination={{ ...destination, label: `More ${destination.label}` }} visit={visit} restore />
     </section>
   );
 }
 
-function DeviceShelf({
-  device,
+function FeatureTitle({ heading, headingId }: { heading: FeatureHeading; headingId: string }) {
+  return (
+    <>
+      <div className="zone-discovery-feature-marks" aria-hidden="true">
+        {heading.marks.map((Mark, index) => (
+          <Mark key={index} strokeWidth={1.4} />
+        ))}
+      </div>
+      <h2 id={headingId}>{heading.title}</h2>
+      {heading.description && <p>{heading.description}</p>}
+    </>
+  );
+}
+
+function Spotlight({
+  feature,
   visit,
   catalogue,
 }: {
-  device: NonNullable<DiscoveryHomeData['device']>;
+  feature: NonNullable<DiscoveryHomeData['spotlight']>;
   visit: SampleVisit;
   catalogue: string;
 }) {
-  const handheld = useMedia('(max-width: 47.9375rem), (hover: none) and (pointer: coarse) and (max-width: 64rem)');
-  const shelf = handheld ? device.desktop : device.handheld;
-  const Icon = handheld ? Monitor : Smartphone;
+  const headingId = useId();
   return (
-    <section className="zone-discovery-device" data-device={handheld ? 'desktop' : 'handheld'}>
-      <div className="zone-discovery-shelf-heading">
-        <h2>
-          <Icon aria-hidden="true" />
-          {handheld ? 'On the desktop' : 'On the go'}
-        </h2>
-        <ShelfLink destination={shelf.destination} visit={visit} />
+    <section className="zone-discovery-spotlight" aria-labelledby={headingId}>
+      <div className="zone-discovery-spotlight-heading">
+        <FeatureTitle heading={feature} headingId={headingId} />
       </div>
-      <Cards works={shelf.works} visit={visit} catalogue={catalogue} limit={6} />
+      <Cards shelf={feature} visit={visit} catalogue={catalogue} limit={6} />
+      <ShelfLink destination={feature.destination} visit={visit} />
+    </section>
+  );
+}
+
+function CollectionFeature({
+  feature,
+  visit,
+  catalogue,
+}: {
+  feature: NonNullable<DiscoveryHomeData['collection']>;
+  visit: SampleVisit;
+  catalogue: string;
+}) {
+  const headingId = useId();
+  return (
+    <section className="zone-discovery-collection" aria-labelledby={headingId}>
+      <div className="zone-discovery-collection-heading">
+        <FeatureTitle heading={feature} headingId={headingId} />
+      </div>
+      <BrowseTabs tabs={feature.tabs} visit={visit} catalogue={catalogue} param="collection" label={feature.title} />
     </section>
   );
 }
 
 export function DiscoveryHome({ data, visit }: { data: DiscoveryHomeData; visit: SampleVisit }) {
-  const { title, catalogue, featured, daily, categories, device, related, tabs } = data;
+  const { title, catalogue, featured, daily, overview, categories, spotlight, collection, tabs } = data;
   const shelf = (category: DiscoveryShelf) => (
     <CategoryShelf key={category.destination.path} shelf={category} visit={visit} catalogue={catalogue} />
   );
@@ -384,12 +458,12 @@ export function DiscoveryHome({ data, visit }: { data: DiscoveryHomeData; visit:
     <div className="zone-discovery-home">
       <h1 className="sr-only">{title}</h1>
       <FeatureCarousel featured={featured} categories={categories} visit={visit} />
-      <DailyAndPromo daily={daily} visit={visit} />
+      <DailyAndPromo daily={daily} overview={overview} visit={visit} />
       <BrowseTabs tabs={tabs} visit={visit} catalogue={catalogue} />
       {categories.slice(0, 2).map(shelf)}
-      {device && <DeviceShelf device={device} visit={visit} catalogue={catalogue} />}
+      {spotlight && <Spotlight feature={spotlight} visit={visit} catalogue={catalogue} />}
       {categories.slice(2).map(shelf)}
-      {related && <Promotion banner={related} className="zone-discovery-related" />}
+      {collection && <CollectionFeature feature={collection} visit={visit} catalogue={catalogue} />}
     </div>
   );
 }

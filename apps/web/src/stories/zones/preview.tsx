@@ -10,7 +10,7 @@ import {
   useLocation,
 } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../paraglide/runtime.js';
 import { ApplicationShell } from '../../routes/__root';
 import { AnonymousSessionContext, exposureQuery } from '../../session/query';
@@ -110,5 +110,46 @@ export function zonePreviewState(path: string, heading: string, search = '', tex
       await expect(await content.findByRole('heading', { level: 1, name: heading })).toBeVisible();
       if (text) await expect(await content.findByText(text, { exact: true })).toBeVisible();
     },
+  };
+}
+
+export function discoveryHomePlay(heading: string, spotlight: string, collection: string) {
+  return async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    await expect(await main.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    const rankList = within(main.getByRole('tablist', { name: 'Discover' }));
+    const rankTabs = rankList.getAllByRole('tab');
+    const selections = new Set<string>();
+    expect(rankTabs.map((tab) => tab.textContent)).toEqual(['Trending', 'Popular', 'New', 'Updated']);
+    for (const tab of rankTabs) {
+      const name = tab.textContent!;
+      await userEvent.click(tab);
+      const panel = within(await main.findByRole('tabpanel', { name }));
+      expect(panel.getAllByRole('listitem')).toHaveLength(12);
+      selections.add(
+        panel
+          .getAllByRole('listitem')
+          .map((item) => item.textContent)
+          .join('\n'),
+      );
+      expect(panel.getByRole('link', { name: `More ${name}` })).toBeInTheDocument();
+    }
+    expect(selections.size).toBe(4);
+    await userEvent.click(rankTabs[0]!);
+
+    const feature = within(main.getByRole('region', { name: spotlight }));
+    expect(feature.getAllByRole('listitem')).toHaveLength(6);
+    const grouped = within(main.getByRole('region', { name: collection }));
+    const groupedTabs = within(grouped.getByRole('tablist', { name: collection })).getAllByRole('tab');
+    expect(groupedTabs).toHaveLength(4);
+    for (const tab of [groupedTabs[0]!, groupedTabs[1]!]) {
+      await userEvent.click(tab);
+      const panel = within(await grouped.findByRole('tabpanel', { name: tab.textContent! }));
+      expect(panel.getAllByRole('listitem')).toHaveLength(12);
+    }
+    await userEvent.click(groupedTabs[0]!);
+    await expect(rankTabs[0]!).toHaveAttribute('aria-selected', 'true');
+    groupedTabs[0]!.blur();
+    canvasElement.ownerDocument.defaultView?.scrollTo({ top: 0, behavior: 'instant' });
   };
 }

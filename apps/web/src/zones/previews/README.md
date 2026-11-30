@@ -1,8 +1,24 @@
 # Zone discovery home
 
-Games, Software, Zones and Realms use the same home composition. Their Zone definitions choose the menu,
-featured order, daily selection and catalogue scopes. The previews use fictional data and run inside the
-Web application shell. The preview routes are development-only.
+Software, Games, Zones and Realms share one discovery home. The Zone definition supplies the featured
+carousel, daily pick, catalogue link, ranked lists, topic shelves and both feature sections. The first
+tab group defaults to Trending and also includes Popular, New and Updated. Each tab shows twelve
+items in its own authored fixture order and opens that list's full sample route. The tab selection and
+the collection selection are independent URL parameters.
+
+Topic shelves and the split feature show six items. At wide widths the split feature places its heading
+and action next to two columns of cards. The collection feature centres its heading above its own tabs
+and grid of up to twelve items. Software features mobile apps and gaming tools. Games features handheld
+games and play styles. Zones features reading and topic collections. Realms features maker communities and
+interest groups, using the shared Avatar for its card identities. [Flathub home](https://flathub.org/en)
+
+Each sample sets light and dark palettes for the whole shell content pane, including the space outside
+the centred grid. Cards have their own surface fill and use focus outlines for keyboard navigation.
+The shell header and left rail use the existing site palette. [Reddit community](https://www.reddit.com/r/SoraNoOtoshimono/)
+
+The discovery homes use fictional data and run inside the Web application shell on development-only
+preview routes. The Zone Directory and Realm Directory stories also exercise the installed directory reads
+in their Public Home and Catalogue cases.
 
 ## Navigation
 
