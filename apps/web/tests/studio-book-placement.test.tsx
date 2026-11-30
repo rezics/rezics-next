@@ -8,7 +8,7 @@ import { chooseSelect, selectOptions, selectTrigger } from './support/select';
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
 const { default: userEvent } = await import('@testing-library/user-event');
-const { getByRole } = await import('@testing-library/dom');
+const { getByRole, queryByRole } = await import('@testing-library/dom');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const { fromPlainText } = await import('@rezics/document');
 const { StudioController } = await import('../src/studio/controller');
@@ -741,6 +741,136 @@ test('chapter language form uses an inspected exact saved version and replays an
     expect(save).not.toHaveBeenCalled();
     expect(controller.snapshot().selected?.source.revision.exact).toEqual(exact);
     expect(controller.snapshot().selected?.body).toBe(currentBody);
+  } finally {
+    await act(async () => root.unmount());
+    disconnect();
+    host.remove();
+    setLocale(previousLocale, { reload: false });
+  }
+});
+
+test('confirmed alternate-language removal targets the reviewed chapter and retains the dirty editor', async () => {
+  const previousLocale = getLocale();
+  setLocale('en', { reload: false });
+  const exact = { postId: 'saved-post', revisionId: 'saved-revision', sha256: 'a'.repeat(64) };
+  const structure: BookStructure = {
+    catalogueId: 'book',
+    revision: 'draft-head',
+    canOrganize: true,
+    limits: { maxDepth: 2, maxPlacements: 10 },
+    placements: [
+      {
+        occurrenceId: 'chapter',
+        parentOccurrenceId: null,
+        title: 'Chapter',
+        defaultLanguage: 'en',
+        target: { kind: 'chapter', document: exact },
+      },
+    ],
+  };
+  const writes: Parameters<BookOrganizerPort['change']>[0][] = [];
+  const save = mock(unavailable);
+  const open = mock(unavailable);
+  const create = mock(unavailable);
+  const consent = mock(unavailable);
+  const controller = new StudioController(
+    {
+      visitKey: 'remove-chapter-language',
+      projectId: 'book',
+      title: 'Book',
+      profile: { kind: 'book', structure },
+      documents: { items: [], nextCursor: null },
+      publications: { items: [], nextCursor: null },
+      canCreateDraft: true,
+      canPublish: true,
+      initialSelection: {
+        revision: {
+          exact,
+          title: 'Saved title',
+          body: fromPlainText('Saved body', 'blocks'),
+          mediaIds: [],
+          savedAt: '2026-11-15T01:00:00Z',
+        },
+        permissions: { edit: true, publish: true },
+      },
+    },
+    { ...port, saveDraft: save, open, createDraft: create },
+    {
+      canBindChapterLanguage: () => true,
+      createSourceConsent: consent,
+      change: async (input) => {
+        writes.push(structuredClone(input));
+        return writes.length === 1
+          ? { ok: false, error: { kind: 'uncertain', message: 'Recover the same command' } }
+          : { ok: true, value: { ...structure, revision: 'unbound-head' } };
+      },
+    },
+  );
+  const disconnect = controller.connect();
+  const unsaved = fromPlainText('Writer text still in the editor', 'blocks');
+  controller.changeBody(unsaved);
+  const before = controller.snapshot();
+  const host = document.body.appendChild(document.createElement('main'));
+  const root = createRoot(host);
+  const user = userEvent.setup({ document });
+  try {
+    await act(async () => root.render(createElement(OrganizationHarness, { controller })));
+    await act(async () => user.click(getByRole(host, 'button', { name: 'Organize Chapter', exact: true })));
+    await act(async () =>
+      user.click(getByRole(document.body, 'menuitem', { name: 'Chapter body languages', exact: true })),
+    );
+    const form = getByRole(host, 'form', { name: 'Chapter body languages' });
+    const language = getByRole(form, 'textbox', { name: 'Language code' });
+    const review = getByRole<HTMLButtonElement>(form, 'button', { name: 'Review language removal' });
+    const reviewName = 'Remove a language from the draft?';
+    await act(async () => {
+      await user.clear(getByRole(form, 'textbox', { name: 'Chapter title in this language' }));
+      await user.type(language, 'en');
+    });
+    expect(review.disabled).toBe(true);
+    await act(async () => {
+      await user.clear(language);
+      await user.type(language, 'fr');
+      await user.click(review);
+    });
+    const confirmation = getByRole(form, 'region', { name: reviewName });
+    expect(confirmation.textContent).toContain('Chapter · fr');
+    expect(writes).toHaveLength(0);
+    await act(async () => user.click(getByRole(confirmation, 'button', { name: 'Keep language' })));
+    expect(queryByRole(form, 'region', { name: reviewName })).toBeNull();
+    expect(document.activeElement).toBe(review);
+    expect(writes).toHaveLength(0);
+
+    await act(async () => user.click(review));
+    const confirm = getByRole(form, 'button', { name: 'Remove draft language' });
+    const snapshot = spyOn(controller, 'snapshot');
+    try {
+      snapshot.mockReturnValue({ ...before, structure: { ...structure, revision: 'another-head' } });
+      await act(async () => confirm.click());
+      snapshot.mockReturnValue({
+        ...before,
+        selected: { ...before.selected!, editorGeneration: before.selected!.editorGeneration + 1 },
+      });
+      await act(async () => confirm.click());
+      expect(writes).toHaveLength(0);
+    } finally {
+      snapshot.mockRestore();
+    }
+
+    await act(async () => user.click(confirm));
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ catalogueId: 'book', expectedRevision: 'draft-head' });
+    expect(writes[0]?.change).toEqual({ kind: 'remove-language', occurrenceId: 'chapter', language: 'fr' });
+    await act(async () => user.click(getByRole(form, 'button', { name: 'Recover the same association' })));
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toEqual(writes[0]);
+    expect(controller.snapshot().structure?.revision).toBe('unbound-head');
+    expect(controller.snapshot().selected).toBe(before.selected);
+    expect(controller.snapshot().selected?.body).toBe(unsaved);
+    expect(save).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(consent).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());
     disconnect();

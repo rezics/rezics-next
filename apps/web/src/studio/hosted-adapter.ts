@@ -245,16 +245,21 @@ export class HostedBookAdapter implements BookOrganizerPort {
         const selected =
           change.kind === 'insert' ? null : placements.find((entry) => entry.occurrenceId === change.occurrenceId);
         if (change.kind !== 'insert' && !selected) return invalid();
-        if (change.kind === 'bind-language') {
+        if (change.kind === 'bind-language' || change.kind === 'remove-language') {
           if (selected?.target.kind !== 'chapter' || !this.native.bindLanguage) return invalid();
-          const target = await this.target(change.document, signal);
-          if (!target.ok) return target;
+          let association: Pick<HostedBindLanguage, 'title' | 'target' | 'makeDefault'>;
+          if (change.kind === 'remove-language') {
+            if (change.language === selected.defaultLanguage) return invalid();
+            association = { title: selected.title, target: null };
+          } else {
+            const target = await this.target(change.document, signal);
+            if (!target.ok) return target;
+            association = { title: change.title, target: target.value, makeDefault: change.makeDefault };
+          }
           const body = v.safeParse(hostedBindLanguage, {
             expectedRevisionId: input.expectedRevision,
             language: change.language,
-            title: change.title,
-            target: target.value,
-            makeDefault: change.makeDefault,
+            ...association,
           });
           if (!body.success) return invalid();
           attempt = {

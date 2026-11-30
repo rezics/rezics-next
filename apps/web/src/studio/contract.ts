@@ -108,6 +108,7 @@ export type BookStructureChange =
       document: ExactDocument;
       makeDefault: boolean;
     }
+  | { kind: 'remove-language'; occurrenceId: string; language: string }
   /** Remove only this occurrence subtree; never erase Posts or mutate previous manifests. */
   | { kind: 'remove'; occurrenceId: string };
 
