@@ -198,6 +198,56 @@ test('native transport replays a lost step, remount resumes its stage, pause bou
   }
 });
 
+test('pausing retires the old advance loop even when a new resume begins immediately', async () => {
+  const { source } = session();
+  const firstSettled = Promise.withResolvers<void>();
+  const secondStarted = Promise.withResolvers<void>();
+  const secondReply = Promise.withResolvers<void>();
+  let advances = 0;
+  const native: ReleaseTransport = {
+    readOwn: async () => ({ ok: true, value: owner }),
+    command: async ({ kind, stageId }) => {
+      if (kind === 'advance' && ++advances === 2) {
+        secondStarted.resolve();
+        await secondReply.promise;
+      }
+      return { ok: true, value: progress(stageId, advances === 2 ? 3 : 0) };
+    },
+  };
+  const visit = new HostedReleasePreparationVisit({
+    owner,
+    source,
+    csrfToken: 'private-csrf',
+    locale: 'en',
+    stageId: id(20),
+    native,
+  });
+  await visit.readProgress();
+  const unsubscribe = visit.subscribe(() => {
+    const state = visit.snapshot();
+    if (state.kind === 'active' && state.running && !state.busy && advances === 1) firstSettled.resolve();
+  });
+  const initial = visit.resume();
+  let replacement: Promise<void> | undefined;
+  try {
+    await firstSettled.promise;
+    visit.pause();
+    replacement = visit.resume();
+    await secondStarted.promise;
+    expect(await Promise.race([initial.then(() => true), Bun.sleep(100).then(() => false)])).toBe(true);
+    expect(visit.snapshot()).toMatchObject({ phase: 'paused', running: true, busy: true });
+    secondReply.resolve();
+    await replacement;
+    expect(visit.snapshot()).toMatchObject({ phase: 'ready', running: false, busy: false });
+    expect(advances).toBe(2);
+  } finally {
+    unsubscribe();
+    secondReply.resolve();
+    visit.dispose();
+    await Promise.all([initial, replacement]);
+  }
+});
+
 test('stale, expired and cancelled stages require fresh review; denial and identity replacement discard private state and late replies', async () => {
   const identity = session();
   let status = 412;
