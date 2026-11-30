@@ -15,6 +15,7 @@ import { PageHeading } from '../shell/page-heading';
 import { csrfHeaders } from '../threads/composer';
 import { createCopy, deleteCopy, updateCopy, readCopySubject, readCopyDetail } from './copies-actions';
 import { copyStatusChange, type CopiesPageData, type CopyItem } from './copies-read';
+import { CopyLabel } from './copy-reading-context/copy-label';
 import { CopyReadingContextView } from './copy-reading-context/view';
 import { copyInventoryReturnHref } from './copy-reading-context/navigation';
 import { subjectHref } from '../subject/subject-href';
@@ -960,6 +961,7 @@ export function CopyRow({
               ]}
             />
           </p>
+          <CopyLabel copyId={copy.id} />
           <CopyReadingContextView context={copy.readingContext} returnTo={returnTo} locale={pageLocale} />
           {copy.acquiredOn ? (
             <p className="text-sm text-muted-foreground">

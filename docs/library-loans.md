@@ -104,6 +104,10 @@ most 100 keys per work step. No separate cleanup scheduler or retention timer wa
 
 ## Installed web journey
 
+The exact active loan's private controls can download an all-day calendar event with its stored due date, a stable
+loan UID, and the owner's chosen title. Returned and voided loans stay in private history. The copy inventory and
+its loan panel show the exact copy ID. The panel's local label download uses that ID and the admitted Subject title.
+
 Decision: the `/library/loans` route imports Library `loans-current.tsx`, `loans-query.ts` and `loans-actions.ts` together with Web session/head composition. Loans pages consume the owning Web exposure, query, platform-closed, session and heading entries and Search page text.
 
 Decision: until whole-Kernel declaration emission publishes `copy-loans`, `@rezics/client` overlays the mounted

@@ -3,6 +3,7 @@ import type { Loan } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { CalendarDayField } from './calendar-day-field';
+import { downloadLoanCalendar } from './loan-calendar-export';
 import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -136,7 +137,7 @@ export function LoanControls({
 
   return (
     <div ref={controls} className="min-w-0 space-y-4">
-      <div hidden={!!operation}>
+      <div hidden={!!operation} className="space-y-3">
         <div className="flex flex-wrap gap-3">
           {copy && !loan ? (
             <Button
@@ -190,6 +191,49 @@ export function LoanControls({
             </p>
           ) : null}
         </div>
+        {loan &&
+        loan.state !== 'returned' &&
+        loan.state !== 'voided' &&
+        loan.returnedOn === null &&
+        loan.dueOn !== null &&
+        originating.isCurrent('copy.list') ? (
+          <form
+            key={loan.id}
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (
+                disabled ||
+                !machine.current() ||
+                !originating.isCurrent('copy.list') ||
+                event.currentTarget.closest('[hidden]')
+              )
+                return;
+              const title = new FormData(event.currentTarget).get('title');
+              if (typeof title === 'string') downloadLoanCalendar(loan, title);
+            }}
+          >
+            <label className="min-w-0 space-y-1">
+              <span className="text-sm">{m.library_loans_calendar_title()}</span>
+              <Input
+                name="title"
+                defaultValue={m.library_loans_calendar_summary()}
+                required
+                pattern=".*\S.*"
+                maxLength={120}
+                disabled={disabled}
+              />
+            </label>
+            <Button
+              type="submit"
+              variant="outline"
+              className="h-auto min-h-7 max-w-full whitespace-normal"
+              disabled={disabled}
+            >
+              {m.library_loans_calendar_download()}
+            </Button>
+          </form>
+        ) : null}
       </div>
       {operation ? (
         <form
