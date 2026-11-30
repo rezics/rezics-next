@@ -45,6 +45,15 @@ Each local page checks the current native tombstone in its account-partition com
 keys, and uses the native 5,000ms deadline. Receipts atomically store page results with deletes/events. A crash
 after commit but before the DBOS checkpoint replays the same receipt; a crash before commit repeats unchanged
 work. Graph phases have bounded cursors and durable continuations. No private row payload is copied into progress.
+
+For a blocked logical Everything capture the default worker resolves the exact Semantic `collection-source`
+registration and its native hold after releasing the Library command. The current tombstone and completed
+capture receipt bind this work to the same account and `:everything` incarnation. An intermediate Semantic
+advance keeps the capture at the current graph cursor. The worker rechecks that capture in a separate Library
+command with a distinct receipt, so a retry after committed release can recover even when the initial receipt
+still reports the hold. A receiving hold or retained identity plan continues to block native retirement.
+Scopes that finish outside this work still need a durable wake for Library reinspection.
+
 The local receipt/event/work payloads still need their shared-store owners' disposition and do not establish
 custody closure. This participant does not claim the direct work enqueue or account-bearing workflow identity,
 inputs and results have been converted to shared-history custody.
