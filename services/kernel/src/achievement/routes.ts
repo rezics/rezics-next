@@ -31,12 +31,14 @@ import {
   readAchievementProfile,
   readMemberAchievements,
   setAchievementVisibility,
+  type AchievementProfilePublicationReader,
 } from './read.ts';
 
 export type AchievementRouteDependencies = {
   pool: Pool;
   node?: string;
   isProfileVisible(client: PoolClient, accountId: string): Promise<boolean>;
+  readProfilePublication?: AchievementProfilePublicationReader;
 };
 
 type RouteRequest = {
@@ -230,7 +232,10 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
             if (!(await deps.isProfileVisible(client, accountId))) throw new ProblemError('not_found');
           };
           await check(requireProfile);
-          const badges = await readAchievementProfile(deps.pool, accountId);
+          const badges = await readAchievementProfile(deps.pool, accountId, {
+            deadline: ctx.job.deadline,
+            readProfilePublication: deps.readProfilePublication,
+          });
           await check(async (client) => {
             await authorize(client);
             await requireProfile(client);

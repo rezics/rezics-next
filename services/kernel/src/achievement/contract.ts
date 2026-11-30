@@ -14,6 +14,7 @@ export type AchievementEvidence = {
   eventId: string;
   occurredAt: string;
   profileSafe: boolean;
+  contentPublication?: Readonly<{ epoch: number; position: string }>;
 };
 
 export type AchievementUnlock = { key: string; version: number };

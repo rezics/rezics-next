@@ -2,7 +2,10 @@ import { expect, test } from 'bun:test';
 import type { Pool } from 'pg';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAchievementDraft, publishAchievementDefinition } from '../../src/achievement/definitions.ts';
-import { createNativeAchievementPostObservation } from '../../src/achievement/post-observation-native.ts';
+import {
+  createNativeAchievementPostObservation,
+  createNativeAchievementProfilePublicationReader,
+} from '../../src/achievement/post-observation-native.ts';
 import { achievementPostSource, type AchievementFirstPostClaimInput } from '../../src/achievement/post-observation.ts';
 import { readAchievementProfile } from '../../src/achievement/read.ts';
 import { readUnaffectingProjectionSuffixes, type CloudEvent } from '../../src/events/log.ts';
@@ -41,7 +44,7 @@ async function publication(pool: Pool, postId: string): Promise<CloudEvent> {
   return events[0]!;
 }
 
-test('a public opening followed by a public reply earns one cumulative achievement with durable private proof', async () => {
+test('a member shows an approved-post badge until a supporting contribution is withdrawn', async () => {
   const fixture = await postPublicationFixture();
   try {
     const { author, pool, system } = fixture;
@@ -62,18 +65,19 @@ test('a public opening followed by a public reply earns one cumulative achieveme
 
     // The trial account is outside the independently owned first-post Incentive policy.
     const claimLookups: AchievementFirstPostClaimInput[] = [];
-    const observation = createNativeAchievementPostObservation(
-      {
-        pool,
-        access: realmAwareContentAccess(system.access),
-        tokens: system.tokenKeys,
-        clock: () => new Date(),
-      },
-      async (account) => {
-        claimLookups.push(account);
-        return { kind: 'outside-policy' };
-      },
-    );
+    const content = {
+      pool,
+      access: realmAwareContentAccess(system.access),
+      tokens: system.tokenKeys,
+      clock: () => new Date(),
+    };
+    const observation = createNativeAchievementPostObservation(content, async (account) => {
+      claimLookups.push(account);
+      return { kind: 'outside-policy' };
+    });
+    const readProfilePublication = createNativeAchievementProfilePublicationReader(content);
+    const profile = (read = readProfilePublication) =>
+      readAchievementProfile(pool, accountId, { deadline: Date.now() + 30_000, readProfilePublication: read });
     const observe = (event: CloudEvent) => observation.run(event, { deadline: Date.now() + 30_000 });
     const member = async () => {
       const response = await fixture.call('GET', '/v1/achievements');
@@ -114,7 +118,8 @@ test('a public opening followed by a public reply earns one cumulative achieveme
         {
           ...version,
           state: 'earned',
-          canShowProfile: false,
+          canShowProfile: true,
+          profile: false,
           requirements: [{ source, count: 2, required: 2 }],
           evidence: expect.arrayContaining([
             { source, reference: opening.id, occurredAt: new Date(openingEvent.time).toISOString() },
@@ -125,15 +130,47 @@ test('a public opening followed by a public reply earns one cumulative achieveme
       next: null,
     });
     expect(earned.rows[0].evidence).toHaveLength(2);
-    expect(await readAchievementProfile(pool, accountId)).toEqual([]);
+    expect(await profile()).toEqual([]);
     const stranger = await fixture.call('GET', '/v1/achievements', undefined, { other: true });
     expect(stranger.status).toBe(403);
     expect(JSON.stringify(stranger.value)).not.toContain(reply.id);
 
-    // Reopening both actual events returns their original receipts and preserves the private award.
+    // The member opts in through the installed private route. The profile contains only the badge.
+    await fixture.command('/v1/achievements/visibility', { key: version.key, profile: true, inbox: false }, 200);
+    expect(await readAchievementProfile(pool, accountId)).toEqual([]);
+    expect(await profile()).toEqual([
+      {
+        key: version.key,
+        title: earned.rows[0].title,
+        description: earned.rows[0].description,
+        earnedAt: earned.rows[0].earnedAt,
+      },
+    ]);
+    expect(
+      await profile((locator, context) => {
+        if (locator.eventId === replyEvent.id) throw new Error('Content unavailable');
+        return readProfilePublication(locator, context);
+      }),
+    ).toEqual([]);
+    const selected = await member();
+    expect(selected).toEqual({ ...earned, rows: [{ ...earned.rows[0], profile: true }] });
+
+    // Native moderation withdraws one of the two proofs from anonymous readers.
+    await fixture.command(`/v1/posts/${reply.id}:takeDown`, { reason: 'Withdraw the supporting publication' }, 200);
+    const openingRead = await fixture.call('GET', `/v1/posts/${opening.id}`, undefined, {
+      anonymous: true,
+    });
+    expect(openingRead.status).toBe(200);
+    const replyRead = await fixture.call('GET', `/v1/posts/${reply.id}`, undefined, {
+      anonymous: true,
+    });
+    expect(replyRead.status).toBe(404);
+    expect(await profile()).toEqual([]);
+
+    // Reopening the original events retains their receipts, award, and member's selection.
     expect(await observe(openingEvent)).toEqual({ kind: 'replayed', result: first });
     expect(await observe(replyEvent)).toEqual({ kind: 'replayed', result: second });
-    expect(await member()).toEqual(earned);
+    expect(await member()).toEqual(selected);
     expect(claimLookups).toEqual([{ accountId, occurredAt: openingEvent.time }]);
   } finally {
     await fixture.close();

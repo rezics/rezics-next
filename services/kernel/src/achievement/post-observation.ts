@@ -85,6 +85,7 @@ export function createAchievementPostObservation(ports: AchievementPostObservati
   async function qualify(
     publication: AchievementPostPublication,
     key: EvidenceKey,
+    { epoch, position }: AchievementPostPublicationLocator,
   ): Promise<AchievementPostObservationResult> {
     const { sourceEventId: eventId, occurredAt } = publication;
     if (publication.documentKind === 'opening') {
@@ -101,8 +102,8 @@ export function createAchievementPostObservation(ports: AchievementPostObservati
       ...key,
       eventId,
       occurredAt,
-      // Public source proof at admission does not attest current visibility at profile read time.
-      profileSafe: false,
+      profileSafe: true,
+      contentPublication: { epoch, position },
     });
     if (result.receipt === null) return { kind: 'ignored' };
     verifyReceipt(result, key, eventId);
@@ -131,7 +132,7 @@ export function createAchievementPostObservation(ports: AchievementPostObservati
         (publication.documentKind !== 'opening' && publication.documentKind !== 'reply')
       )
         throw new Error('Content publication witness does not match the event');
-      return qualify(publication, key);
+      return qualify(publication, key, locator);
     },
 
     /** Durable work carries a retained locator. The current Content witness supplies the author and post. */
@@ -150,7 +151,7 @@ export function createAchievementPostObservation(ports: AchievementPostObservati
 
       const key = { accountId: publication.accountId, source: 'approved-post', sourceId: publication.postId } as const;
       const existing = await ports.findEvidence(key);
-      if (!existing) return qualify(publication, key);
+      if (!existing) return qualify(publication, key, locator);
       verifyReceipt(existing, key, locator.eventId);
       return { kind: 'replayed', result: existing };
     },

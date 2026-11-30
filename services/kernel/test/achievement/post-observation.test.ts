@@ -40,7 +40,12 @@ const event: CloudEvent = {
 const opening: AchievementPostPublication = { accountId, sourceEventId, postId, occurredAt, documentKind: 'opening' };
 const receipt = { ...key, eventId: sourceEventId };
 const committed: AchievementEvidenceResult = { receipt, unlocks: [{ key: 'contribution', version: 1 }] };
-const evidence = { ...receipt, occurredAt, profileSafe: false };
+const evidence = {
+  ...receipt,
+  occurredAt,
+  profileSafe: true,
+  contentPublication: { epoch: locator.epoch, position: locator.position },
+};
 
 function fixture(
   options: {
