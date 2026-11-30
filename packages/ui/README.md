@@ -23,6 +23,9 @@ The package uses the official shadcn Maia style (`base-maia`) with Base UI and t
 
 - The shadcn CLI owns `src/shadcn/`. Import them as `@rezics/ui/shadcn/<name>`; the package root is empty and consumers use explicit component entries.
 - `src/components/` holds only what shadcn does not offer: the site's components (`Cover`, `Reactions`, `ContentActions`, `ReportDialog`, the rating components, `MediaImage`, `EntityPicker`) and a few small helpers and display pieces with no shadcn counterpart. A component there never wraps a control that shadcn provides.
+- `src/patterns/` holds shared compositions for arranging fields and actions, selecting files, and revealing
+  details. Export each pattern through its own `@rezics/ui/<name>` entry. Patterns use the shared theme and base
+  controls. Product forms supply localized copy, field values, validation, permissions, and submission.
 - Official Neutral tokens live in `src/styles.css`. Rezics keeps font stacks, CJK fallbacks, system and explicit dark handling, animation hooks still required by custom components, safe-area and scroll behavior, the hitbox utility, logo identity, and minimal aliases so those components keep working. The aliases point at official surfaces and tokens. They do not recreate a palette, radius scale, shadow language or control-state theme. `aura-canvas` and `aura-surface` are flat official surfaces. Domain status colors are semantic aliases of official tokens.
 - Stories for shadcn components live in `src/components/shadcn-<name>.stories.tsx`, beside other stories
   outside the CLI-owned source directory. Browse them by use in the [UI Library](../../apps/web/.storybook/README.md#ui-library).
