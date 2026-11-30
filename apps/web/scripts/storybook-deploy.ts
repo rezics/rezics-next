@@ -13,6 +13,7 @@ type DeploymentOptions = {
   force?: boolean;
   commit?: string;
   cloudflareOutputDir?: string;
+  keepRouting?: boolean;
   localPublication?: boolean;
   sourceOnly?: boolean;
   build: (localPublicationCommit?: string) => Promise<void>;
@@ -91,7 +92,7 @@ export async function runDeployment(options: DeploymentOptions): Promise<void> {
   const version = uploaded.match(/Version ID:\s*([\w-]+)/i)?.[1] ?? uploaded.match(/version\s+([\w-]+)/i)?.[1];
   if (!version) throw new Error('Wrangler upload did not report the uploaded version ID.');
   await options.wrangler(['versions', 'deploy', `${version}@100`, '--config', config, '--yes']);
-  await options.wrangler(['triggers', 'deploy', '--config', config]);
+  if (!options.keepRouting) await options.wrangler(['triggers', 'deploy', '--config', config]);
   const liveBuild = await (options.fetchBuild ?? fetchLiveBuild)();
   if (liveBuild.commit !== expectedCommit) {
     throw new Error(
@@ -255,6 +256,7 @@ if (import.meta.main) {
         await runDeployment({
           dryRun: args.includes('--dry-run'),
           force: args.includes('--force'),
+          keepRouting: args.includes('--keep-routing'),
           localPublication,
           sourceOnly,
           validate: validateStorybook,

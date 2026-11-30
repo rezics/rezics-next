@@ -106,11 +106,14 @@ out the triggering commit, runs publication on the GitHub runner and verifies th
 catalogue indexes. Runs publish one at a time. If several pushes arrive, a newer pending run can replace an older
 one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
 
+GitHub Actions caches Bun downloads by lockfile and the static Storybook artifact by its build identity and toolchain.
+The build checks the artifact identity before reuse and records the triggering commit in the published `build.json`.
+
 Store the dedicated Cloudflare `CLOUDFLARE_API_TOKEN` as a secret in the repository's `storybook` GitHub environment.
-Allow deployments to that environment from `dev`. Use the Cloudflare **Edit Cloudflare Workers** token template
-scoped to the REZICS account and the `rezics.com` zone for the custom domain. Wrangler reads the account ID from
-[`storybook.wrangler.jsonc`](../../apps/web/storybook.wrangler.jsonc).
-[Cloudflare CI authentication](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+Allow deployments to that environment from `dev`. Grant the account token **Individual Workers Editor** on
+`rezics-storybook`. CI deploys new versions with `--keep-routing` and verifies the existing custom domain.
+Wrangler reads the account ID from [`storybook.wrangler.jsonc`](../../apps/web/storybook.wrangler.jsonc).
+[Cloudflare Workers permissions](https://developers.cloudflare.com/workers/authorization/workers/)
 
 For a manual publication, run `bun run --cwd apps/web storybook:deploy` from the selected clean snapshot. The
 program builds, returns the archive, deploys and checks the live revision. Keep one publication process at a time
