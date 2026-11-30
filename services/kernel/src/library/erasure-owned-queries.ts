@@ -41,6 +41,7 @@ import purgeDiaryNavigation from './erasure-owned-diary-navigation.sql';
 import purgeCopyLoan from './erasure-owned-copy-loan.sql';
 import purgeCopyLoanGeneration from './erasure-owned-copy-loan-generation.sql';
 import purgeHostedReading from './erasure-owned-hosted-reading.sql';
+import purgePassageBookmarks from './erasure-owned-passage-bookmarks.sql';
 import purgeCollectionListingHistory from './erasure-owned-listing-history.sql';
 import purgePassageNotebookImport from './erasure-owned-passage-notebook-import.sql';
 
@@ -88,6 +89,7 @@ export function ownedQueries(): {
   readonly copy_loan: typeof purgeCopyLoan;
   readonly copy_loan_generation: typeof purgeCopyLoanGeneration;
   readonly hosted_reading: typeof purgeHostedReading;
+  readonly passage_bookmark_set: typeof purgePassageBookmarks;
   readonly collection_listing_history: typeof purgeCollectionListingHistory;
   readonly passage_notebook_import: typeof purgePassageNotebookImport;
 } {
@@ -138,6 +140,7 @@ export function ownedQueries(): {
         copy_loan: purgeCopyLoan,
         copy_loan_generation: purgeCopyLoanGeneration,
         hosted_reading: purgeHostedReading,
+        passage_bookmark_set: purgePassageBookmarks,
         collection_listing_history: purgeCollectionListingHistory,
         passage_notebook_import: purgePassageNotebookImport,
       }) as const,
