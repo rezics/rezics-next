@@ -13,6 +13,7 @@ export {
   profileControlFlow,
   profilePatchAdmitted,
   profileSaveSetupFailure,
+  projectProfileRecord,
   serializeProfileResult,
   type ObservedProfile,
   type ProfilePatch,

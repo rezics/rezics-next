@@ -13,7 +13,7 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Menu, type MenuEntry } from './menu.tsx';
-import { ReportDialog, type ReportDialogLabels, type ReportSubmission } from './report-dialog.tsx';
+import { ReportDialog, type ReportDialogLabels, type ReportReason, type ReportSubmission } from './report-dialog.tsx';
 
 const useClientLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -54,6 +54,7 @@ export interface OtherContentActionsProps extends ContentActionsCommonProps {
   verified: boolean;
   verification?: ReactNode;
   maxDetails?: number;
+  reportReason?: ReportReason;
   reportLabels?: Partial<ReportDialogLabels>;
   /** Supply `reportOpen` and this callback when the host owns the dialog's open state. */
   reportOpen?: boolean;
@@ -250,6 +251,7 @@ export function ContentActions(props: ContentActionsProps) {
       ) : (
         <ReportDialog
           {...(props.maxDetails === undefined ? {} : { maxDetails: props.maxDetails })}
+          {...(props.reportReason === undefined ? {} : { fixedReason: props.reportReason })}
           finalFocus={opener}
           onOpenChange={changeReportOpen}
           onSubmit={props.onReport}

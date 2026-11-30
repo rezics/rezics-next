@@ -1,4 +1,4 @@
-import type { InboxSelection } from './inbox-read';
+import type { InboxKindFilter, InboxSelection } from './inbox-read';
 
 type ReturnLocation = { pathname: string; href?: string; state: unknown };
 type ReturnRouter = {
@@ -19,6 +19,7 @@ export type InboxReturnReceipt = Readonly<{
   id: string;
   historyKey: string;
   selection: InboxSelection;
+  kind?: InboxKindFilter;
   cursor: string | undefined;
   noticeId: string;
   phase: 'armed' | 'departed' | 'arrived';

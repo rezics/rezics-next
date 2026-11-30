@@ -589,6 +589,8 @@
   "auth_security_other_sessions_none": "没有其他活跃会话可退出。",
   "auth_security_other_sessions_only_current": "目前只有当前会话处于活跃状态。先前的退出结果仍未确认。",
   "auth_security_other_sessions_review": "检查退出其他会话",
+  "auth_security_other_sessions_step_up_action": "重新登录后检查",
+  "auth_security_other_sessions_step_up_consequence": "重新登录会替换当前的 REZICS 账号会话。你可能还需要重新登录网站。返回后，请检查并确认退出其他会话。",
   "auth_security_passkey_absent": "此通行密钥不在完整列表中。这并不能说明先前的移除做了什么。",
   "auth_security_passkey_account_changed": "该通行密钥的结果尚未确定时，账户已更改。此账户的通行密钥与那次注册没有关联。",
   "auth_security_passkey_add": "添加通行密钥",

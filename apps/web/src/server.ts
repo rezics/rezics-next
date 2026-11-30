@@ -33,7 +33,12 @@ import {
 import { trendingResponse } from './search/trending.ts';
 import { suggestionResponse } from './search/suggestions.ts';
 import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
+import { publicSubjectAdmission, publicSubjectAdmissionPrefix } from './features/pages/public-subject-admission';
 import { offlineBookOfferPath, offlineBookOfferResponse } from './books/reader/offline-offer.server';
+import { hostedEpubPath, type HostedEpubBinding } from './books/reader/epub-offer';
+import { hostedBookEpubResponse } from './books/reader/epub.server';
+import { chapterPrintPath, type ChapterPrintBinding } from './books/reader/chapter-print-offer';
+import { chapterPrintResponse } from './books/reader/chapter-print.server';
 import { boardAtomId, boardAtomResponse } from './threads/board-atom.server.ts';
 import { limitRead, readLimitKey, type ReadRateLimitEnv } from './rate-limit/read.ts';
 import { orderStatusResponse } from './checkout/order.server.ts';
@@ -429,7 +434,23 @@ async function fetchRequest(request: Request): Promise<Response> {
       )
     );
   }
+  if (url.pathname.startsWith(publicSubjectAdmissionPrefix)) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `desktop-public-subject:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    return refused ?? publicSubjectAdmission(request, (locale) => kernelClient(locale));
+  }
   const sessionEnv = env as Partial<SessionEnv>;
+  if (url.pathname === hostedEpubPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `book-epub:${readLimitKey(request)}`,
+    );
+    return refused ?? hostedBookEpubResponse(request, env as Partial<SessionEnv> & HostedEpubBinding);
+  }
   if (url.pathname === offlineBookOfferPath) {
     const refused = await limitRead(
       request,
@@ -443,6 +464,14 @@ async function fetchRequest(request: Request): Promise<Response> {
       (locale, signal) =>
         configuredKernelOrigin() ? createHostedCatalogueApi(kernelClient(locale), null, signal) : undefined,
     );
+  }
+  if (url.pathname === chapterPrintPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `book-chapter-print:${readLimitKey(request)}`,
+    );
+    return refused ?? chapterPrintResponse(request, env as Partial<SessionEnv> & ChapterPrintBinding);
   }
   if (url.pathname === nativeHandoffCompletePath) {
     const refused = await limitRead(

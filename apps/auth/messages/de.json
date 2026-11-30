@@ -589,6 +589,8 @@
   "auth_security_other_sessions_none": "Es gab keine anderen aktiven Sitzungen zum Abmelden.",
   "auth_security_other_sessions_only_current": "Derzeit ist nur diese Sitzung aktiv. Das Ergebnis der vorherigen Abmeldung ist weiterhin unbekannt.",
   "auth_security_other_sessions_review": "Abmeldung anderer Sitzungen prüfen",
+  "auth_security_other_sessions_step_up_action": "Zur Prüfung erneut anmelden",
+  "auth_security_other_sessions_step_up_consequence": "Wenn du dich erneut anmeldest, wird deine aktuelle REZICS-Kontositzung ersetzt. Möglicherweise musst du dich danach auch auf der Website erneut anmelden. Prüfe und bestätige die Abmeldung nach deiner Rückkehr.",
   "auth_security_passkey_absent": "Dieser Passkey ist nicht in der vollständigen Liste. Das zeigt nicht, was die frühere Entfernung bewirkt hat.",
   "auth_security_passkey_account_changed": "Das Konto hat sich geändert, während dieses Passkey-Ergebnis noch ungeklärt war. Die Passkeys dieses Kontos sind nicht mit dieser Registrierung verknüpft.",
   "auth_security_passkey_add": "Passkey hinzufügen",

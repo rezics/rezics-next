@@ -37,6 +37,12 @@ separate states. Expiry removes labels and controls at the exclusive native hori
 A changed native source during recovery requires restart. Directory failure never clears an independently admitted
 exact queue. Case return uses only validated local operands and keeps report, target, decision and appeal IDs distinct.
 
+Related reports are grouped by the exact target kind and ID within one admitted Board, Space or Realm queue page.
+The queue preserves native order and individual case links. Opening a group rereads the same bounded queue window
+and checks one exact case for current target readability and scope. Only then does the private response return
+each still-listed report ID, outcome and any disclosed reporter reference. The browser keeps only the IDs in its
+current group. Opening a group grants no dismissal or takedown authority.
+
 Keyboard recovery focuses the current retry control or current Workbench boundary only while the original focus
 handoff remains owned. Announcements describe the current page, and long labels wrap on narrow screens.
 

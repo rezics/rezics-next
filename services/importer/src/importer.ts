@@ -70,7 +70,11 @@ import type { Candidate, Owner } from './record-bindings.ts';
 import type { AcquisitionMode, DeferredCover, Omission, Pending, Run, SourceProjection, Staged } from './run-store.ts';
 import { createSourceRegistration } from './source-registry.ts';
 import { resolveOwnReferences } from './own-references.ts';
-import { ConversionDiagnosticError, type ConversionDiagnosticPhase } from './conversion-diagnostics.ts';
+import {
+  quarantineConversionField,
+  type ConversionDiagnosticPhase,
+  type StagingQuarantine,
+} from './conversion-diagnostics.ts';
 import { OpenLibraryDumpSetError } from './open-library-dump-set.ts';
 import {
   STAGING_ACTIVE_GENERATION,
@@ -78,7 +82,9 @@ import {
   STAGING_MISSING_GENERATION,
   STAGING_RETIRED_GENERATION,
   StagingCheckpointError,
+  emptyPrefixDigest,
   evaluateResume,
+  extendPrefixDigest,
   isStagingStreamEvent,
   type StagingStreamEvent,
 } from './staging-checkpoint.ts';
@@ -141,6 +147,8 @@ export type ImportRunResult = {
   runId?: string;
   committedPrefix?: number;
   checkpointed?: boolean;
+  continuation?: 'staging' | 'sealed' | 'fresh';
+  quarantineSource?: string;
 };
 type RunFailure = Readonly<{
   phase: Phase | 'bootstrap' | 'finalizing' | 'coordinator';
@@ -493,21 +501,30 @@ export class Importer {
     run: Run,
     options: ImportRunOptions,
     signal: AbortSignal,
-    state: { resume: number; skipped: number; checkpointed: boolean; action: 'acquire' | 'resume' | 'ordinary' },
+    state: {
+      resume: number;
+      skipped: number;
+      checkpointed: boolean;
+      expectedDigest?: string;
+      action: 'acquire' | 'resume' | 'ordinary';
+    },
   ): Promise<
-    { skipped: number; committedPrefix: number } | { status: RunStatus; diagnostic: string; committedPrefix: number }
+    {
+      skipped: number;
+      committedPrefix: number;
+    } & ({ status: RunStatus; diagnostic: string } | { status?: never })
   > {
     const store = this.session.store;
     const pageSize = state.checkpointed ? 1 : 100;
-    const buffered: {
-      staged: Staged<SourceProjection>;
-      conversion: ImportConversion;
-      skipped: boolean;
-      memberIndex: number;
-    }[] = [];
+    type BufferedRow = { skipped: boolean; memberIndex: number } & (
+      | { staged: Staged<SourceProjection>; conversion: ImportConversion }
+      | { quarantine: StagingQuarantine }
+    );
+    const buffered: BufferedRow[] = [];
     let skipped = state.skipped;
     let ordinal = 0;
     let rolling = state.resume;
+    let verifiedDigest = emptyPrefixDigest();
     let memberIndex = 0;
     let stagingStarted = false;
     let verifyingStarted = false;
@@ -524,40 +541,43 @@ export class Importer {
     const flush = () => {
       if (buffered.length === 0) return;
       const commit = () => {
+        if (signal.aborted) throw new Interrupted('Import was interrupted');
         const page = buffered.splice(0);
-        let failure: unknown;
+        const skippedCount = page.filter((item) => item.skipped).length;
+        if (!Number.isSafeInteger(skipped + skippedCount))
+          throw new Interrupted('Skipped input count exceeded its bound');
         let stagedCount = 0;
+        let committed = rolling;
         this.atomic(() => {
           for (const item of page) {
-            try {
+            if ('quarantine' in item) {
+              store.quarantineStagingRecord(run, item.quarantine);
+            } else {
               store.stage(run, item.staged);
               this.retainDiagnostics(run, item.staged, item.conversion, 'staging');
               stagedCount++;
-              if (state.checkpointed) {
-                rolling++;
-                store.commitStagingRecord(
-                  run,
-                  {
-                    ordinal: rolling,
-                    recordKey: item.staged.row.recordKey,
-                    digest: item.staged.row.digest,
-                    memberIndex: item.memberIndex,
-                  },
-                  item.skipped ? 1 : 0,
-                );
-              }
-            } catch (error) {
-              if (error instanceof ConversionDiagnosticError) throw error;
-              failure = error;
-              return;
+            }
+            if (state.checkpointed) {
+              const { recordKey, digest } = 'quarantine' in item ? item.quarantine : item.staged.row;
+              store.commitStagingRecord(
+                run,
+                { ordinal: ++committed, recordKey, digest, memberIndex: item.memberIndex },
+                item.skipped ? 1 : 0,
+              );
             }
           }
         });
-        options.progress?.onStaged?.(stagedCount);
-        if (failure !== undefined) throw failure;
+        rolling = committed;
+        skipped += skippedCount;
+        if (stagedCount) options.progress?.onStaged?.(stagedCount);
+        if (skippedCount) options.progress?.onSkipped?.(skippedCount);
       };
       const phase = enterStaging();
       return phase !== undefined ? Promise.resolve(phase).then(commit) : commit();
+    };
+    const append = (item: BufferedRow) => {
+      buffered.push(item);
+      if (buffered.length >= pageSize) return flush();
     };
     const acceptRecord = async (record: SourceRecord, recordMember: number) => {
       if (record.source !== registration.sourceKind) throw new Error('Source stream registration mismatch');
@@ -569,7 +589,10 @@ export class Importer {
         if (!prefix || prefix.recordKey !== record.key || prefix.memberIndex !== recordMember)
           throw new StagingCheckpointError('corrupt', STAGING_INCOMPATIBLE);
         const staged = store.stagedIdentity(run, record.key);
-        if (!staged || staged.digest !== prefix.digest || !staged.projection)
+        const digest = staged?.projection ? staged.digest : store.stagingQuarantineDigest(run, record.key);
+        if (digest !== prefix.digest) throw new StagingCheckpointError('corrupt', STAGING_INCOMPATIBLE);
+        verifiedDigest = extendPrefixDigest(verifiedDigest, prefix);
+        if (ordinal === state.resume && verifiedDigest !== state.expectedDigest)
           throw new StagingCheckpointError('corrupt', STAGING_INCOMPATIBLE);
         options.progress?.onVerifiedPrefix?.(1);
         return;
@@ -580,13 +603,16 @@ export class Importer {
         record_revision: record.revision ?? 'unversioned',
         record: record.payload,
       };
-      let conversion = registration.convert(input, { source: registration.source });
+      let conversion: ImportConversion;
+      try {
+        conversion = registration.convert(input, { source: registration.source });
+      } catch (error) {
+        const quarantine = quarantineConversionField(record, registration.converter_revision, error);
+        if (!quarantine) throw error;
+        return append({ quarantine, skipped: true, memberIndex: recordMember });
+      }
       const ignored = 'outcome' in conversion && conversion.outcome === 'ignored';
-      if (ignored) {
-        if (skipped === Number.MAX_SAFE_INTEGER) throw new Interrupted('Skipped input count exceeded its bound');
-        skipped++;
-        options.progress?.onSkipped?.(1);
-      } else {
+      if (!ignored) {
         const facts = this.options.classificationAdmission?.facts?.({
           owner: { source: registration.source, external_id: record.key },
           conversion,
@@ -597,7 +623,7 @@ export class Importer {
             sourceClassification: facts,
           });
       }
-      buffered.push({
+      return append({
         conversion,
         skipped: ignored,
         memberIndex: recordMember,
@@ -627,13 +653,11 @@ export class Importer {
           },
         },
       });
-      if (buffered.length >= pageSize) {
-        const pending = flush();
-        if (pending !== undefined) await pending;
-      }
     };
     try {
-      if (state.action === 'resume' && state.checkpointed) {
+      if (state.action === 'resume') {
+        if (state.resume === 0 && state.expectedDigest !== verifiedDigest)
+          throw new StagingCheckpointError('corrupt', STAGING_INCOMPATIBLE);
         const verifying = enterVerifying();
         if (verifying !== undefined) await verifying;
       }
@@ -659,6 +683,7 @@ export class Importer {
       if (phase !== undefined) await phase;
       const pending = flush();
       if (pending !== undefined) await pending;
+      if (signal.aborted) throw new Interrupted('Import was interrupted');
     } catch (error) {
       const interrupted =
         signal.aborted ||
@@ -667,7 +692,7 @@ export class Importer {
       const preserve = interrupted || state.action === 'resume';
       if (!preserve) store.seal(run, { complete: false, reason: 'malformed' });
       if (error instanceof StagingCheckpointError)
-        return { status: 'invalid-dump', diagnostic: error.message, committedPrefix: rolling };
+        return { status: 'invalid-dump', diagnostic: error.message, committedPrefix: rolling, skipped };
       const member =
         error instanceof OpenLibraryDumpSetError && error.memberIndex !== null
           ? ` (member ${error.memberIndex}${error.reason ? `, ${error.reason}` : ''})`
@@ -679,6 +704,7 @@ export class Importer {
             ? `Input is incomplete or invalid${member}`
             : error.message,
         committedPrefix: rolling,
+        skipped,
       };
     }
     const seal = store.seal(run, { complete: true, skipped });
@@ -688,6 +714,7 @@ export class Importer {
         status: seal.status === 'mass-disappearance' ? 'mass-disappearance' : 'invalid-dump',
         diagnostic: seal.diagnostic,
         committedPrefix: rolling,
+        skipped,
       };
     return { skipped, committedPrefix: rolling };
   }
@@ -2926,6 +2953,7 @@ export class Importer {
       const skipped = this.session.store.skipped(run);
       result.skipped = skipped;
       runId = run.id;
+      if (this.session.store.hasStagingQuarantine(run.source, run.id)) result.quarantineSource = run.source;
       options.progress?.onRun?.(run.id, true);
       const resuming = options.progress?.onPhase?.('resuming');
       if (resuming !== undefined) await resuming;
@@ -2996,27 +3024,43 @@ export class Importer {
       sinks[kind]?.(key);
     };
     const checkpoint = options.checkpoint;
+    const store = this.session.store;
     let runId: string | undefined;
     let committedPrefix: number | undefined;
-    const finish = (status: RunStatus, diagnostic: string) =>
-      Object.assign(result, {
-        status,
-        diagnostic,
-        ...(runId ? { runId } : {}),
-        ...(committedPrefix !== undefined ? { committedPrefix } : {}),
-        ...(checkpoint ? { checkpointed: true } : {}),
-      });
     const runController = new AbortController();
     const signal = AbortSignal.any([
       this.shutdown.signal,
       runController.signal,
       ...(options.signal ? [options.signal] : []),
     ]);
+    const finish = (status: RunStatus, diagnostic: string): ImportRunResult => {
+      result.status = status;
+      result.diagnostic = diagnostic;
+      if (checkpoint) result.checkpointed = true;
+      if (committedPrefix !== undefined) result.committedPrefix = committedPrefix;
+      if (runId) {
+        result.runId = runId;
+        if (store.hasStagingQuarantine(registration.source, runId)) result.quarantineSource = registration.source;
+        if (status === 'interrupted' || signal.aborted) {
+          const generation = store.peekGeneration(registration.source, runId)?.status;
+          if (generation === 'staging') {
+            const retained = store.stagingCheckpoint(registration.source, runId);
+            result.continuation = retained ? 'staging' : 'fresh';
+            if (retained) {
+              result.committedPrefix = retained.committedOrdinal;
+              result.skipped = retained.skipped;
+            }
+          } else if (generation === 'ready' || generation === 'finalizing') {
+            result.continuation = 'sealed';
+          }
+        }
+      }
+      return result;
+    };
     if (signal.aborted) return finish('interrupted', 'Import was interrupted');
     const mediaDeadline = this.now() + this.mediaDeadlineMs;
     const operation = this.beginOperation(registration.source);
     if (operation === 'busy') return finish('busy', 'Source has a live coordinator');
-    const store = this.session.store;
     try {
       this.runControllers.set(signal, runController);
       if (options.progress) this.progressObservers.set(signal, options.progress);
@@ -3045,17 +3089,16 @@ export class Importer {
           resume: compatibility.checkpoint.committedOrdinal,
           skipped,
           checkpointed: true,
+          expectedDigest: compatibility.checkpoint.rollingDigest,
           action: 'resume',
         });
-        if ('status' in staged) {
-          committedPrefix = staged.committedPrefix;
-          return finish(staged.status, staged.diagnostic);
-        }
         skipped = staged.skipped;
         committedPrefix = staged.committedPrefix;
         result.skipped = skipped;
+        if (staged.status) return finish(staged.status, staged.diagnostic);
         resumed = false;
       } else if (run) {
+        runId = run.id;
         options.progress?.onRun?.(run.id, true);
         const resuming = options.progress?.onPhase?.('resuming');
         if (resuming !== undefined) await resuming;
@@ -3063,7 +3106,6 @@ export class Importer {
         // Capture sealed accounting before finalization can mark or otherwise retire the run.
         skipped = store.skipped(run);
         result.skipped = skipped;
-        runId = run.id;
         if (checkpoint?.action === 'acquire') return finish('invalid-dump', STAGING_ACTIVE_GENERATION);
         // A staging run has no permitted effects and can be discarded. A sealed
         // or finalizing run must finish its durable payload before newer input.
@@ -3116,13 +3158,10 @@ export class Importer {
           checkpointed,
           action: checkpointed ? 'acquire' : 'ordinary',
         });
-        if ('status' in staged) {
-          committedPrefix = staged.committedPrefix;
-          return finish(staged.status, staged.diagnostic);
-        }
         skipped = staged.skipped;
         committedPrefix = staged.committedPrefix;
         result.skipped = skipped;
+        if (staged.status) return finish(staged.status, staged.diagnostic);
       }
       result.skipped = skipped;
       return await this.applySealed(registration, run, {

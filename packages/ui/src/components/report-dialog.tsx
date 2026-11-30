@@ -68,6 +68,7 @@ export interface ReportDialogProps {
   verified: boolean;
   verification?: ReactNode;
   maxDetails?: number;
+  fixedReason?: ReportReason;
   labels?: Partial<ReportDialogLabels>;
   finalFocus?: ComponentProps<typeof DialogContent>['finalFocus'];
 }
@@ -91,12 +92,14 @@ export function ReportDialog({
   verified,
   verification,
   maxDetails = 2000,
+  fixedReason,
   labels: labelOverrides,
   finalFocus,
 }: ReportDialogProps) {
   const labels = { ...reportDialogLabels, ...labelOverrides };
   const detailsLimit = Number.isFinite(maxDetails) && maxDetails >= 0 ? Math.floor(maxDetails) : 2000;
-  const [reason, setReason] = useState<ReportReason | ''>('');
+  const [selectedReason, setSelectedReason] = useState<ReportReason | ''>('');
+  const reason = fixedReason ?? selectedReason;
   const [details, setDetails] = useState('');
   const [pending, setPending] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -135,7 +138,7 @@ export function ReportDialog({
     successRef.current = false;
 
     if (open) {
-      setReason('');
+      setSelectedReason('');
       setDetails('');
       setPending(false);
       setSuccess(false);
@@ -241,49 +244,51 @@ export function ReportDialog({
           </div>
         ) : (
           <form className="grid min-w-0 gap-3" onSubmit={submit}>
-            <FormSection aria-labelledby={reasonsLabelId} className="gap-2 p-3 sm:gap-2 sm:p-4">
-              <h2 className="text-sm font-semibold" id={reasonsLabelId}>
-                {labels.reasons}
-              </h2>
-              <RadioGroup
-                aria-labelledby={reasonsLabelId}
-                className="gap-1"
-                disabled={pending}
-                name="report-reason"
-                onValueChange={(next) => {
-                  setReason(next as ReportReason);
-                  setFailure('');
-                }}
-                value={reason}
-              >
-                {reasons.map(({ value, label, description }) => {
-                  const radioId = `${id}-reason-${value}`;
-                  const descriptionId = `${radioId}-description`;
+            {fixedReason === undefined && (
+              <FormSection aria-labelledby={reasonsLabelId} className="gap-2 p-3 sm:gap-2 sm:p-4">
+                <h2 className="text-sm font-semibold" id={reasonsLabelId}>
+                  {labels.reasons}
+                </h2>
+                <RadioGroup
+                  aria-labelledby={reasonsLabelId}
+                  className="gap-1"
+                  disabled={pending}
+                  name="report-reason"
+                  onValueChange={(next) => {
+                    setSelectedReason(next as ReportReason);
+                    setFailure('');
+                  }}
+                  value={selectedReason}
+                >
+                  {reasons.map(({ value, label, description }) => {
+                    const radioId = `${id}-reason-${value}`;
+                    const descriptionId = `${radioId}-description`;
 
-                  return (
-                    <Field
-                      key={value}
-                      orientation="horizontal"
-                      className="items-start gap-3 rounded-lg border border-transparent px-2 py-1.5 has-data-checked:border-border has-data-checked:bg-muted"
-                    >
-                      <RadioGroupItem
-                        aria-describedby={descriptionId}
-                        aria-labelledby={`${radioId}-label`}
-                        className="mt-0.5"
-                        id={radioId}
-                        value={value}
-                      />
-                      <FieldContent className="min-w-0">
-                        <FieldLabel htmlFor={radioId} id={`${radioId}-label`}>
-                          {labels[label]}
-                        </FieldLabel>
-                        <FieldDescription id={descriptionId}>{labels[description]}</FieldDescription>
-                      </FieldContent>
-                    </Field>
-                  );
-                })}
-              </RadioGroup>
-            </FormSection>
+                    return (
+                      <Field
+                        key={value}
+                        orientation="horizontal"
+                        className="items-start gap-3 rounded-lg border border-transparent px-2 py-1.5 has-data-checked:border-border has-data-checked:bg-muted"
+                      >
+                        <RadioGroupItem
+                          aria-describedby={descriptionId}
+                          aria-labelledby={`${radioId}-label`}
+                          className="mt-0.5"
+                          id={radioId}
+                          value={value}
+                        />
+                        <FieldContent className="min-w-0">
+                          <FieldLabel htmlFor={radioId} id={`${radioId}-label`}>
+                            {labels[label]}
+                          </FieldLabel>
+                          <FieldDescription id={descriptionId}>{labels[description]}</FieldDescription>
+                        </FieldContent>
+                      </Field>
+                    );
+                  })}
+                </RadioGroup>
+              </FormSection>
+            )}
 
             <FormSection aria-labelledby={detailsLabelId} className="gap-2 p-3 sm:gap-2 sm:p-4">
               <FieldLabel htmlFor={detailsId} id={detailsLabelId}>

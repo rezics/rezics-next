@@ -28,6 +28,7 @@ export type InboxDependencies = Readonly<{
 export const INBOX_SELECTIONS = ['all', 'unread'] as const;
 export type InboxSelection = (typeof INBOX_SELECTIONS)[number];
 export const DEFAULT_INBOX_SELECTION: InboxSelection = 'all';
+export type InboxKindFilter = Extract<NoticeCandidate['kind'], 'mention'>;
 const LIST_CURSOR_EPOCH = 2;
 const MARK_SEEN_METHOD = 'POST' as const;
 
@@ -60,6 +61,7 @@ export type InboxListPage = Readonly<{
   next: string | null;
   viewer: Readonly<{ accountId: string }>;
   selection: InboxSelection;
+  kind?: InboxKindFilter;
   actions: Readonly<{ markSeen: InboxPageMarkSeen | null }>;
 }>;
 
@@ -203,12 +205,14 @@ function buildInboxItem(accountId: string, row: NoticeCandidate, projection: Not
 export async function listNoticeInbox(
   dependencies: InboxDependencies,
   accountId: string,
-  input: { limit: number; cursor?: string; selection?: InboxSelection },
+  input: { limit: number; cursor?: string; selection?: InboxSelection; kind?: InboxKindFilter },
 ): Promise<InboxListPage> {
   const visit = inboxReadVisit(dependencies);
   const accountRoute = route(accountId);
   if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 50) throw new RangeError('Invalid limit');
   const selection = inboxSelection(input.selection);
+  const kind = input.kind;
+  if (kind !== undefined && kind !== 'mention') throw new RangeError('Invalid notice kind filter');
   const actor = readerActor(visit, accountId);
   await assertCurrentInboxViewer(visit, accountId);
   const binding = {
@@ -217,6 +221,7 @@ export async function listNoticeInbox(
     query: {
       limit: input.limit,
       selection,
+      ...(kind === undefined ? {} : { kind }),
       clientId: actor.clientId,
       authnEpoch: actor.authnEpoch,
     },
@@ -243,6 +248,7 @@ export async function listNoticeInbox(
       seek = `AND (n.created_at,n.notice_id) < ($${values.length - 1}::timestamptz,$${values.length}::uuid)`;
     }
     const unreadSeek = selection === 'unread' ? `AND ${unreadSql()}` : '';
+    const kindSeek = kind === 'mention' ? "AND n.kind='mention'" : '';
     values.push(candidateLimit);
     const result = await client.query(
       `SELECT n.notice_id, n.kind, n.created_at, n.created_at::text AS created_at_key,
@@ -250,7 +256,7 @@ export async function listNoticeInbox(
               ${unreadSql()} AS unread
        FROM content.notice AS n
        LEFT JOIN content.notice_seen AS s ON s.route=n.route AND s.account_id=n.recipient_id
-       WHERE n.route=$1 AND n.recipient_id=$2 ${seek} ${unreadSeek}
+       WHERE n.route=$1 AND n.recipient_id=$2 ${kindSeek} ${seek} ${unreadSeek}
        ORDER BY n.created_at DESC,n.notice_id DESC LIMIT $${values.length}`,
       values,
     );
@@ -287,7 +293,9 @@ export async function listNoticeInbox(
     next,
     viewer: { accountId },
     selection,
-    actions: { markSeen: pageMarkSeen(accountId, items, next, selection) },
+    ...(kind === undefined ? {} : { kind }),
+    // A through mark would also acknowledge notices outside the filtered population.
+    actions: { markSeen: kind === undefined ? pageMarkSeen(accountId, items, next, selection) : null },
   };
 }
 

@@ -1,4 +1,10 @@
-import { DEFAULT_INBOX_SELECTION, type InboxPage, type InboxSelection, type ResolvedInboxPage } from './inbox-read';
+import {
+  DEFAULT_INBOX_SELECTION,
+  type InboxKindFilter,
+  type InboxPage,
+  type InboxSelection,
+  type ResolvedInboxPage,
+} from './inbox-read';
 import { composeInboxWork, MAX_INBOX_PRIOR_ADDRESSES } from './inbox-work';
 export {
   composeInboxWork,
@@ -10,9 +16,10 @@ export {
   MAX_INBOX_RETAINED_CURSORS,
 } from './inbox-work';
 
-/** Local to the mounted viewer owner; cursors are native opaque values bound to one selection. */
+/** Local to the mounted viewer owner; cursors are native opaque values bound to one filter scope. */
 export type InboxPagination = {
   selection: InboxSelection;
+  kind?: InboxKindFilter;
   /** The mounted viewer episode owns all addresses in this stack. */
   episode: number;
   /** Distinguishes fresh admissions of the same opaque address inside one mounted episode. */
@@ -27,6 +34,7 @@ export type InboxPagination = {
 
 export type InboxPageAddress = Readonly<{
   selection: InboxSelection;
+  kind?: InboxKindFilter;
   cursor: string | undefined;
   episode: number;
 }>;
@@ -48,12 +56,14 @@ export function inboxPaginationFor(
   episode = 0,
   readId = 0,
   cursor?: string,
+  kind?: InboxKindFilter,
 ): InboxPagination {
   return {
     ...emptyInboxPagination,
     selection,
     episode,
     readId,
+    ...(kind !== undefined ? { kind } : {}),
     ...(cursor !== undefined ? { cursor } : {}),
   };
 }
@@ -114,13 +124,14 @@ export function receiveInboxPage(
   const result = transportFailed && (!data || (data.signedIn && data.state === 'ready')) ? inboxTransportFailure : data;
   if (state.result === result) return state;
   if (result?.signedIn && result.state === 'ready') {
-    if (result.selection !== state.selection) return state;
+    if (result.selection !== state.selection || result.kind !== state.kind) return state;
     const items = distinctInboxNotices(result.items);
     const current = {
       items,
       next: result.next,
       viewer: result.viewer,
       selection: result.selection,
+      ...(result.kind === undefined ? {} : { kind: result.kind }),
       actions: result.actions,
     };
     // Keep the query data identity so a later render of the same page is a no-op.
@@ -187,7 +198,12 @@ export function nextInboxPage(state: InboxPagination): InboxPagination {
   if (!state.result?.signedIn || state.result.state !== 'ready') return state;
   const page = readableInboxPage(state);
   if (!page?.next || page.next === state.cursor) return state;
-  const address = Object.freeze({ selection: state.selection, cursor: state.cursor, episode: state.episode });
+  const address = Object.freeze({
+    selection: state.selection,
+    ...(state.kind === undefined ? {} : { kind: state.kind }),
+    cursor: state.cursor,
+    episode: state.episode,
+  });
   const history = [...state.history, address].slice(-MAX_INBOX_PRIOR_ADDRESSES);
   return {
     ...state,
@@ -210,6 +226,7 @@ export function previousInboxPage(state: InboxPagination): InboxPagination {
     !address ||
     !page ||
     address.selection !== state.selection ||
+    address.kind !== state.kind ||
     address.episode !== state.episode ||
     address.cursor === state.cursor
   )
@@ -229,10 +246,16 @@ export function previousInboxPage(state: InboxPagination): InboxPagination {
 /** A continuation can be retired by a deliberate first-page refresh after success or failure. */
 export function restartInboxPage(state: InboxPagination, forceRead = false): InboxPagination {
   if (!state.result?.signedIn || (state.cursor === undefined && state.history.length === 0 && !forceRead)) return state;
-  return inboxPaginationFor(state.selection, state.episode, state.readId + 1);
+  return inboxPaginationFor(state.selection, state.episode, state.readId + 1, undefined, state.kind);
 }
 
-/** Changing All/Unread always restarts without a cursor. */
-export function selectInboxPage(state: InboxPagination, selection: InboxSelection): InboxPagination {
-  return state.selection === selection ? state : inboxPaginationFor(selection, state.episode, state.readId + 1);
+/** Changing either filter always starts without a cursor. */
+export function selectInboxPage(
+  state: InboxPagination,
+  selection: InboxSelection,
+  kind?: InboxKindFilter,
+): InboxPagination {
+  return state.selection === selection && state.kind === kind
+    ? state
+    : inboxPaginationFor(selection, state.episode, state.readId + 1, undefined, kind);
 }

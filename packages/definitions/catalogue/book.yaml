@@ -95,7 +95,7 @@ classes:
     annotations:
       list_presentation:
         imageAspect: portrait
-        keyFacts: [schema:author, schema:datePublished, schema:numberOfPages]
+        keyFacts: [schema:author, schema:datePublished, schema:numberOfPages, schema:exampleOfWork]
       library:
         id: book.edition
         entryStateSet:

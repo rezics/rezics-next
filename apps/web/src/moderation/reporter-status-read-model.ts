@@ -95,6 +95,7 @@ export function createReporterStatusJourney(
   };
   let generation = 0;
   let busy = false;
+  let withdrawalReadback = false;
   const listeners = new Set<() => void>();
   const publish = (next: ReporterStatusResult) => {
     result = next;
@@ -114,8 +115,13 @@ export function createReporterStatusJourney(
     return result;
   };
   if (initial.readerOrigin && !own(initial)) owner.retire();
-  // Both explicit actions keep the initial scope and observation; loading replaces private fields immediately.
-  async function reread(from: 'loaded' | 'unavailable') {
+  const canWithdraw = () => {
+    if (!healthy() || !owner.canCommand()) return false;
+    const current = snapshot();
+    return current.state === 'loaded' && current.report.outcome === null;
+  };
+  // Every read keeps the initial browser observation; loading replaces private fields immediately.
+  async function reread(from: 'loaded' | 'unavailable', afterWithdrawal = false) {
     if (!healthy() || !owner.isCurrent() || busy || snapshot().state !== from) return;
     busy = true;
     const attempt = ++generation;
@@ -130,9 +136,14 @@ export function createReporterStatusJourney(
       else if (await owner.accepts(next)) {
         if (owner.owns(ticket) && attempt === generation) {
           if (next.result.state === 'loaded') {
-            if (source !== undefined && source !== next.result.nativeSourceFingerprint) return owner.retire();
-            source = next.result.nativeSourceFingerprint;
+            const nextSource = next.result.nativeSourceFingerprint;
+            if (afterWithdrawal && !nextSource) return publish(unavailable);
+            // The explicit command can advance the native token. This fresh read still has
+            // to satisfy the original browser, reporter, report ID and request-generation checks.
+            if (!afterWithdrawal && source !== undefined && source !== nextSource) return owner.retire();
+            source = nextSource;
           }
+          if (next.result.state !== 'unavailable') withdrawalReadback = false;
           resultOrigin = next.readerOrigin;
           publish(next.result);
         }
@@ -167,7 +178,13 @@ export function createReporterStatusJourney(
     },
     isConnected: () => healthy() && owner.isCurrent(),
     isCurrent: () => healthy() && owner.isCurrent() && owner.available() && snapshot().state === 'loaded',
-    retry: () => reread('unavailable'),
+    canWithdraw,
+    revalidateWithdrawal() {
+      if (!canWithdraw()) return;
+      withdrawalReadback = true;
+      return reread('loaded', true);
+    },
+    retry: () => reread('unavailable', withdrawalReadback),
     refresh: () => reread('loaded'),
   };
 }

@@ -20,7 +20,7 @@ definition list from `xl` (1280px) and a single column below that.
 | Created            | UTC readable time plus timezone name                                                           | same                                          | Time unavailable               |
 | Exact native time  | `createdAt` string in details                                                                  | same                                          | omitted when unreadable        |
 | Reason             | localized `spam` / `illegal` / `inappropriate` / `off_topic` / `other`, else the supplied text | omitted                                       | Reason unavailable             |
-| Resolution         | Actioned, Dismissed, or Pending review when `outcome` is null                                  | omitted; never relabelled as a report outcome | Resolution outcome unavailable |
+| Resolution         | Actioned, Dismissed, Withdrawn, or Pending review when `outcome` is null                       | omitted; never relabelled as a report outcome | Resolution outcome unavailable |
 | Report / appeal ID | report ID                                                                                      | appeal ID                                     | —                              |
 | Decision ID        | omitted                                                                                        | native decision reference                     | Decision reference unavailable |
 | Evidence           | submitted text                                                                                 | omitted                                       | No submitted evidence          |
