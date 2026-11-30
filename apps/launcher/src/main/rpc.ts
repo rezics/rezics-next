@@ -161,6 +161,8 @@ export function createDesktopRpc(
       return core.listPackages(catalogKind(kind), optionalText(query, 120), optionalText(cursor, 4096));
     },
     listReleases: (id, cursor) => core.listReleases(text(id), optionalText(cursor, 4096)),
+    readInstalledOpenSourceRelease: (id, cursor) =>
+      core.readInstalledOpenSourceRelease(text(id), optionalText(cursor, 4096)),
     reviewOpenSourceRelease: (ref) => core.reviewOpenSourceRelease(releaseReference(record(ref))),
     openOpenSourceCommit(review) {
       const fields = record(review);

@@ -22,6 +22,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pager, Pending, useAction, usePaging, useRemote } from './actions';
+import { InstalledReleaseCatalogue } from './installed-release-catalogue';
 import { MinecraftModFolderPanel } from './minecraft-mod-folder';
 import { OpenSourceReleaseReview, openSourceTarget } from './open-source-release-review';
 import { CatalogInstallReview, ModrinthInstallReview } from './package-install-review';
@@ -507,7 +508,12 @@ const fileIssueLabel = { missing: 'Missing file', damaged: 'Damaged file', unava
 
 type OpenSourceCatalogueApi = Pick<
   DesktopApi,
-  'listPackages' | 'listReleases' | 'reviewOpenSourceRelease' | 'installOpenSourceRelease' | 'openOpenSourceCommit'
+  | 'listPackages'
+  | 'listReleases'
+  | 'readInstalledOpenSourceRelease'
+  | 'reviewOpenSourceRelease'
+  | 'installOpenSourceRelease'
+  | 'openOpenSourceCommit'
 >;
 
 type CatalogBrowserProps =
@@ -531,15 +537,27 @@ export function OpenSourceGames({
   api,
   instances,
   onInstall,
+  installedRelease,
 }: {
   api: OpenSourceCatalogueApi;
   instances: Instance[];
   onInstall: (instance: Instance) => void;
+  installedRelease?: { instance: Instance; back: () => void };
 }) {
   return (
     <section className="section stack" aria-labelledby="open-source-games-heading">
       <h2 id="open-source-games-heading">Open-source games</h2>
-      <CatalogBrowser kind="native-game" api={api} instances={instances} onInstall={onInstall} />
+      {installedRelease ? (
+        <InstalledReleaseCatalogue
+          key={installedRelease.instance.id}
+          api={api}
+          instance={installedRelease.instance}
+          back={installedRelease.back}
+          onInstall={onInstall}
+        />
+      ) : (
+        <CatalogBrowser kind="native-game" api={api} instances={instances} onInstall={onInstall} />
+      )}
     </section>
   );
 }

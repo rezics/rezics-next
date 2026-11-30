@@ -1,17 +1,27 @@
-import type { OpenSourceArtifact, OpenSourceReleaseReview, ReleaseRef } from '@rezics/launcher-contract';
+import type {
+  CatalogRelease,
+  InstalledOpenSourceRelease,
+  OpenSourceArtifact,
+  OpenSourceArtifactIdentity,
+  OpenSourceReleaseReview,
+  OpenSourceReplacement,
+  ReleaseRef,
+} from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { chmod, copyFile, mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import * as v from 'valibot';
 import { downloadArtifact, hashArtifactFile, maxArtifactSize } from '../artifact.ts';
-import { openSourceArtifactSchema, type Catalog } from '../catalog.ts';
+import { CatalogRequestError, openSourceArtifactSchema, type Catalog } from '../catalog.ts';
 import { instanceFolder } from '../instance-files.ts';
 import { instanceView, type Instances, type StoredInstance } from '../instances.ts';
 import { fileInfo, isMissing, reclaimLocalTree } from '../storage.ts';
 
 const verifiedGameFile = 'verified-game';
 const repairFolder = '.open-source-repair';
+const releasePageSize = 25;
+const replacementReadConcurrency = 5;
 
 function instanceId(ref: ReleaseRef, artifact: OpenSourceArtifact) {
   const key = createHash('sha256')
@@ -20,11 +30,24 @@ function instanceId(ref: ReleaseRef, artifact: OpenSourceArtifact) {
   return `game-${key.slice(0, 8)}-${key.slice(8, 12)}-${key.slice(12, 16)}-${key.slice(16, 20)}-${key.slice(20, 32)}`;
 }
 
+function hostBuild(artifacts: OpenSourceArtifact[]) {
+  return artifacts.find(({ platform, arch }) => platform === process.platform && arch === process.arch);
+}
+
 function buildForThisHost(artifacts: OpenSourceArtifact[]) {
-  const match = artifacts.find(({ platform, arch }) => platform === process.platform && arch === process.arch);
+  const match = hostBuild(artifacts);
   if (!match) throw new Error(`This release has no build for ${process.platform} ${process.arch}.`);
   if (match.size > maxArtifactSize) throw new Error('The game exceeds the supported download size.');
   return match;
+}
+
+function artifactIdentity({ platform, arch, size, sha256 }: OpenSourceArtifact): OpenSourceArtifactIdentity {
+  return { platform, arch, size, sha256 };
+}
+
+function catalogueNotFound(error: unknown): undefined {
+  if (error instanceof CatalogRequestError && error.status === 404) return undefined;
+  throw error;
 }
 
 export class OpenSourceGames {
@@ -33,6 +56,81 @@ export class OpenSourceGames {
     private readonly instances: Instances,
     private readonly fetcher: typeof fetch,
   ) {}
+
+  async readInstalledRelease(id: string, cursor?: string): Promise<InstalledOpenSourceRelease> {
+    const instance = await this.instances.find(id);
+    if (instance.kind !== 'local' || !instance.openSource) throw new Error('Select an installed open-source game.');
+    const { packageId, releaseId, version, artifact } = instance.openSource;
+    const pinned = artifactIdentity(v.parse(openSourceArtifactSchema, artifact));
+    const installed = { packageId, releaseId, version, artifact: pinned };
+    const signal = AbortSignal.timeout(20_000);
+    let exact: CatalogRelease | undefined;
+    try {
+      exact = await this.catalog.exact({ packageId, releaseId }, signal).catch(catalogueNotFound);
+    } catch {
+      return { installed, status: 'unknown' };
+    }
+    if (exact) {
+      const published =
+        'artifacts' in exact &&
+        exact.artifacts.find(({ platform, arch }) => platform === pinned.platform && arch === pinned.arch);
+      const matches =
+        published && exact.version === version && published.size === pinned.size && published.sha256 === pinned.sha256;
+      return { installed, status: matches ? 'published' : 'metadata-changed' };
+    }
+
+    const replacements = await this.replacementPage(installed, cursor, signal).catch(() => null);
+    return { installed, status: 'unavailable', replacements };
+  }
+
+  private async replacementPage(
+    { packageId, releaseId, artifact }: InstalledOpenSourceRelease['installed'],
+    cursor: string | undefined,
+    signal: AbortSignal,
+  ) {
+    const page = await this.catalog.releases(packageId, cursor, signal);
+    if (page.items.length > releasePageSize) throw new Error('The catalogue returned too many releases.');
+    const ids = [
+      ...new Set(
+        page.items.flatMap((release) =>
+          release.packageId === packageId &&
+          release.id !== releaseId &&
+          'artifacts' in release &&
+          hostBuild(release.artifacts)
+            ? [release.id]
+            : [],
+        ),
+      ),
+    ];
+    const items: OpenSourceReplacement[] = [];
+    const replacements = { items, nextCursor: page.nextCursor };
+    if (!ids.length) return replacements;
+    const pkg = await this.catalog.package(packageId, signal).catch(catalogueNotFound);
+    if (!pkg) return replacements;
+    if (pkg.kind !== 'native-game') throw new Error('The catalogue returned a different package kind.');
+
+    for (let offset = 0; offset < ids.length; offset += replacementReadConcurrency) {
+      // The browse page discovers candidates. Exact reads supply the build and provenance used in the offer.
+      const releases = await Promise.all(
+        ids
+          .slice(offset, offset + replacementReadConcurrency)
+          .map((id) => this.catalog.exact({ packageId, releaseId: id }, signal).catch(catalogueNotFound)),
+      );
+      for (const release of releases) {
+        if (!release || !('artifacts' in release)) continue;
+        const build = hostBuild(release.artifacts);
+        if (!build || build.size > maxArtifactSize || build.sha256 === artifact.sha256) continue;
+        items.push({
+          id: release.id,
+          version: release.version,
+          provenance: release.provenance,
+          publisher: pkg.publisher,
+          artifact: artifactIdentity(build),
+        });
+      }
+    }
+    return replacements;
+  }
 
   async review(ref: ReleaseRef, signal?: AbortSignal): Promise<OpenSourceReleaseReview> {
     const [pkg, release] = await Promise.all([

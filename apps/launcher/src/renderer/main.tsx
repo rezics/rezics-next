@@ -52,7 +52,7 @@ type GameNavigation = { panel: string; focusId?: string };
 type View =
   | { type: 'library' }
   | { type: 'installed' }
-  | { type: 'open-source' }
+  | { type: 'open-source'; from?: Instance }
   | { type: 'extensions' }
   | { type: 'archive' }
   | { type: 'game'; instance: Instance; navigation?: GameNavigation }
@@ -147,6 +147,7 @@ function Launcher() {
 
   const game =
     view.type === 'game' ? (instances.data?.find(({ id }) => id === view.instance.id) ?? view.instance) : undefined;
+  const releaseInstance = view.type === 'open-source' ? view.from : undefined;
   const Creator =
     view.type === 'create' && view.kind !== 'local' ? bundledFrontendPlugins[view.kind].create.Component : undefined;
 
@@ -270,7 +271,14 @@ function Launcher() {
             <Failure error={libraryAction.error} />
           </div>
         ) : view.type === 'open-source' ? (
-          <OpenSourceGames api={api} instances={instances.data ?? []} onInstall={created} />
+          <OpenSourceGames
+            api={api}
+            instances={instances.data ?? []}
+            onInstall={created}
+            {...(releaseInstance && {
+              installedRelease: { instance: releaseInstance, back: () => openGame(releaseInstance) },
+            })}
+          />
         ) : view.type === 'archive' ? (
           <ArchivedInstances api={api} back={openInstalled} openInstance={created} />
         ) : view.type === 'create' ? (
@@ -293,6 +301,7 @@ function Launcher() {
             refresh={instances.reload}
             openInstance={created}
             openArchive={openArchive}
+            openCatalogue={() => setView({ type: 'open-source', from: game })}
             preparation={preparations.get(game.id)}
             preparingMinecraft={activePreparations.length > 0}
             initialNavigation={view.navigation}
@@ -354,6 +363,7 @@ function Game({
   refresh,
   openInstance,
   openArchive,
+  openCatalogue,
   preparation,
   preparingMinecraft,
   initialNavigation,
@@ -364,6 +374,7 @@ function Game({
   refresh: () => void;
   openInstance: (instance: Instance) => void;
   openArchive: () => void;
+  openCatalogue: () => void;
   preparation: MinecraftPreparation | undefined;
   preparingMinecraft: boolean;
   initialNavigation: GameNavigation | undefined;
@@ -481,6 +492,11 @@ function Game({
           </div>
         </div>
         <div className="actions">
+          {instance.openSource && (
+            <Button variant="outline" onClick={openCatalogue}>
+              View release in catalogue
+            </Button>
+          )}
           {instance.openSource && (
             <Button
               id="open-source-repair"

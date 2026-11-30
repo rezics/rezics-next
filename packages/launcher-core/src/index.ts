@@ -1503,6 +1503,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       ),
     listPackages: (kind, q, cursor) => packages.catalog.list(kind, q, cursor),
     listReleases: (id, cursor) => packages.catalog.releases(id, cursor),
+    readInstalledOpenSourceRelease: (id, cursor) => openSource.readInstalledRelease(id, cursor),
     reviewOpenSourceRelease: (ref, signal?: AbortSignal) => openSource.review(ref, signal),
     async openOpenSourceCommit(ref) {
       const { release } = await openSource.confirm(ref);
