@@ -10,11 +10,11 @@ import {
 import { QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { expect, userEvent, within, waitFor } from 'storybook/test';
-import { DependencyUnavailablePage } from '../shell/dependency-recovery/page';
-import { applyDependencyErrorComponents } from '../shell/dependency-recovery/route-error';
-import { requirePrivatePageAccess } from '../session/guard';
-import { sessionQueryKey } from '../session/browser-state';
-import { m } from '../paraglide/messages.js';
+import { DependencyUnavailablePage } from '../../../shell/dependency-recovery/page';
+import { applyDependencyErrorComponents } from '../../../shell/dependency-recovery/route-error';
+import { requirePrivatePageAccess } from '../../../session/guard';
+import { sessionQueryKey } from '../../../session/browser-state';
+import { m } from '../../../paraglide/messages.js';
 
 const desktop1440 = { name: 'Desktop 1440', styles: { width: '1440px', height: '900px' }, type: 'desktop' };
 const meta = {

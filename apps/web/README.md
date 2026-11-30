@@ -1348,10 +1348,10 @@ announce failure without exposing diagnostics. Leaving the route or replacing th
 loader/session owners retain authority over current private data. Same-address retries preserve focus; navigation
 continues to focus the existing skip target. Controls wrap long strings and retain 44px phone targets.
 
-Prepared interaction stories live in `15-route-state-recovery.stories.tsx`; ordinary recorded loader recovery also
-remains in `shell-errors.stories.tsx`. The bounded fixtures cover direct entry, contextual loading, missing/closed,
-failed retry, recovery and leaving a pending visit, including account replacement. Tests live in
-`tests/15-route-state-recovery.test.tsx` and the existing shell pending and page-head regressions.
+The [prepared route stories](src/stories/site-shell/recovery/prepared-route-states.stories.tsx) open in their
+loading state. The [route error stories](src/stories/site-shell/recovery/route-errors.stories.tsx) exercise the
+ordinary offer route with simulated responses for missing, closed and retryable errors. The
+[route recovery test](tests/15-route-state-recovery.test.tsx) also covers leaving a pending visit and account replacement.
 
 ### Session state
 
