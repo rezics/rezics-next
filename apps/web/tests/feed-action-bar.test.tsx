@@ -329,6 +329,16 @@ test('signed-out votes, reply, Library and overflow keep the localized return ta
   expect(reads).toHaveLength(0);
 });
 
+test('a signed-out detail keeps the admitted report owner while an anonymous feed row keeps its sign-in menu', async () => {
+  let reports = 0;
+  const overflow = <button onClick={() => reports++}>Report admitted post</button>;
+  await paint(<FeedActionBar {...props()} signedIn={false} layout="detail" overflow={overflow} />);
+  await click(button('Report admitted post'));
+  expect(reports).toBe(1);
+  await paint(<FeedActionBar {...props()} signedIn={false} overflow={overflow} />);
+  expect(button('Report admitted post')).toBeNull();
+});
+
 test('native share does not copy on success or cancellation; clipboard failure offers the admitted URL', async () => {
   const native: ShareData[] = [];
   const copies: string[] = [];

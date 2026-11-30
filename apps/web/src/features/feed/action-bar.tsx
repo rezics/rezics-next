@@ -447,7 +447,8 @@ function ActionVisit({
   const signIn = websiteSignInHref(href ?? `/${locale}`);
   const shareHref = publicShareHref ?? href;
   const available = origin?.isCurrent() ?? true;
-  const activeOverflow = signedIn ? overflow : undefined;
+  // A detail host owns report admission for its exact thread or post, including guests.
+  const activeOverflow = layout === 'detail' || signedIn ? overflow : undefined;
   const shareLabel = <span className="sr-only sm:not-sr-only">{m.thread_reading_share({}, options)}</span>;
   const shareClass = actionClass;
 

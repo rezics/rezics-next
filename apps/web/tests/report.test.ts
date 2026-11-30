@@ -518,21 +518,29 @@ test(
     admitBoardReader = reader.promise;
     onBoardReaderRequest = reading.resolve;
     let boardPage: Page | undefined;
+    const waitingForRead = setTimeout(
+      () => reading.reject(new Error('No signed-in Board read after hydration')),
+      120_000,
+    );
     const opening = open(`/en/boards/${id(1)}`, true, {
       subject: id(90),
       waitUntil: 'domcontentloaded',
+    }).then((opened) => {
+      boardPage = opened.page;
+      return opened;
     });
     try {
-      await Promise.race([
-        reading.promise,
-        opening.then(() => {
-          throw new Error('Board opened without the current signed-in native read');
-        }),
-      ]);
+      // A public document may hydrate before the exact signed-in reader begins its private refresh.
+      await Promise.race([reading.promise, opening.then(() => reading.promise)]);
+      if (boardPage) {
+        const ready = boardPage
+          .getByRole('button', { name: 'Board actions', exact: true })
+          .and(boardPage.locator(':enabled'));
+        expect(await ready.count()).toBe(0);
+      }
       expect(writes()).toHaveLength(0);
       reader.resolve();
       const { page, access } = await opening;
-      boardPage = page;
       const actions = page.getByRole('button', { name: 'Board actions', exact: true });
       const ready = actions.and(page.locator(':enabled'));
       await ready.waitFor();
@@ -568,6 +576,7 @@ test(
         expect.objectContaining({ authorization: `Bearer ${access}` }),
       ]);
     } finally {
+      clearTimeout(waitingForRead);
       reader.resolve();
       admitBoardReader = undefined;
       onBoardReaderRequest = undefined;
