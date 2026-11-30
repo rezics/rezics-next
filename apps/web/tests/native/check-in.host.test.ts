@@ -11,7 +11,7 @@ import {
   grantCatalogueReviewAuthority,
 } from './catalogue-review-fixture';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle';
-import { nativeRouteOf, requestNativeCommunity, waitForRealmMembership } from './native-realms-spaces-fixture';
+import { requestNativeCommunity, waitForRealmMembership } from './native-realms-spaces-fixture';
 import { startNativeWebStack, type NativeWebStack } from './stack';
 
 const lifecycle = new NativeTestLifecycle('signed-in Global and Space check-in');
@@ -24,23 +24,23 @@ let accountId: string;
 let spaces: { id: string; realmId: string; name: string }[];
 let globalSubject: { id: string; href: string };
 
-async function createMemberSpace(name: string) {
-  const space = await requestNativeCommunity(stack, 'alice', 'POST', '/v1/spaces', { title: `${name} Space` });
-  expect(space.status).toBe(201);
+async function createMemberSpace(name: string, owner: 'alice' | 'bob') {
+  const space = await requestNativeCommunity(stack, owner, 'POST', '/v1/spaces', { title: `${name} Space` });
+  expect(space.status, JSON.stringify(space.data)).toBe(201);
   const id = space.data.space.spaceId as string;
-  const created = await requestNativeCommunity(stack, 'alice', 'POST', '/v1/realms', {
+  const created = await requestNativeCommunity(stack, owner, 'POST', '/v1/realms', {
     spaceId: id,
     title: name,
     visibility: 'public',
     contextId: PAGE_GLOBAL_CONTEXT,
   });
-  expect(created.status).toBe(201);
+  expect(created.status, JSON.stringify(created.data)).toBe(201);
   const realmId = created.data.realm.realmId as string;
   const membership = `/v1/realms/${realmId}/membership`;
   const viewer = await requestNativeCommunity(stack, 'alice', 'GET', `/v1/realms/${realmId}/members/me`);
   if (viewer.status !== 200 || viewer.data.state !== 'member') {
     const joined = await requestNativeCommunity(stack, 'alice', 'POST', membership);
-    expect(joined.status).toBe(202);
+    expect(joined.status, JSON.stringify(joined.data)).toBe(202);
     await waitForRealmMembership(stack, realmId, 'alice', 'member');
   }
   return { id, realmId, name };
@@ -73,17 +73,15 @@ nativeBeforeAll(lifecycle, 900_000, async () => {
     valid: '(,)',
   });
   expect(granted.status, JSON.stringify(granted.data)).toBe(201);
-  spaces = [];
-  for (const name of names) spaces.push(await createMemberSpace(name));
-  globalSubject = await createGlobalAdoption();
-  const realmId = spaces[0]!.realmId;
-  const publisher = await requestNativeCommunity(stack, 'governor', 'POST', '/v1/grants', {
-    resource: { route: nativeRouteOf(realmId), id: realmId },
+  const owner = await requestNativeCommunity(stack, 'governor', 'POST', '/v1/grants', {
+    resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
     subject: { kind: 'account', id: (await stack.authPersona('bob')).accountId },
-    actions: ['realm:publish'],
+    actions: ['space:create', 'realm:create'],
     valid: '(,)',
   });
-  expect(publisher.status, JSON.stringify(publisher.data)).toBe(201);
+  expect(owner.status, JSON.stringify(owner.data)).toBe(201);
+  spaces = [await createMemberSpace(names[0], 'bob'), await createMemberSpace(names[1], 'alice')];
+  globalSubject = await createGlobalAdoption();
   auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
 });
 nativeAfterAll(lifecycle, 180_000);
@@ -139,13 +137,6 @@ nativeTest(
     await chosen.getByRole('button', { name: 'Claim XP', exact: true }).click();
     await browserExpect(chosen.getByText('We couldn’t verify an eligible adoption for that subject.')).toBeVisible();
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
-    const publication = await requestNativeCommunity(stack, 'bob', 'POST', `/v1/realms/${first.realmId}/publications`, {
-      subjectId: globalSubject.id,
-    });
-    expect(publication.status, JSON.stringify(publication.data)).toBe(201);
-    await chosen.getByRole('button', { name: 'Claim XP', exact: true }).click();
-    await browserExpect(chosen.getByText(/Level \d+ · 25 XP/)).toBeVisible();
-    await browserExpect(chosen.getByText('XP claimed for today', { exact: true })).toBeVisible();
     await picker.selectOption(second.id);
     const other = page.getByRole('region', { name: second.name, exact: true });
     await browserExpect(other.getByRole('button', { name: 'Check in', exact: true })).toBeEnabled();
@@ -166,13 +157,49 @@ nativeTest(
       [`${globalCheckIn}/xp`, 200],
       [firstSpaceCheckIn, 200],
       [`${firstSpaceCheckIn}/xp`, 422],
-      [`${firstSpaceCheckIn}/xp`, 200],
     ]);
     expect(
       writes
         .filter((request) => request.responseStatus === 200)
         .every((request) => request.access?.actorId === accountId),
     ).toBe(true);
+  },
+  lifecycle,
+);
+
+nativeTest(
+  'The phone earns Space XP after that Realm independently publishes the adopted subject',
+  420_000,
+  async () => {
+    const first = spaces[0]!;
+    const publication = await requestNativeCommunity(stack, 'bob', 'POST', `/v1/realms/${first.realmId}/publications`, {
+      subjectId: globalSubject.id,
+    });
+    expect(publication.status, JSON.stringify(publication.data)).toBe(201);
+
+    const context = await auth.newContext('alice');
+    const page = (await auth.signIn('alice', { sessionOnly: true, context })).continueOnPage();
+    await auth.settlePageApp();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openFromAccountMenu(page, 'phone');
+    await page.getByRole('combobox', { name: 'Space' }).selectOption(first.id);
+    const chosen = page.getByRole('region', { name: first.name, exact: true });
+    await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
+    const checkIn = chosen.getByRole('button', { name: 'Check in', exact: true });
+    if (await checkIn.count()) await checkIn.click();
+    await browserExpect(chosen.getByRole('button', { name: 'Checked in', exact: true })).toBeDisabled();
+    const claims = (await stack.sampleKernelRequests()).length;
+    await chosen.getByRole('textbox', { name: 'Subject link or ID' }).fill(globalSubject.id);
+    await chosen.getByRole('button', { name: 'Claim XP', exact: true }).click();
+    await browserExpect(chosen.getByText(/Level \d+ · 25 XP/)).toBeVisible();
+    await browserExpect(chosen.getByText('XP claimed for today', { exact: true })).toBeVisible();
+
+    await stack.syncKernelRequests();
+    const path = `/v1/checkIn/spaces/${first.id}/xp`;
+    const writes = (await stack.sampleKernelRequests())
+      .slice(claims)
+      .filter((request) => request.method === 'POST' && request.url === path && !request.fixtureRequest);
+    expect(writes.map((request) => [request.responseStatus, request.access?.actorId])).toEqual([[200, accountId]]);
   },
   lifecycle,
 );

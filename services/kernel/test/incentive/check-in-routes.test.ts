@@ -21,21 +21,17 @@ function xp(taskId: 'catalogue_adoption' | 'space_publication', totalXp: 0 | 25)
 test('mounted Check-in grants make both tracks independently usable and isolate exact Space awards', async () => {
   const fixture = await postPublicationFixture();
   try {
-    const { author, pool, system, realm } = fixture;
+    const { author, pool, system } = fixture;
     const contributor = author.actor.accountId;
     const editor = system.actors.other.actor.accountId;
-    const spaceA = realm.spaceId as string;
-    const { space: second } = await fixture.command('/v1/spaces', { title: 'Another Space' });
-    const spaceB = second.spaceId as string;
-    await fixture.command('/v1/realms', {
-      spaceId: spaceB,
-      title: 'Another public Realm in the same Context',
-      visibility: 'public',
-      contextId: GLOBAL_CONTEXT.id,
-    });
     await installIdentityGrants(pool, GLOBAL_CONTEXT.id, contributor, ['gate:any', 'statement:propose']);
-    await installIdentityGrants(pool, GLOBAL_CONTEXT.id, editor, ['subject:create', 'context:accept', 'context:adopt']);
-    await installIdentityGrants(pool, realm.realmId, editor, ['realm:publish']);
+    await installIdentityGrants(pool, GLOBAL_CONTEXT.id, editor, [
+      'subject:create',
+      'context:accept',
+      'context:adopt',
+      'space:create',
+      'realm:create',
+    ]);
 
     async function call(
       path: string,
@@ -47,6 +43,28 @@ test('mounted Check-in grants make both tracks independently usable and isolate 
       expect(response.status, JSON.stringify({ path, ...response.value })).toBe(status);
       return response.value;
     }
+
+    const { space: first } = await call('/v1/spaces', 201, { title: 'Editor’s Space' }, { other: true });
+    const spaceA = first.spaceId as string;
+    const { realm } = await call(
+      '/v1/realms',
+      201,
+      {
+        spaceId: spaceA,
+        title: 'Public Realm owned by the editor',
+        visibility: 'public',
+        contextId: GLOBAL_CONTEXT.id,
+      },
+      { other: true },
+    );
+    const { space: second } = await fixture.command('/v1/spaces', { title: 'Another Space' });
+    const spaceB = second.spaceId as string;
+    await fixture.command('/v1/realms', {
+      spaceId: spaceB,
+      title: 'Another public Realm in the same Context',
+      visibility: 'public',
+      contextId: GLOBAL_CONTEXT.id,
+    });
 
     async function setGrants(grants: readonly string[]) {
       await pool.query(
