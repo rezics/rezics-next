@@ -68,6 +68,7 @@ import settle from './identity-epoch-participant-settle.sql';
 import fence from './identity-epoch-participant-fence.sql';
 import { OpenSearchError, type OpenSearch, type SearchRequestOptions, type SearchRequestWork } from './opensearch.ts';
 import { subjectPartition, type SubjectListingSource, type SubjectSource } from './source.ts';
+import { prepareSubjectRelayActions } from './subject-relay-actions.ts';
 import {
   decodeRejectedSubjectRelay,
   findSubjectRelayReplayCandidates,
@@ -1947,13 +1948,24 @@ export function createSearchWriterGuard(options: {
   }
 
   const pending = unavailable('Search writer is enrolled, structurally closed, or awaiting owner custody');
-  const prepareActions = async (partition: number, actionIds: readonly string[], floor: bigint) => {
+  const prepareActions = async (
+    partition: number,
+    actionIds: readonly string[],
+    floor: bigint,
+    ordinaryRelay = false,
+  ) => {
     const { snapshot } = await indexObservation(partition, actionIds);
     const subjects = validateIndexObservation(snapshot, partition, actionIds, floor);
     const visible = actionIds.filter((id) => {
       const subject = subjects.get(id);
       return subject?.visibility === 'visible' && subject.redirect === null;
     });
+    if (ordinaryRelay && visible.length) {
+      const actions = await prepareSubjectRelayActions(options.search, options.index, snapshot, actionIds, () =>
+        options.listing.read(partition, visible),
+      );
+      return { actions, position: snapshot.position };
+    }
     const counts = visible.length ? await options.listing.read(partition, visible) : undefined;
     const actions = await prepareBoundedSortKeys(
       options.search,
@@ -3170,7 +3182,7 @@ export function createSearchWriterGuard(options: {
       };
       try {
         const floor = receipt.position > obligation ? receipt.position : obligation;
-        const { actions, position } = await prepareActions(partition, ids, floor);
+        const { actions, position } = await prepareActions(partition, ids, floor, relay);
         const intents = relay ? actions.map(subjectRelayIntent) : null;
         await checkAllocation();
         // Native CAS makes pre-dispatch recovery revoke a delayed continuation before external I/O.
