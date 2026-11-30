@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import { subjectHref } from '../../../subject/subject-href';
+import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
 import { CandidateValue } from '../data';
 import { CoverList } from '../cover-list';
 import type { Item, OverviewValue } from '../overview';
@@ -71,7 +71,7 @@ export function WorkRelation({
   }, [restoreFocus]);
   const o = { locale: value.locale as never };
   const holderLabel = relation.direction === 'in' ? relation.label : (value.subjectLabel ?? value.unlabelled);
-  const holderHref = subjectHref({ id: relation.holder, label: holderLabel }, value.locale).href;
+  const holder = subjectHref({ id: relation.holder, label: holderLabel }, value.locale);
   const BaseLink = value.link;
   const EndpointLink: PageLink = (props) => <BaseLink {...props} />;
   const evidenceReturn = returnToFor?.('evidence') ?? returnHref;
@@ -158,7 +158,7 @@ export function WorkRelation({
           {label}
         </h4>
         <p>
-          <HolderLink href={holderHref} className={action}>
+          <HolderLink href={holder.href} className={action}>
             {holderLabel}
           </HolderLink>
         </p>
@@ -207,12 +207,12 @@ export function WorkRelation({
           </p>
         </details>
         <nav className="flex min-w-0 flex-wrap gap-3" aria-labelledby={heading}>
-          <HolderLink href={`${holderHref}/details`} className={action}>
+          <Link href={subjectUrlForView(holder, 'details')} className={action}>
             {m.subject_details({}, o)}
-          </HolderLink>
-          <HolderLink href={`${holderHref}/sources`} className={action}>
+          </Link>
+          <Link href={`${holder.href}/sources`} className={action}>
             {m.subject_sources({}, o)}
-          </HolderLink>
+          </Link>
           <ValueExplanationEntry
             link={Link}
             {...(evidenceReturn ? { returnTo: evidenceReturn } : {})}

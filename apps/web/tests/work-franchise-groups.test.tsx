@@ -219,13 +219,16 @@ test('mounted groups preserve originals, gated evidence, human labels and exact 
     expect(explanation.open).toBe(false);
     expect(document.activeElement).toBe(explanation.querySelector('summary'));
     const links = [...inverse.querySelectorAll<HTMLAnchorElement>('a')];
+    const details = links.find((a) => new URL(a.href).pathname.endsWith('/details'))!;
     const sources = links.find((a) => new URL(a.href).pathname.endsWith('/sources'))!;
     const why = links.find((a) => new URL(a.href).pathname.endsWith('/value'))!;
-    expect(new URL(sources.href).pathname).toContain(id(2));
+    for (const link of [details, sources]) {
+      expect(new URL(link.href).pathname.split('/').slice(1, 4)).toEqual(['en', 'subjects', id(2)]);
+    }
     expect(new URL(why.href).searchParams.get('statement')).toBe(id(20));
     expect(new URL(why.href).searchParams.get('context')).toBe(id(4));
     const peer = links.find((a) => a.lang === 'ja')!;
-    for (const link of [sources, why, peer]) {
+    for (const link of [details, sources, why, peer]) {
       const via = new URL(link.href).searchParams.get('via')!;
       expect(subjectVisitReturn(via, 'en')).toBe(via);
       expect(workFranchiseReturn(new URL(via, 'https://site.test').hash)).toMatchObject({
