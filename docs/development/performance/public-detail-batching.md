@@ -2,6 +2,19 @@
 
 Price a set-oriented read of several independently requested public Subjects at the native Detail boundary. One owner transaction could serve several simultaneous originals at the same eligible read phase. Keep the primary read and the later summary in separate cohorts. The first implementation discriminator uses pairs of different works. Same-key coalescing in a few-millisecond gather window finds no recurring title on the ideal offered schedule.
 
+## Complete public Detail under sustained arrivals
+
+The public property-presence change at `ee93e0da191` reduced CPU for the full anonymous response. Two 20-second windows per arm on the same private PostgreSQL 19rc1 clone compared the control at `ce1236` with that candidate in control, candidate, candidate, control order. Each window offered exactly 15,000 requests across the 72 original works. An independent ledger grader checked the body digest, Subject ID and kind of each successful response against the original oracle. Both arms also matched all 111 reference bodies before timing. The later crowded-route seek has its own native qualification. These timings price the earlier property-presence change. [Independent four-window grade](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/canonical/detail-sustained/abba-750-verified.json)
+
+| Window | Correct within 20 s | Correct/s | 503 overload | Application + PG CPU-ms per correct in window | Offered-to-exact p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control 1 | 13,272 | 663.6 | 1,612 | 10.322 | No finite p95 |
+| Candidate 1 | 14,740 | 737.0 | 257 | 7.708 | 252.5 ms |
+| Candidate 2 | 14,934 | 746.7 | 54 | 6.181 | 95.0 ms |
+| Control 2 | 13,224 | 661.2 | 1,631 | 10.350 | No finite p95 |
+
+The two-window control delivered 662.40 correct/s and spent 10.336 application plus PostgreSQL CPU-ms per useful completion. The candidate delivered 741.85/s at 6.940 CPU-ms. CPU includes drain, with in-window correct completions as the denominator. Both candidate windows meet the conditional 8.1333 CPU-ms allocation on this local workload. One met the 100-ms offered-to-exact p95. Candidate 1's 257 overloads clustered in five one-second arrival intervals across 66 works. Candidate 2 and control 2 overlapped a separate local PostgreSQL doing SQL type analysis. The contribution from that other process to service time is unknown. Warm-up, four preopened pools, recurring requests to 72 works, four application processes on CPUs 0–11 and PostgreSQL capped at four CPU cores define the comparison. The clone has the same logical 861-version catalogue and different physical tuple layouts after dump/restore. Cold growth, registered-A hardware and the three-route mixed score require separate evidence. [Logical clone identity and physical differences](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/canonical/detail-sustained/database-receipt.json)
+
 ## Current Detail and paged revision history
 
 Ordinary Detail returns the current visible work. Opening history uses a separate query ordered by descending revision within the requested Subject. Its default page contains 20 summaries. The additional row determines continuation, and the next page starts below the last displayed revision. A 33-revision work in the restored original roster returned revisions 33 through 14, then 13 through 1. Opening a listed revision has its own API. Price history as a paged query. The single-A 150/s ranked Search target prices full-text ranking separately. [Latest holder](../../../services/kernel/src/semantic/read-subject.sql) · [Page contract](../../../services/kernel/src/semantic/candidate-read.ts) · [Revision range](../../../services/kernel/src/semantic/candidates-read-revisions.sql)
