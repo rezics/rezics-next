@@ -30,7 +30,8 @@ nativeTest(
       await body.waitFor({ state: 'visible' });
       expect(await page.locator('[data-slot="downloaded-book-chapter"]').count()).toBe(0);
 
-      await page.getByRole('button', { name: 'Contents', exact: true }).click();
+      const reader = page.locator('[data-slot="hosted-book-reader"]');
+      await reader.getByRole('button', { name: 'Contents', exact: true }).first().click();
       const chapter = page
         .locator(`li[data-occurrence="${fixture.manifest.resolution.occurrence.occurrenceId}"]`)
         .locator('a[href*="view=chapter"]')
@@ -89,6 +90,7 @@ nativeTest(
       expect(url.pathname).toBe(expected.pathname);
       for (const [key, value] of expected.searchParams) expect(url.searchParams.get(key)).toBe(value);
 
+      expect(await downloaded.getByRole('button', { name: 'Contents', exact: true }).count()).toBe(0);
       await downloaded.getByRole('button', { name: 'Remove download' }).click();
       await page.getByText('This chapter is not downloaded on this device.', { exact: true }).waitFor();
       await body.waitFor({ state: 'detached' });
