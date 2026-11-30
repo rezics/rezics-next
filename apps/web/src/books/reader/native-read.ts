@@ -1,12 +1,18 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { documentPhotoAlts } from '@rezics/document';
 import * as v from 'valibot';
 import { hasKernelOrigin, kernelClient } from '../../kernel/client';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { recordPageReadCacheControl } from '../../security/page-cache';
 import type { SessionEnv } from '../../session/client';
 import { carriesSession } from '../../session/csrf';
+import {
+  DOCUMENT_MEDIA_LIMIT,
+  loadDocumentMedia,
+  type DocumentImagePresentation,
+} from '../../threads/document-media';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { createHostedCatalogueApi, hostedId } from './native-api';
 import { bookLanguagePreferenceSchema } from './address';
@@ -79,12 +85,16 @@ type HostedBookReadInput = {
   currentReleaseRevisionId: string;
   currentStructureRevisionId: string;
 };
-/** Renderer callbacks stay in the mounted reader; only the exact document crosses the BFF boundary. */
+/** Renderer callbacks stay in the mounted reader. The wire carries the exact document and admitted image facts. */
 type HostedBookWireResult =
   | Exclude<BookReadResult, { state: 'ready' }>
   | {
       state: 'ready';
-      page: BookContentsPage | (Omit<BookChapterPage, 'body'> & { body: Pick<BookDocument, 'document'> });
+      page:
+        | BookContentsPage
+        | (Omit<BookChapterPage, 'body'> & {
+            body: Pick<BookDocument, 'document'> & { images?: readonly DocumentImagePresentation[] };
+          });
     };
 
 /** A private BFF observation. Expected browser identity can only narrow the actually prepared viewer. */
@@ -106,6 +116,7 @@ export const readNativeHostedBook = createServerFn({ method: 'GET' })
       // Hosted reading never enters kernelClient's development fixture transport.
       if (!hasKernelOrigin()) return { state: 'unavailable' };
       const client = kernelClient(data.request.locale, authorization ?? undefined);
+      let chapterImages: readonly DocumentImagePresentation[] = [];
       const result = await readHostedBook(
         createHostedCatalogueApi(client, authorization, incoming.signal),
         data.request,
@@ -115,6 +126,15 @@ export const readNativeHostedBook = createServerFn({ method: 'GET' })
         {
           releaseRevisionId: data.currentReleaseRevisionId,
           structureRevisionId: data.currentStructureRevisionId,
+        },
+        async (document, threadId) => {
+          const ids = [...documentPhotoAlts(document.doc, true).keys()]
+            .filter((id) => v.is(hostedId, id))
+            .slice(0, DOCUMENT_MEDIA_LIMIT);
+          if (!ids.length) return;
+          const media = await loadDocumentMedia(client, ids, authorization, incoming.signal);
+          if (media.kind === 'ready')
+            chapterImages = [...media.images.values()].filter((image) => image.containerId === threadId);
         },
       );
       if (
@@ -127,7 +147,13 @@ export const readNativeHostedBook = createServerFn({ method: 'GET' })
         if (result.page.kind === 'chapter')
           return {
             state: 'ready',
-            page: { ...result.page, body: { document: result.page.body.document } },
+            page: {
+              ...result.page,
+              body: {
+                document: result.page.body.document,
+                ...(chapterImages.length ? { images: chapterImages } : {}),
+              },
+            },
           };
         return { state: 'ready', page: result.page };
       }

@@ -283,6 +283,8 @@ export declare function createSearchWriterGuard(options: {
     listing: SubjectListingSource;
     /** Live relay replay can replace undispatched enrollments and reconcile dispatched writes. */
     recoverRelayEnrollment?: true;
+    /** Retain the complete action for a singleton ordinary index before it can send. */
+    retainRelayReady?: true;
 }): SearchWriterNativeCustody & SearchWriterPublicationGuard;
 export type SearchIdentityWriterFence = Readonly<{
     state: 'draining' | 'closed';
