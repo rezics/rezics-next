@@ -1012,13 +1012,13 @@ function sameRawCommitDiff(
   );
 }
 
-function isExactPublishedCherryPick(workspace: string, original: string, covering: string): boolean {
+function isExactPublishedCherryPick(workspace: string, original: string, covering: string, published: string): boolean {
   const originalBase = singleParent(workspace, original);
   const coveringBase = singleParent(workspace, covering);
   return (
     originalBase !== undefined &&
     coveringBase !== undefined &&
-    gitResult(workspace, ['merge-base', '--is-ancestor', originalBase, coveringBase]).exitCode === 0 &&
+    gitResult(workspace, ['merge-base', '--is-ancestor', originalBase, published]).exitCode === 0 &&
     sameRawCommitDiff(workspace, [originalBase, original], [coveringBase, covering])
   );
 }
@@ -1285,7 +1285,7 @@ async function assertPublishedSnapshot(
   const workspace = snapshot.workspace;
   const revision = record.binding.sourceRevision;
   const indexTree = record.binding.indexTree;
-  const published = 'refs/remotes/origin/dev';
+  const published = git(workspace, ['rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}']);
   const covering = coverage?.commit ?? published;
   const exactIndex =
     coverage?.kind === 'reviewed-staged'
@@ -1297,7 +1297,7 @@ async function assertPublishedSnapshot(
     (coverage && git(workspace, ['rev-parse', `${covering}^{commit}`]) !== covering) ||
     gitResult(workspace, ['merge-base', '--is-ancestor', covering, published]).exitCode !== 0 ||
     (coverage?.kind === 'exact-cherry-pick'
-      ? !isExactPublishedCherryPick(workspace, revision, covering)
+      ? !isExactPublishedCherryPick(workspace, revision, covering, published)
       : gitResult(workspace, ['merge-base', '--is-ancestor', revision, covering]).exitCode !== 0) ||
     (await inputFingerprint(workspace, workspaceFiles(workspace))) !== record.binding.sourceSha256
   )

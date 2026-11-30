@@ -458,7 +458,8 @@ requires the 120-second watchdog diagnostic with a terminal SSH exit of 255, a n
 invocation, host and run.
 The same verified remote cleanup and exact local source checks apply. Upload recovery requires a clean committed snapshot and no publication journal.
 Use `exact-history` when the original revision is published. Use `exact-cherry-pick` for a published
-single-parent replay with byte-identical raw Git changes and ancestry covering the original parent.
+single-parent replay with byte-identical raw Git changes. The replay and the original parent must both be ancestors
+of the pinned `origin/dev` commit.
 Snapshot retirement preserves the original unknown result and local SSH identity.
 
 For a cancelled check whose command started but returned no native result, use

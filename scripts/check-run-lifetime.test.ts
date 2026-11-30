@@ -1547,6 +1547,7 @@ test.each(['exact-history', 'reviewed-staged'] as const)(
 
 const historicalTransportScenarios = [
   'watchdog',
+  'earlier replay',
   'base lookup',
   'interrupted run',
   'reviewed working',
@@ -1560,6 +1561,7 @@ test.each(historicalTransportScenarios)(
 );
 
 async function testHistoricalUploadRetirement(step: (typeof historicalTransportScenarios)[number]) {
+  const earlierReplay = step === 'earlier replay';
   const reviewedWorking = step === 'reviewed working';
   const cancelledRun = step === 'interrupted run' || reviewedWorking;
   const slotTake = step === 'slot take' || step === 'slot take with mismatched run';
@@ -1567,6 +1569,12 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   const { candidate, sourceRevision: base } = gitCandidate(root);
   const stateDirectory = privateDirectory(root, 'state');
   const options = { stateDirectory };
+  if (earlierReplay) {
+    writeFileSync(join(candidate, 'original-base.txt'), 'independent original base content\n');
+    git(candidate, ['add', '--', 'original-base.txt']);
+    git(candidate, ['commit', '-m', 'keep independent original base']);
+  }
+  const originalBase = git(candidate, ['rev-parse', 'HEAD']);
   writeFileSync(join(candidate, 'source.txt'), 'verified source delta\n');
   git(candidate, ['commit', '-am', 'recover original source']);
   const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
@@ -1589,6 +1597,7 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   else git(candidate, ['cherry-pick', sourceRevision]);
   const commit = git(candidate, ['rev-parse', 'HEAD']);
   expect(commit).not.toBe(sourceRevision);
+  if (earlierReplay) git(candidate, ['merge', '--no-ff', '-m', 'publish original base after exact replay', originalBase]);
   let wrongAuthoredCommit: string | undefined;
   if (reviewedWorking) {
     writeFileSync(join(candidate, 'source.txt'), 'independent change in the authored file\n');
@@ -1621,14 +1630,16 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     stderrTail: '',
   };
   const slotFailure = `remote-check: connection to a failed during slot take before a result; ${JSON.stringify(slotDiagnostic)}`;
+  const watchdogFailure =
+    'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)';
   const failure = {
     'base lookup': 'remote-check: connection to a failed during base lookup before a result',
+    'earlier replay': watchdogFailure,
     'interrupted run': '',
     'reviewed working': '',
     'slot take': slotFailure,
     'slot take with mismatched run': slotFailure,
-    watchdog:
-      'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)',
+    watchdog: watchdogFailure,
   }[step];
   const prefix =
     step === 'base lookup'
@@ -1753,6 +1764,11 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     writeFileSync(workingPath, 'source changed after freeze\n');
     expect(retire(decision).stderr).toContain('reviewed working source or published dev changed during proof');
     writeFileSync(workingPath, workingSource);
+  }
+  if (earlierReplay) {
+    git(candidate, ['update-ref', 'refs/remotes/origin/dev', commit]);
+    expect(retire(decision).stderr).toContain('frozen snapshot is not exact source retained in origin/dev history');
+    git(candidate, ['update-ref', 'refs/remotes/origin/dev', published]);
   }
   expect(existsSync(frozen.workspace)).toBe(true);
   expect((await getCheckRunStatus(invocationId, options)).historicalSnapshotRetirement).toBeUndefined();
