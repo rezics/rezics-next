@@ -33,6 +33,7 @@ export default defineConfig(async (context) => {
     // Fonts stay on the page origin under default-src 'self'.
     build: { assetsInlineLimit: 0 },
     server: {
+      ...(process.env.ANDROID_OFFLINE_FIXTURE_NO_WATCH === '1' ? { watch: null, hmr: false } : {}),
       cors: false,
       allowedHosts: ['rezics.com'],
       // The finite test runtime serves a fixed catalogue. Rewriting its generated files can
