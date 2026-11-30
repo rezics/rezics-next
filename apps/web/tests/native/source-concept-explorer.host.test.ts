@@ -24,9 +24,9 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
 
 nativeAfterAll(lifecycle, 180_000);
 
-function statement(property: string, dataType: string, content: string) {
+function statement(property: string, content: string) {
   return {
-    property: { id: property, data_type: dataType },
+    property: { id: property },
     value: { type: 'value', content },
     qualifiers: [],
     references: [],
@@ -76,7 +76,7 @@ nativeTest(
     const label = `Localized Concept ${marker}`;
     const scheme = await createSourceSubject('skos:ConceptScheme', `Localized Concept Scheme ${marker}`);
     const concept = await createSourceSubject('skos:Concept', label, {
-      'skos:inScheme': [statement('skos:inScheme', 'wikibase-item', scheme)],
+      'skos:inScheme': [statement('skos:inScheme', scheme)],
     });
     const anonymous = await fixture.auth.newContext('anonymous');
     try {
@@ -130,19 +130,19 @@ async function walkHierarchy() {
   const parentLabel = `Native broader ${marker}`;
   const sourceLabel = `Native source concept ${marker}`;
   const scheme = await createSourceSubject('skos:ConceptScheme', schemeLabel);
-  const membership = { 'skos:inScheme': [statement('skos:inScheme', 'wikibase-item', scheme)] };
+  const membership = { 'skos:inScheme': [statement('skos:inScheme', scheme)] };
   const parent = await createSourceSubject('skos:Concept', parentLabel, membership);
   const source = await createSourceSubject('skos:Concept', sourceLabel, {
     ...membership,
-    'skos:broader': [statement('skos:broader', 'wikibase-item', parent)],
-    'wdt:P3180': [statement('wdt:P3180', 'external-id', `v${100000 + Math.floor(Math.random() * 800000)}`)],
+    'skos:broader': [statement('skos:broader', parent)],
+    'wdt:P3180': [statement('wdt:P3180', `v${100000 + Math.floor(Math.random() * 800000)}`)],
   });
   const children: string[] = [];
   for (let index = 0; index < 21; index++) {
     children.push(
       await createSourceSubject('skos:Concept', `Native narrower ${marker} ${index}`, {
         ...membership,
-        'skos:broader': [statement('skos:broader', 'wikibase-item', source)],
+        'skos:broader': [statement('skos:broader', source)],
       }),
     );
   }
@@ -256,13 +256,13 @@ async function walkTaggedWorks() {
   const parentLabel = `Tagged Works Parent ${marker}`;
   const childLabel = `Tagged Works Child ${marker}`;
   const scheme = await createSourceSubject('skos:ConceptScheme', schemeLabel);
-  const membership = { 'skos:inScheme': [statement('skos:inScheme', 'wikibase-item', scheme)] };
+  const membership = { 'skos:inScheme': [statement('skos:inScheme', scheme)] };
   const parent = await createSourceSubject('skos:Concept', parentLabel, membership);
   const child = await createSourceSubject('skos:Concept', childLabel, {
     ...membership,
-    'skos:broader': [statement('skos:broader', 'wikibase-item', parent)],
+    'skos:broader': [statement('skos:broader', parent)],
   });
-  const tag = (id: string) => ({ 'schema:genre': [statement('schema:genre', 'wikibase-item', id)] });
+  const tag = (id: string) => ({ 'schema:genre': [statement('schema:genre', id)] });
   const books = new Map<string, string>();
   for (let index = 0; index < conceptWorksLimit; index++) {
     const label = `Tagged Book ${marker} ${index}`;
