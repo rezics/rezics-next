@@ -10,7 +10,7 @@ import {
   openDecision,
   resolvedDecision,
   unsupportedDecision,
-} from '../src/stories/patterns/moderation-decision/fixtures';
+} from '../src/stories/moderation/decisions/fixtures';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { DecisionPageView } = await import('../src/moderation/decision-page');

@@ -6,7 +6,7 @@ import threads from '../../../kernel/recorded/board-threads.json';
 import realmBoard from '../../../kernel/recorded/board-realm.json';
 import realm from '../../../kernel/recorded/board-realm-realm.json';
 import { ContinueHot as continuation } from './board-continuation.stories';
-import { MultipleBoards as aboutFamily } from '../../board-about-family.stories';
+import { MultipleBoards as aboutFamily } from '../../community/boards/board-about.stories';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, pagePaths } from '../../page';
 import { CommunityFixture } from './board-community-fixtures';

@@ -6,7 +6,7 @@ import type { Report } from '../src/moderation/reports-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { resolveReportedRevisions } = await import('../src/moderation/reports-read');
 const { reportDecisionReason, takeDownReport } = await import('../src/moderation/actions');
-const { BoardReportQueue } = await import('../src/stories/patterns/board-report-queue/board-report-queue');
+const { BoardReportQueue } = await import('../src/moderation/board-report-queue');
 const report: Report = {
   id: 'report',
   target: { kind: 'post', id: 'known-post' },

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
-import { AuthoringRecoveryExample, originalRequestJourney } from './composer.stories';
+import { AuthoringRecoveryExample, originalRequestJourney } from './community/posts/post-editor.stories';
 import { useEffect, useState } from 'react';
 import { documentText, fromPlainText } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';

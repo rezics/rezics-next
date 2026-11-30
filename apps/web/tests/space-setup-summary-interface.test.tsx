@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import type { SetupCommand, SetupFailure, SetupSnapshot } from '../src/community/space-setup';
-import type { SetupTransport } from '../src/stories/patterns/space-setup/space-setup';
+import type { SetupTransport } from '../src/community/space-setup-form';
 import type { BoardChoiceSource } from '../src/community/setup-board-picker';
 
 // Actual canonical view and callbacks with explicit transport fixtures. Authored UNRUN.
@@ -44,7 +44,7 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
-const { SpaceSetupForm, emptySetup } = await import('../src/stories/patterns/space-setup/space-setup');
+const { SpaceSetupForm, emptySetup } = await import('../src/community/space-setup-form');
 const { SpaceSetupCallerLifetimeContext, standaloneSpaceSetupLifetime } =
   await import('../src/community/space-setup-lifetime');
 const { m } = await import('../src/paraglide/messages.js');

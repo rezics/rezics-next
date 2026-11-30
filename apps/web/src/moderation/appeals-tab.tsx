@@ -366,8 +366,9 @@ function AppealsView({
   ]
     .filter(Boolean)
     .join('&');
-  const reportsHref = reportsSearch ?? (filters ? `?${filters}` : '?');
   const boardHref = boardId ? localizeHref(`/boards/${encodeURIComponent(boardId)}`) : undefined;
+  const queuePath = boardHref ? `${boardHref}/moderation` : '';
+  const reportsHref = `${queuePath}${reportsSearch ?? `?${filters}`}`;
   const navigateOrdinaryLink = (event: ReactMouseEvent<HTMLAnchorElement>, href: string) => {
     if (
       !router ||
@@ -420,7 +421,7 @@ function AppealsView({
       </header>
       <nav aria-label={m.moderation_tabs_label()} className="flex min-w-0 flex-wrap gap-2 border-b pb-2">
         <a
-          className="inline-flex max-w-full items-center border-b-2 border-transparent px-3 hover:underline "
+          className="inline-flex min-h-11 max-w-full items-center border-b-2 border-transparent px-3 hover:underline "
           href={reportsHref}
           onClick={(event) => navigateOrdinaryLink(event, reportsHref)}
         >
@@ -428,7 +429,7 @@ function AppealsView({
         </a>
         <span
           aria-current="page"
-          className="inline-flex max-w-full items-center border-b-2 border-primary px-3 font-semibold underline underline-offset-4"
+          className="inline-flex min-h-11 max-w-full items-center border-b-2 border-primary px-3 font-semibold underline underline-offset-4"
         >
           {m.moderation_appeals_tab()}
         </span>
