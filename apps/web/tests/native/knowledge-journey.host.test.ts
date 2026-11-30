@@ -368,7 +368,11 @@ nativeTest(
     await fixture.waitEnabled(page, copy.save);
     await knowledgeJourneyClick(page, copy.save);
     await fixture.waitStatus(page, copy.readbackConfirmed);
-    await expect(page.getByText(copy.newerDraft)).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: copy.publicationHeading, exact: true })
+        .getByText(copy.publicationSelected, { exact: true }),
+    ).toBeVisible();
     const laterHead = await fixture.requirePrivateDocument(
       'public-read',
       'alice',
@@ -377,7 +381,8 @@ nativeTest(
       firstHead.documentId,
     );
     expect(laterHead.title).toBe(text.laterTitle);
-    expect(laterHead.body).toBe(text.laterBody);
+    expect(laterHead.body.trim()).toBe([text.laterBody, imageAlt].join('\n'));
+    expect(laterHead.mediaSources).toEqual(selectedHead.mediaSources);
     expect(laterHead.revisionId).not.toBe(selectedHead.revisionId);
     expect(laterHead.publicationId).toBe(publicationId);
     fixture.evidence.laterRevisionId = laterHead.revisionId;
