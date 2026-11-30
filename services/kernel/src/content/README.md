@@ -1824,6 +1824,13 @@ deadline is the decision time plus 183 days, inclusive; the next instant is late
 including after resolution. A first appeal after the deadline returns 422. An unrelated account cannot read or
 appeal the decision (404); an overlong statement returns 422 without consuming the author's appeal opportunity.
 
+The returned appeal ID opens `GET /v1/moderation-appeals/{id}` through current self-account `account:read`.
+The same ID appears on the affected author's retained decision page. The exact appeal receipt reads the one
+routed appeal row for its submitting account and returns `id`, `decisionId` and `status`
+(`pending`, `upheld` or `reversed`) with a private, no-store response and its native causal anchor.
+The appeal receipt remains independent of target readability and excludes statements, evidence and actor
+identities. A missing appeal and an authenticated non-owner both receive 404.
+
 An account with `moderation:takedown` on the target, other than the original decider, resolves a pending appeal
 with a statement. The original decider and accounts lacking that authorization receive 403. `uphold` keeps the
 takedown. `reverse` restores the target, makes it readable under its ordinary disclosure rules, raises its security

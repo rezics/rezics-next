@@ -22,6 +22,17 @@ test('keyboard retry preserves exact intent and credentials, focuses current pen
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { DecisionPageView } = await import('../src/moderation/decision-page');
+  const receiptReader = await import('../src/moderation/own-appeal-status-read');
+  const originalReceiptRead = receiptReader.readOwnAppealReceipt;
+  const readerOrigin = { subject: 'affected-author', csrfFingerprint: 'authorized-session' };
+  const receiptReads: unknown[] = [];
+  mock.module('../src/moderation/own-appeal-status-read', () => ({
+    ...receiptReader,
+    readOwnAppealReceipt: async ({ data }: { data: unknown }) => {
+      receiptReads.push(data);
+      return { readerOrigin, status: 'reversed' };
+    },
+  }));
   const testing = createRequire(require.resolve('storybook/test'));
   const { within } = await import(testing.resolve('@testing-library/dom'));
   const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
@@ -74,6 +85,15 @@ test('keyboard retry preserves exact intent and credentials, focuses current pen
     expect(window.document.activeElement?.textContent).toContain(m.decision_appeal_pending());
     expect(host.querySelector('textarea')).toBeNull();
 
+    await paint({ ...pendingDecision, readerOrigin });
+    expect(host.textContent).toContain(m.decision_appeal_pending());
+    await press(m.decision_current_readback());
+    expect(receiptReads).toEqual([
+      { id: pendingDecision.decision.appeal!.id, decisionId: pendingDecision.decision.id },
+    ]);
+    expect(host.textContent).toContain(m.decision_appeal_reversed());
+    expect(commands).toHaveLength(2);
+
     // A different native observation starts an empty visit; the old pending callback cannot populate it.
     await paint({ ...openDecision, nativeSourceFingerprint: 'fresh-source' });
     await act(async () => user.type(within(host).getByRole('textbox'), 'Private obsolete draft'));
@@ -85,6 +105,10 @@ test('keyboard retry preserves exact intent and credentials, focuses current pen
     expect((host.querySelector('textarea') as HTMLTextAreaElement).value).toBe('');
     expect(window.document.activeElement?.textContent).not.toContain(m.decision_appeal_pending());
   } finally {
+    mock.module('../src/moderation/own-appeal-status-read', () => ({
+      ...receiptReader,
+      readOwnAppealReceipt: originalReceiptRead,
+    }));
     await act(async () => root.unmount());
     await window.happyDOM.close();
     for (const [key, descriptor] of saved) {

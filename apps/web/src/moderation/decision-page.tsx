@@ -24,6 +24,7 @@ import {
 import { type DecisionPage, readDecisionPage } from './decision-read';
 import { threadLocation } from '../threads/thread-href';
 import { ModerationReference, moderationControl, moderationLink } from './presentation';
+import { OwnAppealStatusControl } from './own-appeal-status-control';
 
 function relativeTime(instant: string, now: number, locale: string) {
   const delta = Date.parse(instant) - now;
@@ -731,6 +732,14 @@ function DecisionVisit({
                 <p className="text-xs text-muted-foreground">
                   {m.decision_resolved_label()} <DecisionTime instant={appeal.resolvedAt} now={now} locale={locale} />
                 </p>
+              ) : null}
+              {decision.viewer?.affectedAuthor && displayed.readerOrigin ? (
+                <OwnAppealStatusControl
+                  key={appeal.id}
+                  selection={{ id: appeal.id, decisionId: decision.id }}
+                  readerOrigin={displayed.readerOrigin}
+                  isCurrent={active}
+                />
               ) : null}
             </div>
           ) : allowed ? (
