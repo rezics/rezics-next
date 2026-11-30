@@ -5,6 +5,8 @@ export const editorMediaLabels = {
   mediaUnavailable: 'Media unavailable',
   embeddedComponent: 'Embedded component unavailable',
   revealImage: 'Reveal image',
+  imageAltHelp: 'Describe what this image contributes, or mark it as decorative.',
+  imageDecorative: 'Mark as decorative',
   imageTitle: 'Title',
   imageWidth: 'Width (px)',
   imageHeight: 'Height (px)',
