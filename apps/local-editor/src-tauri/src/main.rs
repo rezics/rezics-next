@@ -77,7 +77,7 @@ fn main() {
         .plugin(
             tauri::plugin::Builder::<_, ()>::new("manuscript-navigation")
                 .on_navigation(|webview, url| {
-                    if cfg!(not(feature = "custom-protocol"))
+                    if cfg!(dev)
                         && webview
                             .app_handle()
                             .config()
