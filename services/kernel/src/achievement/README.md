@@ -36,6 +36,13 @@ with profile-safe evidence and definition permission. Inbox notices are opt-in, 
 after revocation. Hidden awards cannot enter either projection. An aggregate rarity result needs an adopted
 cohort and denominator policy.
 
+Evidence, visibility and corrections hold their native Account homes and the relevant Account rows through commit.
+Account deletion removes the recipient's evidence and awards in indexed pages. It clears the operator identity,
+idempotency key and note of any surviving member's correction and preserves its status, sequence and timestamp.
+The member projection uses the same minimized explanation as soon as the account is tombstoned. The operator note
+has no retained exception. Work progress is cleared once the owner verifies both recipient and operator data are
+absent. Account erasure completes only after the registered durable locator's effect returns.
+
 The participant page presents progress and expands proof/corrections on desktop and phone. Profile shows
 only selected badge labels. Inbox has a separate private achievements section. The operator's dedicated
 page uses the same single-column workflow at narrow widths: create a draft, preview a specific account,

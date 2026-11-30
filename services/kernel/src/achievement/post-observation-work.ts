@@ -3,6 +3,7 @@ import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
 import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
 import { enqueueWorkIntent, WORK_APPLICATION } from '../work/client.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
+import { defaultAchievementNode } from './account-admission.ts';
 import {
   createNativeAchievementPostObservation,
   type NativeAchievementFirstPostClaim,
@@ -18,6 +19,7 @@ const workflowName = 'achievement.observePostPublication';
 /** The host registers this worker for the private pilot. Incentive owns its independent opening workflow. */
 export function achievementPostWorkModule(
   createFirstPostClaimReader: (context: WorkContext) => NativeAchievementFirstPostClaim,
+  node = defaultAchievementNode,
 ): WorkModule {
   return {
     name: 'achievement-post-observation',
@@ -29,6 +31,7 @@ export function achievementPostWorkModule(
       const observation = createNativeAchievementPostObservation(
         { pool, access, tokens, clock },
         createFirstPostClaimReader(context),
+        node,
       );
       const step = DBOS.registerStep(
         async (locator: AchievementPostPublicationLocator) => {

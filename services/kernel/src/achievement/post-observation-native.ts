@@ -1,6 +1,7 @@
 import { readPublicPostPublication } from '../content/public-opening-publication.ts';
 import type { ContentReadDependencies } from '../content/reads.ts';
 import type { CloudEvent } from '../events/log.ts';
+import { defaultAchievementNode } from './account-admission.ts';
 import { findAchievementEvidenceResult, recordAchievementEvidence } from './award.ts';
 import {
   createAchievementPostObservation,
@@ -19,13 +20,15 @@ export type NativeAchievementFirstPostClaim = (
 export function createNativeAchievementPostObservation(
   content: ContentReadDependencies,
   readFirstPostClaim: NativeAchievementFirstPostClaim,
+  node = defaultAchievementNode,
 ) {
   const observer = (context: ObservationContext) =>
     createAchievementPostObservation({
       readPublicPostPublication: (locator) => readPublicPostPublication(content, locator, context),
       readFirstPostClaim: (input) => readFirstPostClaim(input, context),
       findEvidence: (key) => findAchievementEvidenceResult(content.pool, key),
-      recordEvidence: (evidence) => recordAchievementEvidence(content.pool, evidence),
+      recordEvidence: (evidence) =>
+        recordAchievementEvidence(content.pool, evidence, { node, deadline: context.deadline }),
     });
   return {
     run(event: CloudEvent, context: ObservationContext) {

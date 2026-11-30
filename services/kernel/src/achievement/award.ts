@@ -12,6 +12,7 @@ import unearnedDefinitions from './award-unearned-definitions.sql';
 import awardByTrigger from './award-by-trigger.sql';
 import awardInsert from './award-insert.sql';
 import { achievementEligibility } from './eligibility.ts';
+import { admitAchievementAccountWrites, defaultAchievementNode } from './account-admission.ts';
 
 export type AchievementEligibility = (client: PoolClient, evidence: AchievementEvidence) => Promise<boolean>;
 type EvidenceIdentity = Pick<AchievementEvidence, 'accountId' | 'source' | 'sourceId'>;
@@ -35,12 +36,14 @@ export async function applyAchievementEvidence(
   client: PoolClient,
   evidence: AchievementEvidence,
   eligible: AchievementEligibility = achievementEligibility,
+  node = defaultAchievementNode,
 ): Promise<AchievementEvidenceResult> {
   const { accountId, source, sourceId, eventId } = evidence;
   const key = { account_id: accountId, source, source_id: sourceId };
   const previous = await findAchievementEvidenceResult(client, evidence);
   if (previous) return previous;
-  if (!(await eligible(client, evidence))) return { receipt: null, unlocks: [] };
+  if (!(await admitAchievementAccountWrites(client, [accountId], node)) || !(await eligible(client, evidence)))
+    return { receipt: null, unlocks: [] };
 
   await programReadLock.run(client, {});
   await accountEnsure.run(client, { account_id: accountId });
@@ -95,6 +98,11 @@ export async function applyAchievementEvidence(
 export function recordAchievementEvidence(
   pool: Pool,
   evidence: AchievementEvidence,
+  options: Readonly<{ node?: string; deadline?: number }> = {},
 ): Promise<AchievementEvidenceResult> {
-  return achievementTransaction(pool, (client) => applyAchievementEvidence(client, evidence));
+  return achievementTransaction(
+    pool,
+    (client) => applyAchievementEvidence(client, evidence, achievementEligibility, options.node),
+    options.deadline,
+  );
 }

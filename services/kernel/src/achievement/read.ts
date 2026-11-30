@@ -1,15 +1,19 @@
 import type { Pool } from 'pg';
+import { readNativeAccountStates } from '../access/account-authority.ts';
 import {
   ACHIEVEMENT_PAGE_SIZE,
   ACHIEVEMENT_SOURCES,
   MAX_ACHIEVEMENT_REQUIREMENT,
   AchievementConflict,
+  AchievementNotFound,
   requiredContributions,
   type AchievementAuthorization,
   type AchievementRequirement,
   type AchievementSource,
 } from './contract.ts';
 import { achievementTransaction, readAchievementSnapshot } from './transaction.ts';
+import { admitAchievementAccountWrites, defaultAchievementNode } from './account-admission.ts';
+import { removedCorrectionReason } from './correction.ts';
 import accountLock from './account-lock.sql';
 import evidencePrefix from './evidence-prefix.sql';
 import memberPage from './member-page.sql';
@@ -97,6 +101,14 @@ export async function readMemberAchievements(pool: Pool, accountId: string, afte
         const keyInput = { account_id: accountId, key };
         const evidence = await memberProof.run(client, keyInput);
         const corrections = await memberCorrections.run(client, { ...keyInput, items: ACHIEVEMENT_PAGE_SIZE });
+        const operators = [...new Set(corrections.flatMap(({ operatorId }) => (operatorId ? [operatorId] : [])))];
+        const currentOperators = new Set(
+          operators.length === 0
+            ? []
+            : (await readNativeAccountStates(client, operators))
+                .filter(({ state }) => state !== 'deleted')
+                .map(({ id }) => id),
+        );
         rows.push({
           ...base,
           state: revoked ? 'revoked' : 'earned',
@@ -108,7 +120,7 @@ export async function readMemberAchievements(pool: Pool, accountId: string, afte
           })),
           corrections: corrections.map((item) => ({
             status: item.revoked ? 'revoked' : 'restored',
-            reason: item.reason,
+            reason: item.operatorId && currentOperators.has(item.operatorId) ? item.reason : removedCorrectionReason,
             occurredAt: achievementTimestamp(item.occurredAt),
           })),
         });
@@ -148,10 +160,13 @@ export async function setAchievementVisibility(
   input: { key: string; profile: boolean; inbox: boolean },
   authorize?: AchievementAuthorization,
   deadline?: number,
+  node = defaultAchievementNode,
 ): Promise<void> {
   await achievementTransaction(
     pool,
     async (client) => {
+      if (!(await admitAchievementAccountWrites(client, [accountId], node)))
+        throw new AchievementNotFound('Award owner not available');
       await accountLock.run(client, { account_id: accountId });
       await authorize?.(client);
       const row = await visibilitySet.run(client, { ...input, account_id: accountId });
