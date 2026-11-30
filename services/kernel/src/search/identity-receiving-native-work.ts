@@ -1,6 +1,7 @@
 import nativeApplied from './identity-receiving-native-applied.sql';
 import nativeOperation from './identity-receiving-native-operation.sql';
 import nativePlan from './identity-receiving-native-plan.sql';
+import { CommandUnavailableError } from '../access/contract/errors.ts';
 import type { NativeStepWork } from '../semantic/identity-epoch-contract.ts';
 import type { SearchIdentityReceivingContext } from './identity-receiving-native-contract.ts';
 
@@ -15,6 +16,8 @@ export const searchNativeReceivingZero: NativeStepWork = Object.freeze({
 
 /** Refusals preserve the original frame's consumed/reserved work, including failed SQL. */
 export class SearchNativeReceivingError extends Error {
+  readonly reason?: 'contention';
+
   constructor(
     readonly status: 'changed' | 'draining' | 'unavailable',
     detail: string,
@@ -22,6 +25,13 @@ export class SearchNativeReceivingError extends Error {
     options?: ErrorOptions,
   ) {
     super(detail, options);
+    // Durable retry opens a fresh turn. The failed native reservation remains charged.
+    if (
+      status === 'unavailable' &&
+      options?.cause instanceof CommandUnavailableError &&
+      options.cause.reason === 'contention'
+    )
+      this.reason = options.cause.reason;
   }
 }
 
