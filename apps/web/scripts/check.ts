@@ -633,6 +633,8 @@ async function runAuthBindingHostTest(
 export type WebHostTestRuntime = {
   /** Override the Web root in routing tests; normal checks use the current app. */
   directory?: string;
+  /** Override command execution in focused startup tests. */
+  execute?: typeof runCommand;
   /** Runs the Auth fixture through its existing Auth-owned database lane. */
   runAuthBinding?: (env: NodeJS.ProcessEnv, testArguments: string[]) => Promise<void>;
   /** Runs the remaining native host files through Bun's existing host-test runner. */
@@ -701,6 +703,7 @@ export async function runWebHostTests(
   const nativeFiles = files.filter((file) => file !== authFile);
   const failures: string[] = [];
   const runAuthBinding = runtime.runAuthBinding ?? runAuthBindingHostTest;
+  const execute = runtime.execute ?? runCommand;
   const nativeExecution: WebNativeHostExecution = {
     cwd: directory,
     command: admitWebHostTestCommand(bunTestFilesCommand(nativeFiles, testArguments)),
@@ -713,7 +716,7 @@ export async function runWebHostTests(
       const commandEnvironment = execution.selection
         ? writeWebTestSelectionContext(execution.selection, commandEnv)
         : { ...commandEnv, [webTestSelectionContextEnvironment]: undefined };
-      return runCommand('host tests', 'bun', execution.command.slice(1), commandEnvironment, execution.cwd);
+      return execute('host tests', 'bun', execution.command.slice(1), commandEnvironment, execution.cwd);
     });
 
   if (files.includes(authFile)) {
@@ -726,7 +729,16 @@ export async function runWebHostTests(
 
   if (nativeFiles.length > 0) {
     try {
-      await runNative(nativeFiles, env, nativeExecution);
+      if (env.NATIVE_WEB_BUNDLED_CLIENT === 'prebuild') {
+        await withPrebuiltWebBundle(
+          env,
+          (bundleEnv) => runNative(nativeFiles, bundleEnv, nativeExecution),
+          execute,
+          directory,
+        );
+      } else {
+        await runNative(nativeFiles, env, nativeExecution);
+      }
     } catch (error) {
       failures.push(error instanceof Error ? error.message : String(error));
     }
@@ -785,9 +797,24 @@ async function runWebReleaseCheck(env: NodeJS.ProcessEnv): Promise<void> {
 }
 
 async function runWebReleaseHttp(env: NodeJS.ProcessEnv): Promise<void> {
+  await withPrebuiltWebBundle(env, (releaseEnv) =>
+    withCommandPhase(
+      'web-release-http',
+      () => runCommand('production Worker HTTP', 'bun', webReleaseHostCommand().slice(1), releaseEnv),
+      env,
+    ),
+  );
+}
+
+async function withPrebuiltWebBundle(
+  env: NodeJS.ProcessEnv,
+  run: (bundleEnv: NodeJS.ProcessEnv) => Promise<void>,
+  execute = runCommand,
+  directory = app,
+): Promise<void> {
   const outputParent = join(root, '.temp');
   mkdirSync(outputParent, { recursive: true });
-  const output = mkdtempSync(join(outputParent, 'compiled-release-web-'));
+  const output = mkdtempSync(join(outputParent, 'compiled-native-web-'));
   try {
     const releaseEnv = {
       ...env,
@@ -798,19 +825,16 @@ async function runWebReleaseHttp(env: NodeJS.ProcessEnv): Promise<void> {
     await withCommandPhase(
       'web-release-build',
       () =>
-        runCommand(
+        execute(
           'production Worker build',
           'bun',
           ['run', 'dev', '--build-bundled'],
           nativeViteEnvironment({ ...releaseEnv, REZICS_TEST_RUNTIME: '1' }),
+          directory,
         ),
       env,
     );
-    await withCommandPhase(
-      'web-release-http',
-      () => runCommand('production Worker HTTP', 'bun', webReleaseHostCommand().slice(1), releaseEnv),
-      env,
-    );
+    await run(releaseEnv);
   } finally {
     rmSync(output, { recursive: true, force: true });
   }

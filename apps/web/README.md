@@ -248,6 +248,11 @@ Bun options and operands carried to its per-file test command. From the reposito
 file stays in its existing lane. Repository-relative `apps/web/...`, Web-relative `tests/...`, absolute in-workspace
 files and quoted globs are supported. Option values that resemble test paths remain option values.
 
+For the first-public personal browser fixtures, set `NATIVE_WEB_BUNDLED_CLIENT=prebuild` on the selected host check
+to compile the production Worker and browser assets before starting native services. Preview supplies the owning
+fixture's current bindings to the emitted Worker. Use fixture-owned builds for cases with a different Worker
+entrypoint or compile-time bindings.
+
 Decision: explicit test files run one per fresh runtime, because Bun module mocks otherwise survive across file
 boundaries. A focused command that needs the shared dev server is wrapped per runtime by `scripts/with-dev-server.ts`, which
 reuses the warmed dependency cache; `--private-network` applies inside that wrapper, not outside it. Each focused
