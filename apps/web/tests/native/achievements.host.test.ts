@@ -2,7 +2,7 @@ import { expect } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Pool } from 'pg';
 import { expect as browserExpect } from 'playwright/test';
-import type { Page } from 'playwright';
+import type { Page, Response as BrowserResponse } from 'playwright';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
@@ -119,9 +119,42 @@ nativeTest(
     const member = (await auth.signIn('alice', { sessionOnly: true })).continueOnPage();
     const other = (await auth.signIn('bob', { sessionOnly: true })).continueOnPage();
     await auth.settlePageApp();
+    expect(await kernelJson('/v1/achievements/notices', 200, 'alice')).toEqual([]);
+    const beforeMemberInbox = (await stack.sampleKernelRequests()).length;
+    const actions: Promise<{ status: number; states: string[] }>[] = [];
+    const observeAction = (response: BrowserResponse) => {
+      if (!new URL(response.url()).pathname.startsWith('/_serverFn/')) return;
+      actions.push(
+        response.text().then(
+          (body) => ({
+            status: response.status(),
+            states: ['ready', 'denied', 'unavailable'].filter((state) => body.includes(JSON.stringify(state))),
+          }),
+          () => ({ status: response.status(), states: [] }),
+        ),
+      );
+    };
+    member.on('response', observeAction);
     await open(member, '/en/inbox');
     const achievementLink = member.getByRole('link', { name: 'View your achievements', exact: true });
-    await browserExpect(achievementLink).toBeVisible({ timeout: 30_000 });
+    try {
+      await browserExpect(achievementLink).toBeVisible({ timeout: 30_000 });
+    } catch (error) {
+      const requests = (await stack.sampleKernelRequests()).slice(beforeMemberInbox);
+      const notices = requests.filter(({ url }) => url === '/v1/achievements/notices');
+      console.info('Achievement inbox routing observation', {
+        actions: await Promise.all(actions),
+        notices: notices.map((request) => ({
+          status: request.responseStatus,
+          authorized: !!request.authorization,
+          expectedActor: request.access?.actorId === memberId,
+        })),
+        ordinaryInboxReached: requests.some(({ url }) => url.includes('/inbox')),
+      });
+      throw error;
+    } finally {
+      member.off('response', observeAction);
+    }
     await browserExpect(member.getByText(noticeTitle, { exact: true })).toHaveCount(0);
     await achievementLink.click();
     await member.waitForURL(stack.web + '/en/achievements');
