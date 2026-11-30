@@ -1027,6 +1027,9 @@ page at the retained source revision. A changed pointer requires fresh review; n
 while an exact prior receipt still replays. Older receipts can omit these additive IDs; the client reads fresh
 progress for the binding before opening a page. No current draft is substituted and no selected-ID listing is added.
 
+Available chapter choices show the pinned default body revision and its declared language from that outline page.
+Adding an occurrence submits its default body and all associated language alternatives together.
+
 Selection sources read before design: the [Prepared Book publication contract](../../../../services/kernel/src/content/hosted-chapters.md#prepared-book-publication),
 `hosted-publication-preparation-routes.ts` and schemas, the existing preparation visit and transport,
 `HostedOutlineWindow`, and the owner outline transport. Focused deferred acceptance adds

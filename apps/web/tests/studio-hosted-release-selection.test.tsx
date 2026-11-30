@@ -118,8 +118,18 @@ function pages(): HostedOutlineWindowNative {
                   availability: 'available',
                   title: 'Tide pools',
                   target: { threadId: id(70), postId: id(71), revisionId: id(72), sha256: 'a'.repeat(64) },
+                  selectedLanguage: 'fr',
                 },
                 { occurrenceId: id(62), kind: 'chapter', parentId: id(60), position: 1, availability: 'unavailable' },
+                {
+                  occurrenceId: id(63),
+                  kind: 'chapter',
+                  parentId: id(60),
+                  position: 2,
+                  availability: 'available',
+                  title: 'The quiet bay',
+                  target: { threadId: id(73), postId: id(74), revisionId: id(75), sha256: 'b'.repeat(64) },
+                },
               ],
         nextCursor: cursor === null ? 'exact-page-two' : null,
       },
@@ -219,7 +229,15 @@ test('author adds two exact pages, replays the identical lost batch and explicit
     });
     await act(async () => getByRole(container, 'button', { name: copy.next }).click());
     expect(queryByRole(container, 'checkbox', { name: /Northern coast/ })).toBeNull();
-    expect(getByRole(container, 'checkbox', { name: /Unavailable placement/ }).hasAttribute('disabled')).toBe(true);
+    expect(getByText(container, copy.languageScope)).toBeDefined();
+    const chapter = getByRole(container, 'checkbox', { name: /Tide pools/ });
+    const unlabelled = getByRole(container, 'checkbox', { name: /The quiet bay/ });
+    const unavailable = getByRole(container, 'checkbox', { name: /Unavailable placement/ });
+    expect(getByText(chapter.closest('li')!, 'fr')).toBeDefined();
+    expect(getByText(chapter.closest('li')!, `Pinned version: ${id(72)}`)).toBeDefined();
+    expect(getByText(unlabelled.closest('li')!, copy.unlabelledLanguage)).toBeDefined();
+    expect(unavailable.hasAttribute('disabled')).toBe(true);
+    expect(unavailable.closest('li')!.textContent).not.toContain(copy.defaultLanguage);
     await act(async () => getByRole(container, 'checkbox', { name: /Tide pools/ }).click());
     await act(async () => visit.freezeSelection());
     expect(calls).toHaveLength(3);
