@@ -14,6 +14,7 @@ import {
   sourceRevision,
   walkCommunityPath,
 } from '../../scripts/first-public-scope-walk.ts';
+import { readWebTestSelectionContext, webTestNamePatterns } from '../../scripts/selection.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -30,8 +31,14 @@ const ownerScopes = [
   ...communityOwnerActions,
 ];
 const rosterScopes = ['realm:read', 'realm:manage'];
-const selected = ['W29', 'W31'] as const;
-type Case = (typeof selected)[number];
+const cases = [
+  ['W29', 'W29 browses the Board directory, publishes a Thread and verifies its exact mounted reply'],
+  ['W31', 'W31 adds the exact Realm member'],
+] as const;
+type Case = (typeof cases)[number][0];
+const pattern = webTestNamePatterns(readWebTestSelectionContext()?.normalizedArgv ?? []).at(-1);
+const nameFilter = pattern === undefined ? undefined : new RegExp(pattern);
+const selected = cases.filter(([, name]) => !nameFilter || nameFilter.test(name)).map(([id]) => id);
 type Origins = Parameters<typeof communityKernel>[0];
 type Result = {
   status: 'PASS' | 'FAIL';
@@ -150,8 +157,7 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
   try {
     stack = await startNativeWebStack({
       localShowcaseBoardCreation: true,
-      bundledClient: true,
-      observeThreadCreation: true,
+      ...(selected.includes('W29') ? { bundledClient: true, observeThreadCreation: true } : {}),
     });
     setup = 'native Auth Pages';
     auth = await startAuthStack(stack);
@@ -254,11 +260,9 @@ async function prepareThreadCreation(boardId: string, title: string, authorId: s
   };
 }
 
-for (const id of selected) {
+for (const [id, name] of cases) {
   nativeTest(
-    id === 'W29'
-      ? 'W29 browses the Board directory, publishes a Thread and verifies its exact mounted reply'
-      : 'W31 adds the exact Realm member',
+    name,
     300_000,
     async () => {
       const started = performance.now();
@@ -279,7 +283,7 @@ for (const id of selected) {
               return auth.newContext('alice');
             },
             submitOwnerSignIn: (page) => auth.submitSignIn(page, 'alice'),
-            prepareThreadCreation,
+            ...(id === 'W29' ? { prepareThreadCreation } : {}),
             async observeRosterRead(realmId) {
               if (
                 !(await settledWithin(
