@@ -8002,6 +8002,8 @@
   "library_vndb_confirm_state": "新增書架狀態 {state}。現有詳情保持不變。",
   "library_vndb_confirm_title": "確認目前顯示的選取項目",
   "library_vndb_date_precision": "來源日期精確度：{precision}",
+  "library_vndb_download_results": "下載匯入結果",
+  "library_vndb_download_results_failed": "無法下載目前顯示的匯入結果。",
   "library_vndb_download_source": "下載原始 XML",
   "library_vndb_effect_applying": "正在套用此變更。",
   "library_vndb_effect_count": "已選取 {count} 項個別變更",

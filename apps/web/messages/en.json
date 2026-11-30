@@ -8181,6 +8181,8 @@
   "library_vndb_confirm_state": "Add library state {state}. Existing details stay unchanged.",
   "library_vndb_confirm_title": "Confirm the displayed selection",
   "library_vndb_date_precision": "Source date precision: {precision}",
+  "library_vndb_download_results": "Download results",
+  "library_vndb_download_results_failed": "The displayed results could not be downloaded.",
   "library_vndb_download_source": "Download original XML",
   "library_vndb_effect_applying": "Applying this change.",
   "library_vndb_effect_count": "{count} separate changes selected",

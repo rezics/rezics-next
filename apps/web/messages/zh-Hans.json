@@ -8002,6 +8002,8 @@
   "library_vndb_confirm_state": "添加书架状态 {state}。现有详情保持不变。",
   "library_vndb_confirm_title": "确认当前显示的选择",
   "library_vndb_date_precision": "来源日期精度：{precision}",
+  "library_vndb_download_results": "下载导入结果",
+  "library_vndb_download_results_failed": "无法下载当前显示的导入结果。",
   "library_vndb_download_source": "下载原始 XML",
   "library_vndb_effect_applying": "正在应用此更改。",
   "library_vndb_effect_count": "已选择 {count} 项分开的更改",

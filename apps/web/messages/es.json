@@ -8002,6 +8002,8 @@
   "library_vndb_confirm_state": "Añadir el estado de biblioteca {state}. Los datos existentes no cambian.",
   "library_vndb_confirm_title": "Confirmar la selección mostrada",
   "library_vndb_date_precision": "Precisión de la fecha de origen: {precision}",
+  "library_vndb_download_results": "Descargar resultados de la importación",
+  "library_vndb_download_results_failed": "No se pudieron descargar los resultados de la importación que se muestran.",
   "library_vndb_download_source": "Descargar el XML original",
   "library_vndb_effect_applying": "Aplicando este cambio.",
   "library_vndb_effect_count": "{count} cambios separados seleccionados",

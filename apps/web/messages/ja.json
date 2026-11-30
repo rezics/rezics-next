@@ -8002,6 +8002,8 @@
   "library_vndb_confirm_state": "ライブラリの状態 {state} を追加します。既存の詳細は変わりません。",
   "library_vndb_confirm_title": "表示された選択内容を確認",
   "library_vndb_date_precision": "ソースの日付精度: {precision}",
+  "library_vndb_download_results": "インポート結果をダウンロード",
+  "library_vndb_download_results_failed": "表示中のインポート結果をダウンロードできませんでした。",
   "library_vndb_download_source": "元の XML をダウンロード",
   "library_vndb_effect_applying": "この変更を適用しています。",
   "library_vndb_effect_count": "{count} 件の別々の変更を選択済み",
