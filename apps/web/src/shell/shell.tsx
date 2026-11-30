@@ -400,6 +400,10 @@ export function AccountMenu({
               <Users aria-hidden="true" className="size-3.5" />
               {m.av_accounts()}
             </a>
+            <Link to="/platform/staff" className={accountMenuLinkClass}>
+              <ShieldCheck aria-hidden="true" className="size-3.5" />
+              {m.staff_tools_title()}
+            </Link>
             {securitySettingsHref ? (
               <a
                 href={securitySettingsHref}

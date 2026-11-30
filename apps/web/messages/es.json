@@ -13455,5 +13455,9 @@
   "thread_reading_position_resume": "Seguir leyendo",
   "thread_reading_position_save": "Guardar posición de lectura",
   "thread_reading_position_saved": "Posición de lectura guardada",
-  "thread_reading_position_unavailable": "Posición de lectura no disponible"
+  "thread_reading_position_unavailable": "Posición de lectura no disponible",
+  "staff_tools_empty": "Esta cuenta no tiene herramientas de personal disponibles.",
+  "staff_tools_loading": "Comprobando las herramientas disponibles…",
+  "staff_tools_title": "Herramientas del personal",
+  "staff_tools_unavailable": "No se pudieron comprobar algunas herramientas del personal."
 }

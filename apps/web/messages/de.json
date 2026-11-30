@@ -13455,5 +13455,9 @@
   "thread_reading_position_resume": "Weiterlesen",
   "thread_reading_position_save": "Leseposition speichern",
   "thread_reading_position_saved": "Leseposition gespeichert",
-  "thread_reading_position_unavailable": "Leseposition nicht verfügbar"
+  "thread_reading_position_unavailable": "Leseposition nicht verfügbar",
+  "staff_tools_empty": "Für dieses Konto sind keine Mitarbeiterwerkzeuge verfügbar.",
+  "staff_tools_loading": "Verfügbare Mitarbeiterwerkzeuge werden geprüft…",
+  "staff_tools_title": "Mitarbeiterwerkzeuge",
+  "staff_tools_unavailable": "Einige Mitarbeiterwerkzeuge konnten nicht geprüft werden."
 }

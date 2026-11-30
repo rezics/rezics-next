@@ -13455,5 +13455,9 @@
   "thread_reading_position_resume": "Reprendre la lecture",
   "thread_reading_position_save": "Enregistrer la position de lecture",
   "thread_reading_position_saved": "Position de lecture enregistrée",
-  "thread_reading_position_unavailable": "Position de lecture indisponible"
+  "thread_reading_position_unavailable": "Position de lecture indisponible",
+  "staff_tools_empty": "Ce compte n’a accès à aucun outil de l’équipe.",
+  "staff_tools_loading": "Vérification des outils disponibles…",
+  "staff_tools_title": "Outils de l’équipe",
+  "staff_tools_unavailable": "Certains outils de l’équipe n’ont pas pu être vérifiés."
 }

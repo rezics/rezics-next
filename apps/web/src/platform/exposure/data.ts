@@ -91,6 +91,7 @@ export async function readCurrentExposure(
   client: KernelClient,
   authorization: string,
   query: { cursor?: string; limit?: number } = {},
+  signal?: AbortSignal,
 ): Promise<CurrentExposure> {
   const unavailable: CurrentExposure = { status: 'unavailable', missing: 'native-current-exposure-management-read' };
   const limit = query.limit ?? 20;
@@ -99,7 +100,7 @@ export async function readCurrentExposure(
     const result = await client.platform.exposure.management.get({
       query: { ...query, limit },
       headers: { authorization },
-      fetch: { cache: 'no-store' },
+      fetch: { cache: 'no-store', ...(signal ? { signal } : {}) },
     });
     if (result.status === 401) return { status: 'signed-out' };
     if (result.status === 403) return { status: 'denied' };
