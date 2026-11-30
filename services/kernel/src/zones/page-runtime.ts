@@ -581,6 +581,16 @@ async function composeZoneSubjects(
       components: [],
     };
   }
+  const ids = [...new Set(step.position.rows.map((row) => row.id))];
+  const observation = await readSubjectSummaryObservation(
+    { ...dependencies, actor: input.actor, deadline: input.deadline },
+    ids,
+  );
+  const summariesCurrent = ids.every((id) => observation.summaries.get(id)) && (await observation.current());
+  const current = await reads.page(input.actor, input.id, null, input.deadline);
+  if (!isDeepStrictEqual(current.sources, selected.sources)) return zoneUnavailable();
+
+  // Verify mounted source membership after reading the independently disclosed summaries.
   work.select('list', 'id', limit);
   const prior = zoneDigest(step.position);
   if (!(await revalidateZoneUnion(membership, step.position))) {
@@ -593,15 +603,7 @@ async function composeZoneSubjects(
       components: [],
     };
   }
-  const ids = [...new Set(step.position.rows.map((row) => row.id))];
-  const observation = await readSubjectSummaryObservation(
-    { ...dependencies, actor: input.actor, deadline: input.deadline },
-    ids,
-  );
-  for (const id of ids) if (!observation.summaries.get(id)) return zoneUnavailable();
-  if (!(await observation.current())) return zoneUnavailable();
-  const current = await reads.page(input.actor, input.id, null, input.deadline);
-  if (!isDeepStrictEqual(current.sources, selected.sources)) return zoneUnavailable();
+  if (!summariesCurrent) return zoneUnavailable();
   requireAccessDeadline(input.deadline);
   const subjects: ZoneSubjectListItem[] = step.position.rows.map((row) => {
     const summary = observation.summaries.get(row.id)!;
