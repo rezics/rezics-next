@@ -23,12 +23,24 @@ composition. It does not affect any fixed Edition, Post or Work buyout or prepai
   period; it does not replace custody, evidence history or refunds.
 - A separately valid lifetime buyout wins before considering any optional subscription. This
   selects only a payment fact, never protected bytes. Content and Access still validate live
-  programme assignment, scope, current publication and the exact reader. The current worktree
-  has no persistence, routes, background scheduler, provider dispatch, or production consumer
-  for this seam. Reuse the existing Commerce and Content owners when integrating them.
+  programme assignment, scope, current publication and the exact reader.
 
 The [focused lifecycle test](../../test/commerce/work-subscription.test.ts) runs the actual policy
 with fixed UTC observations and synthetic test evidence only. It demonstrates denial before
 payment, renewal with consent, both orders of cancellation and reservation, exact replay, expiry,
 and independent lifetime purchase selection. It is not native transaction, signed provider,
 protected-byte, or release acceptance.
+
+## Buyer-home test attempt
+
+The [native fixture](../../test/commerce/work-subscription-test-store.test.ts) creates its attempt table
+in an isolated test database. It uses the current account fence before native receipt lookup and
+binds the original command to the exact buyer, buyer home, test action and provider namespace.
+A pending initial attempt and its receipt commit together. The primary key permits one initial
+attempt per routed subscription ID. Cancellation clears future consent without changing the
+captured terms, period or transaction. The test checks concurrent capture, retry across
+connections, changed operands, a same-home peer and denial after fencing the original account.
+
+Production integration still requires verified programme and private Commerce admission,
+persistent renewal reservation and cancellation, signed payment settlement and replay using the
+financial-evidence owner, and account and creator retention coverage.
