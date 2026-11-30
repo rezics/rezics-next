@@ -586,7 +586,7 @@ export function HomeFeedConsumer({
     }
     void window.load(input);
   };
-  const restoreFromHistory = (force: boolean) => {
+  const restoreFromHistory = (force: boolean, restoredDocument = false) => {
     if (typeof globalThis.window === 'undefined') return;
     const browser = globalThis.window;
     const descriptor = readHomeFeedNavigationDescriptor(browser.history.state, browser.location, locale);
@@ -598,6 +598,8 @@ export function HomeFeedConsumer({
     const current = window.snapshot();
     if (
       force &&
+      // A frozen document cannot observe a follow or unfollow made in another tab.
+      !(restoredDocument && (input.stream === 'following' || current.input.stream === 'following')) &&
       (requestIdentity(current.input) === requestIdentity(input) ||
         (descriptor?.frontierUnavailable === true &&
           typeof current.input.cursor === 'string' &&
@@ -628,7 +630,7 @@ export function HomeFeedConsumer({
   useEffect(() => {
     const popstate = () => restoreFromHistory(true);
     const pageshow = (event: PageTransitionEvent) => {
-      if (event.persisted) restoreFromHistory(true);
+      if (event.persisted) restoreFromHistory(true, true);
     };
     globalThis.window.addEventListener('popstate', popstate);
     globalThis.window.addEventListener('pageshow', pageshow);

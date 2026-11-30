@@ -183,6 +183,9 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
       );
       await act(async () => browser.dispatchEvent(new browser.PopStateEvent('popstate')));
     },
+    async pageShow(persisted: boolean) {
+      await act(async () => browser.dispatchEvent(Object.assign(new browser.Event('pageshow'), { persisted })));
+    },
     fail() {
       fail = true;
     },
@@ -208,6 +211,25 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     },
   };
 }
+
+test('restoring a frozen Following document rereads the active selection without reloading public Home', async () => {
+  const view = await surface('en');
+  try {
+    const homeReads = view.calls.length;
+    await view.pageShow(true);
+    expect(view.calls).toHaveLength(homeReads);
+    await view.click(m.home_feed_following());
+    const followingReads = view.calls.length;
+    expect(view.calls.at(-1)).toEqual({ stream: 'following' });
+    await view.pageShow(false);
+    expect(view.calls).toHaveLength(followingReads);
+    await view.pageShow(true);
+    expect(view.calls).toHaveLength(followingReads + 1);
+    expect(view.calls.at(-1)).toEqual({ stream: 'following' });
+  } finally {
+    await view.close();
+  }
+});
 
 test('phone and desktop retain immediate meaning, keyboard focus and independent removal in eight locales', async () => {
   for (const locale of locales)
