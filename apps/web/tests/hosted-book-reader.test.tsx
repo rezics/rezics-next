@@ -383,6 +383,9 @@ test('siblings, collapse/reopen and a failed branch leave the exact current chap
   const reused = await book.chapter(true);
   expect(source.read.mock.calls.at(-1)![0].address).toEqual(reused);
   expect(reused.selection.body).toEqual(first.selection.body);
+  // Both occurrences share the body bytes. Wait for this exact occurrence, not for the repeated body text.
+  const currentRow = `[data-occurrence="${ids.reused}"] [aria-current]`;
+  await waitForReader(() => host.querySelector(currentRow), 'reused occurrence marked current');
   expect(host.querySelectorAll('[data-occurrence] [aria-current]')).toHaveLength(1);
   expect(host.querySelector(`[data-occurrence="${ids.reused}"] [aria-current]`)).not.toBeNull();
   await click(button(m.book_reader_retry()));
@@ -545,6 +548,7 @@ test('duplicate-only and sparse branch pages append without refill or losing eac
   expect(host.querySelectorAll('[data-occurrence]')).toHaveLength(2);
   expect(document.activeElement).toBe(outside);
   await click(button(`${m.book_reader_open_chapter()} · Dawn / 黎明`));
+  await waitForChapter('The keeper opened the eastern shutters.');
   await click(button(m.book_reader_contents()));
   expect(source.read.mock.calls.at(-1)![0].address).toEqual({
     ...book.contents(ids.nested),
@@ -1510,12 +1514,14 @@ test('a new native host incarnation can reopen the same address after pagehide w
   const chapter = await book.chapter();
   const oldSource = observed(book.source);
   const render = await mount(oldSource, chapter);
+  const retired = await waitForChapter('The keeper opened the eastern shutters.');
   await act(async () => window.dispatchEvent(new window.Event('pagehide')));
   expect(host.querySelector('article')).toBeNull();
   const freshSource = observed(book.source);
   await render({ source: freshSource, readingIdentity: freshSource });
+  const reopened = await waitForChapter('The keeper opened the eastern shutters.');
+  expect(reopened).not.toBe(retired);
   expect(freshSource.read).toHaveBeenCalledTimes(1);
-  expect(host.querySelector('article')?.textContent).toContain('The keeper opened the eastern shutters.');
   expect(oldSource.read).toHaveBeenCalledTimes(1);
 });
 
