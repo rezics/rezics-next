@@ -678,8 +678,13 @@ nativeTest(
     const appealModeratorPage = pageFor(appealModerator);
     await visit(moderatorPage, servedPostReportsUrl);
     await visit(appealModeratorPage, servedPostReportsUrl);
-    const moderatorReport = moderatorPage.getByRole('article').filter({ hasText: report.id });
-    const appealModeratorReport = appealModeratorPage.getByRole('article').filter({ hasText: report.id });
+    const reportCard = (page: Page) =>
+      page
+        .getByRole('article', { name: 'Moderation reports', exact: true })
+        .getByRole('article')
+        .filter({ hasText: report.id });
+    const moderatorReport = reportCard(moderatorPage);
+    const appealModeratorReport = reportCard(appealModeratorPage);
     for (const card of [moderatorReport, appealModeratorReport]) {
       await card.getByText('Submitted evidence', { exact: true }).click();
       await expect(card).toContainText(reportEvidence);
@@ -786,7 +791,9 @@ nativeTest(
       .fill('A duplicate appeal attempt.');
     await staleAuthorPage.getByRole('button', { name: 'Submit appeal', exact: true }).click();
     await expect(staleAuthorPage.locator('body')).toContainText('Your appeal is pending');
-    expect(await staleAuthorPage.getByRole('alert').count()).toBe(0);
+    await expect(staleAuthorPage.getByRole('alert')).toContainText(
+      'The appeal was not accepted because it conflicts with the current decision or appeal.',
+    );
     const pendingDecisionResponse = await current.stack.kernel(
       `/v1/moderation-decisions/${decisionId}`,
       {},
@@ -865,14 +872,17 @@ nativeTest(
       appealModeratorPage.getByRole('link', { name: 'Appeals', exact: true }).click(),
     ]);
     await appealModeratorPage.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-    const appealCard = (page: Page) => page.getByRole('article').filter({ hasText: appealId });
+    const appealCard = (page: Page) =>
+      page
+        .getByRole('article', { name: 'Moderation appeals', exact: true })
+        .getByRole('article')
+        .filter({ hasText: appealId });
     const selectedAppeal = appealCard(appealModeratorPage);
     await expect(selectedAppeal).toContainText(appealStatement);
     await expect(selectedAppeal).toContainText(decisionReason);
     const staleAppealPage = await (await current.auth.context('appeal-moderator')).newPage();
     await visit(staleAppealPage, appealsUrl);
 
-    await current.addUnrelatedPosts(0);
     const growth = [] as {
       unrelatedPosts: number;
       appealPageRequests: number;
@@ -885,9 +895,9 @@ nativeTest(
       [64, 56],
     ] as const) {
       if (additional) await current.addUnrelatedPosts(additional);
-      const before = current.stack.kernelRequests().length;
+      const before = (await current.stack.sampleKernelRequests()).length;
       await reload(appealModeratorPage);
-      const requests = current.stack.kernelRequests().slice(before);
+      const requests = (await current.stack.sampleKernelRequests()).slice(before);
       const appealPageRequests = requests.filter(
         (request) => request.method === 'GET' && request.url.startsWith(`/v1/boards/${current.boardId}/appeals?`),
       ).length;
@@ -900,9 +910,9 @@ nativeTest(
       growth.push({ unrelatedPosts, appealPageRequests, targetReads, decisionReads });
     }
     expect(growth).toEqual([
-      { unrelatedPosts: 1, appealPageRequests: 1, targetReads: 1, decisionReads: 0 },
-      { unrelatedPosts: 8, appealPageRequests: 1, targetReads: 1, decisionReads: 0 },
-      { unrelatedPosts: 64, appealPageRequests: 1, targetReads: 1, decisionReads: 0 },
+      { unrelatedPosts: 1, appealPageRequests: 1, targetReads: 0, decisionReads: 0 },
+      { unrelatedPosts: 8, appealPageRequests: 1, targetReads: 0, decisionReads: 0 },
+      { unrelatedPosts: 64, appealPageRequests: 1, targetReads: 0, decisionReads: 0 },
     ]);
 
     await selectedAppeal.getByLabel('Statement to the author', { exact: true }).fill(resolutionStatement);
