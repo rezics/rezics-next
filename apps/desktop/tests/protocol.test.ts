@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { developmentProfileName } from '../src/development-profile';
 import { externalWebLink, isTrustedNavigation, parseSubjectLink, subjectLinkFromArguments } from '../src/protocol';
 
 const webOrigin = 'https://rezics.com';
@@ -6,6 +7,15 @@ const authOrigin = 'https://auth.rezics.com';
 const app = 'rezics-desktop://open';
 const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
 const overview = `/subjects/${id}`;
+
+test('keeps each development origin pair in its own persistent profile', () => {
+  const web = 'http://127.0.0.1:3000';
+  const auth = 'http://127.0.0.1:4200';
+  const profile = developmentProfileName(web, auth);
+  expect(developmentProfileName(web, auth)).toBe(profile);
+  expect(developmentProfileName('http://127.0.0.1:3001', auth)).not.toBe(profile);
+  expect(developmentProfileName(web, 'http://127.0.0.1:4201')).not.toBe(profile);
+});
 
 describe('Desktop Subject links', () => {
   test('maps a custom or existing URL to the requested identity with and without locale', () => {

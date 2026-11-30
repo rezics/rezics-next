@@ -4,6 +4,7 @@ import { closeSync, openSync } from 'node:fs';
 import { access, mkdir, mkdtemp, readFile, readlink, realpath, rm, writeFile } from 'node:fs/promises';
 import { createConnection, createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
+import { developmentProfileName } from '../src/development-profile';
 
 const desktopRoot = resolve(import.meta.dirname, '..');
 const fixture = [
@@ -29,16 +30,18 @@ const stagedOrigins = await readFile(resolve(desktopRoot, '.temp/app/origins.jso
     throw error;
   },
 );
-const webOrigin =
-  process.env.REZICS_DESKTOP_WEB_ORIGIN ??
-  (stagedOrigins ? (JSON.parse(stagedOrigins) as { webOrigin: string }).webOrigin : 'http://127.0.0.1:3000');
+const bakedOrigins = stagedOrigins
+  ? (JSON.parse(stagedOrigins) as { webOrigin: string; authOrigin: string })
+  : undefined;
+const webOrigin = process.env.REZICS_DESKTOP_WEB_ORIGIN ?? bakedOrigins?.webOrigin ?? 'http://127.0.0.1:3000';
+const authOrigin = process.env.REZICS_DESKTOP_AUTH_ORIGIN ?? bakedOrigins?.authOrigin ?? 'http://127.0.0.1:4200';
 assert.match(webOrigin, /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u);
 await until('The packaged Web origin did not accept a local connection', () => reachable(new URL(webOrigin)));
 
 const profile = await mkdtemp(join(desktopRoot, '.temp/accept-linux-'));
 const childConfig = join(profile, 'config');
 await mkdir(childConfig, { mode: 0o700 });
-const userData = join(childConfig, 'REZICS Desktop Dev');
+const userData = join(childConfig, developmentProfileName(webOrigin, authOrigin));
 const env = {
   ...process.env,
   PATH: dirname(binary) + ':' + (process.env.PATH ?? '/usr/bin:/bin'),
@@ -101,6 +104,65 @@ try {
   assert.equal(await evaluate("require('electron').BrowserWindow.getAllWindows().length"), 1);
   assert.equal(externalRequests, 0, 'External navigation reached the canary.');
   console.log('External top-level navigation and popups stayed outside the native window and reached no canary.');
+
+  const internalLink = `(() => {
+    const link = document.createElement('a');
+    link.href = ${JSON.stringify(`${webOrigin}/en/subjects/${coldId}`)};
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Open acceptance Subject';
+    link.id = 'desktop-acceptance-subject';
+    document.body.prepend(link);
+    link.focus();
+    return document.activeElement === link;
+  })()`;
+  assert.equal(
+    await evaluate(websiteAction(warm.id, internalLink), 'focus the first-party new-window link', true),
+    true,
+  );
+  await evaluate(
+    `(async () => {
+      const view = require('electron').webContents.fromId(${warm.id});
+      view.focus();
+      view.debugger.attach('1.3');
+      try {
+        for (const type of ['keyDown', 'keyUp']) {
+          await view.debugger.sendCommand('Input.dispatchKeyEvent', {
+            type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13,
+          });
+        }
+      } finally {
+        view.debugger.detach();
+      }
+    })()`,
+    'open a first-party new-window link',
+    true,
+  );
+  const child = await observeSubject(coldId, coldTitle);
+  assert.notEqual(child.id, warm.id, 'The first-party link replaced the active Web view.');
+  assert.equal((await observeSubject(warmId, warmTitle)).url, warm.url);
+  await evaluate(websiteAction(warm.id, "document.getElementById('desktop-acceptance-subject').remove()"));
+  await evaluate(
+    `require('electron').BrowserWindow.fromWebContents(require('electron').webContents.fromId(${child.id})).close()`,
+  );
+  await until(
+    'The first-party window did not close',
+    async () => (await evaluate<number>("require('electron').BrowserWindow.getAllWindows().length")) === 1,
+  );
+  console.log('A first-party link opened an isolated Web window and preserved the active route.');
+
+  assert.deepEqual(
+    await observeDownload(warm.id, 'application/ld+json', 'collection-acceptance.jsonld'),
+    {
+      prevented: false,
+      defaultPath: 'collection-acceptance.jsonld',
+      path: '',
+    },
+    'The export did not reach the native Save dialog without a preset destination.',
+  );
+  const rejectedDownload = await observeDownload(warm.id, 'text/html', 'unselected.html');
+  assert.equal(rejectedDownload.prevented, true, 'An unrelated download was admitted.');
+  console.log('A Web Collection blob reached native Save options and an unrelated download was refused.');
 
   const size = { width: 910, height: 670 };
   assert.notDeepEqual(await windowSize(), size, 'The clean profile already has the requested acceptance size.');
@@ -185,6 +247,31 @@ async function submitSubjectEntry(contents: number, input: string): Promise<void
        document.querySelector('#subject-entry').requestSubmit();`,
     ),
     'submit the local Subject form',
+    true,
+  );
+}
+
+async function observeDownload(contents: number, mediaType: string, filename: string) {
+  const web = `(() => {
+    const blob = new Blob(['{}'], { type: ${JSON.stringify(mediaType)} });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = ${JSON.stringify(filename)};
+    document.body.append(link);
+    link.click();
+    link.remove();
+  })()`;
+  return evaluate<{ prevented: boolean; defaultPath?: string; path: string }>(
+    `new Promise((resolve, reject) => {
+      const contents = require('electron').webContents.fromId(${contents});
+      contents.session.once('will-download', (event, item) => {
+        const result = { prevented: Boolean(event.defaultPrevented), defaultPath: item.getSaveDialogOptions()?.defaultPath, path: item.getSavePath() };
+        if (!event.defaultPrevented) item.cancel();
+        resolve(result);
+      });
+      contents.executeJavaScript(${JSON.stringify(web)}, true).catch(reject);
+    })`,
+    'observe the native download admission',
     true,
   );
 }
@@ -301,16 +388,15 @@ async function observeSubject(id: string, title: string | undefined): Promise<{ 
         state: { headings: string[]; bridge: boolean };
       } | null>(
         "(async () => { const { webContents } = require('electron');" +
-          ' const view = webContents.getAllWebContents().find(candidate => candidate.getURL().startsWith(' +
-          JSON.stringify(webOrigin + '/') +
-          '));' +
-          ' if (!view || view.isLoadingMainFrame()) return null;' +
-          ' const url = view.getURL(); const pathname = new URL(url).pathname;' +
-          ' if (pathname !== ' +
+          ' const view = webContents.getAllWebContents().find(candidate => {' +
+          ' const url = URL.parse(candidate.getURL()); return url?.origin === ' +
+          JSON.stringify(webOrigin) +
+          ' && (url.pathname === ' +
           JSON.stringify(path) +
-          ' && !pathname.startsWith(' +
+          ' || url.pathname.startsWith(' +
           JSON.stringify(path + '/') +
-          ')) return null;' +
+          ')); });' +
+          ' if (!view || view.isLoadingMainFrame()) return null; const url = view.getURL();' +
           ' const state = await view.executeJavaScript(' +
           JSON.stringify(
             '({ headings: Array.from(document.querySelectorAll("h1")).filter(h => h.getClientRects().length > 0)' +

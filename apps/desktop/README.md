@@ -1,6 +1,7 @@
 # REZICS Desktop
 
-REZICS Desktop opens the existing Web app in one Electron window. Sign-in and sign-out use the
+REZICS Desktop opens the existing Web app in its main Electron window. First-party links that
+request a new window open a separate Web view in the same profile. Sign-in and sign-out use the
 Website client and the same Auth issuer and callbacks as Web. The desktop window has its own
 persistent Chromium profile for these sessions.
 
@@ -21,6 +22,7 @@ targets the same window if the app is already running.
 Right-click an external web link and choose **Open link in browser…** to review its host and open
 it in the system browser. **File → Open Collection Export…** selects one local Web Collection
 JSON-LD export up to 4 MB and opens it in the system's associated app.
+The Web app's Collection and private Library exports use the system Save dialog.
 
 On restart, Desktop restores its window bounds and reopens its most recent Subject by ID and
 locale. The Web app loads current data and permissions. The desktop workspace file holds these
@@ -56,8 +58,8 @@ bun run --cwd apps/desktop accept:linux
 The dev package bakes in loopback origins, defaulting to Web at `127.0.0.1:3000` and Auth at
 `127.0.0.1:4200`. Set `REZICS_DESKTOP_WEB_ORIGIN` and `REZICS_DESKTOP_AUTH_ORIGIN` when packaging
 against a different local stack. To exercise account flows, use the
-[local Web and Auth stack](../../docs/development/local-stack.md). Dev builds use a separate
-desktop profile from regular packages.
+[local Web and Auth stack](../../docs/development/local-stack.md). Each dev Web and Auth origin pair
+uses its own desktop profile and running instance.
 
 The Linux check uses GIO to dispatch the packaged executable through a temporary desktop entry
 in an isolated profile. It checks two actual Web Subject routes, warm and malformed activations,
@@ -68,7 +70,9 @@ and restart restoration. Each release target needs its own installed protocol an
 The bundled shell and the Web app run in separate sandboxed renderers. The shell bridge handles
 the Subject entry form and connection retry. Its handlers check the exact shell WebContents and
 main frame. Only the bundled shell has a preload bridge. Main-frame documents and redirects stay on
-the exact Web or Auth origin. Both renderers deny pop-ups, embedded webviews and permission
-requests. External browser and file handoffs originate from native menu actions.
+the exact Web or Auth origin. The Web view admits a new window only for a first-party Web destination,
+and applies the same sandbox and navigation policy to that window. Both renderers deny embedded
+webviews and permission requests. External browser and file-open handoffs originate from native
+menu actions. The native Save dialog chooses destinations for admitted Web exports.
 [Electron security guidance](https://www.electronjs.org/docs/latest/tutorial/security) ·
 [Electron deep links](https://www.electronjs.org/docs/latest/tutorial/launch-app-from-url-in-another-app)
