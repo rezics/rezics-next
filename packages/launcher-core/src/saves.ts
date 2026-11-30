@@ -354,18 +354,22 @@ export class Saves {
   ): Promise<RestorePreview> {
     const record = await this.read(id);
     const plan = planSaveRestore(record, roots, this.kind === 'visual-novel', choices);
-    const targets = plan.routes.map(({ saved, target }) => ({
+    const { checked, revision } = await inspectRestoreTargets(id, plan.routes, this.snapshotPath(id));
+    const targets = checked.map(({ saved, target }) => ({
       path: target.path,
       files: saved.files,
       bytes: saved.bytes,
     }));
-    const review = plan.complete
-      ? { revision: (await inspectRestoreTargets(id, plan.routes)).revision, ...(choices && { choices }) }
-      : undefined;
+    const currentSaves: RestorePreview['currentSaves'] = {};
+    for (const { target, current } of checked) {
+      if (current) currentSaves[target.path] = { files: current.files, bytes: current.bytes };
+    }
+    const review = plan.complete ? { revision, ...(choices && { choices }) } : undefined;
     const risk = await this.previewVersionRisk(id, record, targetVersion);
     return {
       snapshot: snapshotView(record),
       targets,
+      currentSaves,
       ...(review && { review }),
       ...(plan.visualNovel && { visualNovel: plan.visualNovel }),
       ...(risk && { minecraftVersionRisk: risk }),
@@ -398,7 +402,7 @@ export class Saves {
     const isVisualNovel = this.kind === 'visual-novel';
     const plan = planSaveRestore(record, roots, isVisualNovel, review?.choices);
     if (!plan.complete) throw new Error('Preview this backup and choose the save destinations before restoring.');
-    const { checked, revision } = await inspectRestoreTargets(id, plan.routes);
+    const { checked, revision } = await inspectRestoreTargets(id, plan.routes, review && this.snapshotPath(id));
     if (review && review.revision !== revision) throw new Error(restoreReviewChanged);
     const confirmDestinations = async () => {
       const current = planSaveRestore(record, await this.saveRoots(record.selection), isVisualNovel, review?.choices);
@@ -461,7 +465,14 @@ export class Saves {
       }
       await confirmDestinations();
       if (liveRoots.length) {
-        await this.create(liveRoots, context, 'Before restore', record.selection);
+        const recovery = await this.create(liveRoots, context, 'Before restore', record.selection);
+        if (review) {
+          const { roots: recovered } = await this.read(recovery.id);
+          const digests = new Map(recovered.map(({ id, sha256 }) => [id, sha256]));
+          if (checked.some(({ target, current }) => current && digests.get(target.id) !== current.sha256)) {
+            throw new Error(restoreReviewChanged);
+          }
+        }
         await confirmDestinations();
       }
       await writeJson(this.journal, { ...journal, phase: 'moving' });

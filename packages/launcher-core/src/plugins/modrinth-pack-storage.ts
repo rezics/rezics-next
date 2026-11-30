@@ -324,13 +324,12 @@ export class PackStorage {
     const published = target && next && (await sameFile(target, incoming)) ? target : undefined;
     const restore = original && (await this.game.file(path, true));
     if (original && restore) {
-      if (!published) {
-        if (await sameFile(restore, backup)) return;
-        if (await matchesPackFile(restore, original)) return;
-        if (await fileInfo(restore)) throw new Error(`A different file occupies the Modrinth recovery path (${path}).`);
-      }
+      if (!published && (await matchesPackFile(restore, original))) return;
       if (!(await matchesPackFile(backup, original))) {
         throw new Error(`A Modrinth recovery file is damaged (${path}).`);
+      }
+      if (!published && (await fileInfo(restore))) {
+        throw new Error(`A different file occupies the Modrinth recovery path (${path}).`);
       }
     } else if (previous && published) {
       throw new Error(`A Modrinth recovery file is missing (${path}).`);
@@ -342,7 +341,10 @@ export class PackStorage {
       }
       await rm(published);
     }
-    if (restore) await link(backup, restore);
+    if (restore) {
+      const destination = await this.game.file(path, true, true);
+      await link(backup, destination);
+    }
   }
 }
 
