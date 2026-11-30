@@ -19,7 +19,7 @@ export { nativeReleasedDefinitions, type NativeReleasedDefinitions } from './rel
 export { nativeCopyListContext, type NativeCopyListContext } from './copy-list-context.ts';
 export { createSemanticTitleInputsAdapter } from './title-inputs.ts';
 export type { SemanticTitleInputEntry, SemanticTitleInputs, SemanticTitleInputsObservation } from './title-inputs.ts';
-export { createLibrarySubjectIdentityAdapter, observeLibrarySubjectSummaries, readLibraryIdentityMappings, } from './library-presentation.ts';
+export { createLibrarySubjectIdentityAdapter, observeLibrarySubjectSummaries, readExactLibrarySubjectReference, readLibraryIdentityMappings, } from './library-presentation.ts';
 export type { LibrarySubjectIdentityAdapter, LibrarySubjectReferenceResult } from './library-presentation.ts';
 export { createNativeLibraryObservationAdapter } from './library-observation.ts';
 export type { LibrarySubjectIdentityContext } from './library-presentation.ts';

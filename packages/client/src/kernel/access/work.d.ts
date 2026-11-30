@@ -85,7 +85,7 @@ export declare function accessOwnerWork<C, R>(work: AccessWorkAccounting | undef
  * Byte reservations cover parameters and the closed projection. Only bytes and
  * the outer empty seek can settle below their bound on a completed statement.
  */
-export declare function accessNativeDeclaration(operation: 'time' | 'assignment' | 'inverse' | 'membership' | 'candidates' | 'formula' | 'account-state' | 'account-profile' | 'opening' | 'opening-partition' | 'opening-moved-target' | 'transaction', input: unknown, shape: Readonly<{
+export declare function accessNativeDeclaration(operation: 'time' | 'time-empty-inverse' | 'assignment' | 'inverse' | 'membership' | 'candidates' | 'formula' | 'account-state' | 'account-profile' | 'opening' | 'opening-partition' | 'opening-moved-target' | 'transaction', input: unknown, shape: Readonly<{
     members?: number;
     groups?: number;
     targets?: number;

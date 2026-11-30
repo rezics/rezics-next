@@ -9,6 +9,8 @@ import { type KindOriginalProducer } from './kind-audience-original.ts';
 import type { ActionGrantOperandFacts } from './action-grant-operands.ts';
 /** Use compiled wire text and codecs. The signed detail reader also prepares its repeated point statement. */
 export declare function withCompiledPermissionChecks<T>(body: () => T, plan?: 'subject-detail'): T;
+/** The caller budgets the exact empty-inverse point and the ordinary nonempty fallback. */
+export declare function withExactReadInverse<T>(body: () => T): T;
 /** Exact compiled dispatch literals for callers that include Access checks in an outer SQL work envelope.
  * Lazy properties retain the public object seam without evaluating SQL imports during module loading.
  * This exposes no prepared evidence, evaluator or authorization result.

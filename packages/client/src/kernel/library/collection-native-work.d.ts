@@ -1,3 +1,4 @@
+import { AccessWorkAccounting } from '../access/work.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from './contract/work-dimensions.ts';
 /** Constrain dispatch on the SAME Accounts-owned object without closing its counters.
@@ -80,6 +81,7 @@ export declare class CollectionSourceLedger {
     run<T extends {
         work: WorkReceipt;
     }>(call: (allowance: WorkAllowance) => Promise<T>): Promise<T>;
+    authorize<T>(operation: (access: AccessWorkAccounting) => Promise<T>): Promise<T>;
     bounded<T>(cost: Partial<WorkDimensions>, operation: () => Promise<T>, actual?: (result: T) => Partial<WorkDimensions>): Promise<T>;
 }
 export {};

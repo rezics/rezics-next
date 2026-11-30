@@ -39,6 +39,12 @@ export type NativeLibraryPresentationPorts = {
     identity: SubjectIdentityCapability<LibraryIdentityContext, IdentityMapping, SubjectReferenceObservation & Readonly<{
         work: WorkDimensions;
     }>>;
+    readExactSubjectReference(context: LibraryIdentityContext & {
+        at: AuthoritativeTime;
+        context: AccessContext & {
+            work: AccessWorkAccounting;
+        };
+    }, id: string): Promise<SubjectReferenceObservation>;
     readMappings(pool: Pool, ids: readonly string[]): Promise<import('../contract/semantic-observation.ts').LibrarySemanticObservationResult<readonly IdentityMapping[]>>;
     accountEligibility: CurrentAccountEligibilityCapability<Pick<PoolClient, 'query'>>;
     createResourcePublicEligibility: typeof createResourcePublicEligibility;
@@ -101,6 +107,12 @@ export declare function createNativeLibraryPresentation(ports: NativeLibraryPres
         resolve(context: LibraryIdentityContext, id: string): Promise<import("../subject-anchor.ts").ResolvedSubject | null>;
         readable(context: LibraryIdentityContext, ids: readonly string[]): Promise<string[]>;
     };
+    readExactSubjectReference: (context: LibraryIdentityContext & {
+        at: AuthoritativeTime;
+        context: AccessContext & {
+            work: AccessWorkAccounting;
+        };
+    }, id: string) => Promise<SubjectReferenceObservation>;
     readMappings: (pool: Pool, ids: readonly string[]) => Promise<readonly IdentityMapping[]>;
     admitOwner: import("../contract/presentation.ts").BuiltinOwnerAdmission<Pick<PoolClient, "query">>;
     fullMembers(deps: LibraryPresentationDependencies, actor: Actor, id: string, options: {

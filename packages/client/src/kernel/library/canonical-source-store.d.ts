@@ -233,6 +233,7 @@ export declare function readCanonicalSourceState(pool: Pool, input: CanonicalCal
 export declare function seekCanonicalSourceGroup(pool: Pool, input: CanonicalBoundCall & {
     generation: string;
     afterSubjectId: string | null;
+    detectEnd?: true;
 }): Promise<CanonicalCandidateSeek>;
 export declare function readCanonicalSourceGroup(pool: Pool, input: CanonicalBoundCall & {
     progress: CanonicalGroupProgress;

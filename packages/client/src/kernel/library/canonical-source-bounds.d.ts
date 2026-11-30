@@ -50,6 +50,7 @@ export declare const CANONICAL_SOURCE_SQL: Readonly<{
     retainedGenerations: "SELECT generation FROM library.canonical_source_generation WHERE route=$1 AND collection_id=$2 ORDER BY generation LIMIT 2";
     insertGeneration: "INSERT INTO library.canonical_source_generation(route,collection_id,generation,basis,driver,logical_owner_id) VALUES($1,$2,$3,$4::jsonb,$5,$6)";
     seek: "SELECT canonical_subject_id::text AS subject FROM library.canonical_source_reference\n     WHERE route=$1 AND collection_id=$2 AND generation=$3 AND canonical_subject_id>COALESCE($4::uuid,'00000000-0000-0000-0000-000000000000')\n     ORDER BY canonical_subject_id,stored_subject_id,driver,fact_id LIMIT 1";
+    seekBoundary: "WITH first AS MATERIALIZED (\n    SELECT canonical_subject_id FROM library.canonical_source_reference\n    WHERE route=$1 AND collection_id=$2 AND generation=$3\n      AND canonical_subject_id>COALESCE($4::uuid,'00000000-0000-0000-0000-000000000000')\n    ORDER BY canonical_subject_id LIMIT 1\n  )\n  SELECT canonical_subject_id::text AS subject FROM first\n  UNION ALL\n  SELECT next.canonical_subject_id::text FROM first\n  CROSS JOIN LATERAL (\n    SELECT canonical_subject_id FROM library.canonical_source_reference\n    WHERE route=$1 AND collection_id=$2 AND generation=$3 AND canonical_subject_id>first.canonical_subject_id\n    ORDER BY canonical_subject_id LIMIT 1\n  ) next\n  ORDER BY subject";
     group: "SELECT stored_subject_id::text AS original,driver,fact_id::text AS fact FROM library.canonical_source_reference\n     WHERE route=$1 AND collection_id=$2 AND generation=$3 AND canonical_subject_id=$4\n       AND (stored_subject_id,driver,fact_id)>(COALESCE($5::uuid,'00000000-0000-0000-0000-000000000000'),COALESCE($6::smallint,-1),COALESCE($7::uuid,'00000000-0000-0000-0000-000000000000'))\n     ORDER BY stored_subject_id,driver,fact_id LIMIT $8";
     insertReference: "INSERT INTO library.canonical_source_reference(route,collection_id,generation,canonical_subject_id,stored_subject_id,driver,fact_id)\n        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING";
     updateFrontier: "UPDATE library.canonical_source_generation SET driver=$4,after_subject=$5,after_fact=$6,source_exhausted=$7,version=version+1\n      WHERE route=$1 AND collection_id=$2 AND generation=$3";
@@ -169,6 +170,15 @@ export declare function CANONICAL_SOURCE_STATEMENTS(): Readonly<{
         bound: CanonicalSourceSqlBound;
     }>;
     seek: Readonly<{
+        name: string;
+        sql: string;
+        requestBytes: number;
+        resultBytes: number;
+        rows: number;
+        raw: boolean;
+        bound: CanonicalSourceSqlBound;
+    }>;
+    seekBoundary: Readonly<{
         name: string;
         sql: string;
         requestBytes: number;
@@ -391,6 +401,15 @@ export declare function CANONICAL_SOURCE_DECLARATION(observations?: LibrarySeman
             bound: CanonicalSourceSqlBound;
         }>;
         seek: Readonly<{
+            name: string;
+            sql: string;
+            requestBytes: number;
+            resultBytes: number;
+            rows: number;
+            raw: boolean;
+            bound: CanonicalSourceSqlBound;
+        }>;
+        seekBoundary: Readonly<{
             name: string;
             sql: string;
             requestBytes: number;
