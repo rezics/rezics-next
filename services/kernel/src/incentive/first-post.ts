@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
+import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 
 const actionKinds = ['xp', 'achievement', 'test_credit'] as const;
 type ActionKind = (typeof actionKinds)[number];
@@ -36,16 +37,18 @@ type FirstPostAction = (input: FirstPostActionInput) => Promise<FirstPostActionR
 export interface FirstPostPorts extends Record<ActionKind, FirstPostAction> {
   /** The supplied source has already been authenticated by its producer. */
   admit(source: FirstPostSource): Promise<boolean>;
+  /** Hold current admission against the recipient claim on this same connection. */
+  lockAdmission?(client: PoolClient, source: FirstPostSource): Promise<boolean>;
 }
 
-interface ActionReceipt {
+export interface FirstPostActionReceipt {
   actionId: string;
   result: FirstPostActionResult | null;
 }
 
 export interface FirstPostReceipt extends RetainedFirstPostSource {
   policyVersion: typeof policyVersion;
-  actions: Record<ActionKind, ActionReceipt>;
+  actions: Record<ActionKind, FirstPostActionReceipt>;
 }
 
 type Admission = { state: 'admitted' | 'already_admitted' | 'not_admitted' };
@@ -101,39 +104,47 @@ function sameSource(receipt: FirstPostReceipt, source: RetainedFirstPostSource):
   );
 }
 
-export function createFirstPostIncentive(pool: Pool, ports: FirstPostPorts) {
-  async function read(accountId: string): Promise<FirstPostReceipt | null> {
-    const { rows } = await pool.query<ReceiptRow>(
+export async function readFirstPostReceipt(
+  pool: Pool,
+  accountId: string,
+  deadline = Date.now() + 2_000,
+): Promise<FirstPostReceipt | null> {
+  const { rows } = await withBoundedReadConnection(pool, deadline, (client) =>
+    client.query<ReceiptRow>(
       `SELECT p.source_event_id::text, p.post_id::text,
-              to_char(p.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS occurred_at,
-              p.source_partition, p.source_epoch::text, p.source_position::text,
-              a.kind, a.action_id::text, a.status, a.owner_receipt_id, a.reason
-       FROM incentive.first_post p
-       JOIN incentive.first_post_action a ON a.account_id = p.account_id
-       WHERE p.account_id = $1`,
+            to_char(p.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS occurred_at,
+            p.source_partition, p.source_epoch::text, p.source_position::text,
+            a.kind, a.action_id::text, a.status, a.owner_receipt_id, a.reason
+     FROM incentive.first_post p
+     JOIN incentive.first_post_action a ON a.account_id = p.account_id
+     WHERE p.account_id = $1`,
       [accountId],
-    );
-    const first = rows[0];
-    if (!first) return null;
-    if (rows.length !== actionKinds.length) throw new Error('Incomplete Incentive action set');
-    const actions = Object.fromEntries(
-      rows.map((row) => [row.kind, { actionId: row.action_id, result: readActionResult(row) }]),
-    ) as FirstPostReceipt['actions'];
-    return {
-      accountId,
-      sourceEventId: first.source_event_id,
-      postId: first.post_id,
-      occurredAt: first.occurred_at,
-      original: {
-        partition: first.source_partition,
-        epoch: Number(first.source_epoch),
-        position: first.source_position,
-        eventId: first.source_event_id,
-      },
-      policyVersion,
-      actions,
-    };
-  }
+    ),
+  );
+  const first = rows[0];
+  if (!first) return null;
+  if (rows.length !== actionKinds.length) throw new Error('Incomplete Incentive action set');
+  const actions = Object.fromEntries(
+    rows.map((row) => [row.kind, { actionId: row.action_id, result: readActionResult(row) }]),
+  ) as FirstPostReceipt['actions'];
+  return {
+    accountId,
+    sourceEventId: first.source_event_id,
+    postId: first.post_id,
+    occurredAt: first.occurred_at,
+    original: {
+      partition: first.source_partition,
+      epoch: Number(first.source_epoch),
+      position: first.source_position,
+      eventId: first.source_event_id,
+    },
+    policyVersion,
+    actions,
+  };
+}
+
+export function createFirstPostIncentive(pool: Pool, ports: FirstPostPorts) {
+  const read = (accountId: string) => readFirstPostReceipt(pool, accountId);
 
   async function admit(input: RetainedFirstPostSource): Promise<Admission> {
     const source = {
@@ -152,31 +163,40 @@ export function createFirstPostIncentive(pool: Pool, ports: FirstPostPorts) {
     if (existing) return { state: sameSource(existing, source) ? 'already_admitted' : 'not_admitted' };
     if (!(await ports.admit(source))) return { state: 'not_admitted' };
 
-    const inserted = await pool.query(
-      `WITH opened AS (
-         INSERT INTO incentive.first_post
-           (account_id, source_event_id, post_id, occurred_at, policy_version, source_partition, source_epoch, source_position)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT (account_id) DO NOTHING
-         RETURNING account_id
-       )
-       INSERT INTO incentive.first_post_action (account_id, kind, action_id)
-       SELECT account_id, action.kind, action.id
-       FROM opened CROSS JOIN unnest($9::text[], $10::uuid[]) AS action(kind, id)`,
-      [
-        source.accountId,
-        source.sourceEventId,
-        source.postId,
-        source.occurredAt,
-        policyVersion,
-        source.original.partition,
-        source.original.epoch,
-        source.original.position,
-        actionKinds,
-        actionKinds.map(() => randomUUID()),
-      ],
-    );
-    if (inserted.rowCount === actionKinds.length) return { state: 'admitted' };
+    const opened = await withBoundedCommandConnection(pool, Date.now() + 2_000, async (client) => {
+      await client.query('BEGIN');
+      if (ports.lockAdmission && !(await ports.lockAdmission(client, source))) {
+        await client.query('ROLLBACK');
+        return false;
+      }
+      const inserted = await client.query(
+        `WITH opened AS (
+           INSERT INTO incentive.first_post
+             (account_id, source_event_id, post_id, occurred_at, policy_version, source_partition, source_epoch, source_position)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           ON CONFLICT (account_id) DO NOTHING
+           RETURNING account_id
+         )
+         INSERT INTO incentive.first_post_action (account_id, kind, action_id)
+         SELECT account_id, action.kind, action.id
+         FROM opened CROSS JOIN unnest($9::text[], $10::uuid[]) AS action(kind, id)`,
+        [
+          source.accountId,
+          source.sourceEventId,
+          source.postId,
+          source.occurredAt,
+          policyVersion,
+          source.original.partition,
+          source.original.epoch,
+          source.original.position,
+          actionKinds,
+          actionKinds.map(() => randomUUID()),
+        ],
+      );
+      await client.query('COMMIT');
+      return inserted.rowCount === actionKinds.length;
+    });
+    if (opened) return { state: 'admitted' };
     const winning = await read(source.accountId);
     return { state: winning && sameSource(winning, source) ? 'already_admitted' : 'not_admitted' };
   }

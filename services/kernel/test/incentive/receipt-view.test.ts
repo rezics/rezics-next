@@ -105,13 +105,13 @@ test('only the recipient gets the independent reward statuses and redacted XP ex
     },
     readAchievement: async (caller, action) => {
       expect(caller).toEqual(actor);
-      expect(action).toBeNull();
+      expect(action).toEqual(receipt.actions.achievement);
       ownerCalls.push('achievement');
       return { name: 'First contribution', status: 'pending' };
     },
     readTestCredit: async (caller, action) => {
       expect(caller).toEqual(actor);
-      expect(action).toEqual(receipt.actions.test_credit.result);
+      expect(action).toEqual(receipt.actions.test_credit);
       ownerCalls.push('test_credit');
       return { status: 'refused' };
     },

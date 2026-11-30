@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import type { Actor, AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { readContributionTrack, type ContributionProgress } from '../progression/track.ts';
-import type { FirstPostReceipt, FirstPostActionResult } from './first-post.ts';
+import type { FirstPostReceipt, FirstPostActionReceipt } from './first-post.ts';
 
 type Explanation = { kind: 'approved_opening_post' | 'source_correction'; deltaXp: number };
 type Achievement = { name: string; status: 'pending' | 'refused' | 'complete' };
@@ -17,7 +17,7 @@ type PrivateProgressionSummary =
       achievement?: Achievement;
       testCredit?: TestCredit;
     };
-type RewardReader<T> = (actor: AccountActor, result: FirstPostActionResult | null) => Promise<T | null>;
+type RewardReader<T> = (actor: AccountActor, action: FirstPostActionReceipt) => Promise<T | null>;
 
 export interface FirstPostViewPorts {
   /** Requires current own-account authority and private trial admission for a verified actor. */
@@ -52,8 +52,8 @@ export async function readFirstPostProgression(
     : null;
   const [achievement, testCredit] = reward
     ? await Promise.all([
-        ports.readAchievement(actor, reward.actions.achievement.result),
-        ports.readTestCredit(actor, reward.actions.test_credit.result),
+        ports.readAchievement(actor, reward.actions.achievement),
+        ports.readTestCredit(actor, reward.actions.test_credit),
       ])
     : [null, null];
   if (!(await ports.authorize(actor))) return { admission: 'closed' };

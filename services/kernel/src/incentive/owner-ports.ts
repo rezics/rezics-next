@@ -11,6 +11,7 @@ export interface FirstPostRewardOwner {
 interface FirstPostOwnerBindings {
   readApprovedOpening: FirstPostBindingPorts['readApprovedOpening'];
   authorizeRecipient: FirstPostBindingPorts['admit'];
+  lockAdmission?: NonNullable<FirstPostBindingPorts['lockAdmission']>;
   /** Preserve current account/trial authority on the XP write connection until commit. */
   lockXpRecipient(client: PoolClient, input: FirstPostActionInput): Promise<boolean>;
   achievement: FirstPostRewardOwner;
@@ -47,6 +48,7 @@ export function bindFirstPostRewardOwners(pool: Pool, bindings: FirstPostOwnerBi
 
   return {
     admit: bindings.authorizeRecipient,
+    ...(bindings.lockAdmission ? { lockAdmission: bindings.lockAdmission } : {}),
     readApprovedOpening: bindings.readApprovedOpening,
     xp: settle({
       async reconcile(input) {

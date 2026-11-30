@@ -1,9 +1,10 @@
 import { afterAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { createFirstPostBinding } from '../../src/incentive/first-post-binding.ts';
+import { correctFirstPostProgression } from '../../src/incentive/first-post-correction.ts';
 import { createFirstPostIncentive } from '../../src/incentive/first-post.ts';
 import { bindFirstPostRewardOwners, FirstPostIssuancePaused } from '../../src/incentive/owner-ports.ts';
-import { readContributionTrack } from '../../src/progression/track.ts';
+import { grantFirstPostXp, readContributionTrack } from '../../src/progression/track.ts';
 import { newId } from '../../src/route/route.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
@@ -31,6 +32,7 @@ test('private admission retains the first eligible source and denies a second aw
   const source = opening();
   const other = opening('2');
   let authorized = false;
+  let locked = false;
   const seen: Parameters<Ports['xp']>[0][] = [];
   const complete: Ports['xp'] = async (input) => {
     seen.push(input);
@@ -38,6 +40,7 @@ test('private admission retains the first eligible source and denies a second aw
   };
   const ports: Ports = {
     admit: async (input) => authorized && input.accountId === source.accountId,
+    lockAdmission: async () => locked,
     xp: complete,
     achievement: complete,
     test_credit: async () => ({ status: 'refused', reason: 'not_eligible' }),
@@ -49,6 +52,9 @@ test('private admission retains the first eligible source and denies a second aw
   expect(seen).toEqual([]);
 
   authorized = true;
+  expect(await incentive.admit(source)).toEqual({ state: 'not_admitted' });
+  expect(await incentive.read(source.accountId)).toBeNull();
+  locked = true;
   expect(await incentive.admit(source)).toEqual({ state: 'admitted' });
   expect(await incentive.admit(other)).toEqual({ state: 'not_admitted' });
   const pending = await incentive.read(source.accountId);
@@ -251,4 +257,48 @@ test('withdrawal permits exact reconciliation and pauses all missing issuances u
     progress: { level: 2, totalXp: 100 },
     activity: [{ kind: 'first_post', xpDelta: 100 }],
   });
+});
+
+test('an exact correction compensates the original XP even after its acknowledgement was lost', async () => {
+  const source = opening();
+  const withdrawn = opening('2').original;
+  const unrelated = opening('3').original;
+  const decline: Ports['xp'] = async () => ({ status: 'refused', reason: 'not_eligible' });
+  const incentive = createFirstPostIncentive(pool, {
+    admit: async () => true,
+    async xp(input) {
+      await grantFirstPostXp(pool, input);
+      throw new Error('XP acknowledgement lost');
+    },
+    achievement: decline,
+    test_credit: decline,
+  });
+  expect(await incentive.admit(source)).toEqual({ state: 'admitted' });
+  await expect(incentive.settle(source.accountId)).rejects.toThrow();
+  const retained = await incentive.read(source.accountId);
+  expect(retained?.actions.xp.result).toBeNull();
+
+  const ports = {
+    readFirstPost: incentive.read,
+    async readCorrection(locator: typeof withdrawn) {
+      return {
+        accountId: source.accountId,
+        publication: locator.eventId === withdrawn.eventId ? source.original : unrelated,
+        correctionEventId: locator.eventId,
+        reason: 'source_withdrawn' as const,
+      };
+    },
+  };
+  expect(await correctFirstPostProgression(pool, ports, unrelated)).toBeNull();
+  const correction = await correctFirstPostProgression(pool, ports, withdrawn);
+  expect(correction).toEqual({ entryId: expect.any(String) });
+  expect(await correctFirstPostProgression(pool, ports, withdrawn)).toEqual(correction);
+  expect(await readContributionTrack(pool, source.accountId)).toMatchObject({
+    progress: { level: 1, totalXp: 0 },
+    activity: [
+      { kind: 'first_post', xpDelta: 100 },
+      { kind: 'correction', xpDelta: -100 },
+    ],
+  });
+  expect(await incentive.read(source.accountId)).toEqual(retained);
 });
