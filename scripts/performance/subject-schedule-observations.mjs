@@ -1,0 +1,95 @@
+const outcomes = new Set(['read', 'busy', 'stopped', 'failed', 'interrupted']);
+const isTime = (value) => Number.isFinite(value) && value >= 0;
+const isPartition = (value) => Number.isInteger(value) && value >= 0 && value < 4096;
+const isThrough = (value) => typeof value === 'string' && /^(0|[1-9]\d{0,18})$/.test(value);
+
+/** Convert one clock's sequenced scheduler evidence to observed ready spans and complete grant turns. */
+export function subjectScheduleReadout({ intervalMs, consumer, observations }) {
+  if (
+    !Array.isArray(intervalMs) ||
+    intervalMs.length !== 2 ||
+    !intervalMs.every(isTime) ||
+    intervalMs[0] >= intervalMs[1] ||
+    typeof consumer !== 'string' ||
+    !consumer ||
+    !Array.isArray(observations)
+  )
+    throw new Error('Subject scheduling evidence requires a capture interval, consumer and observations');
+
+  const [start, end] = intervalMs;
+  const readiness = [];
+  const turns = [];
+  const claims = new Map();
+  let ready = null;
+  let previous;
+
+  function censor() {
+    ready = null;
+    claims.clear();
+  }
+
+  for (const edge of observations) {
+    if (
+      !edge ||
+      typeof edge.session !== 'string' ||
+      !edge.session ||
+      !Number.isSafeInteger(edge.sequence) ||
+      edge.sequence < 0 ||
+      typeof edge.consumer !== 'string' ||
+      !edge.consumer ||
+      !isTime(edge.atMs) ||
+      (previous && edge.atMs < previous.atMs)
+    )
+      throw new Error('Invalid or unordered Subject scheduler observation');
+
+    if (previous) {
+      const sameSession = edge.session === previous.session;
+      if (sameSession && edge.sequence <= previous.sequence)
+        throw new Error('Subject scheduler observation sequence must increase');
+      if (!sameSession || edge.sequence !== previous.sequence + 1) censor();
+      else if (ready !== null) {
+        // Each contiguous edge bounds the preceding state, even when it is for another consumer.
+        const from = Math.max(start, previous.atMs);
+        const to = Math.min(end, edge.atMs);
+        if (from < to) {
+          const last = readiness.at(-1);
+          if (last?.homes === ready && last.intervalMs[1] === from) last.intervalMs[1] = to;
+          else readiness.push({ intervalMs: [from, to], homes: ready });
+        }
+      }
+    }
+    previous = edge;
+    if (edge.consumer !== consumer) continue;
+
+    if (edge.kind === 'scan') {
+      if (
+        !Array.isArray(edge.homes) ||
+        !edge.homes.every(
+          (home) => isPartition(home?.partition) && isThrough(home.through) && !claims.has(home.partition),
+        )
+      )
+        throw new Error('Invalid ready homes in Subject scheduler scan');
+      ready = [...new Set(edge.homes.map(({ partition }) => partition))].sort((a, b) => a - b);
+    } else if (edge.kind === 'claim') {
+      const { partition, through } = edge;
+      if (!isPartition(partition) || !isThrough(through) || claims.has(partition))
+        throw new Error('Invalid or overlapping Subject scheduler claim');
+      claims.set(partition, { partition, through, claimedAtMs: edge.atMs });
+      if (ready?.includes(partition)) ready = ready.filter((home) => home !== partition);
+    } else if (edge.kind === 'release') {
+      const { partition, outcome } = edge;
+      if (!isPartition(partition) || !outcomes.has(outcome)) throw new Error('Invalid Subject scheduler release');
+      const claim = claims.get(partition);
+      claims.delete(partition);
+      if (claim && claim.claimedAtMs >= start && edge.atMs <= end)
+        turns.push({ ...claim, releasedAtMs: edge.atMs, outcome });
+    } else if (edge.kind === 'reset') {
+      // The ready set is discarded; already claimed turns can release while pause/stop drains.
+      ready = null;
+    } else {
+      throw new Error('Unknown Subject scheduler observation');
+    }
+  }
+
+  return { readiness, turns };
+}

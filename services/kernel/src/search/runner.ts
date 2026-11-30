@@ -31,7 +31,7 @@ import { resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches, readDiscoveryPhysicalIdentity } from './indices.ts';
 import type { PublicPreparation } from './public-preparation.ts';
 import type { Pool, PoolClient } from 'pg';
-import { relayConcurrencyForPool, startRelays } from '../events/relays.ts';
+import { relayConcurrencyForPool, startRelays, type RelayScheduleObservation } from '../events/relays.ts';
 import {
   OpenSearchError,
   SearchUnavailableError,
@@ -120,6 +120,7 @@ export async function startSearchIndexing(options: {
   intervalMs?: number;
   discoverMs?: number;
   concurrency?: number;
+  observeSubjectSchedule?: (observation: RelayScheduleObservation) => void;
   retireAfterMs?: number;
   discovery?: {
     routeKey: Uint8Array;
@@ -300,6 +301,7 @@ export async function startSearchIndexing(options: {
             // A replacement must inherit intent before its first partition scan can run.
             paused,
             ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
+            ...(options.observeSubjectSchedule ? { observeSchedule: options.observeSubjectSchedule } : {}),
             concurrency: options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES),
           }),
         );

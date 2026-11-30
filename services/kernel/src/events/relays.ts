@@ -12,6 +12,15 @@ export type Relay = {
   scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
 };
 
+type RelayRelease = BatchResult['status'] | 'failed' | 'interrupted';
+type RelayScheduleEdge = { consumer: string } & (
+  | { kind: 'scan'; homes: { partition: number; through: string }[] }
+  | { kind: 'claim'; partition: number; through: string }
+  | { kind: 'release'; partition: number; outcome: RelayRelease }
+  | { kind: 'reset' }
+);
+export type RelayScheduleObservation = RelayScheduleEdge & { session: string; sequence: number; atMs: number };
+
 /** Default in-flight relay homes. A max-one pool shares its only connection; larger pools keep one slot free. */
 export function relayConcurrencyForPool(pool: Pool, ceiling = 4): number {
   const max = pool.options.max ?? 10;
@@ -70,7 +79,13 @@ function isPoolAcquireTimeout(error: unknown): boolean {
 export function startRelays(
   pool: Pool,
   relays: Relay[],
-  options: { intervalMs?: number; concurrency?: number; paused?: boolean } = {},
+  options: {
+    intervalMs?: number;
+    concurrency?: number;
+    paused?: boolean;
+    /** Observe an ordinary scan and the lifetime of its scheduler grant. */
+    observeSchedule?: (observation: RelayScheduleObservation) => void;
+  } = {},
 ) {
   const intervalMs = options.intervalMs ?? 100;
   const max = pool.options.max ?? 10;
@@ -84,6 +99,17 @@ export function startRelays(
   }
   const discover = createRelayDiscovery(pool);
   const slots = sharedRelaySlots(pool);
+  let observeSchedule = options.observeSchedule;
+  const session = observeSchedule ? crypto.randomUUID() : '';
+  let sequence = 0;
+  const observe = (edge: RelayScheduleEdge) => {
+    try {
+      observeSchedule?.({ ...edge, session, sequence: sequence++, atMs: performance.now() });
+    } catch {
+      // A failed capture ends here. It cannot interfere with a live relay or strand its grant.
+      observeSchedule = undefined;
+    }
+  };
   let paused = options.paused ?? false;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -108,10 +134,13 @@ export function startRelays(
     const identity = key(relay, partition);
     inFlight.add(identity);
     active++;
+    let outcome: RelayRelease = 'interrupted';
+    if (observeSchedule) observe({ kind: 'claim', consumer: relay.consumer, partition, through: String(through) });
     try {
       for (;;) {
         if (stopped || paused) return;
         const result = await withScheduledRelay(pool, () => relay.run(partition));
+        outcome = result.status;
         if (result.status === 'stopped') {
           if (stopPositions.get(identity) !== String(result.position)) {
             stopPositions.set(identity, String(result.position));
@@ -127,11 +156,13 @@ export function startRelays(
         if (singleBatch || result.status === 'busy' || result.envelopes === 0 || result.position >= through) return;
       }
     } catch (error) {
+      outcome = 'failed';
       if (!(max <= 1 && isPoolAcquireTimeout(error)))
         console.error(`Relay ${relay.consumer} failed on partition ${partition}`, error);
     } finally {
       inFlight.delete(identity);
       active--;
+      if (observeSchedule) observe({ kind: 'release', consumer: relay.consumer, partition, outcome });
       slots.release();
       notifyIdle();
     }
@@ -200,10 +231,17 @@ export function startRelays(
       if (!available.length) return;
       const backlogs = await discover(available.map((relay) => relay.consumer));
       for (const relay of available) {
+        if (paused || stopped) break;
         // A turn still running can remain visible in a native scan until its checkpoint
         // commits. Do not turn it back into pending work and suppress later discovery.
         const partitions = backlogs.get(relay.consumer)!.filter((row) => !inFlight.has(key(relay, row.partition_no)));
-        if (!paused && !stopped && partitions.length) {
+        if (observeSchedule)
+          observe({
+            kind: 'scan',
+            consumer: relay.consumer,
+            homes: partitions.map((row) => ({ partition: row.partition_no, through: String(row.position) })),
+          });
+        if (partitions.length) {
           pending.set(relay, { homes: partitions, next: 0 });
           dispatch();
         }
@@ -220,12 +258,14 @@ export function startRelays(
 
   return {
     async pause(): Promise<void> {
+      const reset = !paused && !stopped;
       paused = true;
       slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
       pending.clear();
       priority.clear();
+      if (reset && observeSchedule) for (const { consumer } of relays) observe({ kind: 'reset', consumer });
       await idle();
     },
     resume(): void {
@@ -234,12 +274,14 @@ export function startRelays(
       void tick();
     },
     async stop(): Promise<void> {
+      const reset = !stopped;
       stopped = true;
       slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
       pending.clear();
       priority.clear();
+      if (reset && observeSchedule) for (const { consumer } of relays) observe({ kind: 'reset', consumer });
       await idle();
     },
   };

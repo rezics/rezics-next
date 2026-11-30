@@ -3,6 +3,7 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
+import type { RelayScheduleObservation } from '../../src/events/relays.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -2563,15 +2564,19 @@ test.each([false, true])(
       ).rows[0];
     let version: number | undefined;
     let writes = 0;
+    const schedule: RelayScheduleObservation[] = [];
+    let eventsBeforeBulk = 0;
     const runner = await startSearchIndexing({
       ...f.options(t.prefix, {
         ...f.search,
         async bulk<T>(lines: readonly unknown[], options?: Parameters<typeof f.search.bulk>[1]) {
+          const beforeSend = schedule.length;
           const items = await f.search.bulk<{ items: { index?: { _id: string; _version: number } }[] }>(lines, options);
           const item = items.items.find(({ index }) => index?._id === t.id)?.index;
           if (item) {
             writes++;
             version = item._version;
+            eventsBeforeBulk = beforeSend;
             entered.resolve();
             await release.promise;
             options?.signal?.throwIfAborted();
@@ -2581,6 +2586,7 @@ test.each([false, true])(
         },
       }),
       concurrency: 1,
+      observeSubjectSchedule: (event) => schedule.push(event),
     });
     const timer = setTimeout(() => entered.reject(new Error('Subject relay did not reach native bulk')), 20_000);
     try {
@@ -2589,16 +2595,45 @@ test.each([false, true])(
       expect(dispatched).toMatchObject({ dispatch_state: 'dispatched', source_position: null, relay_receipt: null });
       expect(dispatched.writer_token).toBeString();
       const before = await checkpoint(t);
+      const prior = schedule.slice(0, eventsBeforeBulk).filter((event) => event.consumer === t.consumer);
+      const claim = prior.findLast((event) => event.kind === 'claim' && event.partition === t.partition);
+      if (claim?.kind !== 'claim') throw new Error('Subject home was not claimed before sending its bulk');
+      expect(BigInt(claim.through)).toBeGreaterThan(before);
+      expect(
+        prior.some(
+          (event) =>
+            event.kind === 'scan' &&
+            event.session === claim.session &&
+            event.sequence < claim.sequence &&
+            event.homes.some((home) => home.partition === t.partition && home.through === claim.through),
+        ),
+      ).toBe(true);
+      const released = (event: RelayScheduleObservation) =>
+        event.kind === 'release' &&
+        event.consumer === t.consumer &&
+        event.session === claim.session &&
+        event.partition === t.partition &&
+        event.sequence > claim.sequence;
+      const beforeShutdown = schedule.length;
       const closing = observe(runner.stop());
+      const reset = schedule
+        .slice(beforeShutdown)
+        .find((event) => event.kind === 'reset' && event.consumer === t.consumer && event.session === claim.session);
+      if (!reset) throw new Error('Subject schedule did not reset when shutdown began');
       const queued = await runCommand(f.pool, { partition: t.partition }, async () => ({
         value: null,
         events: [{ type: 'com.rezics.subject.created.v1', subject: t.id, data: { id: t.id } }],
       }));
       expect(await checkpoint(t)).toBe(before);
       expect(closing.state.settled).toBe(false);
+      expect(schedule.filter(released)).toHaveLength(0);
       release.resolve();
       expect(await closing.outcome).toEqual({ ok: true });
       expect(writes).toBe(1);
+      const releases = schedule.filter(released);
+      expect(releases).toHaveLength(1);
+      expect(releases[0]).toMatchObject({ outcome: lost ? 'failed' : 'read' });
+      expect(releases[0]!.sequence).toBeGreaterThan(reset.sequence);
       if (lost) {
         expect(await row()).toEqual(dispatched);
         expect(await checkpoint(t)).toBe(before);

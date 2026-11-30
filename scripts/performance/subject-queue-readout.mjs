@@ -1,3 +1,5 @@
+import { subjectScheduleReadout } from './subject-schedule-observations.mjs';
+
 const phaseStates = ['ready', 'backoff', 'processing'];
 const isTime = (value) => Number.isFinite(value) && value >= 0;
 const isHome = (value) => Number.isInteger(value) && value >= 0 && value < 4096;
@@ -76,10 +78,14 @@ function coveringCheckpoint(point, book, consumer, interval) {
 
 /** Reduce a capture for one ordinary Subject consumer and physical incarnation on one clock. */
 export function summarizeSubjectQueue(capture) {
-  const { consumer, incarnation, books, readiness = [] } = capture;
+  const { consumer, incarnation, books, readiness = [], scheduleObservations } = capture;
   const interval = bounds(capture.intervalMs);
   if (!isIdentity(consumer) || !isIdentity(incarnation) || !Array.isArray(books))
     throw new Error('Subject queue capture requires a consumer, incarnation and Book list');
+  const schedule =
+    scheduleObservations === undefined
+      ? null
+      : subjectScheduleReadout({ intervalMs: interval, consumer, observations: scheduleObservations });
   const [start, end] = interval;
   const ids = new Set();
   const bookResults = books.map((book) => {
@@ -117,7 +123,7 @@ export function summarizeSubjectQueue(capture) {
   });
 
   const readyMs = [0, 0, 0, 0];
-  const unobservedMs = readSpans(readiness, interval, ({ homes }, duration) => {
+  const unobservedMs = readSpans([...readiness, ...(schedule?.readiness ?? [])], interval, ({ homes }, duration) => {
     if (!Array.isArray(homes) || !homes.every(isHome)) throw new Error('Invalid ready Subject homes');
     readyMs[Math.min(3, new Set(homes).size)] += duration;
   });
@@ -128,6 +134,7 @@ export function summarizeSubjectQueue(capture) {
     consumer,
     incarnation,
     books: bookResults,
+    ...(schedule && { observedGrants: schedule.turns }),
     readiness: {
       zeroMs,
       oneMs,

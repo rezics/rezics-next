@@ -212,7 +212,13 @@ the field as `null`.
   Book retains its observed phase times and has no full lifecycle age.
 - `readiness` contains `{ intervalMs, homes }` spans with continuous evidence of the distinct ready, unclaimed homes.
   Include `homes: []` for an observed empty queue. The readout allocates time to zero, one, two, three or more, and
-  unobserved homes over the full capture window. Isolated scan snapshots do not establish an occupancy span.
+  unobserved time over the full capture window. Isolated scan snapshots do not establish an occupancy span.
+- An isolated ordinary runner can record `observeSubjectSchedule` events as `scheduleObservations` in the same queue
+  capture. Preserve their order and sequence, including events for other Subject consumers. The readout constructs
+  scheduler-observed ready spans between successive edges, and reports complete claim/release pairs as
+  `observedGrants`. A gap or scheduler replacement ends coverage. `reset` ends ready coverage while admitted grants
+  can still drain. Use explicit `readiness` spans only for disjoint time coverage. A scan head or a successful grant
+  does not establish an exact Book's enqueue, settlement, checkpoint, or retry deadline.
 
 Only compare queue ages and rates for matched capture windows and workload. This optional readout reports observed
 intervals and custody frontiers. Sustained throughput still requires the comparable native workload.
