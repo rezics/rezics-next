@@ -321,6 +321,30 @@ END $$;
 
 
 --
+-- Name: append_individual_enrollment_key(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.append_individual_enrollment_key() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF EXISTS (
+    SELECT FROM semantic.public_filter_home_enrollment h JOIN semantic.public_filter_enrollment_word w
+      ON (w.partition_no,w.input_key,w.generation_block)=(h.partition_no,NEW.input_key,h.key_generation/64)
+      AND get_bit(w.members,(h.key_generation%64)::integer)=1
+    WHERE (h.partition_no,h.bootstrap,h.registration_partition,h.registration)=
+      (NEW.partition_no,NEW.bootstrap,NEW.registration_partition,NEW.registration)
+  ) THEN RETURN NULL; END IF;
+  INSERT INTO semantic.public_filter_individual_key_enrollment
+    (partition_no,input_key,registration_partition,registration,bootstrap,enrollment_generation)
+  VALUES (NEW.partition_no,NEW.input_key,NEW.registration_partition,NEW.registration,NEW.bootstrap,NEW.enrollment_generation)
+  ON CONFLICT DO NOTHING;
+  IF FOUND THEN RETURN NEW; END IF;
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: append_record_source_set(integer, uuid, integer, jsonb); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -4769,6 +4793,41 @@ END $$;
 
 
 --
+-- Name: public_filter_enrollment_page(integer, text, bigint, bigint, integer, text, uuid, integer); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.public_filter_enrollment_page(home integer, wanted_key text, cutoff bigint, after_generation bigint, after_home integer, after_registration text, after_bootstrap uuid, page_size integer) RETURNS TABLE(enrollment_generation bigint, registration_partition integer, registration text, bootstrap uuid)
+    LANGUAGE sql STABLE ROWS 100
+    AS $_$
+WITH words AS MATERIALIZED (
+  SELECT w.generation_block,w.members FROM semantic.public_filter_enrollment_word w
+  WHERE (w.partition_no,w.input_key)=($1,$2) AND w.generation_block BETWEEN $4/64 AND $3/64
+  ORDER BY w.generation_block LIMIT ($8+2)
+), marked AS MATERIALIZED (
+  SELECT w.generation_block*64+bit_no AS generation
+  FROM words w CROSS JOIN generate_series(0,63) bit_no
+  WHERE get_bit(w.members,bit_no)=1 AND w.generation_block*64+bit_no BETWEEN $4 AND $3
+  ORDER BY generation LIMIT ($8+1)
+), compact AS (
+  SELECT h.key_generation,h.registration_partition,h.registration,h.bootstrap
+  FROM marked m CROSS JOIN LATERAL (
+    SELECT h.key_generation,h.registration_partition,h.registration,h.bootstrap
+    FROM semantic.public_filter_home_enrollment h WHERE (h.partition_no,h.key_generation)=($1,m.generation)
+    LIMIT 1
+  ) h WHERE (h.key_generation,h.registration_partition,h.registration,h.bootstrap)>($4,$5,$6 COLLATE "C",$7)
+), individual AS (
+  SELECT e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap
+  FROM semantic.public_filter_individual_key_enrollment e
+  WHERE (e.partition_no,e.input_key)=($1,$2) AND e.enrollment_generation<=$3
+    AND (e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap)>($4,$5,$6 COLLATE "C",$7)
+  ORDER BY e.enrollment_generation,e.registration_partition,e.registration,e.bootstrap LIMIT $8
+)
+SELECT all_keys.* FROM (SELECT * FROM individual UNION ALL SELECT * FROM compact) all_keys
+ORDER BY all_keys.enrollment_generation,all_keys.registration_partition,all_keys.registration COLLATE "C",all_keys.bootstrap LIMIT $8
+$_$;
+
+
+--
 -- Name: public_filter_exact_scope_coverage(text, text, uuid, uuid, text); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -5613,6 +5672,22 @@ BEGIN
  IF NEW.state='deleted' AND OLD.state='active' THEN NEW.deletion_generation:=gen_random_uuid(); END IF;
  RETURN NEW;
 END; $$;
+
+
+--
+-- Name: retain_complete_enrollment_keys(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.retain_complete_enrollment_keys() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' OR (OLD.partition_no,OLD.key_generation,OLD.bootstrap,OLD.registration_partition,OLD.registration)
+    IS DISTINCT FROM (NEW.partition_no,NEW.key_generation,NEW.bootstrap,NEW.registration_partition,NEW.registration) THEN
+    RAISE EXCEPTION 'Original Source key enrollment is immutable' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
 
 
 --
@@ -10763,6 +10838,21 @@ CREATE TABLE semantic.public_filter_bootstrap_account (
 
 
 --
+-- Name: public_filter_enrollment_word; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.public_filter_enrollment_word (
+    partition_no integer NOT NULL,
+    input_key text NOT NULL COLLATE pg_catalog."C",
+    generation_block bigint NOT NULL,
+    members bit(64) NOT NULL,
+    CONSTRAINT public_filter_enrollment_word_generation_block_check CHECK ((generation_block >= 0)),
+    CONSTRAINT public_filter_enrollment_word_members_check CHECK ((members <> (0)::bit(64)))
+)
+WITH (fillfactor='80');
+
+
+--
 -- Name: public_filter_home_enrollment; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -10783,7 +10873,9 @@ CREATE TABLE semantic.public_filter_home_enrollment (
     key_digest text,
     receipt text,
     creation_consumer text,
+    key_generation bigint,
     CONSTRAINT public_filter_home_enrollment_check CHECK (((native_revision IS NULL) = (native_claim_revision IS NULL))),
+    CONSTRAINT public_filter_home_enrollment_check1 CHECK (((key_generation > 0) AND complete AND (receipt IS NOT NULL))),
     CONSTRAINT public_filter_home_enrollment_creation_consumer_check CHECK ((creation_consumer ~ '^public_filter_[0-9a-f]{32}$'::text)),
     CONSTRAINT public_filter_home_enrollment_creation_position_check CHECK ((creation_position >= 0)),
     CONSTRAINT public_filter_home_enrollment_key_digest_check CHECK ((key_digest ~ '^[0-9a-f]{64}$'::text)),
@@ -10796,18 +10888,41 @@ CREATE TABLE semantic.public_filter_home_enrollment (
 
 
 --
--- Name: public_filter_key_enrollment; Type: TABLE; Schema: semantic; Owner: -
+-- Name: public_filter_individual_key_enrollment; Type: TABLE; Schema: semantic; Owner: -
 --
 
-CREATE TABLE semantic.public_filter_key_enrollment (
-    partition_no integer NOT NULL,
-    input_key text NOT NULL COLLATE pg_catalog."C",
-    registration_partition integer NOT NULL,
-    registration text NOT NULL COLLATE pg_catalog."C",
-    bootstrap uuid NOT NULL,
-    enrollment_generation bigint NOT NULL,
+CREATE TABLE semantic.public_filter_individual_key_enrollment (
+    partition_no integer CONSTRAINT public_filter_key_enrollment_partition_no_not_null NOT NULL,
+    input_key text CONSTRAINT public_filter_key_enrollment_input_key_not_null NOT NULL COLLATE pg_catalog."C",
+    registration_partition integer CONSTRAINT public_filter_key_enrollment_registration_partition_not_null NOT NULL,
+    registration text CONSTRAINT public_filter_key_enrollment_registration_not_null NOT NULL COLLATE pg_catalog."C",
+    bootstrap uuid CONSTRAINT public_filter_key_enrollment_bootstrap_not_null NOT NULL,
+    enrollment_generation bigint CONSTRAINT public_filter_key_enrollment_enrollment_generation_not_null NOT NULL,
     CONSTRAINT public_filter_key_enrollment_enrollment_generation_check CHECK ((enrollment_generation >= 0))
 );
+
+
+--
+-- Name: public_filter_key_enrollment; Type: VIEW; Schema: semantic; Owner: -
+--
+
+CREATE VIEW semantic.public_filter_key_enrollment AS
+ SELECT public_filter_individual_key_enrollment.partition_no,
+    public_filter_individual_key_enrollment.input_key,
+    public_filter_individual_key_enrollment.registration_partition,
+    public_filter_individual_key_enrollment.registration,
+    public_filter_individual_key_enrollment.bootstrap,
+    public_filter_individual_key_enrollment.enrollment_generation
+   FROM semantic.public_filter_individual_key_enrollment
+UNION ALL
+ SELECT h.partition_no,
+    w.input_key,
+    h.registration_partition,
+    h.registration,
+    h.bootstrap,
+    h.key_generation AS enrollment_generation
+   FROM (semantic.public_filter_home_enrollment h
+     JOIN semantic.public_filter_enrollment_word w ON (((w.partition_no = h.partition_no) AND (w.generation_block = (h.key_generation / 64)) AND (get_bit(w.members, ((h.key_generation % (64)::bigint))::integer) = 1))));
 
 
 --
@@ -13651,6 +13766,14 @@ ALTER TABLE ONLY semantic.public_filter_bootstrap
 
 
 --
+-- Name: public_filter_enrollment_word public_filter_enrollment_word_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.public_filter_enrollment_word
+    ADD CONSTRAINT public_filter_enrollment_word_pkey PRIMARY KEY (partition_no, input_key, generation_block);
+
+
+--
 -- Name: public_filter_home_enrollment public_filter_home_enrollment_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -13659,10 +13782,10 @@ ALTER TABLE ONLY semantic.public_filter_home_enrollment
 
 
 --
--- Name: public_filter_key_enrollment public_filter_key_enrollment_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+-- Name: public_filter_individual_key_enrollment public_filter_key_enrollment_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
-ALTER TABLE ONLY semantic.public_filter_key_enrollment
+ALTER TABLE ONLY semantic.public_filter_individual_key_enrollment
     ADD CONSTRAINT public_filter_key_enrollment_pkey PRIMARY KEY (partition_no, input_key, registration_partition, registration, bootstrap);
 
 
@@ -15521,10 +15644,17 @@ CREATE INDEX public_filter_bootstrap_queried_observation ON semantic.public_filt
 
 
 --
+-- Name: public_filter_complete_key_generation; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE UNIQUE INDEX public_filter_complete_key_generation ON semantic.public_filter_home_enrollment USING btree (partition_no, key_generation) WHERE (key_generation IS NOT NULL);
+
+
+--
 -- Name: public_filter_key_enrollment_window; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX public_filter_key_enrollment_window ON semantic.public_filter_key_enrollment USING btree (partition_no, input_key, enrollment_generation, registration_partition, registration, bootstrap);
+CREATE INDEX public_filter_key_enrollment_window ON semantic.public_filter_individual_key_enrollment USING btree (partition_no, input_key, enrollment_generation, registration_partition, registration, bootstrap);
 
 
 --
@@ -17928,6 +18058,13 @@ CREATE TRIGGER public_filter_ack_privacy_loss AFTER DELETE ON semantic.public_fi
 
 
 --
+-- Name: public_filter_key_enrollment public_filter_append_individual_key; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER public_filter_append_individual_key INSTEAD OF INSERT ON semantic.public_filter_key_enrollment FOR EACH ROW EXECUTE FUNCTION semantic.append_individual_enrollment_key();
+
+
+--
 -- Name: public_filter_bootstrap public_filter_bootstrap_baseline_seal; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -17977,10 +18114,17 @@ CREATE TRIGGER public_filter_home_receipt_immutable BEFORE UPDATE ON semantic.pu
 
 
 --
--- Name: public_filter_key_enrollment public_filter_key_generation_immutable; Type: TRIGGER; Schema: semantic; Owner: -
+-- Name: public_filter_home_enrollment public_filter_keep_complete_enrollment_keys; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER public_filter_key_generation_immutable BEFORE UPDATE ON semantic.public_filter_key_enrollment FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_key_generation();
+CREATE TRIGGER public_filter_keep_complete_enrollment_keys BEFORE DELETE OR UPDATE OF partition_no, key_generation, bootstrap, registration_partition, registration ON semantic.public_filter_home_enrollment FOR EACH ROW WHEN ((old.key_generation IS NOT NULL)) EXECUTE FUNCTION semantic.retain_complete_enrollment_keys();
+
+
+--
+-- Name: public_filter_individual_key_enrollment public_filter_key_generation_immutable; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER public_filter_key_generation_immutable BEFORE UPDATE ON semantic.public_filter_individual_key_enrollment FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_key_generation();
 
 
 --
@@ -19793,6 +19937,14 @@ ALTER TABLE ONLY semantic.public_filter_home_enrollment
 
 
 --
+-- Name: public_filter_enrollment_word public_filter_enrollment_word_partition_no_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.public_filter_enrollment_word
+    ADD CONSTRAINT public_filter_enrollment_word_partition_no_fkey FOREIGN KEY (partition_no) REFERENCES core.partition(partition_no);
+
+
+--
 -- Name: public_filter_home_enrollment public_filter_home_enrollment_partition_no_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -19801,10 +19953,10 @@ ALTER TABLE ONLY semantic.public_filter_home_enrollment
 
 
 --
--- Name: public_filter_key_enrollment public_filter_key_enrollment_partition_no_bootstrap_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+-- Name: public_filter_individual_key_enrollment public_filter_key_enrollment_partition_no_bootstrap_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
 --
 
-ALTER TABLE ONLY semantic.public_filter_key_enrollment
+ALTER TABLE ONLY semantic.public_filter_individual_key_enrollment
     ADD CONSTRAINT public_filter_key_enrollment_partition_no_bootstrap_fkey FOREIGN KEY (partition_no, bootstrap) REFERENCES semantic.public_filter_home_enrollment(partition_no, bootstrap);
 
 
