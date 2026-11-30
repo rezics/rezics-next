@@ -210,9 +210,13 @@ nativeTest(
       );
       expect(match.fillIds).toHaveLength(1);
       const fillId = match.fillIds[0]!;
+      const orderRead = await stack.kernel(`${ordersPath}/${orderId}`, {}, 'alice');
+      expect(orderRead.status).toBe(200);
+      const order = (await orderRead.json()) as { sequence: string };
+      expect(order).toMatchObject({ orderId, side: 'buy', lots: '5', remainingLots: '3', status: 'resting' });
 
       await page.goto(orderUrl.href);
-      const selected = page.getByRole('region', { name: 'Buy order #2', exact: true });
+      const selected = page.getByRole('region', { name: `Buy order #${order.sequence}`, exact: true });
       await expectPage(fact(selected, 'Status')).toHaveText('Partially filled');
       await expectPage(selected.getByText('Pending settlement', { exact: true })).toBeVisible();
       await expectPage(fact(selected.locator('ol > li'), 'Lots')).toHaveText('2');
