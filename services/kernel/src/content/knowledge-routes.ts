@@ -1,4 +1,5 @@
 import { changeKnowledgeLifecycle, readKnowledgeLifecycle } from './knowledge-lifecycle.ts';
+import { readKnowledgeNotebookTrash } from './knowledge-trash.ts';
 import { copyKnowledgeDocument, exportKnowledgeDocument, serializeKnowledgeExport } from './knowledge-transfer.ts';
 import { KnowledgeExportSchema } from './knowledge-portable.ts';
 import { withHeaders } from '@elysia/openapi';
@@ -50,6 +51,8 @@ import {
   KnowledgeLifecycleCommandSchema,
   KnowledgeLifecycleResultSchema,
   KnowledgeLifecycleSchema,
+  KnowledgeNotebookTrashQuerySchema,
+  KnowledgeNotebookTrashSchema,
   KnowledgeCopySchema,
   KnowledgeOwnerExportQuerySchema,
   KnowledgeDocumentCompareQuerySchema,
@@ -217,6 +220,39 @@ export function knowledgeRoutes(app: ReturnType<typeof hostedChapterRoutes>, dep
         const result = await operation(() =>
           admission.run('normal', job, () =>
             readKnowledgeLifecycle(deps, accountId, notebookId, documentId, { actor, deadline: job.deadline }),
+          ),
+        );
+        for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .get(
+      '/v1/accounts/:accountId/knowledge/notebooks/:notebookId/trash',
+      {
+        params: notebookParams(),
+        query: strictContentSchema(KnowledgeNotebookTrashQuerySchema),
+        response: {
+          200: withHeaders(strictContentSchema(KnowledgeNotebookTrashSchema), responseHeaders),
+          ...failures(),
+        },
+        detail: {
+          operationId: 'knowledge_notebook.trash_list',
+          'x-exposure': 'public',
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { accountId, notebookId }, query, actor, admission, job, session, set }) => {
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            readKnowledgeNotebookTrash(
+              deps,
+              accountId,
+              notebookId,
+              { ...knowledgePageInput(query), ...(query.q === undefined ? {} : { q: query.q }) },
+              { actor, deadline: job.deadline },
+            ),
           ),
         );
         for (const anchor of result.anchors) session.record(sessionComponent(anchor));

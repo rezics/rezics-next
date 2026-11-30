@@ -431,6 +431,14 @@ bytes or titles. Restore requires trash within 30 days and no purge start. Legal
 Transitions advance generation and clear publication. Identity and private revisions survive; republication is
 explicit and creates a fresh publication.
 
+`GET /v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/trash` uses the exact notebook owner and current
+`account:read`. It shows the current working title, document ID, trash time and recovery deadline of each recoverable
+trash root. A root under another trashed placement stays concealed until that ancestor is restored. Search matches a
+literal case-insensitive title substring. Each request seeks by trash time and document ID in one notebook, examines
+at most 129 indexed candidates and returns at most 50 rows. A sparse page can carry a continuation even with no matches.
+The selected document's lifecycle read supplies the current restore preconditions and progress. The partial index on
+the existing document rows drops entries as restore, purge or account erasure changes their lifecycle.
+
 Shared eligibility checks at most 32 primary placements, rejecting hidden/purging ancestors and incomplete chains.
 It fences private/history/compare, current/historical outlines, public selection, lagged discovery, copy/export and
 writers. Moves cannot bypass trash; historical pages advance over hidden candidates without exposing titles or locators.

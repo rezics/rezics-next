@@ -336,6 +336,28 @@ const knowledgeRestoreProgress = t.Object(
   { processedDocuments: knowledgeGeneration, pendingPlacements: knowledgeGeneration },
   { additionalProperties: false },
 );
+export const KnowledgeNotebookTrashQuerySchema = t.Object(
+  { ...KnowledgePageQuerySchema.properties, q: t.Optional(t.String({ minLength: 1, maxLength: 128 })) },
+  { additionalProperties: false },
+);
+export const KnowledgeNotebookTrashSchema = t.Object(
+  {
+    documents: t.Array(
+      t.Object(
+        {
+          documentId: UUID,
+          title: t.String({ minLength: 1, maxLength: 512 }),
+          trashedAt: t.String({ format: 'date-time' }),
+          restoreUntil: t.String({ format: 'date-time' }),
+        },
+        { additionalProperties: false },
+      ),
+      { maxItems: 50 },
+    ),
+    next: t.Union([t.String(), t.Null()]),
+  },
+  { additionalProperties: false },
+);
 export const KnowledgeLifecycleCommandSchema = t.Object(
   { expectedStructureRevisionId: UUID, expectedGeneration: knowledgeGeneration },
   { additionalProperties: false },

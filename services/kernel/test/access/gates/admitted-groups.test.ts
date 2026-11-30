@@ -251,6 +251,7 @@ test('Knowledge controls receive only the mounted operations for the current Acc
     'knowledge_notebook.outline',
     'knowledge_notebook.owned_list',
     'knowledge_notebook.structure_history',
+    'knowledge_notebook.trash_list',
   ]);
   await read(writeOnly, [
     'knowledge_document.copy',
