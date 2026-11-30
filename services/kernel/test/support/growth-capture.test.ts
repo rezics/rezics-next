@@ -619,7 +619,8 @@ test('nested plans from failed and successful same-SQL producers keep their own 
 
 test('one composed caller folds repeated native notices within the retained telemetry cap', async () => {
   const database = db!;
-  const sql = `SELECT 1 AS value /*${'x'.repeat(600 * 1024)}*/`;
+  // Exhaust raw capacity on a plan notice with room for its owning statement.
+  const sql = `SELECT 1 AS value /*${'x'.repeat(640 * 1024)}*/`;
   const operation = () =>
     withConnection(database.pool, async (client) => {
       const values: number[] = [];
@@ -633,10 +634,14 @@ test('one composed caller folds repeated native notices within the retained tele
   );
   expect(rawFailure).toBeInstanceOf(Error);
   expect(rawFailure?.message).toMatch(
-    /telemetry byte capacity \(33554432 charged bytes\); current \d+, requested \d+, total \d+ charged bytes .*evidence entries current \d+, requested \d+, total \d+\./,
+    /telemetry byte capacity \(33554432 charged bytes\); current \d+, requested \d+, total \d+ charged bytes for foreground native plan notice; .*evidence entries current \d+, requested \d+, total \d+\./,
   );
-  expect(rawFailure?.message).toContain(`${Buffer.byteLength(sql, 'utf8')} UTF-8 bytes`);
-  expect(rawFailure?.message).toMatch(/foreground statement occurrence \d+.*native notice \d+ UTF-8 bytes/);
+  const evidence = growthFailureEvidence(rawFailure);
+  expect(evidence).toMatchObject({ status: 'incomplete', phase: 'capture-retention' });
+  expect(evidence?.omissions?.plans).toBeGreaterThan(0);
+  const context = evidence?.secondary.find(({ phase }) => phase === 'capture-context')?.message;
+  expect(context).toContain(`${Buffer.byteLength(sql, 'utf8')} UTF-8 bytes`);
+  expect(context).toMatch(/foreground statement occurrence \d+.*native notice \d+ UTF-8 bytes/);
   const folded = await captureWithFoldedCost(database, operation, { includeBackends: true });
   expect(folded.value).toEqual(Array(8).fill(1));
   expect(folded.capture.rawPlansRetained).toBe(false);
