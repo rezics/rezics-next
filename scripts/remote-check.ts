@@ -9884,6 +9884,7 @@ async function runWithTransportRetries(
     let managedByRun = false;
     let uploaded = false;
     let allocationPublished = false;
+    let rehomedCleanup: RemoteCleanupReceipt;
     try {
       const control = sshControlContext.getStore();
       if (control) control.run = id;
@@ -9916,13 +9917,12 @@ async function runWithTransportRetries(
         transferTimeout(options),
         prepared.directory,
       );
-      if (!lease) {
-        await cleanupPreparedRun(prepared);
-        continue;
+      if (lease) {
+        prepared.host = lease.host;
+        managedByRun = true;
+        return await runLeased(lease, prepared, options, slotWaitStarted, performance.now(), signal);
       }
-      prepared.host = lease.host;
-      managedByRun = true;
-      return await runLeased(lease, prepared, options, slotWaitStarted, performance.now(), signal);
+      rehomedCleanup = await cleanupPreparedRun(prepared);
     } catch (error) {
       if (!managedByRun && allocationPublished) {
         let cleanup: RemoteCleanupReceipt | null = null;
@@ -9954,7 +9954,13 @@ async function runWithTransportRetries(
       lastFailure = error;
       failedHosts.add(error.host);
       transportAttempts += 1;
+      continue;
     }
+    await options.notStarted?.(
+      { host: host.name, run: id },
+      rehomedCleanup,
+      'placement changed before command execution',
+    );
   }
   throw lastFailure;
 }

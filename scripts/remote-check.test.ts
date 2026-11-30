@@ -34,7 +34,14 @@ import { onCheckHost } from './stack-run.ts';
 import { stopSpawned } from './walk-stack.ts';
 import { remoteLifetimeInfrastructureCause } from './worker-check.ts';
 import { CHECK_ARTIFACTS_MAX_BYTES, CHECK_ARTIFACTS_MAX_FILES } from './check-artifacts.ts';
-import { processGroupMembers, processIdentity, sameProcess } from './check-custody.ts';
+import {
+  processGroupMembers,
+  processIdentity,
+  remoteRunCustodyPath,
+  sameProcess,
+  writeAtomicJson,
+  type CheckRemoteRunCustody,
+} from './check-custody.ts';
 import { stageCheckGit } from './check-git.ts';
 import {
   DEFAULT_PREPARATION_TIMEOUT_MS,
@@ -3566,7 +3573,22 @@ test('a pinned placement rehomes only after a healthy alternative can take its p
     c: { slots: 2, ordinaryBusy: 1 },
   });
   const directory = workspace();
-  const run = startRemote(env, directory, ['echo', 'rehome before command']);
+  const command = ['echo', 'rehome before command'];
+  const checkId = randomUUID();
+  const physicalRunId = randomUUID();
+  const custodyFile = remoteRunCustodyPath(env.FAKE_DIR!, physicalRunId);
+  writeAtomicJson(custodyFile, {
+    version: 1,
+    physicalRunId,
+    binding: { checkId, argv: command, remoteArgv: command, hostsFile: env.KERNEL_CHECK_REMOTE!, returns: [] },
+    status: 'running',
+    attempts: [],
+    updatedAt: new Date().toISOString(),
+  } satisfies CheckRemoteRunCustody);
+  env.REZICS_CHECK_REMOTE_CUSTODY_FILE = custodyFile;
+  env.REZICS_CHECK_REMOTE_CUSTODY_ID = checkId;
+  env.REZICS_CHECK_PHYSICAL_RUN_ID = physicalRunId;
+  const run = startRemote(env, directory, command);
   let exited = false;
   try {
     await waitFor(() =>
@@ -3588,10 +3610,11 @@ test('a pinned placement rehomes only after a healthy alternative can take its p
 
     rmSync(join(env.FAKE_DIR!, `${hostKey('c')}.slot.0`), { recursive: true, force: true });
     rmSync(join(env.FAKE_DIR!, `${hostKey('c')}.slot.0.memory`), { force: true });
-    expect(await run.child.exited).toBe(0);
+    const code = await run.child.exited;
     exited = true;
     const stderr = await run.stderr;
     await run.stdout;
+    expect(code, stderr).toBe(0);
     const pinned = stderr.indexOf('pinned placement b');
     const rehomed = stderr.indexOf('rehoming before command start from b to c');
     expect(pinned).toBeGreaterThanOrEqual(0);
@@ -3606,6 +3629,27 @@ test('a pinned placement rehomes only after a healthy alternative can take its p
         .filter((event) => event.kind === 'run')
         .map((event) => event.address),
     ).toEqual(['ops@c.test']);
+
+    const custody = JSON.parse(readFileSync(custodyFile, 'utf8')) as CheckRemoteRunCustody;
+    expect(custody.status).toBe('terminal');
+    expect(custody.attempts).toHaveLength(2);
+    const [retired, successor] = custody.attempts;
+    expect(retired).toMatchObject({ host: 'b', status: 'not-started', endedAt: expect.any(String) });
+    expect(retired!.cleanup).toEqual({
+      schema: 1,
+      host: 'b',
+      run: retired!.id,
+      status: 'verified',
+      supervisorStopped: true,
+      commandGroupTerminal: true,
+      containersRemoved: true,
+      runDirectoryRemoved: true,
+      failures: [],
+    });
+    const originalCleanup = events().filter((event) => event.kind === 'cleanup' && event.address === 'ops@b.test');
+    expect(originalCleanup).toHaveLength(1);
+    expect(originalCleanup[0]!.script).toContain(`run_id=${retired!.id}\n`);
+    expect(successor).toMatchObject({ host: 'c', status: 'terminal' });
   } finally {
     if (!exited) {
       run.child.kill('SIGTERM');

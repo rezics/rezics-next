@@ -388,12 +388,20 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         response: { 200: withHeaders(strictContentSchema(HostedRevisionSchema), responseHeaders), ...failures() },
         detail: { ...readDetail, operationId: 'hosted_catalogue.get' },
       },
-      async ({ actor, params: { id }, query, admission, job, session, set }) => {
+      async ({ actor, params: { id }, query, admission, job, session, set, request }) => {
+        // Opt in to the current public release stamp for this exact authored opening.
+        const releaseAuthor =
+          actor.kind === 'anonymous' && query.includeTitle === '1'
+            ? (request.headers.get('rezics-release-author') ?? undefined)
+            : undefined;
         const result = await operation(() =>
-          admission.run('normal', job, () => readHostedCatalogue(deps, id, query, { actor, deadline: job.deadline })),
+          admission.run('normal', job, () =>
+            readHostedCatalogue(deps, id, query, { actor, deadline: job.deadline }, releaseAuthor),
+          ),
         );
         for (const anchor of result.anchors)
           session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
+        if (result.currentReleaseAt) set.headers['rezics-release-published-at'] = result.currentReleaseAt;
         set.headers['cache-control'] = 'private, no-store';
         return result.value;
       },
