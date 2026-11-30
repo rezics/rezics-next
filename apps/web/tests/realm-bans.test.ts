@@ -1,3 +1,4 @@
+import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { expect, test, mock } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { act, createElement } from 'react';
@@ -36,7 +37,13 @@ test('ban and unban show immediate admission denial, pending removal and later a
       if (next.method === 'GET') {
         expect(path.pathname).toBe(`/v1/realms/${realmId}/bans`);
         expect(path.searchParams.get('limit')).toBe('20');
-        const current = { accountId, reason: ban.reason, actor: ban.actor, at: ban.at, expiresAt: null };
+        const current = realmBanEpisodeFixture(realmId, {
+          accountId,
+          reason: ban.reason,
+          actor: ban.actor,
+          at: ban.at,
+          expiresAt: null,
+        });
         return Response.json(
           path.searchParams.has('cursor')
             ? { items: [{ ...current, accountId: laterAccount }], next: null }
@@ -82,7 +89,13 @@ test('ban and unban show immediate admission denial, pending removal and later a
   expect(html).toContain(ban.reason);
   const later = await loadRealmBans(client, request(), {}, { realmId, cursor: first.page.next! });
   expect(later.state === 'ready' && later.page.items[0]?.accountId).toBe(laterAccount);
-  const lifted = await writeRealmBan(client, request('POST'), {}, { ...input, action: 'unban', reason: '' });
+  const expectedEpisode = realmBanEpisodeFixture(realmId, ban).unban.episode;
+  const lifted = await writeRealmBan(
+    client,
+    request('POST'),
+    {},
+    { ...input, action: 'unban', reason: '', expectedEpisode },
+  );
   expect(lifted).toEqual({ ok: true, action: 'unban', accountId });
   if (!lifted.ok) throw new Error('Unban was not accepted');
   const admission = renderToStaticMarkup(createElement(RealmBanOutcome, { result: lifted }));
@@ -270,7 +283,17 @@ test('A Realm moderator selects a current account by exact handle or same-site p
     if (next.method === 'GET') {
       expect(path.pathname).toBe(`/v1/realms/${realmId}/bans`);
       return Response.json({
-        items: banned ? [{ accountId, reason: ban.reason, actor: laterAccount, at: ban.at, expiresAt: null }] : [],
+        items: banned
+          ? [
+              realmBanEpisodeFixture(realmId, {
+                accountId,
+                reason: ban.reason,
+                actor: laterAccount,
+                at: ban.at,
+                expiresAt: null,
+              }),
+            ]
+          : [],
         next: null,
       });
     }

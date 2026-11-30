@@ -1,3 +1,4 @@
+import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -153,7 +154,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     expect(reads).toEqual([undefined, 'next-window']);
 
     const exactWrites: BanWriteInput[] = [];
-    let episode = { ...ban, accountId, reason: 'Beyond-page episode' };
+    let episode = realmBanEpisodeFixture(realmId, { ...ban, accountId, reason: 'Beyond-page episode' });
     let exactAccepted = false;
     await act(async () => {
       root.render(
@@ -189,7 +190,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     expect(confirmation()).toBeNull();
     expect(window.document.activeElement?.textContent).toBe(m.realm_bans_unban());
     await click(m.realm_bans_unban());
-    episode = { ...episode, at: '2026-11-04T16:00:00Z' };
+    episode = realmBanEpisodeFixture(realmId, { ...episode, at: '2026-11-04T16:00:00Z' });
     await click(m.realm_bans_inspect_retry());
     expect(confirmation()).toBeNull();
     expect(exactWrites).toHaveLength(0);
@@ -213,7 +214,10 @@ test('inspection retry retains one frozen selection and leaves the list frontier
         createElement(RealmBansControl, {
           realmId,
           ready: true,
-          initial: { state: 'ready', page: { items: [{ ...ban, accountId }], next: null } },
+          initial: {
+            state: 'ready',
+            page: { items: [realmBanEpisodeFixture(realmId, { ...ban, accountId })], next: null },
+          },
           read: async () => ({ state: 'ready', page: { items: [], next: null } }),
           inspect: async (input) => ({ state: 'absent', input }),
           resolve: async () => ({

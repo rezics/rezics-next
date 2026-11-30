@@ -24,11 +24,12 @@ export type BanReadState =
 export type BanWriteInput = {
   realmId: string;
   accountId: string;
-  action: 'ban' | 'unban';
   reason: string;
-  expiresAt?: string;
   idempotencyKey: string;
-};
+} & (
+  | { action: 'ban'; expiresAt?: string; expectedEpisode?: never }
+  | { action: 'unban'; expectedEpisode: string; expiresAt?: never }
+);
 export type BanWriteResult =
   | { ok: true; action: 'ban'; ban: RealmBanReceipt }
   | { ok: true; action: 'unban'; accountId: string }
@@ -66,7 +67,11 @@ export function validBanWrite(input: BanWriteInput): boolean {
     typeof input.reason === 'string' &&
     input.reason.length <= 1024 &&
     !input.reason.includes('\0') &&
-    (input.expiresAt === undefined || (input.action === 'ban' && isRealmBanExpiry(input.expiresAt))) &&
+    (input.action === 'ban'
+      ? input.expectedEpisode === undefined && (input.expiresAt === undefined || isRealmBanExpiry(input.expiresAt))
+      : input.expiresAt === undefined &&
+        typeof input.expectedEpisode === 'string' &&
+        uuid.test(input.expectedEpisode)) &&
     typeof input.idempotencyKey === 'string' &&
     uuid.test(input.idempotencyKey)
   );
@@ -74,14 +79,15 @@ export function validBanWrite(input: BanWriteInput): boolean {
 
 export function validateBanWrite(input: BanWriteInput): BanWriteInput {
   if (!validBanWrite(input)) throw new Error('Invalid Realm ban change');
-  return {
+  const common = {
     realmId: input.realmId.toLowerCase(),
     accountId: input.accountId.toLowerCase(),
-    action: input.action,
     reason: input.reason,
-    ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt }),
     idempotencyKey: input.idempotencyKey,
   };
+  return input.action === 'ban'
+    ? { ...common, action: 'ban', ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt }) }
+    : { ...common, action: 'unban', expectedEpisode: input.expectedEpisode.toLowerCase() };
 }
 
 /** The list itself is the current native realm:ban check; no cached role or membership flag grants controls. */
@@ -148,7 +154,7 @@ export async function writeRealmBan(
             { reason: input.reason, ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt }) },
             { headers },
           )
-        : await target.delete(undefined, { headers });
+        : await target.delete(undefined, { headers, query: { expectedEpisode: input.expectedEpisode } });
     const body = result.error?.value;
     if (isPlatformClosedProblem(result.status, body)) return { ok: false, reason: 'closed' };
     if (result.status === 401) return { ok: false, reason: 'signed-out' };

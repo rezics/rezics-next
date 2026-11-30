@@ -159,7 +159,7 @@ export async function readBanReviewPage(
           ? null
           : await selectedRead.run(client, { route, realm_id: realmId, account_id: query.selectedAccountId, at });
       for (const row of [...rows, ...(selected ? [selected] : [])]) {
-        if (row.at === null) throw changed();
+        if (row.at === null || row.episode === null) throw changed();
         bounded(row.reason, BAN_REVIEW_LIMITS.reasonBytes);
       }
       return { source, rows, selected, epoch: partition.epoch };
@@ -283,7 +283,7 @@ export async function readBanReviewPage(
       if (!equal(initial, final)) throw changed();
       assertCaller();
       const item = (row: RawBan): BanReviewPageItem => {
-        if (row.at === null) throw changed();
+        if (row.at === null || row.episode === null) throw changed();
         return {
           accountId: row.accountId,
           reason: row.reason,
@@ -296,6 +296,7 @@ export async function readBanReviewPage(
             state: 'permitted',
             realmId,
             accountId: row.accountId,
+            episode: row.episode,
             observedAt: row.at,
             membershipRestored: false,
           },

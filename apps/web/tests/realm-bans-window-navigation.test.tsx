@@ -1,3 +1,4 @@
+import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import type { BanReadState } from '../src/community/realm-bans';
@@ -5,7 +6,8 @@ import { banReadHarness } from './realm-bans-read-harness';
 
 const { host, ready, props, paint, button, activate, m, window } = await banReadHarness();
 const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
-const row = (reason: string) => ({ accountId: realm, actor: null, reason, at: '2026-11-02T14:05:00Z' });
+const row = (reason: string, accountId = realm) =>
+  realmBanEpisodeFixture(realm, { accountId, actor: null, reason, at: '2026-11-02T14:05:00Z' });
 
 test('native windows retain eight addresses, one twenty-row body and exact Realm/frontier pairing', async () => {
   const addresses = Array.from({ length: 11 }, (_, n) => (n ? `opaque-${n}:`.padEnd(4096, 'x') : undefined));
@@ -16,10 +18,9 @@ test('native windows retain eight addresses, one twenty-row body and exact Realm
     return {
       state: 'ready',
       page: {
-        items: Array.from({ length: 20 }, (_, n) => ({
-          ...row(`window ${index}`),
-          accountId: `${realm.slice(0, -3)}${String(n).padStart(3, '0')}`,
-        })),
+        items: Array.from({ length: 20 }, (_, n) =>
+          row(`window ${index}`, `${realm.slice(0, -3)}${String(n).padStart(3, '0')}`),
+        ),
         next: addresses[index + 1] ?? null,
       },
     };

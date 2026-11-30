@@ -36,6 +36,7 @@ const item = t.Object(
         state: t.Literal('permitted'),
         realmId: id,
         accountId: id,
+        episode: id,
         observedAt: t.String(),
         membershipRestored: t.Literal(false),
       },

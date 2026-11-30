@@ -61,7 +61,14 @@ const episode = (accountId: string, n = 0): Ban => ({
       : n % 3 === 1
         ? { state: 'concealed', accountId: moderatorId, label: 'Account', destination: null }
         : identity(moderatorId, 'moderator'),
-  unban: { state: 'permitted', realmId, accountId, observedAt: '2026-11-02T14:05:00Z', membershipRestored: false },
+  unban: {
+    state: 'permitted',
+    realmId,
+    accountId,
+    episode: id(1900 + n),
+    observedAt: '2026-11-02T14:05:00Z',
+    membershipRestored: false,
+  },
   removal: { state: 'unavailable' },
 });
 let rows: Ban[] = [],
@@ -128,6 +135,8 @@ const native = createKernelClient('https://kernel.test', {
     }
     expect(path.pathname).toBe(`/v1/realms/${realmId}/bans/${selectedId}`);
     if (request.method === 'DELETE') {
+      if (path.searchParams.get('expectedEpisode') !== current?.unban.episode)
+        return Response.json({ code: 'conflict' }, { status: 409 });
       if (ambiguous) {
         ambiguous = false;
         return Response.json({}, { status: 503 });
@@ -142,7 +151,7 @@ const native = createKernelClient('https://kernel.test', {
       reason: body.reason,
       at: '2026-11-04T15:00:00Z',
       expiresAt: body.expiresAt ?? null,
-      unban: { ...episode(selectedId).unban, observedAt: '2026-11-04T15:00:00Z' },
+      unban: { ...episode(selectedId, 2).unban, observedAt: '2026-11-04T15:00:00Z' },
     };
     return Response.json({
       ban: {
@@ -342,6 +351,32 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
     expect(host.textContent).not.toContain('Deliberate new episode');
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]').length).toBe(0);
   }
+});
+
+test('installed unban retains the reviewed episode if a replacement appears before confirmation', async () => {
+  const original = episode(selectedId);
+  const replacement = episode(selectedId, 1);
+  rows = [original];
+  current = original;
+  ambiguous = false;
+  await mount();
+  await click(m.realm_bans_unban());
+  expect(host.textContent).toContain(original.reason);
+  current = replacement;
+  await click(m.realm_bans_confirm());
+  const stale = requests.find((request) => request.method === 'DELETE')!;
+  expect(new URL(stale.url).searchParams.get('expectedEpisode')).toBe(original.unban.episode);
+  expect(host.textContent).toContain(m.realm_bans_conflict());
+  expect(host.querySelector('[data-slot="realm-ban-outcome"]')).toBeNull();
+  expect(current).toEqual(replacement);
+
+  rows = [replacement];
+  await mount();
+  await click(m.realm_bans_unban());
+  await click(m.realm_bans_confirm());
+  const fresh = requests.find((request) => request.method === 'DELETE')!;
+  expect(new URL(fresh.url).searchParams.get('expectedEpisode')).toBe(replacement.unban.episode);
+  expect(current).toBeNull();
 });
 
 test('installed Realm ban review, native write and receipt preserve the chosen UTC expiry', async () => {

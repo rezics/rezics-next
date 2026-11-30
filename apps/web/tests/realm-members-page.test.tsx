@@ -1,3 +1,4 @@
+import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { dirname } from 'node:path';
@@ -575,6 +576,9 @@ test('selected ban and unban review the exact identity and use the existing nati
           },
         });
       }
+      expect(new URL(next.url).searchParams.get('expectedEpisode')).toBe(
+        realmBanEpisodeFixture(realmId, { accountId, at: '2026-11-01T00:00:00Z' }).unban.episode,
+      );
       banned = false;
       writeFinished.resolve();
       return new Response(null, { status: 204 });
@@ -605,6 +609,20 @@ test('selected ban and unban review the exact identity and use the existing nati
         ready: true,
         read,
         write: (input) => writeRealmBan(client, request(), {}, input),
+        inspect: async (input) =>
+          banned
+            ? {
+                state: 'current',
+                input,
+                ban: realmBanEpisodeFixture(realmId, {
+                  accountId,
+                  reason: 'Selected moderation reason',
+                  actor: null,
+                  at: '2026-11-01T00:00:00Z',
+                  expiresAt: null,
+                }),
+              }
+            : { state: 'absent', input },
         selectedMember,
       }),
     );

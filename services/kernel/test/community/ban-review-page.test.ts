@@ -185,6 +185,51 @@ test.serial(
 );
 
 test.serial(
+  'exact early unban replays its receipt without lifting a later ban for the same account',
+  async () => {
+    const r = await realm();
+    const endpoint = `${path(r)}/${fixture.member.id}`;
+    const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
+    const selectedQuery = `?selectedAccountId=${fixture.member.id}`;
+    async function currentEpisode() {
+      const { selected } = await json<BanReviewPage>(await callRead(r, selectedQuery));
+      if (selected.state !== 'current') throw new Error('Expected the current Realm ban episode');
+      return selected.ban;
+    }
+
+    await json(await call('PUT', endpoint, fixture.owner, { reason: 'Original timed ban', expiresAt }));
+    const original = await currentEpisode();
+    const command = {
+      method: 'DELETE' as const,
+      path: `${endpoint}?expectedEpisode=${original.unban.episode}`,
+      actor: fixture.owner,
+      key: JSON.stringify(crypto.randomUUID()),
+    };
+    const ended = await driver.request(command);
+    expect(ended.status).toBe(204);
+    expect((await json<BanReviewPage>(await callRead(r, selectedQuery))).selected).toMatchObject({ state: 'absent' });
+    await json(await call('PUT', endpoint, fixture.owner, { reason: 'Replacement timed ban', expiresAt }));
+    const replacement = await currentEpisode();
+    expect(replacement.unban.episode).not.toBe(original.unban.episode);
+
+    const stale = await call('DELETE', command.path);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ code: 'conflict' });
+    expect((await driver.request(command)).status).toBe(204);
+    expect(await currentEpisode()).toEqual(replacement);
+    const { system } = communityFixtureRuntime();
+    const denials = await system.database.pool.query(
+      `SELECT action FROM access.resource_denial
+       WHERE resource_id = $1 AND subject_id = $2 AND reason = 'realm_ban' AND valid @> clock_timestamp()
+       ORDER BY action`,
+      [r.realmId, fixture.member.id],
+    );
+    expect(denials.rows).toEqual([{ action: 'realm:join' }, { action: 'realm:participate' }]);
+  },
+  120_000,
+);
+
+test.serial(
   '20/21 and 100/101 raw boundaries, exact selection outside the page and same-input continuation',
   async () => {
     const r = await realm();

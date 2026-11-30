@@ -29,8 +29,9 @@ import { RealmBanLifetime } from './realm-ban-lifetime';
 import { realmBanExpiryFromDraft } from './realm-ban-expiry';
 import { RealmBanCurrentControl } from './realm-ban-current-control';
 import {
+  admitRealmBanCurrent,
   copyRealmBanEpisode,
-  realmBanEpisodeAdvice,
+  realmBanEpisodeForUnban,
   unavailableRealmBanCurrent,
   type InspectRealmBanCurrent,
 } from './realm-ban-current';
@@ -371,7 +372,11 @@ function RealmBansVisit({
   const [focusRevision, setFocusRevision] = useState(0);
   const [selectedReview, setSelectedReview] = useState<'ban' | 'unban' | null>(null);
   const selectedReviewIntent = useRef<BanReviewIntent | null>(null);
-  const selectedReviewCommand = useRef<{ review: BanReviewIntent; input: BanWriteInput } | null>(null);
+  const selectedReviewCommand = useRef<{
+    review: BanReviewIntent;
+    input: BanWriteInput;
+    ban?: Readonly<RealmBanRow>;
+  } | null>(null);
   const [selectedReviewReason, setSelectedReviewReason] = useState('');
   const invalidateTarget = useCallback(() => {
     intent.current++;
@@ -939,6 +944,48 @@ function RealmBansVisit({
     }
   }
 
+  async function reviewSelectedUnban(member: SelectedRealmMember, trigger: HTMLButtonElement) {
+    if (!member.current() || uncertain.current) return;
+    const operation = acquire();
+    if (!operation) return;
+    try {
+      const cursor = pageRead.current.cursor;
+      const request = { realmId, accountId: member.accountId, ...(cursor ? { cursor } : {}) };
+      let observation;
+      try {
+        observation = admitRealmBanCurrent(request, await inspect(request));
+      } catch {
+        observation = { state: 'unavailable' } as const;
+      }
+      if (!operation.owns() || !member.current()) return;
+      if (observation.state !== 'current') {
+        setResult({ ok: false, reason: observation.state === 'absent' ? 'conflict' : observation.state });
+        return;
+      }
+      const expectedEpisode = realmBanEpisodeForUnban(observation.ban, realmId);
+      if (!expectedEpisode) {
+        setResult({ ok: false, reason: 'unavailable' });
+        return;
+      }
+      intent.current++;
+      const review = makeReview('unban', member.accountId, trigger);
+      const input = Object.freeze({
+        realmId,
+        accountId: member.accountId,
+        reason: '',
+        action: 'unban' as const,
+        expectedEpisode,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      selectedReviewIntent.current = review;
+      selectedReviewCommand.current = { review, input, ban: observation.ban };
+      setSelectedReviewReason('');
+      setSelectedReview('unban');
+    } finally {
+      operation.release();
+    }
+  }
+
   function editBanDraft(update: () => void) {
     if (!gate.current() || working.current || uncertain.current) return;
     intent.current++;
@@ -1051,13 +1098,14 @@ function RealmBansVisit({
                         type="button"
                         variant="outline"
                         className={realmBanActionClass}
-                        disabled={disabled || (!!ban.unban && !realmBanEpisodeAdvice(ban, realmId))}
+                        disabled={disabled || !realmBanEpisodeForUnban(ban, realmId)}
                         onClick={(event) => {
                           if (
                             gate.current() &&
                             !working.current &&
                             !uncertain.current &&
-                            renderGeneration === generation.current
+                            renderGeneration === generation.current &&
+                            realmBanEpisodeForUnban(ban, realmId)
                           ) {
                             intent.current++;
                             makeReview('unban', ban.accountId, event.currentTarget);
@@ -1092,13 +1140,19 @@ function RealmBansVisit({
                               disabled={disabled}
                               onClick={(event) => {
                                 const review = unbanReview.current;
-                                if (!review || !matchesReview(review, 'unban', ban.accountId)) return;
+                                const expectedEpisode =
+                                  confirmedEpisode?.accountId === ban.accountId
+                                    ? realmBanEpisodeForUnban(confirmedEpisode, realmId)
+                                    : undefined;
+                                if (!review || !expectedEpisode || !matchesReview(review, 'unban', ban.accountId))
+                                  return;
                                 void change(
                                   {
                                     realmId,
                                     accountId: ban.accountId,
                                     reason: '',
                                     action: 'unban',
+                                    expectedEpisode,
                                     idempotencyKey: crypto.randomUUID(),
                                   },
                                   { review, source: event.currentTarget },
@@ -1361,7 +1415,9 @@ function RealmBansVisit({
                 gate={gate}
                 disabled={disabled}
                 unban={(observation, trigger, source) => {
+                  const expectedEpisode = realmBanEpisodeForUnban(observation.ban, realmId);
                   if (
+                    !expectedEpisode ||
                     !gate.current() ||
                     working.current ||
                     uncertain.current ||
@@ -1377,6 +1433,7 @@ function RealmBansVisit({
                       realmId,
                       accountId: observation.input.accountId,
                       action: 'unban',
+                      expectedEpisode,
                       reason: '',
                       idempotencyKey: crypto.randomUUID(),
                     },
@@ -1448,22 +1505,7 @@ function RealmBansVisit({
                   variant="outline"
                   className={realmBanActionClass}
                   disabled={disabled}
-                  onClick={(event) => {
-                    if (!gate.current() || !selectedMember.current() || working.current || uncertain.current) return;
-                    intent.current++;
-                    const review = makeReview('unban', selectedMember.accountId, event.currentTarget);
-                    const input = Object.freeze({
-                      realmId,
-                      accountId: selectedMember.accountId,
-                      reason: '',
-                      action: 'unban' as const,
-                      idempotencyKey: crypto.randomUUID(),
-                    });
-                    selectedReviewIntent.current = review;
-                    selectedReviewCommand.current = { review, input };
-                    setSelectedReviewReason('');
-                    setSelectedReview('unban');
-                  }}
+                  onClick={(event) => void reviewSelectedUnban(selectedMember, event.currentTarget)}
                 >
                   {m.realm_bans_unban()}
                 </Button>
@@ -1506,7 +1548,11 @@ function RealmBansVisit({
                       </dl>
                     </>
                   ) : null}
-                  {selectedReview === 'ban' ? <p className="text-sm">{m.realm_bans_help()}</p> : null}
+                  {selectedReview === 'ban' ? (
+                    <p className="text-sm">{m.realm_bans_help()}</p>
+                  ) : selectedReviewCommand.current?.ban ? (
+                    <RealmBanEpisodeView ban={selectedReviewCommand.current.ban} />
+                  ) : null}
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"

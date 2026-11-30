@@ -84,7 +84,7 @@ import {
   RealmMembershipConflictError,
   type MembershipDependencies,
 } from './join.ts';
-import { banAccount, unbanAccount, listBans, RealmBanRoleError } from './ban.ts';
+import { banAccount, unbanAccount, listBans, RealmBanRoleError, RealmBanEpisodeConflictError } from './ban.ts';
 import { RealmBanInputError } from './contract/index.ts';
 import { readRealmMembershipInterval } from './membership.ts';
 import {
@@ -834,7 +834,8 @@ function communityProblem(error: unknown): never {
   if (error instanceof GrantDeniedError) throw new ProblemError('forbidden');
   if (error instanceof ResourceAccessWriteDeniedError) throw error;
   if (error instanceof MemberPageUnavailableError) throw new ProblemError('dependency_unavailable');
-  if (error instanceof RealmBanRoleError) throw new ProblemError('conflict', { detail: error.message });
+  if (error instanceof RealmBanRoleError || error instanceof RealmBanEpisodeConflictError)
+    throw new ProblemError('conflict', { detail: error.message });
   if (error instanceof RealmBanInputError) throw new ProblemError('invalid_request');
   if (error instanceof SpaceInputError) throw new ProblemError('invalid_request');
   if (error instanceof SpaceAddressConflictError) throw new ProblemError('conflict');
@@ -3068,6 +3069,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
       '/v1/realms/:realmId/bans/:accountId',
       {
         params: banParams,
+        query: strict(t.Object({ expectedEpisode: t.Optional(id) }, closed)),
         headers: commandHeaders(),
         response: { 204: t.Void(), ...writeFailures() },
         detail: {
@@ -3079,15 +3081,17 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           security: writeSecurity,
         },
       },
-      async ({ params, headers, actor, admission, job, session, set }) => {
+      async ({ params, query, headers, actor, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         try {
           await admission.run('normal', job, async () => {
-            const result = await unbanAccount(banDependencies(), actor, params, {
-              idempotencyKey: key,
-              deadline: job.deadline,
-            });
+            const result = await unbanAccount(
+              banDependencies(),
+              actor,
+              { ...params, ...(query.expectedEpisode === undefined ? {} : { expectedEpisode: query.expectedEpisode }) },
+              { idempotencyKey: key, deadline: job.deadline },
+            );
             session.record(result);
           });
           set.status = 204;

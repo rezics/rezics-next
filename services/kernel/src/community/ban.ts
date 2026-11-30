@@ -31,6 +31,7 @@ export type Ban = {
 };
 type Context = { idempotencyKey: string; deadline: number };
 type Target = { realmId: string; accountId: string };
+const episodeUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function target(input: Target) {
   const route = routeOf(input.realmId);
@@ -173,9 +174,26 @@ export async function banAccount(
   return { ...result, value: { ...record, expiresAt: record.expiresAt ?? null, workflowId } satisfies Ban };
 }
 
+export class RealmBanEpisodeConflictError extends Error {
+  constructor() {
+    super('The reviewed Realm ban is no longer current');
+    this.name = 'RealmBanEpisodeConflictError';
+  }
+}
+
 /** Ending a ban ends only its two denials; membership is never recreated. */
-export async function unbanAccount(deps: BanDependencies, actor: AccountActor, input: Target, context: Context) {
+export async function unbanAccount(
+  deps: BanDependencies,
+  actor: AccountActor,
+  input: Target & { expectedEpisode?: string },
+  context: Context,
+) {
   const resource = target(input);
+  if (
+    input.expectedEpisode !== undefined &&
+    (typeof input.expectedEpisode !== 'string' || !episodeUuid.test(input.expectedEpisode))
+  )
+    throw new RealmBanInputError();
   const authorization = await accessCommandAuthorization(
     deps.access,
     actor,
@@ -198,7 +216,8 @@ export async function unbanAccount(deps: BanDependencies, actor: AccountActor, i
       const at = authoritativeTimeValue(command.time);
       const parameters = { route: resource.route, realm_id: input.realmId, account_id: input.accountId, at };
       if (!(await readRealm.run(tx, parameters))) throw new GrantDeniedError();
-      const closed = await closeBan.run(tx, parameters);
+      const closed = await closeBan.run(tx, { ...parameters, expected_episode: input.expectedEpisode ?? null });
+      if (input.expectedEpisode !== undefined && closed.length === 0) throw new RealmBanEpisodeConflictError();
       for (const action of ['realm:join', 'realm:participate']) {
         await endResourceDenial(tx, {
           resource,

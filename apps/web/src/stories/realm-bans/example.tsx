@@ -31,7 +31,19 @@ export function RealmBansExample({ scenario = 'current' }: { scenario?: Scenario
       actor: null,
       at: '2026-10-31T10:00:00Z',
     };
-    let items: RealmBanPage['items'] = scenario === 'current' ? [existing] : [];
+    const currentEpisode = (ban: RealmBanPage['items'][number], episode: string): RealmBanPage['items'][number] => ({
+      ...ban,
+      unban: {
+        state: 'permitted',
+        realmId: exampleRealmId,
+        accountId: ban.accountId,
+        episode,
+        observedAt: ban.at,
+        membershipRestored: false,
+      },
+    });
+    let items: RealmBanPage['items'] =
+      scenario === 'current' ? [currentEpisode(existing, '01a1a000-0000-7000-8000-000000190001')] : [];
     let failed = false;
     const initial: BanReadState = ['loading', 'unavailable', 'forbidden', 'closed', 'invalid-cursor'].includes(scenario)
       ? scenario === 'loading'
@@ -72,7 +84,9 @@ export function RealmBansExample({ scenario = 'current' }: { scenario?: Scenario
         return {
           state: 'ready',
           page: {
-            items: cursor ? [{ ...existing, accountId: laterAccount }] : items,
+            items: cursor
+              ? [currentEpisode({ ...existing, accountId: laterAccount }, '01a1a000-0000-7000-8000-000000190002')]
+              : items,
             next: scenario === 'current' && !cursor ? 'more-bans' : null,
           },
         };
@@ -100,13 +114,16 @@ export function RealmBansExample({ scenario = 'current' }: { scenario?: Scenario
         };
         items = [
           ...items.filter((item) => item.accountId !== input.accountId),
-          {
-            accountId: ban.accountId,
-            reason: ban.reason,
-            actor: ban.actor,
-            at: ban.at,
-            expiresAt: ban.expiresAt,
-          },
+          currentEpisode(
+            {
+              accountId: ban.accountId,
+              reason: ban.reason,
+              actor: ban.actor,
+              at: ban.at,
+              expiresAt: ban.expiresAt,
+            },
+            crypto.randomUUID(),
+          ),
         ];
         return { ok: true, action: 'ban', ban };
       },

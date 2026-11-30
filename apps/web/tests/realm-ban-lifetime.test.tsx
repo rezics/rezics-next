@@ -1,3 +1,4 @@
+import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -59,14 +60,15 @@ const account = {
   automated: false,
   operatorId: null,
 };
-const row = {
+const row = realmBanEpisodeFixture(realmId, {
   accountId: account.id,
   reason: 'Private native ban reason',
   actor: id(1),
   at: '2026-10-31T10:00:00Z',
   expiresAt: null,
-};
-const receipt = { ...row, realmId, workflowId: 'removal-pending' };
+});
+const { unban: _unban, ...receiptFacts } = row;
+const receipt = { ...receiptFacts, realmId, workflowId: 'removal-pending' };
 type Pending = ReturnType<typeof deferred<Response>> & { request: Request };
 const lists: Pending[] = [];
 const lookups: Pending[] = [];

@@ -101,6 +101,10 @@ command and the accepted receipt displays the native episode's end. Leaving the 
 The current list and exact inspection display the admitted scheduled end. A new read after expiry treats the episode
 as absent. Only the native command decides whether a new requested end remains in the future at its authoritative time.
 
+List, exact inspection and selected-member unban confirm the opening episode returned by native ban review.
+The selected-member action reads the exact episode before it opens confirmation. The DELETE query retains
+that episode on retry. A stale or elapsed review cannot lift a replacement restriction.
+
 ## Installed current ban review
 
 The installed `KernelClient.realms({ realmId }).bans.get` admits the composed response and original

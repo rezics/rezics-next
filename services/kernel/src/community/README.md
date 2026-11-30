@@ -887,7 +887,10 @@ ban resumes enqueueing with the same durable key.
 
 `DELETE /v1/realms/{realmId}/bans/{accountId}` requires the same action and ends both
 denials in the record's transaction. Both mutations use `Idempotency-Key`. An elapsed episode is retained as
-history and never emits an unban event. Unban never
+history and never emits an unban event. Management confirms the admitted opening transaction UUID as
+`expectedEpisode`. A different or elapsed episode returns conflict before either denial changes. The same
+committed exact request replays its receipt, and independent API callers may omit the episode for an
+account-current DELETE. Unban never
 restores membership. Independent grants remain intact and become readable on the next
 request with the original bearer, without rejoining or regranting.
 `GET /v1/realms/{realmId}/bans` requires `realm:ban` and returns
@@ -906,7 +909,8 @@ A role-conflict response asks for genuine owner/moderator role removal before an
 ### Current ban review page
 
 `listBans` remains the producer for `GET /v1/realms/{realmId}/bans`. Existing `items` and `next` consumers keep
-the native record fields and the nullable `expiresAt`. `account` and `moderator` present only Accounts' current bounded public identity
+the native record fields and the nullable `expiresAt`. The unban advice carries the immutable opening
+transaction UUID of the observed ban. `account` and `moderator` present only Accounts' current bounded public identity
 projection. A concealed/deleted/missing identity has the label `Account`, the operational account key and no
 link; the ban remains visible. A native null actor stays null, including after moderator erasure. No biography,
 operator identity, authentication state, private profile or former handle enters presentation. Accounts continues

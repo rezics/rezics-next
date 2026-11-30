@@ -16,6 +16,7 @@ import type { RealmBanLifetime } from './realm-ban-lifetime';
 import {
   admitRealmBanCurrent,
   currentBanAccountKey,
+  realmBanEpisodeForUnban,
   type InspectRealmBanCurrent,
   type RealmBanCurrentInput,
   type RealmBanCurrentObservation,
@@ -196,7 +197,7 @@ export function RealmBanCurrentControl({
           )}
         </div>
       ) : null}
-      {result?.state === 'current' && unban ? (
+      {result?.state === 'current' && unban && realmBanEpisodeForUnban(result.ban, realmId) ? (
         <>
           <Button
             ref={trigger}

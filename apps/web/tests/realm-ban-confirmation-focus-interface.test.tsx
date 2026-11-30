@@ -1,3 +1,4 @@
+import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -74,7 +75,12 @@ afterAll(() => {
 test('review cancellation and successful unban retain a useful keyboard position', async () => {
   const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
   const accountId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
-  const row = { accountId, reason: 'Reviewed reason', actor: 'moderator', at: '2026-10-31T10:00:00Z' };
+  const row = realmBanEpisodeFixture(realmId, {
+    accountId,
+    reason: 'Reviewed reason',
+    actor: 'moderator',
+    at: '2026-10-31T10:00:00Z',
+  });
   const initial: BanReadState = { state: 'ready', page: { items: [row], next: null } };
   const target = {
     lookupHandle: 'river',

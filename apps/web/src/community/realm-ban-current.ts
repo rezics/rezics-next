@@ -66,20 +66,23 @@ export function observeRealmBanCurrent(input: RealmBanCurrentInput, read: BanRea
       return { state: 'unavailable' };
     return admitRealmBanCurrent(input, { state: 'absent', input, account: selected.account });
   }
-  if (!realmBanEpisodeAdvice(selected.ban, input.realmId) || selected.ban.accountId !== input.accountId)
+  if (!realmBanEpisodeForUnban(selected.ban, input.realmId) || selected.ban.accountId !== input.accountId)
     return { state: 'unavailable' };
   return admitRealmBanCurrent(input, { state: 'current', input, ban: selected.ban });
 }
 
 /** Advice binds this observed episode, while the original writer still reauthorizes. */
-export function realmBanEpisodeAdvice(ban: RealmBanRow, realmId: string): boolean {
+export function realmBanEpisodeForUnban(ban: Readonly<RealmBanRow>, realmId: string): string | undefined {
   const advice = ban.unban;
-  return (
-    !!advice &&
-    advice.state === 'permitted' &&
-    advice.realmId === realmId &&
-    advice.accountId === ban.accountId &&
-    advice.observedAt === ban.at &&
-    advice.membershipRestored === false
-  );
+  if (
+    !advice ||
+    advice.state !== 'permitted' ||
+    advice.realmId !== realmId ||
+    advice.accountId !== ban.accountId ||
+    advice.observedAt !== ban.at ||
+    advice.membershipRestored !== false ||
+    typeof advice.episode !== 'string'
+  )
+    return;
+  return currentBanAccountKey(advice.episode) ?? undefined;
 }
