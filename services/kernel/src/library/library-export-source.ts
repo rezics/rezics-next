@@ -376,7 +376,9 @@ export async function readExportSourcePage(
                 ORDER BY episode_subject_id LIMIT ${fetchRows})
              ) AS units ORDER BY key COLLATE "C" LIMIT ${fetchRows}`
             : section === 'history'
-              ? `SELECT change_no::text AS key,session_id,change_no,intent,recorded_at::text FROM library.progress_change
+              ? `SELECT change_no::text AS key,session_id,change_no,
+                CASE WHEN jsonb_typeof(intent) = 'object' THEN intent - 'archiveRecovery' ELSE intent END AS intent,
+                recorded_at::text FROM library.progress_change
              WHERE route=$1 AND session_id=$2 AND EXISTS (SELECT 1 FROM library.progress_session p WHERE p.route=$1 AND p.account_id=$4
                AND p.session_id=$2 AND p.state <> 'retired') AND change_no>$3::integer ORDER BY change_no LIMIT ${fetchRows}`
               : `SELECT member_id::text AS key,member_id,collection_id,subject_id,note,ordinal_key,member_revision::text,added_at::text

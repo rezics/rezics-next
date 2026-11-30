@@ -33,6 +33,7 @@ import {
 import { trendingResponse } from './search/trending.ts';
 import { suggestionResponse } from './search/suggestions.ts';
 import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
+import { publicSubjectAdmission, publicSubjectAdmissionPrefix } from './features/pages/public-subject-admission';
 import { offlineBookOfferPath, offlineBookOfferResponse } from './books/reader/offline-offer.server';
 import { hostedEpubPath, type HostedEpubBinding } from './books/reader/epub-offer';
 import { hostedBookEpubResponse } from './books/reader/epub.server';
@@ -432,6 +433,14 @@ async function fetchRequest(request: Request): Promise<Response> {
         configuredKernelOrigin() ? kernelClient(baseLocale) : undefined,
       )
     );
+  }
+  if (url.pathname.startsWith(publicSubjectAdmissionPrefix)) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `desktop-public-subject:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    return refused ?? publicSubjectAdmission(request, (locale) => kernelClient(locale));
   }
   const sessionEnv = env as Partial<SessionEnv>;
   if (url.pathname === hostedEpubPath) {

@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { NativeDocumentImage } from '../../threads/document-media-image';
 import { readNativeHostedBook, type HostedBookViewer } from './native-read';
 import { readNativeHostedBookLanguages } from './native-languages';
 import type { BookLanguageSource } from './languages';
@@ -123,6 +125,30 @@ export function createNativeHostedBookSource(
             result.page.currentStructureRevisionId !== observed.currentStructureRevisionId)
         )
           return { state: 'changed' };
+        if (result.state === 'ready' && result.page.kind === 'chapter' && result.page.body.images?.length) {
+          const { document, images } = result.page.body;
+          const admitted = new Map(images.map((image) => [image.id, image]));
+          return {
+            state: 'ready',
+            page: {
+              ...result.page,
+              body: {
+                document,
+                renderImage: (occurrence) => {
+                  const image = admitted.get(occurrence.mediaId);
+                  return current() && image
+                    ? createElement(NativeDocumentImage, {
+                        image,
+                        occurrence,
+                        alt: occurrence.alt,
+                        locale: request.locale,
+                      })
+                    : null;
+                },
+              },
+            },
+          };
+        }
         return result;
       } catch {
         return { state: 'unavailable' };

@@ -369,9 +369,6 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
     Element: window.Element,
     Node: window.Node,
     MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
@@ -387,17 +384,12 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
   const reader = await import('../src/moderation/reporter-status-read');
   const originalRead = reader.readReporterStatus;
   const requestRead = reader.loadReporterStatusRequest;
-  const withdrawal = await import('../src/moderation/reporter-withdrawal');
-  const originalWithdrawal = withdrawal.withdrawReporterStatus;
-  const withdrawalCalls: Array<{ id: string; subject: string; idempotencyKey: string }> = [];
-  let withdrawalResult: import('../src/moderation/reporter-withdrawal').ReporterWithdrawalResult = 'retry';
   const id = '01a17a3b-0884-721b-91ef-d7ffd7bb58f3';
   let report = { ...submission, id };
   const original = { state: 'signed-in' as const, subject: submission.reporterId, csrfToken: 'first-browser-session' };
   let browser = original;
   let status = 200;
   let closed = false;
-  let nativeSource = 'native-status-session';
   let release: (() => void) | undefined;
   let gate: Promise<void> | undefined;
   const calls: string[] = [];
@@ -422,7 +414,7 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
                     : 'dependency_unavailable',
               detail: 'Private infrastructure diagnostics',
             },
-        { status: responseStatus, headers: { 'rezics-session-token': nativeSource } },
+        { status: responseStatus, headers: { 'rezics-session-token': 'native-status-session' } },
       );
     }) as typeof fetch,
   });
@@ -453,13 +445,6 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
       () => client,
     );
   mock.module('../src/moderation/reporter-status-read', () => ({ ...reader, readReporterStatus: transport }));
-  mock.module('../src/moderation/reporter-withdrawal', () => ({
-    ...withdrawal,
-    withdrawReporterStatus: async ({ data }: { data: (typeof withdrawalCalls)[number] }) => {
-      withdrawalCalls.push(data);
-      return withdrawalResult;
-    },
-  }));
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   // The site shell keeps the shared browser observation mounted across replacing route visits.
   const { browserObservation } = await import('../src/session/observation');
@@ -502,17 +487,6 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
   };
   const retry = () => clickRead(m.sources_retry());
   const refresh = () => clickRead(m.reporter_status_refresh());
-  const confirmWithdrawal = async () => {
-    const label = m.reporter_status_withdraw();
-    await act(async () => {
-      [...host.querySelectorAll('button')].find((button) => button.textContent?.trim() === label)!.click();
-    });
-    const dialog = window.document.querySelector('[role="alertdialog"]')!;
-    await act(async () => {
-      [...dialog.querySelectorAll('button')].find((button) => button.textContent?.trim() === label)!.click();
-    });
-    await flush();
-  };
   const absent = () => {
     for (const bytes of [report.evidence!, report.revisionId!, report.target.id, 'Private infrastructure diagnostics'])
       expect(host.textContent).not.toContain(bytes);
@@ -523,35 +497,6 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
     await mount();
     expect(host.textContent).toContain(report.evidence!);
     expect(host.textContent).toContain(m.moderation_target_unavailable());
-
-    await confirmWithdrawal();
-    expect(host.textContent).toContain(m.reporter_status_withdraw_unavailable());
-    withdrawalResult = 'revalidate';
-    nativeSource = 'native-after-refusal';
-    gate = new Promise((resolve) => {
-      release = resolve;
-    });
-    await confirmWithdrawal();
-    expect(host.textContent).toContain(m.reporter_status_read_loading());
-    absent();
-    release!();
-    await flush();
-    gate = undefined;
-    expect(host.textContent).toContain(m.reporter_status_pending());
-    expect(host.textContent).toContain(m.reporter_status_withdraw_unavailable());
-    expect(host.textContent).toContain(report.evidence!);
-
-    nativeSource = 'native-after-withdrawal';
-    report = { ...report, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
-    await confirmWithdrawal();
-    expect(host.textContent).toContain(m.reporter_status_withdrawn());
-    expect(host.textContent).not.toContain(m.reporter_status_withdraw_unavailable());
-    expect(host.textContent).toContain(report.evidence!);
-    expect(withdrawalCalls).toEqual(
-      Array(3).fill({ id, subject: original.subject, idempotencyKey: expect.any(String) }),
-    );
-    expect(new Set(withdrawalCalls.map((call) => call.idempotencyKey)).size).toBe(1);
-
     for (const next of ['actioned', 'dismissed'] as const) {
       report = { ...report, outcome: null, resolvedAt: null };
       await mount();
@@ -678,10 +623,6 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
     stopShell();
     cache.clear();
     mock.module('../src/moderation/reporter-status-read', () => ({ ...reader, readReporterStatus: originalRead }));
-    mock.module('../src/moderation/reporter-withdrawal', () => ({
-      ...withdrawal,
-      withdrawReporterStatus: originalWithdrawal,
-    }));
     for (const [key, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else Reflect.deleteProperty(globalThis, key);

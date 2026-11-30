@@ -52,7 +52,8 @@ import {
 
 type Client = Pick<PoolClient, 'query'>;
 type WriteContext = { transactionId: string; time: string };
-export type ProgressDiscoveryFact = { session: ProgressSession; profilePin: LibraryProfilePin | null };
+type PositionedSession = { session: ProgressSession; cursorStartedAt: string };
+export type ProgressDiscoveryFact = PositionedSession & { profilePin: LibraryProfilePin | null };
 export type ProgressDiscoveryFilter = {
   subjectId?: string;
   state?: Exclude<ProgressState, 'retired'>;
@@ -99,6 +100,12 @@ function queryClient(client: Client): Client {
 
 function iso(value: string): string {
   return new Date(value).toISOString();
+}
+
+function sessionCursorTime(value: string): string {
+  const normalized = iso(value);
+  const fractionalMicros = /\.\d{3}(\d{1,3})/.exec(value)?.[1]?.replace(/0+$/, '');
+  return fractionalMicros ? normalized.slice(0, -1) + fractionalMicros + 'Z' : normalized;
 }
 
 function asMode(value: string): ProgressMode {
@@ -240,6 +247,7 @@ export async function insertSession(
   context: WriteContext,
   pin?: LibraryProfilePin,
   meaningDescriptors?: readonly Readonly<{ mode: ProgressMode; descriptor: LibraryProgressUnitDescriptor }>[],
+  sourceTimes?: { startedAt: string; lastChangedAt: string },
 ): Promise<ProgressSession> {
   assertMode(session.mode);
   const acceptedPin = pin === undefined ? null : decodeLibraryProfilePin(pin);
@@ -253,8 +261,8 @@ export async function insertSession(
     mode: session.mode,
     unit: session.unit,
     total: session.total,
-    time: context.time,
-    last_changed_at: context.time,
+    time: sourceTimes?.startedAt ?? context.time,
+    last_changed_at: sourceTimes?.lastChangedAt ?? context.time,
     transaction_id: context.transactionId,
     library_profile_pin: acceptedPin,
     additional_measures: (session.additionalMeasures ?? []).map((measure) => ({
@@ -369,6 +377,7 @@ export async function updateSession(
   revision: number,
   changes: ProgressSessionUpdate,
   context: WriteContext,
+  sourceLastChangedAt?: string,
 ): Promise<ProgressSession> {
   assertState(changes.state);
   assertCount(changes.completedUnitCount);
@@ -383,7 +392,7 @@ export async function updateSession(
     state: changes.state,
     completed_at: changes.completedAt,
     additional_measures: (changes.measures?.slice(1) ?? []).map(({ unit, amount, total }) => ({ unit, amount, total })),
-    time: context.time,
+    time: sourceLastChangedAt ?? context.time,
     transaction_id: context.transactionId,
   }).run(queryClient(client));
   // A missed revision returns no row. `null!` keeps that result while the declared
@@ -449,6 +458,16 @@ export async function pageSessions(
   subjectId: string,
   page: ProgressSessionPage,
 ): Promise<ProgressSession[]> {
+  return (await pageSessionsWithCursor(client, route, accountId, subjectId, page)).map(({ session }) => session);
+}
+
+export async function pageSessionsWithCursor(
+  client: Client,
+  route: number,
+  accountId: string,
+  subjectId: string,
+  page: ProgressSessionPage,
+): Promise<PositionedSession[]> {
   assertLimit(page.limit);
   const rows = await sessionSubjectPagePlan({
     route,
@@ -465,7 +484,7 @@ export async function pageSessions(
     );
     for (const row of rows) if (row.libraryProfilePin === null) assertUnit(row.unit, false);
   }
-  return rows.map((row) => asSession(row));
+  return rows.map((row) => ({ session: asSession(row), cursorStartedAt: sessionCursorTime(row.startedAt) }));
 }
 
 export async function progressDiscoveryGeneration(client: Client, route: number, accountId: string): Promise<string> {
@@ -520,7 +539,11 @@ export async function pageProgressDiscovery(
     );
     for (const row of rows) if (row.libraryProfilePin === null) assertUnit(row.unit, false);
   }
-  return rows.map((row) => ({ session: asSession(row), profilePin: decodeLibraryProfilePin(row.libraryProfilePin) }));
+  return rows.map((row) => ({
+    session: asSession(row),
+    cursorStartedAt: sessionCursorTime(row.startedAt),
+    profilePin: decodeLibraryProfilePin(row.libraryProfilePin),
+  }));
 }
 
 export async function pageUnits(

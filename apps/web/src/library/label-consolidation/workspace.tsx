@@ -87,7 +87,8 @@ export function ConsolidationWorkspace({
   const title = (entry: LabelShelfEntry) =>
     entry.subject ? displayLibraryTitle(entry.subject.label, locale).text : m.library_subject_unavailable();
   const select = (entry: LabelShelfEntry, checked: boolean) => {
-    if (!current() || !envelope.capture('review') || visitRef.current || locking.current) return;
+    if (entry.labelId !== page.label.id || !current() || !envelope.capture('review') || visitRef.current || locking.current)
+      return;
     setPicked((values) =>
       checked
         ? values.some((item) => item.selected.subjectId === entry.subjectId) || values.length >= 16
@@ -164,8 +165,11 @@ export function ConsolidationWorkspace({
       if (current()) setBusy(false);
     }
   }
-  function start() {
-    if (!target || !picked.length || !current() || locking.current || visitRef.current) return;
+  function startReview(refresh: boolean) {
+    if (!target || !picked.length || !current() || locking.current || !envelope.capture('review')?.isCurrent()) return;
+    const previous = visitRef.current;
+    if (previous && (!refresh || !previous.reviewNeedsRefresh)) return;
+    previous?.retire();
     const next = new ConsolidationVisit(
       new ConsolidationReview(
         page.label.id,
@@ -178,6 +182,7 @@ export function ConsolidationWorkspace({
     );
     visitRef.current = next;
     setVisit(next);
+    setOutcome(null);
     void perform(() => next.nextPage());
   }
   function undoKey(item: ResultItem) {
@@ -202,7 +207,7 @@ export function ConsolidationWorkspace({
       value={
         active && controls && !visit
           ? (entry) => ({
-              selectable: !!entry.subject && (picked.length < 16 || selected(entry)),
+              selectable: entry.labelId === page.label.id && !!entry.subject && (picked.length < 16 || selected(entry)),
               selected: selected(entry),
               onSelectedChange: (checked) => select(entry, checked),
             })
@@ -275,7 +280,8 @@ export function ConsolidationWorkspace({
           onTargetSelect={(label) => {
             if (current() && !busy) setTarget(label);
           }}
-          onStart={start}
+          onStart={() => startReview(false)}
+          onRefreshReview={() => startReview(true)}
           onNextReview={() => {
             if (visit) void perform(() => visit.nextPage());
           }}

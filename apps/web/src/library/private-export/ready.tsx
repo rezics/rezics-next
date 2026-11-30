@@ -3,6 +3,7 @@ import { m } from '../../paraglide/messages.js';
 import type { ExportManifest, ExportOmissionKey } from './contract';
 import { ExportAction, actionClass } from './controls';
 import { exportSectionLabel } from './meaning';
+import { ExportRecordPreview, type ExportPreviewReader } from './preview';
 
 function omissionLabel(key: ExportOmissionKey): string {
   if (key === 'trash') return m.library_export_omission_trash();
@@ -19,6 +20,7 @@ export function ExportReady({
   bytesLost,
   saved = false,
   manifest,
+  previewRecord,
   busy,
   onDownload,
   onReplay,
@@ -28,6 +30,7 @@ export function ExportReady({
   bytesLost: boolean;
   saved?: boolean;
   manifest: ExportManifest;
+  previewRecord?: ExportPreviewReader | undefined;
   busy: boolean;
   onDownload: MouseEventHandler<HTMLButtonElement>;
   onReplay: MouseEventHandler<HTMLButtonElement>;
@@ -51,6 +54,9 @@ export function ExportReady({
         <p>{m.library_export_manifest_rows({ rows: manifest.rows })}</p>
         <p>{m.library_export_manifest_bytes({ bytes: manifest.recordBytes })}</p>
       </div>
+      {!bytesLost && previewRecord && (
+        <ExportRecordPreview key={manifest.exportId} manifest={manifest} readRecord={previewRecord} />
+      )}
       <div className="space-y-3 rounded-lg border p-4">
         <div id={warningId} className="space-y-2">
           {bytesLost ? (

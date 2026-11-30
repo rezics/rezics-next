@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { readAccount, admitGroup } from './access-port.ts';
 import { shareAccount } from './access-port.ts';
@@ -7,6 +7,7 @@ import { requireAccessDeadline, throwAccessUnavailable } from '../access/unavail
 import { systemClock, type KernelClock } from '../clock.ts';
 import {
   authoritativeTimeValue,
+  commandAttemptDeadline,
   mintReadTime,
   noEffect,
   releaseOperationalTime,
@@ -26,6 +27,7 @@ import { readStoredLabelAssignment, type PrivateLabelAssignment } from './label-
 import reservations from './label-assignment-reservations.sql';
 import parents from './label-consolidation-parents.sql';
 import { createLabelAssignmentCommands } from './label-assignment-commands.ts';
+import { labelConsolidationSelectionDigest } from './label-consolidation-review.ts';
 import { readPersonalLabel } from './label-store.ts';
 import { resolveSubject } from './subject-anchor.ts';
 
@@ -427,124 +429,134 @@ export function createLabelConsolidationCommands(deps: {
       evidenceValue = evidence(value, sourceLabelId),
       targetLabelId = evidenceValue.targetLabel.id;
     sameAccountRoute(owner.accountId, targetLabelId);
-    const selectionHash = createHash('sha256')
-      .update(
-        JSON.stringify([
+    const selected = evidenceValue.items.map((item) => item.selected);
+    const deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
+    await gate(owner, 'library_entry:read', deadline);
+    await snapshot(owner, deadline, async () => {});
+    return runner.ownAccountPrepared(
+      owner,
+      {
+        action: 'library_entry:update',
+        kind: 'library_label.consolidation_confirm',
+        requestKey: key,
+        input: { sourceLabelId, evidence: evidenceValue },
+        deadline,
+        async prepare(attempt) {
+          try {
+            await resolveSelection(owner, evidenceValue.items, attempt.time, commandAttemptDeadline(attempt));
+            return null;
+          } catch (error) {
+            return { error };
+          }
+        },
+      },
+      async (tx, command, prepared) => {
+        // Subject drift rejects a fresh confirmation after the runner has checked the original receipt.
+        if (prepared) throw prepared.error;
+        const route = sameAccountRoute(owner.accountId, sourceLabelId),
+          source = await readPersonalLabel(tx, route, owner.accountId, sourceLabelId),
+          target = await readPersonalLabel(tx, route, owner.accountId, targetLabelId);
+        if (
+          !source ||
+          !target ||
+          !same({ id: source.id, name: source.name, revision: source.revision }, evidenceValue.sourceLabel) ||
+          !same({ id: target.id, name: target.name, revision: target.revision }, evidenceValue.targetLabel)
+        )
+          throw new LibraryConflictError();
+        // Validate inside the new command so an accepted receipt can still replay after a shelf write.
+        const fact = (
+          await tx.query<{ generation: string }>(
+            'SELECT generation::text FROM library.fact_source_head WHERE route=$1 AND account_id=$2 FOR SHARE',
+            [route, owner.accountId],
+          )
+        ).rows[0];
+        if (!fact) throw new ProblemError('index_not_ready');
+        const selectionHash = labelConsolidationSelectionDigest(
           owner.accountId,
           sourceLabelId,
           targetLabelId,
-          evidenceValue.items.map((item) => item.selected),
-        ]),
-      )
-      .digest('hex');
-    if (selectionHash !== evidenceValue.selection) throw new LibraryConflictError();
-    const deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
-    await gate(owner, 'library_entry:read', deadline);
-    const time = await currentTime(owner, deadline);
-    try {
-      await resolveSelection(owner, evidenceValue.items, time, deadline);
-      return await runner.ownAccount(
-        owner,
-        {
-          action: 'library_entry:update',
-          kind: 'library_label.consolidation_confirm',
-          requestKey: key,
-          input: { sourceLabelId, evidence: evidenceValue },
-        },
-        async (tx, command) => {
-          const route = sameAccountRoute(owner.accountId, sourceLabelId),
-            source = await readPersonalLabel(tx, route, owner.accountId, sourceLabelId),
-            target = await readPersonalLabel(tx, route, owner.accountId, targetLabelId);
+          selected,
+          BigInt(fact.generation),
+        );
+        if (selectionHash !== evidenceValue.selection) throw new LibraryConflictError();
+        for (const item of evidenceValue.items) {
+          const current = await reviewOutcome(tx, route, owner.accountId, sourceLabelId, targetLabelId, item);
           if (
-            !source ||
-            !target ||
-            !same({ id: source.id, name: source.name, revision: source.revision }, evidenceValue.sourceLabel) ||
-            !same({ id: target.id, name: target.name, revision: target.revision }, evidenceValue.targetLabel)
+            current.outcome !== item.outcome ||
+            !same(current.source, item.source) ||
+            !same(current.target, item.target)
           )
             throw new LibraryConflictError();
-          for (const item of evidenceValue.items) {
-            const current = await reviewOutcome(tx, route, owner.accountId, sourceLabelId, targetLabelId, item);
-            if (
-              current.outcome !== item.outcome ||
-              !same(current.source, item.source) ||
-              !same(current.target, item.target)
-            )
-              throw new LibraryConflictError();
-          }
-          const now = authoritativeTimeValue(command.time),
-            expiresAt = new Date(
-              Date.parse(now) + LABEL_CONSOLIDATION_LIMITS.confirmationMinutes * 60_000,
-            ).toISOString();
-          const retained = await tx.query<{ count: string }>(
-            `SELECT count(*)::text AS count FROM library.label_consolidation
-             WHERE route=$1 AND account_id=$2 AND expires_at > $3::timestamptz`,
-            [route, owner.accountId, now],
-          );
-          if (Number(retained.rows[0]?.count ?? 0) >= LABEL_CONSOLIDATION_LIMITS.retainedPerOwner)
-            throw new ProblemError('conflict');
-          const confirmationId = randomUUID();
+        }
+        const now = authoritativeTimeValue(command.time),
+          expiresAt = new Date(Date.parse(now) + LABEL_CONSOLIDATION_LIMITS.confirmationMinutes * 60_000).toISOString();
+        const retained = await tx.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM library.label_consolidation
+           WHERE route=$1 AND account_id=$2 AND expires_at > $3::timestamptz`,
+          [route, owner.accountId, now],
+        );
+        if (Number(retained.rows[0]?.count ?? 0) >= LABEL_CONSOLIDATION_LIMITS.retainedPerOwner)
+          throw new ProblemError('conflict');
+        const confirmationId = randomUUID();
+        await tx.query(
+          `INSERT INTO library.label_consolidation
+           (route,account_id,consolidation_id,source_label_id,target_label_id,source_label_revision,
+            target_label_revision,selection_digest,review_evidence,item_count,next_item,status,created_at,
+            updated_at,expires_at,transaction_id)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,0,'active',$11::timestamptz,$11::timestamptz,$12::timestamptz,$13)`,
+          [
+            route,
+            owner.accountId,
+            confirmationId,
+            sourceLabelId,
+            targetLabelId,
+            source.revision,
+            target.revision,
+            evidenceValue.selection,
+            JSON.stringify(evidenceValue),
+            evidenceValue.items.length,
+            now,
+            expiresAt,
+            command.transactionId,
+          ],
+        );
+        for (let itemNo = 0; itemNo < evidenceValue.items.length; itemNo++) {
+          const item = evidenceValue.items[itemNo]!;
           await tx.query(
-            `INSERT INTO library.label_consolidation
-             (route,account_id,consolidation_id,source_label_id,target_label_id,source_label_revision,
-              target_label_revision,selection_digest,review_evidence,item_count,next_item,status,created_at,
-              updated_at,expires_at,transaction_id)
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,0,'active',$11::timestamptz,$11::timestamptz,$12::timestamptz,$13)`,
+            `INSERT INTO library.label_consolidation_item
+             (route,account_id,consolidation_id,item_no,subject_id,source_assignment_id,source_revision,
+              target_assignment_id,target_revision,target_effective,target_request_key,source_request_key,
+              status,stage,created_at,updated_at,transaction_id)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'pending',NULL,$13::timestamptz,$13::timestamptz,$14)`,
             [
               route,
               owner.accountId,
               confirmationId,
-              sourceLabelId,
-              targetLabelId,
-              source.revision,
-              target.revision,
-              evidenceValue.selection,
-              JSON.stringify(evidenceValue),
-              evidenceValue.items.length,
+              itemNo,
+              item.selected.subjectId,
+              item.selected.assignmentId,
+              item.selected.revision,
+              item.target?.id ?? null,
+              item.target?.revision ?? null,
+              item.target?.effective ?? null,
+              randomUUID(),
+              randomUUID(),
               now,
-              expiresAt,
               command.transactionId,
             ],
           );
-          for (let itemNo = 0; itemNo < evidenceValue.items.length; itemNo++) {
-            const item = evidenceValue.items[itemNo]!;
-            await tx.query(
-              `INSERT INTO library.label_consolidation_item
-               (route,account_id,consolidation_id,item_no,subject_id,source_assignment_id,source_revision,
-                target_assignment_id,target_revision,target_effective,target_request_key,source_request_key,
-                status,stage,created_at,updated_at,transaction_id)
-               VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'pending',NULL,$13::timestamptz,$13::timestamptz,$14)`,
-              [
-                route,
-                owner.accountId,
-                confirmationId,
-                itemNo,
-                item.selected.subjectId,
-                item.selected.assignmentId,
-                item.selected.revision,
-                item.target?.id ?? null,
-                item.target?.revision ?? null,
-                item.target?.effective ?? null,
-                randomUUID(),
-                randomUUID(),
-                now,
-                command.transactionId,
-              ],
-            );
-          }
-          return {
-            value: {
-              confirmationId,
-              expiresAt,
-              status: 'active' as const,
-              itemCount: evidenceValue.items.length,
-            },
-            events: consolidationEvents(owner.accountId, confirmationId),
-          };
-        },
-      );
-    } finally {
-      releaseOperationalTime(time);
-    }
+        }
+        return {
+          value: {
+            confirmationId,
+            expiresAt,
+            status: 'active' as const,
+            itemCount: evidenceValue.items.length,
+          },
+          events: consolidationEvents(owner.accountId, confirmationId),
+        };
+      },
+    );
   }
 
   async function updateStage(

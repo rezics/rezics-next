@@ -8,7 +8,7 @@ WITH args AS NOT MATERIALIZED (
 SELECT change.route,
        change.session_id AS "sessionId",
        change.change_no AS "changeNo",
-       change.intent,
+       CASE WHEN jsonb_typeof(change.intent) = 'object' THEN change.intent - 'archiveRecovery' ELSE change.intent END AS intent,
        change.recorded_at::text AS "recordedAt",
        change.transaction_id AS "transactionId"
 FROM library.progress_change AS change

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  maximumWorkspacePins,
   readWorkspaceState,
   restoreWindowBounds,
   writeWorkspaceState,
@@ -69,6 +70,59 @@ test('rejects malformed or oversized checkpoints and accepts a subsequent valid 
     expect(readWorkspaceState(path)).toEqual({ version: 1, subject: { id: subjectId } });
     expect(() => writeWorkspaceState(path, { version: 2 } as unknown as WorkspaceState)).toThrow(TypeError);
     expect(readWorkspaceState(path)).toEqual({ version: 1, subject: { id: subjectId } });
+  });
+});
+
+test('checkpoints up to five exact Subject and locale pins in order with only their identity', () => {
+  withWorkspace((path) => {
+    const pins = [
+      { id: subjectId, locale: 'en' },
+      { id: subjectId, locale: 'zh-Hant' },
+      { id: subjectId, locale: 'ja' },
+      { id: subjectId, locale: 'ko' },
+      { id: subjectId, locale: 'de' },
+    ];
+    expect(pins).toHaveLength(maximumWorkspacePins);
+    const snapshot = {
+      version: 1,
+      subject: { id: subjectId },
+      pins: pins.map((pin) => ({ ...pin, title: 'Private work title', href: '/private?token=secret' })),
+    } as const;
+    writeWorkspaceState(path, snapshot);
+    const expected = { version: 1, subject: { id: subjectId }, pins } satisfies WorkspaceState;
+    expect(readWorkspaceState(path)).toEqual(expected);
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(expected);
+
+    writeWorkspaceState(path, { version: 1, pins: [] });
+    expect(readWorkspaceState(path)).toEqual({ version: 1, pins: [] });
+  });
+});
+
+test('rejects malformed, over-limit or duplicate pins before replacing a valid checkpoint', () => {
+  withWorkspace((path) => {
+    const valid: WorkspaceState = { version: 1, pins: [{ id: subjectId, locale: 'en' }] };
+    const invalidPins = [
+      null,
+      { id: subjectId, locale: 'en' },
+      [null],
+      [{ id: 'subject-slug', locale: 'en' }],
+      [{ id: subjectId.toUpperCase(), locale: 'en' }],
+      [{ id: subjectId }],
+      [{ id: subjectId, locale: 'unsupported' }],
+      [
+        { id: subjectId, locale: 'en' },
+        { id: subjectId, locale: 'en' },
+      ],
+      ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'de'].map((locale) => ({ id: subjectId, locale })),
+    ];
+    for (const pins of invalidPins) {
+      writeWorkspaceState(path, valid);
+      expect(() => writeWorkspaceState(path, { version: 1, pins } as WorkspaceState)).toThrow(TypeError);
+      expect(readWorkspaceState(path)).toEqual(valid);
+
+      writeFileSync(path, JSON.stringify({ version: 1, pins }));
+      expect(readWorkspaceState(path)).toBeUndefined();
+    }
   });
 });
 
