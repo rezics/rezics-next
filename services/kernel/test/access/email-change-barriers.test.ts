@@ -6,7 +6,7 @@ import { createEmailChangeManagement } from '../../src/access/email-change-manag
 import { createAccess as createPermissionAccess } from '../../src/access/permission.ts';
 import { createLifecycleInternals } from '../../src/access/lifecycle.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 configureTestReceiptKeys(pool);
@@ -111,6 +111,15 @@ test('email cutover fences exactly once; lost acknowledgement resumes after admi
   const completion = f.apply(receipt);
   await f.access.completeEmailChange(completion);
   await f.access.completeEmailChange(completion);
+  const event = (
+    await pool.query(
+      `SELECT data FROM core.outbox WHERE partition_no=$1 AND subject=$2
+    AND type='com.rezics.access.authentication-established.v1'`,
+      [partitionOf(routeOf(f.accountId)!), f.accountId],
+    )
+  ).rows;
+  expect(event).toHaveLength(1);
+  expect(event[0].data).toEqual({ accountId: f.accountId, receiptId: receipt.receiptId, minimumAuthnEpoch: '2' });
   expect(await floor(f)).toMatchObject({ minimumAuthnEpoch: '2', fenced: false, receiptId: receipt.receiptId });
   // Completion makes sign-in possible, not an old-epoch session or a renewed mailbox proof.
   expect(await f.access.authorizeEmailChange(f.request)).toEqual(receipt);
