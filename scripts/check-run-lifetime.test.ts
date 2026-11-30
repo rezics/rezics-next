@@ -1923,7 +1923,13 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   expect(retire(decision).status).toBe(0);
 }
 
-test('historical transport retirement preserves declarations and the proof of unproduced returns', async () => {
+test.each(['pre-command', 'interrupted'] as const)(
+  'historical transport retirement preserves declarations and the proof of unproduced returns (%s)',
+  testUnproducedReturns,
+);
+
+async function testUnproducedReturns(stage: 'pre-command' | 'interrupted') {
+  const interrupted = stage === 'interrupted';
   const root = fixtureRoot();
   const { candidate } = gitCandidate(root);
   const options = { stateDirectory: privateDirectory(root, 'state') };
@@ -1945,10 +1951,10 @@ test('historical transport retirement preserves declarations and the proof of un
   const callerState = readFileSync(join(frozen.scratch, 'caller-return-state.json'), 'utf8');
 
   const published = join(root, 'published');
-  git(candidate, ['worktree', 'add', '-b', 'published', published, base]);
+  git(candidate, ['worktree', 'add', '-b', 'published', published, interrupted ? sourceRevision : base]);
   git(published, ['commit', '--allow-empty', '-m', 'independent published base']);
-  git(published, ['cherry-pick', sourceRevision]);
-  const commit = git(published, ['rev-parse', 'HEAD']);
+  if (!interrupted) git(published, ['cherry-pick', sourceRevision]);
+  const commit = interrupted ? sourceRevision : git(published, ['rev-parse', 'HEAD']);
   writeFileSync(join(published, openApi), '{"paths":{}}\n');
   writeFileSync(join(published, declaration), 'export type Current = string;\n');
   git(published, ['commit', '-am', 'publish authoritative generated closure']);
@@ -1967,13 +1973,33 @@ test('historical transport retirement preserves declarations and the proof of un
   );
   const physical = { host: 'a', run: 'original-run-1' };
   await markCheckRunQueued(invocationId, nonce, options);
+  if (interrupted) await beginCheckRunAllocation(invocationId, nonce, options);
   await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
-  const failure = 'remote-check: connection to a failed during base lookup before a result';
+  if (interrupted) {
+    const child = { pid: 4242, bootId: randomUUID(), start: '987654' };
+    await withCheckRunSpawnPermit(
+      invocationId,
+      nonce,
+      physical.host,
+      physical.run,
+      () => ({ pid: child.pid }),
+      options,
+      () => child,
+    );
+    await cancelCheckRunInvocation(invocationId, nonce, 15, options);
+  }
+  const failure = interrupted ? '' : 'remote-check: connection to a failed during base lookup before a result';
   const record = await setCheckRunUnknown(invocationId, nonce, failure, options);
-  const observed = reconcileCheckRunPhysicalCleanup(physical, record, precommandCleanup(), 'unknown');
+  const observed = reconcileCheckRunPhysicalCleanup(
+    physical,
+    record,
+    precommandCleanup(),
+    interrupted ? 'gone-or-replaced' : 'unknown',
+  );
   if (observed.disposition !== 'physical-cleanup') throw new Error('expected exact physical cleanup');
   await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
-  const transcript = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n`;
+  const start = interrupted ? 'remote-check: running on a\n' : '';
+  const transcript = `${start}check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n`;
   const decision: CheckRunHistoricalSnapshotRetirement = {
     schema: 1,
     invocationId,
@@ -1981,20 +2007,38 @@ test('historical transport retirement preserves declarations and the proof of un
     physical,
     bindingSha256: checkRunBindingHash(record.binding),
     sourceSha256: frozen.sourceHash,
-    executor: { threadId: randomUUID(), turnId: randomUUID(), itemId: `exec-${randomUUID()}`, exitCode: 75 },
+    executor: {
+      threadId: randomUUID(),
+      turnId: randomUUID(),
+      itemId: `exec-${randomUUID()}`,
+      exitCode: interrupted ? 143 : 75,
+    },
     sourceCoverage: {
       kind: 'reviewed-return-source',
       commit,
       evidence: 'Authored paths and generated coverage reviewed.',
     },
-    uploadTranscriptSha256: digest(transcript),
+    ...(interrupted
+      ? { cancelledRunTranscriptSha256: digest(transcript) }
+      : { uploadTranscriptSha256: digest(transcript) }),
     unproducedReturns: { callerStateSha256: digest(callerState), callerState, generatedCommit },
   };
-  const evidence = { ...options, uploadTranscript: Buffer.from(transcript) };
+  const evidence = {
+    ...options,
+    ...(interrupted
+      ? { cancelledRunTranscript: Buffer.from(transcript) }
+      : { uploadTranscript: Buffer.from(transcript) }),
+  };
   const verify = () => verifyRegisteredHistoricalCheckRunSnapshot(decision, evidence);
   writeFileSync(join(frozen.workspace, openApi), '{"unexpected":true}\n');
   await expect(verify()).rejects.toThrow('declared returns were produced');
   unlinkSync(join(frozen.workspace, openApi));
+  if (interrupted) {
+    const wrong = { ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: generatedCommit } };
+    await expect(verifyRegisteredHistoricalCheckRunSnapshot(wrong, evidence)).rejects.toThrow(
+      'interrupted return source must match the original published revision',
+    );
+  }
   await verify();
   expect((await getCheckRunStatus(invocationId, options)).historicalSnapshotRetirement).toBeUndefined();
   const retired = await retireRegisteredHistoricalCheckRunSnapshot(decision, evidence);
@@ -2008,7 +2052,7 @@ test('historical transport retirement preserves declarations and the proof of un
     final: null,
     historicalSnapshotRetirement: decision,
   });
-});
+}
 
 test.each(['gone-or-replaced', 'unknown'] as const)(
   'pre-PID slot-take failure retains verified physical cleanup separately from native outcome (original transport: %s)',

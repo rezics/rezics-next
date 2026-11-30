@@ -491,6 +491,12 @@ Both the original transport and the reconciliation transport must be verified re
 commit must be in published history, with empty returns and no pending publication journal.
 The operation removes only frozen source and preserves the unknown original result.
 
+An exit 143 after command start can also retire declared Kernel outputs that were never returned. Use
+`sourceCoverage.kind: "reviewed-return-source"`, with `commit` equal to the original published revision,
+and the same `unproducedReturns` proof described above. The original SIGTERM must match the exit. Both
+transports must be reaped and the caller receipt must show no output publication. The original native outcome
+and declarations stay in the record.
+
 For an original executor that exited 143 after command start with a durable SIGTERM and both transports verified reaped,
 the same operation can accept an independently reviewed working overlay. Use `sourceCoverage.kind: "reviewed-working"`.
 Set `commit` to the published counterpart of the one authored commit and supply `working` groups of `{ commit, paths }`

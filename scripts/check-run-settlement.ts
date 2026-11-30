@@ -566,7 +566,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     (cancelledRunTranscriptSha256
       ? !(
           ((exitCode === REMOTE_TRANSPORT_FAILURE || exitCode === 130) && kind === 'exact-history') ||
-          (exitCode === 143 && kind === 'reviewed-working')
+          (exitCode === 143 && (kind === 'reviewed-working' || kind === 'reviewed-return-source'))
         )
       : uploadTranscriptSha256
         ? exitCode !== REMOTE_TRANSPORT_FAILURE ||
@@ -594,11 +594,12 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     );
     const callerStateSha256 = boundedHash(returns.callerStateSha256, 'historical caller return state hash');
     if (
-      !uploadTranscriptSha256 ||
+      (!uploadTranscriptSha256 && !cancelledRunTranscriptSha256) ||
       createHash('sha256').update(callerState).digest('hex') !== callerStateSha256 ||
       typeof generatedCommit !== 'string' ||
       !REVISION.test(generatedCommit) ||
-      (sourceSuccessor !== undefined && (typeof sourceSuccessor !== 'string' || !REVISION.test(sourceSuccessor)))
+      (sourceSuccessor !== undefined &&
+        (cancelledRunTranscriptSha256 || typeof sourceSuccessor !== 'string' || !REVISION.test(sourceSuccessor)))
     )
       throw new Error('check-run-settlement: invalid historical unproduced returns');
     unproducedReturns = {

@@ -1463,58 +1463,62 @@ async function assertUnproducedReturnSnapshot(
   const history = (base: string, tip: string) =>
     gitResult(workspace, ['merge-base', '--is-ancestor', base, tip], sourceReplayGitEnv).exitCode === 0;
   const source = decision.sourceCoverage.commit;
-  const sourceParent = singleParent(workspace, source, sourceReplayGitEnv);
-  const base = git(workspace, ['merge-base', '--all', sourceRevision, published], sourceReplayGitEnv);
   if (
-    !gitObjectId.test(base) ||
-    base === sourceRevision ||
-    !sourceParent ||
-    !history(base, sourceParent) ||
     git(workspace, ['rev-parse', '--verify', `${proof.generatedCommit}^{commit}`], sourceReplayGitEnv) !==
       proof.generatedCommit ||
     !history(source, proof.generatedCommit) ||
     !history(proof.generatedCommit, published)
   )
     throw new CheckRunUnavailable('check-run: authored and generated coverage must precede pinned published dev');
-  const paths = changedSourcePaths(workspace, base, sourceRevision);
-  const locales = paths.filter((path) => webLocaleCatalogue.test(path));
-  const nonLocales = paths.filter((path) => !webLocaleCatalogue.test(path));
-  if (paths.length === 0 || paths.length > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
-    throw new CheckRunUnavailable('check-run: authored return source path bound exceeded');
-  for (let revision = sourceRevision, count = 0; revision !== base; count++) {
-    const parent = singleParent(workspace, revision, sourceReplayGitEnv);
-    if (
-      !parent ||
-      count === CHECK_RUN_SOURCE_REPLAY_MAX_COMMITS ||
-      changedSourcePaths(workspace, parent, revision).some((path) => !paths.includes(path))
-    )
-      throw new CheckRunUnavailable('check-run: reviewed coverage omits part of the authored source history');
-    revision = parent;
-  }
 
-  const successor = proof.sourceSuccessor;
-  if (successor) {
-    const predecessor = singleParent(workspace, successor, sourceReplayGitEnv);
-    const predecessorBase = predecessor && singleParent(workspace, predecessor, sourceReplayGitEnv);
+  if (decision.cancelledRunTranscriptSha256) {
+    if (source !== sourceRevision)
+      throw new CheckRunUnavailable('check-run: interrupted return source must match the original published revision');
+  } else {
+    const sourceParent = singleParent(workspace, source, sourceReplayGitEnv);
+    const base = git(workspace, ['merge-base', '--all', sourceRevision, published], sourceReplayGitEnv);
+    if (!gitObjectId.test(base) || base === sourceRevision || !sourceParent || !history(base, sourceParent))
+      throw new CheckRunUnavailable('check-run: reviewed return source must cover the original authored history');
+    const paths = changedSourcePaths(workspace, base, sourceRevision);
+    const locales = paths.filter((path) => webLocaleCatalogue.test(path));
+    const nonLocales = paths.filter((path) => !webLocaleCatalogue.test(path));
+    if (paths.length === 0 || paths.length > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
+      throw new CheckRunUnavailable('check-run: authored return source path bound exceeded');
+    for (let revision = sourceRevision, count = 0; revision !== base; count++) {
+      const parent = singleParent(workspace, revision, sourceReplayGitEnv);
+      if (
+        !parent ||
+        count === CHECK_RUN_SOURCE_REPLAY_MAX_COMMITS ||
+        changedSourcePaths(workspace, parent, revision).some((path) => !paths.includes(path))
+      )
+        throw new CheckRunUnavailable('check-run: reviewed coverage omits part of the authored source history');
+      revision = parent;
+    }
+
+    const successor = proof.sourceSuccessor;
+    if (successor) {
+      const predecessor = singleParent(workspace, successor, sourceReplayGitEnv);
+      const predecessorBase = predecessor && singleParent(workspace, predecessor, sourceReplayGitEnv);
+      if (
+        !predecessor ||
+        !predecessorBase ||
+        singleParent(workspace, sourceRevision, sourceReplayGitEnv) !== base ||
+        !history(predecessorBase, published) ||
+        !sameCommitDiff(workspace, [base, sourceRevision], [predecessorBase, predecessor], true) ||
+        changedSourcePaths(workspace, predecessor, successor).some((path) => !nonLocales.includes(path))
+      )
+        throw new CheckRunUnavailable(
+          'check-run: selected source successor does not preserve the original authored paths',
+        );
+    }
+    const changedLocales = locales.filter((path) => !hasPublishedStagedPaths(workspace, sourceRevision, source, [path]));
     if (
-      !predecessor ||
-      !predecessorBase ||
-      singleParent(workspace, sourceRevision, sourceReplayGitEnv) !== base ||
-      !history(predecessorBase, published) ||
-      !sameCommitDiff(workspace, [base, sourceRevision], [predecessorBase, predecessor], true) ||
-      changedSourcePaths(workspace, predecessor, successor).some((path) => !nonLocales.includes(path))
+      !hasPublishedStagedPaths(workspace, successor ?? sourceRevision, source, nonLocales) ||
+      (changedLocales.length > 0 &&
+        !sameCommitDiff(workspace, [base, sourceRevision], [sourceParent, source], true, changedLocales))
     )
-      throw new CheckRunUnavailable(
-        'check-run: selected source successor does not preserve the original authored paths',
-      );
+      throw new CheckRunUnavailable('check-run: authored source differs from the reviewed published paths');
   }
-  const changedLocales = locales.filter((path) => !hasPublishedStagedPaths(workspace, sourceRevision, source, [path]));
-  if (
-    !hasPublishedStagedPaths(workspace, successor ?? sourceRevision, source, nonLocales) ||
-    (changedLocales.length > 0 &&
-      !sameCommitDiff(workspace, [base, sourceRevision], [sourceParent, source], true, changedLocales))
-  )
-    throw new CheckRunUnavailable('check-run: authored source differs from the reviewed published paths');
 
   const generated = changedSourcePaths(workspace, source, proof.generatedCommit);
   const files = gitResult(
