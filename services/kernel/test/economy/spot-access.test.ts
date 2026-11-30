@@ -363,7 +363,11 @@ test('an admitted tester trades earned credit once after a partial fill, cancell
   expect(conflict.status).toBe(422);
   expect(await conflict.json()).toMatchObject({ code: 'idempotency_conflict' });
   expect(await read(credits)).toMatchObject({ available: '385', posted: '1000', held: '615' });
-  const matched = await work.match('test-credit', 2n);
+  const ready = await work.readyMatches();
+  if (ready.kind !== 'ok' || ready.value.length !== 1)
+    throw new Error('Expected the accepted bid to have one matching continuation');
+  const continuation = ready.value[0]!;
+  const matched = await work.match(continuation.instrumentId, continuation.revision);
   if (matched.kind !== 'ok') throw new Error(`Matching failed: ${matched.kind}`);
   expect(matched.value.fillIds).toHaveLength(1);
   const fillId = matched.value.fillIds[0]!;
