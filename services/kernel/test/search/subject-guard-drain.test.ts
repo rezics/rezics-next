@@ -6,6 +6,7 @@ import { createKernelCreditSearchSource } from '../../src/composition/runtime-de
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { createSubjectIndexer, IndexWriteError, type SubjectApplyGuard } from '../../src/search/indexer.ts';
 import { createSubjectIndex, discoveryIndexUuid, subjectIndexName } from '../../src/search/indices.ts';
+import { OpenSearchError } from '../../src/search/opensearch.ts';
 import { startSearchIndexing, subjectConsumer } from '../../src/search/runner.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { CREDIT_SEARCH_LIMITS } from '../../src/search/credit-search.ts';
@@ -16,6 +17,7 @@ import { advanceWriterPublicationAdmission, lockPublicationFence } from '../../s
 import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
 import { scopeOrderedNameKey } from '../../src/search/scope-ordered.ts';
 import type { SubjectDocument } from '../../src/search/document.ts';
+import { readContext } from '../semantic/support/public-filter-source.ts';
 import { createCoverageFixture, holdBulk } from './coverage-fixture.ts';
 import { admitTestRankBuild } from './support/type-collection-rank-build.ts';
 
@@ -793,6 +795,105 @@ function recoverableSubjectRelay(t: Awaited<ReturnType<typeof target>>, search =
     writer: createSearchWriterGuard({ ...options, recoverRelayEnrollment: true }),
   });
 }
+
+test('publication custody settles a confirmed receipt before retrying a lower Subject rejection', async () => {
+  const {
+    t,
+    books: [low, high],
+  } = await sameHomeBookTarget();
+  for (const { id, key } of [low, high]) {
+    const created = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: id } }, key);
+    expect(created.subject.id).toBe(id);
+  }
+  const guard = (search = f.search) =>
+    createSearchWriterGuard({ ...f.options(t.prefix, search), ...t, recoverRelayEnrollment: true });
+  const read = async () =>
+    (
+      await f.admin.query<{
+        original_id: string;
+        dispatch_state: string;
+        writer_token: string | null;
+        relay_receipt: string | null;
+        relay_rejected_action: string | null;
+        source_position: string | null;
+        visible_transaction_id: string | null;
+        settled_transaction_id: string | null;
+      }>(
+        `SELECT original_id,dispatch_state,writer_token,relay_receipt,relay_rejected_action,
+              source_position::text,visible_transaction_id,settled_transaction_id
+       FROM search.identity_writer WHERE (partition_no,physical_target)=($1,$2)
+         AND original_id=ANY($3::uuid[]) ORDER BY original_id`,
+        [t.partition, t.index, [low.id, high.id]],
+      )
+    ).rows;
+  const previous = await checkpoint(t);
+  const rejected = new OpenSearchError(429, {
+    error: {
+      type: 'circuit_breaking_exception',
+      reason: '[in_flight_requests] Data too large, data for [<http_request>]',
+    },
+  });
+  await expect(
+    guard({
+      ...f.search,
+      async bulk() {
+        throw rejected;
+      },
+    }).write(t.partition, [low.id], 0n),
+  ).rejects.toBe(rejected);
+  const cut = new Error('Injected stop before native Subject settlement');
+  await expect(
+    withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _operands, dispatch) {
+          if (sql.includes('/* search:identity-writer:settle */')) throw cut;
+          return dispatch();
+        },
+      },
+      () => guard().write(t.partition, [high.id], 0n),
+    ),
+  ).rejects.toBe(cut);
+
+  const [lowBefore, highBefore] = await read();
+  expect(lowBefore).toMatchObject({
+    original_id: low.id,
+    dispatch_state: 'dispatched',
+    relay_receipt: null,
+    relay_rejected_action: expect.any(String),
+  });
+  expect(highBefore).toMatchObject({
+    original_id: high.id,
+    dispatch_state: 'dispatched',
+    relay_receipt: expect.any(String),
+    relay_rejected_action: null,
+  });
+  const receipt = JSON.parse(highBefore!.relay_receipt!);
+  expect(receipt.bulk.items).toMatchObject([
+    { index: { _index: t.index, _id: high.id, _version: Number(receipt.version) } },
+  ]);
+  expect(await checkpoint(t)).toBe(previous);
+
+  const recovery = guard({
+    ...f.search,
+    async bulk() {
+      throw new Error('Receipt-only recovery must not submit a bulk');
+    },
+  });
+  expect(await recovery.recoverRelayDispatch?.(t.partition, [low.id, high.id], readContext())).toBe(true);
+  const [lowAfter, highAfter] = await read();
+  expect(lowAfter).toEqual(lowBefore);
+  expect(highAfter).toMatchObject({
+    original_id: high.id,
+    dispatch_state: 'settled',
+    writer_token: null,
+    relay_receipt: null,
+    source_position: receipt.version,
+    settled_transaction_id: expect.any(String),
+  });
+  expect(highAfter!.visible_transaction_id).toBe(highAfter!.settled_transaction_id);
+  expect(await checkpoint(t)).toBe(previous);
+}, 60_000);
 
 test('a lost Subject bulk response skips a realtime exact original and replays only its older sibling', async () => {
   const {

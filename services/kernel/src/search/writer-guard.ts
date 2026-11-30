@@ -2370,6 +2370,7 @@ export function createSearchWriterGuard(options: {
     ...publication,
     async recoverRelayDispatch(partition, input, context) {
       const ids = keys(partition, input);
+      // Settle retained receipts before an original that still needs a transport attempt.
       const original = await withReadTransaction(
         options.pool,
         async (tx) =>
@@ -2379,7 +2380,7 @@ export function createSearchWriterGuard(options: {
            FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2
              AND original_id=ANY($3::uuid[]) AND dispatch_state='dispatched' AND writer_token IS NOT NULL
              AND (relay_intent IS NOT NULL OR relay_receipt IS NOT NULL)
-           ORDER BY (relay_receipt IS NULL AND relay_rejected_action IS NULL), original_id LIMIT 1`,
+           ORDER BY (relay_receipt IS NULL), (relay_rejected_action IS NULL), original_id LIMIT 1`,
               [partition, options.index, ids],
             )
           ).rows[0],
