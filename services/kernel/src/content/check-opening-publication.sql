@@ -12,7 +12,9 @@ SELECT EXISTS (
     ON r.route = i.route AND r.thread_id = t.thread_id AND r.post_id = p.post_id AND r.revision_id = i.revision_id
   WHERE t.author_account_id = i.author_id AND p.author_account_id = i.author_id AND NOT p.author_erased
     AND p.reply_to_post_id IS NULL AND r.recorded_transaction_id = i.transaction_id
-    AND t.visibility = 'published' AND p.visibility = 'published'
-    AND t.availability = 'available' AND p.availability = 'available' AND r.availability = 'available'
+    AND (NOT :require_public::boolean OR (
+      t.visibility = 'published' AND p.visibility = 'published'
+      AND t.availability = 'available' AND p.availability = 'available' AND r.availability = 'available'
+    ))
 ) AS found
 LIMIT 1;
