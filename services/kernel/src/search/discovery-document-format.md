@@ -19,6 +19,10 @@ Older mappings keep their existing documents and signed PITs. The normal generat
 additional evidence from an authoritative Source snapshot. Only documents carrying the nested native evidence
 can distinguish those duplicate values at query time. Account, Collection, Review and Space documents retain
 their own field allowlists.
+Ordinary Subject PIT queries apply the same evidence probes as direct Subject queries. Each prepared member
+retains the bounded evidence from its captured physical hit. Rechecking that evidence uses the current
+Semantic Subject and keeps earlier receipts without fragments unavailable.
+
 
 Subject, Account and the second-scope kinds retain distinct exact field allowlists. Every owner shares the
 identity, exact source-position and common public text fields. Subject dates retain their known components

@@ -188,7 +188,10 @@ before the caller checkout; `readViewerFacts` uses the existing account-home rep
 Each preparation binds one private snapshot read; retries prepare afresh so another read cannot replace its witness.
 Preparations and selected rows stay instance-local; callers keep the exact actor and ordered input and must discard
 provisional facts on false currentness. `readViewerFactsPage` performs that sequence for actual Library list and
-Collection member consumers. Search retains admission, source witnesses, private assembly and its final guard.
+Collection member consumers. The co-located signed Discovery reader calls `prepareViewerFactsForRecheck` to observe
+its exact ordered Subject mappings once before assembly. Its mandatory `viewerFactsCurrent` independently compares
+the complete Semantic source, control, pending and owner evidence on the same pool after the private snapshot
+releases. Search retains admission, source witnesses, private assembly and its final guard.
 
 `viewer-personal-actions.ts` adds the callable `readViewerPersonalActionsPage` over those same facts and the kernel's
 live mounted Access action runtime. Serializable facts and action-page values live at the Library contract entry.
@@ -1662,7 +1665,10 @@ maintenance queue. Its real ten-minute DBOS schedule starts a partition-major sw
 keyset, at most eight raw keys and 4096 serialized bytes. Each physical owning-partition transaction holds the current
 native owner fence and rechecks exact copy/owner/episode/revision/original deadline against native time. Early, stale,
 consumed and restored episodes do nothing. A segment performs at most eight discovery pages, then persists a deterministic
-continuation with its original cutoff and raw-key cursor. SDK checkpoints/recovery provide committed progress; a crash
+continuation with its original cutoff and raw-key cursor. At a partition boundary the scheduler seeks the next retained
+episode through `copy_retention_due`. An empty index finishes the sweep without enqueueing a segment. Partially read
+pages resume at their exact cursor, and a retried enqueue keeps its original workflow identity.
+SDK checkpoints/recovery provide committed progress; a crash
 after physical commit safely replays to a no-op. Retained physical purge does not raise the live fact head again.
 
 Disposition of all added state: the three episode columns, generated partition and four partial indexes disappear with
@@ -1935,7 +1941,10 @@ Logs, caches, exports, replicas and backups have no complete Library-specific in
 and `collection_retention_due` index. Each seek returns at most eight exact owner/Collection/deletion/revision/
 original-deadline identifiers, with PostgreSQL timestamp precision preserved. Each durable input/result is capped
 at 4,096 bytes. Segments contain at most 32 discovery or cleanup steps; continuations retain only those exact
-identifiers and the indexed cursor. Inactive partitions are explicit pending observations and retried by fresh sweeps.
+identifiers and the indexed cursor. Discovery seeks the next occupied deletion home with the same partial index and binds that home's current partition in its snapshot.
+An empty index ends the scheduled sweep after one seek. A retained episode keeps its original custody and is
+rechecked by the next sweep. The current sweep advances past it so that later eligible episodes can be purged.
+Inactive candidate homes are explicit pending observations and retried by fresh sweeps.
 The cursor is a direct index tuple lower bound, including on prepared generic plans; the initial seek starts at
 negative infinity rather than filtering already-examined predecessors through a nullable-cursor disjunction.
 No payload, permission claim, source readiness or foreign disposition enters a checkpoint.
@@ -3447,6 +3456,13 @@ per phase and retains source evidence until receiving commit. A count reads cons
 one indexed total (or own counter), with O(log N) index depth independent of followers/history/group size. Health
 sampling probes indexed oldest work and reduces at most 16 children on each of three levels. Native all-outcome,
 identity/custody and cost proof is pending; source typing does not certify these bounds or open the platform gate.
+
+The scheduled sweep samples up to 96 homes per durable step in groups of at most 32. Every sample checks the
+native coverage and pending-work indexes for each home. A complete group of 16 ready homes with no pending work
+shares one durable heartbeat. When it is due, the worker locks the parent, repeats the checks for all 16 homes and
+stores their earliest observation time. A partial group uses the individual leaf timestamps. A changed or incomplete
+home uses the partition locks and the ordinary leaf reduction, which propagates pending work and coverage to the root.
+The heartbeat interval is 30 seconds. Only homes still owing work or a failed sample need child workflows.
 
 ### Follow read
 

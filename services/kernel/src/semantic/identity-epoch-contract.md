@@ -376,6 +376,10 @@ Both snapshots must be complete and clean and their structural vectors must matc
 previously bound observations continue comparing the full v2 basis. Apply the schema before the new
 reader, and restore the former reader before reverting the schema.
 
+The birth writer uses indexed probes for its Subject and routed identity owner. This keeps
+the serializable predicate for birth certification on that shard even when all 64 shard rows
+fit on a single heap page.
+
 For a public Book TypeList, `public_filter_published_coverage` binds the child read definition to the active
 physical publication. Its coverage generation tracks projection and privacy work. The selected mapping reader
 checks pending claims and terminal closure for the requested originals. A claim on an off-page original can
@@ -1475,6 +1479,17 @@ catalogue/DDL/trigger costs and installation waiting remain visible in their act
   active transactions; otherwise no invented active-XID axis. Catalogue locking and waits are not a free trigger.
 
 ### Bootstrap, export, receiving custody and exact-head ACK
+
+After initial topology closure the default relay selects dirty or unfinished homes through the
+indexed repair inventory and its rotating cursor. An ordinary Subject creation or revision does
+not itself allocate a bootstrap workflow. A repair of an already closed topology performs the
+source work without writing a second topology receipt.
+
+A committed predecessor export can reach a settled native singleton whose own terminal has
+never needed directory enrollment. The successor home verifies the native birth, ownership epoch,
+clean captured revision and open group under its own lock, then captures one new dirty revision.
+The normal export, registration and acknowledgment establish custody before the predecessor can
+acquire a successor ticket. Subsequent attempts see the pending revision.
 
 - Touches: indexed topology slots, base/member/dirty
   keysets, source export, native control receipt/frontier, released source ACK.

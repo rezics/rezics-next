@@ -1,10 +1,14 @@
-# Supermanager
+# Existing Goal manager identities
 
-The resident supermanager is the only manager. It owns direction with the maintainer, release scope, Goal allocation,
-unit scheduling, cross-owner choices, allowance runway, incidents, progress reporting and publication. Product and
-module names identify contracts and code ownership; they do not require resident domain managers.
+[Direct ownership](ownership.md) is the current workflow. Do not appoint a dedicated manager or start a resident
+manager session for new product work. The procedures below apply only to already-registered Goal installations and
+authorized maintenance of their runtime identities. A configured identity, grant or inbox is not a staffing role.
+Keep existing release, operational authority and evidence boundaries until their owners explicitly change them.
 
 ## Desktop dispatch
+
+The direct owner workflow uses visible Codex sessions; the existing resident-specific dispatch procedure below is
+retained for previously configured installations only.
 
 Proactive desktop dispatch is the first control-plane delivery priority. Under the maintainer's standing REZICS
 dispatch authorization, the resident allocates eligible work and starts each unit as an independent chat in the

@@ -152,6 +152,52 @@ retention cannot be determined, keep the data. Historical deletion and legal ret
 [deletion policy](deletion.md). Reuse the lifecycle contract across owners; share an implementation only where
 transaction, authority and retention invariants match.
 
+## Content identity, publication and routed presentation
+
+**Space is the shared site capability abstraction for Realm and Zone.** It covers a site address and route
+tree, configurable pages, navigation and presentation, and bindings to explicitly admitted data sources.
+Realm is the product term for a community; Zone is the catalogue and discovery product. Each retains its own
+identity, source rules, lifecycle and authority. There is no separate Space or Community product.
+`community` is a module name. Existing `spaceId` and `/spaces` implementation names do not establish a
+separate product entity. Shared capabilities do not require a shared storage record or identical feature availability.
+
+**A Space relates to content; it does not contain it.** Treat content identity, publication, and the route
+used to read it as separate concerns. A Space can own its side of a publication or presentation relationship,
+not the referenced content's identity or lifecycle. Removing such a relationship does not itself delete the
+content, though it can close the route and withdraw the venue-scoped read.
+
+- **Identity** belongs to the content owner module, not the Space. A game, application, exact software release,
+  wiki page, or post does not receive a new identity because it is published or rendered in a different venue.
+- **Publication** records where the content is published and which venue rules apply to that publication. A scoped
+  route must resolve its actual publication or another explicitly admitted source, such as a Zone's mounted
+  catalogue list. A route prefix creates neither a publication nor a grant. The content and the venue must both
+  admit the requested read where applicable. A stable content identity does not imply an anonymous or Global reader.
+- **Presentation** resolves from the admitted route and its current configuration. The route can select theme,
+  navigation, a specialized renderer and comment rendering parameters. The discussion target and its visibility
+  come from the applicable discussion contract, not from a theme, renderer, or URL convention. Presenting the same
+  content through another route creates neither a new thread nor implicit access to an existing one.
+
+A site's route tree can contain its own page definitions, such as a local discovery or search page. Its route
+and navigation own how the page is composed, not the records it reads. A Realm can define a local search
+experience using shared Search with an explicit, authorized population; local defaults, layout and filters
+do not own the search engine, index or source records. These examples do not reserve path names or imply
+that Realm has the same configurable route registry as Zone.
+
+Software normally uses its Global catalogue and Subject routes; a Zone can discover and link to it without
+publishing or owning it. A Toaru wiki page normally appears through the Toaru wiki's Space because the editors
+publish it there, not because the wiki type or its subject requires that Space. A Realm post keeps its content
+identity independently of the Realm address, while the publication controls its venue and moderation context.
+
+A Realm is a community. Its ordinary content comes from publications in that Realm. Explicit outbound links and
+reference cards do not make their destinations Realm publications. A Zone draws from its configured catalogue
+scopes and mounted sources, like a [dynamic Collection](dynamic-collections.md) at the selection layer. A result
+need not be published in the Zone. The Zone adds independently configured routes and presentation; it is not
+itself a Collection and does not grant access to source results.
+
+Keep the boundary in the owner contracts: [Community](../services/kernel/src/community/README.md) for routed
+venues and their publication rules, [Subject pages](subject-pages.md) for catalogue reading, and [Zones](zones.md)
+for configured routes over admitted sources.
+
 ## Modules and boundaries
 
 Decision: a dev candidate that adds boundary violations lands; the architecture check does not hold it. The train

@@ -47,7 +47,9 @@ Zone result from its admitted intent, so it does not add another own-reaction re
 counts request remains independent of reaction count, and server rendering performs no private own-reaction read.
 
 Callers may supply an optional native source watermark to the same engine. Point reads retain their generated native
-`reactionsAsOf`; a missing/null or older projection cannot settle that command. Recovery then retries the
+`reactionsAsOf`. Subject point reads carry the native counts watermark and the current reader's slot. Before a
+work has its first projected aggregate, a confirmed slot can settle the selection while its score remains unknown.
+Once the feed supplies a watermark, settlement requires an equally recent or newer projection. Recovery retries the
 point read without replaying a known receipt. Source watermark replacement retires the caller like target or
 session replacement. Other installed callers retain their existing settlement contract when no source watermark
 operand is supplied.

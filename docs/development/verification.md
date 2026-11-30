@@ -159,7 +159,7 @@ the change or the missing evidence requires it.
 
 After the same setup or infrastructure failure recurs, stop resubmitting the affected check unchanged. Send its
 first error, reached stage and needed repair to the infrastructure owner. The manager chooses a narrower useful
-check, deferral or an owner repair under [scheduling](supermanager.md#scheduling-and-progress); independent source
+check, deferral or an owner repair under [direct ownership](ownership.md#from-brief-to-delivery); independent source
 work continues. A source repair does not silently include repairing its verification infrastructure.
 
 Judge assertions against the behavior promised by the owner contract, independently of public exposure. Correct

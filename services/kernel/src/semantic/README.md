@@ -92,6 +92,9 @@ The publication ACK step may fill its existing bounded page across adjacent veri
 After the terminal root and full ACK, the native population read accepts the pinned maintenance execution's
 original bootstrap start. It checks that exact retained start, execution and seal before running the same
 current pending, fence and receiver summary checks used for public population reads.
+For an ordinary terminal Discovery read, the opening statement derives the requested repair domain from its
+compiled capture. The same request carries that immutable value to its closing statement. Both statements
+read the current native certificate, and the closing statement validates the returned originals against it.
 
 Decision: native identity mapping resumes from its admitted original selector. Each accepted mapping row carries the
 transaction ID of its actual native mapping commit. Receiving keeps one persisted page cursor, and terminal custody is
@@ -162,8 +165,9 @@ commands. The `title_input_home_revision` clock is seeded for every home under w
 `20261114000100_title_inputs_revision.sql`; row triggers advance it in the same transaction as changes to Subject
 visibility, current term heads and facts, Subject revisions, redirects, original-language facts/adoption/candidates,
 candidate disclosure, retractions, lifecycle, and identity mappings, dirty state, control groups, original directory
-rows and only the native commit currently referenced by an original's closure registration. An identity mapping write advances both its source home and old/new control homes. This covers empty homes
-without scanning subjects or history. The clock identifies changes between committed read snapshots.
+rows and only the native commit currently referenced by an original's closure registration. An identity mapping write
+advances both its source home and old/new control homes. Each row trigger reads the typed routing columns directly,
+so invalidation does not serialize the payload of a fact, candidate or revision. This covers empty homes without scanning subjects or history. The clock identifies changes between committed read snapshots.
 A writer can reuse its own home invalidation when both its full transaction ID and native tuple writer match.
 The first change from each independent writer advances the revision under the home row lock. Savepoint and transaction
 rollbacks restore the prior clock with the source data. A tuple written in a subtransaction can advance again.
@@ -601,13 +605,18 @@ Semantic writes use the route action and authority below. When the authority and
 
 `readSubjectReference(pool: Pool, id: string, authorize: (client: PoolClient) => Promise<boolean>, requestDeadline?: number): Promise<{ id: string; component: SubjectComponent } | null>`
 returns only a visible, authorized source identity and its partition anchor. The mandatory callback runs on the same
-repeatable-read, read-only client as the identity and partition reads. Callers close over their actual Access check
+repeatable-read, read-only client that reads the visible subject, latest redirect, security revision and home position
+in one statement. Both reference readers can supply their observed revision to the public eligibility check on that
+snapshot. Access still evaluates the resource permission for each observation. Callers close over their actual Access check
 and native command acceptance time when present. Missing, invalid, hidden, taken-down and denied sources return null;
 deadline and unavailable failures propagate. An authorized visible redirect throws `SubjectRedirectError` without
 following its target. Each survivor needs a separately anchored current authorization check, including after revocation.
 The component is an observation of source identity, not authorization evidence or a display-freshness promise.
 An optional absolute `requestDeadline` is forwarded to the existing read transaction and narrowed by any inherited
 snapshot deadline; omission retains the transaction executor's current default.
+
+`readLabeledSubjectReference(pool, id, authorize, deadline)` also selects the current label using the ordinary
+Subject label reader, and checks the home, visibility, redirect and read decision in the same snapshot.
 
 This boundary does not prepare types or read display metadata. Fresh profile writers use `readItemTypes` independently.
 Full subject display readers retain their existing projection freshness and deadline behavior.
@@ -620,6 +629,17 @@ disclosure and retraction changes. The existing bounded wait keeps its request d
 If that proof remains unfinished, the read returns retryable HTTP 503 `semantic_not_ready` with `Retry-After: 1`.
 A successful response admits its bounded relation preview from a caught-up projection. Missing, concealed and denied
 subjects are resolved before the projection wait. Standalone relation and inverse windows expose eventual freshness explicitly.
+A position-zero read from an active home at the same epoch and still at position zero is covered before its
+first relay enrollment. The native checkpoint query verifies the home and checks for a pending merge in the
+same snapshot. For its own Subject anchor, a reader can also start at a positive checkpoint in the
+same epoch and validate every remaining event through that anchor using the Links worker's input
+classifier. This covers a short local suffix made entirely of unrelated events. A missing or
+incomplete envelope, an applicable event or a pending merge still requires relay progress.
+The read leaves the durable checkpoint untouched and checks every other caller component.
+An inverse link page checks its scanned holders for pending merge moves in one repeatable-read snapshot
+of the serving database. Each statement probes up to 256 distinct routed Subject keys, including holders from
+different logical homes. A pending move requires a fresh observation and the page reader repeats its
+authorization and projection read before returning the updated links.
 When an authorized full read finds a checkpoint behind, it can flag its pending causal homes and Subject home in
 one bounded statement. The unlogged buffer holds only partition numbers and two-second expirations, with one row
 per topology home. The native links relay discards expired hints and alternates one hinted batch with oldest-first
@@ -942,6 +962,14 @@ selected-fact projection and complete disclosure dependencies consumed by Search
 conformance, datatype/unit normalization, same-statement qualifiers, ranks, adoption, suppression, retraction,
 public consent and foreign target/source-tuple fences. Private Library facts remain owner-local PostgreSQL data.
 
+Candidate text and anchor reads take up to 256 routed Subject keys. A single ordered statement observes each
+home's position and movement, Subject visibility, redirect and selection readiness, including homes for missing
+Subjects. A text read also observes the active definition digest, up to 257 ordered term heads per Subject and the
+presence of selected native text statements. A page containing only complete term facts uses that snapshot.
+Selected statements and cold release bodies require an independent repeatable-read observation of the full window
+before the normal disclosure, attribution and release checks. Relation-dependent definitions and overflow use the
+complete Subject reader. Anchor-only rechecks read the current homes again before a result can be disclosed.
+
 Search compiles the one released grammar and owns preparation and source-to-searchable freshness. The pure shared
 matcher (`current-filter-plan.ts` and `current-leaf.ts`) is the conformance reference. It is not a requirement to
 replay all selected facts for every request. Typed parameterized range/qualifier index predicates may implement the
@@ -1074,6 +1102,15 @@ Collection reductions invalidate affected public use immediately. The consumer a
 refresh-visible repair, including dependent foreign repair. Observe the required current safety state before
 execution and revalidate before disclosure; missing, pending, unsafe or changed state means preparation/readiness.
 A local security revision or ordinary relay checkpoint cannot certify query privacy.
+
+A finite intrinsic Subject search can use the already published native Subject population. Its Source START checks
+that the release and activation head, physical generation, certified scope, original home coverage and privacy
+receipts authorize this exact plan. Search supplies its own private, single-use receipt of all original candidates,
+including rows discarded by the predicate and any charged retry. Source resolves every original and terminal on
+both sides of hydration. The final database snapshot checks the same activation head, native identity structural
+history, publication and receiver positions for all examined identities. An unchanged empty result requires the
+same control checks. Only an exhausted page can finish this read without retaining a per-query observation.
+
 
 A withheld harem tag must not influence membership, NOT harem exclusion, order, fields, source metadata, counts or
 cursor-visible information. Checking returned subjects alone misses excluded subjects. Omitting counts is also
@@ -1516,6 +1553,9 @@ Composed current-summary observations retain the actual source components, expos
 `concealed` cover outcomes, and load at most 64 requested/fallback label languages plus the Subject's original
 language. They use the same summary, media-reference and source-fence owners; callers keep these components through
 final disclosure. A caller may represent an unavailable optional presentation without serializing stale metadata.
+When a composed reader rechecks unchanged home positions, native Access decides the disclosed original and
+representative IDs in batches of at most 200 on that snapshot. Each recheck prepares fresh authority. Derived
+Access adapters and readers with a supplied work ledger keep their individual checks.
 Library `ViewReader` FULL display uses this producer for original/terminal authorization, identity/Source/cover fences
 and language/profile/type currentness; it does not load a full Subject home.
 
@@ -1623,7 +1663,11 @@ Items independently resolve and authorize both original and terminal; unavailabl
 ID or label and are not replaced by later values. Only actual current label facts are filled.
 
 Relation prefixes use the existing ordered outbound index solely as bounded locators. Their native
-checkpoint must cover the source revision's own write position. A locator may retain the revision
+checkpoint establishes coverage at the source revision's own write position. A positive checkpoint
+in the same epoch can also establish coverage when the reader validates the entire remaining outbox
+range on that snapshot and the link projector classifies it as unaffected. The page shares a budget
+of 64 events across all such homes. Missing positions, incomplete events, moved homes and any
+pending link input require relay progress. A locator may retain the revision
 that last changed its link. Its revision must be at or before the current source revision and its
 security revision must match. Values come from the current selected slot. Unrelated later partition
 positions do not make a finite unaffected source wait. Each exact original/terminal, selection, provenance, consent,
@@ -1646,10 +1690,6 @@ original mappings. Item mappings, permissions, subject headers and facts retain 
 Relation checkpoints and provenance retain the home of each exact Subject. Account states and exact
 source fences share a physical snapshot when their combined dependencies fit one page. Larger sets
 retain bounded reads for each owner. Both observations remain part of the final currentness check.
-Each observation binds its routed keys and active logical homes in one physical snapshot for up to 100
-keys. Native Subject Access evaluates the page against visible security revisions prepared independently.
-Relation checkpoints and provenance retain the home of each exact Subject. Account states and source
-fences have independently bounded pages and remain part of the final currentness check.
 
 Commerce still owns attaching these facts **beside** `subject` on FULL members and checking the
 returned terminal against its selected member. This helper adds no summary fields or HTTP endpoint.
@@ -1947,7 +1987,7 @@ field/language support locators contain no text; term text retains the existing 
 For batches, g is the number of nonempty partitions, at most min(i, 4096), and P is the largest touched partition; for authorization, G is resource permission rows, U membership-history rows examined, q candidate organizations, and A total Access rows.
 A sourced batch has at most 100 commands. T is the number of distinct source tuples among the candidates a read would show, bounded by the statements on that page. Source-fence reads use content's `readFences`: one statement per tuple partition, at most 100 tuples, so a larger page takes `ceil(T / 100)` statements in that partition.
 `subject_pkey(route, subject_id)` and `fact_pkey(route, subject_id, slot_id, log_seq)` locate a subject and one slot. `fact_label (route, subject_id, language) WHERE kind = 'label' AND operation = 'assert'` reaches label rows without the subject's other facts.
-Counts below exclude the separately listed authorization cost unless a subsection includes it. A page read uses BEGIN, SET timeout, partition SELECT, one page SELECT, COMMIT (five statements). Link and relation pages use an unforced indexed projection range; inverse pages also probe pending merge work for at most `4 × limit + 1` holder ids, then reread the page after that work finishes. A subject read checks the current partition's projection checkpoint before its snapshot, then uses unforced indexed reads for relation previews and counts. It adds one statement per descriptive slot view, one 13-row outbound range and one counter probe per relation property, 12 relation slot views per property, and one requested-id batch per partition plus one redirect-target batch per partition when needed. Related Access decisions use one prepared `subject:read` handle per ordinary page, with requests split into at most 200 ids; each Access eligibility phase probes one exact key per candidate id, batched into one statement per touched partition. The checkpoint wait includes a pending merge-member probe.
+Counts below exclude the separately listed authorization cost unless a subsection includes it. A page read uses BEGIN, SET timeout, partition SELECT, one page SELECT, COMMIT (five statements). Link and relation pages use an unforced indexed projection range; inverse pages also probe pending merge work for at most `4 × limit + 1` holder ids, then reread the page after that work finishes. A subject read checks the current partition's projection checkpoint before its snapshot, then uses unforced indexed reads for relation previews and counts. It adds one statement per descriptive slot view, one 13-row outbound range and one counter probe per relation property, 12 relation slot views per property, and one requested-ID batch plus one distinct redirect-target batch when needed. Related Access decisions use one prepared `subject:read` handle per ordinary page, with requests split into at most 200 ids; each Access eligibility phase probes one exact key per candidate id, batched into one statement per touched partition. The checkpoint wait includes a pending merge-member probe.
 For commands, K denotes seven framework statements per successful fresh attempt: BEGIN, two SETs, time SELECT, another SET, fence SQL, COMMIT; add one receipt SELECT when configured and the body statements below.
 The fence statement updates one `core.partition` row through `partition_pkey`, inserts one `core.outbox` row per event through `outbox_pkey`, and optionally one `core.receipt` and one `editorial.write_basis` row through `receipt_pkey`, `write_basis_pkey` and `write_basis_partition_no_position_key`; their partition foreign keys probe `partition_pkey`.
 Counts are per attempt. `runCommand` and the operational executor retry contention
@@ -1962,7 +2002,7 @@ Decision: Context owner-grant collection and final revalidation keep the 101-row
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Context discovery, lifecycle and current disclosure | Source-owned prefix/raw-key index; native Context/owner-grant batches per candidate home, released owner Account batches, current Access and final native revalidation; native retained preparation and exact erasure keys. Context PK/active point at native T; ordinary Access, command, receipt, basis and outbox; one Context update per real transition. Community reads also probe the exact direct current resource-owner grant and its Access account before cached extension/overlay use. Transferred Contexts follow the surviving owner; Global adds no owner-account statement. | At most 100 raw request candidates including rejects/lookahead, limit 1–100; indexed seeks and bounded native anchors under the original deadline and 64 KiB response bound. Each owner-grant query keeps its 101-row sentinel; aggregate overflow recursively splits same-home candidate IDs until each slice has at most 100 grants, while a single Context above that bound remains preparing. Final grant revalidation uses the same slicing. Released owner Account reads use batches of at most 100 IDs per home. One Source Context per preparation step, fixed sixteen routes per home; no request home/history sweep. Existing stricter Access, lifecycle, Source and erasure evidence limits remain binding. For n ≤ 100 candidate IDs, each metadata pass performs at most 2n−1 owner-grant probes; owner-account rows are bounded by 100 grants per candidate and read in bounded batches. Indexed blocks remain logarithmic in Context population and Subject history, with Access/command work separately charged under native evidence ceilings. Delete and restore share this shape. No dependent-Subject enumeration, history scan, cross-home SQL or cached permission. | Focused `context-directory.test.ts` current/private/deleted/revoked/empty/progress/restore outcomes are retained for later Goal acceptance; local typechecking is not native growth or runtime proof. `test/semantic/growth-context-lifecycle.test.ts` retains history/population scales 64/512/4096 and native pool work across delete, restore, Context, definition and overlay reads. Raw all-scale evidence was not independently recovered; this row does not certify physical all-Cost, retention/account cleanup or main closure. `context-lifecycle.test.ts` preserves settings/extensions/current decisions; `context-lifecycle-command.test.ts` covers receipt/noEffect, rollback, denial, state and time. |
 
-| Subject summaries | At most 256 raw input IDs, deduplicated; independently partition-bound full-key representative (12 slots) and summary probes, bounded selected edition probes, native current resource authorization, selected Content cover references, and exact source tuples in chunks of 100 per home. One batched authoritative partition-metadata read binds all addressed homes on the same final physical-pool RR client. | For K input and bounded addressed keys: O(K log N) indexed point/range work plus existing label, slot, expansion and Access budgets. Final data statements are `2g_subject + 2g_edition + g_media + B + 1`, where B sums `ceil(distinct tuples / 100)` over tuple homes; BEGIN/SET/COMMIT, active-release lookup and native authorization are additional. At most two released planning attempts add their actual original-group representative/summary/authorization/anchor work and rollback; preparation is outside checkout. No per-partition transaction, nested checkout, pool.query escape, degree/history scan or cross-partition row join. The prior tuple allowance `Q_existing + 2B` remains an upper bound on the already-prepared covered fixtures (B=1); batch metadata replaces the separate tuple anchor. | Existing subject-summary page/edition growth, original-language, privacy and shared-cover native controls remain later obligations. One authored `test/semantic/summary-snapshot.test.ts` exercises the actual mounted mixed-partition batch; only Kernel typing is run in this source slice. No new growth campaign or claim of constant statements per physical database. |
+| Subject summaries | At most 256 raw input IDs, deduplicated; one summary statement per addressed batch, including a partition-bound full-key range of up to 12 representative Edition slots per original, bounded selected edition probes, native current resource authorization, selected Content cover references, and exact source tuples in chunks of 100 per home. One batched authoritative partition-metadata read binds all addressed homes on the same final physical-pool RR client. When every original is physically hidden or absent outside Global, Global contributes only its active definition. If its position alone advances, summary currentness rechecks the exact activation head and digest and probes all original Subject keys for visibility on the same final snapshot. A changed home epoch, a changed original home position, a Global original, or a visible row withheld by Access retains its full home-position guard. | For K input and bounded addressed keys: O(K log N) indexed point/range work plus existing label, slot, expansion and Access budgets. Final data statements are `g_subject + g_edition + g_media + B + 1`, where B sums `ceil(distinct tuples / 100)` over tuple homes; BEGIN/SET/COMMIT, active-release lookup and native authorization are additional. At most two released planning attempts add their actual original-group representative/summary/authorization/anchor work and rollback; preparation is outside checkout. No per-partition transaction, nested checkout, pool.query escape, degree/history scan or cross-partition row join. The prior tuple allowance `Q_existing + 2B` remains an upper bound on the already-prepared covered fixtures (B=1); batch metadata replaces the separate tuple anchor. | Existing subject-summary page/edition growth, original-language, privacy and shared-cover native controls remain later obligations. `test/semantic/summary-snapshot.test.ts` exercises a mounted mixed-partition batch with a concurrent writer and the real media worker. `test/semantic/graph-summaries.test.ts` checks language-specific Edition cover selection and withheld resources. |
 
 ### Subject identity reference
 
@@ -2127,8 +2167,8 @@ Private candidates, current-fact disclosure and the final 12-entry merge use the
 Scalar properties share one indexed head query. Each declared slot contributes at most its newest operation;
 the same snapshot resolves the compact or expanded facts and applies disclosure.
 
-- Touches: `read-subject.sql` probes one subject, its latest redirect and its latest revision, and reads its non-statement facts through a keyed `current_term_fact` lateral (the current-term view, never historical fact materialization). For a public Global reader, two keyed existence checks on statement facts and present projected relations skip the property walk when both are empty. Each property reads that slot's compact rows or, once expanded, its current adoption and its selected candidates by key, plus at most 32 current rejections through `acceptance_current_rejected`. It does not read the slot's other candidates or `semantic.acceptance` history. HTTP then fills related labels, eligibility, visibility and redirects with one requested-id batch per partition plus one redirect-target batch per partition when needed. Grow the subject's history through proposals, verdicts and adoptions in Global and in a Context, and one hidden statement; the subject stays fixed. A route key adds one source-fence read for the statements shown. The self summary and related summaries use the shared batched label statement, including the original-language slot, with the costs derived in the [Cost table](#cost).
-- Bound: Rows O(F + 12 × p), where F is at most 512 descriptive facts and p is the number of relation properties on the type (at most 64); each property range reads one extra sentinel row to continue the preview. Blocks are O((F + 13p + related) log N). Semantic statements are O(p + related partitions), plus one visibility probe per candidate id in each Access eligibility phase, grouped by touched partition, and Access decision batches of at most 200 ids. Independent of the number of relations held and of U×t. The display fills add O((i + 1) × (labels + 65)) rows for i ≤ 256 related ids and O(subject, edition and media partitions) statements. Permission remains the existing `subject:read` decision for each disclosed related id.
+- Touches: `read-subject.sql` probes one subject, its latest redirect and its latest revision, and reads its non-statement facts through a keyed `current_term_fact` lateral (the current-term view, never historical fact materialization). For a public Global reader, two keyed existence checks on statement facts and present projected relations skip the property walk when both are empty. Each property reads that slot's compact rows or, once expanded, its current adoption and its selected candidates by key, plus at most 32 current rejections through `acceptance_current_rejected`. It does not read the slot's other candidates or `semantic.acceptance` history. HTTP reads related labels on the serving client with one requested-ID batch and at most one distinct redirect-target batch. Each key carries its logical home. Disclosure-only probes select current visibility and redirect without reading labels. Grow the subject's history through proposals, verdicts and adoptions in Global and in a Context, and one hidden statement; the subject stays fixed. A route key adds one source-fence read for the statements shown. The self summary and related summaries use the shared batched label statement, including the original-language slot, with the costs derived in the [Cost table](#cost).
+- Bound: Rows O(F + 12 × p), where F is at most 512 descriptive facts and p is the number of relation properties on the type (at most 64); each property range reads one extra sentinel row to continue the preview. Blocks are O((F + 13p + related) log N). The property walk and related-label fill take O(p + 1) statements, plus one visibility probe per candidate id in each Access eligibility phase, grouped by touched partition, and Access decision batches of at most 200 ids. Independent of the number of relations held and of U×t. The display fills add O((i + 1) × (labels + 65)) rows for i ≤ 256 related ids and O(subject, edition and media partitions) statements. Permission remains the existing `subject:read` decision for each disclosed related id.
 - Growth check: `test/semantic/growth-relations.test.ts`: `A subject read examines the same rows whatever the number of relations it holds`; `test/semantic/growth-reads.test.ts`: `Anchored subject read stays within its bound as the subject's history grows`.
 
 ### Forward relation page
@@ -2158,7 +2198,7 @@ append, with no additional SQL. The API round trips are covered by
 
 ### Batch label fill
 
-- Touches: `readLabels` takes at most 256 ids, groups them by partition, and issues one statement per partition. Each id is an exact `(route, subject_id)` pair: one `subject_pkey` probe and one `fact_label` probe. The label probe reads label rows only. Grow that partition and the total; the eight subjects stay fixed.
+- `readLabels` accepts at most 256 IDs. Each ID supplies an exact `(route, subject_id)` pair for the visible Subject lookup and its current label terms. The term lookup follows the Subject’s active term heads to the backing facts.
 - A list-presentation snapshot can read every pair in one statement when its current partition map confirms all involved homes are active on the same node. Other reads retain one statement per nonempty partition. For i requested IDs, rows are O(i × labels) and blocks are O(i log N).
 - Growth check: `test/semantic/growth-reads.test.ts`: `Batch label fill stays within its bound as its partition grows`.
 
@@ -2196,8 +2236,8 @@ The continuation names the last processed candidate. The key-only extra row rema
 
 ### Item projection and related labels
 
-- Touches: `resolveItem` uses the facts already returned and reads no relation. Related subject labels, eligibility, visibility and redirects use batched partition point reads capped at 256 ids. Each `readRelated` call may read requested ids and distinct one-hop redirect targets; ids already read in that call are reused. Memoization is local to one `readRelated` call; direct `loadRelated` calls always read current state. Property labels come from the cached release. HTTP also fills the shared summaries for the related ids (including original-language label choice for representative covers), at the cost derived in the [Cost table](#cost). Grow the related partitions and the total; the subject and its six related ids stay fixed.
-- Bound: Projection reads no rows. Related fill rows O(i × labels), blocks O(i log N), semantic statements O(related partitions). Any memoization is discarded when a `readRelated` call ends or fails, so later calls read the caller's current committed state even on a reused database client. One operation uses at most one requested-id and one redirect-target batch per touched partition. Independent of P. The additional summary fill costs O(i × (labels + 65)) rows and O(subject, edition and media partitions) statements. Access permission checks remain one per related id and are bounded by that same fixed id list.
+- Touches: `resolveItem` uses the facts already returned and reads no relation. Related Subject display and disclosure each use exact routed point reads capped at 256 requested IDs per statement. Display includes the selected labels. The disclosure probe reads visibility and the latest redirect. Each `readRelated` call may read requested ids and distinct one-hop redirect targets; ids already read in that call are reused. Memoization is local to one `readRelated` call; direct `loadRelated` calls always read current state. Property labels come from the cached release. HTTP also fills the shared summaries for the related ids (including original-language label choice for representative covers), at the cost derived in the [Cost table](#cost). Grow the related partitions and the total; the subject and its six related ids stay fixed.
+- Bound: Projection reads no rows. Related label fill reads O(i × labels) rows in O(i log N) blocks and at most two statements on the serving client. Any memoization is discarded when a `readRelated` call ends or fails, so later calls read the caller's current committed state even on a reused database client. Each operation reads one batch of requested IDs and, when needed, one batch of one-hop redirect targets. Independent of P. The additional summary fill costs O(i × (labels + 65)) rows and O(subject, edition and media partitions) statements. Access permission checks remain one per related id and are bounded by that same fixed id list.
 - Growth check: `test/semantic/growth-reads.test.ts`: `semantic covering reads use unforced indexed access as populations grow`.
 
 ### Definition publish
@@ -2318,7 +2358,7 @@ scalar and item-relation decisions, revisions 1/2/3 and unchanged authorized rec
 
 ### Anchored read with related labels across manifests
 
-- Touches: HTTP subject read. `readSubject` loads descriptive facts and the first 12 relation slots for each relation property on the type, then `readRelease` for related property labels and one batched related read per partition for the preview's targets. A warm `readRelease` reads the digest only. Grow M; fix the type, F, preview size and authorization evidence.
+- Touches: HTTP subject read. `readSubject` loads descriptive facts and the first 12 relation slots for each relation property on the type, then `readRelease` for related property labels and one related-label batch for the preview's targets and a second batch if it follows redirects. A warm `readRelease` reads the digest only. Grow M; fix the type, F, preview size and authorization evidence.
 - Bound: Rows, blocks and statements constant in M. In-process work uses the type's relation properties, descriptive facts and bounded preview. A cold release read is linear in release bytes, once per digest per process.
 - Growth check: `test/semantic/expansion.test.ts`: `subject commands and reads stay within budget at 10 and at 100 vertical manifests`, scales `[1, 10, 100]`.
 
@@ -2375,7 +2415,7 @@ A fresh duplicate source resolution returns `noEffect({ status: 200, value })` t
 Structural value limits bound subject payload blocks B by F for accepted inputs; shared-block growth checks keep payload size fixed.
 Default authorization has separately anchored but uncapped evidence fan-out; its costs cannot be proved bounded using subject and definition counts alone.
 All writes serialize on their own `core.partition.position` counter, with definitions sharing partition 0; this is a partition-local lock/counter, not a global counter across all subject partitions.
-Fact/subject and activation/release joins and foreign keys stay on the same route, while related-label and Access evidence reads cross partitions as separate reads without a cross-partition join or transaction; the in-process release cache affects constants, not the cold lookup bound.
+Fact/subject and activation/release joins and foreign keys stay on the same route, while related-label reads batch independently addressed keys on the serving client and Access retains its own evidence reads; the in-process release cache affects constants, not the cold lookup bound.
 The global Context is inserted once by migration; native Context reads and discovery use that same fixed row.
 
 ### Context relation page
@@ -2500,6 +2540,12 @@ on the same client; Global has no personal owner. Creator, adopter, provenance a
 
 #### Candidate page and disclosure owner checks
 
+A Search candidate term visit reads the original homes, native anchors, labels and aliases in its own repeatable-read
+snapshot. The same snapshot supplies any selected name or language statements, current release, source fences and
+editorial author evidence needed for those candidates. Anchor-only visits retain a single native statement.
+Each subsequent Search currentness visit starts a fresh observation. The native home-move interleave in
+`test/semantic/growth-search-source-current-visit.test.ts` checks both the first admitted cut and the later refusal.
+
 - Decision: candidate owner reads use the candidate row's exact revision transaction when expanded, or the latest
   authored assertion transaction from the compact fact index when no candidate row exists. Both paths retain the
   same write-basis, account, audience, fence and erasure checks; missing owner evidence fails closed.
@@ -2571,7 +2617,8 @@ a sealed account is refused. Rolling the migration down refuses to collapse dist
 - Bound: the discriminator adds at most 57 UTF-8 bytes per stored or transferred key, including
   the nullable historical cases. It is present in the directory primary/traversal keys, generated
   value, raw/detail projections, cursor digest, hold and page/terminal writes and comparisons.
-  The replay index additionally stores the authentic transaction text and source position. Each
+  The replay index stores the authentic transaction in its 16-byte UUID representation, or an
+  empty byte string for an absent transaction, together with the source position. Each
   nonempty page has one origin. EOF uses the separate empty discriminator. These reads and
   writes add to the complete original pre-I/O charge.
 - Growth check: `test/semantic/identity-search-receiving-provenance.test.ts` retains both genuine
@@ -2783,6 +2830,8 @@ consent disclosure, account-agent labels, verification reversal and merge gates 
 Proposals, unselected decisions, private Context activity, unchanged imports and physical expansion add no public
 clock. Derived link moves carry original evidence through durable continuation metadata and request bounded repair.
 The store owns all publication persistence and route-local CAS, claim, bootstrap, dependency and fanout ports.
+Bootstrap looks up existing publication points by the full `(route, subject_id)` key for each subject on its page.
+It takes new points from `INSERT ... RETURNING` in the same statement so both groups retain their native generation and high-water mark when queued for repair.
 Forward dependencies live with the source subject; reverse memberships and tombstones live with their owners.
 Dependency producer events join the command's ordinary event array and commit with the native command, ledger and
 forward deltas. The store's autonomous missing-proof request emits the registered local `repair_queued.v1` marker
@@ -2942,6 +2991,9 @@ when absent). Ordering is exact JavaScript label order followed by exact Type ID
 `GET /v1/definitionTypes/{typeId}` returns that summary, the immutable released
 `definition`, and its effective `properties` dictionary, including value schemas,
 facets and presentation hints. Unknown exact Types return the ordinary 404.
+A bounded exact lookup accepts repeated `typeIds` parameters for up to 20 distinct IDs and returns the
+available summaries in request order with `next: null`. All IDs share the same authorization and release
+snapshot. The requested count must fit `limit`. The exact batch excludes prefix, single-ID and cursor parameters.
 Both operations use the same Global resource, Definitions read action and eligibility
 as `definitions.read_active`; each read checks authority and metadata in one RR snapshot.
 Feed/discovery Kind choices continue using Search's existing directory.
@@ -2997,7 +3049,8 @@ current or historical roots' directory entries.
   the previous boundary path and the prefix boundary. It makes at most `2V + 1`
   indexed seeks, each examining at most `q` candidate edges, with no catalogue-wide
   filtering or sort. Ordinary short label/ID tuples occupy one edge, so a page
-  uses one range seek. Body fill uses at most 20 entry points; the cursor adds one.
+  uses one range seek. A single statement reads at most 20 entry keys for the page.
+  The reader restores trie order and rejects a missing entry. A cursor adds one entry lookup.
   Exact reads use one entry point and at most 64 property points, independent of
   total Releases, Types and history. Transferred bodies are at most `(21 + 64)B`
   for these conservative composed bounds; summaries contain no property bodies.

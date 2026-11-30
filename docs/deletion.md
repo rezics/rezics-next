@@ -24,6 +24,17 @@ promises still hold.
 - **Evidence.** Moderation and audit records keep identifiers and decisions, not the deleted content, past the
   window.
 
+## Venue withdrawal and content deletion
+
+Apply the [content and venue boundary](architecture.md#content-identity-publication-and-routed-presentation).
+Removing a Community Space or Realm can withhold reads that depend on it without erasing the referenced content.
+Withdrawing a Realm publication or unmounting a Zone source has the same distinction. An affected route must not
+fall back to Global; any other route still requires its own current authorization. Deleting the content itself
+requires a separate, authorized action through the module that owns the content lifecycle.
+
+The operation contracts are [Community removal and binding fences](../services/kernel/src/community/README.md#container-removal-and-binding-fences)
+and [Zones](zones.md).
+
 ## Content author thread erasure
 
 Author thread erasure is an AIP-151/DBOS workflow. It first makes the thread logically erased, then clears revision

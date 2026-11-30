@@ -12,7 +12,8 @@ Start from the assigned outcome and read the owner sections needed for the decis
 size budgets.
 
 [Goal definitions](../goals/README.md) describe what must be completed.
-[Supermanager](supermanager.md) owns role boundaries, allocation and resident operations.
+[Direct ownership](ownership.md) owns assignment, design research, modeling, implementation and handoff.
+[Existing Goal manager identities](supermanager.md) are documented for runtime compatibility, not staffing.
 [Goal tooling](../../tools/goal/README.md) owns dispatch, task state, routing, integration, promotion and recovery.
 
 [Agent conduct](agent-conduct.md) covers collaboration, research and failures.

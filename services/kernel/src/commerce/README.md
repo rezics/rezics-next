@@ -213,7 +213,10 @@ fences the native creator account, rejects immutable-term conflicts and only adv
 duplicate/late events cannot roll it back. It creates no command receipt, financial event or second order authority.
 
 Initial/recovery work uses existing maintenance workflows/schedules and an epoch-bound native partition/key
-frontier. Each bootstrap step admits at most 100 raw order keys; a separate delivery step processes one exact pending locator. No GET scans
+frontier. The scheduler seeks the next buyer home with an order, pending work, original admission recovery key or
+unfinished frontier before enqueueing a segment. Discovery changes no coverage or receiver state. Orders and recovery
+keys committed behind a sweep remain visible to ordinary event admission and to the next scheduled sweep.
+Each bootstrap step admits at most 100 raw order keys; a separate delivery step processes one exact pending locator. No GET scans
 buyer history, counts rows, uses offset, or drives bootstrap. Exhausting that frontier proves only local key coverage.
 Missing transaction or current-revision event provenance defers that exact work generation with a named gap and
 retry time, so other due locators can progress. A newer admitted generation cannot be delayed by that older proof

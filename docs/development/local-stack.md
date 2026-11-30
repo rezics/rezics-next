@@ -42,9 +42,17 @@ the test imports `playwright` and `playwright/test` directly from Auth instead o
 Aspire AppHost. Managed mode also requires Node.js and npm and downloads its pinned Aspire tooling
 on first use. Use one mode at a time because they share the same application ports.
 
+Development PostgreSQL containers use LZ4 for full-page WAL images. PostgreSQL reconstructs the
+original pages during recovery. The setting takes effect when the database container is created.
+
 The managed dashboard is at `http://127.0.0.1:18891`. Get its sign-in URL with
 `go-task --silent dev:aspire:login`. **Resources** shows Web, Auth pages, Kernel, and Native Auth with
-its owned Kernel worker. AppHost can restart these processes individually. Native Auth and the worker
+its owned Kernel worker. It also starts both Storybooks: browse the Web and Auth page stories at
+`http://127.0.0.1:6006` and the composed UI and Editor catalogue at `http://127.0.0.1:6007`.
+Each catalogue starts independently of the application servers and becomes healthy once its story index is available.
+The managed Web preview serves translations from private locale modules and skips per-module React prop extraction
+while opening a page. For inferred Web prop controls, run the standalone Web catalogue on another port.
+AppHost can restart these processes individually. Native Auth and the worker
 share a resource because the host owns the worker's private IPC binding. PostgreSQL and OpenSearch
 are listed with their existing endpoints. The `dev:infra` task owns those containers and their storage.
 The Web health check renders `/en` once at startup and after observed downtime. Recurring probes use
@@ -66,7 +74,8 @@ Use `go-task dev:telemetry` to run the same stack with a standalone Aspire Dashb
 bind to loopback. The local credentials are stored under `.temp/local-stack/aspire/`.
 
 Under **Traces**, select the `rezics-kernel` service. Each request shows its HTTP duration and child
-spans for PostgreSQL queries and OpenSearch requests. On `POST /v1/subjects:search`, the
+spans for PostgreSQL queries and OpenSearch requests. Page and Zone reads dispatched through the kernel
+appear under the calling request with their own route spans and dependencies. On `POST /v1/subjects:search`, the
 `rezics.search.mode` attribute distinguishes book catalogue reads from mixed Discovery.
 **Structured logs** contains one completion record per request with the status, duration,
 and trace correlation. Request payloads, SQL text and parameters, headers, and URLs with query

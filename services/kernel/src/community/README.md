@@ -1,8 +1,16 @@
 # Community
 
-A Space is the stable, routed identity for a future Realm (community) or Zone (site).
-Its metadata is an append-only revision chain; the Space points to its current head.
-This module provides commands, point reads and HTTP routes.
+This is the implementation module for Realm, the community product. Existing `spaceId` records and
+`/spaces` paths implement routed addresses; they do not name a separate product. Address metadata uses
+an append-only revision chain with a current head. See the [product vocabulary and shared Space capability abstraction](../../../../docs/architecture.md#content-identity-publication-and-routed-presentation).
+
+## Realm product reference
+
+Use Reddit communities as the primary product reference for Realm discovery, the community home and post feed,
+post and comment reading, community rules, participation and moderation. Start from the community experience;
+boards and other REZICS-specific controls support it rather than turning the homepage into a catalogue.
+Borrow interaction patterns, not platform-specific terminology or assumptions about permissions. Preserve the
+[distinction between content identity, community publication and routed presentation](../../../../docs/architecture.md#content-identity-publication-and-routed-presentation).
 
 ## Fixed-home Book publication authority
 
@@ -43,13 +51,24 @@ the caller's released snapshot and accounted exact-point executor. The original 
 eligibility and current ban plans retain their keys, Source bounds and native time. Publication confers no authority;
 Realm and Zone identity are distinct. Content's installed Realm application consumes these observations.
 
-Domain clocks are required operands wherever the caller holds one: membership reads, sitemap pages, claim review and the route eligibility checks. `systemCommunityClock` in `ambient.ts` is the only production wall clock Community names. It stays the default for three callers that do not yet pass a clock: `spaceReadEligibility`, space address verification and the space discovery entry batch. Access-facing claim approval and Realm read eligibility enter through `access-capabilities.ts`, a public entry that re-exports `realm-claim-approval.ts` and `realmReadEligibility`. Content callers that hold a clock keep it required and pass `deadlineNow` beside it.
+Domain clocks are required operands wherever the caller holds one: membership reads, sitemap pages, claim review and the route eligibility checks. `systemCommunityClock` in `ambient.ts` is the only production wall clock Community names. Space address verification and the Space discovery entry batch use that default. Space read eligibility captures the active identity and head during preparation, then checks both creation times and the binding at the authoritative decision time. Popular and Trending check their Realm and host Space at the same instant in each card pass. Access-facing claim approval and Realm read eligibility enter through `access-capabilities.ts`, a public entry that re-exports `realm-claim-approval.ts` and `realmReadEligibility`. Content callers that hold a clock keep it required and pass `deadlineNow` beside it.
 
 Decision: Community management reads use a deadline-bound checkout that sends no SQL after late checkout, keeps source snapshots read-only and repeatable-read, bounds cleanup, discards uncertain clients, and releases each checkout before foreign Access/Accounts preparation; operational time remains tied to each source use.
 
 Decision: pin Community construction with declaration inventory (work, events, access factories, effects), ambient deadline refusal, bound application elapsed, and one populated Realm witness revision/replay native test including stale work; typecheck repairs supply `deadlineNow` to Access resolver fixtures and keep existing assertions; no extra stories. Official JSON-array readers bind Space witness keys as text; pending work keeps its provenance and reference removals use the locked witness; a revision read reports that Space's own state. Invalidation origin.eventId is the log UUID the executor stored; origin.position admits the empty-head zero. The default worker reuses the bound Community ambient. `createKernel` uses receipt keys already bound to the command pool when composition omits them, so production tests that configure the pool before HTTP construction keep that dedicated ring. Point Access inference uses complete declarations before the mounted type subset. Realm extra Space/Context checks run on both `prepare` and `preparePage`, and derived Access keeps those page ports, so Global parent page authorization still admits populated Realm creation. Extras deadline and the Space slot witness are stored on that command attempt at prepare; authorize admits only that attempt, without a shared scalar fallback or a second extras TTL check. Access re-checks parent evidence TTL on the proof. Native HTTP fixtures carry dedicated receipt keys and the shared 30s request budget so History-backed Realm creation is not refused at the 2s default. GrantDeniedError maps to forbidden before the resource-write-denied superclass. Composition tests compare the installed role catalogue with `accessActionCatalogue` of the mounted routes. The Realm minting test records `preparePage` for the Global parent and `prepare` for Space/Context extras, and captures that live extras attempt during prepare because Access refuses a finished command time. Growth isolation pools that run authored erasure commands bind the same dedicated receipt-key ring as HTTP fixtures. Sequential fixtures unfence and re-issue tokens at the current authentication floor after suspension; they never decrease `minimum_authn_epoch`. Boolean Realm-read and publication disclosure checks conceal eligibility `not_found` as a closed miss; a metadata revision rechecks current visibility. The publication list fixture deletes `search_selection_state` then the subject under Semantic erasure cleanup.
 
 ## Public Realm discovery
+
+The Realm directory uses `GET /v1/realms/discovery?sort=all` to browse active, explicitly public
+Realms with an independently anonymous-readable active host Space and a current matching Realm slot.
+Zero-activity and newly created Realms qualify under the same disclosure rules. The directory reads one
+primary-key range in `(route, realm_id)` order and examines at most `min(limit,20)` candidates.
+The authenticated, encrypted continuation binds the normalized limit, last examined identity and its
+partition epoch. Suppressed Realm identities are confidential even when they advance the cursor.
+An expired continuation or changed partition epoch requires a first-page restart. Sparse and empty
+pages can continue. The existing batched anonymous Realm and Space checks and exact
+head, lifecycle and selected-avatar revalidation own card disclosure. The directory shares the raw
+identity seek with the sitemap and uses no sitemap projection, activity rank or background backfill.
 
 Popular ranks originally qualified public discussion starts in the previous 30 complete UTC days. Trending ranks
 the previous complete UTC day; it measures recent volume. Both order count descending, then Realm ID ascending,
@@ -58,7 +77,7 @@ qualifies only at its original authoritative creation time: discussion thread an
 published board, active explicitly public Realm and anonymously readable active host Space. Making private activity
 public later never qualifies it. Returning from protected visibility starts a new public epoch without backfill.
 
-The public API contract is `GET /v1/realms/discovery?sort=popular|trending&cursor=…&limit=…`, with the closed response
+The public API contract is `GET /v1/realms/discovery?sort=all|popular|trending&cursor=…&limit=…`, with the closed response
 `{realms:[{realmId,spaceId,name,description,avatar:RealmPresentationImage|null}],next:string|null}`. IDs are native routed IDs, name is the
 current Realm title, and description collapses whitespace, trims and truncates the current summary to 160 Unicode
 characters. Avatar is only the current Realm revision's selected `presentation.avatarMediaId`, resolved through
@@ -76,12 +95,13 @@ Realm/Space/source checks must still pass, and the Realm head, host identity/hea
 must match the first binding before returning the image or card. A changed binding is omitted without retry or
 refill. An unreadable or removed Realm is omitted even when its optional image is null. There is no per-row HTTP,
 banner enrichment, member-count read, private membership read or additional media authority. Existing ranking,
-original qualification, completed-day windows, source generations, expiry and signed cursor gates are unchanged.
+original qualification, completed-day windows, source generations and expiry gates are unchanged.
 
-Continuation uses the native signed cursor bound to sort, normalized limit, definition version, completed UTC
+Ranked continuation uses the authenticated, encrypted cursor bound to sort, normalized limit, definition version, completed UTC
 cutoff, current partition/publication epoch and the last examined count/Realm ID. A day or epoch change uses
 `stale_cursor`; invalid signatures and query changes use `invalid_cursor`. An omitted limit and explicit 20 bind
-identically. Counts stay exact bigint decimal strings internally and never enter the public card.
+identically. The old signed format remains readable within its original lifetime. Counts stay exact bigint decimal
+strings internally and are confidential along with suppressed identities in newly issued cursors.
 
 Derived storage belongs on one explicit routed discovery anchor: Realm/public-epoch totals, at most 31 current day
 buckets per board, native source-version deduplication, guarded pending generation, two indexed rank orders and an
@@ -526,9 +546,14 @@ head UUID otherwise. It is an equality witness, never an ordering/version surrog
 
 `readSpaceDiscoverySummaries(deps, ids, {deadline})` hydrates at most 100 fixed full keys across their actual homes and
 returns a map of current `{id,realmId,name,description,avatar}`. Both source reads and hydration always prepare native
-anonymous Space and Realm decisions, independent of caller privileges. Standalone text uses `readSpace`; occupied
-slots use the same exact native Realm/current-revision reader as community presentation. A slot occupied by an
-unreadable, protected, removed or source-unsettled Realm suppresses the whole Space, without standalone fallback.
+anonymous Space and Realm decisions, independent of caller privileges. One keyed statement reads each active Space,
+its current revision and its occupied Realm slot at the native read time. For both summaries and entry cards,
+each observation reads all requested home anchors and keys on one repeatable-read snapshot of the Community
+pool. Every requested home must be active, including homes whose requested keys are absent. Each card records
+its own home epoch. Occupied slots use the same Realm and
+revision reader as community presentation. A carried Realm requires an active Context on its current home. The
+Context home epoch and security revision participate in the final comparison. An unreadable, protected, removed
+or source-unsettled Realm suppresses the whole Space.
 Both containers must be active and their current heads available at the native read time. Name is the current native
 title; description uses `discoveryDescription` (collapsed whitespace, 160 Unicode characters). No text copy is stored.
 
@@ -541,9 +566,10 @@ absent regardless of index evidence. No member counts, rules, private membership
 
 ### Cost and lifecycle handoff
 
-Read/page use one released snapshot in one requested partition: one placement/position seek, at most 101 keyset rows,
-at most 100 exact Space/head and occupied-slot reads, one exact Realm/head batch, two native Access batches and at
-most 100 exact current Realm source gates. Count uses one placement/position and one census seek. Hydration groups
+Read and page operations use one released snapshot per requested partition. A page examines at most 101 keyset rows.
+Up to 100 selected keys share one host and slot query, one Realm and revision query, one Context revision query,
+and one Realm source gate query. The two native Access batches decide Space and Realm eligibility.
+Count uses one placement/position and one census seek. Hydration groups
 only the supplied keys, with two such owner rounds per occupied partition and at most one native optional avatar
 protocol per candidate (at most twelve derivatives). Work is linear in the fixed input limit, with logarithmic
 indexed seeks; there is no all-partition scan, ranking read, historical text scan or refill. Focused outcomes live in
@@ -659,14 +685,14 @@ promotion remain distinct integration verification obligations. Focused cases li
 
 Each installation and tuple counter row generates its own digest input at write time. The native tables stamp
 their changed keys with the top-level transaction ID in the same commit. A physical database session can reuse its
-last full observation when an indexed seek in the current statement snapshot finds no visible marker at or above
-the prior snapshot's minimum transaction ID. A writer in flight at the full read is covered even if its ID precedes
-another visible write. Truncation also stamps its authority and storage identity changes force a full read.
+last coverage when the current statement snapshot contains no marker from a transaction assigned after the previous
+snapshot or still in progress at that cut. Both checks use the marker transaction index. The session advances its
+snapshot after each successful observation. Truncation stamps its authority and storage identity changes force a full read.
 Every observation reads the current producer in the same snapshot. The ordered digests and readiness predicates
 retain their existing encoding.
 
 - Touches: One statement checks the marker index and the singleton producer. A cold session or any potentially new change recomputes the ordered aggregates over both complete authority sets.
-- Bound: One live marker per authority row and one per authority for truncation. A full read adds up to 8,192 summary rows and about 1 MB of aggregate text input. A long-running transaction can keep the minimum transaction ID behind an already visible change and cause conservative full reads.
+- Bound: One live marker per authority row and one per authority for truncation. A full read adds up to 8,192 summary rows and about 1 MB of aggregate text input. The in-progress probes are bounded by the number of open transactions at the previous observation.
 - Growth check: Space count, tuple history and unrelated scopes do not increase these row or byte bounds. Each write updates its own authority key's marker.
 
 #### Cost: source producer registration
@@ -1668,6 +1694,13 @@ and at final disclosure. Mirrored thread/board facts contain no person identity,
 aggregate never calls source abort, changes source phases or resolves fences. Aggregate and public API ownership
 remain separate from this producer.
 
+Each Popular or Trending card pass reads the fixed page of Realm and host Space keys in one released
+repeatable-read snapshot of the serving database. It checks every addressed home, batches the current Realm
+heads, Space heads, hosted slots and source gates, and evaluates both anonymous permissions at the supplied
+read instant. Final disclosure rechecks the home epoch, lifecycle versions, head revisions, host and presentation
+after the media read. The native ranking test exercises two distinct homes and bounds Space revision reads
+across both passes.
+
 Same-home container lifecycle writers are covered by database guards in the forward discovery migration:
 Realm visibility/state/host changes advance its epoch and discovery generation atomically; Space state changes
 advance the epoch/generation of its one exact native Realm slot through `(route, space_id)`. Metadata edits retain
@@ -1692,6 +1725,8 @@ bounded pages for multi-board changes, and O(changes log R) rank maintenance. Ex
 integration. Public aggregate/endpoint delivery is still a separate consumer task.
 
 ## Container removal and binding fences
+
+This section owns venue removal, not content deletion. See [venue withdrawal and content deletion](../../../../docs/deletion.md#venue-withdrawal-and-content-deletion).
 
 `removeContainer` and `restoreContainer` use the ordinary command executor, fresh action/scopes and direct native
 resource-role facts from Access's installed `resourceRoleHeld` port, before receipt replay. Space removal requires
@@ -1886,6 +1921,7 @@ completion. During installation writers advance the source version but coverage 
 changes to visited or post-cut keys apply once; unvisited cut keys are read in their actual current state later.
 No seed can overwrite a live delta, clear pending work or reset the source version. All progress is native and
 restartable; DBOS retains partition locators and continuation only, and each segment releases its home connection.
+Each segment seeks the next incomplete installation or uninitialized Realm in native index order. A sweep with no pending source work finishes after that seek.
 Each upkeep workflow runs at most fifty native segments before enqueueing its partition locator on the same
 maintenance queue, bounding durable workflow history independently of the size of the source.
 

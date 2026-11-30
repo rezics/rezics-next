@@ -77,6 +77,62 @@ The page layer can certify EOF only at `consumed === examined && window.exhauste
 continuation retains the actual execution/consumed locator within its existing bound. Native exhaustion does not
 replace final `readStatus` authorization. No raw frontier or new authority is public.
 
+## Terminal lexical Subject reads
+
+A first-page intrinsic Subject query may finish without creating a registration, observation, PIT or cursor.
+Search derives the complete filter/text/order closure from the admitted request. Semantic checks it against the
+active Subject publication, its exact physical incarnation, native release and route, sealed original baseline,
+current sparse receiver ranges, pending inputs and home fences. A private, one-use Source START precedes the ranked candidate read. A missing capability leaves the ordinary retained planner in charge.
+
+Search nominates a mandatory term or phrase using the physical field's own index and search analyzers and native
+single-shard term frequencies. Optional punctuation, negated operands and disjunctions cannot bound the domain.
+One posting list of at most the requested size, or a mandatory intersection nominated by a list of at most twice
+the requested size, can fund a trial. An artificial token with positions and term frequency but no corpus statistics
+can also nominate its mandatory operand. A fresh native search still evaluates the full query, including documents
+indexed since nomination. The actual result and lookahead decide exhaustion.
+
+One native shard search enumerates the entire mandatory filter in relevance order. The complete admitted ranking,
+boosts, filter and evidence form its sole optional scoring clause. Named native clauses distinguish a ranked
+match from a candidate rejected by the original query. Both roles use one searcher even while other requests
+write and refresh. Search requests one lookahead, checks shard completion, charges the iterator profile and bytes,
+and returns to paged custody when the candidate domain exceeds the page. Every examined row, including rejected
+rows, belongs to the private receipt. The physical UUID, primary term, history UUID and node must agree before
+and after the search. A physical replacement invalidates even an empty window.
+
+The receipt binds the ordered raw inputs to this START, capture and physical incarnation. Semantic resolves every original and terminal before hydration
+and again before FINAL. FINAL rechecks the same publication, release and generation in a fresh bounded native
+snapshot and checks the original receiver position for every examined identity. A zero-hit answer also needs
+this independent population proof, including when the filter rejects the whole candidate window. Current viewer,
+identity, text, alias and presentation checks still run through the ordinary service. This operation issues only
+an exhausted page. There is no public locator or later work to recover from a lost response. A retry takes a new
+independent START. Queries without the finite proof, including ordinary signed continuations, use retained custody.
+
+## Terminal lexical Discovery reads
+
+An ordinary mixed text query can finish without a per-request durable observation when the complete mandatory
+posting window fits its admitted page and every examined native document belongs to Semantic. Search runs the
+original mixed ranking, boosts, filter, match evidence and full identity tie order on the same primary reader.
+Before reading term frequencies, one alias metadata response binds the sole target, its UUID and allocation,
+and the field's index, search and phrase analyzers. Final disclosure reads the alias identity again.
+Account and metadata candidates, property or credit dependencies, saved populations, wider windows and hit
+continuations take the retained route. The directory always uses the complete registered kind set.
+
+Semantic resolves the actual active Discovery allocation and its native index UUID, the current release and Source
+owner, and a sealed original mixed enrollment. The compiled kind domain, dependency keys and coverage keys must
+fit that original. Both native snapshots reopen the complete physical settlement, check pending reductions and
+current homes, and validate the original and canonical identities of every examined Subject. FINAL also compares
+the same structural identity history and checks Account additions against the actual START snapshot. A process-local
+parent locator carries the registration and bootstrap for the last certified allocation. START seeks that
+registration by primary key and rediscovers eligible registrations if the locator is stale. A continuation
+keeps its pinned bootstrap during discovery. FINAL seeks the exact registration observed at START. The
+complete certificate still has to pass on every lookup.
+
+The terminal result has no hit cursor. A signed kind-directory continuation identifies its version, the real
+generation, original parent and certified directory scope in addition to the existing principal, request, directory
+and release binding. Each continuation reopens that parent and rechecks current disclosure. The first page
+counts its own disclosed witnesses and directory continuations retain the existing unavailable-count semantics.
+An old signed directory cursor reopens the retained physical consumer it originally identified.
+
 ## Native identity and immutable execution
 
 The exact consumer identity is the existing Source `PublicFilterConsumer`: actual `physicalTarget`, actual

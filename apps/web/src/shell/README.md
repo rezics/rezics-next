@@ -4,31 +4,23 @@ Every route uses `AppShell` from the root route. The root mounts Library's insta
 
 ## Compact global sidebar
 
-Decision: desktop, script-free fallback and phone drawer share the `global-sidebar` placement policy.
-Home, Book Library, Film & TV, Games and Search are available to every visitor. Book Library uses `/books`.
-Film & TV and Games open the public Discovery route scoped to their released Types. The selected catalogue's
-query marks its entry current. Personal Library appears when signed in and retains an unavailable state while its native operation is
-closed. Inbox stays in the top bar and phone tabs. Creation menus and contextual navigation keep their existing
-placement and admission rules. Account tools on Settings receives the remaining registered navigation leaves;
-one link in the existing account menu opens that section. Collections, Orders, Drafts, Studio, management and
-import/editor destinations remain reachable there with their existing operation admission and native route checks.
-No native authorization changes or CSS-based admission are involved. TODO: receive future user-customized sidebar
-placement through the policy seam when its native preference contract exists; there is no new preference state.
+Desktop, the phone drawer and script-free navigation share the Home link and an expandable Zones group.
+Books uses `/books` and is also available in the phone tabs. Film & TV and Games open the public Discovery route
+scoped to their released Types. The selected catalogue query marks its entry current. Search lives in the header
+and opens the same form at both widths. Personal Library lives in the signed-in account menu. Inbox stays in the
+top bar and phone tabs. Settings account tools receive the remaining registered navigation leaves under their
+existing operation admission.
 
-The sidebar has one compact Following section in native order and one Manage following link. It requests one
-12-row FULL Follow page with the indexed `targetType=space` filter through Library's shared follow transport.
-Subject follows cannot displace Spaces before filtering. FULL supplies the current target label and canonical
-Space-address or Realm-ID destination; unavailable/withheld targets or destinations produce no link. The shell
-uses no Space/Realm point reads, UUID fallback addresses, owner-based Realm inference or invented alternate paths.
-Native label language annotations survive the projection. The drawer receives that same projection, status and
-manage link. Expanded rows use readable neutral text and icons with a neutral current-page surface in both themes.
-Rows keep visible keyboard focus and segment-boundary current-path matching, and wrap long labels. Collapsed rails retain named icons and an accessible manage
-control.
+The shell shares the page background and standard accent colors. Zones and Following use independently collapsible
+sections. The signed-in shell receives two bounded FULL Follow windows in one browser read, one with
+`targetType=zone` and one with `targetType=space`. Each has a 12-row cap. Native label languages and supplied
+Zone-ID, Space-address and Realm-ID destinations remain attached to the corresponding Follow edge.
+The Following section includes the existing Manage following destination and a separate status for its Space window.
 
 The generic Follow engine is the subscription authority for Subject, Collection, Space and Zone targets.
 A Realm-backed Space can supply a Realm destination; an ordinary Space can supply its address. Zone is an
-independent identity under [Zones](../../../../docs/zones.md). This Space-filtered shell receiver accepts only
-Space and Realm destinations; other native destination kinds produce no link.
+independent identity under [Zones](../../../../docs/zones.md). The Space window accepts supplied Space and Realm destinations.
+The Zone window accepts its matching supplied Zone identity.
 
 Navigation reads are private and bound to the current account, locale and operation admission. Unread counts use the inbox's existing current-viewer query and blue badges. AppShell binds Inbox's shell port so the badge observes that same session query, and Settings' shell port so display, heading, subject addresses and exposure use the installed shell and kernel implementations.
 
@@ -71,7 +63,7 @@ must be pure, route-static functions, never close over account data, credentials
 [`shell/navigation-view.tsx`](navigation-view.tsx) exports `defaultNavigation`,
 `NavigationProvider({contributions?, children})`, `NavigationEntries({context, session, kind?, children})` (a render
 function receiving `ResolvedNavigationEntry`) and `NavigationLinks({context, session, kind?, label, className?})`.
-The default ids remain `shell.home`, `shell.search`, `shell.library`, `shell.orders`; Library and Orders keep their
+The default ids include `shell.home`, `shell.library` and `shell.orders`. Library and Orders keep their
 existing signed-in operation gates and descendant matching. Public leaves render SSR anchors without JavaScript.
 Signed-in entries wait for hydration and session preparation; operations use existing Exposure and its bounded,
 private no-store viewer read. An offered entry grants no read or command permission. There is no user registry,
@@ -216,8 +208,12 @@ authority. Preparing, signed-out and unavailable phone Create stories supplement
 ## Responsive header and shared recovery
 
 Decision: below 1024px, identity and account actions occupy the first header row and search owns the full second
-row. Desktop uses flexible side columns with a bounded action group; translated labels may wrap without consuming
-the search entrance. Unavailable-account text is visible at every width beside the safe sign-in recovery anchor.
+row. The phone navigation toggle has a reserved slot while the session loads. Desktop centers the 18–40rem
+search field between equal side columns and reserves space for localized account actions before hydration.
+Each row accommodates a 2.75rem control. Longer account or recovery text can still wrap. The desktop rail uses the
+same surface as the main column. Its icon button is centered on the vertical divider in both states. Below 768px,
+the phone menu occupies the top leading corner. The standalone logo starts at the desktop breakpoint.
+Unavailable-account text stays beside sign-in recovery.
 Create in the header and phone tabs uses `ShellCreationMenu`, the existing contribution contract and the same
 Menu focus/dismissal owner. Standalone phone displays retain header account and appearance entrances when tabs are hidden.
 

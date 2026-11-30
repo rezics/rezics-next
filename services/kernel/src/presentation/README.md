@@ -153,8 +153,10 @@ and page limits, and each dispatched route's own Cost bound. These are source-de
 
 ### Read a validated immutable profile
 
-- Touches: one partition-0 keyed profile read and at most four retained immutable bodies. Every read, including a
-  cache hit from another pool, validates the actual stored body with the platform validator and verifies its digest.
+- Touches: one partition-0 keyed profile read and at most four retained immutable bodies. Each read observes the row’s digest and the
+  SHA-256 fingerprint PostgreSQL generated from its stored JSONB body. A matching pair reuses the previously
+  validated configuration. A new pair returns its body in the same statement for schema and public digest validation.
+  Changes to the stored body recompute the fingerprint, including changes that leave the claimed digest intact.
 - Bound: unchanged constant SQL statements/rows and logarithmic indexed blocks in `P`; validation/hash work is
   linear in at most `MAX_PROFILE_BYTES` (1 MiB). Least-recently-used eviction retains at most four bodies and at most
   4 MiB of canonical UTF-8 payload, independently of database history. The private cache owns byte accounting once;
@@ -248,7 +250,14 @@ The subject and optional Context stay bound for the whole operation. After body 
 and performs a final selected-subject read; concealment remains 404, and a changed subject observation discards the
 page result as retryable `dependency_unavailable`. The body route retains its own current disclosure checks. A body
 404 remains absent for Web to render as unavailable; other body failures retain their failure status. Web receives
-only exact id/subject/candidate/language/digest matches with an available validated body.
+only exact id/subject/candidate/language/digest matches with an available validated body. A selected document
+read with no available bodies returns an empty document map. Each in-process HTTP request carries the page's
+original deadline on the request object. Independent HTTP requests start their own budget.
+
+Concurrent anonymous descriptors for the same Subject can share the preparatory visibility revision and clock
+observation within a single page dispatch. They must have the same Access instance, native pool and request deadline.
+Each descriptor retains its own capability and checks the current visibility revision and ACL on its resource
+snapshot. A later dispatch opens a new observation.
 
 Each selected body costs one native read and one requested-value slot. The plan admits at most fifteen distinct
 bodies (one subject read plus fifteen bodies reaches the existing sixteen-read ceiling) and shares the page's

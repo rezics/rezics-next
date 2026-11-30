@@ -1,7 +1,7 @@
 # Agent conduct
 
-These rules apply to the resident supermanager, workers who author Goals, execution units and their native subagents.
-The supermanager is the only manager. Role prompts in `tools/goal` contain only the instructions their role needs.
+These rules apply to Goal authors, responsible owners, execution units and their native subagents. Follow
+[direct ownership](ownership.md); Goal runtime manager identities do not create a dedicated project role.
 
 ## Measure yourself by landed work
 
@@ -50,7 +50,7 @@ first: line counts are a measure, never a goal ([efficiency](efficiency.md)).
 - Route internal evidence questions through the existing native inbox to the evidence owner, never to the maintainer to
   locate files. Do not ask a human from an unattended session.
 - A tool or environment failure you did not cause goes in the blocker with its exact first error line. The controller
-  groups the same line across tasks into one incident for the supermanager, so do not work around it or message other
+  groups the same line across tasks into one incident through its configured receiver; do not bypass it or message other
   owners about it.
 - Fix a repeated failure as a class in its owner module. Each attempt cleans up the processes, containers, volumes
   and ports it started.
@@ -96,11 +96,10 @@ first: line counts are a measure, never a goal ([efficiency](efficiency.md)).
   - a performance-critical structure;
   - anything hard to reverse.
     Simple, local designs need no research.
-- The manager commissions research for a named decision with a consumer Goal. Use the currently authorized Codex
-  pool and one researcher by default. Units may use native subagents and the explicitly authorized Grok CLI for useful
-  research within their Goal. Grok uses the unit's shared worktree, not a separate research worktree. A second
-  independent study requires a decision whose uncertainty justifies its cost; the manager decides that trade-off.
-  Valuable reports use `docs/research/<topic>-<researcher>.md`.
+- The responsible owner inspects their own design references. They may commission bounded research for a named
+  decision, or use a separate Astra session for genuinely complex mathematical modeling. Use the authorized Codex
+  pool and one researcher by default. Additional independent research must justify its cost. Native subagents and
+  authorized Grok CLI use the same unit worktree. Valuable reports use `docs/research/<topic>-<researcher>.md`.
 - A research brief states the decision the research must enable, the context and evidence to read, competing
   hypotheses, the requirements every candidate is tested against, and the deliverables. Researchers measure where
   they can. They cite only sources they retrieved, track their confidence, and end with what would change the
@@ -110,32 +109,34 @@ first: line counts are a measure, never a goal ([efficiency](efficiency.md)).
   on those models. Older papers and guides are background. They never set a number or decide a design.
 - One assignment can test a cause, implement a supported fix, and compare it with the baseline. Split the work
   when independent review or separate ownership helps. Record lasting decisions in the owner document. The
-  product owner retains contract authority and the resident manager resolves cross-owner choices.
+  product owner retains contract authority. Coordinate directly across owners and raise unresolved trade-offs to the coordinator.
 - Reports follow the [research lifecycle](documentation.md#research): kept unchanged when valuable, never loaded by
   default, deleted when they have no lasting value.
 
-## Manager and execution units
+## Owners and execution units
 
-Follow [resident and unit ownership](supermanager.md#execution-units) and
+Follow [direct ownership](ownership.md) and
 [phase ownership](delivery.md#implementation-and-acceptance). Raise the concrete cross-owner conflict with
 options and a recommendation. Return the source revision, reached acceptance and remaining owner action.
 
-## Supermanager and subagents
+## Owners and subagents
 
+- Report to peers without waiting for routine approval. Raise concrete issues directly with the affected owner.
+  Only the dependent step waits when an explicit decision or existing gate is required.
 - Decide and report once. Delegate with a short brief that names the files and the question. A subagent returns
   findings, not file dumps, and does not re-verify facts the brief states.
 - Reactivate a finished helper with `followup_task`; `send_message` alone does not restart it. Confirm that the
   helper is running before waiting for a new deliverable.
 - Add a periodic duty that wakes other agents only when each wake produces a decision or landed work. Every wake costs
   each recipient a full context read.
-- Never send a question that blocks work; see [supermanager](supermanager.md).
+- Never send a question that blocks work; see [direct ownership](ownership.md).
 
 ## Limits
 
-| Item                           | Limit                         |
-| ------------------------------ | ----------------------------- |
-| Brief text                     | 12,000 characters             |
-| Worker prompt in total         | 20,000 characters             |
-| Final summary / blocker detail | 120 / 80 words                |
-| Decision or handoff message    | 60 words                     |
-| Local continuation             | 8,000 characters              |
+| Item                           | Limit             |
+| ------------------------------ | ----------------- |
+| Brief text                     | 12,000 characters |
+| Worker prompt in total         | 20,000 characters |
+| Final summary / blocker detail | 120 / 80 words    |
+| Decision or handoff message    | 60 words          |
+| Local continuation             | 8,000 characters  |

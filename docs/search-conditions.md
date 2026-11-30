@@ -198,7 +198,8 @@ scores. Private notes, progress and label names add no public text fields.
 Decision: searchable names combine public display terms with every currently adopted public `schema:name` and
 `schema:alternateName` value from the same native snapshot. Retain monolingual language metadata for evidence;
 Semantic still selects display labels and canonical identity. Deduplicate exact name strings for indexing, keep
-each value separate for phrases, and attribute highlights only to unique current source text. Evidence scans the
+each value separate for phrases, and attribute highlights to a unique current source text or an exact native matched
+field, language and value revalidated by the current producer. Evidence scans the
 complete bounded native names, rather than refusing a valid match after 32 values; excerpt, span and page limits
 remain unchanged. The existing 512-slot × 32-candidate source ceiling and native field limits bound traversal and
 write bytes; no additional native read or catalogue replay is introduced. The unchanged mapping uses ordinary

@@ -116,7 +116,10 @@ not an observed base-suite result or a reason to change the frozen continuation 
 ## Preparation is separate
 
 `captureFacet` performs genuine consumer capture (and a separate PIT capture for text). A request attempts at
-most 256 `prepareFacetStep` calls per sibling. Each step performs one population input (`inputLimit:1`), one
+most 256 `prepareFacetStep` calls per sibling, continuing only when the previous step committed progress.
+On pending consumer capture, the mounted HTTP runtime hands the existing repair locator to the durable worker.
+First pages stop at the first missing sibling. Continuations still validate the supplied sibling cursors.
+Each step performs one population input (`inputLimit:1`), one
 projection input (`inputLimit:1`), one contribution chunk of at most 100 rows, or sealing. Never count repeated
 503 preparation calls as one ready-page operation. A 202/503 is not an empty successful page.
 

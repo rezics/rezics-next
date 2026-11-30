@@ -88,9 +88,10 @@ Compatibility exports preserve constructor identity and the sole prepared-work r
 `request/access-check.ts`. Architecture and workspace typing are acceptance for this behavior-preserving migration;
 existing behavior assertions and the focused port composition test run after integration.
 
-Decision: strict Content schema adapters expose their declared shape during catalogue composition and compile a
-TypeBox validator only on the first HTTP validation. A supplied custom validator owns validation directly. This
-keeps worker authorization free of transport compilation while preserving closed input and response contracts.
+Strict Content adapters expose the declared input and response schema during catalogue composition. The mounted
+validator resolves TypeBox references on demand and retains their targets for the lifetime of that declaration.
+Each HTTP value gets a fresh evaluation context and dynamic reference scope. A supplied custom validator owns
+validation directly.
 
 Decision: hosted conversion, preparation and exact-disclosure schemas memoize shared IDs, targets and staging limits
 when requested; route parameters and rate metadata are built at mount, and candidate cleanup resolves its phase SQL
@@ -255,6 +256,11 @@ separate. The receiver retains affected-author, queue/scope with local Cost, exa
 reporter history requirements, independent IDs and opaque return operands.
 
 ## Public author contribution context
+
+The author posts and threads reads accept an optional exact `realmId`. Both the opening read and final disclosure
+require admission to that Realm. Each candidate uses its native thread’s current board and parent Realm. The
+continuation binds the Realm alongside the author, reader and contribution kind. A bounded page can contain no
+matches and still carry a continuation. Omitting the Realm retains the original public profile traversal.
 
 Decision: author source snapshots use one deadline-bound connection lifetime; expired or uncertain reads discard the
 client, while rollback stays bounded by the original deadline and preserves the primary error.
@@ -1026,7 +1032,9 @@ from the displayed ordinary/pinned cohort. Place must equal the route Board; sou
 thread's native route, which may differ from the Board home. All shape/size/duplicate checks precede native work.
 No membership or caller-supplied action is accepted. Available output is
 `{ state: "ready", viewer: { kind: "account", id }, boardId, pinRevision, management, threads }`, with only
-selected original thread IDs, current `pinned` and closed `actions` per row. Full native capacity removes only
+selected original thread IDs, current `pinned` and closed `actions` per row. An optional `reportsReadable: true`
+links to the selected thread’s report queue. Two bounded Access batches independently evaluate
+`moderation:read_reports` on the exact thread IDs, including Global governance reach. Full native capacity removes only
 `pin`; current pins retain `unpin`. Current read access never supplies curation authority.
 The route uses the authenticated `board:pin_advice` action, separate from anonymous `board:read`.
 
@@ -1836,7 +1844,7 @@ Ordinary site edits omit `licence`, allowing the native revision command to inhe
 New posts retain the site's default licence. This journey offers no relicensing control. Edits preserve the
 canonical document and its block IDs, and a 412 retains the author's draft for recovery.
 
-The post and history interfaces display each revision's own `subjectIds`, licence and optional `voteCitation`.
+The post and history interfaces display each revision’s own `subjectIds`, licence and ordered review rating citations. The `voteCitation` compatibility field carries the first readable citation. [Reviews](../rating/README.md#reviews) defines selection and revision semantics.
 Current thread references and later votes never replace these immutable values. Labels reuse the existing bounded
 Semantic subject summaries: one deduplicated page-level lookup within the four-subject display bound. Every stored
 reference remains visible; unresolved labels use neutral reference text and the recorded ID without a link.
@@ -1931,11 +1939,14 @@ Review invalidation children use their native source partition key on the partit
 Original-envelope validation, durable workflow IDs and replay remain unchanged.
 
 The default Content supervisor registers `content.review-census.sweep` and its persistent hourly schedule.
-Each sweep runs at most eight partition children concurrently. Each child processes at most eight durable pages,
-including cut resets, then yields to the next scheduled turn. It stops on exhaustion, preparing or unavailable;
-exceptions use the bounded durable-step retry policy. Every page constructs the anonymous native source with the
-configured reference signing keys and a fresh deadline. Restarted workers resume the stored signed continuation,
-generation and CAS revision rather than a workflow-local key. No census-maintenance step changes public readiness.
+Each sweep checkpoints one round of up to eight concurrent partition pages together. Each partition gets at
+most eight rounds, including cut resets. Exhausted, preparing and unavailable partitions leave the group.
+On the first round a previously exhausted, empty single-home installation can renew its generation after two
+observations of the empty native Review range, active home, projection revision, position, lifecycle gate and
+frontier. Its own home transaction rechecks those observations and updates the prior generation and revision by
+CAS. Other installations use the ordinary signed page. Exceptions retry the durable round after all native
+transactions settle. Each resumed partition reads its own committed frontier. Earlier sweeps retain their recorded
+partition children. No census-maintenance step changes public readiness.
 
 Every source read, hydration and page also reobserves the examined native thread, board and opening rows in its
 final owner snapshot. A source-lifecycle mismatch returns changed (legacy pages return cut-changed), even when a
@@ -2078,9 +2089,14 @@ without a second public census or eligibility projection. Source tuples use the 
 An original must match the retained `core.outbox` envelope, including data, subject and event index. An unavailable
 or minimized original throws; it does not acknowledge missing work. Source work stores original partition, epoch,
 position, event index, ID and type, plus identity scopes and a versioned continuation. It stores no old review text,
-permission snapshot or author presentation. For one dependency gate, the serializable admission command checks
-the exact retained directory key. An empty range records the completed source and its terminal progress in that
-command. A review inserted concurrently also supplies its own thread-created original. A gate with retained
+permission snapshot or author presentation. Native effect admission retains scoped work in the same transaction
+that transfers the original consumer. Unscoped originals complete at admission after envelope verification.
+An intake statement checks the indexed dependency for a single gate. Inputs with existing identities, direct threads
+and broad scopes fence population reads immediately. A gate with no dependency at intake stays in the durable
+inventory without interrupting unrelated population reads. A serializable source-home command locks up
+to 32 work items, rechecks each gate and appends its opening or terminal progress event as it clears the pending
+flag. A dependency inserted before this check opens ordinary fenced work. A review inserted after the check
+supplies its own thread-created original. A restart resumes the same inventory. A gate with retained
 identities opens the usual work. Every page reads at most 101 dependency identities, delivers at most 100,
 then CASes its source continuation. Receiving commands are grouped by native review partition. Source, receiving
 and continuation transactions release their checkouts between operations, including with a one-connection Pool.
@@ -2403,8 +2419,8 @@ newest first, with the indexed thread id as a stable tie-breaker. The signed key
 kind, viewer and subject partition epoch. It does not use an offset or a count.
 
 The response retains `threads` and `next` and adds required `context: {subject, place, kind}`. Subject identity
-uses Semantic's `readSubjectReference` and Content's installed current label disclosure
-`prepareEditionSubjectIdentities`; a readable Subject without a label carries `label: null`. The Subject's
+uses Semantic's `readLabeledSubjectReference` to observe the current label, source position and
+`subject:read` decision in one Subject-home snapshot. A readable Subject without a label carries `label: null`. The Subject's
 `source: {partition, epoch, position}` is the actual Semantic reference component, with its position serialized
 as a decimal string. Realm identity uses the ordinary `readRealm` result: its exact id, current title, Space id
 and head revision. Only the exact Global Context id produces `place.kind: global`. Missing and concealed Realms
@@ -2636,9 +2652,9 @@ bounded and streaming, preserving the deferred Space/Realm head-revision check.
 
 ## Reactions
 
-People have one reaction slot per thread, post or subject. Threads and posts accept upvote, downvote, like, love, laugh,
-insightful and sad. Subjects accept like, love, laugh, insightful and sad; their semantic score remains the subject's
-rating. Subject reactions require the actor to be admitted and hold `reaction:set` on the Global Context (route 0),
+People have one reaction slot per thread, post or subject. Each accepts upvote, downvote, like, love, laugh,
+insightful and sad. A subject's net reaction vote count is upvotes minus downvotes. Its rating is independent.
+Subject reactions require the actor to be admitted and hold `reaction:set` on the Global Context (route 0),
 then require the subject to be readable at the same authorization time as a subject read. After semantic setup,
 `setupContent` installs this standing grant for every active account. Its independent `content.setup` installation
 runs once across restarts, including after platform governance revokes the grant. Suspension ends standing for that
@@ -3528,7 +3544,7 @@ populations, routes and schema triggers stay in force.
 | Reaction count aggregation                                                    | Apply fixed event changes to totals and relay projections.                                                                                                                                                                                                                                                                                                                                                                                                              | Constant rows/statements for fixed changes; logarithmic blocks.                                                                                                                                                                                                                                                                                                                             | `test/content/reaction-projection.test.ts`: “aggregation cost is O(changes) as reactions and targets grow”                                                                                                                                                                   |
 | Reaction count read                                                           | `reaction-projection.readReactionCounts` reads <= 7 totals/target; page <= 7L rows per partition for L targets.                                                                                                                                                                                                                                                                                                                                                         | Linear rows in fixed L; constant statements per partition, independent of contributors.                                                                                                                                                                                                                                                                                                     | `test/content/subject-reactions-http.test.ts`: “subject reaction read”                                                                                                                                                                                                       |
 | Report outcome                                                                | Per page, at most 100 reports by an index range on `report_target`, with one notice each. Dismiss is one report row, one authorization check and one notice.                                                                                                                                                                                                                                                                                                            | Amortized one resolution per report.                                                                                                                                                                                                                                                                                                                                                        | Reports per target at scales [64, 256, 1024], with constant rows per page.                                                                                                                                                                                                   |
-| Subject reaction count batch                                                  | One keyed page statement for <= 100 IDs; <= 5 totals/ID.                                                                                                                                                                                                                                                                                                                                                                                                          | O(n) rows, n <= 100; one statement for the page, independent of reactors.                                                                                                                                                                                                                                                                                                            | `test/content/subject-reactions-http.test.ts`: “batched subject reaction counts”                                                                                                                                                                                             |
+| Subject reaction count batch                                                  | One keyed page statement for <= 100 IDs; <= 7 totals/ID.                                                                                                                                                                                                                                                                                                                                                                                                          | O(n) rows, n <= 100; one statement for the page, independent of reactors.                                                                                                                                                                                                                                                                                                            | `test/content/subject-reactions-http.test.ts`: “batched subject reaction counts”                                                                                                                                                                                             |
 | Subject own reaction read                                                     | Subject visibility/redirect/Access then caller-home slot read; no reactor scan.                                                                                                                                                                                                                                                                                                                                                                                         | Constant rows/statements at fixed target; logarithmic blocks.                                                                                                                                                                                                                                                                                                                               | `test/content/subject-reactions-http.test.ts`: “subject own reaction read”                                                                                                                                                                                                   |
 | Liked version write                                                           | Reaction statement: at most two actor primary-key upserts of `content.reaction_liked_version` for eligible changes; otherwise only the trigger predicate.                                                                                                                                                                                                                                                                                                               | Constant rows; statements unchanged (trigger work is inside the write); logarithmic blocks in versions per partition.                                                                                                                                                                                                                                                                       | `test/content/growth-reactions.test.ts`: “Subject reaction slot”, at 64, 512 and 4096, unchanged.                                                                                                                                                                            |
 | Liked version read                                                            | One primary-key read in the actor's partition, joined in page and membership statements.                                                                                                                                                                                                                                                                                                                                                                                | Constant rows and one statement; logarithmic blocks.                                                                                                                                                                                                                                                                                                                                        | `test/content/liked-read.test.ts`: raw primitive check at 0, 1,000 and 10,000 other reactions.                                                                                                                                                                               |
@@ -4828,6 +4844,15 @@ Decision: duplicate mention identities keep the first disclosed row; mixed docum
   ceilings and capture all dimensions and paths listed for selected cards above, including retained source history,
   unavailable dependencies and source changes during final confirmation. Native/rendered and growth execution
   remains controller work; source, emitted declarations and installed typing do not establish those outcomes.
+
+## Home post photos
+
+Selected Following threads, Following posts and current Discovery reviews can carry `summary.photos`.
+The content context selects attached, visible image nodes from the exact initial post revision, followed by other declared attachments in native order, and uses the same derivative authorization as the media byte route. One deduplicated page read admits up
+to 32 distinct images, reserving half the remaining deadline for required content reads. The final content read
+publishes a gallery only for its original post and revision. Each attachment belongs to that post's thread container.
+A gallery that cannot fit, lacks a presentation, or contains a foreign container is omitted. The content card
+retains its title and excerpt. Image-free pages issue no media reads. Search discovery hits carry no photo grants.
 
 ## Home and Subject conversation activity
 

@@ -4,6 +4,9 @@ The immutable definition catalogue release format stored by the kernel. This pac
 exports the release types, the JSON Schema 2020-12 document at
 `@rezics/definitions/schema/release.json`, and pure validation and digest functions.
 
+The release command also emits the localized type descriptions and fixed legacy copy status labels
+used by Web. Readers import these through `@rezics/definitions/bundled-display`.
+
 The root export's `browser` condition provides release types, constants, `valueSchema`,
 the pure `languageRanges`/`chooseLabel` policy and the synchronous `releaseDigest`, with the same canonical UTF-8 SHA-256 identity as
 the native entry. The `/bundled` browser export provides the compiled `bundledRelease`

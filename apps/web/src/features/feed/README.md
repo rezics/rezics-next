@@ -141,16 +141,17 @@ native branch only after the source schema, disclosure, ordering, and generated-
 ## Card actions
 
 `FeedActionBar` from `action-bar.tsx` is the shared port for post, discussion, review and reply cards. The installed
-Home renderer supplies it through `HomeFeedActions` in the actual `FeedResults.itemPresentation.actions` slot.
+Home renderer supplies it through `HomeFeedActions`. The general menu occupies the top-right corner beside the
+card metadata. Reactions, replies, Share and action-specific controls follow the reading content. A Board moderator's panel
+has its own trigger at the far end of that footer when pin-management advice permits it.
 The original Continue link remains inside that slot. The action bar makes no mount reads, does not reorder rows,
 and does not extend the native feed summary with assumed fields. Installed Realm/Space-scoped Home results use
 the same adapter; unavailable Realm/Space and board carriers retain their owner state.
 
-Pass the admitted localized `href`, `title`, `signedIn` and, when actually supplied, `reaction` containing the native
-`target`, complete count map and current viewer slot. A count map omits zero kinds; it is not an unknown projection.
-The score is upvote minus downvote from that map. Without a supplied map the group shows an unavailable dash and
-cannot write; it never reports zero or reads each row to manufacture a baseline. Subjects retain their installed
-non-vote reaction kinds. `plain` selects the installed vote presentation when a reaction is supplied.
+Pass the admitted localized `href`, `title`, `signedIn` and the supplied native reaction target, counts and viewer
+slot. In the feed presentation, upvote and downvote flank the net score. The expressive picker uses the same
+one-reaction slot and includes Like, Love, Laugh, Insightful and Sad. A complete count map may omit zero kinds.
+A partial Board map supplies only its explicit operands. The score is a dash until both vote counts are known.
 `reaction.reactionOrigin` and `origin` bind commands and browser feedback to the owner's current source visit.
 Every compact reaction control exposes each exact admitted operand in its accessible name, including both vote inputs
 and the signed score. When a compact count differs from its exact locale form, retain the compact label in the
@@ -170,30 +171,30 @@ negative or unsafe values remain unavailable. The count does not replace or wrap
 `library` accepts the existing Library control or its owner destination. `overflow` accepts the installed author/report
 menu so detail hosts keep edit, erasure and report ownership. Reporting is never a visible action button. Without a
 delivered command/configuration the default menu labels report, mute and hide as unavailable. It never hides a row
-or claims success locally. Signed-out actions navigate to localized sign-in with the admitted destination.
+or claims success locally. Signed-out participation returns to the admitted destination after sign-in. Share and Copy
+use the public canonical address for visitors as well as members.
 
 Decision: Work cards open their existing Subject Library slot (`?slot=collections`) for Add to Library; the slot keeps
 its existing private reads, admission and mutation commands, and the feed introduces no private per-row hydration.
 Share uses the native browser sheet when installed, then the clipboard when unsupported or refused. Cancellation
 does not copy. Only a successful clipboard promise announces success. A blocked clipboard exposes the admitted URL
-for manual copying and a Close action returning focus. Replacement visits retire pending share/copy feedback.
+for manual copying and a Close action returning focus. Replacement action visits retire pending share/copy feedback,
+menus and controls. The reading row and its primary link keep their DOM and focus while their destination stays current.
 
 ### Home Subject reactions
 
 Home consumes only the mounted feed-local `subjectReactions` field and binds it to the exact semantic key and
-destination ID. Covered zero is an available empty map; missing counts or an unknown signed-in viewer slot retain the
-five disabled Subject controls with an unavailable dash and a retry of the current feed request. Anonymous controls
-keep their localized sign-in return. A deliberate Subject write uses the shared reaction engine, current feed origin,
-native PUT/DELETE and point reconciliation; its aggregate waits for that read and never updates optimistically.
-
-Decision: unavailable Home Subject projections keep all five controls disabled, show dashes only for unknown counts,
-and retry through the owning page request; Home never infers zero from missing coverage.
+destination ID. A covered empty map means zero. A signed-in viewer can create, switch or clear their vote when
+the native advice permits it and their own slot is current, even before relay counts cover that Subject. The
+selection waits for the point read. The score stays unknown until counts are covered. Anonymous participation
+uses the sign-in link for the admitted destination. Failed writes retain explicit recovery. Missing read coverage
+shows a dash, with current-page retry in the general menu if the owner supplies it.
 
 ### Producer and board handoff
 
-Decision: phone Share and vote-presentation reaction pickers use official `sm` or `icon-sm` labeled icons; desktop Share
-retains its text at `sm`, and a copied link replaces the Share glyph with a check while keeping the control's
-accessible name and recovery flow. Phone and coarse pointers do not enlarge those controls. Long labels wrap.
+Feed arrows, picker, Share and the general menu use 32 px desktop targets and at least 44 px targets on phones
+and coarse pointers. Desktop Share retains its label. A successful copy replaces the Share icon with a check.
+Long labels wrap within the footer.
 
 Kernel source defines optional `reactionTarget`, `reactions` and `viewerReaction` on eligible Content thread/post
 summaries and optional `reactionsAsOf` on the page. Home receiving is wired to those response fields and passes the
@@ -246,27 +247,36 @@ mounted rows, session/source retirement, receipt settlement/refusal, exact unkno
 browser sharing recovery. Story responses are visibly prepared; inspect the signed-in/out, voted, refused, phone,
 dark, long-string and keyboard variants at 390 and 1280 through the normal verifier.
 
+## Post images
+
+Following threads and current Discovery reviews show photos from their opening post. Following replies show their
+own photos. The native feed supplies optional `summary.photos` in visible document order followed by other declared attachments. Each entry includes the
+authorized derivative presentation and any alt text supplied by its document. A single photo opens the post, and several
+photos use the shared post gallery. The website makes no per-card media metadata requests.
+
 ## Reading a mixed Home card
 
 Decision: the title is Home's only stretched primary link. Supplied visual, context and native action links remain
 independent and usable above that link. Human kind/source labels describe only disclosed context. Text-only
-discussions have no blank visual column, and missing images never create fabricated content; the shared cover/avatar
-placeholder retains its explicit absence meaning. Home adds no resting border, divider or card background.
-Subject and supplied Collection covers use 88 px on phone, 112 px at the small breakpoint and 128 px on desktop.
-Account avatars use 64 px on phone and 80 px on desktop. The supplied images keep their proportions.
+discussions use the full reading width. Subjects and Collections use the shared Cover with their supplied
+presentation and orientation. Without artwork, the same frame displays the generated typographic cover.
+Covers are 88 px wide on phones, 112 px at the small breakpoint and 128 px from the medium breakpoint.
+Account avatars use their round 64 px frame on phones and 80 px from the small breakpoint.
+Home and Board separate adjacent rows with horizontal rules.
 
 `homeFeedItemPresentation` composes `card-presentation` and `card-attribution` into the existing ContentItem slots.
-Kind and source precede the title; identity, disclosed related context and time follow it; the plain-text preview
-comes last. Work covers and account avatars have independent destination links, alongside the primary row/title
-link. Author, verified identity, reviewed Subject and image-credit links remain independent keyboard stops at the
-official control size, and long labels wrap. Continue keeps its progress state and its separate progress-session destination. FeedResults
-and the reaction owner retain the actions slot; card reading adds no writes or action store.
+Kind, author and available time precede the 20 px title, which grows to 24 px at the small breakpoint.
+Source appears where it adds context beyond the section heading. Related context and a 16 px preview follow
+the title. All card variants share a full-width action footer starting at the left inset, 12 px below the
+reading content and any cover, avatar or gallery. Controls wrap within that footer on narrow screens.
+Rows use 16 px vertical padding on phones and 20 px from the small breakpoint. Work covers, account avatars and secondary links stay
+independent of the primary title link. Continue retains its progress state and separate progress-session destination.
 
 Decision: Home shows only available review citations and admitted parent data; withheld context stays generic,
 removed parents keep only their admitted post anchor, and spoiler excerpts wait for explicit reveal.
 
-Decision: show absolute, locale-formatted UTC feed-occurrence time, explicitly separate from supplied creation time;
-null or invalid occurrence remains Unknown and never falls back to creation, progress or page `asOf`.
+Show available feed-occurrence and creation times separately in locale-formatted UTC. Omit a missing or invalid
+timestamp. Creation, progress and page timestamps never substitute for the occurrence time.
 
 The installed destination discriminant selects work/Subject, discussion, reply, review, Collection, account or Space
 presentation. A Subject is labelled Work only when `creativeWork` is supplied. Replies open their exact post query
@@ -277,8 +287,8 @@ Following or Continue; it does not invent a followed person, endorsement, public
 
 Only current supplied data is projected. Missing Content authors use Unknown account, not a claim of deletion;
 provided identity labels are preserved, including labels describing deleted identities. A missing title retains the
-owner's localized fallback. Missing cover/avatar renders the shared placeholder. No missing preview, author, count,
-rating or Collection rule is hydrated or guessed. Image credit remains alongside the image with its licence and
+owner's localized fallback. Missing artwork and avatars retain the shared Cover placeholder. No missing preview, author, count,
+rating or Collection rule is hydrated or guessed. Cover credit follows the title with its licence and
 HTTP(S) provider link; a non-web URL stays text. A suitability-withheld cover owns its reveal control and is not
 wrapped in another interactive control or accompanied by hidden image credit. Long text wraps and previews retain
 line breaks with a four-line visual bound. Title language remains the supplied label language.
@@ -325,11 +335,7 @@ an intermediate draft. Closing simply returns to the results. Search retains its
 
 Decision: use one mounted selector tree in a compact anchored desktop dialog and a bottom sheet below 640px;
 selection is immediate and clear-all retains the stream, removes the cursor and issues at most one feed read.
-The sheet contains a heading, localized close action and a persistent selected-context footer. Visible controls use
-official Mira sizes: default (`h-7`, 28px) for normal actions, inputs and selects, `sm` (`h-6`, 24px) or `xs`
-(`h-5`, 20px) for compact actions, and matching icon sizes (`icon` size-7, `icon-sm` size-6, `icon-xs` size-5).
-Phone and coarse pointers do not enlarge those controls. Long
-labels wrap. Opening focuses the first selector; Tab/Shift+Tab stay inside the surface, Escape/outside dismissal
+The sheet contains a heading, localized close action and a persistent selected-context footer. Page actions use the default [shared control size](../../../../../packages/ui/README.md#control-sizes). Repeated row actions and removable selection chips may use the compact sizes. Long labels wrap. Opening focuses the first selector; Tab/Shift+Tab stay inside the surface, Escape/outside dismissal
 returns focus to the opener, and phone modality makes sibling content inert and locks body scrolling. Individual
 chip removal moves focus to the next surviving chip or its surface control. No second Apply step exists.
 

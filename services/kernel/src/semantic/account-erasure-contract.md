@@ -94,14 +94,22 @@ commit together; foreign effect delivery records the account-home inbox and any 
 fence. The local payload commit precedes late resolution. Content's cleanup modules are not Semantic custody
 ports, and the shared-history encoders are not a shared minimizer or a receiving custody receipt.
 
+The Source reads the durable cursor and its next ordered locator page on one snapshot. The receiving
+command opens or locks the exact account fence and inserts the open-fence prefix in the same statement.
+The Source rechecks the current prefix after the receiving command commits.
 Copying an open-fence locator page into the account inbox commits one
 `com.rezics.semantic.erasure.locator-admitted.v1` event for the account when the transaction adds obligations.
 Replaying a fully received page reuses those rows. The receiver copies locator keys and leaves canonical Subject
 generations unchanged. Payload minimization continues to publish `com.rezics.semantic.erasure.progress.v1`.
 
 Canonical generation announcements and delivery scheduling continuations only change delivery counters
-and schedule the next receive. The locator effect registers the receiving events and the ordinary
+and schedule the next receive. The worker seeks up to 32 homes with pending announcements, rotating
+after the last dispatched home. Each home command rechecks the native counter and commits its
+announcement with the outbox event. A restart resumes the original delivery inventory. Previously
+queued mutation workflows can still wake that inventory. The locator effect registers the receiving events and the ordinary
 Semantic source mutations that can commit locators.
+Public filter repair advancement writes its observation version and privacy baseline. These
+metadata writes carry no account locator, so the advancement event has no locator workflow.
 
 Required participant native schedules, **NOT YET FROZEN** until actual Semantic producers and barriers bind:
 
@@ -367,8 +375,10 @@ final ACK or `none` follows from these missing declarations. Binding the real ex
 terminal proof remains part of this slice.
 
 `erasure_shared_custody` keys each account role by source partition, transaction and outbox position. Separate positions
-for a transaction remain independently recoverable. Repeated capture of the same nullable position is
-idempotent. Accounts owns command receipts, outbox and durable-work payloads. The delivered history artifact/role encoders do not
+for a transaction remain independently recoverable. A later delivery of an inherited role uses
+the original transaction's verified outbox position. Repair removes a prior pointer to the
+delivery position only when the native outbox proves the earlier origin. Repeated capture of
+the same nullable position is idempotent. Accounts owns command receipts, outbox and durable-work payloads. The delivered history artifact/role encoders do not
 supply an actual receiving minimizer/commit receipt; current native receipt keys also differ from the future
 versioned history locator key. No future callback or successful receipt is inferred. Local cleanup neither
 throws because that export is absent nor calls `acknowledgeErasure`.

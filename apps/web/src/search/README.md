@@ -1,17 +1,21 @@
 # Search interface
 
-AppShell mounts one ShellSearch. At desktop widths of at least 64rem, equal side tracks reserve 21rem each for
-navigation and the bounded language, theme and account controls; the middle track grows to 40rem. This centres
-global search on the viewport regardless of navigation width or sidebar state. Account labels truncate within
-their existing control. Below 64rem, search rests as a compact trigger and opens the same input in a full-screen
-search surface.
+The Realm author search accepts a Space address or existing Realm ID and an exact public account handle. Its
+dedicated address selects discussions, reviews or replies, resolves both resources for the current reader, then
+reads that account’s native Realm-scoped contributions. Replies link to the selected post in its thread. The
+opaque continuation remains available on sparse pages. The URL can be shared; each visitor uses their own access.
 
-The expanded composer inherits the panel's `background` surface in both themes. Expanded chrome uses the panel's top
-rounding only, so the rest pill does not remain as a second card. Its separator divides entry from discovery.
-Keyboard focus uses the official control ring on the input or action; the composer has no enclosing focus ring.
+AppShell mounts one ShellSearch. At desktop widths of at least 64rem, equal side tracks keep the 44px-high search
+entrance centered. It uses half the available width up to 40rem. The expanded panel grows downward from the same
+input position. Entry, filters and suggestions share its surface. Pointer entry places the caret directly. Keyboard
+entry outlines the query row, and each other control indicates its own focus. The prompt uses a softened foreground
+color and entered text uses the full foreground. The result region scrolls independently when it reaches its height limit.
+Single-line suggestions have a 44px minimum, and results with a preview have a 56px minimum.
+The Popular and Trending Realm headings offer their ranking windows through a help button on hover, focus or tap.
+Below 64rem the trigger opens the same input in a full-screen sheet.
 Keyboard-activated suggestion Retry
 restores that input when loading removes the action; the intent retires on close,
-unmount, owner change, or a reader who has moved. Official Mira tokens and danger styling retain their existing meaning.
+unmount, owner change, or a reader who has moved. Shared theme tokens and danger styling retain their existing meaning.
 
 The phone surface contains focus, returns it on Back/Escape, retains the draft and locks background scrolling.
 Safe-area padding and the active visual viewport bound the surface while its discovery/results region scrolls.
@@ -34,7 +38,8 @@ or a change to its state, subject or
 CSRF observation also retires results; a settled session reloads the retained draft, while isolated presenters without
 a session observation use anonymous identity. Trending and header-suggestion retries stay manual: native Retry-After
 disables retry until its minimum delay, without polling; session observations (including CSRF changes) and locale
-changes retire prior suggestions and pending requests.
+changes retire prior suggestions and pending requests. Interactive Search reads have a 15-second Web deadline,
+including response decoding. A stalled read admits its normal unavailable/retry state and preserves the query.
 A successful manual retry keeps keyboard focus on Retry when that control remains, otherwise the first term or the named
 trending region, using the request's currentness callback and without stealing focus if the reader moved away.
 A keyboard Search result Retry that disappears while loading restores focus to that action when it remains, otherwise
@@ -50,6 +55,15 @@ Response admission copies that escaping and the 256 UTF-8-byte label bound on th
 envelope; it does not reimplement parseText, and a malformed page is unavailable as a whole.
 
 ## Filters and condition authoring
+
+The first level of Filters offers work types and searchable credits from the current release. A book reader can
+pick an author, a screen reader a voice actor or director, and a game reader a developer. Choosing a name keeps
+the selected Subject ID and role in the same URL facet draft as the full editor. Suggestions use the role's target
+types. Film & TV offers credits shared by both screen types directly from the sidebar catalogue. Games offers
+its developer field, and the Books landing page links directly to its search filters. Reopening a populated picker can resolve missing names by exact ID under its current reader and release.
+The advanced disclosure contains resource scope, exact result kinds, ranges and Boolean conditions. A typed search
+offers that type's released statement fields and retains previously authored conditions. Realm post authors use the
+separate Realm and account search linked from global Filters and from the current Realm.
 
 Decision: SearchPage owns one Filters draft. Apply submits resource scope, exact result kinds, Subject type,
 facets, ranges, condition and ordered display languages together through the existing GET action. Closing Filters
@@ -71,8 +85,9 @@ filter parsing and construction live in the Search application entry `condition-
 that need the projection consume that application entry.
 
 Filters stays at the left of the composer's second row. `HeaderSearchFilterProvider` and
-`useRegisterHeaderSearchFilters` connect it to the current route's actual editor and active count. Search owns
-result filters; Collection's dialog remains a separate delivery slice. No new filter state or backend operation
+`useRegisterHeaderSearchFilters` connect it to the current route's actual editor and active count. When the current
+route has no editor, the canonical Search link carries the draft and admitted fields and opens that same editor.
+Search owns result filters; Collection's dialog remains a separate delivery slice. No new filter state or backend operation
 is introduced here. Opening or closing Filters restores keyboard focus only for the current surface transition,
 to a still-connected captured owner. Reopen, desktop/phone replacement, a new committed search, unmount, and a
 reader who has moved retire the request. Desktop entry and Escape/Close use that rule; the phone sheet keeps

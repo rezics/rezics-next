@@ -35,7 +35,7 @@ No extra session read, authentication preflight, polling, per-row hydration or n
 
 Decision: offer first-page recovery only for cursor failures without an HTTP status or with status 408 or 5xx; other HTTP failures, including admission denial and platform-closed, keep their existing retry or closed handling. The localized action targets `/realms` with empty search so the route guard and a fresh caller own the visit.
 
-Decision: My Realms capture, admission, query ownership and navigation state live in `my-realms-lifetime.ts`, a community-owned leaf with no composing-host imports. `my-realms-caller.tsx` keeps route presentation and compatibility exports; the membership query and current-standing controller consume the leaf directly.
+Decision: My Realms capture, admission, query ownership and navigation state live in `my-realms-lifetime.ts`, a community-owned leaf with no composing-host imports. The eager route exit hook looks up the existing per-client source in `my-realms-navigation.ts` so it can synchronously retire navigation without loading or creating a session source on unrelated routes. `my-realms-caller.tsx` keeps route presentation and compatibility exports; the membership query and current-standing controller consume the leaf directly.
 
 ## Current-entry envelope boundary
 

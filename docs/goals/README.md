@@ -19,7 +19,7 @@ These tracked definitions follow [public scope](../scope.md), which controls whi
 - [Performance](performance.md)
 - [Mature desktop Launcher](launcher.md)
 
-The resident allocates these outcomes under [phase ownership](../development/delivery.md#implementation-and-acceptance).
+Owners and Dot allocate these outcomes through the [Goal queue](../development/ownership.md#goal-queue-and-completion) and [phase ownership](../development/delivery.md#implementation-and-acceptance).
 Domain names identify contracts, not managers. Separate documents do not create another manager or control-plane Goal.
 Commerce's closed status does not suspend Library delivery or make Commerce completion a Library release gate.
 

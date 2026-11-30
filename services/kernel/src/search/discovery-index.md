@@ -53,19 +53,18 @@ only to the target's write alias. A stale event cannot restore a deleted key at 
 
 After population, checkpoint replay and owner reconciliation can advance concurrently. Reconciliation replays every
 native metadata population before checking indexed identities against current owner truth. Native replay finds newly
-eligible identities absent from the target. The indexed pass removes withdrawals. Each advancement selects at most
-128 durable owner/partition frontiers and settles them in groups of at most eight. Every page remains bounded by its
+eligible identities absent from the target. The indexed pass removes withdrawals. Each advancement selects a bounded window sized for 100 homes across the admitted owners. Up to 128 frontiers requiring individual work run in groups of at most eight. Every page remains bounded by its
 native producer and commits its own cursor only after the exact target actions settle. A failed group drains before
 its error is retried. Batching shares registry and capability-witness setup across the group, while each frontier
 retains its own producer evidence.
-Decision: Search discovery batches at most 128 durable owner/partition frontiers per advancement, with population concurrency 8 and final certification concurrency 16, preserving every producer evidence check and post-action cursor.
+Population concurrency is eight and final certification concurrency is sixteen. A batched empty-index check groups partitions only within the same owner and kind.
 Initial population batches can commit empty first pages together after fresh capability checks. Each producer checks
 for raw candidates in its exact homes. Review also compares fresh native cuts across two snapshots. A home with raw
 candidates or an inconclusive observation uses the ordinary page and its continuation.
 Initial empty frontiers within a selection of at most 100 homes can share one complete search under physical
-generation custody. A hit or inconclusive result leaves the ordinary eight-frontier waves in charge. Counts,
+generation custody. A hit leaves its home in the ordinary eight-frontier waves. An inconclusive response preserves every frontier for those waves. Counts,
 positions, ownership epochs and
-Account and claim revisions are checked before and after that search. A hit in the union requires keyed reconciliation.
+Account and claim revisions are checked before and after that search. The complete partition aggregation returns indexed homes. Only these homes require keyed reconciliation.
 Core census and Account/claim witness callbacks share one live physical-pool read-only repeatable-read snapshot for
 each wave's before observation, and a fresh snapshot for its after observation. Both owner censuses and the
 Account/claim witness still run, with one census query per native Core owner where supported. All nested reads

@@ -263,7 +263,8 @@ Run `bun run db up`, then `bun run dev` from this workspace to serve the API loc
 secrets once and keeps them in `.env` across restarts. `KERNEL_POOL_ACQUIRE_TIMEOUT_MS` defaults to 200 ms and accepts
 whole millisecond values from 50 through 10,000; other values fail startup. `KERNEL_HTTP_POOL_SIZE` sets the foreground
 PostgreSQL pool size (default 10, range 1–100). Before serving, the server opens and retains that many connections plus
-two dedicated to health probes. Budget those connections per server alongside worker, Auth and operational clients.
+a dedicated health pool. `KERNEL_HTTP_HEALTH_POOL_SIZE` defaults to 2 and accepts 1–4. Budget the two pools
+alongside worker, Auth and operational clients.
 `KERNEL_HTTP_PERMITS` sets concurrent native HTTP jobs (default 8, range 1–128). Four independent permits verify
 bearers. Admission has at most 32 queued waiters across lanes. A signed request for a gated route, rate-charged
 route or marked native read returns `503 overloaded` before its account lookup if normal work can neither start
@@ -273,10 +274,16 @@ checkout demand and database headroom. The worker also requires
 `KERNEL_RATING_COUNTER_SECRET`, a canonical base64url value containing at least 32 bytes, shared by every worker
 instance so controller counts remain stable.
 
-`KERNEL_NORMAL_QUEUE_LIMIT` sets how many normal requests an API process can queue while all eight normal permits
+On Linux, `KERNEL_HTTP_PROCESSES` can start 1–4 HTTP listeners on the same fixed port. The default is 1.
+The listeners divide the configured normal and health connections, work permits, bearer permits and queue slots.
+Provide at least one connection of each kind and one normal permit per listener. The database-backed rate limits
+use the same deployment keys in every listener. Each listener receives its share of the ingress body budget with
+space for at least one maximum-sized upload. Size process memory for the number of listeners.
+The service manager receives a failure if any listener exits unexpectedly. Shutdown drains all listeners.
+
+`KERNEL_NORMAL_QUEUE_LIMIT` caps how many normal requests the deployment can queue while its normal permits
 are in use. It accepts whole numbers from 0 through 32. Dedicated Search processes can set it independently.
-By default normal and reserved requests share all 32 waiting slots. The two reserved permits and the shared ceiling
-of 32 waiting requests apply with every setting.
+By default normal and reserved requests share all 32 waiting slots. Health admission uses the configured health pool size. The shared deployment ceiling is 32 waiting requests.
 
 Commerce settings are optional and all or nothing: `STRIPE_SECRET_KEY`, `STRIPE_MANAGED_PAYMENTS`,
 `CHECKOUT_SUCCESS_URL` and `CHECKOUT_CANCEL_URL` are required when enabled; the API also requires
