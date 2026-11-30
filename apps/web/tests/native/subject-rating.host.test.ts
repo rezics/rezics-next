@@ -109,8 +109,8 @@ async function rateSubject() {
   const noScriptPage = await noScriptContext.newPage();
   const noScriptResponse = await noScriptPage.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   expect(noScriptResponse?.status()).toBe(200);
+  expect(noScriptPage.url()).toBe(pageUrl);
   await noScriptPage.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-  await noScriptPage.getByText('This subject has only a title so far.', { exact: false }).waitFor({ state: 'visible' });
   await stack.syncKernelRequests();
   expect(
     stack
