@@ -1,15 +1,11 @@
-import type { StripeMoneyUnit } from './money.ts';
+import { createHash } from 'node:crypto';
+import { routeOf } from '../route/contract.ts';
+import type { Offer } from './model.ts';
+import { sameMoneyUnit, validateOfferAmount, type CommerceMoneyPolicy, type StripeMoneyUnit } from './money.ts';
+import { decodeWorkBuyoutTerms } from './work-buyout.ts';
 
-/** Internal pricing inputs, never a caller-provided discount or authorization. */
-export type WorkUpgradeOffer = Readonly<{
-  offerId: string;
-  offerRevision: number;
-  workId: string;
-  creatorAccountId: string;
-  currency: string;
-  moneyUnit: StripeMoneyUnit;
-  amountMinor: number;
-}>;
+/** The ordinary owner offer captured after current private Work admission. */
+export type WorkUpgradeOffer = Readonly<Offer>;
 
 /** Fact from the buyer-home settlement and current entitlement, joined to
  * Commerce-admitted canonical chapter membership in Content. A paid order alone
@@ -25,6 +21,7 @@ export type ChapterCreditEvidence = Readonly<{
   buyerAccountId: string;
   creatorAccountId: string;
   workId: string;
+  programmeId: string;
   chapterId: string;
   currency: string;
   moneyUnit: StripeMoneyUnit | null;
@@ -40,24 +37,36 @@ function amount(value: number) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-function sameUnit(left: StripeMoneyUnit | null, right: StripeMoneyUnit) {
-  return (
-    left !== null &&
-    left.system === right.system &&
-    left.exponent === right.exponent &&
-    left.factsVersion === right.factsVersion
-  );
-}
+type WorkUpgradePayment =
+  | Readonly<{ kind: 'credit-funded' }>
+  | Readonly<{ kind: 'checkout'; amountMinor: number }>
+  | Readonly<{ kind: 'unavailable'; reason: 'residual-outside-payment-policy' }>;
 
-/** This calculator does not earmark credit, create an order or grant access.
- * Checkout must later re-admit and reserve these exact evidence revisions on
- * the buyer home before issuing or settling any order. */
+/** Recompute from current owner operands to compare the buyer's accepted quote before any effect. */
 export function quoteWorkUpgrade(
   offer: WorkUpgradeOffer,
   buyerAccountId: string,
   evidence: Iterable<ChapterCreditEvidence>,
+  moneyPolicy: CommerceMoneyPolicy,
 ) {
-  if (!amount(offer.amountMinor) || offer.amountMinor === 0 || !amount(offer.offerRevision) || !buyerAccountId)
+  const buyerRoute = routeOf(buyerAccountId);
+  const sellerRoute = routeOf(offer.creatorAccountId);
+  if (
+    buyerRoute === null ||
+    sellerRoute === null ||
+    routeOf(offer.id) !== sellerRoute ||
+    !offer.workBuyout ||
+    offer.targetSubjectId !== offer.workBuyout.workId ||
+    offer.contentEdition != null ||
+    offer.contentPost != null ||
+    offer.state !== 'active' ||
+    !amount(offer.revision) ||
+    offer.revision === 0
+  )
+    throw new RangeError('invalid-work-upgrade-terms');
+  const terms = decodeWorkBuyoutTerms(offer.workBuyout);
+  const money = validateOfferAmount({ currency: offer.currency, amountMinor: offer.unitAmountMinor }, moneyPolicy);
+  if (offer.taxBehavior !== money.taxBehavior || !sameMoneyUnit(offer.moneyUnit, money.moneyUnit))
     throw new RangeError('invalid-work-upgrade-terms');
 
   const orders = new Map<string, ChapterCreditEvidence>();
@@ -69,7 +78,8 @@ export function quoteWorkUpgrade(
     if (
       row.buyerAccountId !== buyerAccountId ||
       row.creatorAccountId !== offer.creatorAccountId ||
-      row.workId !== offer.workId ||
+      row.workId !== terms.workId ||
+      row.programmeId !== terms.programmeId ||
       row.currency !== offer.currency
     )
       continue;
@@ -82,15 +92,17 @@ export function quoteWorkUpgrade(
   for (const row of orders.values()) {
     const adjusted = row.adjustment;
     if (
-      !row.orderId ||
-      !row.chapterId ||
-      !row.entitlementId ||
+      routeOf(row.orderId) !== buyerRoute ||
+      routeOf(row.chapterId) === null ||
+      routeOf(row.entitlementId) !== buyerRoute ||
       !row.settlementEvidenceId ||
       !row.chapterBindingRevision ||
       duplicateOrders.has(row.orderId) ||
       !amount(row.orderRevision) ||
+      row.orderRevision === 0 ||
       !amount(row.entitlementRevision) ||
-      !sameUnit(row.moneyUnit, offer.moneyUnit) ||
+      row.entitlementRevision === 0 ||
+      !sameMoneyUnit(row.moneyUnit, money.moneyUnit) ||
       row.settlement !== 'paid' ||
       row.entitlementState !== 'active' ||
       adjusted.state !== 'complete' ||
@@ -110,7 +122,7 @@ export function quoteWorkUpgrade(
     });
   }
 
-  let remainingMinor = offer.amountMinor;
+  let remainingMinor = offer.unitAmountMinor;
   const contributions = [];
   for (const chapterId of [...chapters.keys()].sort()) {
     if (ambiguousChapters.has(chapterId)) continue;
@@ -132,22 +144,49 @@ export function quoteWorkUpgrade(
       entitlementId,
       entitlementRevision,
       settlementEvidenceId,
+      eligibleMinor: amountMinor,
       creditMinor,
     });
     remainingMinor -= creditMinor;
     if (remainingMinor === 0) break;
   }
 
-  return {
-    offerId: offer.offerId,
-    offerRevision: offer.offerRevision,
+  const quote = {
+    offerId: offer.id,
+    offerRevision: offer.revision,
     buyerAccountId,
-    workId: offer.workId,
+    creatorAccountId: offer.creatorAccountId,
+    workId: terms.workId,
+    programmeId: terms.programmeId,
     currency: offer.currency,
-    moneyUnit: offer.moneyUnit,
-    workPriceMinor: offer.amountMinor,
-    creditMinor: offer.amountMinor - remainingMinor,
+    moneyUnit: money.moneyUnit,
+    workPriceMinor: offer.unitAmountMinor,
+    creditMinor: offer.unitAmountMinor - remainingMinor,
     dueMinor: remainingMinor,
     contributions,
   };
+  let payment: WorkUpgradePayment = { kind: 'credit-funded' };
+  if (remainingMinor > 0) {
+    try {
+      validateOfferAmount({ currency: offer.currency, amountMinor: remainingMinor }, moneyPolicy);
+      payment = { kind: 'checkout', amountMinor: remainingMinor };
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      payment = { kind: 'unavailable', reason: 'residual-outside-payment-policy' };
+    }
+  }
+  const binding = createHash('sha256')
+    .update(
+      JSON.stringify([
+        'work-upgrade-v1',
+        quote,
+        terms,
+        offer.taxBehavior,
+        offer.taxCode,
+        offer.royaltyBasisPoints,
+        payment,
+      ]),
+    )
+    .digest('hex');
+  return { ...quote, payment, binding };
 }

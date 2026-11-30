@@ -1,31 +1,52 @@
 import { expect, test } from 'bun:test';
+import { readCommerceMoneyPolicy } from '../../src/commerce/money.ts';
 import {
   quoteWorkUpgrade,
   type ChapterCreditEvidence,
   type WorkUpgradeOffer,
 } from '../../src/commerce/work-upgrade-quote.ts';
+import { newId } from '../../src/route/route.ts';
 
 const unit = { system: 'stripe-api', exponent: 2, factsVersion: 'stripe-money-v1' } as const;
+const policy = readCommerceMoneyPolicy({});
+const buyer = newId(731);
+const creator = newId(119);
+const workId = newId(211);
+const programmeId = newId(211);
+const [chapterA, chapterB] = [newId(211), newId(211)].sort();
 const offer: WorkUpgradeOffer = {
-  offerId: 'whole-offer',
-  offerRevision: 4,
-  workId: 'work',
-  creatorAccountId: 'author',
+  id: newId(119),
+  revision: 4,
+  title: 'The Work',
+  targetSubjectId: workId,
+  creatorAccountId: creator,
   currency: 'usd',
   moneyUnit: unit,
-  amountMinor: 700,
+  unitAmountMinor: 700,
+  state: 'active',
+  taxCode: 'txcd_10302000',
+  taxBehavior: 'exclusive',
+  royaltyBasisPoints: 9000,
+  workBuyout: {
+    kind: 'work-buyout-v1',
+    workId,
+    programmeId,
+    phase: 'early-access',
+    delivery: 'current-and-future-eligible-releases',
+  },
 };
 const paid: ChapterCreditEvidence = {
-  orderId: 'order-a',
+  orderId: newId(731),
   orderRevision: 2,
-  entitlementId: 'entitlement-a',
+  entitlementId: newId(731),
   entitlementRevision: 5,
   settlementEvidenceId: 'settlement-a',
   chapterBindingRevision: 'chapter-binding-a',
-  buyerAccountId: 'reader',
-  creatorAccountId: 'author',
-  workId: 'work',
-  chapterId: 'chapter-a',
+  buyerAccountId: buyer,
+  creatorAccountId: creator,
+  workId,
+  programmeId,
+  chapterId: chapterA!,
   currency: 'usd',
   moneyUnit: unit,
   settlement: 'paid',
@@ -35,36 +56,40 @@ const paid: ChapterCreditEvidence = {
 };
 const other: ChapterCreditEvidence = {
   ...paid,
-  orderId: 'order-b',
-  entitlementId: 'entitlement-b',
+  orderId: newId(731),
+  entitlementId: newId(731),
   settlementEvidenceId: 'settlement-b',
   chapterBindingRevision: 'chapter-binding-b',
-  chapterId: 'chapter-b',
+  chapterId: chapterB!,
 };
 
 test('binds reproducible credits to the buyer, offer revision and source order revisions', () => {
-  const quote = quoteWorkUpgrade(offer, 'reader', [other, paid]);
-  expect(quote).toEqual(quoteWorkUpgrade(offer, 'reader', [paid, other]));
+  const quote = quoteWorkUpgrade(offer, buyer, [other, paid], policy);
+  expect(quote).toEqual(quoteWorkUpgrade(offer, buyer, [paid, other], policy));
   expect(quote).toMatchObject({
-    buyerAccountId: 'reader',
-    workId: 'work',
-    offerId: 'whole-offer',
+    buyerAccountId: buyer,
+    workId,
+    programmeId,
+    offerId: offer.id,
     offerRevision: 4,
     workPriceMinor: 700,
     creditMinor: 700,
     dueMinor: 0,
     contributions: [
-      { chapterId: 'chapter-a', orderId: 'order-a', orderRevision: 2, creditMinor: 375 },
-      { chapterId: 'chapter-b', orderId: 'order-b', orderRevision: 2, creditMinor: 325 },
+      { chapterId: paid.chapterId, orderId: paid.orderId, orderRevision: 2, creditMinor: 375 },
+      { chapterId: other.chapterId, orderId: other.orderId, orderRevision: 2, creditMinor: 325 },
     ],
   });
 });
 
 test('does not credit cross-account, cross-creator, unrelated, unreconciled or incompatible money evidence', () => {
   const changes: Partial<ChapterCreditEvidence>[] = [
-    { buyerAccountId: 'other-reader' },
-    { creatorAccountId: 'other-author' },
-    { workId: 'other-work' },
+    { buyerAccountId: newId(731) },
+    { creatorAccountId: newId(119) },
+    { workId: newId(211) },
+    { programmeId: newId(211) },
+    { orderId: newId(732) },
+    { entitlementId: newId(732) },
     { currency: 'eur' },
     { moneyUnit: null },
     { moneyUnit: { ...unit, exponent: 0 } },
@@ -80,7 +105,7 @@ test('does not credit cross-account, cross-creator, unrelated, unreconciled or i
     { principalMinor: Number.MAX_SAFE_INTEGER + 1 },
   ];
   for (const change of changes)
-    expect(quoteWorkUpgrade(offer, 'reader', [{ ...paid, ...change }])).toMatchObject({
+    expect(quoteWorkUpgrade(offer, buyer, [{ ...paid, ...change }], policy)).toMatchObject({
       creditMinor: 0,
       dueMinor: 700,
       contributions: [],
@@ -88,13 +113,64 @@ test('does not credit cross-account, cross-creator, unrelated, unreconciled or i
 });
 
 test('fails closed on ambiguous source orders and repeated canonical chapter purchases', () => {
-  expect(quoteWorkUpgrade(offer, 'reader', [paid, { ...paid, chapterId: 'chapter-x' }, other]).contributions).toMatchObject([
-    { chapterId: 'chapter-b', orderId: 'order-b', orderRevision: 2, creditMinor: 375 },
-  ]);
-  expect(quoteWorkUpgrade(offer, 'reader', [paid, { ...other, chapterId: paid.chapterId }]).creditMinor).toBe(0);
+  expect(
+    quoteWorkUpgrade(offer, buyer, [paid, { ...paid, chapterId: newId(211) }, other], policy).contributions,
+  ).toMatchObject([{ chapterId: other.chapterId, orderId: other.orderId, orderRevision: 2, creditMinor: 375 }]);
+  expect(quoteWorkUpgrade(offer, buyer, [paid, { ...other, chapterId: paid.chapterId }], policy).creditMinor).toBe(0);
 });
 
 test('rejects an invalid full-work price instead of emitting a payable quote', () => {
   for (const amountMinor of [Number.NaN, -1, 0, 0.5, Number.MAX_SAFE_INTEGER + 1])
-    expect(() => quoteWorkUpgrade({ ...offer, amountMinor }, 'reader', [paid])).toThrow('invalid-work-upgrade-terms');
+    expect(() => quoteWorkUpgrade({ ...offer, unitAmountMinor: amountMinor }, buyer, [paid], policy)).toThrow(
+      RangeError,
+    );
+});
+
+test('classifies exact zero, subminimum and payable residuals without changing the quoted amounts', () => {
+  const evidence = (principalMinor: number): ChapterCreditEvidence => ({
+    ...paid,
+    principalMinor,
+    adjustment: { state: 'complete', refundedPrincipalMinor: 0, dispute: 'none' },
+  });
+  for (const [credit, due, payment] of [
+    [700, 0, { kind: 'credit-funded' }],
+    [680, 20, { kind: 'unavailable', reason: 'residual-outside-payment-policy' }],
+    [650, 50, { kind: 'checkout', amountMinor: 50 }],
+  ] as const) {
+    expect(quoteWorkUpgrade(offer, buyer, [evidence(credit)], policy)).toMatchObject({
+      workPriceMinor: 700,
+      creditMinor: credit,
+      dueMinor: due,
+      payment,
+    });
+  }
+});
+
+test('recomputed consent changes when native proof or exact programme offer terms change', () => {
+  const original = quoteWorkUpgrade(offer, buyer, [paid], policy);
+  for (const change of [
+    { settlementEvidenceId: 'later-settlement' },
+    { chapterBindingRevision: 'later-membership' },
+    { orderRevision: paid.orderRevision + 1 },
+    { entitlementRevision: paid.entitlementRevision + 1 },
+  ]) {
+    const fresh = quoteWorkUpgrade(offer, buyer, [{ ...paid, ...change }], policy);
+    expect(fresh.dueMinor).toBe(original.dueMinor);
+    expect(fresh.binding).not.toBe(original.binding);
+  }
+  expect(quoteWorkUpgrade({ ...offer, revision: offer.revision + 1 }, buyer, [paid], policy).binding).not.toBe(
+    original.binding,
+  );
+  const programmeId = newId(211);
+  const otherProgramme = quoteWorkUpgrade(
+    { ...offer, workBuyout: { ...offer.workBuyout!, programmeId } },
+    buyer,
+    [{ ...paid, programmeId }],
+    policy,
+  );
+  expect(otherProgramme.dueMinor).toBe(original.dueMinor);
+  expect(otherProgramme.binding).not.toBe(original.binding);
+  const ordinaryOffer = { ...offer };
+  delete ordinaryOffer.workBuyout;
+  expect(() => quoteWorkUpgrade(ordinaryOffer, buyer, [paid], policy)).toThrow(RangeError);
 });

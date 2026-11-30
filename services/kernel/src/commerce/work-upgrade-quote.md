@@ -1,13 +1,13 @@
 # Chapter credit toward a Work purchase
 
-This closed pricing calculation does not admit an offer, reserve credit, create
-an order, mutate an entitlement, or expose any payment route. The full Work
-offer binds canonical Work identity, seller, revision, and exact integration
-currency and money unit. The chapter side binds the exact buyer, canonical
-chapter and Work membership, seller, paid order revision, active entitlement
-revision, and complete settlement adjustment evidence. A content subject
-association alone is not a chapter-to-Work membership proof. Chapter credit is
-account-bound and cannot be transferred, paid out or converted across currencies.
+Commerce computes the quote from its current admitted Work buyout offer and
+owner-observed chapter purchases. The offer binds the canonical Work and
+programme, seller, offer revision, integration currency, recorded money unit
+and tax treatment. Each contribution requires the same programme, seller,
+buyer, buyer-home order and entitlement, canonical chapter identity, exact
+membership revision and complete settlement adjustment evidence. A content
+subject association alone does not establish that membership. Chapter credit
+is account-bound and cannot be transferred, paid out or converted across currencies.
 
 Deduct refunded principal, not tax, from actual eligible chapter principal.
 Unknown adjustment allocation, unpaid orders, unavailable or revoked
@@ -15,16 +15,31 @@ entitlements, unresolved or lost disputes, and mismatched money units
 contribute nothing. Ambiguous orders or multiple active eligible purchases
 for the same canonical chapter contribute nothing. Sum up to the current
 Work price; excess does not become a wallet balance. Contributors are selected
-in stable canonical chapter order. A zero balance is a quote, not a payment
-receipt or a grant.
+in stable canonical chapter order.
 
-Wiring the feature still requires a permission-checked canonical membership
-producer, complete native payment/refund principal evidence, current offer and
-entitlement admission, buyer-home atomic quote revalidation and reservation
-against concurrent orders/refunds, and durable consume/release evidence on
-terminal outcomes. The zero-due path needs a native completion command, and a
-positive subminimum amount must not silently bypass or round the payment
-provider's price policy. Settlement and refunds retain their original orders
-and facts; access must continue through the exact Work entitlement and
-ordinary Content admission. No client is allowed to provide source amounts,
-credit IDs or a trusted payment result. Commerce exposure remains closed.
+The quote keeps the exact amount due and classifies the next path as native
+credit-funded, payable Checkout or unavailable under the current payment price
+policy. For a 700-minor USD Work offer and the configured minimum of 50, owner
+credit of 700 selects native funding, 680 leaves an unavailable exact due of 20,
+and 650 leaves a payable exact due of 50. The consent binding covers the offer,
+Work programme, buyer, price, source identities and revisions, contribution
+amounts, and payment classification. A command must recompute it from current
+native authority before effects. A matching binding is a price precondition.
+
+Native settlement needs a Content-owned canonical chapter binding for the
+purchased benefit across releases and languages, and a current complete
+refund-principal observation from the Commerce payment owner. Existing
+publication programme assignments identify exact delivery locations. They
+carry no canonical purchased-chapter identity across those locations. Existing
+refund evidence records gross movement without carrying an explicit principal
+and tax split for a taxed partial refund.
+
+Final admission must serialize acquisition and lock the current source revisions
+on the buyer home, atomically revalidate accepted consent, preserve every source
+order, and make contribution consumption/release and Work entitlement delivery
+idempotent. Zero uses a durable native credit-funded receipt with zero Checkout
+attempts, provider sessions, new payment movements or cash royalty. The paid
+path charges the admitted residual and consumes source credit only with verified
+payment and current Work delivery. An unavailable residual leaves the source
+credits and entitlement untouched. Settlement input comes from the owners and
+the buyer supplies exact consent. Commerce exposure remains closed.
