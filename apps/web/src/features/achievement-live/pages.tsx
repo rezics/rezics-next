@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { AchievementOperatorPage, AchievementsPage } from '../achievements';
 import { useSession } from '../../session';
 import {
+  compareAchievementVersions,
   previewAchievementVersion,
   readAchievementMemberPage,
   readAchievementOperatorPage,
@@ -169,6 +170,7 @@ function OperatorPage({ viewer }: { viewer: AchievementViewer }) {
   return (
     <AchievementOperatorPage
       definitions={rows}
+      onCompare={(data, signal) => viewer.read(() => compareAchievementVersions({ data, signal }))}
       onPreview={(data) => {
         const headers = viewer.csrfHeader();
         return viewer.read(() => previewAchievementVersion({ data, headers }));

@@ -10,6 +10,8 @@ export type {
   AchievementRequirement,
   AchievementSource,
   AchievementUnlockNotice,
+  AchievementVersionComparison,
+  AchievementVersionComparisonInput,
   AchievementVisibility,
 } from './contracts';
 export { AchievementsPage, type AchievementsPageProps } from './member-page';

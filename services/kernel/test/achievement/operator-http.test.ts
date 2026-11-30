@@ -205,7 +205,12 @@ test('native Achievement routes require exact trial and operator authority and p
       from: { ...visible, state: 'retired' },
       to: { ...nextVersion, state: 'draft' },
     });
+    expect(await request(compare(visible.key, 2, 1), reader, 200)).toEqual({
+      from: { ...nextVersion, state: 'draft' },
+      to: { ...visible, state: 'retired' },
+    });
     expect(await request(compare(hidden.key, 1, 2), reader, 404)).toMatchObject({ code: 'not_found' });
+    expect(await request(compare(visible.key, 1, 1), reader, 400)).toMatchObject({ code: 'invalid_request' });
     expect(await request(compare(visible.key, 1, 0), reader, 400)).toMatchObject({ code: 'invalid_request' });
     expect(await request(`${comparison}&accountId=${accountId}`, reader, 400)).toMatchObject({
       code: 'invalid_request',
