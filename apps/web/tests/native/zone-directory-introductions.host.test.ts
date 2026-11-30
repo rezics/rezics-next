@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import { dirname } from 'node:path';
 import type { ZoneDirectoryPage } from '@rezics/client';
+import type { ZoneLanguage } from '@rezics/composition';
 import type { Page, Response as BrowserResponse } from 'playwright';
 import type { ZoneConfigurationResponse } from '../../../../services/kernel/src/zones/contract.ts';
 import { m } from '../../src/paraglide/messages.js';
@@ -58,18 +59,25 @@ async function expectAnonymousDirectoryDocument(
   id: string,
   locale: 'en' | 'zh-Hant',
   introduction: string | undefined,
+  filter?: { primaryLanguage: ZoneLanguage; listed: boolean },
 ) {
   const started = stack.kernelRequests().length;
-  const path = `/${locale}/zones`;
+  const path = `/${locale}/zones${filter ? `?primaryLanguage=${filter.primaryLanguage}` : ''}`;
   const response = await stack.request(path);
-  const requests = directoryRequests(stack, started).map(({ responseStatus, authorization }) => ({
+  const requests = directoryRequests(stack, started).map(({ responseStatus, authorization, url }) => ({
     status: responseStatus,
     anonymous: authorization === null,
+    primaryLanguage: new URL(url, stack.kernelOrigin).searchParams.get('primaryLanguage'),
   }));
   expect(response.status, `${path} Web status, directory reads ${JSON.stringify(requests)}`).toBe(200);
   expect(response.headers.get('content-type')).toContain('text/html');
   expect(requests.length, `${path} performed an actual Kernel directory read`).toBeGreaterThan(0);
-  expect(requests.every(({ status, anonymous }) => status === 200 && anonymous)).toBe(true);
+  expect(
+    requests.every(
+      ({ status, anonymous, primaryLanguage }) =>
+        status === 200 && anonymous && primaryLanguage === (filter?.primaryLanguage ?? null),
+    ),
+  ).toBe(true);
 
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -83,7 +91,12 @@ async function expectAnonymousDirectoryDocument(
     expect(directory?.querySelector('h1')?.textContent, `${path} directory heading`).toBe(
       m.zone_directory_heading({}, { locale }),
     );
+    expect(directory?.querySelector('select')?.value).toBe(filter?.primaryLanguage ?? '');
     const card = directory?.querySelector(entryLink(id))?.closest('[role="article"]');
+    if (filter?.listed === false) {
+      expect(card, `${path} must exclude a translation without this primary language`).toBeFalsy();
+      return;
+    }
     expect(card, `${path} card linking to the selected Zone ID`).toBeTruthy();
     expect(card?.querySelector('h2')?.textContent, `${path} card label`).toBe(
       locale === 'en' ? renamed : traditionalName,
@@ -139,6 +152,11 @@ nativeTest('anonymous Zone directory projects saved introductions through native
     await expectNativeDirectory(stack, id, retainedIntroduction);
     await expectAnonymousDirectoryDocument(stack, id, 'en', undefined);
     await expectAnonymousDirectoryDocument(stack, id, 'zh-Hant', traditional);
+    await expectAnonymousDirectoryDocument(stack, id, 'zh-Hant', traditional, { primaryLanguage: 'en', listed: true });
+    await expectAnonymousDirectoryDocument(stack, id, 'zh-Hant', undefined, {
+      primaryLanguage: 'zh-Hant',
+      listed: false,
+    });
     const final = await readOwnerConfiguration(stack, id);
     expect(final.zone.visibility).toBe('public');
     expect(final.configuration.introductions).toEqual(retainedIntroduction);

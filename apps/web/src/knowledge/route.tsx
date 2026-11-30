@@ -177,6 +177,8 @@ export function KnowledgeDocumentCaller({
             key={`${document.documentId}:${document.revisionId}`}
             source={{ representation: 'public', documentId: document.documentId, revisionId: document.revisionId }}
             title={document.title}
+            publicPreview={{ licence: document.licence, provenance: document.provenance ?? null }}
+            lifetime={document.publicationId}
             locale={request.locale}
             onSourceLost={onSourceLost}
           />

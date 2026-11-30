@@ -13,8 +13,9 @@ export type InboxPageActions = { markSeen: InboxPageMarkSeen | null };
 export type InboxPageViewer = { accountId: string };
 
 type NoticeRead = Awaited<ReturnType<ReturnType<KernelClient['accounts']>['notifications']['get']>>;
-type NativeNotice = NonNullable<NoticeRead['data']>['items'][number];
-export type InboxKindFilter = Extract<NativeNotice['kind'], 'mention'>;
+type NativeNoticePage = NonNullable<NoticeRead['data']>;
+type NativeNotice = NativeNoticePage['items'][number];
+export type InboxKindFilter = NonNullable<NativeNoticePage['kind']>;
 export type NativeActor = NativeNotice['actor'];
 export type NativeTarget = NativeNotice['target'];
 export type NativeActions = NativeNotice['actions'];

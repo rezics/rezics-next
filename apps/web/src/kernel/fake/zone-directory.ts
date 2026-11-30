@@ -1,4 +1,5 @@
 import type { ZoneDirectoryPage } from '@rezics/client';
+import { validDirectoryLanguage } from '../../zones/directory/role';
 import type { FakeRoute } from '../fake-modules';
 import { editions, largeDirectoryEditions, staticEditionSections } from './zone-static-editions';
 
@@ -65,7 +66,19 @@ export const routes: FakeRoute[] = [
     path: '/v1/zones/directory',
     story: async ({ request }) => {
       if (!active && !large) return;
-      const cursor = new URL(request.url).searchParams.get('cursor');
+      const query = new URL(request.url).searchParams;
+      const primaryLanguage = query.get('primaryLanguage');
+      const token = query.get('cursor');
+      if (primaryLanguage !== null && !validDirectoryLanguage(primaryLanguage))
+        return { status: 400, code: 'invalid_request' };
+      if (primaryLanguage && primaryLanguage !== 'en') {
+        if (token !== null) return { status: 400, code: 'invalid_cursor' };
+        return { status: 200, zones: [], next: null };
+      }
+      const prefix = primaryLanguage ? `${primaryLanguage}-` : '';
+      if (token !== null && !token.startsWith(prefix)) return { status: 400, code: 'invalid_cursor' };
+      const cursor = token?.slice(prefix.length) ?? null;
+      const continuationFor = (frontier: string | undefined) => (frontier ? `${prefix}${frontier}` : null);
       if (large) {
         const frontier = cursor ? largeFrontiers.indexOf(cursor) : -1;
         if (cursor && frontier === -1) return { status: 400, code: 'invalid_cursor' };
@@ -79,7 +92,7 @@ export const routes: FakeRoute[] = [
             ...(index % 3 !== 2 ? { introductions: edition.deck } : {}),
             sections: index % 2 ? staticEditionSections(edition) : [],
           }));
-        return { status: 200, zones, next: largeFrontiers[frontier + 1] ?? null };
+        return { status: 200, zones, next: continuationFor(largeFrontiers[frontier + 1]) };
       }
       if (cursor === sparseCursor) {
         const { id, name } = editions.visualNovel;
@@ -94,7 +107,7 @@ export const routes: FakeRoute[] = [
       const zones = cursor ? zoneDirectoryFixtureEntries.slice(4) : zoneDirectoryFixtureEntries.slice(0, 4);
       const page: ZoneDirectoryPage = {
         zones: read ? zones.filter(({ id }) => id !== read.withdrawnId) : zones,
-        next: cursor ? null : continuation,
+        next: cursor ? null : continuationFor(continuation),
       };
       return { status: 200, ...page };
     },
