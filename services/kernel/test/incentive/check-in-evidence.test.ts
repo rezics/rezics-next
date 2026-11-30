@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
+import { createDelegationCommands } from '../../src/access/delegation-commands.ts';
 import { readCheckInSubjectEvidence } from '../../src/incentive/check-in-evidence.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { readAdoptedContributionEvidence } from '../../src/semantic/adopted-contribution-evidence.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { postPublicationFixture } from '../content/support/post-publication-fixture.ts';
-import { accountErasureFixture } from '../semantic/support/account-erasure-fixture.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
 test('Check-in evidence follows the exact scoped adoption and requires an independent adopter', async () => {
@@ -93,7 +93,12 @@ test('Check-in evidence follows the exact scoped adoption and requires an indepe
 
     const { candidate: unsourced } = await post(
       `${subjectPath}/candidates`,
-      { statement: url('https://catalogue.example.test/uncited') },
+      {
+        statement: {
+          ...url('https://catalogue.example.test/uncited'),
+          references: [{ parts: [{ property: { id: property }, value: { type: 'somevalue' } }] }],
+        },
+      },
       201,
       false,
     );
@@ -111,57 +116,83 @@ test('Check-in evidence follows the exact scoped adoption and requires an indepe
 }, 180_000);
 
 test('Check-in rejects native delegated adoption after the acting human attribution is minimized', async () => {
-  const fixture = await accountErasureFixture();
+  const fixture = await postPublicationFixture();
   try {
-    const { pool } = fixture.db;
-    const principal = await fixture.person();
-    const author = await fixture.person();
-    const editor = await fixture.person();
-    await installIdentityGrants(pool, GLOBAL_CONTEXT, author.accountId, ['statement:propose']);
-    await installIdentityGrants(pool, GLOBAL_CONTEXT, editor.accountId, [
-      'subject:create',
-      'context:accept',
-      'context:adopt',
-    ]);
-    const delegatedEditor = await fixture.delegated(principal, editor);
-
-    const created = await fixture.call(editor, 'POST', '/v1/subjects', {
-      type: 'schema:Person',
-      labels: { en: 'Delegated Check-in evidence' },
+    const { author, pool, system } = fixture;
+    const principalId = author.actor.accountId;
+    const editorId = system.actors.other.actor.accountId;
+    await installIdentityGrants(pool, GLOBAL_CONTEXT, principalId, ['statement:propose', 'context:adopt']);
+    await installIdentityGrants(pool, GLOBAL_CONTEXT, editorId, ['context:accept', 'context:adopt']);
+    const delegations = createDelegationCommands({ pool, access: system.access, action: 'account:update' });
+    const assignment = await delegations.create(
+      { pool, deadline: Date.now() + 30_000, actor: author.actor },
+      {
+        principalId,
+        assignedActorId: editorId,
+        requestId: newId(routeOf(principalId)!),
+        valid: '(,)',
+        key: Bun.randomUUIDv7(),
+      },
+    );
+    const delegatedEditor = await system.auth.issue({
+      accountId: editorId,
+      clientId: system.auth.ordinaryClient.id,
+      scopes: system.auth.ordinaryScopes,
+      requestedBy: assignment.value.requestedBy,
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
-    const subjectId: string = created.body.subject.id;
+
+    const created = await fixture.call(
+      'POST',
+      '/v1/subjects',
+      { type: 'schema:Person', labels: { en: 'Delegated Check-in evidence' } },
+      { other: true },
+    );
+    expect(created.status, JSON.stringify(created.value)).toBe(201);
+    const subjectId: string = created.value.subject.id;
     const path = `/v1/subjects/${subjectId}`;
     const property = 'schema:url';
     const url = (content: string) => ({ property: { id: property }, value: { type: 'value', content } });
-    const proposed = await fixture.call(author, 'POST', `${path}/candidates`, {
+    const proposed = await fixture.call('POST', `${path}/candidates`, {
       statement: {
         ...url('https://catalogue.example.test/delegated-correction'),
         references: [{ parts: [url('https://catalogue.example.test/evidence')] }],
       },
     });
-    expect(proposed.status, JSON.stringify(proposed.body)).toBe(201);
-    const candidate: string = proposed.body.candidate;
-    const accepted = await fixture.call(editor, 'POST', `${path}/candidates/${candidate}:accept`, {
-      context: GLOBAL_CONTEXT,
-      expected_head: null,
-    });
-    expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
-    const adopted = await fixture.call(delegatedEditor, 'POST', `${path}:adopt`, {
-      context: GLOBAL_CONTEXT,
-      property,
-      mode: 'replace',
-      expected_head: null,
-      selection: [{ candidate, rank: 'normal' }],
-    });
-    expect(adopted.status, JSON.stringify(adopted.body)).toBe(200);
+    expect(proposed.status, JSON.stringify(proposed.value)).toBe(201);
+    const candidate: string = proposed.value.candidate;
+    const accepted = await fixture.call(
+      'POST',
+      `${path}/candidates/${candidate}:accept`,
+      { context: GLOBAL_CONTEXT, expected_head: null },
+      { other: true },
+    );
+    expect(accepted.status, JSON.stringify(accepted.value)).toBe(200);
+    const adopted = await system.kernel.handle(
+      new Request(`https://content.test${path}:adopt`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${delegatedEditor.bearer}`,
+          'idempotency-key': JSON.stringify(crypto.randomUUID()),
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          context: GLOBAL_CONTEXT,
+          property,
+          mode: 'replace',
+          expected_head: null,
+          selection: [{ candidate, rank: 'normal' }],
+        }),
+      }),
+    );
+    const adoptedResult = (await adopted.json()) as { revision: number };
+    expect(adopted.status, JSON.stringify(adoptedResult)).toBe(200);
     const discover = () =>
-      readCheckInSubjectEvidence(pool, { accountId: author.accountId, contextId: GLOBAL_CONTEXT, subjectId });
+      readCheckInSubjectEvidence(pool, { accountId: principalId, contextId: GLOBAL_CONTEXT, subjectId });
     expect(await discover()).toEqual([]);
 
     // Reproduce the acting-human write-basis redaction on this exact native command, retaining its native locator.
     const route = routeOf(subjectId)!;
-    const minimized = await fixture.db.admin.query(
+    const minimized = await pool.query(
       `UPDATE editorial.write_basis basis SET requested_by = NULL
        FROM semantic.revision revision
        WHERE basis.partition_no = $1 AND basis.transaction_id = revision.recorded_transaction_id
@@ -170,12 +201,12 @@ test('Check-in rejects native delegated adoption after the acting human attribut
          AND EXISTS (SELECT 1 FROM semantic.erasure_locator locator
            WHERE locator.partition_no = basis.partition_no AND locator.source_transaction_id = basis.transaction_id
              AND locator.store = 'write_basis' AND locator.role = 'acting-human' AND locator.account_id = $5::text::uuid)`,
-      [partitionOf(route), route, subjectId, adopted.body.revision, principal.accountId],
+      [partitionOf(route), route, subjectId, adoptedResult.revision, principalId],
     );
     expect(minimized.rowCount).toBe(1);
     expect(await discover()).toEqual([]);
-    expect(await readAdoptedContributionEvidence(pool, { subjectId, revision: adopted.body.revision })).toEqual([
-      { sourceId: candidate, accountId: author.accountId },
+    expect(await readAdoptedContributionEvidence(pool, { subjectId, revision: adoptedResult.revision })).toEqual([
+      { sourceId: candidate, accountId: principalId },
     ]);
   } finally {
     await fixture.close();
