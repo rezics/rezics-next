@@ -1,4 +1,10 @@
 import type { RefObject } from 'react';
+import {
+  findQuotationMatches,
+  locateQuotationRange,
+  quotationSha256,
+  type QuotationSelector,
+} from '../../knowledge/quotation-location';
 import type { CheckpointAddress, CheckpointView } from './checkpoint-api';
 import { isVisibleChapterBlock } from './chapter-find-text';
 import type { BookPage } from './source';
@@ -11,6 +17,11 @@ export type CheckpointPosition = {
   restore: (checkpoint: CheckpointView, controls: HTMLElement | null) => void;
   hasAnchor: (position: DocumentPosition) => boolean;
   reveal: (position: DocumentPosition, controls: HTMLElement | null, options?: { focus: boolean }) => boolean;
+};
+
+export type ReaderPassagePosition = CheckpointPosition & {
+  findQuotation: (exact: string) => ReturnType<typeof findQuotationMatches>;
+  revealQuotation: (blockId: string, selector: QuotationSelector, controls: HTMLElement | null) => Promise<boolean>;
 };
 
 export function matchesCheckpointChapter(address: CheckpointAddress, page: BookPage): boolean {
@@ -37,12 +48,12 @@ export function sameCheckpointPosition(
 function checkpointInsets(viewport: Window, controls: HTMLElement | null) {
   const frame = controls?.closest<HTMLElement>('[data-slot="reading-position"]');
   const header = frame ? Number.parseFloat(viewport.getComputedStyle(frame).scrollMarginTop) || 0 : 0;
-  return { header, pinned: frame?.dataset.pinned !== 'false' };
+  return { header, panel: frame ?? controls, pinned: frame?.dataset.pinned !== 'false' };
 }
 
 function visibleTop(viewport: Window, controls: HTMLElement | null): number {
-  const { header } = checkpointInsets(viewport, controls);
-  const rect = controls?.getBoundingClientRect();
+  const { header, panel } = checkpointInsets(viewport, controls);
+  const rect = panel?.getBoundingClientRect();
   // Do not select text behind the app header or an on-screen checkpoint panel.
   const covered = rect && rect.top < viewport.innerHeight && rect.bottom > header ? rect.bottom : header;
   return covered + 16;
@@ -64,11 +75,10 @@ function visibleAnchor(body: HTMLElement, anchor: HTMLElement | undefined): anch
   return rect.width > 0 && rect.height > 0;
 }
 
-function revealAnchor(body: HTMLElement, anchor: HTMLElement, controls: HTMLElement | null) {
-  const viewport = body.ownerDocument.defaultView!;
-  const { header, pinned } = checkpointInsets(viewport, controls);
-  const inset = header + (pinned ? (controls?.getBoundingClientRect().height ?? 0) : 0) + 16;
-  viewport.scrollBy({ top: anchor.getBoundingClientRect().top - inset, behavior: 'instant' });
+function revealReadingTop(viewport: Window, top: number, controls: HTMLElement | null) {
+  const { header, panel, pinned } = checkpointInsets(viewport, controls);
+  const inset = header + (pinned ? (panel?.getBoundingClientRect().height ?? 0) : 0) + 16;
+  viewport.scrollBy({ top: top - inset, behavior: 'instant' });
 }
 
 /** One bounded, explicit Save scan. Geometry chooses a block, never a character offset. */
@@ -98,7 +108,7 @@ export function createCheckpointPosition(
   page: BookPage | null,
   article: RefObject<HTMLElement | null>,
   isCurrent: () => boolean,
-): CheckpointPosition & { connect: () => () => void } {
+): ReaderPassagePosition & { connect: () => () => void } {
   let connected = false;
   let attempted = false;
   let moved = false;
@@ -106,8 +116,23 @@ export function createCheckpointPosition(
   let startX = 0;
   let startY = 0;
   let frame: number | null = null;
+  let quotationIntent: object | null = null;
   const currentArticle = () => (connected && isCurrent() && page?.kind === 'chapter' ? article.current : null);
   const changedViewport = (viewport: Window) => armed && (viewport.scrollX !== startX || viewport.scrollY !== startY);
+  const revealExplicit = (anchor: HTMLElement, top: number, controls: HTMLElement | null, focus?: boolean) => {
+    const viewport = anchor.ownerDocument.defaultView!;
+    quotationIntent = null;
+    attempted = true;
+    if (frame !== null) viewport.cancelAnimationFrame(frame);
+    frame = null;
+    revealReadingTop(viewport, top, controls);
+    if (!focus) return;
+    if (!anchor.hasAttribute('tabindex')) {
+      anchor.setAttribute('tabindex', '-1');
+      anchor.addEventListener('blur', () => anchor.removeAttribute('tabindex'), { once: true });
+    }
+    anchor.focus({ preventScroll: true });
+  };
   return {
     connect() {
       const body = article.current;
@@ -172,17 +197,39 @@ export function createCheckpointPosition(
       if (!body) return false;
       const anchor = checkpointAnchor(body, blockId);
       if (!visibleAnchor(body, anchor)) return false;
-      attempted = true;
-      if (frame !== null) body.ownerDocument.defaultView!.cancelAnimationFrame(frame);
-      frame = null;
-      revealAnchor(body, anchor, controls);
-      if (options?.focus) {
-        if (!anchor.hasAttribute('tabindex')) {
-          anchor.setAttribute('tabindex', '-1');
-          anchor.addEventListener('blur', () => anchor.removeAttribute('tabindex'), { once: true });
-        }
-        anchor.focus({ preventScroll: true });
+      revealExplicit(anchor, anchor.getBoundingClientRect().top, controls, options?.focus);
+      return true;
+    },
+    findQuotation(exact) {
+      const body = currentArticle();
+      return body
+        ? findQuotationMatches(body, exact, (element) => isVisibleChapterBlock(body, element))
+        : { state: 'matches', matches: [] };
+    },
+    async revealQuotation(blockId, selector, controls) {
+      const intent = {};
+      quotationIntent = intent;
+      const body = currentArticle();
+      if (!body) return false;
+      const anchor = checkpointAnchor(body, blockId);
+      if (!visibleAnchor(body, anchor)) return false;
+      const visible = (element: HTMLElement) => isVisibleChapterBlock(body, element);
+      const candidate = locateQuotationRange(anchor, selector, visible);
+      if (!candidate) return false;
+      try {
+        if ((await quotationSha256(candidate.text)) !== selector.sha256) return false;
+      } catch {
+        return false;
       }
+      if (quotationIntent !== intent || currentArticle() !== body || !visibleAnchor(body, anchor)) return false;
+      const confirmed = locateQuotationRange(anchor, selector, visible);
+      if (confirmed?.text !== candidate.text) return false;
+      const rect = confirmed.range.getClientRects()[0];
+      if (!rect || rect.width <= 0 || rect.height <= 0) return false;
+      revealExplicit(anchor, rect.top, controls, true);
+      const selection = anchor.ownerDocument.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(confirmed.range);
       return true;
     },
     restore(checkpoint, controls) {
@@ -205,7 +252,7 @@ export function createCheckpointPosition(
       frame = viewport.requestAnimationFrame(() => {
         frame = null;
         if (currentArticle() !== body || moved || changedViewport(viewport) || !visibleAnchor(body, anchor)) return;
-        revealAnchor(body, anchor, controls);
+        revealReadingTop(viewport, anchor.getBoundingClientRect().top, controls);
       });
     },
   };

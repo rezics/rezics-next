@@ -22,12 +22,13 @@ import {
 } from './address';
 import { HostedBookCheckpoint } from './checkpoint';
 import { AccountPassageBookmarks } from './account-passage-bookmarks';
-import { passageBookmarkChapterOf, type PassageBookmarkAddress } from './passage-bookmarks';
+import { passageBookmarkChapterOf } from './passage-bookmarks';
+import type { DevicePassageAddress } from './device-passage-bookmarks';
 import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
 import { createPassageReopen } from './passage-reopen';
 import type { NativeHostedBookAdmissionSource } from './native-source';
 import type { BookPage } from './source';
-import type { CheckpointPosition } from './checkpoint-position';
+import type { ReaderPassagePosition } from './checkpoint-position';
 import type { BookReaderFocus, BookReaderNavigation } from './reader-state';
 import type { HostedBookReaderProps } from './hosted-book-reader';
 import type { HostedBookVisit } from './visit';
@@ -78,7 +79,7 @@ export function createHostedBookNavigation() {
     contents,
     catalogues,
     passage,
-    stagePassage(owner: string, address: PassageBookmarkAddress, href: string) {
+    stagePassage(owner: string, address: DevicePassageAddress, href: string) {
       cancelFocus();
       const focusOwner = document.activeElement;
       passage.stage(owner, address, href, (cancel) => watchFocus(focusOwner, cancel));
@@ -600,7 +601,7 @@ export function HostedBookVisitView({
           : {})}
         {...(subjectId && viewer.kind === 'session'
           ? {
-              renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: CheckpointPosition) => {
+              renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => {
                 const chapter = page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
                 return (
                   <>

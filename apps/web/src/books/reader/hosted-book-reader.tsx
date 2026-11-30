@@ -30,7 +30,7 @@ import { BookLanguageControls } from './language-controls';
 import { ChapterProgress } from './chapter-progress';
 import { PostReadingBody } from '../../threads/post-reading-body';
 import type { BookContentsMovement, BookContentsNavigation } from './contents-navigation';
-import { createCheckpointPosition, type CheckpointPosition } from './checkpoint-position';
+import { createCheckpointPosition, type ReaderPassagePosition } from './checkpoint-position';
 import { createBookReader, type BookReader, type BookReaderNavigation, type BookReaderFocus } from './reader-state';
 import {
   uninstalledHostedBookSource,
@@ -69,7 +69,7 @@ export type HostedBookReaderProps = {
   prepareContentsScope?: () => number | undefined;
   focusOnRead?: { focus: BookReaderFocus; owner: Element | null };
   /** Native Library checkpoint controls share the admitted page lifetime. */
-  renderCheckpoint?: (page: BookPage, isCurrent: () => boolean, position: CheckpointPosition) => ReactNode;
+  renderCheckpoint?: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
   /** The installed host can offer discussion navigation for the currently admitted chapter. */
   renderDiscussion?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
   /** An admitted region rendered by the existing Commerce progress/resume owner. */
@@ -793,7 +793,7 @@ function CheckpointOwner({
   render: NonNullable<HostedBookReaderProps['renderCheckpoint']>;
   page: BookPage;
   current: () => boolean;
-  position: CheckpointPosition;
+  position: ReaderPassagePosition;
 }) {
   return render(page, current, position);
 }

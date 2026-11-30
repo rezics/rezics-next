@@ -1,20 +1,18 @@
 import { Bookmark, Trash2 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { matchesCheckpointChapter, type CheckpointPosition } from './checkpoint-position';
+import { quotationLengthLimit, quotationSha256, type QuotationMatch } from '../../knowledge/quotation-location';
+import { matchesCheckpointChapter, type ReaderPassagePosition } from './checkpoint-position';
 import {
   devicePassageBookmarks,
+  type DevicePassageAddress,
   type DevicePassageBookmark,
   type DevicePassageChange,
 } from './device-passage-bookmarks';
-import {
-  passageBookmarkNameLimit,
-  type PassageBookmarkAddress,
-  type PassageBookmarkChapter,
-} from './passage-bookmarks';
+import { passageBookmarkNameLimit, type PassageBookmarkChapter } from './passage-bookmarks';
 import type { BookChapterPage } from './source';
 
 export function DevicePassageBookmarks({
@@ -32,14 +30,16 @@ export function DevicePassageBookmarks({
   viewer: string;
   locale: Locale;
   isCurrent: () => boolean;
-  position: CheckpointPosition;
-  reopen: (address: PassageBookmarkAddress) => void;
-  takeReopen: () => PassageBookmarkAddress | undefined;
+  position: ReaderPassagePosition;
+  reopen: (address: DevicePassageAddress) => void;
+  takeReopen: () => DevicePassageAddress | undefined;
 }) {
   const [rows, setRows] = useState<DevicePassageBookmark[]>([]);
   const [name, setName] = useState('');
+  const [quotation, setQuotation] = useState('');
+  const [matches, setMatches] = useState<QuotationMatch[]>([]);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<'unavailable' | 'limit' | 'position' | null>(null);
+  const [feedback, setFeedback] = useState<'unavailable' | 'limit' | 'position' | 'missing' | 'too-many' | null>(null);
   const controls = useRef<HTMLDetailsElement>(null);
   const request = useRef<AbortController | null>(null);
   const options = { locale };
@@ -47,6 +47,8 @@ export function DevicePassageBookmarks({
   useLayoutEffect(() => {
     setRows([]);
     setName('');
+    setQuotation('');
+    setMatches([]);
     setBusy(false);
     setFeedback(null);
     return () => {
@@ -55,39 +57,73 @@ export function DevicePassageBookmarks({
     };
   }, [isCurrent, viewer]);
 
+  const reveal = useCallback(
+    async (address: DevicePassageAddress) => {
+      const opened = address.quotation
+        ? await position.revealQuotation(address.documentPosition.blockId, address.quotation, controls.current)
+        : position.reveal(address.documentPosition, controls.current, { focus: true });
+      if (isCurrent()) setFeedback(opened ? null : 'position');
+    },
+    [isCurrent, position],
+  );
+
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       if (!isCurrent()) return;
       const address = takeReopen();
-      if (address && !position.reveal(address.documentPosition, controls.current, { focus: true }))
-        setFeedback('position');
+      if (address) void reveal(address);
     });
     return () => cancelAnimationFrame(frame);
-  }, [isCurrent, position, takeReopen]);
+  }, [isCurrent, reveal, takeReopen]);
 
-  async function access(change?: DevicePassageChange) {
+  async function access(edit?: DevicePassageChange | ((signal: AbortSignal) => Promise<DevicePassageChange | null>)) {
     if (!isCurrent() || request.current) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setFeedback(null);
-    const result = await devicePassageBookmarks(viewer, chapter.catalogueId, controller.signal, change);
-    if (request.current === controller) request.current = null;
-    if (controller.signal.aborted || !isCurrent()) return;
-    setBusy(false);
-    if (result.state === 'unavailable') {
-      setRows([]);
-      setFeedback('unavailable');
-      return;
+    const current = () => !controller.signal.aborted && isCurrent() && request.current === controller;
+    try {
+      const change = typeof edit === 'function' ? await edit(controller.signal) : edit;
+      if (!current()) return;
+      if (change === null) {
+        setFeedback('position');
+        return;
+      }
+      const result = await devicePassageBookmarks(viewer, chapter.catalogueId, controller.signal, change);
+      if (!current()) return;
+      if (result.state === 'unavailable') {
+        setRows([]);
+        setFeedback('unavailable');
+        return;
+      }
+      setRows(result.rows);
+      if (result.state === 'limit') setFeedback('limit');
+      else if (change?.kind === 'save') {
+        setName('');
+        setQuotation('');
+        setMatches([]);
+      }
+    } catch {
+      if (current()) setFeedback('unavailable');
+    } finally {
+      if (request.current === controller) {
+        if (current()) setBusy(false);
+        request.current = null;
+      }
     }
-    setRows(result.rows);
-    if (result.state === 'limit') setFeedback('limit');
-    else if (change?.kind === 'save') setName('');
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim() || !isCurrent()) return;
+    const exact = quotation.trim();
+    if (exact) {
+      const found = position.findQuotation(exact);
+      setMatches(found.state === 'matches' ? found.matches : []);
+      setFeedback(found.state === 'too-many' ? 'too-many' : found.matches.length ? null : 'missing');
+      return;
+    }
     const captured = position.capture(controls.current);
     if (!captured || !position.hasAnchor(captured)) {
       setFeedback('position');
@@ -100,14 +136,36 @@ export function DevicePassageBookmarks({
     });
   }
 
-  function open(address: PassageBookmarkAddress) {
+  function saveQuotation({ blockId, offset }: QuotationMatch) {
+    const exact = quotation.trim();
+    if (!name.trim() || !exact) return;
+    void access(async (signal) => {
+      const selector = { offset, length: exact.length, sha256: await quotationSha256(exact) };
+      if (signal.aborted || !(await position.revealQuotation(blockId, selector, controls.current))) return null;
+      return {
+        kind: 'save',
+        name,
+        address: { ...chapter, documentPosition: { blockId, offset: 0 }, quotation: selector },
+      };
+    });
+  }
+
+  function open(address: DevicePassageAddress) {
     if (!isCurrent()) return;
     if (!matchesCheckpointChapter(address, page)) {
       reopen(address);
       return;
     }
     if (controls.current) controls.current.open = false;
-    if (!position.reveal(address.documentPosition, controls.current, { focus: true })) setFeedback('position');
+    void reveal(address);
+  }
+
+  function opensRetainedBody(address: DevicePassageAddress) {
+    return (
+      address.quotation !== undefined &&
+      (address.publicationRevisionId !== page.currentReleaseRevisionId ||
+        (address.occurrenceId === chapter.occurrenceId && !matchesCheckpointChapter(address, page)))
+    );
   }
 
   const message =
@@ -117,7 +175,11 @@ export function DevicePassageBookmarks({
         ? m.book_reader_bookmarks_position_unavailable({}, options)
         : feedback === 'unavailable'
           ? m.book_reader_bookmarks_storage_unavailable({}, options)
-          : null;
+          : feedback === 'missing'
+            ? m.book_reader_quotation_missing({}, options)
+            : feedback === 'too-many'
+              ? m.book_reader_quotation_too_many({}, options)
+              : null;
   return (
     <>
       <details
@@ -141,10 +203,44 @@ export function DevicePassageBookmarks({
                 onChange={(event) => setName(event.target.value)}
               />
             </label>
+            <label className="grid min-w-0 flex-1 gap-1 text-sm">
+              {m.book_reader_quotation_label({}, options)}
+              <Input
+                value={quotation}
+                maxLength={quotationLengthLimit}
+                onChange={(event) => {
+                  setQuotation(event.target.value);
+                  setMatches([]);
+                  setFeedback(null);
+                }}
+              />
+            </label>
             <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-              {m.book_reader_bookmarks_save({}, options)}
+              {quotation.trim() ? m.book_reader_quotation_find({}, options) : m.book_reader_bookmarks_save({}, options)}
             </Button>
           </form>
+          {matches.length ? (
+            <ol className="min-w-0 list-decimal space-y-2 ps-5">
+              {matches.map((match) => (
+                <li key={`${match.blockId}:${match.offset}`} className="space-y-1 text-sm">
+                  <bdi className="wrap-anywhere">
+                    {match.before}
+                    <mark>{quotation.trim()}</mark>
+                    {match.after}
+                  </bdi>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy || !name.trim()}
+                    onClick={() => saveQuotation(match)}
+                  >
+                    {m.book_reader_quotation_save({}, options)}
+                  </Button>
+                </li>
+              ))}
+            </ol>
+          ) : null}
           {rows.length ? (
             <ul className="min-w-0 divide-y">
               {rows.map(({ id, address, name }) => (
@@ -158,6 +254,11 @@ export function DevicePassageBookmarks({
                     onClick={() => open(address)}
                   >
                     <bdi>{name}</bdi>
+                    {opensRetainedBody(address) ? (
+                      <span className="text-xs text-muted-foreground">
+                        {m.book_reader_quotation_retained({}, options)}
+                      </span>
+                    ) : null}
                   </Button>
                   <Button
                     type="button"

@@ -211,7 +211,9 @@ establish native publication acceptance. No new API, progress store, automatic s
 The signed-in Reader offers separate account and device lists. The account list uses the installed private Library
 commands for the exact released chapter. The device list stores an explicitly supplied name and exact zero-offset
 block address in one bounded browser bucket per account and catalogue. It retains up to 32 bookmarks across
-available releases. The stored fields are limited to the bookmark identity, name and block address. Choosing a saved
+available releases. A saved quotation also carries its selected text offset, length and digest. The device stores
+no quoted text. Reopening requires the exact readable body, visible paragraph, and matching text at the saved
+offset. Repeated text requires choosing an occurrence before it is saved. Choosing a saved
 passage reopens the original release and chapter through normal Content admission. The exact block is focused only after a current reading
 matches that address, and the one-time focus intent retires on unrelated navigation or session replacement.
 

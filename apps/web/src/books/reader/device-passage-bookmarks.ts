@@ -1,20 +1,29 @@
 import * as v from 'valibot';
-import { passageBookmarkAddress, passageBookmarkName, type PassageBookmarkAddress } from './passage-bookmarks';
+import { quotationLengthLimit } from '../../knowledge/quotation-location';
+import { passageBookmarkAddress, passageBookmarkName } from './passage-bookmarks';
 
 const limit = 32;
 const storeName = 'passages';
 const unavailable = { state: 'unavailable' } as const;
+const quotation = v.strictObject({
+  offset: v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(2097152)),
+  length: v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(quotationLengthLimit)),
+  sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+});
+const deviceAddress = v.strictObject({ ...passageBookmarkAddress.entries, quotation: v.exactOptional(quotation) });
+
 const row = v.strictObject({
   id: v.pipe(v.string(), v.uuid()),
   name: passageBookmarkName,
-  address: passageBookmarkAddress,
+  address: deviceAddress,
 });
 const collection = v.pipe(v.array(row), v.maxLength(limit));
 
+export type DevicePassageAddress = v.InferOutput<typeof deviceAddress>;
 export type DevicePassageBookmark = v.InferOutput<typeof row>;
 type Result = { state: 'ready' | 'limit'; rows: DevicePassageBookmark[] } | typeof unavailable;
 export type DevicePassageChange =
-  | { kind: 'save'; name: string; address: PassageBookmarkAddress }
+  | { kind: 'save'; name: string; address: DevicePassageAddress }
   | { kind: 'remove'; id: string };
 
 function openPassages(): Promise<IDBDatabase> {
@@ -34,7 +43,7 @@ function openPassages(): Promise<IDBDatabase> {
   });
 }
 
-function samePosition(a: PassageBookmarkAddress, b: PassageBookmarkAddress) {
+function samePosition(a: DevicePassageAddress, b: DevicePassageAddress) {
   return (
     a.publicationRevisionId === b.publicationRevisionId &&
     a.occurrenceId === b.occurrenceId &&
@@ -42,7 +51,10 @@ function samePosition(a: PassageBookmarkAddress, b: PassageBookmarkAddress) {
     a.targetPostId === b.targetPostId &&
     a.targetRevisionId === b.targetRevisionId &&
     a.targetSha256 === b.targetSha256 &&
-    a.documentPosition.blockId === b.documentPosition.blockId
+    a.documentPosition.blockId === b.documentPosition.blockId &&
+    a.quotation?.offset === b.quotation?.offset &&
+    a.quotation?.length === b.quotation?.length &&
+    a.quotation?.sha256 === b.quotation?.sha256
   );
 }
 
