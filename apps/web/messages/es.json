@@ -4187,6 +4187,7 @@
   "knowledge_navigation_changed": "Esta lectura ha cambiado o el regreso ha caducado. Reinicia este nivel para leer su estructura actual.",
   "knowledge_navigation_children": "Explorar elementos secundarios",
   "knowledge_navigation_collapse": "Contraer documentos hijos",
+  "knowledge_navigation_create_child": "Crear nota secundaria",
   "knowledge_navigation_denied": "Esta lectura privada no está disponible para tu cuenta.",
   "knowledge_navigation_depth": "Esta rama ha alcanzado el límite de profundidad del cuaderno. Continúa en otra rama.",
   "knowledge_navigation_empty": "Todavía no tienes cuadernos propios. Crea una nota privada desde un tema para empezar.",

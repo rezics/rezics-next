@@ -4187,6 +4187,7 @@
   "knowledge_navigation_changed": "構成が変更されたか、戻り先の有効期限が切れました。この階層を読み直して現在の構成を確認してください。",
   "knowledge_navigation_children": "子項目を探索",
   "knowledge_navigation_collapse": "子階層を折りたたむ",
+  "knowledge_navigation_create_child": "子ノートを作成",
   "knowledge_navigation_denied": "このアカウントでは、この非公開の閲覧を利用できません。",
   "knowledge_navigation_depth": "この枝はノートブックの階層上限に達しました。別の枝で続けてください。",
   "knowledge_navigation_empty": "所有するノートブックはまだありません。対象のページから非公開ノートを作成してください。",

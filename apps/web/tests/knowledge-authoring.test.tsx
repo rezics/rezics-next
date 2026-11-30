@@ -243,6 +243,83 @@ test('structure conflict keeps the draft, rereads the destination and requires P
   }
 });
 
+test('outline child creation refreshes only the selected parent and requires a new review after a conflict', async () => {
+  const page = await harness();
+  const parentDocumentId = rootOutline().placements[0]!.documentId;
+  const documents: Array<Parameters<KnowledgePrivateOperations['createDocument']>[0]> = [];
+  let reads = 0;
+  const operations = baseOperations({
+    prepare: async () => {
+      throw new Error('A child visit must prepare from the exact owner read');
+    },
+    read: async (address) => {
+      if (address.documentId !== parentDocumentId)
+        return { state: 'ready', viewer, csrfToken, credential, head: savedHead() };
+      reads += 1;
+      expect(address.notebookId).toBe(notebookId);
+      return {
+        state: 'ready',
+        viewer,
+        csrfToken,
+        credential,
+        head: {
+          ...savedHead('Current parent'),
+          documentId: parentDocumentId,
+          subjectIds: [knowledgeSubjectId],
+          placement: {
+            notebookSubjectId,
+            notebookTitle: ownedNotebook.title,
+            structureRevisionId: reads === 1 ? structureRevisionId : nextStructureRevisionId,
+            placementId: parentPlacementId,
+          },
+        },
+      };
+    },
+    createDocument: async (intent) => {
+      documents.push(structuredClone(intent));
+      return documents.length === 1 ? { state: 'conflict', status: 412 } : acknowledgedReceipt();
+    },
+  });
+  try {
+    const view = await page.mount(
+      {
+        kind: 'create',
+        child: { notebookId, parentDocumentId, parentPlacementId, structureRevisionId },
+      },
+      operations,
+    );
+    await view.findText('Current parent');
+    expect(view.button('Create document').disabled).toBe(true);
+    const title = await view.findInput('Document title');
+    await view.setInput(title, 'Exact child note');
+    await view.click(view.button('Place the new document here'));
+    await view.click(view.button('Create document'));
+    await view.findText('The notebook structure changed.');
+    expect(title.value).toBe('Exact child note');
+    expect(view.button('Create document').disabled).toBe(true);
+    await view.click(view.button(m.knowledge_private_retry()));
+    await view.findText(nextStructureRevisionId);
+    expect(view.button('Create document').disabled).toBe(true);
+    await view.click(view.button('Place the new document here'));
+    await view.click(view.button('Create document'));
+    expect(documents).toHaveLength(2);
+    expect(
+      documents.map(({ notebookId, parentPlacementId, structureRevisionId, subjectId }) => ({
+        notebookId,
+        parentPlacementId,
+        structureRevisionId,
+        subjectId,
+      })),
+    ).toEqual([
+      { notebookId, parentPlacementId, structureRevisionId, subjectId: notebookSubjectId },
+      { notebookId, parentPlacementId, structureRevisionId: nextStructureRevisionId, subjectId: notebookSubjectId },
+    ]);
+    expect(documents[1]!.title).toBe('Exact child note');
+  } finally {
+    await page.close();
+  }
+});
+
 test('uncertain existing-notebook creation retries the original key, credential and operands', async () => {
   const page = await harness();
   const documents: Array<Parameters<KnowledgePrivateOperations['createDocument']>[0]> = [];

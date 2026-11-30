@@ -4187,6 +4187,7 @@
   "knowledge_navigation_changed": "结构已更改或返回已过期。请重新读取此层以查看当前结构。",
   "knowledge_navigation_children": "浏览子项",
   "knowledge_navigation_collapse": "收起子文档",
+  "knowledge_navigation_create_child": "创建子笔记",
   "knowledge_navigation_denied": "你的账户无法访问此私人阅读。",
   "knowledge_navigation_depth": "此分支已达到笔记本层级上限。请在其他分支继续浏览。",
   "knowledge_navigation_empty": "你还没有自己的笔记本。从主题页面创建私人笔记即可开始。",

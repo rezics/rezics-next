@@ -581,6 +581,27 @@ function KnowledgeOutlineBranchRows({
                         : m.knowledge_navigation_children({}, options)}
                       <span className="sr-only">: {row.title}</span>
                     </Button>
+                    {branch.state === 'ready' &&
+                    supplied.frontier.structureRevisionId &&
+                    supplied.frontier.breadcrumbs.length < 31 ? (
+                      <Link
+                        to="/knowledge/new"
+                        search={{
+                          notebookId: branch.frontier.request.notebookId,
+                          parentDocumentId: row.documentId,
+                          parentPlacementId: row.placementId,
+                          structureRevisionId: supplied.frontier.structureRevisionId,
+                        }}
+                        preload={false}
+                        className={knowledgeNavigationLink}
+                        onClick={(event) => {
+                          if (!reading.remember(parent, branch, supplied)) event.preventDefault();
+                        }}
+                      >
+                        {m.knowledge_navigation_create_child({}, options)}
+                        <span className="sr-only">: {row.title}</span>
+                      </Link>
+                    ) : null}
                   </div>
                 </div>
                 <div id={regionId} hidden={!expanded} className="min-w-0 border-l border-border pl-3 sm:pl-4">

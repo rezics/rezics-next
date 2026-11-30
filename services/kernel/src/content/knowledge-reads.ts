@@ -245,6 +245,12 @@ export async function readKnowledgePrivateDocument(
         ...baseDocument(result.value),
         notebookId: result.value.notebook_id,
         publicationId: result.value.current_publication_id,
+        placement: {
+          placementId: result.value.placement_id,
+          structureRevisionId: result.value.structure_revision_id,
+          notebookSubjectId: result.value.subject_id,
+          notebookTitle: result.value.notebook_title,
+        },
       },
     },
     anchors: [result.anchor],

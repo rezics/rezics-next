@@ -111,7 +111,20 @@ export function KnowledgePrivateDocumentSchema() {
     t.Object(
       {
         document: t.Object(
-          { ...byteDocument(), notebookId: UUID, publicationId: t.Union([UUID, t.Null()]) },
+          {
+            ...byteDocument(),
+            notebookId: UUID,
+            publicationId: t.Union([UUID, t.Null()]),
+            placement: t.Object(
+              {
+                placementId: UUID,
+                structureRevisionId: UUID,
+                notebookSubjectId: UUID,
+                notebookTitle: t.String({ minLength: 1, maxLength: 256 }),
+              },
+              { additionalProperties: false },
+            ),
+          },
           { additionalProperties: false },
         ),
       },
