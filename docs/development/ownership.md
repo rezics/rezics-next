@@ -94,8 +94,9 @@ dependent item; no idle manager or approval relay is required.
 
 ## Worktree lifecycle
 
-Reuse an active tree for the same outcome. Create an isolated tree for a distinct write boundary or a check
-that needs isolation.
+Use the primary checkout for target integration. Before starting independent work, give its owner a named
+branch and linked worktree for source, tracked documentation and acceptance fixtures. Reuse that worktree
+for the same outcome. Run checks that need source isolation in a separate checkout.
 
 Integrate and run the smallest relevant check locally before publishing the target branch. Use an isolated
 checkout from the current published target if concurrent edits prevent the primary checkout from advancing.
