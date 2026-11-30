@@ -37,6 +37,18 @@ Maia gives catalogue pages open spacing, rounded controls and lightly outlined s
 
 ## Form fields
 
+Compose `FormSection`, `FormFields`, and `FormActions` from `@rezics/ui/form-layout` for forms that need a
+labelled section, fields that stack on a phone, or a wrapping action row. Hosts supply section headings and
+localized help. Compose shadcn `Field` controls inside the layout and keep submission, errors, and field names
+with their owning form.
+
+Use `FileDropzone` from `@rezics/ui/file-dropzone` for a native file field that also takes dropped files.
+Supply localized instructions and drop errors, a field label, and the accepted types. The caller owns file reads,
+validation for submission, and upload. The native input carries the selected files for both interactions.
+
+Use `NativeDisclosure` from `@rezics/ui/native-disclosure` for inline details that need to work before hydration.
+The browser handles summary activation and the expanded state. Hosts provide the label and panel content.
+
 Fixed-choice fields and toolbar selectors default to `Select` from `@rezics/ui/shadcn/select`. Use a labelled
 `SelectTrigger`, `SelectValue`, and `SelectItem`s inside a `SelectGroup`. For a form, use `Field` and `FieldLabel`
 and preserve the field name and submitted value. Native `<select>` and `NativeSelect` require an explicit, documented
