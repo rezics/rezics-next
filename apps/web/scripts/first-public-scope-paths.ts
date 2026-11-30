@@ -163,6 +163,7 @@ export type PathStatus = 'PASS' | 'FAIL' | 'FAIL-unreached';
 
 export function firstPublicAcceptanceCommand(path: { id: PathId; nativeHost: string }): string[] {
   const command = ['bun', 'apps/web/scripts/check.ts', '--host'];
+  if (path.id === 'W13') return ['env', 'NATIVE_WEB_HOME_FILTERS_ONLY=1', ...command, path.nativeHost];
   if (path.id === 'W17')
     return [
       'env',
