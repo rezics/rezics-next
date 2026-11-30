@@ -184,7 +184,7 @@ async function openAdvancedSearch() {
 }
 
 async function walkTaggedWorks() {
-  const { conceptWorksAdmission } = await import('../../src/features/catalogue/source-concept-explorer.ts');
+  const { conceptWorksAdmission } = await import('../../src/features/catalogue/source-concept-explorer/index.ts');
   const { conceptWorksLimit, conceptWorksRequest } =
     await import('../../src/features/catalogue/concept-works/index.ts');
   const { parseConceptVisitDescriptor } = await import('../../src/features/pages/source-concept-reading/navigation.ts');
