@@ -9,6 +9,7 @@ import { ProfileReadingResponse, ProfileReadingStatus } from './reader-presentat
 import type { ProfileReading } from './reader-presentation/adapter';
 import { PublicAccountLinks } from './view';
 import { ContributionWindowRouteScope, type ContributionWindowRoute } from './contribution-windows/route';
+import { AccountStaffLinks } from '../staff-navigation/links';
 
 /** Keep the native composition, Content activity and Library readers on the production account path. */
 export function PublicProfilePage({
@@ -65,6 +66,9 @@ export function PublicProfilePage({
                       realms={publicRealms}
                     />
                   )}
+                  {props.page.account && (!props.view || props.view === 'overview') ? (
+                    <AccountStaffLinks accountId={props.page.account.id} />
+                  ) : null}
                 </>
               }
             />

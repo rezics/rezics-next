@@ -13455,5 +13455,9 @@
   "thread_reading_position_resume": "続きを読む",
   "thread_reading_position_save": "読書位置を保存",
   "thread_reading_position_saved": "読書位置を保存しました",
-  "thread_reading_position_unavailable": "読書位置を取得できません"
+  "thread_reading_position_unavailable": "読書位置を取得できません",
+  "staff_tools_empty": "このアカウントで利用できるスタッフ用ツールはありません。",
+  "staff_tools_loading": "利用できるスタッフ用ツールを確認しています…",
+  "staff_tools_title": "スタッフ用ツール",
+  "staff_tools_unavailable": "一部のスタッフ用ツールを確認できませんでした。"
 }

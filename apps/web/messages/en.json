@@ -13509,5 +13509,9 @@
   "thread_reading_position_resume": "Resume reading",
   "thread_reading_position_save": "Save reading position",
   "thread_reading_position_saved": "Reading position saved",
-  "thread_reading_position_unavailable": "Reading position unavailable"
+  "thread_reading_position_unavailable": "Reading position unavailable",
+  "staff_tools_empty": "No staff tools are available for this account.",
+  "staff_tools_loading": "Checking available staff tools…",
+  "staff_tools_title": "Staff tools",
+  "staff_tools_unavailable": "Some staff tools could not be checked."
 }

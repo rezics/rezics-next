@@ -13509,5 +13509,9 @@
   "thread_reading_position_resume": "继续阅读",
   "thread_reading_position_save": "保存阅读位置",
   "thread_reading_position_saved": "已保存阅读位置",
-  "thread_reading_position_unavailable": "暂时无法获取阅读位置"
+  "thread_reading_position_unavailable": "暂时无法获取阅读位置",
+  "staff_tools_empty": "此账号没有可用的员工工具。",
+  "staff_tools_loading": "正在检查可用的员工工具…",
+  "staff_tools_title": "员工工具",
+  "staff_tools_unavailable": "暂时无法检查部分员工工具。"
 }

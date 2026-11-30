@@ -13509,5 +13509,9 @@
   "thread_reading_position_resume": "繼續閱讀",
   "thread_reading_position_save": "儲存閱讀位置",
   "thread_reading_position_saved": "已儲存閱讀位置",
-  "thread_reading_position_unavailable": "暫時無法取得閱讀位置"
+  "thread_reading_position_unavailable": "暫時無法取得閱讀位置",
+  "staff_tools_empty": "此帳號沒有可用的員工工具。",
+  "staff_tools_loading": "正在檢查可用的員工工具…",
+  "staff_tools_title": "員工工具",
+  "staff_tools_unavailable": "暫時無法檢查部分員工工具。"
 }
