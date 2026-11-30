@@ -201,8 +201,7 @@ exact target, count map, viewer slot and page watermark into the shared reaction
 DTO or infer a thread target from `summary.id`. A post target is admitted only when its supplied post ID matches the
 native destination. An empty count map means known zero, absent counts mean unavailable. Anonymous viewer-slot
 omission differs from authenticated `null`, and a null watermark does not prove a later write converged. Following
-projection failure withholds its rows and preserves its input frontier for retry. The committed client declarations
-still need regeneration; Kernel generation currently stops on retained Kernel type errors.
+projection failure withholds its rows and preserves its input frontier for retry.
 
 Home also renders the generated current review target and citation, including the cited question identity and
 revision, recorded units, and vote revision. A concealed target never falls back to the discovery label. Reply cards
@@ -225,7 +224,7 @@ target, current viewer slot and source watermark.
 The existing reaction engine accepts an optional native `sourceWatermark` operand. Its point-read settlement then
 requires a supplied projection watermark at least as recent as that baseline; an absent/null or older point-read
 watermark retains explicit recovery rather than claiming convergence. Known receipts retry only the point read.
-Home can supply this operand when its generated page field is published; other callers keep their existing contract.
+Home supplies the admitted watermark from the generated feed response when present.
 
 `home-native-reactions` stories connect prepared pages without reaction fields to Home at 390 and 1280, light/dark,
 with anonymous/current-viewer admission, replacement and revocation. Counts remain unavailable. Exact-count and
@@ -245,6 +244,13 @@ and at most its bounded readback; sharing owns no kernel reads. The focused acti
 mounted rows, session/source retirement, receipt settlement/refusal, exact unknown retry, Home Continue, sign-in and
 browser sharing recovery. Story responses are visibly prepared; inspect the signed-in/out, voted, refused, phone,
 dark, long-string and keyboard variants at 390 and 1280 through the normal verifier.
+
+## Post images
+
+Following threads and Discovery reviews can show photos from their current admitted opening revision. Following
+replies can show their own photos. The native feed supplies optional `summary.photos` in document order, followed by
+other declared attachments, with authorized derivative presentation and document alt text. A single photo opens the
+post and several use the existing post gallery. Rendering the gallery adds no per-card media lookup.
 
 ## Reading a mixed Home card
 
