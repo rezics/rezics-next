@@ -289,6 +289,21 @@ revision. A concurrent enqueue preserves the live barrier and its later first po
 set `retentionProtocol: 1` on `readPrivacyReductionPage` and check the epoch stored in every log row.
 Shared Search admission stays closed until its readers and repair consume this intake.
 
+### Original lineage for retained intervals
+
+A per-home baseline and its original ACK bind the enrollment, owner epoch, privacy and creation positions,
+and Account enqueue, revision and claim tuple. A legacy subscription baseline lacks the original home authority
+and registration generations, DBOS restore generation, and store identity. A move can rotate authority
+within the same numeric epoch. A restore can leave the registration and physical index identities intact.
+Current authority rows cannot establish the lineage of a retained baseline.
+
+A receiver that classifies post-baseline work by request must commit the lineage in the original Source
+enrollment transaction and bind it to the baseline receipt and root. It must verify that lineage and the exact
+original ACK against current authority, including the Account enqueue, revision and claim tuple. The receiver needs
+an authenticated record at every position through its exact high-water mark so that an unrelated later
+delivery cannot hide a relevant earlier one. An interval with missing lineage or a history gap stays pending.
+A new authoritative enrollment can establish a fresh cut under the shared protocol.
+
 ## Serving from published catalogue coverage
 
 Full Subject publication enrolls a catalogue-text key for label, alias, description, name-order and relevance
