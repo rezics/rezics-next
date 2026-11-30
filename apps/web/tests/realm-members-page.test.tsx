@@ -542,7 +542,15 @@ test('selected ban and unban review the exact identity and use the existing nati
         reads++;
         const response = Response.json({
           items: banned
-            ? [{ accountId, reason: 'Selected moderation reason', actor: null, at: '2026-11-01T00:00:00Z' }]
+            ? [
+                {
+                  accountId,
+                  reason: 'Selected moderation reason',
+                  actor: null,
+                  at: '2026-11-01T00:00:00Z',
+                  expiresAt: null,
+                },
+              ]
             : [],
           next: null,
         });
@@ -562,6 +570,7 @@ test('selected ban and unban review the exact identity and use the existing nati
             reason: 'Selected moderation reason',
             actor: null,
             at: '2026-11-01T00:00:00Z',
+            expiresAt: null,
             workflowId: null,
           },
         });
