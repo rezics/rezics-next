@@ -1158,7 +1158,7 @@ async function reapplySelectedBlock(
     });
     if (row?.availability !== 'available' || !row.body || row.revision_restriction !== null)
       throw new ContentNotFoundError();
-    const body = parseStoredDocument(row.body.toString('utf8'));
+    const body = parseStoredDocument(Buffer.from(row.body).toString('utf8'));
     if (!body) throw new ContentNotFoundError();
     return body;
   }
