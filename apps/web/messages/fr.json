@@ -9455,6 +9455,8 @@
   "provider_missing": "Cette suggestion est indisponible ou masquée.",
   "provider_rate_limited": "Trop de requêtes. Patientez avant de réessayer cette suggestion.",
   "provider_reading_failed": "Les suggestions actuelles n’ont pas pu être actualisées.",
+  "provider_attention_only": "Résultats à traiter uniquement",
+  "provider_attention_empty": "Aucun résultat de décision ne demande d’intervention.",
   "provider_refresh": "Actualiser les suggestions",
   "provider_refresh_failed": "L’actualisation a échoué. Les décisions ci-dessus restent enregistrées ; réessayer ne répète pas les réussites.",
   "provider_rejected": "Rejetée. Le candidat n’a pas été supprimé.",

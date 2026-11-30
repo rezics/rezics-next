@@ -9455,6 +9455,8 @@
   "provider_missing": "此建议不可用或已隐藏。",
   "provider_rate_limited": "请求过多。请先等待，再重试此建议。",
   "provider_reading_failed": "无法刷新当前建议。",
+  "provider_attention_only": "仅显示待处理结果",
+  "provider_attention_empty": "没有需要处理的决定结果。",
   "provider_refresh": "刷新建议",
   "provider_refresh_failed": "刷新失败。上方的决定仍保留记录；重试不会重复已成功的决定。",
   "provider_rejected": "已拒绝。候选项未被删除。",

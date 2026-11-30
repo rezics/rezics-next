@@ -9455,6 +9455,8 @@
   "provider_missing": "Dieser Vorschlag ist nicht verfügbar oder verborgen.",
   "provider_rate_limited": "Zu viele Anfragen. Warte, bevor du diesen Vorschlag erneut versuchst.",
   "provider_reading_failed": "Die aktuellen Vorschläge konnten nicht aktualisiert werden.",
+  "provider_attention_only": "Nur Ergebnisse mit Handlungsbedarf",
+  "provider_attention_empty": "Bei keinem Entscheidungsergebnis besteht Handlungsbedarf.",
   "provider_refresh": "Vorschläge aktualisieren",
   "provider_refresh_failed": "Die Aktualisierung ist fehlgeschlagen. Die Entscheidungen oben bleiben erfasst; beim erneuten Versuch werden Erfolge nicht wiederholt.",
   "provider_rejected": "Abgelehnt. Der Kandidat wurde nicht gelöscht.",

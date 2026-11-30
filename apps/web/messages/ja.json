@@ -9455,6 +9455,8 @@
   "provider_missing": "この提案は利用できないか非表示です。",
   "provider_rate_limited": "リクエストが多すぎます。この提案を再試行する前に、待ってください。",
   "provider_reading_failed": "現在の提案を更新できませんでした。",
+  "provider_attention_only": "対応が必要な結果のみ",
+  "provider_attention_empty": "対応が必要な判断結果はありません。",
   "provider_refresh": "提案を再読み込み",
   "provider_refresh_failed": "更新に失敗しました。上の判断は記録されたままです。再試行しても、成功したものは繰り返されません。",
   "provider_rejected": "却下しました。候補は削除されていません。",

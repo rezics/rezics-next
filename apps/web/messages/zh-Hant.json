@@ -9455,6 +9455,8 @@
   "provider_missing": "此建議無法使用或已隱藏。",
   "provider_rate_limited": "請求過多，請稍後重試此建議。",
   "provider_reading_failed": "無法重新整理目前的建議。",
+  "provider_attention_only": "只顯示待處理結果",
+  "provider_attention_empty": "沒有需要處理的決策結果。",
   "provider_refresh": "重新整理建議",
   "provider_refresh_failed": "重新整理失敗。上方的決定仍保留記錄；重試不會重複已成功的項目。",
   "provider_rejected": "已拒絕。候選項未被刪除。",

@@ -9634,6 +9634,8 @@
   "provider_missing": "This suggestion is unavailable or hidden.",
   "provider_rate_limited": "Too many requests. Wait before retrying this suggestion.",
   "provider_reading_failed": "Current suggestions could not be refreshed.",
+  "provider_attention_only": "Needs attention only",
+  "provider_attention_empty": "No decision results need attention.",
   "provider_refresh": "Refresh suggestions",
   "provider_refresh_failed": "Refresh failed. Decisions above remain recorded; retry does not repeat successes.",
   "provider_rejected": "Rejected. The candidate was not deleted.",

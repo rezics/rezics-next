@@ -9455,6 +9455,8 @@
   "provider_missing": "이 제안은 사용할 수 없거나 숨겨져 있습니다.",
   "provider_rate_limited": "요청이 너무 많습니다. 이 제안을 다시 시도하기 전에 기다리세요.",
   "provider_reading_failed": "현재 제안을 새로고침하지 못했습니다.",
+  "provider_attention_only": "확인이 필요한 결과만 보기",
+  "provider_attention_empty": "확인이 필요한 결정 결과가 없습니다.",
   "provider_refresh": "제안 새로고침",
   "provider_refresh_failed": "새로고침에 실패했습니다. 위의 결정은 기록된 채로 남습니다. 다시 시도해도 성공한 항목은 반복되지 않습니다.",
   "provider_rejected": "거절했습니다. 후보는 삭제되지 않았습니다.",

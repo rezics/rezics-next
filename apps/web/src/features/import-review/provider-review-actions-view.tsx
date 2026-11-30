@@ -238,6 +238,7 @@ export function ProviderReviewActions({
   const [busy, setBusy] = useState(false);
   const [readings, setReadings] = useState<ProviderReading[]>([]);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [attentionOnly, setAttentionOnly] = useState(false);
   const running = useRef(false);
   const lastScope = useRef(scope);
   if (selectedScope) lastScope.current = scope;
@@ -295,6 +296,13 @@ export function ProviderReviewActions({
     (attempt) => attempt.result && !attempt.result.ok && attempt.result.reason === 'unavailable',
   );
   const failed = batch?.attempts.some((attempt) => !attempt.result?.ok);
+  const resultRows =
+    batch?.attempts.flatMap((attempt) => {
+      const reading = readings.find((entry) => entry.subject === attempt.row.subject)?.result;
+      const rowConcealed = concealed(attempt.row);
+      if (attentionOnly && !rowConcealed && attempt.result?.ok && reading?.ok) return [];
+      return [{ attempt, reading, rowConcealed }];
+    }) ?? [];
   const locked = disabled || busy || !!batch || !!confirmation;
 
   function destination(row: ProviderDecisionRow) {
@@ -583,24 +591,29 @@ export function ProviderReviewActions({
       </AlertDialog>
       {batch && (
         <ContentItemFrame as="div" className="space-y-3 p-4" aria-label={m.provider_results({}, o)} aria-busy={busy}>
-          <ContentItemHeading level={2} className="text-lg font-semibold">
-            {m.provider_results({}, o)}
-          </ContentItemHeading>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ContentItemHeading level={2} className="text-lg font-semibold">
+              {m.provider_results({}, o)}
+            </ContentItemHeading>
+            <Button
+              variant="outline"
+              aria-pressed={attentionOnly}
+              onClick={() => {
+                if (visit.live()) setAttentionOnly((previous) => !previous);
+              }}
+            >
+              {m.provider_attention_only({}, o)}
+            </Button>
+          </div>
           <p className="text-sm">
             {custody.current.get(batch)?.source} · {custody.current.get(batch)?.context} ·{' '}
             {custody.current.get(batch)?.status}
           </p>
           {!sameScope && <p>{m.provider_scope_changed({}, o)}</p>}
           {busy && <p role="status">{m.provider_working({}, o)}</p>}
+          {!resultRows.length && <p role="status">{m.provider_attention_empty({}, o)}</p>}
           <ul className="space-y-3" aria-live="polite">
-            {batch.attempts.map((attempt) => {
-              const reading = readings.find((entry) => entry.subject === attempt.row.subject)?.result;
-              const rowConcealed =
-                concealed(attempt.row) ||
-                (attempt.result &&
-                  !attempt.result.ok &&
-                  (attempt.result.reason === 'denied' || attempt.result.reason === 'missing')) ||
-                (reading && !reading.ok && (reading.reason === 'denied' || reading.reason === 'missing'));
+            {resultRows.map(({ attempt, reading, rowConcealed }) => {
               const missingOutcome = attempt.result && !attempt.result.ok && attempt.result.reason === 'missing';
               return (
                 <li key={attempt.command.key}>
@@ -666,6 +679,7 @@ export function ProviderReviewActions({
                   onCustodyChange?.(false);
                   setBatch(undefined);
                   setReadings([]);
+                  setAttentionOnly(false);
                 }}
               >
                 {m.provider_finish({}, o)}
