@@ -8258,6 +8258,8 @@
   "literary_grain_terms_more": "Hay otros nombres o descripciones en la página de la ficha.",
   "literary_grain_unavailable": "Esta sección no está disponible. Lee de nuevo la ficha actual.",
   "literary_grain_unsupported": "La versión actual no ofrece esta sección.",
+  "literary_grain_volume_gap": "El número de volumen {position} no figura en esta página.",
+  "literary_grain_volume_gap_range": "Los números de volumen del {first} al {last} no figuran en esta página.",
   "literary_grain_window": "Solo se muestra la ventana nativa actual.",
   "literary_grain_withheld": "El destino está oculto en esta vista.",
   "literary_identity": "Identidad de la obra y nombres originales",

@@ -8258,6 +8258,8 @@
   "literary_grain_terms_more": "D’autres noms ou descriptions figurent sur la page du sujet.",
   "literary_grain_unavailable": "Cette section est indisponible. Relisez le sujet actuel.",
   "literary_grain_unsupported": "La version actuelle ne fournit pas cette section.",
+  "literary_grain_volume_gap": "Le volume {position} ne figure pas sur cette page.",
+  "literary_grain_volume_gap_range": "Les volumes {first} à {last} ne figurent pas sur cette page.",
   "literary_grain_window": "Seule la fenêtre native actuelle est affichée.",
   "literary_grain_withheld": "La cible n’est pas divulguée dans cette vue.",
   "literary_identity": "Identité de l’œuvre et noms originaux",

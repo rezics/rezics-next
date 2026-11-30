@@ -492,6 +492,7 @@ export function LiteraryReaderEntry({
                       })}
                       previousHref={previousHref}
                       continued={view !== 'overview' && continuation?.node === native.node}
+                      showVolumeGaps={grain === 'series'}
                     />
                   );
                 };

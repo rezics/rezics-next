@@ -8258,6 +8258,8 @@
   "literary_grain_terms_more": "주제 페이지에 다른 이름이나 설명이 있습니다.",
   "literary_grain_unavailable": "이 부분을 이용할 수 없습니다. 현재 주제를 다시 읽어 주세요.",
   "literary_grain_unsupported": "현재 릴리스에서는 이 부분을 제공하지 않습니다.",
+  "literary_grain_volume_gap": "이 페이지에 {position}권이 표시되지 않습니다.",
+  "literary_grain_volume_gap_range": "이 페이지에 {first}권부터 {last}권까지 표시되지 않습니다.",
   "literary_grain_window": "현재 원본 목록 범위만 표시합니다.",
   "literary_grain_withheld": "이 보기에서는 대상을 보여 주지 않습니다.",
   "literary_identity": "작품 식별과 원어 이름",

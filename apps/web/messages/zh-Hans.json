@@ -8258,6 +8258,8 @@
   "literary_grain_terms_more": "条目页面上还有其他名称或描述。",
   "literary_grain_unavailable": "此部分不可用。请重新查看当前条目。",
   "literary_grain_unsupported": "当前发布版本不提供此部分。",
+  "literary_grain_volume_gap": "本页未列出第 {position} 卷。",
+  "literary_grain_volume_gap_range": "本页未列出第 {first} 至 {last} 卷。",
   "literary_grain_window": "仅显示当前的原生窗口。",
   "literary_grain_withheld": "该目标在此视图中不予显示。",
   "literary_identity": "作品身份与原文名称",

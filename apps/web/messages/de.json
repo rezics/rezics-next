@@ -8258,6 +8258,8 @@
   "literary_grain_terms_more": "Weitere Namen oder Beschreibungen stehen auf der Themenseite.",
   "literary_grain_unavailable": "Dieser Abschnitt ist nicht verfügbar. Lies das aktuelle Thema erneut.",
   "literary_grain_unsupported": "Die aktuelle Version bietet diesen Abschnitt nicht.",
+  "literary_grain_volume_gap": "Band {position} ist auf dieser Seite nicht aufgeführt.",
+  "literary_grain_volume_gap_range": "Die Bände {first} bis {last} sind auf dieser Seite nicht aufgeführt.",
   "literary_grain_window": "Nur das aktuelle native Fenster wird angezeigt.",
   "literary_grain_withheld": "Das Ziel wird in dieser Ansicht nicht preisgegeben.",
   "literary_identity": "Werkidentität und Originalnamen",

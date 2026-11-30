@@ -8437,6 +8437,8 @@
   "literary_grain_terms_more": "Additional names or descriptions are available on the Subject page.",
   "literary_grain_unavailable": "This section is unavailable. Read the current Subject again.",
   "literary_grain_unsupported": "The current release does not provide this section.",
+  "literary_grain_volume_gap": "Volume position {position} is not listed on this page.",
+  "literary_grain_volume_gap_range": "Volume positions {first}–{last} are not listed on this page.",
   "literary_grain_window": "Showing the current page.",
   "literary_grain_withheld": "The target is withheld in this view.",
   "literary_identity": "Work identity and original names",

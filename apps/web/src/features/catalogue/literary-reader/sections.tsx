@@ -1,12 +1,18 @@
 import { m } from '../../../paraglide/messages.js';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { SelectedContext } from '@rezics/composition';
 import type { Related } from '../../../subject/types';
 import { CandidateValue } from '../../pages/scalar-value';
 import { ExactEditionLink } from '../../pages/cover-list';
 import { pageText, type Snak, type PageLink } from '../../pages/shared';
 import { LanguageTag } from '../../pages/values';
-import type { LiteraryAssertion, LiteraryDefinitions, LiteraryState, LiteraryWindow } from './model';
+import {
+  literaryVolumeGaps,
+  type LiteraryAssertion,
+  type LiteraryDefinitions,
+  type LiteraryState,
+  type LiteraryWindow,
+} from './model';
 import { literaryDestination } from './navigation';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { LiteraryAssertionInspection } from '../literary-visit/inspection';
@@ -138,6 +144,7 @@ export function LiteraryNativeWindow({
   restartHref,
   previousHref,
   continued = false,
+  showVolumeGaps = false,
 }: {
   window: LiteraryWindow;
   definitions: LiteraryDefinitions;
@@ -151,11 +158,13 @@ export function LiteraryNativeWindow({
   restartHref?: string | undefined;
   previousHref?: string | undefined;
   continued?: boolean | undefined;
+  showVolumeGaps?: boolean;
 }) {
   const { native, state } = window;
   const property = definitions.properties[native.property];
   const title = pageText(native.direction === 'inverse' ? property?.relation?.inverseLabels : property?.labels, locale);
   const o = { locale: locale as never };
+  const volumeGaps = showVolumeGaps ? literaryVolumeGaps(window, continued) : undefined;
   const Link: PageLink = ({ href, ...props }) => <ExactEditionLink href={href} {...props} />;
   return (
     <section
@@ -193,38 +202,50 @@ export function LiteraryNativeWindow({
             );
             const holder = native.direction === 'inverse' ? row.label.text : rootLabel;
             const candidate = native.direction === 'inverse' ? rootLabel : row.label.text;
+            const gap = volumeGaps?.get(row.key);
             return (
-              <li
-                key={row.key}
-                data-statement-id={row.statement.id}
-                className="min-w-0 space-y-3 rounded-lg border border-border p-4 sm:p-5"
-              >
-                <a
-                  id={literaryFocusId(rowFocus)}
-                  href={literaryDestination(row.id, row.label.text, locale, rowReturn, realm, context)}
-                  lang={row.label.lang}
-                  className={action}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {row.label.text || m.subject_value_unlabelled({}, o)}
-                </a>
-                {(type.text || row.label.lang) && (
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                    {type.text && <span lang={type.lang}>{type.text}</span>}
-                    {row.label.lang && <LanguageTag lang={row.label.lang} locale={locale} />}
-                  </div>
+              <Fragment key={row.key}>
+                {gap && (
+                  <li
+                    data-slot="literary-volume-gap"
+                    className="rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground"
+                  >
+                    {gap.first === gap.last
+                      ? m.literary_grain_volume_gap({ position: String(gap.first) }, o)
+                      : m.literary_grain_volume_gap_range({ first: String(gap.first), last: String(gap.last) }, o)}
+                  </li>
                 )}
-                <LiteraryAssertionView
-                  assertion={row}
-                  showValue={false}
-                  definitions={definitions}
-                  locale={locale}
-                  link={RowLink}
-                  membership={property?.relation?.group === 'membership'}
-                  inspection={{ holder, candidate }}
-                />
-              </li>
+                <li
+                  data-statement-id={row.statement.id}
+                  className="min-w-0 space-y-3 rounded-lg border border-border p-4 sm:p-5"
+                >
+                  <a
+                    id={literaryFocusId(rowFocus)}
+                    href={literaryDestination(row.id, row.label.text, locale, rowReturn, realm, context)}
+                    lang={row.label.lang}
+                    className={action}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {row.label.text || m.subject_value_unlabelled({}, o)}
+                  </a>
+                  {(type.text || row.label.lang) && (
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                      {type.text && <span lang={type.lang}>{type.text}</span>}
+                      {row.label.lang && <LanguageTag lang={row.label.lang} locale={locale} />}
+                    </div>
+                  )}
+                  <LiteraryAssertionView
+                    assertion={row}
+                    showValue={false}
+                    definitions={definitions}
+                    locale={locale}
+                    link={RowLink}
+                    membership={property?.relation?.group === 'membership'}
+                    inspection={{ holder, candidate }}
+                  />
+                </li>
+              </Fragment>
             );
           })}
         </ul>
