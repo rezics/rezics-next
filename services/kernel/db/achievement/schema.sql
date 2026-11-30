@@ -23,6 +23,107 @@ SET row_security = off;
 CREATE SCHEMA achievement;
 
 
+--
+-- Name: purge_account_page(uuid); Type: FUNCTION; Schema: achievement; Owner: -
+--
+
+CREATE FUNCTION achievement.purge_account_page(target_account uuid) RETURNS TABLE(status text, changed integer)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  account_route integer := get_byte(uuid_send(target_account), 10) * 256 + get_byte(uuid_send(target_account), 11);
+  page_limit CONSTANT integer := 50;
+  current_phase text;
+  next_phase text;
+  removed integer;
+BEGIN
+  PERFORM 1 FROM access.erasure e JOIN access.account a USING (route, account_id)
+  WHERE e.route = account_route AND e.account_id = target_account
+    AND a.state = 'deleted' AND a.authn_fenced
+  FOR UPDATE OF e;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM achievement.erasure_progress p WHERE p.account_id = target_account)
+    AND NOT EXISTS (SELECT 1 FROM achievement.account a WHERE a.account_id = target_account)
+    AND NOT EXISTS (SELECT 1 FROM achievement.correction c WHERE c.operator_id = target_account)
+  THEN
+    RETURN QUERY SELECT 'complete'::text, 0;
+    RETURN;
+  END IF;
+
+  INSERT INTO achievement.erasure_progress(account_id) VALUES (target_account)
+  ON CONFLICT (account_id) DO NOTHING;
+
+  SELECT p.phase INTO STRICT current_phase
+  FROM achievement.erasure_progress p WHERE p.account_id = target_account FOR UPDATE;
+
+  IF current_phase = 'verify' THEN
+    -- Every recipient row has a foreign-key path to this anchor. A separate role
+    -- probe covers corrections on surviving accounts, including operator-only accounts.
+    IF EXISTS (SELECT 1 FROM achievement.account a WHERE a.account_id = target_account)
+      OR EXISTS (SELECT 1 FROM achievement.correction c WHERE c.operator_id = target_account)
+    THEN
+      RAISE EXCEPTION 'Achievement erasure found residual account data after cleanup';
+    END IF;
+    DELETE FROM achievement.erasure_progress p WHERE p.account_id = target_account;
+    RETURN QUERY SELECT 'complete'::text, 0;
+    RETURN;
+  END IF;
+
+  CASE current_phase
+    WHEN 'recipient-corrections' THEN
+      next_phase := 'proof';
+      DELETE FROM achievement.correction c USING (
+        SELECT account_id, key, sequence FROM achievement.correction
+        WHERE account_id = target_account ORDER BY key, sequence LIMIT page_limit FOR UPDATE
+      ) page
+      WHERE (c.account_id, c.key, c.sequence) = (page.account_id, page.key, page.sequence);
+    WHEN 'proof' THEN
+      next_phase := 'awards';
+      DELETE FROM achievement.proof p USING (
+        SELECT account_id, key, source, source_id FROM achievement.proof
+        WHERE account_id = target_account ORDER BY key, source, source_id LIMIT page_limit FOR UPDATE
+      ) page
+      WHERE (p.account_id, p.key, p.source, p.source_id) = (page.account_id, page.key, page.source, page.source_id);
+    WHEN 'awards' THEN
+      next_phase := 'evidence';
+      DELETE FROM achievement.award a USING (
+        SELECT account_id, key FROM achievement.award
+        WHERE account_id = target_account ORDER BY key LIMIT page_limit FOR UPDATE
+      ) page
+      WHERE (a.account_id, a.key) = (page.account_id, page.key);
+    WHEN 'evidence' THEN
+      next_phase := 'account';
+      DELETE FROM achievement.evidence e USING (
+        SELECT account_id, source, source_id FROM achievement.evidence
+        WHERE account_id = target_account ORDER BY source, source_id LIMIT page_limit FOR UPDATE
+      ) page
+      WHERE (e.account_id, e.source, e.source_id) = (page.account_id, page.source, page.source_id);
+    WHEN 'account' THEN
+      next_phase := 'operator-corrections';
+      DELETE FROM achievement.account a WHERE a.account_id = target_account;
+    WHEN 'operator-corrections' THEN
+      next_phase := 'verify';
+      UPDATE achievement.correction c
+      SET operator_id = NULL, request_id = NULL, reason = 'Correction note removed.'
+      FROM (
+        SELECT account_id, key, sequence FROM achievement.correction
+        WHERE operator_id = target_account ORDER BY account_id, key, sequence LIMIT page_limit FOR UPDATE
+      ) page
+      WHERE (c.account_id, c.key, c.sequence) = (page.account_id, page.key, page.sequence);
+  END CASE;
+  GET DIAGNOSTICS removed = ROW_COUNT;
+
+  UPDATE achievement.erasure_progress p
+  SET phase = CASE WHEN removed < page_limit THEN next_phase ELSE current_phase END
+  WHERE p.account_id = target_account;
+  RETURN QUERY SELECT 'pending'::text, removed;
+END;
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -62,11 +163,12 @@ CREATE TABLE achievement.correction (
     account_id uuid NOT NULL,
     key text NOT NULL,
     sequence integer NOT NULL,
-    request_id uuid NOT NULL,
-    operator_id uuid NOT NULL,
+    request_id uuid,
+    operator_id uuid,
     revoked boolean NOT NULL,
     reason text NOT NULL,
     occurred_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    CONSTRAINT correction_operator_custody CHECK ((((operator_id IS NULL) = (request_id IS NULL)) AND ((operator_id IS NOT NULL) OR (reason = 'Correction note removed.'::text)))),
     CONSTRAINT correction_reason_check CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 500))),
     CONSTRAINT correction_sequence_check CHECK ((sequence > 0))
 );
@@ -96,6 +198,17 @@ CREATE TABLE achievement.definition (
     CONSTRAINT definition_state_check CHECK ((state = ANY (ARRAY['draft'::text, 'published'::text, 'retired'::text]))),
     CONSTRAINT definition_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 100))),
     CONSTRAINT definition_version_check CHECK ((version > 0))
+);
+
+
+--
+-- Name: erasure_progress; Type: TABLE; Schema: achievement; Owner: -
+--
+
+CREATE TABLE achievement.erasure_progress (
+    account_id uuid NOT NULL,
+    phase text DEFAULT 'recipient-corrections'::text NOT NULL,
+    CONSTRAINT erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['recipient-corrections'::text, 'proof'::text, 'awards'::text, 'evidence'::text, 'account'::text, 'operator-corrections'::text, 'verify'::text])))
 );
 
 
@@ -177,6 +290,14 @@ ALTER TABLE ONLY achievement.definition
 
 
 --
+-- Name: erasure_progress erasure_progress_pkey; Type: CONSTRAINT; Schema: achievement; Owner: -
+--
+
+ALTER TABLE ONLY achievement.erasure_progress
+    ADD CONSTRAINT erasure_progress_pkey PRIMARY KEY (account_id);
+
+
+--
 -- Name: evidence evidence_pkey; Type: CONSTRAINT; Schema: achievement; Owner: -
 --
 
@@ -219,6 +340,13 @@ CREATE INDEX achievement_award_profile ON achievement.award USING btree (account
 --
 
 CREATE INDEX achievement_award_trigger ON achievement.award USING btree (account_id, trigger_source, trigger_id);
+
+
+--
+-- Name: achievement_correction_operator; Type: INDEX; Schema: achievement; Owner: -
+--
+
+CREATE INDEX achievement_correction_operator ON achievement.correction USING btree (operator_id, account_id, key, sequence) WHERE (operator_id IS NOT NULL);
 
 
 --
