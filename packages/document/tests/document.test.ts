@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from 'bun:test';
+import { TableMap } from 'prosemirror-tables';
 import {
   checkDocument,
   documentJsonSchema,
@@ -372,6 +373,20 @@ test('table map preflight bounds expanded grids and retains ordinary merged cell
 
   const merged = table([row('r1', [cell('a', 1, 2), cell('b')]), row('r2', [cell('c')])]);
   expect(checkDocument(snapshot([merged]))).toBe(true);
+  const normalizedMerged = normalizeDocument(snapshot([merged]));
+  const storedMerged = parseStoredDocument(serializeDocument(normalizedMerged));
+  expect(storedMerged).toEqual(normalizedMerged);
+  expect(
+    storedMerged?.doc.content?.[0]?.content?.map((row) =>
+      row.content?.map((cell) => [cell.attrs?.id, cell.content?.[0]?.attrs?.id]),
+    ),
+  ).toEqual([
+    [
+      ['a', 'a-p'],
+      ['b', 'b-p'],
+    ],
+    [['c', 'c-p']],
+  ]);
 
   const small = table([row('r1', [cell('a', 2)]), row('r2', [cell('b')])]);
   expect(tableMapFitsBudget(small, 4)).toBe(true);
@@ -383,8 +398,42 @@ test('table map preflight bounds expanded grids and retains ordinary merged cell
   const overflowingProduct = table([row('r1', [cell('a', halfSafeInteger)]), row('r2', [cell('b')])]);
   expect(tableMapFitsBudget(overflowingProduct, Number.MAX_SAFE_INTEGER)).toBe(false);
 
+  const atCap = table(Array.from({ length: 256 }, (_, index) => row(`cap-row-${index}`, [cell(`cap-${index}`, 256)])));
+  expect(tableMapFitsBudget(atCap, DOCUMENT_TABLE_MAP_CELL_BUDGET)).toBe(true);
+  expect(tableMapFitsBudget(atCap, DOCUMENT_TABLE_MAP_CELL_BUDGET - 1)).toBe(false);
+
+  const overlongRowspan = table([row('r1', [cell('a', 1, 2)])]);
+  expect(tableMapFitsBudget(overlongRowspan, DOCUMENT_TABLE_MAP_CELL_BUDGET)).toBe(false);
+  expect(checkDocument(snapshot([overlongRowspan]))).toBe(false);
+
   const beyondProfileBudget = table([row('r1', [cell('wide', DOCUMENT_TABLE_MAP_CELL_BUDGET + 1)])]);
   expect(checkDocument(snapshot([beyondProfileBudget]))).toBe(false);
+});
+
+test('a 200 by 2 authored table round-trips within the real map budget', () => {
+  const rows = Array.from({ length: 200 }, (_, rowIndex) => ({
+    type: 'tableRow',
+    attrs: { id: `row-${rowIndex}` },
+    content: Array.from({ length: 2 }, (_, columnIndex) => ({
+      type: 'tableCell',
+      attrs: { id: `cell-${rowIndex}-${columnIndex}` },
+      content: [paragraph(`paragraph-${rowIndex}-${columnIndex}`, `row ${rowIndex}, column ${columnIndex}`)],
+    })),
+  })) satisfies DocumentNode[];
+  const authored = snapshot([{ type: 'table', attrs: { id: 'wide-table' }, content: rows }]);
+  expect(parseDocument(authored)).toBe(authored);
+
+  const normalized = normalizeDocument(authored);
+  const roundTrip = parseStoredDocument(serializeDocument(normalized));
+  expect(roundTrip).toEqual(normalized);
+  expect(roundTrip?.doc.content?.[0]?.content?.[199]?.content?.[1]?.attrs?.id).toBe('cell-199-1');
+
+  const tableNode = schemaForProfile('blocks').nodeFromJSON(normalized.doc).firstChild!;
+  const map = TableMap.get(tableNode);
+  expect(map.width).toBe(2);
+  expect(map.height).toBe(200);
+  expect(map.map).toHaveLength(400);
+  expect(map.problems).toBeNull();
 });
 
 test('normalization merges adjacent matching text and serialization is key-order independent', () => {
