@@ -83,10 +83,12 @@ import { isLoopbackCheckoutSnapshot } from './stripe.ts';
 import { decodeWorkBuyoutTerms, sameWorkBuyoutTerms, type WorkBuyoutTerms } from './work-buyout.ts';
 import {
   confirmsWorkUpgradeCredit,
-  requirePayableWorkUpgrade,
+  requireAcceptedWorkUpgrade,
   WorkUpgradeSourceConflictError,
+  type CreditFundedWorkReceipt,
   type ReadWorkUpgradeEvidence,
   type WorkUpgradeConsent,
+  type WorkUpgradeFunding,
   type WorkUpgradeReceipt,
 } from './work-upgrade-checkout.ts';
 import { quoteWorkUpgrade, type ChapterCreditEvidence } from './work-upgrade-quote.ts';
@@ -610,21 +612,38 @@ export function createCommerceCommands(config: {
     return createOrderWithConsent(actor, offerId, expectedOfferRevision, requestKey);
   }
   async function createWorkUpgradeOrder(actor: Actor, consent: WorkUpgradeConsent, requestKey: string) {
+    const { command, order, quote, creditFunded } = await createWorkUpgrade(actor, consent, requestKey, 'checkout');
+    if (creditFunded) throw new WorkUpgradeSourceConflictError();
+    return { ...command, value: { order, quote } };
+  }
+  async function fulfilWorkUpgradeWithCredit(actor: Actor, consent: WorkUpgradeConsent, requestKey: string) {
+    const { command, order, quote, creditFunded } = await createWorkUpgrade(actor, consent, requestKey, 'credit-funded');
+    if (!creditFunded) throw new WorkUpgradeSourceConflictError();
+    return { ...command, value: { order, quote, fulfilment: creditFunded } };
+  }
+  async function createWorkUpgrade(
+    actor: Actor,
+    consent: WorkUpgradeConsent,
+    requestKey: string,
+    funding: WorkUpgradeFunding,
+  ) {
     if (!readUpgradeEvidence) throw new GrantDeniedError();
     const { offerId, offerRevision, binding } = consent;
     if (typeof binding !== 'string' || !/^[a-f0-9]{64}$/.test(binding))
       throw new TypeError('Invalid Work upgrade quote binding');
-    const result = await createOrderWithConsent(actor, offerId, offerRevision, requestKey, binding);
-    const { workUpgrade, ...order } = result.value;
+    const command = await createOrderWithConsent(actor, offerId, offerRevision, requestKey, binding, funding);
+    const { workUpgrade, creditFunded, ...order } = command.value;
     if (!workUpgrade) throw new WorkUpgradeSourceConflictError();
-    return { ...result, value: { order, quote: workUpgrade } };
+    return { command, order, quote: workUpgrade, creditFunded };
   }
+  type CapturedOrderResult = Order & { workUpgrade?: WorkUpgradeReceipt; creditFunded?: CreditFundedWorkReceipt };
   async function createOrderWithConsent(
     actor: Actor,
     offerId: string,
     expectedOfferRevision: number,
     requestKey: string,
     upgradeBinding?: string,
+    funding: WorkUpgradeFunding = 'checkout',
   ) {
     const buyer = account(actor),
       r = route(buyer.accountId),
@@ -632,6 +651,7 @@ export function createCommerceCommands(config: {
     route(offerId);
     if (!Number.isSafeInteger(expectedOfferRevision) || expectedOfferRevision < 1)
       throw new TypeError('Invalid expected offer revision');
+    const creditFunded = funding === 'credit-funded';
     // Every actual attempt gets fresh parent/account evidence at its own T.
     function admission() {
       const parent = offerParentAnchor(offerId, work !== undefined);
@@ -668,6 +688,8 @@ export function createCommerceCommands(config: {
         const offer = parent.at(attempt.time);
         if (offer.workBuyout && work) {
           const workBuyout = await work.requireCurrent(offer.workBuyout, offer.creatorAccountId, actor, deadline);
+          if (creditFunded && !work.allowsCreditFunded(workBuyout, offer.creatorAccountId))
+            throw new GrantDeniedError();
           if (!readUpgradeEvidence || upgradeBinding === undefined || offer.revision !== expectedOfferRevision)
             return { workBuyout };
           try {
@@ -700,13 +722,14 @@ export function createCommerceCommands(config: {
       },
     );
     try {
-      return await runCommand<Order & { workUpgrade?: WorkUpgradeReceipt }>(
+      return await runCommand<CapturedOrderResult>(
         pool,
         {
           ...options(actor, r, 'commerce.order.create', requestKey, {
             offerId,
             expectedOfferRevision,
             ...(upgradeBinding === undefined ? {} : { upgradeBinding }),
+            ...(creditFunded ? { funding } : {}),
           }),
           authorization: sale.authorization,
         },
@@ -745,19 +768,23 @@ export function createCommerceCommands(config: {
           if (upgradeBinding !== undefined) {
             if (!capture.workBuyout || !capture.upgrade) throw new GrantDeniedError();
             if ('error' in capture.upgrade) throw capture.upgrade.error;
-            upgrade = requirePayableWorkUpgrade(
+            upgrade = requireAcceptedWorkUpgrade(
               offer,
               buyer.accountId,
               capture.upgrade.evidence,
               moneyPolicy,
               upgradeBinding,
+              funding,
             );
           }
+          if (creditFunded && !upgrade) throw new GrantDeniedError();
           await admitBenefitAcquisition(tx, buyer, id, capture);
           await declareCommerceCommandHistory(tx, 'commerce.order.create', {
             creatorAccountId: offer.creatorAccountId,
             buyerAccountId: buyer.accountId,
+            grantsEntitlement: creditFunded,
           });
+          const write = { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) };
           const order = await store.insertOrder(
             tx,
             r,
@@ -765,28 +792,55 @@ export function createCommerceCommands(config: {
               id,
               buyerAccountId: buyer.accountId,
               offer,
-              ...(upgrade ? { unitAmountMinor: upgrade.receipt.dueMinor } : {}),
+              ...(upgrade && !creditFunded ? { unitAmountMinor: upgrade.receipt.dueMinor } : {}),
             },
-            { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) },
+            write,
           );
-          if (upgrade && !(await reserveWorkUpgradeCredit(tx, id, capture.workBuyout!, upgrade.quote)))
+          if (upgrade && !(await reserveWorkUpgradeCredit(tx, id, capture.workBuyout!, upgrade.quote, funding)))
             throw new WorkUpgradeSourceConflictError();
+          const events: CommandEvent[] = [
+            {
+              type: 'com.rezics.commerce.order.created.v1',
+              subject: id,
+              data: { orderId: id, ...(order.workBuyout ? { testOnly: true } : {}) },
+            },
+          ];
+          if (creditFunded && upgrade) {
+            const completed = await store.fulfilCreditFundedWorkOrder(tx, order, upgrade.receipt.binding, {
+              ...write,
+              newEntitlementId: newId(r),
+            });
+            if (
+              !completed ||
+              (await finalizeWorkUpgradeCredit(tx, buyer.accountId, id, 'consumed')) !==
+                upgrade.quote.contributions.length
+            )
+              throw new WorkUpgradeSourceConflictError();
+            const entitlementId = completed.entitlement.id;
+            events.push({
+              type: 'com.rezics.commerce.entitlement.granted.v1',
+              subject: entitlementId,
+              data: { entitlementId, orderId: id },
+            });
+            return {
+              value: {
+                ...completed.order,
+                workUpgrade: upgrade.receipt,
+                creditFunded: { kind: 'credit-funded', entitlementId },
+              },
+              events,
+            };
+          }
           return {
             value: upgrade ? { ...order, workUpgrade: upgrade.receipt } : order,
-            events: [
-              {
-                type: 'com.rezics.commerce.order.created.v1',
-                subject: id,
-                data: { orderId: id, ...(order.workBuyout ? { testOnly: true } : {}) },
-              },
-            ],
+            events,
           };
         },
       );
     } catch (error) {
       if (upgradeBinding !== undefined || !(error instanceof IdempotencyConflictError)) throw error;
       const legacy = admission().authorization;
-      const replay = await runCommand<Order & { workUpgrade?: WorkUpgradeReceipt }>(
+      const replay = await runCommand<CapturedOrderResult>(
         pool,
         {
           ...options(actor, r, 'commerce.order.create', requestKey, { offerId }),
@@ -1325,6 +1379,8 @@ export function createCommerceCommands(config: {
               time: authoritativeTimeValue(command.time),
               newEntitlementId: newId(r),
               amountTaxMinor: snapshot.amountTaxMinor,
+              // The paid receipt's original observation survives later delivery or reconciliation.
+              recordFirstPaid: snapshot.status === 'complete' && snapshot.paymentStatus === 'paid',
             });
             if (!result.changed) throw new Unchanged();
             applied = result;
@@ -1460,6 +1516,7 @@ export function createCommerceCommands(config: {
     reviseOffer,
     createOrder,
     createWorkUpgradeOrder,
+    fulfilWorkUpgradeWithCredit,
     recordCheckout,
     beginCheckoutCreation,
     consumeCheckoutCreationAdmission,
