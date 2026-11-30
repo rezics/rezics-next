@@ -41,7 +41,11 @@ const questions = [
   },
 ] as const;
 const scale = { min: 0, max: 10, displayStep: 1 };
-const citations = questions.map(({ id: questionId, units, revision }) => ({ questionId, units, revision }));
+const citations: VoteCitation[] = questions.map(({ id: questionId, units, revision }) => ({
+  questionId,
+  units,
+  revision,
+}));
 
 type Revision = { body: DocumentSnapshot; voteCitations: VoteCitation[] };
 let revision: Revision | undefined;

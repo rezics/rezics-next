@@ -63,10 +63,7 @@ export function projectShareCardPage(loaded: SubjectPageLoad, target: ShareCardT
 export async function readShareCardPage(client: KernelClient, target: ShareCardTarget): Promise<ShareCardProjection> {
   if (!shareCardId.test(target.id)) return { kind: 'missing' };
   try {
-    return projectShareCardPage(
-      await loadSubjectPage(client, target.id, undefined, target.locale, { includeTermsAuthority: false }),
-      target,
-    );
+    return projectShareCardPage(await loadSubjectPage(client, target.id, undefined, target.locale), target);
   } catch (error) {
     return { kind: error instanceof PageReadError && concealed(error.status) ? 'missing' : 'unavailable' };
   }
