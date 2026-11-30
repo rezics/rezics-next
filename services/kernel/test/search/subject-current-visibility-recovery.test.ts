@@ -3,6 +3,7 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import type { SearchDriver } from '../../../../specs/search-driver.ts';
+import type { RelayScheduleObservation } from '../../src/events/relays.ts';
 import { assertCompleteSearch } from '../../src/search/complete-search.ts';
 import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import type { SubjectDocument } from '../../src/search/document.ts';
@@ -11,11 +12,12 @@ import { readSubjectIndexUuid, subjectGenerations, subjectIndexName } from '../.
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { subjectRelayIntent } from '../../src/search/subject-relay-recovery.ts';
-import { createDriverClient } from './support/driver-client.ts';
+import { createDriverClient, type DriverClient } from './support/driver-client.ts';
 import { searchProxy } from './support/outcome-proxy.ts';
 import type { ReleasedTransportBarrier } from './support/released-discovery-runtime.ts';
 
 type Point = { epoch: number | null; position: string };
+type Claim = Extract<RelayScheduleObservation, { kind: 'claim' }>;
 type Writer = {
   incarnation: string;
   owner_epoch: number;
@@ -53,6 +55,40 @@ async function reached(barrier: ReleasedTransportBarrier, detail: string) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function capturedSchedule(client: DriverClient) {
+  const capture = (await client.inspect()).workerStats?.subjectSchedule;
+  if (!capture) throw new Error('Missing ordinary Subject observations from the owned worker');
+  expect(capture.events.every((event) => event.atMs <= capture.sampledAtMs)).toBe(true);
+  return capture;
+}
+
+function lastClaim(events: RelayScheduleObservation[], consumer: string, home: number) {
+  const claim = events.findLast(
+    (event) => event.kind === 'claim' && event.consumer === consumer && event.partition === home,
+  );
+  return claim?.kind === 'claim' ? claim : undefined;
+}
+
+function releasedClaim(events: RelayScheduleObservation[], claim: Claim) {
+  const released = events.find(
+    (event) =>
+      event.kind === 'release' &&
+      event.session === claim.session &&
+      event.sequence > claim.sequence &&
+      event.consumer === claim.consumer &&
+      event.partition === claim.partition,
+  );
+  return released?.kind === 'release' ? released : undefined;
+}
+
+function observedReadGrant(events: RelayScheduleObservation[], consumer: string, home: number, sinceMs: number) {
+  return events.some((event) => {
+    if (event.kind !== 'claim' || event.consumer !== consumer || event.partition !== home) return false;
+    const release = releasedClaim(events, event);
+    return release?.outcome === 'read' && release.atMs >= sinceMs;
+  });
 }
 
 async function publishBook(driver: SearchDriver) {
@@ -116,12 +152,12 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
   let proof: ReleasedTransportBarrier | undefined;
   let nextSend: ReleasedTransportBarrier | undefined;
   try {
-    client = createDriverClient(proxy.url);
-    const driver = await client.init();
+    const managed = (client = createDriverClient(proxy.url, { observeSubjectSchedule: true }));
+    const driver = await managed.init();
     const release = await driver.request('anonymous', 'GET', '/v1/definitions/active');
     expect(release.status).toBe(200);
     expect(release.body).toMatchObject({ digest: bundledDigest, head: expect.any(Number) });
-    const resources = client.ledger().resources;
+    const resources = managed.ledger().resources;
     const database = resources.find((item) => item.kind === 'kernel_database');
     const prefix = resources.find((item) => item.kind === 'index_prefix')?.name;
     const pid = resources.find((item) => item.kind === 'worker_process')?.pid;
@@ -214,8 +250,23 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     lostAck = proxy.barrier({ ...bulk, phase: 'response' });
     await driver.indexing('running');
     await reached(lostAck, 'Original Subject bulk did not return from OpenSearch');
+    const { events: interruptedSchedule } = await capturedSchedule(managed);
+    const interruptedClaim = lastClaim(interruptedSchedule, consumer, book.home);
+    if (!interruptedClaim) throw new Error('Original worker did not record the held Subject claim');
+    expect(BigInt(interruptedClaim.through)).toBeGreaterThanOrEqual(BigInt(published.position));
+    expect(
+      interruptedSchedule.some(
+        (event) =>
+          event.kind === 'scan' &&
+          event.consumer === consumer &&
+          event.session === interruptedClaim.session &&
+          event.sequence < interruptedClaim.sequence &&
+          event.homes.some(({ partition, through }) => partition === book.home && through === interruptedClaim.through),
+      ),
+    ).toBe(true);
+    expect(releasedClaim(interruptedSchedule, interruptedClaim)).toBeUndefined();
     nextSend = proxy.barrier({ ...bulk, phase: 'request' });
-    const replacement = await client.restartWorker({ interrupt: true });
+    const replacement = await managed.restartWorker({ interrupt: true });
     expect(replacement.interruptedWorker).toEqual({ pid, signal: 'SIGKILL' });
     const nextPid = replacement.resources.filter((item) => item.kind === 'worker_process').at(-1)?.pid;
     expect(nextPid).toBeNumber();
@@ -246,10 +297,15 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     expect(await checkpoint(book.home)).toEqual(before);
 
     await reached(proof, 'Subject worker did not reach the proof boundary for the lost ACK');
+    const recoveringSchedule = await capturedSchedule(managed);
+    const recoveringClaim = lastClaim(recoveringSchedule.events, consumer, book.home);
+    if (!recoveringClaim) throw new Error('Replacement worker did not record the Subject recovery claim');
+    expect(recoveringClaim.session).not.toBe(interruptedClaim.session);
     const independent = await publishInAnotherHome(driver, book.home);
     const independentBirth = await birth(independent);
+    const independentDeadline = Date.now() + 60_000;
     await eventually(
-      Date.now() + 60_000,
+      independentDeadline,
       'The independent Subject home did not complete while original dispatch proof was held',
       () => checkpoint(independent.home),
       (point) => covers(point, independentBirth),
@@ -274,6 +330,12 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     expect(await writer(book)).toEqual(original);
     expect(await checkpoint(book.home)).toEqual(before);
     expect(await visible(book)).toEqual([hit]);
+    const independentSchedule = await eventually(
+      independentDeadline,
+      'Replacement worker did not record a completed grant for the independent Subject home',
+      () => capturedSchedule(managed),
+      ({ events }) => observedReadGrant(events, consumer, independent.home, recoveringSchedule.sampledAtMs),
+    );
 
     proof.release();
     await reached(nextSend, 'Replacement Subject worker did not resume the current Source batch');
@@ -332,6 +394,12 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     );
     await publiclyVisible(driver, book, deadline);
     await publiclyVisible(driver, independent, deadline);
+    await eventually(
+      deadline,
+      'Replacement worker did not record a completed grant for the recovered Subject home',
+      () => capturedSchedule(managed),
+      ({ events }) => observedReadGrant(events, consumer, book.home, independentSchedule.sampledAtMs),
+    );
     expect((await driver.request('anonymous', 'GET', '/v1/definitions/active')).body).toEqual(release.body);
     expect((await subjectGenerations(search, prefix)).active).toBe(generation);
     expect(await readSubjectIndexUuid(search, prefix, generation)).toBe(incarnation);

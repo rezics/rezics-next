@@ -32,6 +32,8 @@ export interface NativeVoter {
 export interface DriverClientOptions {
   /** Explicit opt-in for the original outcome suites; ordinary fixtures open only Search. */
   advancedSearch?: boolean;
+  /** Capture queue edges only in this fixture's ordinary Subject workers. */
+  observeSubjectSchedule?: boolean;
 }
 export interface DriverClient {
   /** Fixture-local names: 1..48 lowercase letters, digits or underscores; personas are reserved. */
@@ -104,7 +106,7 @@ function ownedResource(value: unknown): OwnedResource {
 /** Private per-factory transport. No runtime-owning module is imported into this process. */
 export function createDriverClient(
   endpoint = process.env.OPENSEARCH_URL,
-  { advancedSearch = false }: DriverClientOptions = {},
+  { advancedSearch = false, observeSubjectSchedule }: DriverClientOptions = {},
 ): DriverClient {
   if (!endpoint) throw new Error('OPENSEARCH_URL must name the real test node');
   const actualEndpoint = endpoint;
@@ -361,7 +363,15 @@ export function createDriverClient(
     init() {
       return (initializing ??= (async () => {
         try {
-          const ready = await admit<SupervisorReady>('init', { endpoint: actualEndpoint, advancedSearch }, STARTUP_MS);
+          const ready = await admit<SupervisorReady>(
+            'init',
+            {
+              endpoint: actualEndpoint,
+              advancedSearch,
+              ...(observeSubjectSchedule === undefined ? {} : { observeSubjectSchedule }),
+            },
+            STARTUP_MS,
+          );
           return {
             globalContext: ready.globalContext,
             async request(persona, method, path, body, headers) {

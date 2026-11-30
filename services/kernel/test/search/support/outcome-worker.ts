@@ -8,11 +8,13 @@ import { tree } from '../../../src/search/public-filter-codec.ts';
 import { PUBLIC_PREPARATION_WORKFLOW } from '../../../src/search/public-preparation-store.ts';
 import { createRatedSubjectSource } from '../../../src/search/rated-source.ts';
 import { discoveryConsumer, subjectConsumer } from '../../../src/search/consumer-name.ts';
+import { withSubjectScheduleObservation } from '../../../src/search/subject-schedule-observation.ts';
 import { readMembershipRouteKey } from '../../../src/access/membership-work-config.ts';
 import type { Pool } from 'pg';
 import { workerTestEnv } from '../../support/worker-env.ts';
 import { createOutcomeRpc, createOutcomeWorkerClock, OUTCOME_WORKER_READY_MESSAGE } from './outcome-rpc.ts';
 import { createSearchRunnerSlot } from './runner-slot.ts';
+import { createSubjectScheduleCapture, type SubjectScheduleSample } from './subject-schedule-capture.ts';
 
 /** Observations only: no credentials, source answers or inferred starter execution. */
 export interface WorkerStats {
@@ -25,6 +27,8 @@ export interface WorkerStats {
   stopped: boolean;
   /** Sampled from the actual WorkerConfig.clock; never readiness or Source lag evidence. */
   clockInstant: number;
+  /** Opt-in observations from the ordinary Subject scheduler in this worker process. */
+  subjectSchedule?: SubjectScheduleSample;
   /** Requested only by the selected failure inspection; no execution or readiness claim. */
   preparation?: Record<string, unknown>;
 }
@@ -284,14 +288,16 @@ function phase(name: string) {
 function initEnv(params: unknown): {
   env: Record<string, string | undefined>;
   searchDisabled: boolean;
+  observeSubjectSchedule: boolean;
 } {
   if (
     !record(params) ||
-    Object.keys(params).some((key) => key !== 'env' && key !== 'clock' && key !== 'searchDisabled') ||
+    Object.keys(params).some((key) => !['env', 'clock', 'searchDisabled', 'observeSubjectSchedule'].includes(key)) ||
     !record(params.env) ||
-    ('searchDisabled' in params && typeof params.searchDisabled !== 'boolean')
+    ('searchDisabled' in params && typeof params.searchDisabled !== 'boolean') ||
+    ('observeSubjectSchedule' in params && typeof params.observeSubjectSchedule !== 'boolean')
   ) {
-    throw new Error('init requires {env}, optional private clock state and optional Search-disabled mode');
+    throw new Error('init requires {env} with optional clock and boolean searchDisabled or observeSubjectSchedule');
   }
   const env: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(params.env)) {
@@ -301,6 +307,7 @@ function initEnv(params: unknown): {
   return {
     env: { ...process.env, ...workerTestEnv(env) },
     searchDisabled: params.searchDisabled === true,
+    observeSubjectSchedule: params.observeSubjectSchedule === true,
   };
 }
 
@@ -308,7 +315,7 @@ function initEnv(params: unknown): {
 export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' | 'clock'> = {}) {
   const workerClock = createOutcomeWorkerClock(overrides.clock);
   const slot = createSearchRunnerSlot();
-  const observations: Omit<WorkerStats, 'clockInstant'> = {
+  const observations: Omit<WorkerStats, 'clockInstant' | 'subjectSchedule'> = {
     defaultModules: [],
     registeredModules: [],
     registrationCounts: {},
@@ -317,7 +324,12 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
     searchStarterInvocations: 0,
     stopped: false,
   };
-  const stats = (): WorkerStats => ({ ...structuredClone(observations), clockInstant: workerClock.clock().getTime() });
+  let subjectSchedule: ReturnType<typeof createSubjectScheduleCapture> | undefined;
+  const stats = (): WorkerStats => ({
+    ...structuredClone(observations),
+    clockInstant: workerClock.clock().getTime(),
+    ...(subjectSchedule ? { subjectSchedule: subjectSchedule.snapshot() } : {}),
+  });
   let initialized = false;
   let ready = false;
   let closing = false;
@@ -385,15 +397,19 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
                     );
                     context.addEffects(effects);
                   },
-                  addService(original) {
+                  addService(original, serviceOptions) {
                     // Search also owns retention/erasure services. Adopt only the actual
                     // runner returned by its post-launch starter, retaining every service.
                     const isRunner = (service: Awaited<ReturnType<typeof original>>) =>
                       module.name === 'search' && 'refresh' in service && typeof service.refresh === 'function';
+                    const capture =
+                      module.name === 'search' && serviceOptions?.servesOriginals ? subjectSchedule : undefined;
                     const start = async () => {
                       const ordinal = ++serviceOrdinal;
                       phase(`service:start module=${module.name} service=${ordinal}`);
-                      const service = await original();
+                      const service = await (capture
+                        ? withSubjectScheduleObservation(capture.observe, original)
+                        : original());
                       observations.startedServices[module.name] = (observations.startedServices[module.name] ?? 0) + 1;
                       if (isRunner(service)) observations.searchStarterInvocations += 1;
                       phase(`service:ready module=${module.name} service=${ordinal}`);
@@ -557,6 +573,7 @@ export function createOutcomeWorker(overrides: Pick<WorkerConfig, 'kernelPool' |
       const options = initEnv(params);
       if (initialized) throw new Error('Outcome worker init already attempted');
       if (record(params) && 'clock' in params) workerClock.initialize(params.clock);
+      if (options.observeSubjectSchedule) subjectSchedule = createSubjectScheduleCapture();
       initialized = true;
       return (starting = init(options.env, options.searchDisabled));
     }

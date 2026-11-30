@@ -1,0 +1,81 @@
+import { expect, test } from 'bun:test';
+import type { RelayScheduleObservation } from '../../src/events/relays.ts';
+import {
+  currentSubjectScheduleObservation,
+  withSubjectScheduleObservation,
+} from '../../src/search/subject-schedule-observation.ts';
+import { createSubjectScheduleCapture } from './support/subject-schedule-capture.ts';
+
+const base = (sequence: number) => ({ consumer: 'search_subjects_g1', session: 'runner', sequence, atMs: sequence });
+const reset = (sequence: number): RelayScheduleObservation => ({ ...base(sequence), kind: 'reset' });
+const scan = (sequence: number, homes: number): RelayScheduleObservation => ({
+  ...base(sequence),
+  kind: 'scan',
+  homes: Array.from({ length: homes }, (_, partition) => ({ partition, through: '1' })),
+});
+
+test('the installed starter observation remains local to its asynchronous fixture', async () => {
+  const first = createSubjectScheduleCapture();
+  const second = createSubjectScheduleCapture();
+  const resumeFirst = Promise.withResolvers<void>();
+  const pending = withSubjectScheduleObservation(first.observe, async () => {
+    await resumeFirst.promise;
+    expect(currentSubjectScheduleObservation()).toBe(first.observe);
+    currentSubjectScheduleObservation()?.(reset(1));
+  });
+  try {
+    expect(currentSubjectScheduleObservation()).toBeUndefined();
+    await withSubjectScheduleObservation(second.observe, async () => {
+      await Promise.resolve();
+      expect(currentSubjectScheduleObservation()).toBe(second.observe);
+      currentSubjectScheduleObservation()?.(reset(2));
+    });
+  } finally {
+    resumeFirst.resolve();
+    await pending;
+  }
+  expect(currentSubjectScheduleObservation()).toBeUndefined();
+  expect(first.snapshot().events).toEqual([reset(1)]);
+  expect(second.snapshot().events).toEqual([reset(2)]);
+});
+
+test('Subject capture retains the most recent events in arrival order across runner sessions', () => {
+  const capture = createSubjectScheduleCapture({ maxEvents: 3, maxHomes: 10 });
+  capture.observe(reset(0));
+  capture.observe(scan(1, 1));
+  const nextSession = { ...reset(0), session: 'replacement' };
+  capture.observe(nextSession);
+  capture.observe({ ...reset(1), session: nextSession.session });
+  capture.observe({ ...reset(2), session: nextSession.session });
+
+  const before = performance.now();
+  const sampled = capture.snapshot();
+  expect(sampled.sampledAtMs).toBeGreaterThanOrEqual(before);
+  expect(sampled.sampledAtMs).toBeLessThanOrEqual(performance.now());
+  expect(sampled.events.map(({ session, sequence }) => [session, sequence])).toEqual([
+    ['replacement', 0],
+    ['replacement', 1],
+    ['replacement', 2],
+  ]);
+  expect(sampled.dropped).toBe(2);
+});
+
+test('Subject capture drops a whole prefix to stay under the total scan-home limit', () => {
+  const capture = createSubjectScheduleCapture({ maxEvents: 8, maxHomes: 3 });
+  capture.observe(scan(0, 2));
+  capture.observe(reset(1));
+  capture.observe(scan(2, 2));
+
+  const sampled = capture.snapshot();
+  expect(sampled.events).toEqual([reset(1), scan(2, 2)]);
+  expect(sampled.dropped).toBe(1);
+  const observedScan = sampled.events[1];
+  if (observedScan?.kind !== 'scan') throw new Error('Expected a sampled scan');
+  observedScan.homes.length = 0;
+  expect(capture.snapshot().events).toEqual([reset(1), scan(2, 2)]);
+
+  capture.observe(scan(3, 4));
+  expect(capture.snapshot()).toMatchObject({ events: [], dropped: 4 });
+  capture.observe(reset(4));
+  expect(capture.snapshot()).toMatchObject({ events: [reset(4)], dropped: 4 });
+});

@@ -219,6 +219,9 @@ the field as `null`.
   `observedGrants`. A gap or scheduler replacement ends coverage. `reset` ends ready coverage while admitted grants
   can still drain. Use explicit `readiness` spans only for disjoint time coverage. A scan head or a successful grant
   does not establish an exact Book's enqueue, settlement, checkpoint, or retry deadline.
+  In the installed outcome fixture, enable `observeSubjectSchedule` and read `workerStats.subjectSchedule` as a
+  bounded snapshot. Its `events` are the raw observations and `dropped` records evicted events. Keep each worker
+  process in a separate capture window around a restart. Its `sampledAtMs` uses that process's local monotonic clock.
 
 Only compare queue ages and rates for matched capture windows and workload. This optional readout reports observed
 intervals and custody frontiers. Sustained throughput still requires the comparable native workload.

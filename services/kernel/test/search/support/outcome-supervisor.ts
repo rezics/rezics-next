@@ -59,6 +59,7 @@ export interface SupervisorObservation {
   interruptedWorker?: { pid: number; signal: 'SIGKILL' };
   lostAliasResponses?: number;
 }
+type WorkerInitialization = { env: Record<string, string | undefined>; observeSubjectSchedule?: true };
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -93,7 +94,7 @@ function supervise(parent: OutcomeRpc) {
   let preparationClient: Promise<WorkClient> | undefined;
   let releasedBook: ReturnType<typeof createReleasedBookImport> | undefined;
   let proxy: Awaited<ReturnType<typeof searchProxy>> | undefined;
-  let workerEnvironment: Record<string, string | undefined> | undefined;
+  let workerInitialization: WorkerInitialization | undefined;
   let worker: ChildProcess | undefined;
   let workerRpc: OutcomeRpc | undefined;
   let workerExit: Promise<{ code: number | null; signal: string | null }> | undefined;
@@ -168,11 +169,11 @@ function supervise(parent: OutcomeRpc) {
       if (errors.length) throw new AggregateError(errors, 'Owned worker cleanup failed');
     })());
   }
-  async function launchWorker(env: Record<string, string | undefined>) {
+  async function launchWorker(initialization: WorkerInitialization) {
     const child = fork(`${import.meta.dir}/outcome-worker.ts`, [], {
       execPath: process.execPath,
       // SQL modules load before the IPC init handler: use this world's database and its prepared analysis cache.
-      env: outcomeWorkerProcessEnvironment(env),
+      env: outcomeWorkerProcessEnvironment(initialization.env),
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     worker = child;
@@ -260,7 +261,7 @@ function supervise(parent: OutcomeRpc) {
     if (!child.pid) throw new Error('Worker has no process identity');
     await own({ kind: 'worker_process', pid: child.pid });
     await ipcReady;
-    const stats = await workerRpc.request<WorkerStats>('init', { env });
+    const stats = await workerRpc.request<WorkerStats>('init', initialization);
     observation.workerStats = stats;
     return stats;
   }
@@ -350,7 +351,11 @@ function supervise(parent: OutcomeRpc) {
       }
     })());
   }
-  async function init(endpoint: string, advancedSearch: boolean): Promise<SupervisorReady> {
+  async function init(
+    endpoint: string,
+    advancedSearch: boolean,
+    observeSubjectSchedule: boolean,
+  ): Promise<SupervisorReady> {
     try {
       await own({ kind: 'index_prefix', name: prefix });
       proxy = await searchProxy(endpoint);
@@ -426,8 +431,8 @@ function supervise(parent: OutcomeRpc) {
         OPENSEARCH_URL: proxy.url,
         KERNEL_SEARCH_PREFIX: prefix,
       });
-      workerEnvironment = env;
-      const workerStats = await launchWorker(env);
+      workerInitialization = observeSubjectSchedule ? { env, observeSubjectSchedule: true } : { env };
+      const workerStats = await launchWorker(workerInitialization);
       ready = true;
       return { globalContext: semantic.globalContext, indexPrefix: prefix, workerStats };
     } catch (error) {
@@ -592,7 +597,7 @@ function supervise(parent: OutcomeRpc) {
       try {
         await stopWorker(interrupt);
         stoppingWorker = undefined;
-        await launchWorker(workerEnvironment!);
+        await launchWorker(workerInitialization!);
         return snapshot();
       } catch (error) {
         if (interrupt && !exited) stoppingWorker = undefined;
@@ -625,16 +630,18 @@ function supervise(parent: OutcomeRpc) {
       }
       if (sealed) throw new Error('Search supervisor is closing');
       if (method === 'init') {
-        exact(params, ['endpoint', 'advancedSearch']);
+        exact(params, ['endpoint', 'advancedSearch', 'observeSubjectSchedule']);
         if (typeof params.endpoint !== 'string') throw new Error('init requires endpoint');
         if (params.advancedSearch !== undefined && typeof params.advancedSearch !== 'boolean')
           throw new Error('advancedSearch must be a boolean');
+        if (params.observeSubjectSchedule !== undefined && typeof params.observeSubjectSchedule !== 'boolean')
+          throw new Error('observeSubjectSchedule must be a boolean');
         const endpoint = new URL(params.endpoint);
         if (!['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password)
           throw new Error('Invalid OpenSearch endpoint');
         if (initialized) throw new Error('Search supervisor init already attempted');
         initialized = true;
-        return (starting = init(endpoint.href, params.advancedSearch === true));
+        return (starting = init(endpoint.href, params.advancedSearch === true, params.observeSubjectSchedule === true));
       }
       if (
         ![
