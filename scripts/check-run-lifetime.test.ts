@@ -1,7 +1,17 @@
 import { afterAll, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { releaseCheckGit, stageCheckGit } from './check-git.ts';
@@ -1329,6 +1339,115 @@ test('maintenance releases an observed pre-command cancellation only after exact
     releaseKind: 'cancelled-before-command',
   });
   expect(existsSync(snapshot.workspace)).toBe(false);
+  expect(await getCheckRunStatus(invocationId, options)).toMatchObject({
+    phase: 'unknown',
+    snapshotCustody: 'removed',
+    cancellation: { requested: true, signal: 15 },
+    failure,
+    native: null,
+    final: null,
+    physicalCleanup: observed.observation,
+  });
+});
+
+test('maintenance releases cancelled checks only after exact published replay and frozen overlay proof', async () => {
+  const root = fixtureRoot();
+  const { candidate, sourceRevision: base } = gitCandidate(root);
+  const stateDirectory = privateDirectory(root, 'state');
+  const options = { stateDirectory, readIoPressure: () => 0 };
+  writeFileSync(join(candidate, 'source.txt'), 'first original change\n');
+  writeFileSync(join(candidate, 'remove.txt'), 'removed by the staged source\n');
+  git(candidate, ['add', '--', 'source.txt', 'remove.txt']);
+  git(candidate, ['commit', '-m', 'first original change']);
+  const firstOriginal = git(candidate, ['rev-parse', 'HEAD']);
+  writeFileSync(join(candidate, 'mode.txt'), 'second original change\n');
+  git(candidate, ['add', '--', 'mode.txt']);
+  git(candidate, ['commit', '-m', 'second original change']);
+  const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
+  const literalPath = 'staged [source].txt';
+  writeFileSync(join(candidate, literalPath), 'retained staged path\n');
+  git(candidate, ['add', '--', literalPath]);
+  git(candidate, ['rm', '--', 'remove.txt']);
+  chmodSync(join(candidate, 'mode.txt'), 0o755);
+  git(candidate, ['add', '--', 'mode.txt']);
+  const workingSource = 'retained working bytes\n';
+  writeFileSync(join(candidate, 'source.txt'), workingSource);
+  const frozen = await prepareCandidateSnapshot(candidate, sourceRevision);
+  const snapshot = { ...frozen, sourceSha256: frozen.sourceHash };
+
+  const published = join(root, 'published');
+  git(candidate, ['worktree', 'add', '-b', 'published', published, base]);
+  writeFileSync(join(published, 'unrelated.txt'), 'independent dev change\n');
+  git(published, ['add', '--', 'unrelated.txt']);
+  git(published, ['commit', '-m', 'independent dev change']);
+  git(published, ['cherry-pick', firstOriginal, sourceRevision]);
+  const replay = git(published, ['rev-parse', 'HEAD']);
+  expect(replay).not.toBe(sourceRevision);
+  git(published, ['update-ref', 'refs/remotes/origin/dev', replay]);
+
+  const registered = await registerCheckRunInvocation(
+    { ...binding(), sourceRevision, indexTree: frozen.indexTree, sourceSha256: frozen.sourceHash },
+    { ...options, candidateWorkspace: candidate, snapshot, returns: [] },
+  );
+  const { invocationId, nonce } = registered;
+  const physical = { host: 'a', run: 'original-run-1' };
+  const failure = 'original cancellation before command launch';
+  const maintain = (publishedReplayBase = replay, apply = true) =>
+    maintainCheckRunSnapshots({ ...options, apply, limit: 1, publishedReplayBase });
+  await markCheckRunQueued(invocationId, nonce, options);
+  await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
+  await cancelCheckRunInvocation(invocationId, nonce, 15, options);
+  const original = await setCheckRunUnknown(invocationId, nonce, failure, { ...options, preCommandPhysical: physical });
+  expect((await maintain()).items[0]).toMatchObject({ disposition: 'retained' });
+  const observed = reconcileCheckRunPhysicalCleanup(physical, original, precommandCleanup(), 'unknown');
+  if (observed.disposition !== 'physical-cleanup') throw new Error('expected the bound cleanup of the fixture');
+  await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
+
+  await expect(maintainCheckRunSnapshots({ ...options, limit: 2, publishedReplayBase: replay })).rejects.toThrow(
+    'requires --limit 1',
+  );
+  writeFileSync(join(published, literalPath), 'retained staged path\n');
+  git(published, ['add', '--', literalPath]);
+  git(published, ['rm', '--', 'remove.txt']);
+  git(published, ['commit', '-m', 'publish the staged paths except the mode']);
+  const incomplete = git(published, ['rev-parse', 'HEAD']);
+  git(published, ['update-ref', 'refs/remotes/origin/dev', incomplete]);
+  expect((await maintain()).items[0]).toMatchObject({
+    disposition: 'retained',
+    reason: 'check-run: staged source paths differ from the published dev tree',
+  });
+
+  chmodSync(join(published, 'mode.txt'), 0o755);
+  git(published, ['add', '--', 'mode.txt']);
+  git(published, ['commit', '-m', 'publish the staged mode']);
+  git(published, ['update-ref', 'refs/remotes/origin/dev', git(published, ['rev-parse', 'HEAD'])]);
+  expect((await maintain()).items[0]).toMatchObject({
+    disposition: 'retained',
+    reason: 'check-run: working source paths differ from the published dev tree',
+  });
+
+  writeFileSync(join(published, 'source.txt'), workingSource);
+  git(published, ['add', '--', 'source.txt']);
+  git(published, ['commit', '-m', 'publish the exact working bytes']);
+  const live = git(published, ['rev-parse', 'HEAD']);
+  git(published, ['update-ref', 'refs/remotes/origin/dev', live]);
+  expect((await maintain(live, false)).items[0]).toMatchObject({
+    disposition: 'retained',
+    reason: 'check-run: published replay does not match the exact frozen commit sequence',
+  });
+  writeFileSync(join(snapshot.workspace, 'source.txt'), 'changed after the original capture\n');
+  expect((await maintain(replay, false)).items[0]).toMatchObject({
+    disposition: 'retained',
+    reason: 'check-run: frozen source identity or published dev changed during replay proof',
+  });
+  writeFileSync(join(snapshot.workspace, 'source.txt'), workingSource);
+  expect((await maintain(replay, false)).items[0]).toMatchObject({ disposition: 'ready' });
+  expect(existsSync(snapshot.workspace)).toBe(true);
+  expect((await maintain()).items[0]).toMatchObject({
+    disposition: 'removed',
+    releaseKind: 'cancelled-before-command',
+  });
+  expect(existsSync(snapshot.scratch)).toBe(false);
   expect(await getCheckRunStatus(invocationId, options)).toMatchObject({
     phase: 'unknown',
     snapshotCustody: 'removed',

@@ -3427,7 +3427,7 @@ function usage(): string {
     '  bun scripts/check-run-settlement.ts cancel <invocation-id> [--signal 1|2|15] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts reconcile <invocation-id> [--cleanup-only] [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts reconcile --descriptor <absolute-private-json> [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
-    '  bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--limit 1-64] [--apply] [--max-removals 0-2] [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--limit 1-64] [--published-replay-base <full-commit-id>] [--apply] [--max-removals 0-2] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts retire-cancelled-snapshot --decision <absolute-private-json> [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts retire-upload-failed-snapshot --decision <absolute-private-json> --transcript <absolute-private-file> [--state-dir <absolute-dir>]',
@@ -3440,7 +3440,10 @@ async function main(): Promise<void> {
   const stateAt = args.indexOf('--state-dir');
   const stateDirectory = stateAt >= 0 ? args[stateAt + 1] : undefined;
   const stateOptions = stateDirectory ? { stateDirectory } : {};
+  const replayBaseFlag = '--published-replay-base';
   try {
+    if (operation !== 'maintain' && args.includes(replayBaseFlag))
+      throw new Error(`${replayBaseFlag} is only valid for maintain`);
     if (operation === 'register') {
       const bindingAt = args.indexOf('--binding');
       const file = bindingAt >= 0 ? args[bindingAt + 1] : undefined;
@@ -3550,15 +3553,19 @@ async function main(): Promise<void> {
       const cursorAt = args.indexOf('--cursor');
       const limitAt = args.indexOf('--limit');
       const removalsAt = args.indexOf('--max-removals');
+      const replayBaseAt = args.indexOf(replayBaseFlag);
       const cursor = cursorAt < 0 ? null : args[cursorAt + 1]!;
       const limit = limitAt < 0 ? 32 : Number(args[limitAt + 1]);
       const maxRemovals = removalsAt < 0 ? 2 : Number(args[removalsAt + 1]);
+      const publishedReplayBase = replayBaseAt < 0 ? undefined : args[replayBaseAt + 1];
       if (
         (cursorAt >= 0 && !cursor) ||
         (limitAt >= 0 && (!Number.isSafeInteger(limit) || limit < 1 || limit > CHECK_RUN_SETTLEMENT_MAX_ITEMS)) ||
         (removalsAt >= 0 && (!Number.isSafeInteger(maxRemovals) || maxRemovals < 0 || maxRemovals > 2))
       )
         throw new Error('maintain needs a valid cursor, a page limit from 1-64, and a removal limit from 0-2');
+      if (replayBaseAt >= 0 && (!publishedReplayBase || args.lastIndexOf(replayBaseFlag) !== replayBaseAt))
+        throw new Error(`maintain needs one ${replayBaseFlag} commit`);
       const checkRun = await import('./check-run.ts');
       const report = await checkRun.maintainCheckRunSnapshots({
         ...stateOptions,
@@ -3566,6 +3573,7 @@ async function main(): Promise<void> {
         limit,
         maxRemovals,
         apply: args.includes('--apply'),
+        ...(publishedReplayBase === undefined ? {} : { publishedReplayBase }),
       });
       process.stdout.write(`${JSON.stringify(report)}\n`);
     } else {

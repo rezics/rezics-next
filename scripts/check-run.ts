@@ -800,6 +800,9 @@ function cleanupWorktree(worktree: string, scratch: string): void {
 
 export const CHECK_RUN_MAINTENANCE_IO_PRESSURE_LIMIT = 20;
 export const CHECK_RUN_MAINTENANCE_MAX_REMOVALS = 2;
+const CHECK_RUN_SOURCE_REPLAY_MAX_COMMITS = 16;
+const CHECK_RUN_SOURCE_REPLAY_MAX_PATHS = 128;
+const gitObjectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 
 export type CheckRunSnapshotMaintenanceItem = {
   invocationId: string;
@@ -831,6 +834,7 @@ type CheckRunSnapshotMaintenanceOptions = CheckRunStateOptions & {
   limit?: number;
   apply?: boolean;
   maxRemovals?: number;
+  publishedReplayBase?: string;
   /** Injectable only for focused tests; production reads the host's PSI sample. */
   readIoPressure?: () => number | null;
 };
@@ -972,29 +976,192 @@ function assertExactSnapshotWorktree(record: CheckRunInvocationRecord, { allowMi
     );
 }
 
-function isExactPublishedCherryPick(workspace: string, original: string, covering: string): boolean {
-  const originalParents = git(workspace, ['show', '-s', '--format=%P', original]).split(' ');
-  const coveringParents = git(workspace, ['show', '-s', '--format=%P', covering]).split(' ');
-  const [originalBase] = originalParents;
-  const [coveringBase] = coveringParents;
-  if (
-    originalParents.length !== 1 ||
-    coveringParents.length !== 1 ||
-    !originalBase ||
-    !coveringBase ||
-    gitResult(workspace, ['merge-base', '--is-ancestor', originalBase, coveringBase]).exitCode !== 0
-  )
-    return false;
+const sourceReplayGitEnv = { GIT_NO_REPLACE_OBJECTS: '1', GIT_OPTIONAL_LOCKS: '0' };
+const sourceReplayDiffOptions = ['--ignore-submodules=none'];
+
+function singleParent(workspace: string, commit: string, environment?: NodeJS.ProcessEnv): string | undefined {
+  const parent = git(workspace, ['show', '-s', '--format=%P', commit], environment);
+  return gitObjectId.test(parent) ? parent : undefined;
+}
+
+function sameRawCommitDiff(
+  workspace: string,
+  sourceRange: [base: string, tip: string],
+  replayRange: [base: string, tip: string],
+  sourceReplay = false,
+): boolean {
   // Raw records bind every old/new mode, object and path, including deletions. Compare the full NUL stream.
-  const args = ['--no-commit-id', '--no-abbrev', '--no-renames', '--raw', '-r', '-z'];
-  const source = gitResult(workspace, ['diff-tree', ...args, originalBase, original]);
-  const replay = gitResult(workspace, ['diff-tree', ...args, coveringBase, covering]);
+  const args = [
+    'diff-tree',
+    '--no-commit-id',
+    '--no-abbrev',
+    '--no-renames',
+    ...(sourceReplay ? sourceReplayDiffOptions : []),
+    '--raw',
+    '-r',
+    '-z',
+  ];
+  const environment = sourceReplay ? sourceReplayGitEnv : undefined;
+  const source = gitResult(workspace, [...args, ...sourceRange], environment);
+  const replay = gitResult(workspace, [...args, ...replayRange], environment);
   return (
     source.exitCode === 0 &&
     replay.exitCode === 0 &&
     source.stdout.length > 0 &&
     Buffer.compare(source.stdout, replay.stdout) === 0
   );
+}
+
+function isExactPublishedCherryPick(workspace: string, original: string, covering: string): boolean {
+  const originalBase = singleParent(workspace, original);
+  const coveringBase = singleParent(workspace, covering);
+  return (
+    originalBase !== undefined &&
+    coveringBase !== undefined &&
+    gitResult(workspace, ['merge-base', '--is-ancestor', originalBase, coveringBase]).exitCode === 0 &&
+    sameRawCommitDiff(workspace, [originalBase, original], [coveringBase, covering])
+  );
+}
+
+function hasExactRegisteredStagedIndex(workspace: string, indexTree: string): boolean {
+  const args = ['diff', '--no-ext-diff'];
+  return (
+    gitResult(workspace, [...args, '--cached', '--quiet', indexTree, '--']).exitCode === 0 &&
+    gitResult(workspace, [...args, '--quiet', '--']).exitCode === 0 &&
+    git(workspace, ['ls-files', '--others', '--exclude-standard', '-z']) === ''
+  );
+}
+
+function hasExactPublishedReplay(workspace: string, original: string, replay: string, published: string): boolean {
+  const base = git(workspace, ['--no-replace-objects', 'merge-base', '--all', original, published]);
+  if (!gitObjectId.test(base) || original === base) return false;
+  for (let count = 0; original !== base; count++) {
+    if (count === CHECK_RUN_SOURCE_REPLAY_MAX_COMMITS) return false;
+    const originalParent = singleParent(workspace, original, sourceReplayGitEnv);
+    const replayParent = singleParent(workspace, replay, sourceReplayGitEnv);
+    if (
+      originalParent === undefined ||
+      replayParent === undefined ||
+      !sameRawCommitDiff(workspace, [originalParent, original], [replayParent, replay], true)
+    )
+      return false;
+    original = originalParent;
+    replay = replayParent;
+  }
+  return gitResult(workspace, ['--no-replace-objects', 'merge-base', '--is-ancestor', base, replay]).exitCode === 0;
+}
+
+function sourceReplayPaths(workspace: string, args: string[]): string[] {
+  const result = gitResult(workspace, args, sourceReplayGitEnv);
+  const decoded = result.stdout.toString('utf8');
+  if (result.exitCode !== 0 || (decoded && !decoded.endsWith('\0')) || !Buffer.from(decoded).equals(result.stdout))
+    throw new CheckRunUnavailable('check-run: cannot read exact frozen source paths for published replay');
+  return decoded ? decoded.slice(0, -1).split('\0') : [];
+}
+
+function frozenWorkingSourcePaths(workspace: string, indexTree: string): string[] {
+  const index = gitResult(
+    workspace,
+    [
+      'diff',
+      '--cached',
+      '--quiet',
+      '--no-ext-diff',
+      '--ita-visible-in-index',
+      ...sourceReplayDiffOptions,
+      indexTree,
+      '--',
+    ],
+    sourceReplayGitEnv,
+  );
+  if (
+    index.exitCode !== 0 ||
+    sourceReplayPaths(workspace, ['ls-files', '--others', '--exclude-standard', '-z']).length > 0 ||
+    sourceReplayPaths(workspace, ['ls-files', '-v', '-z']).some((entry) => !entry.startsWith('H '))
+  )
+    throw new CheckRunUnavailable('check-run: frozen index differs from its record or has hidden or untracked source');
+
+  // Working-mode capture restores the caller's index after copying the caller's actual working bytes.
+  return sourceReplayPaths(workspace, [
+    '-c',
+    'core.fsmonitor=false',
+    '-c',
+    'core.fileMode=true',
+    '-c',
+    'core.trustctime=true',
+    '-c',
+    'core.checkStat=default',
+    'diff-files',
+    '--no-renames',
+    ...sourceReplayDiffOptions,
+    '--name-only',
+    '-z',
+    '--',
+  ]);
+}
+
+const sourceReplayTree = ['--literal-pathspecs', 'ls-tree', '-r', '-z', '--full-tree'];
+
+function hasPublishedStagedPaths(workspace: string, indexTree: string, published: string, paths: string[]): boolean {
+  if (paths.length === 0) return true;
+  const staged = gitResult(workspace, [...sourceReplayTree, indexTree, '--', ...paths], sourceReplayGitEnv);
+  const live = gitResult(workspace, [...sourceReplayTree, published, '--', ...paths], sourceReplayGitEnv);
+  return staged.exitCode === 0 && live.exitCode === 0 && staged.stdout.equals(live.stdout);
+}
+
+function hasPublishedWorkingPaths(workspace: string, published: string, paths: string[]): boolean {
+  return paths.every((path) => {
+    const live = gitResult(workspace, [...sourceReplayTree, published, '--', path], sourceReplayGitEnv);
+    if (live.exitCode !== 0) return false;
+    const absolute = resolve(workspace, path);
+    const stat = lstatSync(absolute, { throwIfNoEntry: false });
+    if (stat === undefined) return live.stdout.length === 0;
+    if (!stat.isFile() || realpathSync(absolute) !== absolute) return false;
+    const mode = (stat.mode & 0o100) === 0 ? '100644' : '100755';
+    const blob = git(workspace, ['hash-object', '--no-filters', '--', path], sourceReplayGitEnv);
+    return live.stdout.equals(Buffer.from(`${mode} blob ${blob}\t${path}\0`));
+  });
+}
+
+async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, replay: string): Promise<void> {
+  const workspace = record.snapshot!.workspace;
+  const { sourceRevision, indexTree, sourceSha256 } = record.binding;
+  const dev = ['--no-replace-objects', 'rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'];
+  const published = git(workspace, dev);
+  const working = frozenWorkingSourcePaths(workspace, indexTree);
+  if (
+    git(workspace, ['--no-replace-objects', 'rev-parse', '--verify', `${replay}^{commit}`]) !== replay ||
+    gitResult(workspace, ['--no-replace-objects', 'merge-base', '--is-ancestor', replay, published]).exitCode !== 0 ||
+    !hasExactPublishedReplay(workspace, sourceRevision, replay, published)
+  )
+    throw new CheckRunUnavailable('check-run: published replay does not match the exact frozen commit sequence');
+  const staged = sourceReplayPaths(workspace, [
+    'diff-tree',
+    '--no-commit-id',
+    '--no-renames',
+    ...sourceReplayDiffOptions,
+    '--name-only',
+    '-r',
+    '-z',
+    sourceRevision,
+    indexTree,
+  ]);
+  const changes = new Set([...staged, ...working]).size;
+  if (changes === 0 || changes > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
+    throw new CheckRunUnavailable('check-run: frozen source path count is outside the published replay bound');
+  if ((await inputFingerprint(workspace, workspaceFiles(workspace))) !== sourceSha256)
+    throw new CheckRunUnavailable('check-run: frozen source identity or published dev changed during replay proof');
+  if (!hasPublishedStagedPaths(workspace, indexTree, published, staged))
+    throw new CheckRunUnavailable('check-run: staged source paths differ from the published dev tree');
+  if (!hasPublishedWorkingPaths(workspace, published, working))
+    throw new CheckRunUnavailable('check-run: working source paths differ from the published dev tree');
+  const currentWorking = frozenWorkingSourcePaths(workspace, indexTree);
+  if (
+    currentWorking.length !== working.length ||
+    currentWorking.some((path, index) => path !== working[index]) ||
+    git(workspace, dev) !== published
+  )
+    throw new CheckRunUnavailable('check-run: frozen source identity or published dev changed during replay proof');
 }
 
 async function assertPublishedSnapshot(
@@ -1009,9 +1176,7 @@ async function assertPublishedSnapshot(
   const covering = coverage?.commit ?? published;
   const exactIndex =
     coverage?.kind === 'reviewed-staged'
-      ? gitResult(workspace, ['diff', '--no-ext-diff', '--cached', '--quiet', indexTree, '--']).exitCode === 0 &&
-        gitResult(workspace, ['diff', '--no-ext-diff', '--quiet', '--']).exitCode === 0 &&
-        git(workspace, ['ls-files', '--others', '--exclude-standard', '-z']) === ''
+      ? hasExactRegisteredStagedIndex(workspace, indexTree)
       : git(workspace, ['rev-parse', `${revision}^{tree}`]) === indexTree &&
         git(workspace, ['--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=normal']) === '';
   if (
@@ -1113,6 +1278,9 @@ export async function maintainCheckRunSnapshots(
   const apply = options.apply ?? false;
   const limit = options.limit ?? 32;
   const maxRemovals = options.maxRemovals ?? CHECK_RUN_MAINTENANCE_MAX_REMOVALS;
+  const publishedReplayBase = options.publishedReplayBase;
+  if (publishedReplayBase !== undefined && (limit !== 1 || !gitObjectId.test(publishedReplayBase)))
+    throw new Error('check-run: --published-replay-base requires --limit 1 and a full commit ID');
   if (!Number.isSafeInteger(maxRemovals) || maxRemovals < 0 || maxRemovals > CHECK_RUN_MAINTENANCE_MAX_REMOVALS)
     throw new Error(`check-run: maintenance removals must be between 0 and ${CHECK_RUN_MAINTENANCE_MAX_REMOVALS}`);
   const pressureSource = options.readIoPressure ?? readCheckRunIoPressure;
@@ -1194,7 +1362,32 @@ export async function maintainCheckRunSnapshots(
       }
       continue;
     }
+    if (publishedReplayBase !== undefined && releaseKind !== 'cancelled-before-command') {
+      report.items.push({
+        ...common,
+        disposition: 'retained',
+        releaseKind,
+        reason: 'published source replay requires a verified cancelled-before-command record',
+        nextObservation: 'inspect this record without the published replay option',
+      });
+      continue;
+    }
     if (!apply) {
+      if (publishedReplayBase !== undefined) {
+        try {
+          assertExactSnapshotWorktree(record);
+          await assertPublishedSourceReplay(record, publishedReplayBase);
+        } catch (error) {
+          report.items.push({
+            ...common,
+            disposition: 'retained',
+            releaseKind,
+            reason: error instanceof Error ? error.message.slice(0, 512) : String(error).slice(0, 512),
+            nextObservation: 'recheck the supplied published replay and frozen source',
+          });
+          continue;
+        }
+      }
       report.accounting.ready++;
       report.items.push({
         ...common,
@@ -1254,7 +1447,8 @@ export async function maintainCheckRunSnapshots(
             throw new CheckRunUnavailable('check-run: releasable snapshot identity disappeared');
           assertExactSnapshotWorktree(current);
           if (releaseKind === 'cancelled-before-command') {
-            await assertPublishedSnapshot(current);
+            if (publishedReplayBase === undefined) await assertPublishedSnapshot(current);
+            else await assertPublishedSourceReplay(current, publishedReplayBase);
             assertExactSnapshotWorktree(current);
           }
           cleanupWorktree(snapshot.workspace, snapshot.scratch);
