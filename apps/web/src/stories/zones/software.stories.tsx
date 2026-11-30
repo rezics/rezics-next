@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { zonePreviewState, ZonePreview } from './preview';
+import { discoveryHomePlay, zonePreviewState, ZonePreview } from './preview';
 
 const meta = {
   title: 'Zones/Software',
@@ -12,7 +12,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Home: Story = {};
+export const Home: Story = { play: discoveryHomePlay('Software', 'On the go', 'We ♥ Games') };
 export const Categories: Story = { ...zonePreviewState('topics', 'Tasks') };
 export const Catalogue: Story = { ...zonePreviewState('tools', 'All Tools') };
 export const IOSAndAndroid: Story = {

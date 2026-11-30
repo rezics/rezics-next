@@ -1,4 +1,17 @@
-import { AudioLines, Crop, FileStack, Image, NotebookText, Radio, ScanLine, Video, Workflow } from 'lucide-react';
+import {
+  AudioLines,
+  Crop,
+  FileStack,
+  Gamepad,
+  Image,
+  LibraryBig,
+  NotebookText,
+  Radio,
+  ScanLine,
+  Video,
+  Workflow,
+  type LucideIcon,
+} from 'lucide-react';
 import framecastSources from './art/framecast-sources.webp?url';
 import framecastWorkspace from './art/framecast-workspace.webp?url';
 import paperfoldWorkspace from './art/paperfold-workspace.webp?url';
@@ -101,11 +114,31 @@ export const toolIntents = [
 ] as const;
 
 const toolTaskDetails = {
-  record: { category: 'Recording & streaming', icon: Video },
-  audio: { category: 'Audio editing', icon: AudioLines },
-  documents: { category: 'Document organization', icon: FileStack },
-  images: { category: 'Image editing', icon: Image },
-  automation: { category: 'Task automation', icon: Workflow },
+  record: {
+    category: 'Recording & streaming',
+    icon: Video,
+    primaryColor: { light: '#dfd4f4', dark: '#4a3869' },
+  },
+  audio: {
+    category: 'Audio editing',
+    icon: AudioLines,
+    primaryColor: { light: '#f1d8be', dark: '#593923' },
+  },
+  documents: {
+    category: 'Document organization',
+    icon: FileStack,
+    primaryColor: { light: '#cfe8d9', dark: '#28503f' },
+  },
+  images: {
+    category: 'Image editing',
+    icon: Image,
+    primaryColor: { light: '#f0d7e6', dark: '#59354a' },
+  },
+  automation: {
+    category: 'Task automation',
+    icon: Workflow,
+    primaryColor: { light: '#d2e4f5', dark: '#2e4b66' },
+  },
 };
 
 const extraTools = toolIntents.flatMap(({ id: intent }, groupIndex) =>
@@ -125,6 +158,28 @@ const extraTools = toolIntents.flatMap(({ id: intent }, groupIndex) =>
 );
 
 export const toolWorks: readonly SampleWork[] = [...Object.values(tools), ...extraTools];
+
+function gameUtilityList(
+  title: string,
+  icon: LucideIcon,
+  items: readonly (readonly [string, string, string])[],
+): SampleList {
+  return {
+    title,
+    entries: sampleEntries(
+      items.map(([id, name, summary]) => ({
+        id,
+        title: name,
+        summary,
+        icon,
+        creator: 'Games',
+        category: title,
+        intent: 'games',
+        modes: [],
+      })),
+    ),
+  };
+}
 
 const desktopPicks = [
   'batch-trail',
@@ -169,6 +224,40 @@ export const toolLists = new Map<string, SampleList>([
     },
   ],
   ['tools/recent', { title: 'Desktop picks', entries: sampleEntries([tools.wavemend, ...desktopPicks]) }],
+  [
+    'tools/emulators',
+    gameUtilityList('Emulators', Gamepad, [
+      ['pocket-8', 'Pocket 8', 'Play handheld classics with save states.'],
+      ['arcade-circuit', 'Arcade Circuit', 'Set up arcade controls for each cabinet.'],
+      ['tile-console', 'Tile Console', 'Run cartridge games in a compact player.'],
+      ['vector-deck', 'Vector Deck', 'Replay vector games on modern displays.'],
+      ['cassette-room', 'Cassette Room', 'Load tapes for early home computers.'],
+      ['colour-boot', 'Colour Boot', 'Play colour handheld titles with custom palettes.'],
+      ['pad-station', 'Pad Station', 'Run disc games with per-title controller maps.'],
+      ['pixel-palm', 'Pixel Palm', 'Save and resume short handheld sessions.'],
+      ['frame-rewind', 'Frame Rewind', 'Step through and rewind supported console games.'],
+      ['mono-system', 'Mono System', 'Run vintage computer games in monochrome.'],
+      ['raster-bay', 'Raster Bay', 'Play sprite-based console titles at integer scale.'],
+      ['tape-switch', 'Tape Switch', 'Switch between disk and tape builds of a game.'],
+    ]),
+  ],
+  [
+    'tools/game-launchers',
+    gameUtilityList('Game Launchers', LibraryBig, [
+      ['play-dock', 'Play Dock', 'Launch installed games from a single dock.'],
+      ['shortcut-shelf', 'Shortcut Shelf', 'Arrange your games by platform or playlist.'],
+      ['controller-home', 'Controller Home', 'Browse a living-room library with a gamepad.'],
+      ['offline-library', 'Offline Library', 'Find games available without a connection.'],
+      ['cartridge-drawer', 'Cartridge Drawer', 'Group emulator shortcuts by system.'],
+      ['after-work', 'After Work', 'Pin a short list of games to play next.'],
+      ['portable-start', 'Portable Start', 'Set launch profiles for a handheld.'],
+      ['split-screen-lobby', 'Split Screen Lobby', 'Open local multiplayer games with controller presets.'],
+      ['game-switchboard', 'Game Switchboard', 'Keep separate display settings for each title.'],
+      ['night-library', 'Night Library', 'Browse installed games in a low-light layout.'],
+      ['save-and-start', 'Save & Start', 'Show the games with a recent saved session.'],
+      ['library-relay', 'Library Relay', 'Add shortcuts from several local launchers.'],
+    ]),
+  ],
   [
     'tools/featured',
     {

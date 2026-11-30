@@ -1,15 +1,18 @@
 import {
   BookOpen,
+  CalendarDays,
   Compass,
   Gamepad2,
   Grid2X2,
   LibraryBig,
+  Map as MapIcon,
+  MessagesSquare,
   Paintbrush,
   UsersRound,
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import { DiscoveryHome, type DiscoveryHomeData } from './discovery-home';
+import { DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData } from './discovery-home';
 import { SampleCataloguePage, sampleListPage, type SampleCatalogue } from './sample-catalogue';
 import { sampleEntries, type SamplePage, type SampleWork, type SampleZone } from './sample-page';
 
@@ -20,6 +23,8 @@ type Group = {
   primaryColor: NonNullable<SampleWork['primaryColor']>;
   entries: readonly (readonly [id: string, title: string, description: string])[];
 };
+type Four<T> = readonly [T, T, T, T];
+type CollectionTab = { id: string; label: string; groups: readonly [0 | 1 | 2 | 3, 0 | 1 | 2 | 3] };
 
 const reading = {
   id: 'reading',
@@ -52,7 +57,7 @@ const making = {
   primaryColor: { light: '#cfdef4', dark: '#294667' },
 };
 
-const zoneGroups: readonly Group[] = [
+const zoneGroups: Four<Group> = [
   {
     ...reading,
     entries: [
@@ -99,7 +104,7 @@ const zoneGroups: readonly Group[] = [
   },
 ];
 
-const realmGroups: readonly Group[] = [
+const realmGroups: Four<Group> = [
   {
     ...playing,
     entries: [
@@ -149,17 +154,19 @@ const realmGroups: readonly Group[] = [
 function directory({
   slug,
   name,
-  groups,
+  groups: [firstGroup, secondGroup, thirdGroup, fourthGroup],
   icon,
-  related,
+  spotlight,
+  collection,
 }: {
-  slug: string;
+  slug: 'zones' | 'realms';
   name: string;
-  groups: readonly Group[];
+  groups: Four<Group>;
   icon: LucideIcon;
-  related: { slug: string; name: string; icon: LucideIcon; description: string };
+  spotlight: { title: string; description: string; marks: readonly LucideIcon[]; group: 0 | 1 | 2 | 3 };
+  collection: { title: string; description: string; marks: readonly LucideIcon[]; tabs: Four<CollectionTab> };
 }): SampleZone {
-  const categories = groups.map(({ id: categoryId, label, entries, icon, primaryColor }) => ({
+  const shelf = ({ id: categoryId, label, entries, icon, primaryColor }: Group) => ({
     id: categoryId,
     destination: { label, path: `categories/${categoryId}` },
     works: entries.map(([id, title, summary]): SampleWork => ({
@@ -168,17 +175,26 @@ function directory({
       summary,
       icon,
       primaryColor,
+      ...(slug === 'realms' ? { artStyle: 'avatar' } : {}),
       intent: categoryId,
       creator: name,
       category: label,
       modes: [],
     })),
-  }));
+  });
+  const first = shelf(firstGroup);
+  const second = shelf(secondGroup);
+  const third = shelf(thirdGroup);
+  const fourth = shelf(fourthGroup);
+  const categories = [first, second, third, fourth] as const;
   const works = categories.flatMap((category) => category.works);
   const catalogue = {
     path: 'directory',
     title: `All ${name}`,
-    description: `Browse the ${name.toLowerCase()} directory by topic.`,
+    description:
+      slug === 'zones'
+        ? 'Find shelves, archives and guides by topic.'
+        : 'Find communities grouped by what they do together.',
     works,
     intent: { label: 'Category', options: categories.map(({ id, destination }) => ({ id, label: destination.label })) },
   } satisfies SampleCatalogue;
@@ -190,49 +206,68 @@ function directory({
     destination: { path: 'collections/editor-picks', label: 'More featured picks' },
     works: categories.flatMap(({ works }) => works.slice(0, 3)),
   };
+  const tabs = rankedDiscoveryTabs(catalogue.path, {
+    trending: selection.works,
+    popular: [
+      ...second.works.slice(2),
+      ...third.works.slice(0, 4),
+      ...first.works.slice(1, 3),
+      ...fourth.works.slice(0, 2),
+    ],
+    new: [...fourth.works.slice(3), ...third.works.slice(3), ...second.works.slice(3), ...first.works.slice(3)],
+    updated: [
+      ...third.works.slice(1, 4),
+      ...first.works.slice(2, 5),
+      ...fourth.works.slice(1, 4),
+      ...second.works.slice(2, 5),
+    ],
+  });
+  const spotlightShelf = categories[spotlight.group];
+  const makeCollectionTab = ({ id, label, groups: [left, right] }: CollectionTab) => ({
+    id,
+    label,
+    destination: { path: `collections/${id}`, label: `More ${label}` },
+    works: [...categories[left].works, ...categories[right].works],
+  });
+  const collectionTabs = [
+    makeCollectionTab(collection.tabs[0]),
+    makeCollectionTab(collection.tabs[1]),
+    makeCollectionTab(collection.tabs[2]),
+    makeCollectionTab(collection.tabs[3]),
+  ] as const;
   const home = {
     title: name,
     catalogue: catalogue.path,
     featured,
     daily: featured,
+    overview: {
+      title: catalogue.title,
+      description: catalogue.description,
+      destination: { ...browse, label: `Browse ${name}` },
+      icon,
+    },
     categories,
-    tabs: [
-      { ...selection, id: 'featured', label: 'Featured' },
-      { ...categories[0]!, label: categories[0]!.destination.label },
-      { ...categories[1]!, label: categories[1]!.destination.label },
-      {
-        id: 'alphabetical',
-        label: 'A–Z',
-        destination: { ...browse, search: { sort: 'title' } },
-        works: [...works].sort((left, right) => left.title.localeCompare(right.title, 'en')),
-      },
-    ],
+    tabs,
+    spotlight: {
+      ...spotlight,
+      destination: { ...spotlightShelf.destination, label: `More ${spotlightShelf.destination.label.toLowerCase()}` },
+      works: spotlightShelf.works,
+    },
+    collection: { ...collection, tabs: collectionTabs },
   } satisfies DiscoveryHomeData;
   const menu = [
-    { label: 'Browse', links: [browse, selection.destination] },
+    {
+      label: 'Browse',
+      links: [
+        browse,
+        selection.destination,
+        slug === 'zones' ? { label: 'Realms', path: '', zone: 'realms' } : { label: 'Zones', path: '', zone: 'zones' },
+      ],
+    },
     { label: 'Categories', links: categories.map(({ destination }) => destination) },
   ];
   const pages = new Map<string, SamplePage>([
-    [
-      '',
-      {
-        title: name,
-        render: (visit) => (
-          <DiscoveryHome
-            data={{
-              ...home,
-              related: {
-                title: `Explore ${related.name}`,
-                description: related.description,
-                action: { label: `Browse ${related.name}`, href: visit.zoneHref(related.slug) },
-                icon: related.icon,
-              },
-            }}
-            visit={visit}
-          />
-        ),
-      },
-    ],
+    ['', { title: name, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
     [
       catalogue.path,
       { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
@@ -242,6 +277,9 @@ function directory({
       sampleListPage({ title: 'Featured picks', entries: sampleEntries(selection.works) }, catalogue),
     ],
   ]);
+  for (const tab of [...tabs, ...collectionTabs]) {
+    pages.set(tab.destination.path, sampleListPage({ title: tab.label, entries: sampleEntries(tab.works) }, catalogue));
+  }
   for (const { id, destination, works } of categories) {
     pages.set(
       destination.path,
@@ -264,12 +302,44 @@ export const zonesPreview = directory({
   name: 'Zones',
   icon: Grid2X2,
   groups: zoneGroups,
-  related: { slug: 'realms', name: 'Realms', icon: UsersRound, description: 'Find people who share your interests.' },
+  spotlight: {
+    title: 'The reading room',
+    description: 'Browse independent fiction, visual essays and books in translation.',
+    marks: [BookOpen, LibraryBig, BookOpen],
+    group: 0,
+  },
+  collection: {
+    title: 'Find your next Zone',
+    description: 'Start with an interest and find a shelf, archive or guide devoted to it.',
+    marks: [MapIcon, Compass, Grid2X2],
+    tabs: [
+      { id: 'read-and-research', label: 'Read & research', groups: [0, 2] },
+      { id: 'arts-and-craft', label: 'Arts & craft', groups: [1, 3] },
+      { id: 'books-and-culture', label: 'Books & culture', groups: [0, 1] },
+      { id: 'learn-and-make', label: 'Learn & make', groups: [2, 3] },
+    ],
+  },
 });
 export const realmsPreview = directory({
   slug: 'realms',
   name: 'Realms',
   icon: UsersRound,
   groups: realmGroups,
-  related: { slug: 'zones', name: 'Zones', icon: Compass, description: 'Find curated routes into the catalogue.' },
+  spotlight: {
+    title: 'Meet the makers',
+    description: 'Find groups that share work in progress, compare tools and swap practical advice.',
+    marks: [Paintbrush, Wrench, MessagesSquare],
+    group: 1,
+  },
+  collection: {
+    title: 'Find your people',
+    description: 'Find a Realm for your next game night, reading group or creative project.',
+    marks: [MessagesSquare, UsersRound, CalendarDays],
+    tabs: [
+      { id: 'play-and-build', label: 'Play & build', groups: [0, 1] },
+      { id: 'make-and-share', label: 'Make & share', groups: [1, 3] },
+      { id: 'games-and-stories', label: 'Games & stories', groups: [0, 2] },
+      { id: 'read-and-create', label: 'Read & create', groups: [2, 3] },
+    ],
+  },
 });

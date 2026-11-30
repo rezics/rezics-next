@@ -1,5 +1,5 @@
-import { AppWindow, Gamepad2 } from 'lucide-react';
-import { DiscoveryHome, type DiscoveryHomeData, type DiscoveryShelf } from './discovery-home';
+import { Compass, Gamepad, Gamepad2, MonitorPlay, Puzzle, UsersRound } from 'lucide-react';
+import { DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData, type DiscoveryShelf } from './discovery-home';
 import {
   coOpLinks,
   gameHardware,
@@ -17,6 +17,7 @@ import {
   SampleLinks,
   SampleSection,
   sampleDestinationHref,
+  sampleEntries,
   type SampleDestination,
   type SamplePage,
   type SampleVisit,
@@ -44,6 +45,7 @@ const menu = [
       ...coOpLinks,
       { label: 'More to explore', path: 'games/new' },
       { label: 'Paper Map Club picks', path: 'collections/paper-maps' },
+      { label: 'Software', path: '', zone: 'software' },
     ],
   },
   { label: 'Categories', links: [{ label: 'All categories', path: topics.path }, ...gameIntents] },
@@ -56,6 +58,54 @@ function listShelf(path: string, label = gameLists.get(path)!.title): DiscoveryS
   return { destination: { path, label }, works: gameLists.get(path)!.entries.map(({ work }) => work) };
 }
 
+const gamesById = new Map(gameWorks.map((work) => [work.id, work]));
+const picks = (ids: readonly string[]) => ids.map((id) => gamesById.get(id)!);
+const tabs = rankedDiscoveryTabs('games/discover', {
+  trending: picks([
+    'harbour',
+    'lanterns',
+    'station',
+    'beacon-crews',
+    'glasshouse',
+    'post',
+    'comet',
+    'cinder-route',
+    'echo-theatre',
+    'hinges-at-noon',
+    'pilgrim-tide',
+    'atlas-without-north',
+  ]),
+  popular: picks([
+    'glasshouse',
+    'harbour',
+    'post',
+    'signal',
+    'small-port',
+    'moor',
+    'station',
+    'pilgrim-tide',
+    'aquarium-depths',
+    'lanterns',
+    'shortwave-supper',
+    'after-the-rain',
+  ]),
+  new: listShelf('games/new').works,
+  updated: picks([
+    'lanterns',
+    'courier-pulse',
+    'beacon-crews',
+    'hinges-at-noon',
+    'signal',
+    'station',
+    'glasshouse',
+    'cinder-route',
+    'moor',
+    'post',
+    'radio',
+    'aquarium-depths',
+  ]),
+});
+
 const featured = [
   { work: games.harbour, destination: { path: 'games/hidden-maps', label: 'Beyond the Map' } },
   { work: games.lanterns, destination: { path: playTogether.path, label: 'Play together' } },
@@ -67,46 +117,33 @@ const home = {
   catalogue: catalogue.path,
   featured,
   daily: featured,
-  tabs: [
-    { ...listShelf('games/new'), id: 'featured', label: 'Featured' },
-    { ...listShelf(playTogether.path), id: 'co-op', label: 'Co-op' },
-    { ...listShelf('games/short', 'More short games'), id: 'short', label: 'Short play' },
-    {
-      id: 'alphabetical',
-      label: 'A–Z',
-      destination: { ...allGames, search: { sort: 'title' } },
-      works: [...gameWorks].sort((left, right) => left.title.localeCompare(right.title, 'en')),
-    },
-  ],
+  overview: {
+    title: 'All Games',
+    description: catalogue.description,
+    destination: { ...allGames, label: 'Browse games' },
+    icon: Gamepad2,
+  },
+  tabs,
   categories: gameIntents.map(({ path, label }) => listShelf(path, label)),
-  device: {
-    handheld: {
-      destination: { ...hardware[2]!, label: 'More Switch games' },
-      works: samplePlatformWorks(gameWorks, gameHardware[2]),
-    },
-    desktop: {
-      destination: { ...hardware[0]!, label: 'More PC games' },
-      works: samplePlatformWorks(gameWorks, gameHardware[0]),
-    },
+  spotlight: {
+    title: 'Play on the go',
+    description: 'Take a story, a puzzle or a co-op session along on Nintendo Switch.',
+    marks: [Gamepad, MonitorPlay, Gamepad2],
+    destination: { ...hardware[2]!, label: 'More Switch games' },
+    works: samplePlatformWorks(gameWorks, gameHardware[2]),
+  },
+  collection: {
+    title: 'Find your next game',
+    description: 'Pick a story to get lost in, a puzzle to solve or a game to share.',
+    marks: [Compass, Gamepad2, Puzzle],
+    tabs: [
+      { ...listShelf('games/adventure', 'More story adventures'), id: 'story', label: 'Story' },
+      { ...listShelf('games/puzzles', 'More puzzles'), id: 'puzzles', label: 'Puzzles' },
+      { ...listShelf(playTogether.path, 'More co-op games'), id: 'co-op', label: 'Co-op' },
+      { ...listShelf('games/short', 'More short games'), id: 'short', label: 'Short play' },
+    ],
   },
 } satisfies DiscoveryHomeData;
-
-function GamesHome(visit: SampleVisit) {
-  return (
-    <DiscoveryHome
-      data={{
-        ...home,
-        related: {
-          title: 'We ♥ Software',
-          description: 'Find tools for creating, recording and sharing what you play.',
-          action: { label: 'Explore Software', href: visit.zoneHref('software') },
-          icon: AppWindow,
-        },
-      }}
-      visit={visit}
-    />
-  );
-}
 
 function GamesTopics(visit: SampleVisit) {
   return (
@@ -126,7 +163,7 @@ function GamesTopics(visit: SampleVisit) {
 }
 
 const pages = new Map<string, SamplePage>([
-  ['', { title: 'Games', render: GamesHome }],
+  ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
   [
     catalogue.path,
     { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
@@ -137,6 +174,12 @@ const pages = new Map<string, SamplePage>([
 const homePaths = new Set([...home.categories, ...featured].map(({ destination }) => destination.path));
 for (const [path, list] of gameLists) {
   pages.set(path, sampleListPage(list, catalogue, homePaths.has(path)));
+}
+for (const tab of tabs) {
+  pages.set(
+    tab.destination.path,
+    sampleListPage({ title: `${tab.label} games`, entries: sampleEntries(tab.works) }, catalogue),
+  );
 }
 
 export const gamesPreview: SampleZone = { name: 'Games', slug: 'games', icon: Gamepad2, menu, pages };

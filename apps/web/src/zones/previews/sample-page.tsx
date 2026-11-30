@@ -1,3 +1,5 @@
+import { initials } from '@rezics/ui/avatar-initials';
+import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { ArrowLeft, ImageOff, type LucideIcon } from 'lucide-react';
 import { useEffect, type MouseEvent, type ReactNode } from 'react';
 import { ZoneDiscoveryNavigation } from '../discovery-navigation';
@@ -11,7 +13,12 @@ export type SampleVisit = {
   zoneHref: (slug: string, path?: string, search?: URLSearchParams, anchor?: string) => string;
 };
 
-export type SampleDestination = { label: string; path: string; search?: Readonly<Record<string, string>> };
+export type SampleDestination = {
+  label: string;
+  path: string;
+  search?: Readonly<Record<string, string>>;
+  zone?: string;
+};
 export type SamplePage = { title: string; render: (visit: SampleVisit) => ReactNode };
 export type SampleZone = {
   name: string;
@@ -37,8 +44,9 @@ export function sampleVisit(locale: string, zone: SampleZone, path: string, sear
   };
 }
 
-export function sampleDestinationHref(visit: SampleVisit, { path, search }: SampleDestination) {
-  return visit.href(path, new URLSearchParams(search));
+export function sampleDestinationHref(visit: SampleVisit, { path, search, zone }: SampleDestination) {
+  const query = new URLSearchParams(search);
+  return zone ? visit.zoneHref(zone, path, query) : visit.href(path, query);
 }
 
 export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: SamplePage; visit: SampleVisit }) {
@@ -59,6 +67,7 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
       label: link.label,
       href: sampleDestinationHref(visit, link),
       current:
+        !link.zone &&
         link.path === visit.path &&
         (!link.search || Object.entries(link.search).every(([key, value]) => visit.query.get(key) === value)),
     })),
@@ -139,6 +148,7 @@ export type SampleWork = {
   platforms?: readonly string[];
   art?: string;
   icon?: LucideIcon;
+  artStyle?: 'avatar';
   previewGallery?: readonly { src: string; alt: string }[];
   primaryColor?: { light?: string; dark?: string; default?: string };
 };
@@ -158,6 +168,14 @@ export function sampleEntries(works: readonly SampleWork[]): SampleEntry[] {
 
 export function SampleArt({ work, eager }: { work: SampleWork; eager?: boolean }) {
   const Mark = work.icon ?? ImageOff;
+  if (work.artStyle === 'avatar') {
+    return (
+      <Avatar className="zone-sample-art zone-sample-avatar after:hidden" aria-hidden="true">
+        {work.art && <AvatarImage src={work.art} alt="" loading={eager ? 'eager' : 'lazy'} />}
+        <AvatarFallback>{initials(work.title)}</AvatarFallback>
+      </Avatar>
+    );
+  }
   return (
     <div className="zone-sample-art" aria-hidden="true">
       {work.art ? <img src={work.art} alt="" loading={eager ? 'eager' : 'lazy'} /> : <Mark strokeWidth={1.6} />}
