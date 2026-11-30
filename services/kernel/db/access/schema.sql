@@ -2232,7 +2232,7 @@ BEGIN
  IF p_route IS NULL OR p_route NOT BETWEEN 0 AND 65535 OR p_occurrence IS NULL OR p_occurrence<=0 THEN
    RAISE EXCEPTION 'Invalid native role occurrence key' USING ERRCODE='22023';
  END IF;
- PERFORM 1 FROM core.partition WHERE partition_no=p_route/16 AND write_state='active' FOR UPDATE;
+ PERFORM 1 FROM core.partition WHERE partition_no=p_route/16 AND write_state='active' FOR NO KEY UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Native Context home unavailable' USING ERRCODE='40001'; END IF;
  SELECT * INTO source FROM access.resource_role_provenance
    WHERE route=p_route AND occurrence=p_occurrence FOR UPDATE;
