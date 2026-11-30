@@ -25,25 +25,13 @@ function withdrawalInput(input: unknown) {
 }
 
 type WithdrawalInput = ReturnType<typeof withdrawalInput>;
-type NativeWithdrawal = {
-  $withdraw: {
-    post(
-      body: Record<string, never>,
-      options: { headers: Record<string, string> },
-    ): Promise<{
-      data?: unknown;
-      error?: unknown;
-      status: number;
-    }>;
-  };
-};
 
 async function sendWithdrawal(
   client: KernelClient,
   data: WithdrawalInput,
   authorization: string,
 ): Promise<ReporterWithdrawalResult> {
-  const { $withdraw } = client.reports({ id: data.id }) as unknown as NativeWithdrawal;
+  const { $withdraw } = client.reports({ id: data.id });
   const result = await $withdraw.post({}, { headers: moderationCommandHeaders(authorization, data.idempotencyKey) });
   if (result.status === 401 || result.status === 403 || result.status === 404 || result.status === 409)
     return 'revalidate';

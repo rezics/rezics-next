@@ -9,7 +9,7 @@ export type ViewerPersonalActionRuntime = Readonly<{
     bindings: ViewerActionBindings;
     clock: () => Date;
 }>;
-export type ViewerPersonalActionsReader = (actor: Actor, rows: readonly ViewerPersonalActionInput[], questionId: string, deadline: number) => Promise<ViewerPersonalActionsPage>;
+export type ViewerPersonalActionsReader = (actor: Actor, rows: readonly ViewerPersonalActionInput[], questionId: string, deadline: number, bookCompletion?: true) => Promise<ViewerPersonalActionsPage>;
 export type ViewerPersonalActionsDependencies = Readonly<{
     pool: Pool;
     viewerActionRuntime: () => ViewerPersonalActionRuntime;
@@ -18,4 +18,4 @@ export type ViewerPersonalActionsDependencies = Readonly<{
  * Compose exact Entry and standard-score facts with the current mounted Access actions.
  * Rows are already source-admitted by the caller; this helper preserves their original Subject IDs.
  */
-export declare function readViewerPersonalActionsPage(dependencies: ViewerPersonalActionsDependencies, actor: Actor, inputRows: readonly ViewerPersonalActionInput[], questionId: string, deadline: number): Promise<ViewerPersonalActionsPage>;
+export declare function readViewerPersonalActionsPage(dependencies: ViewerPersonalActionsDependencies, actor: Actor, inputRows: readonly ViewerPersonalActionInput[], questionId: string, deadline: number, bookCompletion?: true): Promise<ViewerPersonalActionsPage>;

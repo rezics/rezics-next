@@ -19,6 +19,7 @@ export type ViewerEntryFact = Readonly<{
     incarnationId: string | null;
     entryState: string | null;
     revision: number;
+    bookCompleted?: true;
 }> | Readonly<{
     state: 'absent';
 }> | Readonly<{
