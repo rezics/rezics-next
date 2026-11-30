@@ -38,11 +38,16 @@ test('importer classification digests are the mounted classificationObservation 
   expect(importedObservation(association, payload).digest).toBe(classificationObservation(association, payload).digest);
 });
 
-test('generated KernelClient mounts source-classifications read, put and clear', () => {
+test('generated KernelClient mounts source-classifications routes and DTOs', () => {
   type Client = ReturnType<KernelClient['subjects']>['source-classifications'];
+  type Put = Parameters<Client['$put']['post']>[0];
+  type Read = NonNullable<Awaited<ReturnType<Client['$read']['post']>>['data']>;
+  expectTypeOf<Exclude<keyof Client, '~path'>>().toEqualTypeOf<'$read' | '$put' | '$clear'>();
   expectTypeOf<Client['$read']['post']>().toBeFunction();
   expectTypeOf<Client['$put']['post']>().toBeFunction();
   expectTypeOf<Client['$clear']['post']>().toBeFunction();
-  expectTypeOf<Parameters<Client['$put']['post']>[0]['expectedObservation']>().toEqualTypeOf<string | null>();
-  expectTypeOf<Parameters<Client['$put']['post']>[0]['association']>().toEqualTypeOf<ClassificationAssociation>();
+  expectTypeOf<Put['expectedObservation']>().toEqualTypeOf<string | null>();
+  expectTypeOf<Put['association']>().toEqualTypeOf<ClassificationAssociation>();
+  expectTypeOf<Put['association']['qualifiersDigest']>().toEqualTypeOf<string>();
+  expectTypeOf<Read['items'][number]['state']>().toEqualTypeOf<'available' | 'unavailable'>();
 });
