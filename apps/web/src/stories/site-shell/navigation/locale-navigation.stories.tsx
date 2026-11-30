@@ -13,11 +13,11 @@ import {
   useRouter,
   useRouterState,
 } from '@tanstack/react-router';
-import { getLocale, locales, setLocale } from '../paraglide/runtime.js';
-import { AppearanceControls } from '../shell/appearance-controls';
-import { LocaleNavigationProvider } from '../shell/locale-navigation/context';
-import type { LocaleNavigationContextValue } from '../shell/locale-navigation/context';
-import type { Locale, LocaleNavigationLocation } from '../shell/locale-navigation/routing';
+import { getLocale, locales, setLocale } from '../../../paraglide/runtime.js';
+import { AppearanceControls } from '../../../shell/appearance-controls';
+import { LocaleNavigationProvider } from '../../../shell/locale-navigation/context';
+import type { LocaleNavigationContextValue } from '../../../shell/locale-navigation/context';
+import type { Locale, LocaleNavigationLocation } from '../../../shell/locale-navigation/routing';
 import { Button } from '@rezics/ui/shadcn/button';
 
 type Journey = 'success' | 'canceled' | 'recovery';

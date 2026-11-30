@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { PlatformExposurePage } from '../../platform/exposure/page';
-import type { Page } from '../../platform/exposure/data';
-import { m } from '../../paraglide/messages.js';
-import { AppShell } from '../../shell/shell';
-import { PatternStory } from '../page';
+import { PlatformExposurePage } from '../../../platform/exposure/page';
+import type { Page } from '../../../platform/exposure/data';
+import { m } from '../../../paraglide/messages.js';
+import { AppShell } from '../../../shell/shell';
+import { PatternStory } from '../../page';
 
 // Illustrative Page fixtures cover presentation states; they do not claim installed data or native permission proof.
 const unavailable: Page = { status: 'unavailable', discovery: { status: 'unavailable' } };
@@ -32,7 +32,7 @@ const invalidContinuation: Page = {
   discovery: { status: 'available', groups: ['collections'] },
 };
 const meta = {
-  title: 'Site Shell/Errors and Recovery/Closed Native Dependency',
+  title: 'Account/Account Access/Exposure Management',
   id: 'pages-platform-exposure-closed-native-dependency',
   component: PlatformExposurePage,
   parameters: {

@@ -1,15 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { useState } from 'react';
-import { m } from '../paraglide/messages.js';
-import { StudioWorkbenchReview } from './studio-workbench-review';
-import bookMeta from './hosted-book-reader.stories';
-import knowledgeMeta, { NestedOutline } from './knowledge-workspace.stories';
+import { m } from '../../../paraglide/messages.js';
+import { StudioWorkbenchReview } from '../../studio-workbench-review';
+import bookMeta from '../../hosted-book-reader.stories';
+import knowledgeMeta, { NestedOutline } from '../../knowledge-workspace.stories';
 
 const Book = bookMeta.component;
 const Knowledge = knowledgeMeta.component;
 const meta = {
   title: 'Site Shell/Navigation/Contextual Selection',
+  id: 'site-shell-navigation-contextual-selection',
   component: StudioWorkbenchReview,
   globals: { viewport: { value: 'phone390' }, visitor: 'Signed In' },
   parameters: { layout: 'fullscreen', viewport: knowledgeMeta.parameters.viewport },

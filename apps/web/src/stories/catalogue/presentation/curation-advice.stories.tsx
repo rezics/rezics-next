@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PROFILE_FORMAT, profileDigest, type PresentationProfile } from '@rezics/composition';
 import { expect, userEvent, within } from 'storybook/test';
-import { PresentationViewEditor, type CurationEditorTransport } from '../features/pages/curate-view-editor';
-import type { CurationAdvice } from '../features/pages/curation-advice';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime';
-import { PatternStory } from './page';
-import { selectSharedOption } from './shared-select-interaction';
+import { PresentationViewEditor, type CurationEditorTransport } from '../../../features/pages/curate-view-editor';
+import type { CurationAdvice } from '../../../features/pages/curation-advice';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime';
+import { PatternStory } from '../../page';
+import { selectSharedOption } from '../../shared-select-interaction';
 
 type Scenario = 'read-only' | 'publish-only' | 'activate-only' | 'unavailable';
 const reader = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';
@@ -76,7 +76,7 @@ function CurationAdviceStory({ scenario }: { scenario: Scenario }) {
 }
 
 const meta = {
-  title: 'Site Shell/Curation/Curation Advice',
+  title: 'Catalogue/Presentation/Curation Advice',
   id: 'patterns-presentation-curation-advice',
   component: CurationAdviceStory,
   decorators: [

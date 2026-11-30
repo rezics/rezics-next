@@ -23,9 +23,17 @@ function fixtureFor(entry: string, visitor: RouteReviewArgs['visitor']) {
 }
 
 const meta = {
-  title: 'Site Shell/Navigation/Route Review',
+  title: 'Site Shell/Review Tools/Route Review',
   id: 'route-review',
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'An interactive review tool for opening Web routes with local development recordings. Choose a local path and visitor in Controls, or supply the path with the iframe entry query parameter.',
+      },
+    },
+  },
   args: { entry: '/', visitor: 'Signed In' },
   argTypes: {
     entry: { description: 'Web route to open with development recordings and illustrative responses.' },

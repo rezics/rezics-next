@@ -145,6 +145,7 @@ function PackageInstallReview({
   const stop = useAction();
   const attempt = useRef<string | undefined>(undefined);
   const confirm = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const [status, setStatus] = useState<'cancelling' | 'finishing' | 'cancelled'>();
   const [progress, setProgress] = useState<PackageInstallProgress>();
   const finishing = status === 'finishing' || progress?.phase === 'publishing';
@@ -221,8 +222,10 @@ function PackageInstallReview({
       {action.pending && <Failure error={stop.error} />}
       <div className="actions">
         <Button
+          ref={cancelButton}
           variant="ghost"
           disabled={action.pending && (stop.pending || status === 'cancelling' || finishing)}
+          focusableWhenDisabled={action.pending}
           onClick={action.pending ? cancelInstallation : cancel}
         >
           {action.pending ? 'Cancel installation' : 'Cancel'}
@@ -240,6 +243,7 @@ function PackageInstallReview({
           onClick={() => {
             const review = preview.data;
             if (!review) return;
+            if (document.activeElement === confirm.current) cancelButton.current?.focus();
             void action.run(async () => {
               const id = crypto.randomUUID();
               attempt.current = id;

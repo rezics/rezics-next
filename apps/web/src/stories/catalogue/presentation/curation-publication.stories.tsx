@@ -3,13 +3,13 @@ import { createKernelClient } from '@rezics/client';
 import { PROFILE_FORMAT, profileDigest, type PresentationProfile } from '@rezics/composition';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { PresentationViewEditor } from '../features/pages/curate-view-editor';
-import { overviewOf, publishProfile, withTemplate } from '../features/pages/curate';
-import type { PublicationTransport } from '../features/pages/curation-publish';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime';
-import { PatternStory } from './page';
-import { selectSharedOption } from './shared-select-interaction';
+import { PresentationViewEditor } from '../../../features/pages/curate-view-editor';
+import { overviewOf, publishProfile, withTemplate } from '../../../features/pages/curate';
+import type { PublicationTransport } from '../../../features/pages/curation-publish';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime';
+import { PatternStory } from '../../page';
+import { selectSharedOption } from '../../shared-select-interaction';
 
 type Scenario = 'unknown-publish' | 'partial-activation' | 'current-head-conflict' | 'revoked-replay';
 const initialProfile: PresentationProfile = {
@@ -78,7 +78,7 @@ function PublicationStory({ scenario }: { scenario: Scenario }) {
 }
 
 const meta = {
-  title: 'Site Shell/Curation/Curation Publication',
+  title: 'Catalogue/Presentation/Curation Publication',
   id: 'patterns-presentation-curation-publication',
   component: PublicationStory,
   decorators: [

@@ -7,13 +7,13 @@ import {
 } from '@rezics/composition';
 import { useLayoutEffect } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import type { PresentationPreview } from '../features/pages/presentation-preview';
-import { PublishedPresentationPage } from '../features/pages/presentation-preview-view';
-import { RoutePage, type RoutePageData } from '../features/pages/route';
-import { subjectPageMessages } from '../features/pages/route-support';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { PatternStory } from './page';
+import type { PresentationPreview } from '../../../features/pages/presentation-preview';
+import { PublishedPresentationPage } from '../../../features/pages/presentation-preview-view';
+import { RoutePage, type RoutePageData } from '../../../features/pages/route';
+import { subjectPageMessages } from '../../../features/pages/route-support';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { PatternStory } from '../../page';
 
 const title = 'BibliothèquesHistoiresEtCollections'.repeat(4);
 const prose = `3 < 4 & "texte littéral"\n${'UneHistoireSansEspace'.repeat(24)}\n\n第二段落と読書の案内。作品やコレクションを探してみましょう。`;
@@ -233,7 +233,7 @@ async function readingJourney({ canvasElement }: { canvasElement: HTMLElement })
 }
 
 const meta = {
-  title: 'Site Shell/Layout/Configured Route Reflow',
+  title: 'Catalogue/Presentation/Configured Route Layout',
   id: 'pages-configured-route-reflow',
   component: ConfiguredReadingJourney,
   args: { surface: 'route', density: 'comfortable', largeText: false, rtl: false },

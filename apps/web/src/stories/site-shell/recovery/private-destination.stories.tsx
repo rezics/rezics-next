@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { DependencyUnavailablePage } from '../shell/dependency-recovery/page';
+import { DependencyUnavailablePage } from '../../../shell/dependency-recovery/page';
 
 const meta = {
   title: 'Site Shell/Errors and Recovery/Private Destination',

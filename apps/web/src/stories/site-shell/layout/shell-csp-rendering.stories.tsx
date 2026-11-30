@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { AppShell } from '../shell/app-shell';
-import { m } from '../paraglide/messages.js';
-import { PatternStory, pagePaths, pageReady } from './page';
+import { AppShell } from '../../../shell/app-shell';
+import { m } from '../../../paraglide/messages.js';
+import { PatternStory, pagePaths, pageReady } from '../../page';
 
 const meta = {
   title: 'Site Shell/Layout/CSP Rendering',
@@ -26,6 +26,14 @@ function CspShellPreview() {
 }
 
 export const Navigation: Story = {
+  tags: ['!dev'],
+  parameters: {
+    docs: {
+      description: {
+        story: 'Retained shell fixture. Review the current signed-out shell in patterns-app-shell--signed-out.',
+      },
+    },
+  },
   play: async (context) => {
     await pageReady(context);
     const view = within(context.canvasElement);
