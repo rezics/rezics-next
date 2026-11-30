@@ -364,6 +364,28 @@ The private witness provisions placement, assignment and source consent around n
 The buyer's right comes from the settled checkout. No author writer or public reader is mounted for this
 composition. The author workflow and its owner-issued rights remain separate work.
 
+### Purchased chapter evidence
+
+The private `createHostedChapterPurchaseReader` takes the captured Post or fixed Edition benefit, its
+seller and target Subject, the expected Work and programme, and the request's authoritative time and
+deadline. An explicit Content binding selects one canonical chapter and one current Hosted publication
+occurrence, language, and exact opening revision and digest. A Post purchase keeps its stable Post key.
+A fixed Edition also matches the captured immutable revision and digest and current Edition sale authority.
+Explicit bindings can point two translations to the same canonical chapter. A shared title, Work
+association, occurrence, or digest never creates that equivalence.
+
+The pilot prepares ordinary anonymous disclosure for the exact public Hosted opening and source and
+rechecks the catalogue's current publication pointer. It uses the existing native sale checks and a
+separate Work-owner assignment read. It returns the benefit, seller, Work, programme, canonical chapter
+ID, and an opaque revision. That revision includes the binding revision, current Content opening and
+Edition authority revisions, and exact Work assignment version. Withdrawal removes the observation.
+Rebinding, restoring a withdrawn binding, or reinstating its Work assignment changes the evidence
+revision even if a prior selection is restored.
+
+One indexed benefit key and exact source, occurrence and assignment reads bound the operation. This
+pilot provisions bindings in a native fixture. It mounts no HTTP route, author command or buyer grant.
+Commerce retains order, entitlement, settlement, deduplication and consumption authority.
+
 ## Prepared Book publication
 
 Decision: the mounted author API uses expected draft/publication IDs only as stale-intent preconditions, gives each

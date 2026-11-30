@@ -4,6 +4,7 @@ import { withHeaders } from '@elysia/openapi';
 import { customMethod } from '../http/custom-method.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
+import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
@@ -23,6 +24,7 @@ import {
   readNoticeInboxItem,
 } from './notice-inbox.ts';
 import { AvatarSummarySchema, strictContentSchema } from './schemas.ts';
+import { conversationNoticeMute } from './conversation-mute.ts';
 
 export type Dependencies = {
   pool: import('pg').Pool;
@@ -33,6 +35,8 @@ export type Dependencies = {
 };
 const params = t.Object({ accountId: t.String() }, { additionalProperties: false });
 const noticeParams = t.Object({ accountId: t.String(), noticeId: t.String() }, { additionalProperties: false });
+const muteParams = t.Object({ accountId: t.String(), threadId: t.String() }, { additionalProperties: false });
+const muteState = t.Object({ muted: t.Boolean() }, { additionalProperties: false });
 function failures() {
   return memoizedValue(failures, () => ({
     400: problemSchema('invalid_request'),
@@ -182,6 +186,46 @@ function requireViewer(actor: { kind: string; accountId?: string }, accountId: s
 /** Mounts the account-private notification API on the content kernel. */
 export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
   return app
+    .get(
+      '/v1/accounts/:accountId/notification-mutes/:threadId',
+      {
+        params: muteParams,
+        response: { 200: muteState, ...failures() },
+        detail: {
+          operationId: 'notifications.read_conversation_mute',
+          'x-exposure': 'public',
+          'x-action': 'account:read',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { accountId, threadId }, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        requireViewer(actor, accountId);
+        return admission.run('normal', job, () => conversationNoticeMute(dependencies, actor, threadId, job.deadline));
+      },
+    )
+    .put(
+      '/v1/accounts/:accountId/notification-mutes/:threadId',
+      {
+        params: muteParams,
+        body: strictContentSchema(muteState),
+        response: { 200: muteState, ...failures(), 429: problemSchema('rate_limited') },
+        detail: {
+          operationId: 'notifications.set_conversation_mute',
+          'x-exposure': 'public',
+          'x-action': 'account:update',
+          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { accountId, threadId }, body, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        requireViewer(actor, accountId);
+        return admission.run('normal', job, () =>
+          conversationNoticeMute(dependencies, actor, threadId, job.deadline, body.muted),
+        );
+      },
+    )
     .get(
       '/v1/accounts/:accountId/notifications',
       {

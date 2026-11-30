@@ -24,5 +24,11 @@ UNION ALL
    AND (published_at, route) > (coalesce((input.frontier->'boardWatch'->>'through')::timestamptz, '-infinity'),
                           coalesce((input.frontier->'boardWatch'->>'route')::integer, -1))
  ORDER BY published_at, route LIMIT 8)
+UNION ALL
+(SELECT 'conversationMute'::text AS kind, unmuted_at AS at, route FROM content.conversation_notice_mute CROSS JOIN input
+ WHERE unmuted_at < input.cutoff
+   AND (unmuted_at, route) > (coalesce((input.frontier->'conversationMute'->>'through')::timestamptz, '-infinity'),
+                             coalesce((input.frontier->'conversationMute'->>'route')::integer, -1))
+ ORDER BY unmuted_at, route LIMIT 8)
 )
 SELECT kind, at::text AS through, route FROM due ORDER BY kind, at, route;

@@ -8,6 +8,7 @@ export type ListInput = { deleted: boolean; cursor?: string };
 export type Failure = {
   kind: 'signed-out' | 'denied' | 'closed' | 'actor' | 'missing' | 'invalid' | 'conflict' | 'stale' | 'unavailable';
   fields?: string[];
+  sourceLayout?: 'changed' | 'ineligible';
   ownerObservation?: OwnerReadObservation;
 };
 export type ListOutcome = ({ kind: 'ready'; page: OwnedZoneList } | Failure) & {
@@ -23,6 +24,12 @@ export type CreateCommand = {
   primaryLanguage?: ZoneLanguage;
   key: string;
 };
+export type DuplicateSource = Pick<OwnedZone, 'id' | 'revision'>;
+export type DuplicateCommand = DuplicateSource & {
+  labels: ZoneConfiguration['labels'];
+  primaryLanguage: ZoneLanguage;
+  key: string;
+};
 export const pageLimit = 20;
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const labelPattern = new RegExp(Reflect.get(plainText({ maxLength: 80 }), 'pattern'), 'u');
@@ -34,14 +41,20 @@ export function listInput(value: Record<string, unknown>): ListInput {
   };
 }
 
-export function validLifecycle(command: LifecycleCommand): boolean {
+export function validRevisionCommand(command: DuplicateSource & { key: string }): boolean {
   return (
     !!command &&
+    typeof command.id === 'string' &&
     idPattern.test(command.id) &&
+    typeof command.revision === 'string' &&
     /^[1-9][0-9]*$/.test(command.revision) &&
-    /^[0-9a-f-]{36}$/.test(command.key) &&
-    ['delete', 'restore'].includes(command.operation)
+    typeof command.key === 'string' &&
+    /^[0-9a-f-]{36}$/.test(command.key)
   );
+}
+
+export function validLifecycle(command: LifecycleCommand): boolean {
+  return validRevisionCommand(command) && ['delete', 'restore'].includes(command.operation);
 }
 
 export function invalidLabels(labels: ZoneConfiguration['labels'], primaryLanguage?: ZoneLanguage): string[] {
@@ -59,7 +72,7 @@ export function invalidLabels(labels: ZoneConfiguration['labels'], primaryLangua
 }
 
 /** Only native status/code and field locations are exposed; never raw private Problem details. */
-export function failure(status: number, body: unknown): Failure {
+export function failure(status: number, body: unknown, namingRoot: '/configuration' | '' = '/configuration'): Failure {
   const code = body && typeof body === 'object' ? Reflect.get(body, 'code') : undefined;
   if (status === 401) return { kind: 'signed-out' };
   if (status === 403)
@@ -73,8 +86,8 @@ export function failure(status: number, body: unknown): Failure {
       ? errors.flatMap((error: unknown) => {
           const pointer: unknown = error && typeof error === 'object' ? Reflect.get(error, 'pointer') : undefined;
           return typeof pointer === 'string' &&
-            (pointer.startsWith('/configuration/labels/') || pointer === '/configuration/primaryLanguage')
-            ? [pointer]
+            (pointer.startsWith(`${namingRoot}/labels/`) || pointer === `${namingRoot}/primaryLanguage`)
+            ? [`/configuration${pointer.slice(namingRoot.length)}`]
             : [];
         })
       : [];

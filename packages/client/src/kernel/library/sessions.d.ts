@@ -23,7 +23,7 @@ export type ProgressSessionJournalAdmission = {
     prepare?: () => Promise<void>;
     assert: (tx: CommandTransaction) => Promise<void>;
 };
-type ExpectedProgressBinding = {
+export type ExpectedProgressIdentity = {
     subjectId: string;
     requestedSubjectId?: string | null;
     acceptingType: string;
@@ -33,9 +33,18 @@ type ExpectedProgressBinding = {
         epoch: number;
         position: string;
     };
+};
+type ExpectedProgressBinding = ExpectedProgressIdentity & {
     profilePin: Extract<LibraryProfilePin, {
         provenance: 'profile';
     }>;
+};
+type ArchiveSessionStart = {
+    sourceTimes: {
+        startedAt: string;
+        lastChangedAt: string;
+    };
+    version: ExpectedProgressIdentity | null;
 };
 export declare class ProgressInvalidError extends Error {
     readonly field: string;
@@ -46,10 +55,17 @@ export declare class ProgressConflictError extends Error {
 }
 /** Private progress commands and snapshot/keyset reads on the owning account's partition. */
 export declare function createSessionCommands(config: Dependencies): {
-    startSession: (actor: Actor, input: unknown, requestKey: string, expected?: ExpectedProgressBinding) => Promise<import("../command/command.ts").CommandOutcome<ProgressSession>>;
-    recordProgress: (actor: Actor, sessionId: string, input: unknown, requestKey: string, expected?: ExpectedProgressBinding) => Promise<import("../command/command.ts").CommandOutcome<ProgressSession>>;
-    completeSession: (actor: Actor, sessionId: string, input: unknown, requestKey: string, expected?: ExpectedProgressBinding) => Promise<import("../command/command.ts").CommandOutcome<ProgressSession>>;
-    abandonSession: (actor: Actor, sessionId: string, input: unknown, requestKey: string, expected?: ExpectedProgressBinding) => Promise<import("../command/command.ts").CommandOutcome<ProgressSession>>;
+    startSession: (actor: Actor, input: unknown, requestKey: string, expected?: ExpectedProgressBinding, archive?: ArchiveSessionStart) => Promise<import("../command/command.ts").CommandOutcome<ProgressSession>>;
+    recordProgress: (actor: Actor, sessionId: string, input: unknown, requestKey: string, expected?: ExpectedProgressBinding, archive?: {
+        lastChangedAt: string;
+    }) => Promise<import("../command/command.ts").CommandOutcome<ProgressSession>>;
+    completeSession: (actor: Actor, sessionId: string, input: unknown, requestKey: string, expected?: ExpectedProgressBinding, archive?: {
+        lastChangedAt: string;
+        completedAt: string;
+    }) => Promise<import("../command/command.ts").CommandOutcome<ProgressSession>>;
+    abandonSession: (actor: Actor, sessionId: string, input: unknown, requestKey: string, expected?: ExpectedProgressBinding, archive?: {
+        lastChangedAt: string;
+    }) => Promise<import("../command/command.ts").CommandOutcome<ProgressSession>>;
     reopenSession: (actor: Actor, sessionId: string, input: unknown, requestKey: string) => Promise<import("../command/command.ts").CommandOutcome<ProgressSession>>;
     retireSession: (actor: Actor, sessionId: string, input: unknown, requestKey: string) => Promise<import("../command/command.ts").CommandOutcome<ProgressSession>>;
     readSession: (actor: Actor, sessionId: string) => Promise<ProgressSession>;
