@@ -87,6 +87,7 @@ export const OWNED_PHASES = [
   'copy_loan_generation',
   'hosted_reading',
   'collection_listing_history',
+  'passage_notebook_import',
 ] as const;
 function childQueries(): {
   units: typeof units;
@@ -587,7 +588,7 @@ export async function purgeOwnedGraphPage(pool: Pool, input: OwnedGraphInput): P
           removed += controls;
           hasMore = controls >= 98;
         }
-        if (kind === 'collection_listing_history') hasMore = removed >= 100;
+        if (kind === 'collection_listing_history' || kind === 'passage_notebook_import') hasMore = removed >= 100;
       }
       const value = { kind, removed, parent: null, retain: false, blocked: false, ...(hasMore ? { hasMore } : {}) };
       return {

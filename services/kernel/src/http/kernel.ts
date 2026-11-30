@@ -120,6 +120,7 @@ import { bangumiImportRoutes } from '../library/list-import-bangumi-routes.ts';
 import { malImportRoutes } from '../library/list-import-mal-routes.ts';
 import { libraryExportRoutes } from '../library/library-export-routes.ts';
 import { libraryArchiveMergeRoutes } from '../library/library-archive-merge-routes.ts';
+import { passageNotebookRoutes } from '../library/passage-notebook-routes.ts';
 import { copyArchiveRoutes } from '../library/copy-archive-routes.ts';
 import { libraryArchiveCollectionRecoveryRoutes } from '../library/library-archive-collection-recovery-routes.ts';
 import { personalLibraryRoutes } from '../library/personal-routes.ts';
@@ -1059,6 +1060,11 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     ...(journalCommands === undefined ? {} : { journalCommands }),
     access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
   });
+  passageNotebookRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
+    pool: dependencies.pool,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(personal), realmRoleReader }),
+  });
   copyArchiveRoutes(personal as unknown as ReturnType<typeof definitionRoutes>, {
     pool: dependencies.pool,
     tokens,
@@ -1303,6 +1309,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof vndbImportRoutes> &
   ReturnType<typeof libraryExportRoutes> &
   ReturnType<typeof libraryArchiveMergeRoutes> &
+  ReturnType<typeof passageNotebookRoutes> &
   ReturnType<typeof copyArchiveRoutes> &
   ReturnType<typeof libraryArchiveCollectionRecoveryRoutes> &
   ReturnType<CommunityHttpDeclaration['routes']> &
