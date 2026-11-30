@@ -561,23 +561,23 @@ the same Realm and illustrate its connected destinations.
 
 ## apps/web/src/routes/settings.tsx
 
-| Route                            | State                   | Viewer           | Desktop                                             | Phone   |
-| -------------------------------- | ----------------------- | ---------------- | --------------------------------------------------- | ------- |
-| apps/web/src/routes/settings.tsx | populated               | member           | apps/web/src/stories/settings.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/settings.tsx | populated               | owner or curator | apps/web/src/stories/settings.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/settings.tsx | populated               | suspended        | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | empty                   | member           | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | empty                   | owner or curator | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | empty                   | suspended        | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | long content            | member           | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | long content            | owner or curator | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | long content            | suspended        | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | preparing / unavailable | member           | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | preparing / unavailable | owner or curator | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | preparing / unavailable | suspended        | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | error                   | member           | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | error                   | owner or curator | missing                                             | missing |
-| apps/web/src/routes/settings.tsx | error                   | suspended        | missing                                             | missing |
+| Route                            | State                   | Viewer           | Desktop                                                                  | Phone   |
+| -------------------------------- | ----------------------- | ---------------- | ------------------------------------------------------------------------ | ------- |
+| apps/web/src/routes/settings.tsx | populated               | member           | apps/web/src/stories/account/settings/settings-page.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/settings.tsx | populated               | owner or curator | apps/web/src/stories/account/settings/settings-page.stories.tsx#SignedIn | missing |
+| apps/web/src/routes/settings.tsx | populated               | suspended        | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | empty                   | member           | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | empty                   | owner or curator | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | empty                   | suspended        | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | long content            | member           | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | long content            | owner or curator | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | long content            | suspended        | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | preparing / unavailable | member           | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | preparing / unavailable | owner or curator | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | preparing / unavailable | suspended        | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | error                   | member           | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | error                   | owner or curator | missing                                                                  | missing |
+| apps/web/src/routes/settings.tsx | error                   | suspended        | missing                                                                  | missing |
 
 ## apps/web/src/routes/spaces/$address.tsx
 

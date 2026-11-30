@@ -8,7 +8,7 @@ import {
   type Operation,
 } from '../src/account-verification/transport';
 import { withVerificationDeadline } from '../src/account-verification/deadline';
-import { request } from '../src/stories/pages/accounts-verification/fixtures';
+import { request } from '../src/stories/account/verification/fixtures';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
 
 const settingsAmbient = createBrowserSettingsAmbient();

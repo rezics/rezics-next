@@ -12,7 +12,7 @@ import {
 } from '@tanstack/react-router';
 
 import { DeleteAccountContent } from '../src/routes/account.delete';
-import { emptyInventory } from '../src/stories/accounts-operations/story';
+import { emptyInventory } from '../src/stories/support/auth-story';
 import { readPendingAccountOperationStepUp } from '../src/account-operation-step-up';
 import { m } from '../src/paraglide/messages.js';
 creationFixture();

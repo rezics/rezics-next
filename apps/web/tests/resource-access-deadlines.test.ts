@@ -10,7 +10,7 @@ import {
 import { transferOwner, type OwnerTransfer } from '../src/accounts/resource-access/owner-transfer.ts';
 import { AccessRecovery } from '../src/accounts/resource-access/recovery';
 import { reviewRequest, recipientRequest } from '../src/accounts/resource-access/request';
-import { snapshot, managerId, readerId, resourceId } from '../src/stories/pages/accounts-resource-access/fixtures';
+import { snapshot, managerId, readerId, resourceId } from '../src/stories/account/account-access/fixtures';
 
 const schedule = globalThis.setTimeout;
 const timer = spyOn(globalThis, 'setTimeout').mockImplementation(((fn, ms, ...args) =>

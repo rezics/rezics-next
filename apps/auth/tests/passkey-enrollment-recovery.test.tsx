@@ -16,8 +16,8 @@ afterAll(() => {
   }
 });
 const { SecurityPage } = await import('../src/routes/security');
-const { initial } = await import('../src/stories/accounts-security/security/security.stories');
-const { emptyInventory } = await import('../src/stories/accounts-operations/story');
+const { initial } = await import('../src/stories/account/security/fixtures');
+const { emptyInventory } = await import('../src/stories/support/auth-story');
 const { m } = await import('../src/paraglide/messages.js');
 const { AUTH_POST_TIMEOUT_MS } = await import('../src/api');
 let host: HTMLDivElement, ceremonies: number, requests: { path: string; init: RequestInit }[];

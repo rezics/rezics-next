@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { profilePage } from '../src/stories/pages/accounts-public-profile/fixtures';
+import { profilePage } from '../src/stories/account/profile/fixtures';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { loadPublicAccountJourney } = await import('../src/accounts/public-profile/page-read');
 test.each(['missing', 'private', 'unlisted', 'realms', 'former'])(

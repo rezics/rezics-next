@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import type { AccessIO, AccessSnapshot } from '../src/accounts/resource-access/data';
-import { snapshot, managerId, readerId } from '../src/stories/pages/accounts-resource-access/fixtures';
+import { snapshot, managerId, readerId } from '../src/stories/account/account-access/fixtures';
 import { m } from '../src/paraglide/messages.js';
 
 const { Window } = await import(

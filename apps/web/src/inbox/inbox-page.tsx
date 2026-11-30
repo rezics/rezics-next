@@ -3,6 +3,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { RelativeTime } from '@rezics/ui/relative-time';
 import { Bell, Flag, Gavel, MessageCircleReply } from 'lucide-react';
 import {
@@ -437,7 +438,6 @@ export function InboxPageView({
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
       <h1 className="font-display text-3xl font-semibold tracking-tight">{m.inbox_heading()}</h1>
-      <InboxPreferencesLink />
       <InboxEntryState state={state} sessionRead={sessionRead} SignInPrompt={content.SignInPrompt} />
     </div>
   );
@@ -1179,6 +1179,12 @@ export function ViewerInboxPage({
   const showPageFailure = failed && !recoveringPageObservation;
   const noticeAttemptRowVisible =
     noticeAttemptView !== null && visibleItems.some((item) => item.id === noticeAttemptView.noticeId);
+  const emptyPageTitle =
+    selection === 'unread'
+      ? m.inbox_triage_no_unread_loaded()
+      : readable?.next
+        ? m.inbox_triage_no_loaded()
+        : m.inbox_empty();
   const failure = showPageFailure ? (
     <section
       id={`${boundaryId}-failure`}
@@ -1344,7 +1350,7 @@ export function ViewerInboxPage({
           {m.inbox_heading()}
         </h1>
         <InboxUnreadSummary />
-        <InboxPreferencesLink />
+        {!pageSignedOut ? <InboxPreferencesLink /> : null}
       </header>
       <p role="status" aria-atomic="true" className="sr-only">
         {continuationMessage}
@@ -1497,20 +1503,23 @@ export function ViewerInboxPage({
               {m.inbox_loading()}
             </p>
           ) : readable ? (
-            readable.items.length === 0 && !readable.next ? (
-              !failed && !pageQuery.isFetching ? (
-                <p role="status" className="mt-6 text-muted-foreground">
-                  {m.inbox_empty()}
-                </p>
+            readable.items.length === 0 ? (
+              readable.next || (!failed && !pageQuery.isFetching) ? (
+                <EmptyState
+                  className="mt-6"
+                  density="compact"
+                  role="status"
+                  title={emptyPageTitle}
+                  description={
+                    readable.next ? (
+                      <>
+                        {m.inbox_selection_sparse()} <br />
+                        {m.inbox_triage_older_pages()}
+                      </>
+                    ) : undefined
+                  }
+                />
               ) : null
-            ) : readable.items.length === 0 ? (
-              <section className="mt-6 space-y-3">
-                <p role="status" className="text-muted-foreground">
-                  {selection === 'unread' ? m.inbox_triage_no_unread_loaded() : m.inbox_triage_no_loaded()}
-                </p>
-                <p className="text-sm text-muted-foreground">{m.inbox_selection_sparse()}</p>
-                {readable.next ? <p className="text-sm text-muted-foreground">{m.inbox_triage_older_pages()}</p> : null}
-              </section>
             ) : (
               <InboxRows
                 page={{

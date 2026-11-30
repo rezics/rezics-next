@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { KernelClient } from '@rezics/client';
 import { accountPageContextFromReads, accountOperationAllowed } from '../src/features/pages/account-read';
 import { loadPublicAccountJourney, pageProfile } from '../src/accounts/public-profile/page-read';
-import { profilePage } from '../src/stories/pages/accounts-public-profile/fixtures';
+import { profilePage } from '../src/stories/account/profile/fixtures';
 
 const accountId = '0192f3a0-6c1e-7b2a-8000-000000000011';
 const operatorId = '0192f3a0-6c1e-7b2a-8000-000000000012';

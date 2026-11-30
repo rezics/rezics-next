@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { contributionPage } from '../src/stories/pages/accounts-public-profile/fixtures';
+import { contributionPage } from '../src/stories/account/profile/fixtures';
 import recording from '../src/kernel/recorded/agent-page-reader.json';
 import { subjectPageMessages } from '../src/features/pages/route-support';
 

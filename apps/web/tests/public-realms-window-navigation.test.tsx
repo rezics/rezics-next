@@ -5,7 +5,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { QueryClient } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import { profilePage } from '../src/stories/pages/accounts-public-profile/fixtures';
+import { profilePage } from '../src/stories/account/profile/fixtures';
 import { m } from '../src/paraglide/messages.js';
 
 let transport: typeof fetch;

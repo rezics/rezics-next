@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { lookupAccessIdentity } from '../src/accounts/resource-access/data';
-import { snapshot, resourceId } from '../src/stories/pages/accounts-resource-access/fixtures';
+import { snapshot, resourceId } from '../src/stories/account/account-access/fixtures';
 const identity = snapshot.identities[1]!;
 test.each([
   ['eligible', 200, 200, [identity], identity],
