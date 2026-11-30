@@ -16,6 +16,7 @@ import { trendingResponse, type TrendingPage } from '../../search/trending';
 import { SearchPage } from '../../search/search';
 import { searchQueryOptions } from '../../search/search-query-options';
 import { searchLoaderDeps } from '../../search/search-params';
+import { SearchPreferences } from '../../settings/search-preferences';
 import { PatternStory } from '../page';
 import { discoveryRealm } from '../patterns/realm-discovery/fixtures';
 
@@ -170,7 +171,10 @@ export const ScopedAccessibleNaming: Story = {
   },
 };
 
-async function expand({ canvasElement }: { canvasElement: HTMLElement }, triggerName = m.header_search_global()) {
+async function expand(
+  { canvasElement }: { canvasElement: HTMLElement },
+  triggerName: string = m.header_search_global(),
+) {
   const canvas = within(canvasElement);
   if (window.matchMedia('(max-width: 1023px)').matches)
     await userEvent.click(await canvas.findByRole('button', { name: triggerName }));
@@ -196,9 +200,8 @@ async function populated(canvasElement: HTMLElement) {
       Math.abs(heading.getBoundingClientRect().left - recentHeading.getBoundingClientRect().left),
     ).toBeLessThan(1);
   }
-  await expect(
-    await canvas.findByRole('link', { name: `${discoveryRealm.name} ${discoveryRealm.description}` }),
-  ).toBeVisible();
+  await expect(await canvas.findByRole('link', { name: discoveryRealm.name })).toBeVisible();
+  await expect(canvas.getByText(discoveryRealm.description)).toBeVisible();
   const input = canvas.getByRole('combobox', { name: m.search_label() });
   const composer = input.closest('[data-search-composer]');
   if (!composer) throw new globalThis.Error('The input must share the composer surface.');
@@ -212,16 +215,24 @@ async function populated(canvasElement: HTMLElement) {
   await userEvent.keyboard('{Tab}{Shift>}{Tab}{/Shift}');
   await expect(input).toHaveFocus();
   const style = getComputedStyle(input);
-  await expect(style.boxShadow).toBe('none');
   await expect(style.borderTopWidth).toBe('0px');
-  await expect(style.outlineStyle).toBe('solid');
-  await expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+  await expect(style.outlineStyle).toBe('none');
+  await expect(style.transitionProperty).toBe('none');
   await expect(Number.parseFloat(style.paddingLeft)).toBeGreaterThan(0);
 }
 
 export const Rest: Story = {
   play: async (context) => {
+    const desktop = window.matchMedia('(min-width: 1024px)').matches;
+    const entry = desktop
+      ? await within(context.canvasElement).findByRole('combobox', { name: m.search_label() })
+      : null;
+    const bounds = entry?.getBoundingClientRect().toJSON();
     const { canvas, input } = await expand(context);
+    if (entry) {
+      await expect(input).toBe(entry);
+      await expect(input.getBoundingClientRect().toJSON()).toEqual(bounds);
+    }
     await userEvent.keyboard('{Escape}');
     await expect(context.canvasElement.querySelector('input[role="combobox"]')).toHaveAttribute(
       'aria-expanded',
@@ -231,10 +242,18 @@ export const Rest: Story = {
       ? canvas.getByRole('button', { name: m.header_search_global() })
       : input;
     await waitFor(() => expect(returnTarget).toHaveFocus());
-    if (!window.matchMedia('(max-width: 1023px)').matches) {
+    await waitFor(() => expect(context.canvasElement.querySelector('[data-search-details]')).toBeNull());
+    if (desktop) {
+      await expect(input.getBoundingClientRect().toJSON()).toEqual(bounds);
       await expand(context);
+      const form = input.closest('form')!;
+      const details = form.querySelector('[data-search-details]')!;
+      await expect(getComputedStyle(form).boxShadow).not.toBe('none');
+      await expect(getComputedStyle(details).boxShadow).toBe('none');
       await userEvent.click(context.canvasElement);
       await expect(input).toHaveAttribute('aria-expanded', 'false');
+      await expect(input.getBoundingClientRect().toJSON()).toEqual(bounds);
+      await waitFor(() => expect(form.querySelector('[data-search-details]')).toBeNull());
     }
   },
 };
@@ -300,6 +319,45 @@ export const Suggestions: Story = {
     await waitFor(() => expect(canvas.getAllByRole('option')).toHaveLength(suggestions.subjects.length));
     await userEvent.keyboard('{ArrowDown}');
     await expect(input).toHaveAttribute('aria-activedescendant');
+  },
+};
+export const OperatorsInSettings: Story = {
+  args: { onNavigate: fn() },
+  render: (args) => (
+    <div>
+      <Example onNavigate={(href, scope) => args.onNavigate?.(href, scope)} />
+      <div className="mx-auto max-w-xl p-4">
+        <SearchPreferences />
+      </div>
+    </div>
+  ),
+  play: async (context) => {
+    const { canvas, input } = await expand(context);
+    const preference = canvas.getByRole('switch', { name: m.search_text_operators() });
+    await expect(preference).toBeChecked();
+    await expect(canvas.queryByRole('checkbox', { name: m.search_text_operators() })).toBeNull();
+    await userEvent.type(input, '(Prince');
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.search_text_unclosed_group());
+    await expect(context.args.onNavigate).not.toHaveBeenCalled();
+    await userEvent.type(input, ')');
+    await userEvent.keyboard('{Enter}');
+    await expect(context.args.onNavigate).toHaveBeenLastCalledWith(
+      `/${getLocale()}/search?syntax=advanced&q=%28Prince%29`,
+      undefined,
+    );
+    await userEvent.click(preference);
+    try {
+      await expect(preference).not.toBeChecked();
+      const reopened = await expand(context, '(Prince)');
+      await expect(reopened.input).toBe(input);
+      await userEvent.clear(input);
+      await userEvent.type(input, '(Prince');
+      await userEvent.keyboard('{Enter}');
+      await expect(context.args.onNavigate).toHaveBeenLastCalledWith(`/${getLocale()}/search?q=%28Prince`, undefined);
+    } finally {
+      await userEvent.click(preference);
+    }
   },
 };
 export const NoResults: Story = {
@@ -402,7 +460,9 @@ export const SheetKeyboardSubmission: Story = {
     await userEvent.type(input, 'Prince');
     await userEvent.keyboard('{Enter}');
     await expect(context.args.onNavigate).toHaveBeenCalledTimes(1);
-    await expect(context.args.onNavigate).toHaveBeenCalledWith(`/${getLocale()}/search?type=schema%3ABook&q=Prince`);
+    await expect(context.args.onNavigate).toHaveBeenCalledWith(
+      `/${getLocale()}/search?type=schema%3ABook&syntax=advanced&q=Prince`,
+    );
     await expect(canvas.queryByRole('dialog')).toBeNull();
     await expect(input).toHaveAttribute('aria-expanded', 'false');
   },

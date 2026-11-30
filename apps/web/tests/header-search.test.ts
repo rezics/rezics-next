@@ -88,7 +88,10 @@ test('phone search exposes a named modal container around one ordinary named GET
   );
   const form = markup.match(/<form\b[^>]*>[\s\S]*?<\/form>/)?.[0];
   expect(form).toBeDefined();
-  expect(form).toContain(`role="search" aria-label="${m.search_label()}" method="get" action="/en/search"`);
+  expect(form).toContain(`aria-label="${m.search_label()}"`);
+  expect(form).toContain('role="search"');
+  expect(form).toContain('method="get"');
+  expect(form).toContain('action="/en/search"');
   expect(form).not.toContain('role="dialog"');
   expect(form).not.toContain('aria-modal');
   expect(form).toContain('name="type" value="schema:Book"');
@@ -114,18 +117,20 @@ test('desktop search remains one named search form at rest and while expanded wi
   }
 });
 
-test('the expanded panel provides the visible query focus state', () => {
-  const markup = renderToStaticMarkup(
-    createElement(HeaderSearchView, {
-      id: 'desktop',
-      state: reduceHeaderSearchState(initialHeaderSearchState(), { type: 'focus' }),
-      locale: 'en',
-      region: null,
-    }),
-  );
-  const composer = markup.match(/<div data-search-composer="true" class="([^"]*)"/u)?.[1];
-  expect(composer).toContain('rounded-t-lg');
-  expect(composer).not.toContain('rounded-full');
+test('the expanded panel extends the query form without a separate focus surface', () => {
+  const rest = initialHeaderSearchState();
+  const render = (state: typeof rest) =>
+    renderToStaticMarkup(createElement(HeaderSearchView, { id: 'desktop', state, locale: 'en', region: null }));
+  const markup = render(reduceHeaderSearchState(rest, { type: 'focus' }));
+  const form = (html: string) => html.match(/<form\b[^>]*>/u)?.[0];
+  expect(form(markup)).toBeDefined();
+  expect(form(markup)).toContain('lg:absolute lg:inset-x-0 lg:top-0');
+  expect(form(render(rest))).toContain('lg:absolute lg:inset-x-0 lg:top-0');
+  expect(form(markup)).toContain('shadow-md');
+  expect(markup).toMatch(/data-search-motion="true"[^>]*grid-rows-\[1fr\][\s\S]*data-search-details="true"/u);
+  expect(render(rest)).toMatch(/data-search-motion="true"[^>]*inert=""[^>]*grid-rows-\[0fr\]/u);
+  expect(render(rest)).not.toContain('data-search-details');
+  expect(markup).not.toContain(m.search_text_operators());
   const input = markup.match(/<input\b(?=[^>]*role="combobox")[^>]*>/u)?.[0];
   expect(input).toContain('outline-none');
   expect(input).toContain('focus-visible:ring-0');
@@ -168,6 +173,19 @@ function renderConnected(node: ReactNode) {
     createElement(QueryClientProvider, { client: new QueryClient() }, createElement(RecentSearchBinding, null, node)),
   );
 }
+
+test('new text searches default to operators while route and prefilled queries keep their syntax', () => {
+  const render = (props: Parameters<typeof HeaderSearch>[0]) => renderConnected(createElement(HeaderSearch, props));
+  const advanced = 'name="syntax" value="advanced"';
+  expect(render({ locale: 'en', draftKey: 'new', committed: false })).toContain(advanced);
+  expect(render({ locale: 'en', draftKey: 'old', initialQuery: 'some (text)' })).not.toContain(advanced);
+  expect(render({ locale: 'en', draftKey: 'preset', committed: false, initialQuery: 'some (text)' })).not.toContain(
+    advanced,
+  );
+  expect(
+    render({ locale: 'en', draftKey: 'old', initialQuery: 'some (text)', fields: [['syntax', 'advanced']] }),
+  ).toContain(advanced);
+});
 
 test('separate HeaderSearch instances keep their shortcut help and form references unique', () => {
   const markup = renderConnected(

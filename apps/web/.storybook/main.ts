@@ -40,6 +40,7 @@ const config: StorybookConfig = {
         '../src/stories/zones/**/*.stories.tsx',
         '../src/stories/zone-directory.stories.tsx',
         '../src/stories/realm-directory.stories.tsx',
+        '../src/stories/header-search/header-search.stories.tsx',
       ]
     : [
         '../src/stories/**/*.stories.tsx',

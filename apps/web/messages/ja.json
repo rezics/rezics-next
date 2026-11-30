@@ -10902,6 +10902,7 @@
   "settings_conflict_text": "選択は保存されていません。再読み込みして現在の設定を確認し、もう一度選んでください。",
   "settings_conflict_title": "設定が別の場所で変更されました",
   "settings_display_heading": "表示",
+  "settings_search_heading": "検索",
   "settings_display_text": "言語と外観はこのブラウザーに適用されます。外観を変更するとページが再読み込みされます。",
   "settings_drafts_leave_description": "ローカルの閲覧とプロフィールの下書き、および画像の選択は破棄されます。すでに送信したアップロードや変更は、完了する場合があります。",
   "settings_drafts_leave_title": "設定の編集を終了しますか？",

@@ -10902,6 +10902,7 @@
   "settings_conflict_text": "你的選擇尚未儲存。請重新載入以查看目前的設定，然後再選一次。",
   "settings_conflict_title": "你的設定已在別處變更",
   "settings_display_heading": "顯示",
+  "settings_search_heading": "搜尋",
   "settings_display_text": "語言與外觀設定適用於這個瀏覽器。變更外觀會重新載入頁面。",
   "settings_drafts_leave_description": "你的本機閱讀草稿、個人資料草稿和所選圖片將會捨棄。已送出的上傳或變更仍可能完成。",
   "settings_drafts_leave_title": "離開設定編輯？",

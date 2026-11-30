@@ -35,6 +35,7 @@ import { ReadingCard } from './reading-card';
 import { BoundCollectionPrivacySection, BoundShelfPreferencesCard } from './adapters/library-view.tsx';
 import { ReadingNavigation, SettingsNavigationProvider, useSettingsNavigationOwner } from './reading-navigation';
 import { DisplayPreferences } from './display-preferences';
+import { SearchPreferences } from './search-preferences';
 import { EditorPreferencesCard } from './editor-preferences-card';
 import { confirmAccountPreferenceVersion } from '../editor/preference-version';
 import { NotificationsCard } from './notifications';
@@ -457,6 +458,7 @@ function SettingsSections({
         ) : null}
       </div>
     ),
+    search: <SearchPreferences />,
     notifications:
       'preferences' in page ? (
         <section id="notifications" aria-label={m.inbox_notification_preferences()} className="scroll-mt-6">
@@ -635,6 +637,7 @@ export function SettingsSessionRecovery({
         <DisplayPreferences />
         {editorPreferences}
       </div>
+      <SearchPreferences />
     </div>
   );
 }
@@ -655,6 +658,7 @@ export function SignedOutSettings({
         <DisplayPreferences />
         {editorPreferences}
       </div>
+      <SearchPreferences />
       <AccountSafetyCard state="signed-out" returnTo={returnTo} SignInPrompt={SignInPrompt} />
     </div>
   );

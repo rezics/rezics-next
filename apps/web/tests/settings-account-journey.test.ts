@@ -30,6 +30,7 @@ test('Phone and desktop users can navigate directly to every available settings 
   const html = renderToStaticMarkup(performanceAmbientTree(createElement(SectionsNavigation, { sections })));
   expect(hrefs(html)).toEqual([
     '#reading',
+    '#search',
     '#watches',
     '#notifications',
     '#privacy',
@@ -51,7 +52,7 @@ test('Phone and desktop users can navigate directly to every available settings 
   const pending = renderToStaticMarkup(
     performanceAmbientTree(createElement(SectionsNavigation, { sections: closed, pending: true })),
   );
-  expect(hrefs(pending)).toEqual(['#reading', '#watches', '#profile', '#public-activity', '#account']);
+  expect(hrefs(pending)).toEqual(['#reading', '#search', '#watches', '#profile', '#public-activity', '#account']);
   expect(pending).toContain('role="status"');
   expect(closed[0]?.status).toBeTruthy();
   for (const readingState of ['preparing', 'unavailable'] as const) {

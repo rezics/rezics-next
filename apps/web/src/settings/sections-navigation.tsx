@@ -9,6 +9,7 @@ export type SettingsSection = {
     | 'watches'
     | 'reading'
     | 'display'
+    | 'search'
     | 'notifications'
     | 'privacy'
     | 'verification'
@@ -46,6 +47,7 @@ export function settingsSections({
               : undefined,
     },
     ...(display ? [{ id: 'display' as const, label: m.settings_display_heading() }] : []),
+    { id: 'search', label: m.settings_search_heading() },
     { id: 'watches', label: m.settings_watches_heading() },
     ...(notifications ? [{ id: 'notifications' as const, label: m.settings_notifications_heading() }] : []),
     ...(collections ? [{ id: 'privacy' as const, label: m.settings_privacy_heading() }] : []),
