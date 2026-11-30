@@ -1,4 +1,4 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { statementsHref } from './creator-statements-page';
@@ -23,14 +23,9 @@ function AddressChoice({ id, message, href, label }: { id: string; message: stri
       <p id={id} className="text-sm leading-relaxed text-muted-foreground">
         {message}
       </p>
-      <Button
-        variant="outline"
-
-        nativeButton={false}
-        render={<a href={href} aria-describedby={id} />}
-      >
+      <a className={buttonVariants({ variant: 'outline' })} href={href} aria-describedby={id}>
         {label}
-      </Button>
+      </a>
     </div>
   );
 }

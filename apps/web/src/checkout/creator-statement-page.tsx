@@ -1,5 +1,6 @@
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { Button } from '@rezics/ui/shadcn/button';
+import { EmptyState } from '@rezics/ui/empty-state';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@rezics/ui/shadcn/accordion';
 import { Link } from '@tanstack/react-router';
 import type { MouseEvent, ReactNode } from 'react';
@@ -99,9 +100,9 @@ export function CreatorStatementPage({
           )}
         </div>
         {page.kind !== 'preparing' && (
-          <Button variant="outline" nativeButton={false} render={<a href={href} />}>
+          <a className={buttonVariants({ variant: 'outline' })} href={href}>
             {m.statements_refresh()}
-          </Button>
+          </a>
         )}
       </div>
       {page.kind !== 'ready' ? (
@@ -148,22 +149,24 @@ export function CreatorStatementPage({
             <StatementLineHistoryFrame>
               {page.lines.kind !== 'ready' ? (
                 <>
-                  <StatementNotice kind={page.lines.kind} retryHref={href} {...noticeRetry} />
+                  <StatementNotice kind={page.lines.kind} retryHref={href} headingLevel={3} {...noticeRetry} />
                   <StatementLinePagination id={id} page={page} {...pagination} />
                 </>
               ) : (
                 <>
                   {page.lines.lines.length === 0 ? (
-                    <div className="min-w-0 space-y-2 rounded-xl border bg-card p-5 text-card-foreground">
-                      <h3 className="break-words font-medium">
-                        {cursor || page.lines.next
+                    <EmptyState
+                      density="compact"
+                      className="border border-border bg-card"
+                      headingLevel={3}
+                      role="status"
+                      title={
+                        cursor || page.lines.next
                           ? m.statement_line_page_reader_page_empty()
-                          : m.statement_line_page_reader_first_empty()}
-                      </h3>
-                      <p className="text-sm leading-relaxed text-muted-foreground" role="status">
-                        {m.statements_lines_empty()}
-                      </p>
-                    </div>
+                          : m.statement_line_page_reader_first_empty()
+                      }
+                      description={m.statements_lines_empty()}
+                    />
                   ) : (
                     <ul className="min-w-0 space-y-2">
                       {page.lines.lines.map((line) => (
@@ -318,58 +321,49 @@ function StatementLinePagination({
   return (
     <nav aria-label={m.statements_line_pagination()} className="flex min-w-0 flex-wrap gap-3">
       {hasPrevious && (
-        <Button
-          variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal break-words"
-          nativeButton={false}
-          render={
-            <Link
-              preload={false}
-              to="/creator/statements/$id"
-              params={{ id }}
-              search={{ ...(navigation!.previous ? { cursor: navigation!.previous } : {}), ...(from ? { from } : {}) }}
-              onClick={onMovement}
-            />
-          }
+        <Link
+          className={buttonVariants({
+            variant: 'outline',
+            className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+          })}
+          preload={false}
+          to="/creator/statements/$id"
+          params={{ id }}
+          search={{ ...(navigation!.previous ? { cursor: navigation!.previous } : {}), ...(from ? { from } : {}) }}
+          onClick={onMovement}
         >
           {m.statements_previous_lines()}
-        </Button>
+        </Link>
       )}
       {restart && (
-        <Button
-          variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal break-words"
-          nativeButton={false}
-          render={
-            <Link
-              preload={false}
-              to="/creator/statements/$id"
-              params={{ id }}
-              search={from ? { from } : {}}
-              onClick={onMovement}
-            />
-          }
+        <Link
+          className={buttonVariants({
+            variant: 'outline',
+            className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+          })}
+          preload={false}
+          to="/creator/statements/$id"
+          params={{ id }}
+          search={from ? { from } : {}}
+          onClick={onMovement}
         >
           {m.statements_restart_lines()}
-        </Button>
+        </Link>
       )}
       {next && (
-        <Button
-          variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal break-words"
-          nativeButton={false}
-          render={
-            <Link
-              preload={false}
-              to="/creator/statements/$id"
-              params={{ id }}
-              search={{ cursor: next, ...(from ? { from } : {}) }}
-              onClick={onMovement}
-            />
-          }
+        <Link
+          className={buttonVariants({
+            variant: 'outline',
+            className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+          })}
+          preload={false}
+          to="/creator/statements/$id"
+          params={{ id }}
+          search={{ cursor: next, ...(from ? { from } : {}) }}
+          onClick={onMovement}
         >
           {m.statements_next_lines()}
-        </Button>
+        </Link>
       )}
     </nav>
   );

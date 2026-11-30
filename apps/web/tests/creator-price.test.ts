@@ -8,7 +8,10 @@ import { configuredPriceExample, configuredUsdRule, recordedStripeUnit } from '.
 const locales = ['en', 'de', 'fr', 'es', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 describe('Actual creator offer editor plus exact recorded money display', () => {
   test('price intent and actual routes keep separate canonical stories with shared width, locale and theme globals', async () => {
-    const story = await readFile(new URL('../src/stories/creator-offer-editor.stories.tsx', import.meta.url), 'utf8');
+    const story = await readFile(
+      new URL('../src/stories/commerce/creator-offers/offer-editor.stories.tsx', import.meta.url),
+      'utf8',
+    );
     expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
       'PriceIntent',
       'ActualRoute',

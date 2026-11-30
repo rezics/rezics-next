@@ -170,7 +170,9 @@ Post-integration proof is `bun run --cwd services/kernel check test/semantic/pro
 acceptance of the served `/imports/review` BFF is `apps/web/tests/native/catalogue-provider-review.host.test.ts`.
 Story and visual review remain separate from source/type verification.
 
-Review stories use `Pages/Imports/Review queue`: `pages-imports-review-queue--loaded`, `--preparing`, `--empty`,
-`--denied`, `--unavailable`, `--invalid`, `--loading` and `--decision` (each suffix uses the same full prefix).
-The loaded story changes the status filter; preparation and unavailable stories exercise explicit continuation
-and preparation. Web story review and Root screenshots at phone390/desktop1280 in both themes remain pending.
+Use **Imports → Official Review** to review the signed-in importer journey. **Review Queue** contains the
+[Source and Current Context](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--named-current-context)
+interaction, along with preparation, denial and queue recovery states. **Review Decisions** covers selection,
+confirmation, partial results and explicit retries. **Person Comparison** follows Bangumi and VNDB claim choices,
+independent evidence, reviewer consent and a separate publication read. Use the locale toolbar to review translated
+labels in the same canvas. The older locale-specific review links remain available for repeatable checks.

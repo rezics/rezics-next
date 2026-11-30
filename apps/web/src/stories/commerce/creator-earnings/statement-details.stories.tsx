@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { CreatorStatementPage } from '../checkout/creator-statement-page';
+import { CreatorStatementPage } from '../../../checkout/creator-statement-page';
 import {
   creatorLineFixture,
   creatorStatementFixture,
@@ -8,14 +8,14 @@ import {
   paidCreatorStatementFixture,
   selectCreatorStatementStory,
   type CreatorStatementStory,
-} from '../kernel/fake/creator-statements';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { AppShell } from '../shell/shell';
-import { PageStory, PatternStory, pageReady } from './page';
+} from '../../../kernel/fake/creator-statements';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { AppShell } from '../../../shell/shell';
+import { PageStory, PatternStory, pageReady } from '../../page';
 
 const meta = {
-  title: 'Commerce/Creator Earnings/Creator Statement',
+  title: 'Commerce/Creator Earnings/Statement Details',
   id: 'pages-commerce-creator-statement',
   parameters: {
     layout: 'fullscreen',
@@ -33,7 +33,14 @@ type Story = StoryObj<typeof meta>;
 
 function render(state: CreatorStatementStory, id = creatorStatementFixture.id, search = '') {
   selectCreatorStatementStory(state);
-  return <PageStory visitor="Signed In" path={`/creator/statements/${id}${search}`} />;
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={creatorStatementFixture.creatorAccountId}
+      credentialMode="session"
+      path={`/creator/statements/${id}${search}`}
+    />
+  );
 }
 
 const laterLineSearch = '?cursor=story-lines-next&from=story-statements-next';
@@ -75,9 +82,18 @@ export const NegativeAdjustment: Story = {
 };
 
 export const BoundedJourney: Story = {
+  name: 'Review Lines and Protect a Payment Draft',
+  tags: ['interaction'],
   render: () => {
     selectCreatorStatementStory('creator');
-    return <PageStory visitor="Signed In" path="/creator/statements" />;
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={creatorStatementFixture.creatorAccountId}
+        credentialMode="session"
+        path="/creator/statements"
+      />
+    );
   },
   play: async (context) => {
     await pageReady(context);
@@ -177,6 +193,7 @@ export const LongText: Story = {
   },
 };
 export const ExternalPayment: Story = {
+  name: 'Recorded External Payment',
   render: () => render('creator', paidCreatorStatementFixture.id),
   play: async (context) => {
     await pageReady(context);

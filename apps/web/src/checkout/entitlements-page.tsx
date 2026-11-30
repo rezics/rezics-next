@@ -6,7 +6,7 @@ import { Cover } from '@rezics/ui/cover';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
@@ -146,14 +146,12 @@ export function EntitlementsPage({
       {page.kind !== 'ready' ? (
         <EntitlementsState kind={page.kind} locale={locale} history={history} {...(retry ? { retry } : {})} />
       ) : page.data.entitlements.length === 0 ? (
-        <Empty className="border border-border">
-          <EmptyHeader>
-            <EmptyTitle>
-              {continuation || page.data.next ? m.entitlements_page_empty() : m.entitlements_empty()}
-            </EmptyTitle>
-            <EmptyDescription>{m.entitlements_empty_hint()}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          density="compact"
+          className="border border-border"
+          title={continuation || page.data.next ? m.entitlements_page_empty() : m.entitlements_empty()}
+          description={m.entitlements_empty_hint()}
+        />
       ) : (
         <ul className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
           {page.data.entitlements.map((record) => {

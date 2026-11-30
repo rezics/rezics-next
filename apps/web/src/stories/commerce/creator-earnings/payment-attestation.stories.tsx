@@ -1,28 +1,28 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { CreatorPaymentAttestationFormView } from '../checkout/creator-payment-attestation-form';
+import { CreatorPaymentAttestationFormView } from '../../../checkout/creator-payment-attestation-form';
 import {
   CreatorPaymentAttempt,
   type PaymentAttestationInput,
   type PaymentAttestationResult,
-} from '../checkout/creator-payment-attestation-state';
-import type { CreatorStatement } from '../checkout/creator-statements';
-import { CreatorStatementPage } from '../checkout/creator-statement-page';
+} from '../../../checkout/creator-payment-attestation-state';
+import type { CreatorStatement } from '../../../checkout/creator-statements';
+import { CreatorStatementPage } from '../../../checkout/creator-statement-page';
 import {
   creatorLineFixture,
   creatorStatementFixture,
   historicalCreatorLineFixture,
   historicalCreatorStatementFixture,
-} from '../kernel/fake/creator-statements';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { AppShell } from '../shell/shell';
-import { PatternStory, pageReady } from './page';
+} from '../../../kernel/fake/creator-statements';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { AppShell } from '../../../shell/shell';
+import { PatternStory, pageReady } from '../../page';
 import { Button } from '@rezics/ui/shadcn/button';
 
 const meta = {
-  title: 'Commerce/Creator Earnings/Creator Payment Attestation',
+  title: 'Commerce/Creator Earnings/Payment Attestation',
   id: 'patterns-commerce-creator-payment-attestation',
   parameters: {
     layout: 'fullscreen',

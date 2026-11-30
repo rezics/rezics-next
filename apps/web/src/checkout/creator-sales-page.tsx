@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
 import type { SalesCoordinate, SalesMovement } from './creator-sales-windows';
-import { Button } from '@rezics/ui/shadcn/button';
+import { EmptyState } from '@rezics/ui/empty-state';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import type { CreatorSalesData } from './creator-sales';
@@ -46,6 +47,7 @@ export function CreatorSalesPage({
     event.preventDefault();
     windows.move(movement, target, event.detail === 0, event.currentTarget);
   };
+  const previous = windows?.previous;
   const notice =
     page.kind === 'denied'
       ? m.creator_sales_denied()
@@ -66,9 +68,9 @@ export function CreatorSalesPage({
               {refreshing ? m.creator_review_refreshing_action() : m.statements_refresh()}
             </Button>
           ) : (
-            <Button variant="outline" nativeButton={false} render={<a href={href} />}>
+            <a className={buttonVariants({ variant: 'outline' })} href={href}>
               {m.statements_refresh()}
-            </Button>
+            </a>
           ))}
       </div>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.creator_sales_intro()}</p>
@@ -119,22 +121,16 @@ export function CreatorSalesPage({
           </Button>
         ) : (
           page.kind !== 'loading' && (
-            <Button
-              variant="outline"
-
-              nativeButton={false}
-              render={
-                <a
-                  href={page.kind === 'stale' || page.kind === 'error' ? creatorSalesHref(locale) : href}
-                  onClick={paging(
-                    page.kind === 'stale' || page.kind === 'error' ? 'restart' : 'next',
-                    page.kind === 'stale' || page.kind === 'error' ? undefined : cursor,
-                  )}
-                />
-              }
+            <a
+              className={buttonVariants({ variant: 'outline' })}
+              href={page.kind === 'stale' || page.kind === 'error' ? creatorSalesHref(locale) : href}
+              onClick={paging(
+                page.kind === 'stale' || page.kind === 'error' ? 'restart' : 'next',
+                page.kind === 'stale' || page.kind === 'error' ? undefined : cursor,
+              )}
             >
               {page.kind === 'stale' || page.kind === 'error' ? m.creator_sales_restart() : m.statements_retry()}
-            </Button>
+            </a>
           )
         )}
       </div>
@@ -156,12 +152,13 @@ export function CreatorSalesPage({
         )}
         {page.sales.length === 0 ? (
           page.projectionState === 'ready' && (
-            <div className="space-y-2 rounded-xl border bg-card p-5 text-card-foreground" role="status">
-              <p className="font-medium">
-                {cursor || page.next ? m.creator_sales_page_empty() : m.creator_sales_empty()}
-              </p>
-              <p className="text-sm text-muted-foreground">{m.creator_sales_empty_hint()}</p>
-            </div>
+            <EmptyState
+              density="compact"
+              role="status"
+              className="border border-border bg-card"
+              title={cursor || page.next ? m.creator_sales_page_empty() : m.creator_sales_empty()}
+              description={m.creator_sales_empty_hint()}
+            />
           )
         ) : (
           <CreatorSalesReview
@@ -171,43 +168,37 @@ export function CreatorSalesPage({
             reading={reading}
           />
         )}
-        <nav aria-label={m.creator_sales_pagination()} className="flex flex-wrap gap-3">
-          {windows?.previous && (
-            <Button
-              variant="outline"
-
-              nativeButton={false}
-              render={
-                <a
-                  href={creatorSalesHref(locale, windows.previous.cursor)}
-                  onClick={paging('previous', windows.previous.cursor)}
-                />
-              }
-            >
-              {m.creator_sales_previous()}
-            </Button>
-          )}
-          {cursor && (
-            <Button
-              variant="outline"
-
-              nativeButton={false}
-              render={<a href={creatorSalesHref(locale)} onClick={paging('restart', undefined)} />}
-            >
-              {m.creator_sales_restart()}
-            </Button>
-          )}
-          {page.next && (
-            <Button
-              variant="outline"
-
-              nativeButton={false}
-              render={<a href={creatorSalesHref(locale, page.next)} onClick={paging('next', page.next)} />}
-            >
-              {m.creator_sales_next()}
-            </Button>
-          )}
-        </nav>
+        {(previous || cursor || page.next) && (
+          <nav aria-label={m.creator_sales_pagination()} className="flex flex-wrap gap-3">
+            {previous && (
+              <a
+                className={buttonVariants({ variant: 'outline' })}
+                href={creatorSalesHref(locale, previous.cursor)}
+                onClick={paging('previous', previous.cursor)}
+              >
+                {m.creator_sales_previous()}
+              </a>
+            )}
+            {cursor && (
+              <a
+                className={buttonVariants({ variant: 'outline' })}
+                href={creatorSalesHref(locale)}
+                onClick={paging('restart', undefined)}
+              >
+                {m.creator_sales_restart()}
+              </a>
+            )}
+            {page.next && (
+              <a
+                className={buttonVariants({ variant: 'outline' })}
+                href={creatorSalesHref(locale, page.next)}
+                onClick={paging('next', page.next)}
+              >
+                {m.creator_sales_next()}
+              </a>
+            )}
+          </nav>
+        )}
       </>
     );
   const evidence =

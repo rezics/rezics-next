@@ -1,12 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { selectCreatorStatementStory, type CreatorStatementStory } from '../kernel/fake/creator-statements';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { PageStory, pageReady } from './page';
+import {
+  creatorStatementFixture,
+  selectCreatorStatementStory,
+  type CreatorStatementStory,
+} from '../../../kernel/fake/creator-statements';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { PageStory, pageReady } from '../../page';
 
 const meta = {
-  title: 'Commerce/Creator Earnings/Creator Statements',
+  title: 'Commerce/Creator Earnings/Statement History',
   id: 'pages-commerce-creator-statements',
   parameters: {
     layout: 'fullscreen',
@@ -23,10 +27,19 @@ type Story = StoryObj<typeof meta>;
 
 function render(state: CreatorStatementStory) {
   selectCreatorStatementStory(state);
-  return <PageStory visitor="Signed In" path="/creator/statements" />;
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={creatorStatementFixture.creatorAccountId}
+      credentialMode="session"
+      path="/creator/statements"
+    />
+  );
 }
 
 export const Creator: Story = {
+  name: 'Compare Statements Across Pages',
+  tags: ['interaction'],
   render: () => render('creator'),
   play: async (context) => {
     await pageReady(context);
@@ -43,6 +56,8 @@ export const Creator: Story = {
   },
 };
 export const InspectAndBack: Story = {
+  name: 'Open a Statement and Return',
+  tags: ['interaction'],
   render: () => render('creator'),
   play: async (context) => {
     await pageReady(context);
@@ -56,6 +71,8 @@ export const InspectAndBack: Story = {
   },
 };
 export const LaterEmpty: Story = {
+  name: 'Empty Later Page with a Next Page',
+  tags: ['interaction'],
   render: () => render('later-empty'),
   play: async (context) => {
     await pageReady(context);

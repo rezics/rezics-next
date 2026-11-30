@@ -1,17 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
-import { OrderPage } from '../checkout/order-page';
-import type { CurrentEntitlement, OrderPageData } from '../checkout/order';
-import { subjectCover } from '../checkout/subject-cover';
-import paidRecording from '../kernel/recorded/order-paid.json';
-import pendingRecording from '../kernel/recorded/order-pending.json';
+import { OrderPage } from '../../../checkout/order-page';
+import type { CurrentEntitlement, OrderPageData } from '../../../checkout/order';
+import { subjectCover } from '../../../checkout/subject-cover';
+import paidRecording from '../../../kernel/recorded/order-paid.json';
+import pendingRecording from '../../../kernel/recorded/order-pending.json';
 import { expect, userEvent, within } from 'storybook/test';
-import type { ReconciliationSender } from '../checkout/order-reconcile';
-import { getLocale } from '../paraglide/runtime.js';
-import { m } from '../paraglide/messages.js';
-import { receiptStoryMoney, setMappedCheckoutStory, setReceiptMoneyStory } from '../kernel/fake/checkout';
-import { setEntitlementStoryMode } from '../kernel/fake/entitlements';
-import { AppShell } from '../shell/shell';
+import type { ReconciliationSender } from '../../../checkout/order-reconcile';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { m } from '../../../paraglide/messages.js';
+import { receiptStoryMoney, setMappedCheckoutStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
+import { setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
+import { AppShell } from '../../../shell/shell';
 import {
   PageStory,
   PatternStory,
@@ -21,10 +21,10 @@ import {
   orderFailedReady,
   orderPaidReady,
   orderPendingReady,
-} from './page';
+} from '../../page';
 
 const meta = {
-  title: 'Commerce/Orders/Order',
+  title: 'Commerce/Orders/Order Receipt',
   id: 'pages-commerce-order',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
@@ -51,7 +51,8 @@ async function receiptDetails(canvasElement: HTMLElement, id: string, taxCode?: 
 }
 
 export const Paid: Story = {
-  name: 'Buyer, paid',
+  name: 'Paid Receipt',
+  tags: ['interaction'],
   async play(context) {
     await orderPaidReady(context);
     await receiptDetails(context.canvasElement, paidRecording.order.id);
@@ -59,7 +60,8 @@ export const Paid: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-paid']} />,
 };
 export const Pending: Story = {
-  name: 'Buyer, pending',
+  name: 'Payment Still Processing',
+  tags: ['interaction'],
   async play(context) {
     await orderPendingReady(context);
     await expect(within(context.canvasElement).queryByText(m.order_paid_total())).toBeNull();
@@ -68,17 +70,17 @@ export const Pending: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-pending']} />,
 };
 export const Failed: Story = {
-  name: 'Buyer, failed',
+  name: 'Payment Failed',
   play: orderFailedReady,
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-failed']} />,
 };
 export const FailedAfterReturn: Story = {
-  name: 'Buyer, failed payment after checkout return',
+  name: 'Checkout Return with Payment Failed',
   play: orderFailedReady,
   render: () => <PageStory visitor="Signed In" path={`${pagePaths['order-failed']}?checkout=success`} />,
 };
 export const Canceled: Story = {
-  name: 'Buyer, canceled',
+  name: 'Checkout Canceled',
   play: orderCanceledReady,
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-canceled']} />,
 };
@@ -290,7 +292,8 @@ function ReconciliationPreview({ send }: { send: ReconciliationSender }) {
 // Refunded, long-receipt, unknown settlement/money, current-access and reconciliation
 // actual-route cases wait on Commerce producer-owned matching responses.
 export const ReconciliationQueued: Story = {
-  name: 'Signed in, explicit status check queued (component)',
+  name: 'Queue a Payment Status Check',
+  tags: ['interaction'],
   render: () => (
     <ReconciliationPreview send={async ({ orderId }) => ({ kind: 'queued', orderId, reconciliation: 'queued' })} />
   ),
@@ -302,7 +305,8 @@ export const ReconciliationQueued: Story = {
   },
 };
 export const ReconciliationUnavailable: Story = {
-  name: 'Signed in, status check unavailable (component)',
+  name: 'Payment Status Check Unavailable',
+  tags: ['interaction'],
   render: () => <ReconciliationPreview send={async () => ({ kind: 'unavailable' })} />,
   play: async ({ canvasElement }) => {
     const canvas = await orderMain(canvasElement);
@@ -311,7 +315,8 @@ export const ReconciliationUnavailable: Story = {
   },
 };
 export const ReconciliationDenied: Story = {
-  name: 'Signed in, status check permission changed (component)',
+  name: 'Permission Changed During a Status Check',
+  tags: ['interaction'],
   render: () => <ReconciliationPreview send={async () => ({ kind: 'denied' })} />,
   play: async ({ canvasElement }) => {
     const canvas = await orderMain(canvasElement);
@@ -320,7 +325,8 @@ export const ReconciliationDenied: Story = {
   },
 };
 export const ReconciliationRetry: Story = {
-  name: 'Signed in, lost status-check response and retry (component)',
+  name: 'Retry a Lost Status Check Response',
+  tags: ['interaction'],
   render: () => {
     let first = true;
     return (
