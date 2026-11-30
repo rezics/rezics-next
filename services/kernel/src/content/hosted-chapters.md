@@ -765,6 +765,17 @@ client, delegation, authentication epoch and scope ceiling. They retain the orig
 origin and 15-minute lifetime. A later release or draft edit does not move a continuing page to another revision.
 Changed query bindings, invalid tokens and replaced partition epochs return 400.
 
+### Dormant stage-review preview
+
+The stage-review projection pairs one Content-owned passage and review opening with Library's current exact
+self checkpoint. It requires the same Edition, publication, occurrence, language, document and block, with the
+checkpoint at or past the passage end. After the first admitted opening it checks the checkpoint again and
+revalidates the current opening before deriving the excerpt. A withheld result carries no preview fields.
+
+Activation requires a retained Content association that keeps stage opinions outside the Global aggregate,
+the Library self-only checkpoint adapter, and a private authorization boundary. The ordinary review and
+Hosted reading routes retain their existing contracts.
+
 ## Author outline
 
 Decision: `hosted_catalogue.outline` is an additive author operation at
