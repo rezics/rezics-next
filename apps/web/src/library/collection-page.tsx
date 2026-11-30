@@ -1846,10 +1846,11 @@ function CollectionPageLifetime({
           </p>
         ) : null}
 
-        {adding && isCurrent('collection_member.create') ? (
+        {adding ? (
           <CollectionAddMembers
             key={page.id}
             collectionId={page.id}
+            pasteAllowed={page.visibility === 'private'}
             isCurrent={() => isCurrent('collection_member.create')}
             onAdded={async () => {
               await reloadCollection();

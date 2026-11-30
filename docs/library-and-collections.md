@@ -94,6 +94,14 @@ ordered and noted. Dynamic membership derives unique subjects from native facts 
 output. Canonical browsing may combine matching originals into one card but never rewrites curated occurrences.
 Presentation kind and client layout do not change membership or authorization.
 
+The owned private curated list editor previews up to ten pasted REZICS Edition links in input order. It reports
+invalid links and redirects and offers only exact canonical Editions for selection. A repeated link remains a
+separate selectable occurrence. The existing single-member append accepts a quoted Collection revision in
+`If-Match` for this flow. A fresh conditional add requires the same current private curated destination, its
+current curator and an exact Subject identity. The receipt returns the resulting revision in
+`Library-Collection-Revision`. The next selected append uses that revision. An uncertain append replays its
+original key, credentials and operands before any later selection proceeds.
+
 Decision: the owner presentation preview follows the current draft occurrence order and removals, using the same
 released member presentation and explicit cover-ratio fallback as the reader. Cover selection remains independent;
 removing its preview occurrence does not clear a configured cover or turn mixed presentation into a Type override.
