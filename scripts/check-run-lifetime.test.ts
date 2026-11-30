@@ -1523,7 +1523,13 @@ test('maintenance verifies an exact nonempty overlay on an already published bas
   });
 });
 
-test('read-only historical proof binds all reviewed equivalents to a clean original and pinned publication', async () => {
+test.each(['verified cancellation', 'legacy slot take'] as const)(
+  'read-only historical proof binds all reviewed equivalents after %s',
+  testReviewedEquivalentProof,
+);
+
+async function testReviewedEquivalentProof(step: 'verified cancellation' | 'legacy slot take') {
+  const legacy = step === 'legacy slot take';
   const root = fixtureRoot();
   const { candidate, sourceRevision: base } = gitCandidate(root);
   const options = { stateDirectory: privateDirectory(root, 'state') };
@@ -1555,11 +1561,30 @@ test('read-only historical proof binds all reviewed equivalents to a clean origi
   const physical = { host: 'a', run: 'original-run-1' };
   await markCheckRunQueued(invocationId, nonce, options);
   await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
-  await cancelCheckRunInvocation(invocationId, nonce, 2, options);
-  const original = await setCheckRunUnknown(invocationId, nonce, '', { ...options, preCommandPhysical: physical });
+  if (!legacy) await cancelCheckRunInvocation(invocationId, nonce, 2, options);
+  const diagnostic = JSON.stringify({
+    kind: 'progress-timeout',
+    invocation: null,
+    physicalRun: null,
+    run: physical.run,
+    connection: physical.host,
+    pid: 42,
+    exitCode: 255,
+    signal: null,
+    timeoutMs: 120_000,
+    stderrBytes: 0,
+    stderrTruncated: false,
+    stderrTail: '',
+  });
+  const failure = legacy ? `remote-check: connection to a failed during slot take before a result; ${diagnostic}` : '';
+  const original = await setCheckRunUnknown(invocationId, nonce, failure, {
+    ...options,
+    ...(!legacy && { preCommandPhysical: physical }),
+  });
+  const invocationFile = join(options.stateDirectory, `${invocationId}.json`);
+  if (legacy) writeFileSync(invocationFile, JSON.stringify({ ...original, snapshotCustody: null }));
   const observation = reconcileCheckRunPhysicalCleanup(physical, original, precommandCleanup(), 'unknown');
   if (observation.disposition !== 'physical-cleanup') throw new Error('expected bound cleanup');
-  const settled = await acceptCheckRunPhysicalCleanup(invocationId, observation.observation, options);
   const coverage = {
     kind: 'reviewed-equivalent',
     commit: covering,
@@ -1577,7 +1602,8 @@ test('read-only historical proof binds all reviewed equivalents to a clean origi
       },
     ],
   } as const;
-  const verify = (paths = coverage.paths.slice()) =>
+  const originalTranscript = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n`;
+  const verify = (paths = coverage.paths.slice(), transcript = originalTranscript) =>
     verifyRegisteredHistoricalCheckRunSnapshot(
       {
         schema: 1,
@@ -1593,10 +1619,30 @@ test('read-only historical proof binds all reviewed equivalents to a clean origi
           exitCode: 75,
         },
         sourceCoverage: { ...coverage, paths: paths.map((row) => ({ ...row, replacements: [...row.replacements] })) },
+        ...(legacy && { uploadTranscriptSha256: digest(transcript) }),
       },
-      options,
+      { ...options, ...(legacy && { uploadTranscript: Buffer.from(transcript) }) },
     );
 
+  if (legacy) await expect(verify()).rejects.toThrow('verified cleanup');
+  const settled = await acceptCheckRunPhysicalCleanup(invocationId, observation.observation, options);
+  if (legacy) {
+    const commandStarted = `remote-check: running on a\n${originalTranscript}`;
+    await expect(verify(coverage.paths.slice(), commandStarted)).rejects.toThrow(
+      'original pre-command transport transcript',
+    );
+    const identifiedFailure = failure.replace('"invocation":null', `"invocation":"${invocationId}"`);
+    writeFileSync(invocationFile, JSON.stringify({ ...settled, failure: identifiedFailure }));
+    await expect(
+      verify(coverage.paths.slice(), originalTranscript.replace(failure, identifiedFailure)),
+    ).rejects.toThrow('original pre-command transport transcript');
+    writeFileSync(invocationFile, JSON.stringify(settled));
+    const callerFile = join(frozen.scratch, 'caller-return-state.json');
+    const caller = readFileSync(callerFile);
+    writeFileSync(callerFile, '{}');
+    await expect(verify()).rejects.toThrow('original artifact-free caller state differs');
+    writeFileSync(callerFile, caller);
+  }
   await expect(verify(coverage.paths.slice(1))).rejects.toThrow('clean authored stage and every path');
   await expect(verify()).resolves.toBeUndefined();
   chmodSync(join(published, 'selector.txt'), 0o755);
@@ -1605,7 +1651,7 @@ test('read-only historical proof binds all reviewed equivalents to a clean origi
   await expect(verify()).rejects.toThrow('replacement paths differ from the pinned published tree');
   expect(await getCheckRunStatus(invocationId, options)).toEqual(settled);
   expect(existsSync(snapshot.workspace)).toBe(true);
-});
+}
 
 test('maintenance verifies clean replay with exact Web locale transitions', async () => {
   const root = fixtureRoot();

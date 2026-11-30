@@ -578,7 +578,10 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
         )
       : uploadTranscriptSha256
         ? exitCode !== REMOTE_TRANSPORT_FAILURE ||
-          (kind !== 'exact-history' && kind !== 'exact-cherry-pick' && kind !== 'reviewed-return-source')
+          (kind !== 'exact-history' &&
+            kind !== 'exact-cherry-pick' &&
+            kind !== 'reviewed-return-source' &&
+            !reviewedEquivalent)
         : (exitCode !== 129 &&
             exitCode !== 130 &&
             exitCode !== 143 &&
@@ -3343,7 +3346,9 @@ export function verifyHistoricalSnapshotRetirement(
   const cancellation = record.cancellation;
   const cleanup = record.physicalCleanup;
   const reviewedEquivalent = decision.sourceCoverage.kind === 'reviewed-equivalent';
-  const cleanupMatches = reviewedEquivalent
+  const reviewedLegacySlot = reviewedEquivalent && upload;
+  const reviewedCancellation = reviewedEquivalent && !reviewedLegacySlot;
+  const cleanupMatches = reviewedCancellation
     ? checkRunSnapshotReleaseKind(record) === 'cancelled-before-command' &&
       cleanup?.remote.status === 'verified' &&
       cancellation.signal !== null &&
@@ -3365,11 +3370,13 @@ export function verifyHistoricalSnapshotRetirement(
             (preCommandCancellation || decision.executor.exitCode === 128 + cancellation.signal));
   if (
     record.phase !== 'unknown' ||
-    (record.snapshotCustody !== 'owned' && !(decision.unproducedReturns && record.snapshotCustody === null)) ||
+    (record.snapshotCustody !== 'owned' &&
+      !((decision.unproducedReturns || reviewedLegacySlot) && record.snapshotCustody === null)) ||
+    (reviewedLegacySlot && cleanup?.remote.status !== 'verified') ||
     !record.candidateWorkspace ||
     !cleanupMatches ||
     !cleanup?.reconciliationTransportChildReaped ||
-    Boolean(record.cancelledBeforeCommand) !== (reviewedEquivalent || preCommandCancellation) ||
+    Boolean(record.cancelledBeforeCommand) !== (reviewedCancellation || preCommandCancellation) ||
     record.native ||
     record.final ||
     record.finalCustody ||
@@ -3411,7 +3418,7 @@ export async function retireHistoricalCheckRunSnapshot(
 function historicalSlotTakeTimeoutMatches(
   failure: string,
   decision: CheckRunHistoricalSnapshotRetirement,
-  legacyInvocation: boolean,
+  invocation: 'recorded' | 'legacy' | 'either',
 ): boolean {
   const { host, run } = decision.physical;
   const prefix = `remote-check: connection to ${host} failed during slot take before a result; `;
@@ -3437,7 +3444,10 @@ function historicalSlotTakeTimeoutMatches(
     );
     return (
       diagnostic.kind === 'progress-timeout' &&
-      (diagnostic.invocation === decision.invocationId || (legacyInvocation && diagnostic.invocation === null)) &&
+      (invocation === 'legacy'
+        ? diagnostic.invocation === null
+        : diagnostic.invocation === decision.invocationId ||
+          (invocation === 'either' && diagnostic.invocation === null)) &&
       diagnostic.physicalRun === null &&
       diagnostic.run === run &&
       diagnostic.connection === host &&
@@ -3477,13 +3487,17 @@ function historicalPreCommandTransportFailureMatches(
   const baseLookup =
     record.failure ===
     `remote-check: connection to ${decision.physical.host} failed during base lookup before a result`;
+  const onlyLegacySlot = decision.sourceCoverage.kind === 'reviewed-equivalent';
+  const legacyCustody =
+    record.snapshotCustody === null ||
+    (record.snapshotCustody === 'removed' && record.historicalSnapshotRetirement !== undefined);
+  if (onlyLegacySlot && !legacyCustody) return false;
   const slotTake = historicalSlotTakeTimeoutMatches(
     record.failure,
     decision,
-    decision.unproducedReturns !== undefined &&
-      (record.snapshotCustody === null ||
-        (record.snapshotCustody === 'removed' && record.historicalSnapshotRetirement !== undefined)),
+    onlyLegacySlot ? 'legacy' : decision.unproducedReturns !== undefined && legacyCustody ? 'either' : 'recorded',
   );
+  if (onlyLegacySlot && !slotTake) return false;
   if (!baseLookup && !slotTake && reaped?.[1] !== decision.physical.host) return false;
   if (baseLookup || slotTake) {
     return lines.at(-2) === frozen && lines.at(-1) === record.failure && noCommandStart;

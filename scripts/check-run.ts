@@ -1701,6 +1701,26 @@ async function assertHistoricalSnapshotSource(
   const snapshot = record.snapshot!;
   const options = { allowMissingCandidate: decision.unproducedReturns !== undefined };
   assertExactSnapshotWorktree(record, options);
+  if (decision.sourceCoverage.kind === 'reviewed-equivalent' && decision.uploadTranscriptSha256 !== undefined) {
+    const caller = readOutputTreeFile(snapshot.scratch, 'caller-return-state.json', 64 * 1024);
+    const expected = {
+      version: 1,
+      root: record.candidateWorkspace,
+      sourceHash: record.binding.sourceSha256,
+      declarations: [],
+      outputs: [],
+    };
+    if (
+      !caller.equals(Buffer.from(JSON.stringify(expected))) ||
+      readdirSync(snapshot.scratch).some((path) => path !== 'workspace' && path !== 'caller-return-state.json')
+    )
+      throw new CheckRunUnavailable(
+        'check-run: original artifact-free caller state differs from the retained snapshot',
+      );
+    const working = frozenWorkingSourcePaths(snapshot.workspace, record.binding.indexTree);
+    if (working.length > 0 && !statCandidatesMatchIndex(snapshot.workspace, working))
+      throw new CheckRunUnavailable('check-run: reviewed legacy snapshot has changes outside its recorded index');
+  }
   if (decision.unproducedReturns) await assertUnproducedReturnSnapshot(record, decision);
   else await assertPublishedSnapshot(record, decision.sourceCoverage);
   assertExactSnapshotWorktree(record, options);

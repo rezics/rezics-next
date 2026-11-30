@@ -470,6 +470,13 @@ single-parent replay with byte-identical raw Git changes. The replay and the ori
 of the pinned `origin/dev` commit.
 Snapshot retirement preserves the original unknown result and local SSH identity.
 
+An artifact-free legacy slot take can use the same command with `sourceCoverage.kind: "reviewed-equivalent"`.
+The original null invocation field must accompany the exact slot watchdog diagnostic and verified physical cleanup.
+The prior caller receipt must match the exact frozen identity with empty declarations and outputs. The worktree must
+match its registered index, and every authored path must have reviewed published coverage. If rsync progress exceeds
+the transcript bound, retain the full original log digest in the evidence and supply a bounded excerpt that removes
+only progress frames and keeps every control line in order.
+
 The same upload retirement operation can verify unproduced Kernel contract returns. Use `sourceCoverage.kind`
 `reviewed-return-source` with the published authored revision and describe the review in `evidence`. Add
 `unproducedReturns` containing the exact `caller-return-state.json` text as `callerState`, its `callerStateSha256`,
