@@ -13,6 +13,7 @@ export function workspaceOperationMessage(operation: StudioOperation, locale: Lo
     case 'native-create':
       return m.studio_workspace_creating({}, options);
     case 'save':
+    case 'reapply-block':
       return m.studio_workspace_saving({}, options);
     case 'documents':
       return m.studio_workspace_loading({}, options);
@@ -75,6 +76,8 @@ export function workspaceFailureMessage(kind: StudioFailure['kind'], locale: Loc
       return m.studio_workspace_failure_unavailable({}, options);
     case 'stale':
       return m.studio_workspace_failure_stale({}, options);
+    case 'block-stale':
+      return m.studio_revision_block_stale({}, options);
     case 'withdrawn':
       return m.studio_workspace_failure_withdrawn({}, options);
     case 'invalid':

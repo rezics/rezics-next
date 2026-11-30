@@ -49,6 +49,7 @@ export type StudioOperation =
   | 'documents'
   | 'versions'
   | 'revision'
+  | 'reapply-block'
   | 'organize'
   | 'review'
   | 'withdraw-review'
@@ -67,7 +68,7 @@ export type StudioFeedback =
   | 'article-published'
   | 'withdrawn';
 export type StudioFailure = Readonly<{
-  kind: 'denied' | 'unavailable' | 'stale' | 'withdrawn' | 'invalid' | 'uncertain';
+  kind: 'denied' | 'unavailable' | 'stale' | 'block-stale' | 'withdrawn' | 'invalid' | 'uncertain';
   /** Safe, user-facing native explanation; never an exception or transport response. */
   message: string;
 }>;
@@ -172,6 +173,15 @@ export type DraftSave = Readonly<{
     visibility: 'draft';
   }>;
 }>;
+export type DraftBlockReapply = Readonly<{
+  projectId: string;
+  base: ExactDocument;
+  source: ExactDocument;
+  blockId: string;
+  threadId: string;
+  title: string;
+  idempotencyKey: string;
+}>;
 export type NativeDraftCreate = Readonly<{
   boardId: string;
   title: string;
@@ -228,6 +238,7 @@ export interface StudioPort {
     signal: AbortSignal,
   ): Promise<StudioResult<StudioSelection>>;
   saveDraft(input: DraftSave, signal: AbortSignal): Promise<StudioResult<StudioSelection>>;
+  reapplyDraftBlock?(input: DraftBlockReapply, signal: AbortSignal): Promise<StudioResult<StudioSelection>>;
   versions(
     input: { projectId: string; postId: string; cursor: string | null },
     signal: AbortSignal,
