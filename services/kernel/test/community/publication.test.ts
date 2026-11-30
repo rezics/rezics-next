@@ -4,6 +4,7 @@ import { communityDeclaredEffects } from '../../src/community/adapters/effects.t
 import { readPublicationBookHome } from '../../src/community/publication-book-home.ts';
 import {
   abortCrossHomePublicationIntent,
+  finalizeCrossHomePublicationIntent,
   openCrossHomePublicationIntent,
 } from '../../src/community/publication-intent.ts';
 import { AuthenticationError } from '../../src/request/access.ts';
@@ -304,6 +305,7 @@ test('an exact cross-home Realm abort records terminal custody while leaving the
     replayed: false,
   });
   expect(await abort()).toEqual({ kind: 'aborted', receipt: { ...result.receipt, replayed: true } });
+  expect(await finalizeCrossHomePublicationIntent(deps(), f.actor, input, request)).toEqual({ kind: 'preparing' });
   expect(
     (
       await admin.query(
@@ -443,16 +445,17 @@ test('the Work home holds atomic dispatch custody until the exact Realm abort is
   expect(
     (
       await admin.query(
-        `SELECT abort_transaction_id,abort_position::text,abort_event_id
+        `SELECT terminal_transaction_id,terminal_position::text,terminal_event_id,terminal_publication_id
      FROM community.publication_subject_handoff WHERE (route,subject_id,intent_id)=($1,$2,$3)`,
         [workRoute, subjectId, intent.value.intentId],
       )
     ).rows,
   ).toEqual([
     {
-      abort_transaction_id: abort.receipt.transactionId,
-      abort_position: abort.receipt.position.toString(),
-      abort_event_id: abortEvent.id,
+      terminal_transaction_id: abort.receipt.transactionId,
+      terminal_position: abort.receipt.position.toString(),
+      terminal_event_id: abortEvent.id,
+      terminal_publication_id: null,
     },
   ]);
   expect(await stage(request)).toEqual({ kind: 'recorded', receipt: { ...dispatched.receipt, replayed: true } });
@@ -465,6 +468,76 @@ test('the Work home holds atomic dispatch custody until the exact Realm abort is
   } finally {
     await admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [realmHome]);
   }
+  await fenceWork();
+  await admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [workHome]);
+}, 120_000);
+
+test('the held cross-home dispatch finalizes and acknowledges one native Realm adoption', async () => {
+  const { realmId, route, revisionId } = await createRealm();
+  const realmHome = partitionOf(route);
+  const workRoute = realmHome === partitionOf(0x4321) ? 0x4332 : 0x4321;
+  const workHome = partitionOf(workRoute);
+  const subjectId = await insertSubject(workRoute);
+  const input = { realmId, subjectId, expectedRealmRevision: revisionId };
+  const request = context();
+  const finish = () => finalizeCrossHomePublicationIntent(deps(), f.actor, input, request);
+  const fenceWork = () =>
+    admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [workHome]);
+  expect(await finish()).toEqual({ kind: 'preparing' });
+  const staged = await ensureCommunityApplication().stageCrossHomePublication({
+    dependencies: deps(),
+    actor: f.actor,
+    intent: input,
+    context: request,
+  });
+  if (staged.kind !== 'recorded') throw new Error('Expected the exact Work dispatch');
+  expect(await slot(realmId, subjectId)).toBeUndefined();
+  const committed = await finish();
+  if (committed.kind !== 'committed') throw new Error(`Expected native Realm adoption, received ${committed.kind}`);
+  expect(await finish()).toEqual({ kind: 'committed', receipt: { ...committed.receipt, replayed: true } });
+  expect(await abortCrossHomePublicationIntent(deps(), f.actor, input, request)).toEqual({ kind: 'preparing' });
+  expect(await slot(realmId, subjectId)).toMatchObject({
+    publication_id: committed.receipt.value.publicationId,
+    verdict: 'adopt',
+    same_transaction: true,
+  });
+  await expect(fenceWork()).rejects.toMatchObject({ code: '55P03' });
+
+  const adoptions: CloudEvent[] = [];
+  await projectBatch(pool, {
+    partition: realmHome,
+    consumer: 'publication_cross_home_adoption_native_test',
+    async apply(envelopes) {
+      const adoption = envelopes.find((entry) => entry.position === committed.receipt.position)?.events[0];
+      if (adoption) adoptions.push(adoption);
+    },
+  });
+  const [adoption] = adoptions;
+  if (!adoption) throw new Error('Expected native adoption outbox event');
+  const effects = communityDeclaredEffects({ pool, clock: () => new Date(), client: undefined }) as readonly Effect[];
+  const effect = effects.find((entry) => entry.name === 'community_publication_subject_candidate');
+  if (!effect) throw new Error('Expected the mounted Community publication relay');
+  await expect(effect.run({ ...adoption, id: randomUUID() })).rejects.toMatchObject({ reason: 'contention' });
+  await expect(fenceWork()).rejects.toMatchObject({ code: '55P03' });
+  await admin.query('UPDATE community.publication SET actor=NULL WHERE (route,publication_id)=($1,$2)', [
+    route,
+    committed.receipt.value.publicationId,
+  ]);
+  await effect.run(adoption);
+  await effect.run(adoption);
+  const { rows } = await admin.query(
+    `SELECT terminal_transaction_id,terminal_position::text,terminal_event_id,terminal_publication_id
+     FROM community.publication_subject_handoff WHERE (route,subject_id,intent_id)=($1,$2,$3)`,
+    [workRoute, subjectId, staged.receipt.value.intentId],
+  );
+  expect(rows).toEqual([
+    {
+      terminal_transaction_id: committed.receipt.transactionId,
+      terminal_position: committed.receipt.position.toString(),
+      terminal_event_id: adoption.id,
+      terminal_publication_id: committed.receipt.value.publicationId,
+    },
+  ]);
   await fenceWork();
   await admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [workHome]);
 }, 120_000);

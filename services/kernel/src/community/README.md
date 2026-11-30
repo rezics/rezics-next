@@ -2408,19 +2408,31 @@ Dispatch also installs the Work-home hold in the same transaction. A Core topolo
 indexed pending row in the affected Work home and refuses the change while a hold exists. Position
 advancement proceeds normally. Elapsed expiry retains the hold.
 
-The worker receives the exact Realm abort for a dispatch. It first checks the original accepted basis,
-current Realm generation, and committed terminal basis and event on the Realm home. After releasing
+The internal Realm finalizer reauthorizes the original request and reads the outstanding dispatch,
+candidate and exact Work receipt before opening the Realm transaction. The movement hold preserves
+that Work dispatch until the Realm has reached a terminal decision. Under the existing Realm
+governance lock, the command checks the original source generation, current Realm revision, expiry
+and exact publication head. It records the adopted publication and Work dispatch transaction on
+the intent and uses the ordinary publication writer in the same command. Abort and adoption compete
+for that one terminal decision. A replay reauthorizes before reading its historical receipt.
+
+The worker receives either exact Realm terminal outcome for a dispatch. It first checks the original
+accepted basis, current Realm generation, and committed terminal basis and event on the Realm home. After releasing
 that connection, it locks the Work home and matches the original Realm tuple and current Work dispatch
-basis and event. It records the source abort transaction, position and event ID in the Work handoff
-receipt while retaining the original dispatch and candidate. Both original events wake the receiver.
+basis and event. The receipt records the Realm terminal transaction, position and event ID. An
+adoption also binds the committed publication ID and the exact dispatched Work transaction. The
+existing native adoption projection identifies the exact private intent and delivers its receipt
+through the same Work receiver. Minimizing a publication's actor preserves the terminal proof.
+The original dispatch and candidate remain retained.
+
 An abort received before dispatch has an independent dispatch wake-up. A replay from a previous Realm
 generation can recognize an identical recorded receipt. A first acknowledgement requires the current
-Realm generation. Missing, changed or unavailable proof retains the hold. An exact Realm abort
-remains terminal and any later Realm finalizer must enforce it under the existing governance lock.
+Realm generation. Missing, changed or unavailable proof retains the hold.
 
-Successful Realm adoption and transfer across physically moved homes still require an acknowledged Core
-copy and an exact successful Realm terminal protocol. The abort acknowledgement records only the settled
-negative decision for its original intent and enables neither disclosure nor a public writer.
+The internal protocol uses unchanged native homes while custody is outstanding. Physical transfer of
+unresolved custody, destination activation, and inventory readiness still require an acknowledged
+Core copy and reconciliation of each owner's retained evidence. Ordinary publication remains the
+public action.
 
 The default Community worker also projects committed ordinary Realm adopt, withdraw and reject
 events. It checks the event ID, epoch, position and payload against the current Realm home outbox

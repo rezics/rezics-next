@@ -259,7 +259,7 @@ BEGIN
        IS DISTINCT FROM ROW(OLD.node, OLD.write_state, OLD.moved_to, OLD.epoch)
      AND EXISTS (SELECT 1 FROM community.publication_subject_handoff h
        WHERE h.route BETWEEN OLD.partition_no * 16 AND OLD.partition_no * 16 + 15
-         AND h.abort_transaction_id IS NULL LIMIT 1) THEN
+         AND h.terminal_transaction_id IS NULL LIMIT 1) THEN
     RAISE EXCEPTION 'Community publication handoff is outstanding' USING ERRCODE='55P03';
   END IF;
   RETURN NEW;
@@ -1177,6 +1177,9 @@ CREATE TABLE community.publication_intent (
     expires_at timestamp with time zone NOT NULL,
     aborted_transaction_id uuid,
     aborted_at timestamp with time zone,
+    adopted_transaction_id uuid,
+    adopted_publication_id uuid,
+    adopted_dispatch_transaction_id uuid,
     CONSTRAINT publication_intent_check CHECK ((expires_at > created_at)),
     CONSTRAINT publication_intent_check1 CHECK ((route = ((get_byte(uuid_send(intent_id), 10) * 256) + get_byte(uuid_send(intent_id), 11)))),
     CONSTRAINT publication_intent_check2 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
@@ -1185,7 +1188,8 @@ CREATE TABLE community.publication_intent (
     CONSTRAINT publication_intent_check5 CHECK (((route >> 4) <> (((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)) >> 4))),
     CONSTRAINT publication_intent_check6 CHECK ((((aborted_transaction_id IS NULL) = (aborted_at IS NULL)) AND ((aborted_at IS NULL) OR (aborted_at >= created_at)))),
     CONSTRAINT publication_intent_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT publication_intent_source_epoch_check CHECK ((source_epoch >= 0))
+    CONSTRAINT publication_intent_source_epoch_check CHECK ((source_epoch >= 0)),
+    CONSTRAINT publication_intent_terminal_choice CHECK (((num_nonnulls(adopted_transaction_id, adopted_publication_id, adopted_dispatch_transaction_id) = 0) OR ((aborted_transaction_id IS NULL) AND (num_nonnulls(adopted_transaction_id, adopted_publication_id, adopted_dispatch_transaction_id) = 3) AND (route = ((get_byte(uuid_send(adopted_publication_id), 10) * 256) + get_byte(uuid_send(adopted_publication_id), 11))))))
 );
 
 
@@ -1211,10 +1215,12 @@ CREATE TABLE community.publication_subject_handoff (
     route integer NOT NULL,
     subject_id uuid NOT NULL,
     intent_id uuid NOT NULL,
-    abort_transaction_id uuid,
-    abort_position bigint,
-    abort_event_id uuid,
-    CONSTRAINT publication_subject_handoff_check CHECK ((((abort_transaction_id IS NULL) AND (abort_position IS NULL) AND (abort_event_id IS NULL)) OR ((abort_transaction_id IS NOT NULL) AND (abort_position IS NOT NULL) AND (abort_position > 0) AND (abort_event_id IS NOT NULL))))
+    terminal_transaction_id uuid,
+    terminal_position bigint,
+    terminal_event_id uuid,
+    terminal_publication_id uuid,
+    CONSTRAINT publication_subject_handoff_check CHECK ((((terminal_transaction_id IS NULL) AND (terminal_position IS NULL) AND (terminal_event_id IS NULL)) OR ((terminal_transaction_id IS NOT NULL) AND (terminal_position IS NOT NULL) AND (terminal_position > 0) AND (terminal_event_id IS NOT NULL)))),
+    CONSTRAINT publication_subject_handoff_terminal_route CHECK (((terminal_publication_id IS NULL) OR ((terminal_transaction_id IS NOT NULL) AND ("substring"(uuid_send(terminal_publication_id), 11, 2) = "substring"(uuid_send(intent_id), 11, 2)))))
 );
 
 
@@ -2523,10 +2529,17 @@ CREATE INDEX publication_head_subject_home ON community.publication_head USING b
 
 
 --
+-- Name: publication_intent_adopted_publication; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE UNIQUE INDEX publication_intent_adopted_publication ON community.publication_intent USING btree (route, adopted_publication_id) WHERE (adopted_publication_id IS NOT NULL);
+
+
+--
 -- Name: publication_subject_handoff_pending_home; Type: INDEX; Schema: community; Owner: -
 --
 
-CREATE INDEX publication_subject_handoff_pending_home ON community.publication_subject_handoff USING btree (route) WHERE (abort_transaction_id IS NULL);
+CREATE INDEX publication_subject_handoff_pending_home ON community.publication_subject_handoff USING btree (route) WHERE (terminal_transaction_id IS NULL);
 
 
 --
