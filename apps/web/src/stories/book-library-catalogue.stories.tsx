@@ -58,6 +58,10 @@ export const Empty: Story = {
 export const Sparse: Story = {
   render: () => <BookListVisit key={getLocale()} path="/search?type=schema%3ABook" scenario="sparse" />,
 };
+export const LargeBookList: Story = {
+  name: 'Book list with 240 results',
+  render: () => <BookListVisit key={getLocale()} path="/search?type=schema%3ABook" scenario="large" />,
+};
 export const UnavailableRecovery: Story = {
   render: () => (
     <BookListVisit

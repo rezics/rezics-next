@@ -14,8 +14,17 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { threadHref } from '../../../threads/thread-href';
-import { PatternStory } from '../../page';
-import { clippedContributionPage, contributionPage, contributionLongTitle, type ContributionView } from './fixtures';
+import { PageStory, PatternStory } from '../../page';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import {
+  clippedContributionPage,
+  contributionPage,
+  contributionLongTitle,
+  largeProfileCollections,
+  largeCollectionPageSize,
+  profilePage,
+  type ContributionView,
+} from './fixtures';
 
 function Example({
   readingState,
@@ -469,3 +478,87 @@ export const WithheldCollectionContinuation: Story = {
 export const ConservativeReading: Story = { render: () => <Example view="posts" readingState="conservative" /> };
 export const RecoveringReading: Story = { render: () => <Example view="posts" readingState="loading" /> };
 export const AdmittedReading: Story = { render: () => <Example view="posts" readingState="ready" /> };
+
+function installLargeProfileCollectionsFixture() {
+  const existingFetch = globalThis.fetch;
+  const overview = profilePage();
+  const collections = contributionPage('collections');
+  const account = overview.account!;
+  const first = largeProfileCollections(null)!;
+  for (const read of Object.values(collections.reads)) {
+    if (isRecord(read.body) && Array.isArray(read.body.collections)) read.body = first;
+  }
+  const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request((input instanceof Request ? input.clone() : input) as RequestInfo | URL, init);
+    const url = new URL(request.url);
+    if (url.origin === storyKernelOrigin && request.method === 'POST' && url.pathname === '/v1/pages:read') {
+      const body = (await request.clone().json()) as { target?: { account?: string; view?: string } };
+      if (body.target?.account === account.handle) {
+        const view = body.target.view;
+        if (view === 'collections' || view === undefined || view === 'overview')
+          return Response.json({ ...(view === 'collections' ? collections : overview), account: account.id });
+      }
+    }
+    if (
+      url.origin === storyKernelOrigin &&
+      request.method === 'GET' &&
+      url.pathname === '/v1/accounts/' + account.id + '/collections'
+    ) {
+      const page = largeProfileCollections(url.searchParams.get('cursor'));
+      if (
+        page &&
+        url.searchParams.get('limit') === String(first.collections.length) &&
+        url.searchParams.get('view') === 'BASIC'
+      )
+        return Response.json(page);
+      return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+    }
+    return existingFetch(input, init);
+  }) as typeof fetch;
+  globalThis.fetch = recorded;
+  return () => {
+    if (globalThis.fetch === recorded) globalThis.fetch = existingFetch;
+  };
+}
+
+function LargeProfileCollectionsPage() {
+  return (
+    <PageStory visitor="Signed Out" path="/@mira/collections" prepareFixture={installLargeProfileCollectionsFixture} />
+  );
+}
+
+export const LargeCollections: Story = {
+  name: '257 public collections',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Synthetic collection cards for a prolific curator. Next and Previous request replacing windows through the public profile route.',
+      },
+    },
+  },
+  render: () => <LargeProfileCollectionsPage />,
+  play: async ({ canvasElement }) => {
+    await contributionsReady(canvasElement);
+    await expect(contributionRows(canvasElement, 'account-collections')).toHaveLength(largeCollectionPageSize);
+  },
+};
+
+export const LargeCollectionsPagination: Story = {
+  tags: ['!dev'],
+  render: () => <LargeProfileCollectionsPage />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const first = largeProfileCollections(null)!;
+    const second = largeProfileCollections(first.next)!;
+    const initialTitle = first.collections[0]!.title;
+    await view.findByRole('heading', { name: initialTitle });
+    await userEvent.click(view.getByRole('link', { name: m.threads_next_page() }));
+    await view.findByRole('heading', { name: second.collections[0]!.title });
+    await expect(view.queryByRole('heading', { name: initialTitle })).toBeNull();
+    await expect(contributionRows(canvasElement, 'account-collections')).toHaveLength(first.collections.length);
+    await userEvent.click(view.getByRole('link', { name: m.prq_previous() }));
+    await view.findByRole('heading', { name: initialTitle });
+    await expect(view.queryByRole('heading', { name: second.collections[0]!.title })).toBeNull();
+  },
+};

@@ -1,5 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from '@tanstack/react-router';
 import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../session/observation';
@@ -11,10 +12,11 @@ import { PredictionView } from './prediction';
 import { commitEconomyCommand, readEconomyPage } from './server';
 import { SpotView } from './spot';
 import type { SubmitEconomyCommand } from './spot-order-form';
-import { WalletView } from './wallet';
+import { WalletView, walletSectionIds } from './wallet';
 
 export function EconomyCurrent({ destination, locale }: { destination: EconomyDestination; locale: string }) {
   const client = useQueryClient();
+  const fragment = useLocation({ select: (location) => location.hash });
   const session = useSession();
   const owner = browserObservation(client);
   const current = useSyncExternalStore(owner.subscribe, owner.getSnapshot, owner.getServerSnapshot);
@@ -66,6 +68,16 @@ export function EconomyCurrent({ destination, locale }: { destination: EconomyDe
               ? 'unavailable'
               : null;
   const data = page.data;
+  const focusedAddress = useRef<string | null>(null);
+  useEffect(() => {
+    const address = `${href}#${fragment}`;
+    if (focusedAddress.current === address || failure) return;
+    focusedAddress.current = address;
+    if (data?.kind !== 'wallet' || !walletSectionIds.some((section) => section === fragment)) return;
+    const heading = document.getElementById(fragment);
+    heading?.focus({ preventScroll: true });
+    heading?.closest('section')?.scrollIntoView({ block: 'start' });
+  }, [data?.kind, failure, fragment, href]);
 
   if (failure || !observation || !data || !('admission' in data)) {
     const restart = economyHref(
@@ -103,11 +115,13 @@ export function EconomyCurrent({ destination, locale }: { destination: EconomyDe
 
   return (
     <EconomyFrame current={data.kind} admission={data.admission} locale={locale}>
-      <Button size="sm" variant="outline" onClick={refresh}>
-        {m.economy_refresh()}
-      </Button>
+      {data.kind !== 'wallet' && (
+        <Button size="sm" variant="outline" onClick={refresh}>
+          {m.economy_refresh()}
+        </Button>
+      )}
       {data.kind === 'wallet' && destination.kind === 'wallet' && (
-        <WalletView data={data.data} search={destination.search} locale={locale} />
+        <WalletView data={data.data} search={destination.search} locale={locale} refresh={refresh} />
       )}
       {data.kind === 'spot' && destination.kind === 'market' && (
         <SpotView

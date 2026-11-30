@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { CreateType, TypeDirectoryQuery, TypeDirectoryTransport } from './create-subject';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
@@ -6,6 +6,10 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
 import { DefinitionMeaning } from './definition-meaning';
+
+type DirectoryPage = { types: CreateType[]; next: string | null; history: (string | null)[] };
+const firstPage = { types: [], next: null, history: [null] } satisfies DirectoryPage;
+const previousPageLimit = 8;
 
 export function TypeDirectoryPicker({
   locale,
@@ -40,63 +44,78 @@ export function TypeDirectoryPicker({
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<'prefix' | 'id'>('prefix');
   const [activeSearch, setActiveSearch] = useState<TypeDirectoryQuery | null>(null);
-  const [results, setResults] = useState<CreateType[]>([]);
-  const [next, setNext] = useState<string | null>(null);
+  const [page, setPage] = useState<DirectoryPage>(firstPage);
   const [searchState, setSearchState] = useState<'idle' | 'loading' | 'ready' | 'failed' | 'stale'>('idle');
-  const [failedCursor, setFailedCursor] = useState<string | null>(null);
+  const [failedHistory, setFailedHistory] = useState<DirectoryPage['history']>(firstPage.history);
   const [selectionPending, setSelectionPending] = useState(false);
   const [selectionError, setSelectionError] = useState<'missing' | 'unavailable' | 'unadmitted' | null>(null);
   const [retryTypeId, setRetryTypeId] = useState<string>();
   const pageRequest = useRef(0);
+  const resultsRegion = useRef<HTMLElement>(null);
+  const pageActivation = useRef<{ control: HTMLButtonElement; keyboard: boolean } | null>(null);
   const selectionRequest = useRef(0);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
 
-  async function loadPage(binding: TypeDirectoryQuery, cursor: string | null, replace: boolean) {
+  async function loadPage(binding: TypeDirectoryQuery, history: DirectoryPage['history']) {
     const request = ++pageRequest.current;
+    const cursor = history.at(-1) ?? null;
     setSearchState('loading');
-    setFailedCursor(null);
     try {
       const result = await transport.page({ ...binding, ...(cursor === null ? {} : { cursor }) });
       if (request !== pageRequest.current) return;
       if (!result.ok) {
-        setNext(null);
         setSearchState(result.reason === 'stale' ? 'stale' : 'failed');
-        setFailedCursor(result.reason === 'unavailable' ? cursor : null);
+        setFailedHistory(history);
         return;
       }
-      setResults((current) => (replace ? result.types : [...current, ...result.types]));
-      setNext(result.next);
+      setPage({ types: result.types, next: result.next, history });
       setSearchState('ready');
     } catch {
       if (request !== pageRequest.current) return;
       setSearchState('failed');
-      setFailedCursor(cursor);
+      setFailedHistory(history);
     }
   }
 
   function runSearch() {
     const binding = mode === 'id' ? { typeId: query } : { query };
     setActiveSearch(binding);
-    setResults([]);
-    setNext(null);
+    setPage(firstPage);
+    pageActivation.current = null;
     if (mode === 'id' && query.length === 0) {
       pageRequest.current++;
-      setFailedCursor(null);
       setSearchState('ready');
       return;
     }
-    void loadPage(binding, null, true);
+    void loadPage(binding, firstPage.history);
   }
 
   function invalidateSearch() {
     pageRequest.current++;
     setActiveSearch(null);
-    setResults([]);
-    setNext(null);
-    setFailedCursor(null);
+    setPage(firstPage);
+    pageActivation.current = null;
     setSearchState('idle');
   }
+
+  function turnPage(event: MouseEvent<HTMLButtonElement>, history: DirectoryPage['history']) {
+    if (!activeSearch) return;
+    pageActivation.current = { control: event.currentTarget, keyboard: event.detail === 0 };
+    void loadPage(activeSearch, history);
+  }
+
+  useLayoutEffect(() => {
+    if (searchState === 'loading') return;
+    const activation = pageActivation.current;
+    pageActivation.current = null;
+    if (!activation || !resultsRegion.current) return;
+    const { control, keyboard } = activation;
+    const active = document.activeElement;
+    if (active !== control && active !== document.body) return;
+    if (keyboard) resultsRegion.current.focus();
+    else resultsRegion.current.scrollIntoView({ block: 'nearest' });
+  }, [page, searchState]);
 
   async function readDescriptor(typeId: string, clearSelection: boolean) {
     const request = ++selectionRequest.current;
@@ -143,7 +162,8 @@ export function TypeDirectoryPicker({
     void readDescriptor(selectedRef.current.id, false);
   }, [refreshToken]);
 
-  const currentBinding = activeSearch;
+  const { types: results, next, history } = page;
+  const continued = history.at(-1) !== null;
   return (
     <div className="min-w-0 space-y-3">
       {!!offered?.length && (
@@ -247,66 +267,106 @@ export function TypeDirectoryPicker({
         </div>
       )}
 
-      {searchState === 'loading' && <p role="status">{m.catalogue_create_type_searching({}, options)}</p>}
-      {searchState === 'failed' && (
-        <div role="alert" className="space-y-2">
-          <p>{m.catalogue_create_type_search_failed({}, options)}</p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => {
-              if (currentBinding) void loadPage(currentBinding, failedCursor, failedCursor === null);
-            }}
-          >
-            {m.catalogue_create_retry({}, options)}
-          </Button>
-        </div>
-      )}
-      {searchState === 'stale' && (
-        <div role="alert" className="space-y-2">
-          <p>{m.catalogue_create_type_search_changed({}, options)}</p>
-          <Button type="button" variant="outline" disabled={disabled} onClick={runSearch}>
-            {m.catalogue_create_type_search_action({}, options)}
-          </Button>
-        </div>
-      )}
-      {searchState === 'ready' && results.length === 0 && (
-        <p role="status">{m.catalogue_create_type_no_matches({}, options)}</p>
-      )}
-      {results.length > 0 && (
-        <ul className="min-w-0 space-y-3" aria-label={m.catalogue_create_type_results({}, options)}>
-          {results.map((result) => (
-            <li key={result.id} className="min-w-0 rounded-lg border border-border p-3">
-              <p lang={result.labelLanguage ?? locale} className="font-medium">
-                {result.label || m.catalogue_creation_type_unlabelled({}, options)}
-              </p>
-              <code className="break-all text-xs">{result.id}</code>
-              {result.description && (
-                <DefinitionMeaning text={result.description} language={result.descriptionLanguage} locale={locale} />
-              )}
+      {searchState !== 'idle' && (
+        <section
+          aria-label={m.catalogue_create_type_results({}, options)}
+          aria-busy={searchState === 'loading'}
+          ref={resultsRegion}
+          tabIndex={-1}
+          className="min-w-0 space-y-3 scroll-mt-4"
+        >
+          {searchState === 'loading' && <p role="status">{m.catalogue_create_type_searching({}, options)}</p>}
+          {searchState === 'failed' && (
+            <div role="alert" className="space-y-2">
+              <p>{m.catalogue_create_type_search_failed({}, options)}</p>
               <Button
                 type="button"
-                variant="ghost"
-                disabled={disabled || selectionPending}
-                aria-label={`${m.catalogue_create_type_select({}, options)} ${result.label || result.id}`}
-                onClick={() => void readDescriptor(result.id, false)}
+                variant="outline"
+                disabled={disabled}
+                onClick={(event) => turnPage(event, failedHistory)}
               >
-                {m.catalogue_create_type_select({}, options)}
+                {m.catalogue_create_retry({}, options)}
               </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {searchState === 'ready' && next && currentBinding && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => void loadPage(currentBinding, next, false)}
-        >
-          {m.catalogue_create_type_next({}, options)}
-        </Button>
+            </div>
+          )}
+          {searchState === 'stale' && (
+            <div role="alert" className="space-y-2">
+              <p>{m.catalogue_create_type_search_changed({}, options)}</p>
+              <Button type="button" variant="outline" disabled={disabled} onClick={runSearch}>
+                {m.catalogue_create_type_search_action({}, options)}
+              </Button>
+            </div>
+          )}
+          {searchState === 'ready' && results.length === 0 && (
+            <p role="status">
+              {continued || next
+                ? m.catalogue_create_type_empty_page({}, options)
+                : m.catalogue_create_type_no_matches({}, options)}
+            </p>
+          )}
+          {results.length > 0 && (
+            <ul className="min-w-0 divide-y divide-border" aria-label={m.catalogue_create_type_results({}, options)}>
+              {results.map((result) => (
+                <li key={result.id} className="min-w-0 space-y-1 py-3">
+                  <p lang={result.labelLanguage ?? locale} className="font-medium wrap-anywhere">
+                    {result.label || m.catalogue_creation_type_unlabelled({}, options)}
+                  </p>
+                  <code className="break-all text-xs">{result.id}</code>
+                  {result.description && (
+                    <DefinitionMeaning
+                      text={result.description}
+                      language={result.descriptionLanguage}
+                      locale={locale}
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={disabled || selectionPending}
+                    aria-label={`${m.catalogue_create_type_select({}, options)} ${result.label || result.id}`}
+                    onClick={() => void readDescriptor(result.id, false)}
+                  >
+                    {m.catalogue_create_type_select({}, options)}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {searchState === 'ready' && (continued || next) && (
+            <div className="flex flex-wrap gap-2">
+              {continued && history[0] !== null && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={disabled}
+                  onClick={(event) => turnPage(event, firstPage.history)}
+                >
+                  {m.catalogue_create_type_first({}, options)}
+                </Button>
+              )}
+              {history.length > 1 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={disabled}
+                  onClick={(event) => turnPage(event, history.slice(0, -1))}
+                >
+                  {m.catalogue_create_type_previous({}, options)}
+                </Button>
+              )}
+              {next && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={disabled}
+                  onClick={(event) => turnPage(event, [...history.slice(-previousPageLimit), next])}
+                >
+                  {m.catalogue_create_type_next({}, options)}
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

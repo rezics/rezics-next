@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -22,7 +22,7 @@ export type AchievementOperatorPageProps = Readonly<{
   onRetire: (input: AchievementDefinitionPin) => Promise<void>;
   onCorrect: (input: AchievementCorrectionInput) => Promise<void>;
   onCreateDraft?: (input: AchievementDraftInput) => Promise<void>;
-  onLoadMore?: () => Promise<void>;
+  navigation?: ReactNode;
 }>;
 
 type Preview = AchievementDefinitionPin & Readonly<{ requirements: readonly AchievementRequirement[] }>;
@@ -40,12 +40,13 @@ export function AchievementOperatorPage({
   onRetire,
   onCorrect,
   onCreateDraft,
-  onLoadMore,
+  navigation,
 }: AchievementOperatorPageProps) {
   const id = useId();
   const [accountId, setAccountId] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [correctionKey, setCorrectionKey] = useState('');
+  const [correctionTarget, setCorrectionTarget] = useState<{ key: string; title: string }>();
+  const correctionKey = correctionTarget?.key ?? '';
   const [correctionStatus, setCorrectionStatus] = useState<AchievementCorrectionInput['status']>('revoked');
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
@@ -57,6 +58,9 @@ export function AchievementOperatorPage({
   for (const definition of definitions) {
     if (definition.state !== 'draft') correctionKeys.set(definition.key, definition.title);
   }
+
+  if (correctionTarget && !correctionKeys.has(correctionTarget.key))
+    correctionKeys.set(correctionTarget.key, correctionTarget.title);
 
   async function run(action: () => Promise<void>, failure: string, success?: string) {
     setPending(true);
@@ -112,7 +116,7 @@ export function AchievementOperatorPage({
 
   return (
     <section aria-labelledby={`${id}-heading`} className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-      <h1 id={`${id}-heading`} className="text-3xl font-semibold tracking-tight">
+      <h1 id={`${id}-heading`} tabIndex={-1} className="text-3xl font-semibold tracking-tight">
         Achievement administration
       </h1>
 
@@ -227,16 +231,7 @@ export function AchievementOperatorPage({
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">No definition versions are available.</p>
         )}
-        {onLoadMore && (
-          <Button
-            className="mt-3"
-            disabled={pending}
-            onClick={() => void run(onLoadMore, 'Couldn’t load more definition versions. Try again.')}
-            variant="outline"
-          >
-            Load more versions
-          </Button>
-        )}
+        {navigation}
       </div>
 
       {onCreateDraft && (
@@ -254,7 +249,11 @@ export function AchievementOperatorPage({
               Achievement
               <NativeSelect
                 className="w-full [&>select]:min-h-11"
-                onChange={(event) => setCorrectionKey(event.target.value)}
+                onChange={(event) => {
+                  const key = event.target.value;
+                  const title = correctionKeys.get(key);
+                  setCorrectionTarget(title ? { key, title } : undefined);
+                }}
                 required
                 value={correctionKey}
               >

@@ -68,7 +68,7 @@ function PageLink({ current, href, children }: { current: boolean; href: string;
 
 export function EconomyLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a className="break-words text-accent-foreground underline! underline-offset-4" href={href}>
+    <a className="wrap-anywhere text-accent-foreground underline! underline-offset-4" href={href}>
       {children}
     </a>
   );
@@ -143,16 +143,27 @@ export function PageMoves({
   locale,
   first,
   next,
+  section,
 }: {
   locale: string;
   first?: EconomyDestination | undefined;
   next?: EconomyDestination | undefined;
+  section?: { id: string; title: string } | undefined;
 }) {
   if (!first && !next) return null;
-  return (
-    <div className="flex flex-wrap gap-4 text-sm">
-      {first && <EconomyLink href={economyHref(locale, first)}>{m.economy_first_page()}</EconomyLink>}
-      {next && <EconomyLink href={economyHref(locale, next)}>{m.economy_next_page()}</EconomyLink>}
-    </div>
+  const suffix = section ? `#${section.id}` : '';
+  const links = (
+    <>
+      {first && <EconomyLink href={economyHref(locale, first) + suffix}>{m.economy_first_page()}</EconomyLink>}
+      {next && <EconomyLink href={economyHref(locale, next) + suffix}>{m.economy_next_page()}</EconomyLink>}
+    </>
+  );
+  const className = 'flex flex-wrap gap-x-5 gap-y-2 py-2 text-sm';
+  return section ? (
+    <nav aria-label={section.title} className={className}>
+      {links}
+    </nav>
+  ) : (
+    <div className={className}>{links}</div>
   );
 }

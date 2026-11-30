@@ -143,9 +143,10 @@ Subject ID; More/Retry appends one native page, transient failures preserve the 
 restart replaces the reading.
 
 Collection and Library Members keep all explicitly revealed rows, including through duplicate-only and empty
-intermediate pages. Subject UUID comparison ignores letter case. The first disclosed row owns its label, summary
-and facts together; a duplicate never replaces or supplements them. Facts remain supplied card metadata, with no
-derived total or authority and no extra lookups. This replaces the renderer's previous one-page retention.
+intermediate pages. The renderer mounts at most 24 cards, the composition's maximum Members page size. Previous
+and Next traverse loaded windows locally, while More reads from the current native frontier. Subject UUID
+comparison ignores letter case. The first disclosed row owns its label, summary and facts together. Facts remain
+supplied card metadata, with no derived total or authority and no extra lookups.
 
 Each explicit More/Retry makes one existing bounded native page read. No prefetch, refill or scan runs. The node
 retains only projected cards, their facts, a canonical identity set, the current cursor and the existing bounded
@@ -159,9 +160,10 @@ Each node owns its reading independently. Existing dedicated full-list route lin
 
 The persistent polite status starts empty on hydration and clears completion while loading. Each admitted explicit
 page announces the actual newly visible count, including zero, with the existing eight-locale completion/end
-messages. Pending More/Retry stays focusable, ignores repeated activation, wraps, and keeps
-visible focus. A surviving More keeps focus. Exhaustion moves focus to the local visible end marker only if the
-reader stayed on the requesting trigger; moved focus and retired requests cannot reclaim it.
+messages. Pending More/Retry stays focusable, ignores repeated activation, wraps, and keeps visible focus. A More
+that keeps the same window retains focus until exhaustion, when focus moves to the visible end marker. A
+replacement window focuses the section heading for keyboard traversal. Moved focus and retired requests cannot
+reclaim it.
 
 `member-list-continuation.test.tsx` pins retained order/counts, native facts, independent nodes, exact retry,
 restart/retirement and keyboard exhaustion. Continued/Exhausted stories use illustrative native-format responses

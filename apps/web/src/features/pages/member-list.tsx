@@ -18,6 +18,7 @@ import { admitMemberRetry, memberRetryAt } from './member-retry-admission';
 import { useSearchRetryWait } from '../../search/search-recovery-retry';
 
 const emptySection: Section = { ok: false };
+const memberWindowSize = 24;
 
 function sectionFingerprint(section: Section): string {
   try {
@@ -109,13 +110,14 @@ type MemberReading = {
   items: Item[];
   identities: Set<string>;
   facts: Record<string, Record<string, Fact[]>>;
+  visibleStart: number;
   cursor: string | undefined;
   failure: Extract<Section, { ok: false }> | undefined;
 };
 
 /** Retain only disclosed card data, its paired native facts and the current opaque cursor. */
 function emptyMemberReading(failure?: Extract<Section, { ok: false }>): MemberReading {
-  return { items: [], identities: new Set(), facts: {}, cursor: undefined, failure };
+  return { items: [], identities: new Set(), facts: {}, visibleStart: 0, cursor: undefined, failure };
 }
 
 function appendMemberPage(
@@ -140,7 +142,11 @@ function appendMemberPage(
     const supplied = rows[index]!.facts as Record<string, Fact[]> | undefined;
     if (supplied) facts[item.id] = supplied;
   }
-  return { items, identities, facts, cursor: memberPageCursor(section.body), failure: undefined };
+  const visibleStart =
+    items.length > previous.items.length
+      ? Math.floor(previous.items.length / memberWindowSize) * memberWindowSize
+      : previous.visibleStart;
+  return { items, identities, facts, visibleStart, cursor: memberPageCursor(section.body), failure: undefined };
 }
 
 function initialMemberReading(section: Section, value: OverviewValue): MemberReading {
@@ -344,6 +350,7 @@ export function MemberList({
     generation: number;
     added: number;
     exhausted: boolean;
+    windowChanged: boolean;
     trigger: HTMLButtonElement | null;
   }>();
   const active = useRef(false);
@@ -367,6 +374,10 @@ export function MemberList({
     };
   }, [lifetime]);
   const end = useRef<HTMLParagraphElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { items, visibleStart } = reading;
+  const visibleEnd = visibleStart + memberWindowSize;
+  const cachedNext = visibleEnd < items.length;
   const handledCompletion = useRef<typeof completion>(undefined);
   useLayoutEffect(() => {
     if (!completion || handledCompletion.current === completion) return;
@@ -376,16 +387,28 @@ export function MemberList({
     if (
       lifetime.current(completion.generation) &&
       admission.current(incarnation) &&
-      completion.exhausted &&
+      ((completion.exhausted && !cachedNext) || completion.windowChanged) &&
       trigger &&
       (trigger.ownerDocument.activeElement === trigger ||
         trigger.ownerDocument.activeElement === trigger.ownerDocument.body)
-    )
-      end.current?.focus({ preventScroll: true });
-  }, [completion, lifetime, admission, incarnation]);
+    ) {
+      if (completion.windowChanged) heading.current?.focus();
+      else end.current?.focus({ preventScroll: true });
+    }
+  }, [completion, cachedNext, lifetime, admission, incarnation]);
   const cursor = !restart ? reading.cursor : undefined;
   const failed = error && !error.ok ? error : reading.failure;
   const options = { locale: value.locale as never };
+  const visibleItems = useMemo(
+    () => (items.length <= memberWindowSize ? items : items.slice(visibleStart, visibleEnd)),
+    [items, visibleStart, visibleEnd],
+  );
+  function showWindow(event: MouseEvent<HTMLButtonElement>, start: number) {
+    if (active.current || !admission.current(incarnation)) return;
+    setReading((previous) => ({ ...previous, visibleStart: start }));
+    if (event.detail === 0) heading.current?.focus();
+    else heading.current?.scrollIntoView({ block: 'nearest' });
+  }
   async function more(event: MouseEvent<HTMLButtonElement>) {
     if (
       !continuationEnabled ||
@@ -467,6 +490,7 @@ export function MemberList({
                 generation,
                 added: nextReading.items.length - retained.items.length,
                 exhausted: !paged || !nextReading.cursor,
+                windowChanged: nextReading.visibleStart !== reading.visibleStart,
                 trigger: ownsFocus && trigger.ownerDocument.activeElement === trigger ? trigger : null,
               }
             : previous,
@@ -495,12 +519,12 @@ export function MemberList({
       aria-busy={pending}
       className="min-w-0 space-y-4"
     >
-      <h2 id={`${instance}-title`} className="text-2xl font-semibold tracking-tight">
+      <h2 ref={heading} id={`${instance}-title`} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
         {title}
       </h2>
-      {reading.items.length > 0 && (
+      {visibleItems.length > 0 && (
         <CoverList
-          items={reading.items}
+          items={visibleItems}
           value={value}
           label={title}
           memberFacts={reading.facts}
@@ -544,7 +568,7 @@ export function MemberList({
                   : m.subject_relation_completed_more({ label: title, count: completion.added }, options)
                 : null}
       </p>
-      {completion?.exhausted && (
+      {completion?.exhausted && !cachedNext && (
         <p
           ref={end}
           tabIndex={-1}
@@ -554,7 +578,28 @@ export function MemberList({
           {m.subject_relation_end({ label: title }, options)}
         </p>
       )}
-      {value.listHref && paged && cursor && !failed && !restart ? (
+      {visibleStart > 0 && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          className="me-2 h-auto min-h-7 max-w-full whitespace-normal break-words text-center"
+          onClick={(event) => showWindow(event, visibleStart - memberWindowSize)}
+        >
+          {m.subject_connections_previous({}, options)}
+        </Button>
+      )}
+      {cachedNext ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          className="h-auto min-h-7 max-w-full whitespace-normal break-words text-center"
+          onClick={(event) => showWindow(event, visibleEnd)}
+        >
+          {m.subject_connections_next({}, options)}
+        </Button>
+      ) : value.listHref && paged && cursor && !failed && !restart ? (
         <a
           href={value.listHref(node, cursor)}
           className={cn(

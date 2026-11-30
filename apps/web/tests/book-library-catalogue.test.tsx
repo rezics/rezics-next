@@ -296,7 +296,7 @@ test('bounded Search renders sparse/empty continuation, repeats the exact failed
   expect(retry?.getAttribute('href')).toBe(href);
   await read([]);
   expect(requests).toHaveLength(4);
-  expect(requests.every((request) => request.cursor === state.cursor && request.limit === 100)).toBe(true);
+  expect(requests.every((request) => request.cursor === state.cursor && request.limit === 10)).toBe(true);
   expect(requests[0]?.filter).toEqual({
     and: [{ type: { in: ['schema:Book'] } }, { statement: { property: 'schema:inLanguage', in: ['ja'] } }],
   });

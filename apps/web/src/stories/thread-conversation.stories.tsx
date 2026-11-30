@@ -1,10 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
 import {
   conversationDiscussion,
   conversationFailure,
   conversationLong,
+  conversationPageSize,
   conversationReview,
   conversationThreadCursor,
+  largeConversationThread,
+  largeThreadReplyCount,
   resetConversationExamples,
 } from '../kernel/fake/board-conversation';
 import { threadHref } from '../threads/thread-href';
@@ -37,3 +41,20 @@ export const SparseContinuation: Story = {
 };
 export const IndependentFailure: Story = { args: { path: threadHref(conversationFailure) } };
 export const SignedOutDiscussion: Story = { args: { visitor: 'Signed Out', credentialMode: 'anonymous' } };
+
+export const LargeConversation: Story = {
+  name: '237 replies',
+  args: { path: threadHref(largeConversationThread), visitor: 'Signed Out', credentialMode: 'anonymous' },
+  parameters: {
+    docs: {
+      description: {
+        story: `Synthetic thread with ${largeThreadReplyCount} replies, multiple branch depths and cursor pagination.`,
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-conversation-part="reply"]')).toHaveLength(conversationPageSize),
+    );
+  },
+};

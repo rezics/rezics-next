@@ -11,6 +11,9 @@ import {
   type AchievementOperatorDefinition,
 } from './index';
 
+import { PageStory } from '../../stories/page';
+import { prepareLargeAchievements } from '../../kernel/fake/achievement-pages';
+
 const earnedAt = '2026-11-29T04:00:00.000Z';
 const sampleAccount = '019b37c0-182e-7000-8000-000000000001';
 const memberRows: readonly AchievementMemberRow[] = [
@@ -238,5 +241,30 @@ export const OperatorPhone: Story = {
     await expect(await canvas.findByRole('alert')).toHaveTextContent('Couldn’t record the correction.');
     await userEvent.click(record);
     await expect(await canvas.findByRole('status')).toHaveTextContent('Correction recorded.');
+  },
+};
+
+export const MemberLarge: Story = {
+  render: () => <PageStory visitor="Signed In" path="/achievements" prepareFixture={prepareLargeAchievements} />,
+};
+
+export const OperatorLarge: Story = {
+  render: () => (
+    <PageStory visitor="Signed In" path="/platform/achievements" prepareFixture={prepareLargeAchievements} />
+  ),
+};
+
+export const MemberPagination: Story = {
+  tags: ['!dev'],
+  render: () => <PageStory visitor="Signed In" path="/achievements" prepareFixture={prepareLargeAchievements} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = /Community contributor 001/;
+    await expect(await canvas.findByRole('heading', { name: first })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Next page' }));
+    await expect(await canvas.findByRole('heading', { name: /Community contributor 026/ })).toBeVisible();
+    await expect(canvas.queryByRole('heading', { name: first })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Previous page' }));
+    await expect(await canvas.findByRole('heading', { name: first })).toBeVisible();
   },
 };

@@ -47,10 +47,48 @@ const citations: VoteCitation[] = questions.map(({ id: questionId, units, revisi
   revision,
 }));
 
+const realmNames = [
+  'Readers of illustrated editions',
+  'Japanese Literature Translation Group',
+  'Workshop for comparing works across two translations',
+  'Library reading circle',
+];
+const questionNames = [
+  'How would you rate the narrative structure?',
+  'How well do the illustrations and text work together?',
+  'How would you compare the pacing across the chapters?',
+];
+const directoryId = (index: number) => '019384da-715b-7000-8001-' + String(index).padStart(12, '0');
+const directoryPageSize = 20;
+const manyRealms = [
+  ...questions.map((row) => ({ realmId: row.realmId, name: row.realmLabel })),
+  ...Array.from({ length: 225 }, (_, index) => ({
+    realmId: directoryId(index),
+    name: realmNames[index % realmNames.length] + ' ' + (index + 1),
+  })),
+];
+const manyQuestions = Array.from({ length: 243 }, (_, index) => ({
+  id: directoryId(1000 + index),
+  label: questionNames[index % questionNames.length] + ' ' + (index + 1),
+  grain: 'work',
+  scale,
+  lifecycle: { state: 'active', revision: 1 },
+  revision: 1,
+}));
+
+function fixtureDirectoryPage<Row>(rows: Row[], search: URLSearchParams, directory: string) {
+  const cursor = search.get('cursor');
+  const match = cursor === null ? null : new RegExp('^' + directory + '/([1-9][0-9]*)[+]==$').exec(cursor);
+  const offset = match ? Number(match[1]) : 0;
+  if (cursor !== null && (!match || offset >= rows.length || offset % directoryPageSize !== 0)) return null;
+  const end = offset + directoryPageSize;
+  return { rows: rows.slice(offset, end), next: end < rows.length ? directory + '/' + end + '+==' : null };
+}
+
 type Revision = { body: DocumentSnapshot; voteCitations: VoteCitation[] };
 let revision: Revision | undefined;
 
-function installFixture() {
+function installFixture(large = false) {
   revision = undefined;
   const base = threadRecording.thread as unknown as ReadingPage['thread'];
   if (base.firstPost.availability !== 'available') throw new Error('Expected an available recorded opening post');
@@ -87,7 +125,7 @@ function installFixture() {
   const previous = globalThis.fetch;
   const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
-    const { origin, pathname } = new URL(request.url);
+    const { origin, pathname, searchParams } = new URL(request.url);
     if (origin !== storyKernelOrigin) return previous(input, init);
     if (request.method === 'GET') {
       if (pathname === `/v1/boards/${boardId}`)
@@ -103,12 +141,20 @@ function installFixture() {
           retryAfterSeconds: 0,
         });
       if (pathname === `/v1/threads/${thread.id}/watch`) return Response.json({ watching: false });
-      if (pathname === '/v1/rating-questions') return Response.json({ ratingQuestions: [], next: null });
-      if (pathname === '/v1/me/realms')
-        return Response.json({
-          items: questions.map((row) => ({ realmId: row.realmId, name: row.realmLabel })),
-          next: null,
-        });
+      if (pathname === '/v1/rating-questions') {
+        const page = fixtureDirectoryPage(large ? manyQuestions : [], searchParams, 'questions');
+        return page
+          ? Response.json({ ratingQuestions: page.rows, next: page.next })
+          : new Response(null, { status: 400 });
+      }
+      if (pathname === '/v1/me/realms') {
+        const page = fixtureDirectoryPage(
+          large ? manyRealms : questions.map((row) => ({ realmId: row.realmId, name: row.realmLabel })),
+          searchParams,
+          'realms',
+        );
+        return page ? Response.json({ items: page.rows, next: page.next }) : new Response(null, { status: 400 });
+      }
       const realm = questions.find((row) => pathname === `/v1/realms/${row.realmId}`);
       if (realm)
         return Response.json({ realm: { ...realmRecording.realm, realmId: realm.realmId, title: realm.realmLabel } });
@@ -177,7 +223,9 @@ function installFixture() {
   };
 }
 
-function ReviewStory({ edit }: { edit?: boolean }) {
+const installLargeFixture = () => installFixture(true);
+
+function ReviewStory({ edit, large = false }: { edit?: boolean; large?: boolean }) {
   const locale = getLocale();
   const search = new URLSearchParams({ subject: workId, subjectTitle: subjectRecording.subject.labels.en });
   const entry = edit
@@ -189,7 +237,7 @@ function ReviewStory({ edit }: { edit?: boolean }) {
       accountId={reviewer}
       credentialMode="session"
       path={entry}
-      prepareFixture={installFixture}
+      prepareFixture={large ? installLargeFixture : installFixture}
     />
   );
 }
@@ -268,5 +316,56 @@ export const Edit: Story = {
     await waitFor(() => expect(revision?.voteCitations).toEqual([citations[1]]));
     await expect(documentText(revision!.body)).toEqual(initialText);
     await waitFor(() => expect(ui.queryByRole('button', { name: m.thread_edit_save() })).not.toBeInTheDocument());
+  },
+};
+
+export const LargeRatingDirectories: Story = {
+  name: '227 rating sources and 243 questions',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Synthetic review authoring directories with 227 membership sources and 243 questions. Open rating citations to browse both directories.',
+      },
+    },
+  },
+  render: () => <ReviewStory large />,
+};
+
+export const LargeRatingDirectoryPagination: Story = {
+  tags: ['!dev'],
+  render: () => <ReviewStory large />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.review_rating_choose() }));
+    const source = view.getByRole('combobox', { name: m.review_rating_source() });
+    const question = view.getByRole('combobox', { name: m.home_question_label() });
+    const firstRealm = manyRealms[0]!;
+    const firstQuestion = manyQuestions[0]!;
+    await within(source).findByRole('option', { name: firstRealm.name });
+    await within(question).findByRole('option', { name: firstQuestion.label });
+    await expect(within(source).getAllByRole('option')).toHaveLength(directoryPageSize + 1);
+    await expect(within(question).getAllByRole('option')).toHaveLength(directoryPageSize + 1);
+
+    await userEvent.selectOptions(question, firstQuestion.id);
+    const questionControls = within(view.getByRole('group', { name: m.home_question_label() }));
+    await userEvent.click(questionControls.getByRole('button', { name: m.threads_next_page() }));
+    await within(question).findByRole('option', { name: manyQuestions[directoryPageSize]!.label });
+    await expect(within(question).getAllByRole('option')).toHaveLength(directoryPageSize + 2);
+    await expect(question).toHaveValue(firstQuestion.id);
+    await expect(within(question).queryByRole('option', { name: manyQuestions[1]!.label })).toBeNull();
+
+    await userEvent.selectOptions(source, firstRealm.realmId);
+    await view.findByText(questions[0].label, { exact: true });
+    const sourceControls = within(view.getByRole('group', { name: m.review_rating_source() }));
+    await userEvent.click(sourceControls.getByRole('button', { name: m.threads_next_page() }));
+    await within(source).findByRole('option', { name: manyRealms[directoryPageSize]!.name });
+    await expect(within(source).getAllByRole('option')).toHaveLength(directoryPageSize + 2);
+    await expect(source).toHaveValue(firstRealm.realmId);
+    await expect(within(source).queryByRole('option', { name: manyRealms[1]!.name })).toBeNull();
+
+    await userEvent.click(sourceControls.getByRole('button', { name: m.public_account_previous_page() }));
+    await within(source).findByRole('option', { name: manyRealms[1]!.name });
+    await expect(within(source).getAllByRole('option')).toHaveLength(directoryPageSize + 1);
   },
 };

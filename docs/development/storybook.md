@@ -51,6 +51,23 @@ bun test apps/web/tests/library-page-smoke.test.ts
 The Web landing integration check selects this command for changes under `apps/web`, `packages/ui`, and
 `packages/document`.
 
+## Collection size and layout
+
+For a collection that grows with account activity, membership or catalogue size, publish a sparse scenario and a
+large scenario in the same story family. Choose hundreds of distinct records for the large scenario and exercise
+several real page boundaries. Use the normal route or component and a contract-shaped producer fixture. The
+producer returns the requested window and a working continuation. Include varied row text, long identifiers,
+optional fields and the partial final page when those states affect the layout.
+
+Use pagination or virtualization to bound rendered rows. Check the amount of data fetched and retained separately
+from the number of mounted rows. A server cursor bounds a response. The consumer still decides whether each
+response replaces or accumulates rows. A responsive layout should mount one copy of each visible data row.
+
+Check the same story at 390 px and 1280 px. Verify page movement, reachable final items, keyboard focus and
+horizontal page overflow. Cover sparse pages carrying continuation and empty results where the producer supports
+both. Include filtering, selected values or retry when those interactions can cross a page boundary. Keep review
+stories at rest and put automated multi-page walks in a separate regression story.
+
 ## Review publication cadence
 
 Publish a buildable, committed development snapshot promptly so reviewers can use it. The publisher owns one build

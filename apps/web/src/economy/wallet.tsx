@@ -1,7 +1,9 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { economyHref, type WalletSearch } from './address';
 import { formatEconomyAmount } from './amount';
-import { EconomyFacts, EconomyLink, EconomySection, EconomyTime, PageMoves } from './frame';
+import { EconomyFacts, EconomyLink, EconomyTime, PageMoves } from './frame';
 import type { WalletViewData } from './native';
 
 const balanceFields = [
@@ -28,35 +30,97 @@ const statementKinds = {
   credit_expiry: m.economy_credit_expiry,
 };
 
-export function WalletView({ data, search, locale }: { data: WalletViewData; search: WalletSearch; locale: string }) {
+export const walletSectionIds = ['wallet-balances', 'wallet-statement'] as const;
+const [balancesId, statementId] = walletSectionIds;
+
+function WalletSection({
+  id,
+  title,
+  pagination,
+  children,
+}: {
+  id: string;
+  title: string;
+  pagination: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="min-w-0 scroll-mt-[var(--shell-header-height,0px)]">
+      <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex flex-wrap items-center justify-between gap-x-4 border-y bg-background py-2">
+        <h2
+          id={id}
+          tabIndex={-1}
+          className="scroll-mt-[var(--shell-header-height,0px)] py-1 wrap-anywhere text-lg font-semibold"
+        >
+          {title}
+        </h2>
+        {pagination}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function WalletView({
+  data,
+  search,
+  locale,
+  refresh,
+}: {
+  data: WalletViewData;
+  search: WalletSearch;
+  locale: string;
+  refresh: () => void;
+}) {
   const { directory, balance, statement } = data;
-  const position = {
-    ...(search.after ? { after: search.after } : {}),
-    ...(search.asset ? { asset: search.asset } : {}),
-  };
+  const { before, after, ...selection } = search;
+  const statementTitle = balance ? m.economy_statement_asset({ asset: balance.asset.id }) : '';
+  const balancesTitle = m.economy_balances();
   const statementHasOperation =
     search.operation && statement?.entries.some((entry) => entry.operationId === search.operation);
   return (
     <>
-      <EconomySection title={m.economy_balances()}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button size="sm" variant="outline" onClick={refresh}>
+          {m.economy_refresh()}
+        </Button>
+        {statement && <EconomyLink href={`#${statementId}`}>{statementTitle}</EconomyLink>}
+      </div>
+      <WalletSection
+        id={balancesId}
+        title={balancesTitle}
+        pagination={
+          <PageMoves
+            locale={locale}
+            first={after ? { kind: 'wallet', search: { ...selection, ...(before ? { before } : {}) } } : undefined}
+            next={directory.next ? { kind: 'wallet', search: { ...search, after: directory.next } } : undefined}
+            section={{ id: balancesId, title: balancesTitle }}
+          />
+        }
+      >
         {directory.balances.length ? (
           <ul className="divide-y">
             {directory.balances.map((row) => (
               <li
-                className="grid min-w-0 gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] sm:gap-4"
+                className="grid min-w-0 gap-2 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] md:gap-4"
                 key={row.asset.id}
               >
                 <div className="min-w-0 font-semibold">
                   <EconomyLink
-                    href={economyHref(locale, { kind: 'wallet', search: { ...position, asset: row.asset.id } })}
+                    href={
+                      economyHref(locale, {
+                        kind: 'wallet',
+                        search: { ...(after ? { after } : {}), asset: row.asset.id },
+                      }) + `#${statementId}`
+                    }
                   >
                     {row.asset.id}
                   </EconomyLink>
                 </div>
-                <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-5">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm min-[380px]:grid-cols-3 md:grid-cols-5">
                   {balanceFields.map(([field, label]) => (
-                    <div key={field} className="grid min-w-0 grid-cols-2 gap-2 sm:block">
-                      <dt className="text-muted-foreground">{label()}</dt>
+                    <div key={field} className="min-w-0">
+                      <dt className="wrap-anywhere text-muted-foreground">{label()}</dt>
                       <dd className={`wrap-anywhere tabular-nums ${field === 'available' ? 'font-semibold' : ''}`}>
                         {formatEconomyAmount(locale, row[field], row.asset.scale)}
                       </dd>
@@ -67,18 +131,24 @@ export function WalletView({ data, search, locale }: { data: WalletViewData; sea
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">{m.economy_no_balances()}</p>
+          <p className="py-3 text-muted-foreground">{m.economy_no_balances()}</p>
         )}
-        <PageMoves
-          locale={locale}
-          first={search.after ? { kind: 'wallet', search: search.asset ? { asset: search.asset } : {} } : undefined}
-          next={directory.next ? { kind: 'wallet', search: { ...position, after: directory.next } } : undefined}
-        />
-      </EconomySection>
+      </WalletSection>
       {balance && statement && (
-        <EconomySection title={m.economy_statement_asset({ asset: balance.asset.id })}>
+        <WalletSection
+          id={statementId}
+          title={statementTitle}
+          pagination={
+            <PageMoves
+              locale={locale}
+              first={before ? { kind: 'wallet', search: { ...selection, ...(after ? { after } : {}) } } : undefined}
+              next={statement.next ? { kind: 'wallet', search: { ...search, before: statement.next } } : undefined}
+              section={{ id: statementId, title: statementTitle }}
+            />
+          }
+        >
           {search.operation && !statementHasOperation && (
-            <p className="text-sm text-muted-foreground">
+            <p className="py-3 wrap-anywhere text-sm text-muted-foreground">
               {m.economy_operation_other_page({ operation: search.operation })}
             </p>
           )}
@@ -105,10 +175,16 @@ export function WalletView({ data, search, locale }: { data: WalletViewData; sea
                             [
                               m.economy_related_operation(),
                               <EconomyLink
-                                href={economyHref(locale, {
-                                  kind: 'wallet',
-                                  search: { asset: balance.asset.id, operation: entry.relatedOperationId },
-                                })}
+                                href={
+                                  economyHref(locale, {
+                                    kind: 'wallet',
+                                    search: {
+                                      ...(after ? { after } : {}),
+                                      asset: balance.asset.id,
+                                      operation: entry.relatedOperationId,
+                                    },
+                                  }) + `#${statementId}`
+                                }
                               >
                                 <code>{entry.relatedOperationId}</code>
                               </EconomyLink>,
@@ -121,32 +197,9 @@ export function WalletView({ data, search, locale }: { data: WalletViewData; sea
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground">{m.economy_no_statement()}</p>
+            <p className="py-3 text-muted-foreground">{m.economy_no_statement()}</p>
           )}
-          <PageMoves
-            locale={locale}
-            first={
-              search.before
-                ? {
-                    kind: 'wallet',
-                    search: { ...position, ...(search.operation ? { operation: search.operation } : {}) },
-                  }
-                : undefined
-            }
-            next={
-              statement.next
-                ? {
-                    kind: 'wallet',
-                    search: {
-                      ...position,
-                      before: statement.next,
-                      ...(search.operation ? { operation: search.operation } : {}),
-                    },
-                  }
-                : undefined
-            }
-          />
-        </EconomySection>
+        </WalletSection>
       )}
     </>
   );

@@ -1,10 +1,18 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { createContext, useContext, useLayoutEffect, useState, type MouseEvent } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import type { CollectionWindowReading } from '../../../features/pages/account-profile-port';
 import { useOperation } from '../../../kernel/exposure';
 import { m } from '../../../paraglide/messages.js';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { CollectionVisit, collectionWindowHref, type Coordinate, type Movement } from './visit';
+import {
+  collectionVisitFor,
+  collectionWindowHref,
+  currentCollectionVisit,
+  type CollectionVisit,
+  type Coordinate,
+  type Movement,
+} from './visit';
 
 type Navigation = {
   visit: CollectionVisit;
@@ -15,7 +23,7 @@ type Navigation = {
 };
 export const CollectionWindowsContext = createContext<Navigation | null>(null);
 
-/** Owned by the named route, above the replacing cursor-keyed page. */
+/** Owned by the named route and its exact pending navigation. */
 export function useCollectionWindows(input: {
   reading?: CollectionWindowReading | null | undefined;
   owner: string;
@@ -29,36 +37,38 @@ export function useCollectionWindows(input: {
   navigate: (href: string) => void;
   retry: () => void;
 }) {
+  const router = useRouter();
   const exposed = useOperation('account.collections');
   const reading = input.reading;
-  const slot = useRef<{ scope: string | null; owner: string; visit: CollectionVisit }>({
-    scope: null,
-    owner: JSON.stringify([input.owner, input.view, input.locale]),
-    visit: new CollectionVisit(),
-  });
   const owner = JSON.stringify([input.owner, input.view, input.locale]);
+  const current = currentCollectionVisit(router);
   const scope =
-    slot.current.owner === owner &&
+    current?.owner === owner &&
     reading === undefined &&
     input.failure !== 'denied' &&
     input.view === 'collections' &&
     exposed
-      ? slot.current.scope
+      ? current.scope
       : reading && input.view === 'collections' && exposed && reading.published && !reading.denied
         ? JSON.stringify([reading.accountId, input.view, input.locale, reading.publication])
         : null;
   const [, render] = useState(0);
-  if (slot.current.scope !== scope || slot.current.owner !== owner) {
-    slot.current.visit.retire();
-    slot.current = { scope, owner, visit: new CollectionVisit() };
-  }
-  const { visit } = slot.current;
+  const transfer = collectionVisitFor(router, owner, scope);
   useLayoutEffect(() => {
-    visit.receive(input.cursor, reading?.admitted ?? false);
+    if (!transfer) return;
+    transfer.mounts++;
+    return () => {
+      transfer.mounts--;
+      transfer.releaseAfterUnmount();
+    };
+  }, [transfer]);
+  useLayoutEffect(() => {
+    if (!transfer) return;
+    transfer.visit.receive(input.cursor, reading?.admitted ?? false);
     render((revision) => revision + 1);
-  }, [visit, reading, input.cursor, input.revision]);
-  useEffect(() => () => visit.retire(), [visit]);
-  if (!scope) return null;
+  }, [transfer, reading, input.cursor, input.revision]);
+  if (!transfer) return null;
+  const { visit } = transfer;
   return {
     visit,
     search: input.search,
@@ -70,6 +80,7 @@ export function useCollectionWindows(input: {
       if (!visit.begin(movement, cursor, event.currentTarget)) return;
       render((revision) => revision + 1);
       const href = collectionWindowHref(input.search, input.hash, cursor);
+      transfer.arm(href, router.history.location.href);
       if (cursor === input.cursor) input.retry();
       else input.navigate(href);
     },

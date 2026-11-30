@@ -1,4 +1,5 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AchievementOperatorPage, AchievementsPage } from '../achievements';
 import { useSession } from '../../session';
@@ -13,11 +14,23 @@ import {
 import { AchievementReadError, useAchievementViewer, type AchievementViewer } from './viewer';
 import type { AchievementReadResult } from './transport.server';
 
-function PageState({ title, error, retry }: { title: string; error?: unknown; retry?: (() => void) | undefined }) {
+function PageState({
+  title,
+  error,
+  retry,
+  navigation,
+}: {
+  title: string;
+  error?: unknown;
+  retry?: (() => void) | undefined;
+  navigation?: ReactNode;
+}) {
   const denied = error instanceof AchievementReadError && error.state === 'denied';
   return (
     <section className="mx-auto grid w-full min-w-0 max-w-3xl gap-4 px-4 py-8 sm:px-6">
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight">
+        {title}
+      </h1>
       <p role="status">
         {denied
           ? 'This private trial is unavailable for your account.'
@@ -30,6 +43,7 @@ function PageState({ title, error, retry }: { title: string; error?: unknown; re
           Try again
         </Button>
       )}
+      {!denied && navigation}
     </section>
   );
 }
@@ -39,23 +53,71 @@ type PageReader<Row> = (input: {
   signal: AbortSignal;
 }) => Promise<AchievementReadResult<AchievementPage<Row>>>;
 
+const retainedAchievementAddresses = 9;
+
 function useAchievementPages<Row>(viewer: AchievementViewer, kind: 'member' | 'operator', read: PageReader<Row>) {
-  const query = useInfiniteQuery({
-    queryKey: [...viewer.prefix, kind],
-    initialPageParam: '',
-    queryFn: ({ pageParam, signal }) => viewer.read(() => read({ data: pageParam, signal })),
-    getNextPageParam: (last) => last.next ?? undefined,
+  const [cursors, setCursors] = useState(['']);
+  const cursor = cursors.at(-1)!;
+  const query = useQuery({
+    queryKey: [...viewer.prefix, kind, cursor],
+    queryFn: ({ signal }) => viewer.read(() => read({ data: cursor, signal })),
+    placeholderData: keepPreviousData,
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
   });
-  return {
-    query,
-    rows: query.data?.pages.flatMap(({ rows }) => rows),
-    async next() {
-      await query.fetchNextPage({ throwOnError: true });
-    },
-  };
+  const navigationRef = useRef<HTMLElement>(null);
+  const focusAfterMove = useRef(false);
+  useEffect(() => {
+    if (!focusAfterMove.current || query.isPending || query.isPlaceholderData) return;
+    focusAfterMove.current = false;
+    navigationRef.current?.closest('section')?.querySelector('h1')?.focus();
+  }, [cursor, query.isPending, query.isPlaceholderData]);
+  const next = query.data?.next;
+  const hasPrevious = cursors.length > 1;
+  const moving = query.isPending || query.isPlaceholderData;
+  const navigation =
+    cursor || next ? (
+      <nav aria-label="Achievement pages" aria-busy={moving} className="mt-4 flex flex-wrap gap-2" ref={navigationRef}>
+        {cursors[0] !== '' && (
+          <Button
+            disabled={moving}
+            variant="outline"
+            onClick={() => {
+              focusAfterMove.current = true;
+              setCursors(['']);
+            }}
+          >
+            First page
+          </Button>
+        )}
+        {hasPrevious && (
+          <Button
+            disabled={moving}
+            variant="outline"
+            onClick={() => {
+              focusAfterMove.current = true;
+              setCursors(cursors.slice(0, -1));
+            }}
+          >
+            Previous page
+          </Button>
+        )}
+        {next && (
+          <Button
+            disabled={moving}
+            variant="outline"
+            onClick={() => {
+              focusAfterMove.current = true;
+              setCursors([...cursors, next].slice(-retainedAchievementAddresses));
+            }}
+          >
+            Next page
+          </Button>
+        )}
+      </nav>
+    ) : null;
+  return { query, rows: query.data?.rows, navigation };
 }
 
 function denied(error: unknown): boolean {
@@ -63,13 +125,14 @@ function denied(error: unknown): boolean {
 }
 
 function MemberPage({ viewer }: { viewer: AchievementViewer }) {
-  const { query, rows, next } = useAchievementPages(viewer, 'member', readAchievementMemberPage);
+  const { query, rows, navigation } = useAchievementPages(viewer, 'member', readAchievementMemberPage);
   if (!rows || denied(query.error))
     return (
       <PageState
         title="Achievements"
         error={query.error}
         retry={query.error ? () => void query.refetch() : undefined}
+        navigation={navigation}
       />
     );
 
@@ -81,19 +144,20 @@ function MemberPage({ viewer }: { viewer: AchievementViewer }) {
         await viewer.read(() => writeAchievementVisibility({ data, headers }));
         await viewer.refresh();
       }}
-      {...(query.hasNextPage ? { onLoadMore: next } : {})}
+      navigation={navigation}
     />
   );
 }
 
 function OperatorPage({ viewer }: { viewer: AchievementViewer }) {
-  const { query, rows, next } = useAchievementPages(viewer, 'operator', readAchievementOperatorPage);
+  const { query, rows, navigation } = useAchievementPages(viewer, 'operator', readAchievementOperatorPage);
   if (!rows || denied(query.error))
     return (
       <PageState
         title="Manage achievements"
         error={query.error}
         retry={query.error ? () => void query.refetch() : undefined}
+        navigation={navigation}
       />
     );
 
@@ -113,7 +177,7 @@ function OperatorPage({ viewer }: { viewer: AchievementViewer }) {
       onPublish={(input) => write({ operation: 'publish', input })}
       onRetire={(input) => write({ operation: 'retire', input })}
       onCorrect={(input) => write({ operation: 'correct', input })}
-      {...(query.hasNextPage ? { onLoadMore: next } : {})}
+      navigation={navigation}
     />
   );
 }

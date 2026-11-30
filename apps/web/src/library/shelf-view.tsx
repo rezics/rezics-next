@@ -25,7 +25,7 @@ import {
 import { SelectionBar as SharedSelectionBar } from '@rezics/ui/selection-bar';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { EllipsisIcon } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
@@ -78,6 +78,14 @@ function failureText(reason: ShelfFailure): string {
   return m.error_message();
 }
 const densities: Record<ShelfSize, CoverDensity> = { s: 'small', m: 'medium', l: 'large' };
+const compactTableQuery = '(width < 40rem)';
+function subscribeToCompactTable(onChange: () => void) {
+  const query = window.matchMedia?.(compactTableQuery);
+  query?.addEventListener('change', onChange);
+  return () => query?.removeEventListener('change', onChange);
+}
+const isCompactTable = () => window.matchMedia?.(compactTableQuery)?.matches ?? false;
+const serverTable = () => false;
 function suppliedProgress(progress: PersonalLibraryEntry['activeProgressSession'], locale: string) {
   const view = progressView(progress ?? null, locale);
   if (!view) return undefined;
@@ -629,6 +637,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
     const href = stateHref(entry.state, locale, controls);
     const title = titleOf(entry, locale);
     const selection = selectionControl(entry, controls);
+    const progress = entryProgress(entry, locale);
     return {
       id: entry.subjectId,
       href: entry.subject ? hrefOf(entry, locale) : '',
@@ -641,10 +650,10 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
       title: title.text,
       ...(title.lang ? { titleLang: title.lang } : {}),
       cover: coverOf(entry),
-      ...(entryProgress(entry, locale) ? { progress: <ProgressRow {...entryProgress(entry, locale)!} /> } : {}),
+      progress: <ProgressRow {...progress} />,
       type: entry.subject?.typeLabel ?? m.library_type_unnamed(),
       status: (
-        <span className="inline-flex items-center gap-1">
+        <span className="inline-flex flex-wrap items-center gap-1 wrap-break-word">
           {!activityVisible ? (
             <>
               <EntryMenu row={row} controls={controls} trigger={{ variant: 'ghost' }}>
@@ -671,10 +680,13 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
         m.library_shelf_no_finish()
       ),
       lastActivity: (
-        <span className="inline-flex items-center gap-1">
+        <span className="flex flex-wrap items-center gap-1">
+          <span className="shrink-0 whitespace-nowrap">
+            <Updated entry={entry} locale={locale} />
+          </span>
           {activityVisible ? controls.readEntry(row) : null}
           <EntryMenu row={row} controls={controls} trigger={{ variant: 'ghost' }}>
-            <Updated entry={entry} locale={locale} />
+            {null}
           </EntryMenu>
         </span>
       ),
@@ -728,6 +740,11 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
       }}
     />
   );
+}
+
+function ResponsiveTableView({ controls, state }: { controls: Controls; state?: string }) {
+  const compact = useSyncExternalStore(subscribeToCompactTable, isCompactTable, serverTable);
+  return compact ? <ListView controls={controls} /> : <TableView controls={controls} {...(state ? { state } : {})} />;
 }
 type ShelfEntriesProps = {
   mutationLease?: ShelfMutationLease;
@@ -997,16 +1014,7 @@ function ShelfEntriesPage({
           <legend className="sr-only">{m.library_heading()}</legend>
           {layout === 'grid' ? <GridView controls={controls} size={size} /> : null}
           {layout === 'list' ? <ListView controls={controls} /> : null}
-          {layout === 'table' ? (
-            <>
-              <div className="hidden sm:block">
-                <TableView controls={controls} {...(state ? { state } : {})} />
-              </div>
-              <div className="sm:hidden">
-                <ListView controls={controls} />
-              </div>
-            </>
-          ) : null}
+          {layout === 'table' ? <ResponsiveTableView controls={controls} {...(state ? { state } : {})} /> : null}
         </fieldset>
       </div>
       {reading.surface}

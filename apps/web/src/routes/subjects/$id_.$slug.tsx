@@ -12,6 +12,7 @@ import { isView } from '@rezics/composition';
 import { catalogueFileSourceId } from '../../features/catalogue/catalogue-file-reader/navigation';
 import { subjectHead } from '../../features/pages/subject-head';
 import { subjectTabs } from '../../features/pages/views';
+import { subjectPageRealm } from '../../features/pages/subject-page-summary';
 import { postSubjectRatingForm, type SubjectRatingFormHint } from '../../features/pages/rating-actions';
 import {
   subjectCanonicalQuery,
@@ -21,6 +22,7 @@ import {
   accountHref,
   keepSearch,
   subjectPageQuery,
+  subjectRatingQuery,
   subjectUrlForView,
   readSubjectDocumentLabels,
   subjectLabelUndoFromSearch,
@@ -320,8 +322,16 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
           location.hash,
         ),
       );
-    const documentLabels = await awaitSubjectRoute(signal, async () =>
-      readSubjectDocumentLabels(page.page.subject!, getLocale(), deps.labelResult, deps.labelUndo, deps.undoKey),
+    const subjectId = page.page.subject!;
+    const locale = getLocale();
+    const [documentLabels] = await awaitSubjectRoute(signal, () =>
+      Promise.all([
+        readSubjectDocumentLabels(subjectId, locale, deps.labelResult, deps.labelUndo, deps.undoKey),
+        // The script-free form needs the public question in the HTML. The browser still owns private answers.
+        typeof window === 'undefined' && !page.page.account && !subjectPageRealm(page.page)
+          ? context.queryClient.prefetchQuery(subjectRatingQuery(subjectId, locale, 'question'))
+          : undefined,
+      ]),
     );
     return {
       ...data,

@@ -14,12 +14,14 @@ import { workspaceEditorLabels } from '../studio/workspace-language';
 import type { StudioPage, StudioPort, StudioResult, StudioRevision, StudioRevisionHeader } from '../studio/contract';
 import '../studio/studio.css';
 
-type Scenario = 'comparison' | 'empty-with-next' | 'failed-previous' | 'dirty-copy-review';
+type Scenario = 'comparison' | 'empty-with-next' | 'failed-previous' | 'dirty-copy-review' | 'large';
 type Profile = 'book' | 'articles';
 const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
 const ok = <T,>(value: T): StudioResult<T> => ({ ok: true, value });
 const firstCursor = 'versions:older+/=with?opaque&bytes';
 const lastCursor = 'versions:oldest+/=retained';
+const largeHistoryCount = 264;
+const versionPageLimit = 20;
 const unused = async (): Promise<never> => {
   throw new Error('Browsing must not save, publish or enrich headers.');
 };
@@ -91,6 +93,18 @@ async function prepare(scenario: Scenario, profile: Profile, locale: Locale) {
     }),
   );
   const current = versions[0]!;
+  const history =
+    scenario === 'large'
+      ? Array.from({ length: largeHistoryCount }, (_, index): StudioRevision => {
+          const source = versions[1 + (index % 3)]!;
+          return {
+            ...source,
+            exact: { ...source.exact, revisionId: id(100 + index) },
+            title: `Harbour letters · saved text ${index + 1}`,
+            savedAt: new Date(Date.UTC(2026, 10, 14, 6, 10 - (index + 1) * 37)).toISOString(),
+          };
+        })
+      : versions;
   const header = (revision: StudioRevision): StudioRevisionHeader => ({
     exact: revision.exact,
     savedAt: revision.savedAt,
@@ -112,13 +126,28 @@ async function prepare(scenario: Scenario, profile: Profile, locale: Locale) {
     publish: unused,
     publications: unused,
     versions: async ({ cursor }) => {
+      if (scenario === 'large') {
+        const offset = cursor === null ? 0 : Number(/^versions:(\d+)$/u.exec(cursor)?.[1]);
+        if (!Number.isSafeInteger(offset) || offset >= history.length)
+          return { ok: false, error: { kind: 'unavailable', message: 'The requested history page is unavailable.' } };
+        const end = offset + versionPageLimit;
+        return ok({
+          items: history.slice(offset, end).map(header),
+          nextCursor: end < history.length ? `versions:${end}` : null,
+        });
+      }
       if (cursor === firstCursor && failPrevious) {
         failPrevious = false;
         return { ok: false, error: { kind: 'unavailable', message: 'History is temporarily unavailable.' } };
       }
       return ok(pages.get(cursor)!);
     },
-    revision: async ({ document }) => ok(versions.find((version) => version.exact.revisionId === document.revisionId)!),
+    revision: async ({ document }) => {
+      const version = history.find((entry) => entry.exact.revisionId === document.revisionId);
+      return version
+        ? ok(version)
+        : { ok: false, error: { kind: 'unavailable', message: 'This saved version is unavailable.' } };
+    },
   };
   const controller = new StudioController(
     {
@@ -150,7 +179,7 @@ async function prepare(scenario: Scenario, profile: Profile, locale: Locale) {
   await controller.loadVersions();
   if (scenario === 'empty-with-next') {
     await controller.loadVersions(true);
-  } else {
+  } else if (scenario !== 'large') {
     if (scenario === 'failed-previous' || scenario === 'dirty-copy-review') {
       await controller.loadVersions(true);
       await controller.loadVersions(true);
@@ -310,6 +339,18 @@ export const BookComparison: Story = {
   },
 };
 export const ColumnComparison: Story = { args: { profile: 'articles' } };
+export const LargeHistory: Story = {
+  name: `${largeHistoryCount} saved versions`,
+  args: { scenario: 'large' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const region = within(await canvas.findByRole('region', { name: m.studio_revision_region() }));
+    const versions = within(await region.findByRole('list'));
+    await expect(versions.getAllByRole('listitem')).toHaveLength(versionPageLimit);
+    await expect(region.getByRole('button', { name: m.studio_revision_next() })).toBeEnabled();
+    await expect(canvasElement.querySelectorAll('[data-slot="post-reading-body"]')).toHaveLength(0);
+  },
+};
 export const EmptyWithNext: Story = {
   args: { scenario: 'empty-with-next' },
   play: async ({ canvasElement }) => {
