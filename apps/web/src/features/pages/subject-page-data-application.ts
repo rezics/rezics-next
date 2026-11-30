@@ -49,8 +49,10 @@ export async function includeReleasedWorkCatalogue(
         : { state: 'unsupported', type: subject.type },
     };
   } catch (error) {
-    if (!semanticDataPort().definitions.isGuideReadError(error)) throw error;
     assertSubjectPageReadActive(signal);
+    const transportUnavailable =
+      error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError');
+    if (!transportUnavailable && !semanticDataPort().definitions.isGuideReadError(error)) throw error;
     return { ...page, catalogue: { state: 'unavailable', type: subject.type } };
   }
 }

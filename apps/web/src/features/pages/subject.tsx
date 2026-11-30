@@ -567,11 +567,13 @@ export function SubjectPage({
     : undefined;
   const visitReturn = subjectVisitReturn(returnTo, locale);
   const mangaSubject = read && !page.account && isMangaReaderType(read.subject.type) ? read.subject : undefined;
+  const literaryCatalogue = read && page.catalogue?.type === read.subject.type ? page.catalogue : undefined;
+  const literaryDefinitions = literaryCatalogue?.state === 'released' ? literaryCatalogue.definitions : undefined;
   const literarySubject =
     read &&
     !page.account &&
     (literaryReaderType(read.subject.type, read.summary?.types) ||
-      literaryGrain(read.subject.type, page.catalogue?.definitions))
+      literaryGrain(read.subject.type, literaryDefinitions))
       ? read.subject
       : undefined;
   const literaryReturn = literarySubject
@@ -1091,12 +1093,12 @@ export function SubjectPage({
   const selectedDocument = selectedStreamDocument(page.document, page.streams);
   const renderedDocument = useMemo(() => {
     if (readingOverview) return readingOverviewDocument(selectedDocument, readingDomain);
-    if (literarySubject && (view === 'contents' || view === 'editions') && page.catalogue?.definitions) {
-      const owned = literaryWindows(profileRelationWindows(page, { includeAliases: true }), page.catalogue.definitions);
+    if (literarySubject && (view === 'contents' || view === 'editions') && literaryDefinitions) {
+      const owned = literaryWindows(profileRelationWindows(page, { includeAliases: true }), literaryDefinitions);
       return literaryDetailDocument(selectedDocument, new Set(owned.map(({ node }) => node)));
     }
     return selectedDocument;
-  }, [readingOverview, readingDomain, selectedDocument, literarySubject, view, page]);
+  }, [readingOverview, readingDomain, selectedDocument, literarySubject, literaryDefinitions, view, page]);
   const CompositionRoot = readingOverview ? BookOverviewRoot : PageRoot;
   const composition = overview && !framed ? splitHeaderDocument(renderedDocument) : { remaining: renderedDocument };
   const readingParts = useMemo(() => readingOverviewParts(composition.remaining), [composition.remaining]);
@@ -1343,10 +1345,10 @@ export function SubjectPage({
                       source={page}
                       locale={locale}
                       context={page.context}
-                      definitions={page.catalogue?.definitions}
-                      descriptorState={page.catalogue?.state}
-                      digest={page.catalogue?.digest}
-                      directions={page.catalogue?.directions}
+                      definitions={literaryDefinitions}
+                      descriptorState={literaryCatalogue?.state}
+                      digest={literaryDefinitions ? literaryCatalogue?.digest : undefined}
+                      directions={literaryDefinitions ? literaryCatalogue?.directions : undefined}
                       windows={profileRelationWindows(page, { includeAliases: true })}
                       reader={reader ?? defaultReader}
                       view={view}
@@ -1617,13 +1619,11 @@ export function SubjectPage({
                               components={pageComponents(framed)}
                               root={CompositionRoot}
                             />
-                            {literarySubject && page.catalogue?.state === 'released' && page.catalogue.definitions && (
+                            {literarySubject && (
                               <LiteraryOverviewGaps
                                 work={literarySubject}
                                 related={read!.related}
-                                definitions={page.catalogue.definitions}
-                                directions={page.catalogue.directions}
-                                digest={page.catalogue.digest}
+                                catalogue={page.catalogue}
                                 reader={reader ?? defaultReader}
                                 locale={locale}
                               />
@@ -1665,7 +1665,8 @@ export function SubjectPage({
                             {literarySubject && (
                               <LiteraryOverviewDestinations
                                 anchor
-                                readingType={page.catalogue?.state === 'released' ? literarySubject.type : undefined}
+                                hostedReader
+                                shelfType={literaryDefinitions ? literarySubject.type : undefined}
                                 subject={literarySubject.id}
                                 locale={locale}
                                 context={page.context}
