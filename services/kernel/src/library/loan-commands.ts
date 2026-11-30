@@ -37,9 +37,10 @@ import {
   parseLoanReturn,
   returnLoanRecord,
   type Loan,
+  type LoanDirection,
   type LoanState,
 } from './loan-model.ts';
-import { loanDueBoundary, type LoanDueBoundary } from './loan-date.ts';
+import { loanDate, loanDueBoundary, LoanInvalidError, type LoanDueBoundary } from './loan-date.ts';
 import { readLibraryProfileSource } from './profile-source.ts';
 import { hasCopyStatus } from './profile.ts';
 import { readIdentityMappings } from '../semantic/identity-adapters/read.ts';
@@ -102,7 +103,13 @@ export type LoanPage = Readonly<{
   items: readonly LoanPageItem[];
   nextCursor: string | null;
 }>;
-type LoanPageRequest = { filter: LoanFilter; cursor?: string; limit: number };
+type LoanPageRequest = {
+  filter: LoanFilter;
+  direction?: LoanDirection;
+  dueThrough?: string;
+  cursor?: string;
+  limit: number;
+};
 
 type PreparedCreate = Readonly<{
   copy: CopyRow | null;
@@ -239,7 +246,12 @@ function rowItem(row: LoanRow, boundary: LoanDueBoundary): LoanPageItem {
   });
 }
 
-function cursorBinding(accountId: string, filter: LoanFilter): CursorBinding {
+function cursorBinding(
+  accountId: string,
+  filter: LoanFilter,
+  direction: LoanDirection | undefined,
+  dueThrough: string | undefined,
+): CursorBinding {
   return {
     operation: 'copy-loan.list',
     parameters: {
@@ -247,6 +259,8 @@ function cursorBinding(accountId: string, filter: LoanFilter): CursorBinding {
       filter,
       order: filter === 'open' ? 'dueOn-asc-loanId-asc' : 'returnedOn-desc-loanId-desc',
       lifetime: 'generation-15m-v1',
+      ...(direction === undefined ? {} : { direction }),
+      ...(dueThrough === undefined ? {} : { dueThrough }),
     },
   };
 }
@@ -546,12 +560,13 @@ export function createLoanCommands(config: Dependencies) {
   ): Promise<{ page: LoanPage; revalidate: () => Promise<void> }> {
     const owner = requireActor(actor, 'copy:list');
     const route = routeOf(owner.accountId)!;
-    const filter = input.filter;
+    const { filter, direction, cursor } = input;
+    const dueThrough = input.dueThrough === undefined ? undefined : loanDate(input.dueThrough, 'dueThrough');
+    if (filter === 'history' && dueThrough !== undefined) throw new LoanInvalidError('dueThrough');
     const maxPage = filter === 'open' ? MAX_OPEN_LOAN_PAGE : MAX_HISTORY_LOAN_PAGE;
     const size = Math.max(1, Math.min(maxPage, input.limit));
-    const binding = cursorBinding(owner.accountId, filter);
+    const binding = cursorBinding(owner.accountId, filter, direction, dueThrough);
     const boundary = loanDueBoundary(clock());
-    const cursor = input.cursor;
     const operationDeadline = deadline ?? deadlineFor(WORK_STEP_DEADLINE_MS);
     const readPage = () =>
       withRequestDeadline(operationDeadline, () =>
@@ -562,6 +577,8 @@ export function createLoanCommands(config: Dependencies) {
           );
           const generation = Number(generationRow.rows[0]?.generation ?? 1);
           let after = cursor ? cursorAfter(tokens, binding, cursor, generation, filter) : null;
+          if (dueThrough !== undefined && after && (after.undated !== false || after.day > dueThrough))
+            throw new ProblemError('invalid_cursor');
           if (after?.undated === null) {
             const cursorRow = await executeLoanNative(
               client,
@@ -577,6 +594,8 @@ export function createLoanCommands(config: Dependencies) {
               route,
               accountId: owner.accountId,
               filter,
+              ...(direction === undefined ? {} : { direction }),
+              ...(dueThrough === undefined ? {} : { dueThrough }),
               after: after
                 ? {
                     day: after.day,

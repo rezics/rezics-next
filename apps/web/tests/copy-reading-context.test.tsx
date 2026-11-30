@@ -48,6 +48,21 @@ test('available Work links return to the exact localized inventory address', asy
   }
 });
 
+test('Subject return URLs omit both the private location mode and its cursor', () => {
+  const publicFilters = { subjectId: id('9'), kind: 'print', status: 'shelf' };
+  const filtered = [
+    { location: ' Private upstairs shelf ', cursor: 'location-bound-cursor' },
+    { location: '', cursor: 'blank-location-cursor' },
+    { locationState: 'unassigned' as const, cursor: 'unassigned-cursor' },
+  ];
+  for (const scope of filtered) {
+    const href = copyInventoryReturnHref({ ...publicFilters, ...scope }, 'en')!;
+    const target = new URL(href, 'https://rezics.test');
+    expect(Object.fromEntries(target.searchParams)).toEqual(publicFilters);
+    expect(subjectVisitReturn(href, 'en')).toBeDefined();
+  }
+});
+
 test('every native state is distinct and hidden states render no nested identity', async () => {
   const states: Array<[CopyReadingContext, string]> = [
     [{ state: 'available', work: [work], facts: [] }, m.library_copy_reading_context_available()],

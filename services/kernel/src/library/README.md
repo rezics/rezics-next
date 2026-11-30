@@ -3227,6 +3227,16 @@ tuple, fixed `(created_at, copy_id)` ascending order and the native partition ep
 deterministic tie-breaker. A changed native basis is stale; a cursor from another account or predicate is invalid.
 Edits keep current-keyset behavior: a page is read from the current rows, not a hidden snapshot or a page-refill loop.
 
+Physical shelf filtering uses the Copy's saved location text. `location` matches the exact stored text, including
+case and whitespace. `locationState=unassigned` selects SQL NULL. An empty saved location remains distinct from
+unassigned, and supplying both selector forms is invalid. The private response uses `private, no-store`.
+
+Either shelf selector uses the live owner/location index before paging. When combined with Subject, kind or status,
+the other predicates are evaluated over at most one indexed location window. Such a page may be empty and still
+have a continuation from its last inspected key. The same exact criteria and location mode are required to resume
+it. Readback compares the retained frontier even when the visible rows are unchanged. Omitted location preserves
+the existing indexed combinations and cursor binding.
+
 Filter choices are bounded distinct seeks over the owner's live native values, not a Copy collection or per-row
 Subject/profile hydration. Up to 64 kind IDs and 64 status IDs are returned. Each label uses a deterministic
 representative row's exact retained accepting profile pin; the current profile never renames an old value. A readable

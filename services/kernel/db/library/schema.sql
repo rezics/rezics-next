@@ -9706,6 +9706,13 @@ CREATE INDEX copy_live_created ON library.copy USING btree (route, account_id, c
 
 
 --
+-- Name: copy_live_location_created; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX copy_live_location_created ON library.copy USING btree (route, account_id, location, created_at, copy_id) WHERE (deletion_id IS NULL);
+
+
+--
 -- Name: copy_live_profile_pending; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -9727,6 +9734,13 @@ CREATE INDEX copy_live_subject_created ON library.copy USING btree (route, accou
 
 
 --
+-- Name: copy_loan_history_direction_seek; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX copy_loan_history_direction_seek ON library.copy_loan USING btree (route, account_id, direction, returned_on DESC, loan_id DESC) WHERE (returned_on IS NOT NULL);
+
+
+--
 -- Name: copy_loan_history_seek; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -9738,6 +9752,13 @@ CREATE INDEX copy_loan_history_seek ON library.copy_loan USING btree (route, acc
 --
 
 CREATE UNIQUE INDEX copy_loan_one_open_per_copy ON library.copy_loan USING btree (route, account_id, copy_id) WHERE (returned_on IS NULL);
+
+
+--
+-- Name: copy_loan_open_direction_due_seek; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX copy_loan_open_direction_due_seek ON library.copy_loan USING btree (route, account_id, direction, due_on, loan_id) WHERE (returned_on IS NULL);
 
 
 --

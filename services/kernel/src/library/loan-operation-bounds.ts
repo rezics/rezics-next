@@ -4,7 +4,7 @@ import type { PoolClient, QueryResultRow } from 'pg';
 import { currentCommandWorkAssociation } from '../command/work-context.ts';
 import { routeOf } from '../route/route.ts';
 import type { Actor } from '../request/access.ts';
-import { MAX_LOAN_PARTY_SCALARS, MAX_LOAN_REVISION, type Loan } from './loan-model.ts';
+import { MAX_LOAN_PARTY_SCALARS, MAX_LOAN_REVISION, type Loan, type LoanDirection } from './loan-model.ts';
 
 export const MAX_OPEN_LOAN_PAGE = 100;
 export const MAX_HISTORY_LOAN_PAGE = 50;
@@ -190,6 +190,8 @@ export type LoanPageInput = Readonly<{
   route: number;
   accountId: string;
   filter: 'open' | 'history';
+  direction?: LoanDirection;
+  dueThrough?: string;
   limit: number;
   after: LoanPageSeek | null;
 }>;
@@ -252,85 +254,83 @@ function pagePlan(
 }
 
 export function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow> {
-  const { route, accountId, filter, after, limit } = input;
-  const owner = [route, accountId] as const;
-  if (filter === 'open' && after?.undated) {
+  const { route, accountId, filter, direction, dueThrough, after, limit } = input;
+  const operands: Operand[] = [route, accountId];
+  const bind = (value: Operand) => `$${operands.push(value)}`;
+  const owner = `l.route=$1 AND l.account_id=$2${direction === undefined ? '' : ` AND l.direction=${bind(direction)}::text`}`;
+
+  // A due-through page never seeks the null-due branch. The cutoff and dated
+  // continuation are both native bounds on the same ordered index.
+  if (filter === 'open' && (dueThrough !== undefined || !after)) {
+    const cutoff = dueThrough === undefined ? '' : ` AND l.due_on<=${bind(dueThrough)}::date`;
+    const seek = after ? ` AND (l.due_on,l.loan_id)>(${bind(after.day)}::date,${bind(after.id)}::uuid)` : '';
     const sql = `WITH page AS (
       SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
              l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
         FROM library.copy_loan l
-       WHERE l.route=$1 AND l.account_id=$2 AND l.returned_on IS NULL AND l.due_on IS NULL AND l.loan_id>$3::uuid
-       ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT $4
+       WHERE ${owner} AND l.returned_on IS NULL${cutoff}${seek}
+       ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT ${bind(limit)}
     )
     SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
       FROM page p ${copyJoin}
      ORDER BY p.due_on ASC NULLS LAST,p.loan_id ASC`;
-    return pagePlan('loan-page-undated', sql, [route, accountId, after.id, limit], limit, 1, limit);
+    return pagePlan(after ? 'loan-page-dated' : 'loan-page-first', sql, operands, limit, 1, limit);
+  }
+
+  if (filter === 'open' && after?.undated) {
+    const id = bind(after.id);
+    const size = bind(limit);
+    const sql = `WITH page AS (
+      SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
+             l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
+        FROM library.copy_loan l
+       WHERE ${owner} AND l.returned_on IS NULL AND l.due_on IS NULL AND l.loan_id>${id}::uuid
+       ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT ${size}
+    )
+    SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
+      FROM page p ${copyJoin}
+     ORDER BY p.due_on ASC NULLS LAST,p.loan_id ASC`;
+    return pagePlan('loan-page-undated', sql, operands, limit, 1, limit);
   }
 
   if (filter === 'open' && after) {
+    const day = bind(after.day);
+    const id = bind(after.id);
+    const size = bind(limit);
     const sql = `WITH candidates AS (
       (SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
               l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
          FROM library.copy_loan l
-        WHERE l.route=$1 AND l.account_id=$2 AND l.returned_on IS NULL AND l.due_on IS NOT NULL
-          AND (l.due_on,l.loan_id)>($3::date,$4::uuid)
-        ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT $5)
+        WHERE ${owner} AND l.returned_on IS NULL AND l.due_on IS NOT NULL
+          AND (l.due_on,l.loan_id)>(${day}::date,${id}::uuid)
+        ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT ${size})
       UNION ALL
       (SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
               l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
          FROM library.copy_loan l
-         WHERE l.route=$1 AND l.account_id=$2 AND l.returned_on IS NULL AND l.due_on IS NULL
-        ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT $5)
+         WHERE ${owner} AND l.returned_on IS NULL AND l.due_on IS NULL
+        ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT ${size})
     ), page AS (
-      SELECT * FROM candidates ORDER BY due_on ASC NULLS LAST,loan_id ASC LIMIT $5
+      SELECT * FROM candidates ORDER BY due_on ASC NULLS LAST,loan_id ASC LIMIT ${size}
     )
     SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
       FROM page p ${copyJoin}
      ORDER BY p.due_on ASC NULLS LAST,p.loan_id ASC`;
-    return pagePlan('loan-page-dated', sql, [route, accountId, after.day, after.id, limit], limit * 2, 2, limit);
+    return pagePlan('loan-page-dated', sql, operands, limit * 2, 2, limit);
   }
 
-  if (filter === 'history' && after) {
-    const sql = `WITH page AS (
-      SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
-             l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
-        FROM library.copy_loan l
-       WHERE l.route=$1 AND l.account_id=$2 AND l.returned_on IS NOT NULL
-         AND (l.returned_on,l.loan_id)<($3::date,$4::uuid)
-       ORDER BY l.returned_on DESC,l.loan_id DESC LIMIT $5
-    )
-    SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
-      FROM page p ${copyJoin}
-     ORDER BY p.returned_on DESC,p.loan_id DESC`;
-    return pagePlan('loan-history-next', sql, [route, accountId, after.day, after.id, limit], limit, 1, limit);
-  }
-
-  if (filter === 'open') {
-    const sql = `WITH page AS (
-      SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
-             l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
-        FROM library.copy_loan l
-       WHERE l.route=$1 AND l.account_id=$2 AND l.returned_on IS NULL
-       ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT $3
-    )
-    SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
-      FROM page p ${copyJoin}
-     ORDER BY p.due_on ASC NULLS LAST,p.loan_id ASC`;
-    return pagePlan('loan-page-first', sql, [...owner, limit], limit, 1, limit);
-  }
-
+  const seek = after ? ` AND (l.returned_on,l.loan_id)<(${bind(after.day)}::date,${bind(after.id)}::uuid)` : '';
   const sql = `WITH page AS (
     SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
            l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
       FROM library.copy_loan l
-     WHERE l.route=$1 AND l.account_id=$2 AND l.returned_on IS NOT NULL
-     ORDER BY l.returned_on DESC,l.loan_id DESC LIMIT $3
+     WHERE ${owner} AND l.returned_on IS NOT NULL${seek}
+     ORDER BY l.returned_on DESC,l.loan_id DESC LIMIT ${bind(limit)}
   )
   SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
     FROM page p ${copyJoin}
    ORDER BY p.returned_on DESC,p.loan_id DESC`;
-  return pagePlan('loan-history-first', sql, [...owner, limit], limit, 1, limit);
+  return pagePlan(after ? 'loan-history-next' : 'loan-history-first', sql, operands, limit, 1, limit);
 }
 
 export function loanCopyLockPlan(input: Point): LoanNativePlan<{ copy_id: string }> {
@@ -412,8 +412,8 @@ export function loanInsertPlan(
   loan: Loan,
   command: Readonly<{ time: string; transactionId: string }>,
 ): LoanNativePlan<QueryResultRow> {
-  // Fresh rows reach the heap, primary key, open-copy uniqueness, due and owner
-  // indexes. The history index excludes them. There are no loan FKs/triggers.
+  // Fresh rows reach the heap, primary key, open-copy uniqueness, both open due
+  // indexes and the owner index. The history indexes exclude them.
   return plan(
     'insert',
     `INSERT INTO library.copy_loan
@@ -434,8 +434,8 @@ export function loanInsertPlan(
       command.time,
       command.transactionId,
     ],
-    5,
-    5,
+    6,
+    6,
     null,
   );
 }
@@ -445,10 +445,10 @@ export function loanUpdatePlan(
   next: Loan,
   command: Readonly<{ time: string; transactionId: string }>,
 ): LoanNativePlan<QueryResultRow> {
-  // Count old/new heap tuples and old/new index entries. Extend retains four
-  // indexes (primary/open/due/owner); return replaces open/due with history.
+  // Extend retains five indexes. Return replaces the three open indexes with
+  // the two history indexes and retains the primary and owner indexes.
   // A failed revision CAS consumes the same declaration; it never refunds rows.
-  const indexEntries = next.returnedOn === null ? 4 + 4 : 4 + 3;
+  const indexEntries = next.returnedOn === null ? 5 + 5 : 5 + 4;
   return plan(
     'update',
     `UPDATE library.copy_loan

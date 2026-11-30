@@ -387,8 +387,18 @@ export function createNativeCopyPorts(
     partition: (tx, route) => readPartition(tx, partitionOf(route)).then((partition) => partition ?? null),
     decodeCursor: (binding, cursor) => cursors.decode(tokens, binding, cursor),
     encodeCursor: (binding, cursor) => cursors.encode(tokens, binding, cursor),
-    page: (tx, route, accountId, page, subjectId, kind, status) =>
-      store.pageCopies(tx, route, accountId, page, subjectId, kind, status, producers.work.sessionProfileMigrationWork),
+    page: (tx, route, accountId, page, subjectId, kind, status, location) =>
+      store.pageCopies(
+        tx,
+        route,
+        accountId,
+        page,
+        subjectId,
+        kind,
+        status,
+        producers.work.sessionProfileMigrationWork,
+        location,
+      ),
     inventoryValues: readCopyInventoryValues,
     inventory: (values, deadline, languages) =>
       prepareCopyInventory(pool, values, deadline, languages, producers.definitions),

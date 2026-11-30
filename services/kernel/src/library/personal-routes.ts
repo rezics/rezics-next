@@ -1766,6 +1766,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
             subjectId: t.Optional(t.String({ format: 'uuid' })),
             kind: t.Optional(libraryVocabularyIdSchema),
             status: t.Optional(libraryVocabularyIdSchema),
+            location: t.Optional(t.String({ maxLength: 200 })),
+            locationState: t.Optional(t.Literal('unassigned')),
           },
           closed,
         ),
@@ -1783,11 +1785,17 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           413: problemSchema('content_too_large'),
           ...failures(),
         },
-        detail: detail('copy.list', 'copy:list'),
+        detail: { ...detail('copy.list', 'copy:list'), 'x-private-response': true },
       },
-      async ({ actor, query, admission, job, request }) => {
+      async ({ actor, query, admission, job, request, set }) => {
         account(actor);
-        const pageQuery = basicQuery(query);
+        set.headers['cache-control'] = 'private, no-store';
+        const { location, locationState, ...address } = basicQuery(query);
+        if (location !== undefined && locationState !== undefined) throw new ProblemError('invalid_request');
+        const pageQuery = {
+          ...address,
+          ...(locationState === 'unassigned' ? { location: null } : location === undefined ? {} : { location }),
+        };
         const languages = languageRanges(request.headers.get('accept-language'));
         const readPage = () =>
           admission.run('normal', job, () =>
@@ -1810,7 +1818,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
               const current = await readPage();
               if (
                 JSON.stringify(current.copies) !== JSON.stringify(result.copies) ||
-                Boolean(current.next) !== Boolean(result.next) ||
+                JSON.stringify(current.continuation) !== JSON.stringify(result.continuation) ||
                 JSON.stringify(current.filterOptions) !== JSON.stringify(result.filterOptions) ||
                 current.accountEpoch !== result.accountEpoch
               )
@@ -1978,6 +1986,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         query: t.Object(
           {
             filter: t.Optional(t.Union([t.Literal('open'), t.Literal('history')])),
+            direction: t.Optional(t.Union([t.Literal('borrowed'), t.Literal('lent')])),
+            dueThrough: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
             cursor: t.Optional(t.String({ maxLength: 4096 })),
             limit: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
           },
@@ -1994,6 +2004,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         const requestInput = {
           filter,
           limit: query.limit ?? 20,
+          ...(query.direction === undefined ? {} : { direction: query.direction }),
+          ...(query.dueThrough === undefined ? {} : { dueThrough: query.dueThrough }),
           ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
         };
         return loanRequest('list', actor, request, job.deadline, requestInput, async () => {

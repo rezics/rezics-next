@@ -5,6 +5,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { copiesSubjectId, type CopiesAddress } from './copies-query';
+import { submitExactCopyLocation } from './copy-inventory-filters';
 
 const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 
@@ -14,12 +15,15 @@ export function CopiesAddressRecovery({ address, current }: { address: CopiesAdd
   const subjectIssue = address.issue === 'subject';
   const kindIssue = address.issue === 'kind';
   const statusIssue = address.issue === 'status';
+  const locationIssue = address.issue === 'location';
   const filterIssue = kindIssue || statusIssue;
   const path = `/${address.locale}/library/copies`;
   const restart = new URLSearchParams();
   if (!subjectIssue && address.subjectId) restart.set('subjectId', address.subjectId);
   if (!kindIssue && address.kind) restart.set('kind', address.kind);
   if (!statusIssue && address.status) restart.set('status', address.status);
+  if (address.location !== undefined) restart.set('location', address.location);
+  if (address.locationState) restart.set('locationState', address.locationState);
   const firstPage = path + (restart.size ? `?${restart}` : '');
   const fieldName = subjectIssue ? 'subjectId' : kindIssue ? 'kind' : statusIssue ? 'status' : 'cursor';
   const filterValue = kindIssue ? address.kind : address.status;
@@ -37,60 +41,73 @@ export function CopiesAddressRecovery({ address, current }: { address: CopiesAdd
       <p role="alert">
         {subjectIssue
           ? m.library_copies_address_subject_invalid()
-          : filterIssue
+          : filterIssue || locationIssue
             ? m.library_copies_address_filter_invalid()
             : m.library_copies_address_cursor_invalid()}
       </p>
-      <form
-        method="get"
-        action={path}
-        className="flex flex-col items-start gap-3"
-        onSubmit={(event) => {
-          if (!current()) event.preventDefault();
-        }}
-      >
-        {!subjectIssue && address.subjectId ? <input type="hidden" name="subjectId" value={address.subjectId} /> : null}
-        {!kindIssue && address.kind ? <input type="hidden" name="kind" value={address.kind} /> : null}
-        {!statusIssue && address.status ? <input type="hidden" name="status" value={address.status} /> : null}
-        <Field className="w-full min-w-0">
-          <FieldLabel htmlFor={field}>
-            {subjectIssue
-              ? m.library_copies_address_subject_label()
-              : filterIssue
-                ? m.library_copies_address_filter_label()
-                : m.library_copies_address_cursor_label()}
-          </FieldLabel>
-          <Input
-            id={field}
-            name={fieldName}
-            defaultValue={fieldValue}
-            required
-            maxLength={subjectIssue ? 36 : filterIssue ? 64 : 2048}
-            pattern={
-              subjectIssue
-                ? '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}'
-                : filterIssue
-                  ? '[a-z][a-z0-9_.-]{0,63}'
-                  : undefined
+      {!locationIssue ? (
+        <form
+          method="get"
+          action={path}
+          className="flex flex-col items-start gap-3"
+          onSubmit={(event) => {
+            if (!current()) {
+              event.preventDefault();
+              return;
             }
-            autoComplete="off"
-            onChange={(event) => {
-              event.currentTarget.setCustomValidity(
+            if (address.location !== undefined) {
+              event.preventDefault();
+              submitExactCopyLocation(event.currentTarget, address.location);
+            }
+          }}
+        >
+          {!subjectIssue && address.subjectId ? (
+            <input type="hidden" name="subjectId" value={address.subjectId} />
+          ) : null}
+          {!kindIssue && address.kind ? <input type="hidden" name="kind" value={address.kind} /> : null}
+          {!statusIssue && address.status ? <input type="hidden" name="status" value={address.status} /> : null}
+          {address.location !== undefined ? <input type="hidden" name="location" value={address.location} /> : null}
+          {address.locationState ? <input type="hidden" name="locationState" value={address.locationState} /> : null}
+          <Field className="w-full min-w-0">
+            <FieldLabel htmlFor={field}>
+              {subjectIssue
+                ? m.library_copies_address_subject_label()
+                : filterIssue
+                  ? m.library_copies_address_filter_label()
+                  : m.library_copies_address_cursor_label()}
+            </FieldLabel>
+            <Input
+              id={field}
+              name={fieldName}
+              defaultValue={fieldValue}
+              required
+              maxLength={subjectIssue ? 36 : filterIssue ? 64 : 2048}
+              pattern={
                 subjectIssue
-                  ? !copiesSubjectId(event.currentTarget.value)
-                    ? m.library_copies_address_subject_invalid()
-                    : ''
-                  : filterIssue && !validFilter(event.currentTarget.value)
-                    ? m.library_copies_address_filter_invalid()
-                    : '',
-              );
-            }}
-          />
-        </Field>
-        <Button type="submit" className={controlWrap}>
-          {m.library_copies_address_correct()}
-        </Button>
-      </form>
+                  ? '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}'
+                  : filterIssue
+                    ? '[a-z][a-z0-9_.-]{0,63}'
+                    : undefined
+              }
+              autoComplete="off"
+              onChange={(event) => {
+                event.currentTarget.setCustomValidity(
+                  subjectIssue
+                    ? !copiesSubjectId(event.currentTarget.value)
+                      ? m.library_copies_address_subject_invalid()
+                      : ''
+                    : filterIssue && !validFilter(event.currentTarget.value)
+                      ? m.library_copies_address_filter_invalid()
+                      : '',
+                );
+              }}
+            />
+          </Field>
+          <Button type="submit" className={controlWrap}>
+            {m.library_copies_address_correct()}
+          </Button>
+        </form>
+      ) : null}
       <nav aria-label={m.library_copies_address_recovery()} className="flex flex-wrap items-center gap-3">
         <Button
           variant="outline"

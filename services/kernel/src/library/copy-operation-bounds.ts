@@ -20,6 +20,8 @@ import { partitionOf } from '../route/route.ts';
 import copyDelete from './entry-store-copy-delete.sql';
 import copyInsert from './entry-store-copy-insert.sql';
 import copyPage from './entry-store-copy-page.sql';
+import copyLocationPage from './copies-location-page.sql';
+import copyUnassignedPage from './copies-unassigned-page.sql';
 import copySubjectPage from './entry-store-copy-subject-page.sql';
 import copyKindPage from './copies-kind-page.sql';
 import copyStatusPage from './copies-status-page.sql';
@@ -250,6 +252,7 @@ type CopyFilteredPageInput = CopyPageInput & {
   subject_id?: string;
   kind?: string;
   status?: string;
+  location?: string;
 };
 type CopyPageResult = Awaited<ReturnType<typeof copyPage.run>>;
 type CopyPagePlan = Readonly<{
@@ -285,7 +288,10 @@ export function copyPageStatementPlan(
   subjectId: string | null,
   kind: string | null,
   status: string | null,
+  location?: string | null,
 ): CopyPagePlan {
+  if (location === null) return pagePlan('copy.page.unassigned', copyUnassignedPage, input);
+  if (location !== undefined) return pagePlan('copy.page.location', copyLocationPage, { ...input, location });
   if (subjectId !== null) {
     const scoped = { ...input, subject_id: subjectId };
     if (kind !== null && status !== null)
@@ -727,7 +733,7 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
               `UPDATE library.fact_source_head SET profile_migration_phase='ready' WHERE route=:route AND account_id=:account_id`,
             ),
           );
-    const copyIndexes = 18; // PK plus the 17 live, retained, export and owner-scope indexes in schema.sql.
+    const copyIndexes = 19; // PK plus the 18 live, retained, export and owner-scope indexes in schema.sql.
     const copyRow = declareBound({
       candidateKeys: copyIndexes + 1,
       nativeRows: copyIndexes + 1,
@@ -1022,6 +1028,7 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
       input.subjectId,
       input.kind,
       input.status,
+      input.location,
     ).bound;
     const sentinel = copyPageStatementPlan(
       {
@@ -1034,6 +1041,7 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
       input.subjectId,
       input.kind,
       input.status,
+      input.location,
     ).bound;
     const options = copyInventoryValuesStatementPlan({
       route: input.route,

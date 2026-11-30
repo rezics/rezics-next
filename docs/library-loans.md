@@ -48,7 +48,9 @@ deletion.
 
 The mounted API in `services/kernel/src/library/personal-routes.ts` exposes:
 
-- `GET /v1/copy-loans?filter=open|history&limit=...&cursor=...` (`copy:list`). Open loans default to 20 and are
+- `GET /v1/copy-loans?filter=open|history&direction=borrowed|lent&dueThrough=YYYY-MM-DD&limit=...&cursor=...`
+  (`copy:list`). Direction is optional on both views. The optional inclusive due-through date applies to open
+  loans, excludes undated loans, and is refused on history. Open loans default to 20 and are
   capped at 100 rows; returned history is capped at 50. Each query fetches at most one extra row to create its next
   cursor. Open rows order by due day ascending with undated last, then loan ID ascending. History orders by return
   day descending, then loan ID descending.
@@ -65,7 +67,8 @@ Unsupported profiles return a typed unavailable problem. Copy disposal and delet
 remains open; neither path invents a return. Contextual actions in reads are hints only; commands reauthorize
 independently.
 
-List cursors are sealed to owner, filter, ordering, a 15-minute lifetime and loan membership generation. Create,
+List cursors are sealed to owner, filter, any exact direction and due-through predicates, ordering, a 15-minute
+lifetime and loan membership generation. Unfiltered cursors retain their original binding. Create,
 extend and return advance that generation, making obsolete cursors return `stale_cursor`. The response includes one
 Gregorian UTC day boundary and per-loan state (`overdue`, `due`, `undated` or `returned`), owner viewer,
 response-derived extend/return actions and reasons. Exact private name text is returned as entered. An explicitly

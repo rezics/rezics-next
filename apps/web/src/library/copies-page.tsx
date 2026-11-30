@@ -54,6 +54,7 @@ import { useCopyInventoryReview } from './copy-inventory-review/selection';
 import { CopyInventorySelect } from './copy-inventory-review/select';
 import { CopyInventoryHistory, hasUnresolvedHistory } from './copy-inventory-review/history';
 import { CopyInventoryFilters } from './copy-inventory-filters';
+import { copiesLocationSearch, matchesCopiesLocation } from './copies-query';
 export { CopiesFallback } from './copies-fallback';
 const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const locale = () => getLocale();
@@ -1083,11 +1084,13 @@ function LoadedCopiesPage({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [copies, setCopies] = useState(page.copies);
+  const locationSearch = copiesLocationSearch(page);
   const returnTo = copyInventoryReturnHref(
     {
       subjectId: page.subjectId,
       kind: page.kind ?? null,
       status: page.status ?? null,
+      ...locationSearch,
       cursor: page.requestedCursor ?? null,
     },
     locale(),
@@ -1147,6 +1150,8 @@ function LoadedCopiesPage({
       page.subjectId,
       page.kind ?? null,
       page.status ?? null,
+      page.location ?? null,
+      page.locationState ?? null,
       page.requestedCursor ?? null,
       page.inventoryState ?? null,
     ]),
@@ -1222,16 +1227,28 @@ function LoadedCopiesPage({
         setDetailState(isPlatformClosedError(error) ? 'closed' : 'unavailable');
     }
   }
+  function replaceCopyInInventory(next: CopyItem) {
+    if (matchesCopiesLocation(next.location, page)) {
+      setCopies((current) => current.map((item) => (item.id === next.id ? next : item)));
+    } else {
+      setChanged(true);
+      setCopies((current) => current.filter((item) => item.id !== next.id));
+    }
+  }
   const filteredLabel = page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject?.label;
   const filteredTitle = filteredLabel ? displayLibraryTitle(filteredLabel, locale()).text : undefined;
   const predicateFilters = [
     ...(page.kind ? [`${m.library_copy_kind()}: ${page.kind}`] : []),
     ...(page.status ? [`${m.library_copy_status()}: ${page.status}`] : []),
+    ...(page.location !== undefined || page.locationState
+      ? [`${m.library_copy_location()}: ${page.locationState ? m.catalogue_terms_absent() : page.location || '“”'}`]
+      : []),
   ];
   const firstPageSearch = {
     ...(page.subjectId ? { subjectId: page.subjectId } : {}),
     ...(page.kind ? { kind: page.kind } : {}),
     ...(page.status ? { status: page.status } : {}),
+    ...locationSearch,
   };
   const firstPageEmpty = !page.requestedCursor && !page.next && !page.copies.length && !changed;
   const recoverable = Boolean(page.requestedCursor) || (!copies.length && !firstPageEmpty);
@@ -1290,12 +1307,13 @@ function LoadedCopiesPage({
       <noscript>
         {page.inventoryState === 'forbidden' ? null : <CopiesFallback page={page} csrfToken={page.csrfToken} />}
       </noscript>
-      {page.filterOptions || page.kind || page.status ? (
+      {page.filterOptions || page.kind || page.status || page.location !== undefined || page.locationState ? (
         <Exposure operation="copy.list">
           <CopyInventoryFilters
             subjectId={page.subjectId}
             kind={page.kind ?? null}
             status={page.status ?? null}
+            shelf={locationSearch}
             filterOptions={page.filterOptions}
             current={() => currentPage('copy.list')}
           />
@@ -1319,6 +1337,7 @@ function LoadedCopiesPage({
                   search={{
                     ...(page.kind ? { kind: page.kind } : {}),
                     ...(page.status ? { status: page.status } : {}),
+                    ...locationSearch,
                   }}
                 />
               }
@@ -1536,7 +1555,7 @@ function LoadedCopiesPage({
               if (!result.ok && result.reason !== 'unavailable' && restoreIntent.current === captured)
                 restoreIntent.current = null;
               if (!currentPage('copy.update') || !result.ok || result.copy.id !== removed.copy.id) return false;
-              if (page.inventoryState !== 'forbidden') {
+              if (page.inventoryState !== 'forbidden' && matchesCopiesLocation(result.copy.location, page)) {
                 setChanged(true);
                 setCopies((current) => [
                   { ...removed.copy, ...result.copy, idempotencyKey: crypto.randomUUID() },
@@ -1591,7 +1610,7 @@ function LoadedCopiesPage({
           }}
           onCreated={(copy) => {
             if (!currentEditor()) return;
-            if (page.inventoryState !== 'forbidden') {
+            if (page.inventoryState !== 'forbidden' && matchesCopiesLocation(copy.location, page)) {
               setChanged(true);
               setCopies((current) => [
                 ...current,
@@ -1604,12 +1623,10 @@ function LoadedCopiesPage({
             }
           }}
           onSaved={(next) => {
-            if (currentEditor('copy.update') && page.inventoryState !== 'forbidden')
-              setCopies((current) => current.map((item) => (item.id === next.id ? next : item)));
+            if (currentEditor('copy.update') && page.inventoryState !== 'forbidden') replaceCopyInInventory(next);
           }}
           onReviewed={(next) => {
-            if (currentEditor('copy.get'))
-              setCopies((current) => current.map((item) => (item.id === next.id ? next : item)));
+            if (currentEditor('copy.get')) replaceCopyInInventory(next);
           }}
           onRemoved={(id, result, deadline) => {
             if (!currentEditor('copy.delete')) return;

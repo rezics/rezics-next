@@ -92,8 +92,9 @@ function button(host: Element, name: string, index = 0) {
 const click = async (node: HTMLElement) => {
   await act(async () => node.click());
 };
+const commandForm = 'form:not([method="get"])';
 const submit = async (host: Element) => {
-  const form = host.querySelector('form');
+  const form = host.querySelector(commandForm);
   if (!form) throw new Error('Missing selected operation form');
   await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
 };
@@ -115,16 +116,16 @@ test('supplied rows keep their order and mount fields only for the deliberately 
   const page = source();
   const view = await mount(<LoansPage page={page} address={address} originating={origin} onRefresh={() => {}} />);
   try {
-    expect(view.host.querySelectorAll('form')).toHaveLength(0);
+    expect(view.host.querySelectorAll(commandForm)).toHaveLength(0);
     expect(
       [...view.host.querySelectorAll('li')].map((item) => item.textContent!.includes(page.items[0]!.loan.copyId)),
     ).toEqual([true, false, false]);
     const review = button(view.host, m.library_loans_inspect());
     await click(review);
-    expect(view.host.querySelectorAll('form')).toHaveLength(0);
+    expect(view.host.querySelectorAll(commandForm)).toHaveLength(0);
     const extend = button(view.host, m.library_loans_extend());
     await click(extend);
-    expect(view.host.querySelectorAll('form')).toHaveLength(1);
+    expect(view.host.querySelectorAll(commandForm)).toHaveLength(1);
     expect(document.activeElement?.textContent).toBe(m.library_loans_extend());
     await click(button(view.host, m.library_loans_back()));
     expect(document.activeElement).toBe(extend);
@@ -291,7 +292,7 @@ test('first conflict offers an explicit fresh read; a changed source clears the 
     expect(refreshed).toBe(1);
     await view.render(<LoansPage page={source()} address={address} originating={origin} onRefresh={() => {}} />);
     expect(document.activeElement).toBe(view.host.querySelector('h2'));
-    expect(view.host.querySelectorAll('form')).toHaveLength(0);
+    expect(view.host.querySelectorAll(commandForm)).toHaveLength(0);
     expect(view.host.textContent).not.toContain(m.library_loans_conflict());
   } finally {
     await view.close();
@@ -307,7 +308,7 @@ test('returned and concealed context use supplied facts without new commands or 
     expect(history.host.textContent).toContain(m.library_loans_copy_deleted());
     expect(history.host.textContent).toContain(m.library_loans_copy_missing());
     await click(button(history.host, m.library_loans_inspect()));
-    expect(history.host.querySelectorAll('form')).toHaveLength(0);
+    expect(history.host.querySelectorAll(commandForm)).toHaveLength(0);
     expect(
       [...history.host.querySelectorAll('button')].some((item) => item.textContent === m.library_loans_return()),
     ).toBe(false);

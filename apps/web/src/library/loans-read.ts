@@ -1,8 +1,8 @@
-import { isCalendarDate } from '@rezics/filter';
-import type { KernelClient, Loan, LoanFilter, LoanMutation, LoanPage, LoanWrite } from '@rezics/client';
+import type { KernelClient, Loan, LoanMutation, LoanPage, LoanWrite } from '@rezics/client';
 import { isPlatformClosedError, isPlatformClosedProblem, PlatformClosedError } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
+import { loanCalendarDay, type LoansFilters } from './loans-query';
 
 export type LoanWriteFailure = {
   ok: false;
@@ -10,9 +10,8 @@ export type LoanWriteFailure = {
 };
 export type LoanSaved = { ok: true; loan: Loan; boundary: LoanMutation['boundary'] };
 export type LoanWriteResult = LoanSaved | LoanWriteFailure;
-export type LoansPageData = {
+export type LoansPageData = LoansFilters & {
   signedIn: boolean;
-  filter: LoanFilter;
   requestedCursor: string | null;
   inventoryState?: 'forbidden' | 'unavailable';
   boundary: LoanPage['boundary'] | null;
@@ -29,16 +28,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function problemBody(error: unknown): unknown {
   return isRecord(error) && 'value' in error ? error.value : undefined;
-}
-
-function calendarDay(value: unknown): string | undefined {
-  if (typeof value !== 'string' || value.length !== 10) return undefined;
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return undefined;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  return year >= 1 && year <= 9999 && isCalendarDate({ year, month, day }) ? value : undefined;
 }
 
 function counterpartyName(value: unknown): string | undefined {
@@ -85,11 +74,11 @@ function parseCreate(input: unknown): (LoanWrite & { idempotencyKey: string }) |
       ? input.copyRevision
       : undefined;
   const direction = input.direction === 'lent' || input.direction === 'borrowed' ? input.direction : undefined;
-  const startedOn = calendarDay(input.startedOn);
+  const startedOn = loanCalendarDay(input.startedOn);
   const dueOn = Object.hasOwn(input, 'dueOn')
     ? input.dueOn === null || input.dueOn === ''
       ? null
-      : calendarDay(input.dueOn)
+      : loanCalendarDay(input.dueOn)
     : undefined;
   const idempotencyKey =
     typeof input.idempotencyKey === 'string' && uuid.test(input.idempotencyKey) ? input.idempotencyKey : undefined;
@@ -119,7 +108,7 @@ function parseRevisioned(
     typeof input.revision === 'number' && Number.isSafeInteger(input.revision) && input.revision >= 1
       ? input.revision
       : undefined;
-  const day = calendarDay(input.dueOn ?? input.returnedOn);
+  const day = loanCalendarDay(input.dueOn ?? input.returnedOn);
   const idempotencyKey =
     typeof input.idempotencyKey === 'string' && uuid.test(input.idempotencyKey) ? input.idempotencyKey : undefined;
   if (!loanId || revision === undefined || !day || !idempotencyKey) return undefined;
@@ -130,16 +119,19 @@ export async function loadLoansPage(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { filter: LoanFilter; cursor?: string; limit?: number },
+  input: LoansFilters & { cursor?: string; limit?: number },
 ): Promise<LoansPageData> {
   const refused = await prepareSession(request, sessionEnv);
   const authorization = refused ? null : viewerCredential(request);
-  const provenance = { filter: input.filter, requestedCursor: input.cursor ?? null };
+  const { filter, direction, dueThrough, cursor } = input;
+  const predicates = { filter, ...(direction ? { direction } : {}), ...(dueThrough ? { dueThrough } : {}) };
+  const provenance = { ...predicates, requestedCursor: cursor ?? null };
   if (!authorization) return { signedIn: false, ...provenance, boundary: null, items: [], next: null };
   try {
-    const limit = input.limit ?? (input.filter === 'history' ? 50 : 20);
+    const limit = input.limit ?? (filter === 'history' ? 50 : 20);
+    const query = { ...predicates, ...(cursor ? { cursor } : {}), limit };
     const result = await client['copy-loans'].get({
-      query: { filter: input.filter, ...(input.cursor ? { cursor: input.cursor } : {}), limit },
+      query,
       headers: { authorization },
       fetch: { cache: 'no-store', redirect: 'manual' },
     });
@@ -152,10 +144,20 @@ export async function loadLoansPage(
       return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
     if (result.error || !result.data)
       return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
+    if (
+      result.data.filter !== filter ||
+      ((direction || dueThrough) &&
+        result.data.items.some(({ loan }) => {
+          if (direction && loan.direction !== direction) return true;
+          if (!dueThrough) return false;
+          const dueOn = loanCalendarDay(loan.dueOn);
+          return !dueOn || dueOn > dueThrough;
+        }))
+    )
+      return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
     return {
       signedIn: true,
-      filter: result.data.filter,
-      requestedCursor: input.cursor ?? null,
+      ...provenance,
       boundary: result.data.boundary,
       items: result.data.items,
       next: result.data.nextCursor,
