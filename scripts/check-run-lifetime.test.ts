@@ -41,6 +41,7 @@ import {
   withCheckRunSpawnPermit,
   writeCheckRunPreparationIntent,
   type CheckRunFinalSettlement,
+  type CheckRunHistoricalSnapshotRetirement,
   type CheckRunInvocationBinding,
   type CheckRunRegistration,
   type CheckRunTransportChildIdentity,
@@ -1338,6 +1339,77 @@ test('maintenance releases an observed pre-command cancellation only after exact
     physicalCleanup: observed.observation,
   });
 });
+
+test.each(['exact-history', 'reviewed-staged'] as const)(
+  'historical retirement applies only an exact independently reviewed cancellation (%s)',
+  async (kind) => {
+    const root = mkdtempSync(join(tmpdir(), 'check-run-retired-'));
+    fixtures.push(root);
+    const { candidate, sourceRevision } = gitCandidate(root);
+    const stateDirectory = privateDirectory(root, 'state');
+    const options = { stateDirectory };
+    if (kind === 'reviewed-staged') {
+      writeFileSync(join(candidate, 'source.txt'), 'reviewed additional source\n');
+      git(candidate, ['add', 'source.txt']);
+    }
+    const frozen = await prepareCandidateSnapshot(candidate, sourceRevision);
+    const snapshot = { ...frozen, sourceSha256: frozen.sourceHash };
+    if (kind === 'reviewed-staged') git(candidate, ['commit', '-m', 'publish reviewed additional source']);
+    const commit = git(candidate, ['rev-parse', 'HEAD']);
+    const registration = await registerCheckRunInvocation(
+      { ...binding(), sourceRevision, indexTree: frozen.indexTree, sourceSha256: frozen.sourceHash },
+      { ...options, candidateWorkspace: candidate, snapshot, returns: [] },
+    );
+    const { invocationId, nonce } = registration;
+    const physical = { host: 'a', run: 'original-run-1' };
+    const failure = 'original cancellation during host transfer';
+    await markCheckRunQueued(invocationId, nonce, options);
+    await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
+    await cancelCheckRunInvocation(invocationId, nonce, 15, options);
+    const before = await setCheckRunUnknown(invocationId, nonce, failure, options);
+    const observed = reconcileCheckRunPhysicalCleanup(physical, before, precommandCleanup(), 'unknown');
+    if (observed.disposition !== 'physical-cleanup') throw new Error('expected the bound cleanup of the fixture');
+    const cleaned = await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
+    const decision: CheckRunHistoricalSnapshotRetirement = {
+      schema: 1,
+      invocationId,
+      nonce,
+      physical,
+      bindingSha256: checkRunBindingHash(cleaned.binding),
+      sourceSha256: frozen.sourceHash,
+      executor: { threadId: randomUUID(), turnId: randomUUID(), itemId: `exec-${randomUUID()}`, exitCode: 143 },
+      sourceCoverage: { kind, commit, evidence: 'The fixture covering commit retains the original source.' },
+    };
+    const decisionFile = join(stateDirectory, 'reviewed-retirement.json');
+    const retire = (value: CheckRunHistoricalSnapshotRetirement) => {
+      writeFileSync(decisionFile, JSON.stringify(value), { mode: 0o600 });
+      return spawnSync(
+        process.execPath,
+        [settlementCli, 'retire-cancelled-snapshot', '--decision', decisionFile, '--state-dir', stateDirectory],
+        { encoding: 'utf8' },
+      );
+    };
+    expect(retire(decision).status).not.toBe(0);
+    git(candidate, ['update-ref', 'refs/remotes/origin/dev', commit]);
+    expect(retire({ ...decision, executor: { ...decision.executor, exitCode: 130 } }).status).not.toBe(0);
+    expect(retire({ ...decision, sourceSha256: '1'.repeat(64) }).status).not.toBe(0);
+    expect(existsSync(snapshot.workspace)).toBe(true);
+    const result = retire(decision);
+    if (result.status !== 0) throw new Error(result.stderr);
+    expect(existsSync(snapshot.scratch)).toBe(false);
+    expect(await getCheckRunStatus(invocationId, options)).toMatchObject({
+      snapshotCustody: 'removed',
+      historicalSnapshotRetirement: decision,
+      phase: cleaned.phase,
+      failure: cleaned.failure,
+      cancellation: cleaned.cancellation,
+      native: null,
+      final: null,
+      physicalCleanup: cleaned.physicalCleanup,
+    });
+    expect(retire(decision).status).toBe(0);
+  },
+);
 
 test.each(['gone-or-replaced', 'unknown'] as const)(
   'pre-PID slot-take failure retains verified physical cleanup separately from native outcome (original transport: %s)',

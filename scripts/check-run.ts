@@ -116,6 +116,7 @@ import {
   reconcileCheckRunInvocation,
   listCheckRunInvocationIds,
   releaseCheckRunSnapshot,
+  retireHistoricalCheckRunSnapshot,
   registerCheckRunInvocation,
   setCheckRunUnknown,
   checkRunPreparationIntentFile,
@@ -126,6 +127,7 @@ import {
   withCheckRunSpawnPermit,
   type CheckRunCleanupDisposition,
   type CheckRunFinalSettlement,
+  type CheckRunHistoricalSnapshotRetirement,
   type CheckRunInvocationBinding,
   type CheckRunInvocationRecord,
   type CheckRunPreparedDescriptor,
@@ -970,17 +972,60 @@ function assertExactSnapshotWorktree(record: CheckRunInvocationRecord): void {
     );
 }
 
-async function assertPublishedCancelledSnapshot(record: CheckRunInvocationRecord): Promise<void> {
+async function assertPublishedCancelledSnapshot(
+  record: CheckRunInvocationRecord,
+  coverage?: CheckRunHistoricalSnapshotRetirement['sourceCoverage'],
+): Promise<void> {
   const snapshot = record.snapshot!;
+  const workspace = snapshot.workspace;
   const revision = record.binding.sourceRevision;
+  const indexTree = record.binding.indexTree;
+  const published = 'refs/remotes/origin/dev';
+  const covering = coverage?.commit ?? published;
+  const exactIndex =
+    coverage?.kind === 'reviewed-staged'
+      ? gitResult(workspace, ['diff', '--no-ext-diff', '--cached', '--quiet', indexTree, '--']).exitCode === 0 &&
+        gitResult(workspace, ['diff', '--no-ext-diff', '--quiet', '--']).exitCode === 0 &&
+        git(workspace, ['ls-files', '--others', '--exclude-standard', '-z']) === ''
+      : git(workspace, ['rev-parse', `${revision}^{tree}`]) === indexTree &&
+        git(workspace, ['--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=normal']) === '';
   if (
-    git(snapshot.workspace, ['rev-parse', `${revision}^{tree}`]) !== record.binding.indexTree ||
-    git(snapshot.workspace, ['--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=normal']) !== '' ||
-    gitResult(snapshot.workspace, ['merge-base', '--is-ancestor', revision, 'refs/remotes/origin/dev']).exitCode !==
-      0 ||
-    (await inputFingerprint(snapshot.workspace, workspaceFiles(snapshot.workspace))) !== record.binding.sourceSha256
+    !exactIndex ||
+    (coverage && git(workspace, ['rev-parse', `${covering}^{commit}`]) !== covering) ||
+    gitResult(workspace, ['merge-base', '--is-ancestor', covering, published]).exitCode !== 0 ||
+    gitResult(workspace, ['merge-base', '--is-ancestor', revision, covering]).exitCode !== 0 ||
+    (await inputFingerprint(workspace, workspaceFiles(workspace))) !== record.binding.sourceSha256
   )
     throw new CheckRunUnavailable('check-run: cancelled snapshot is not exact source retained in origin/dev history');
+}
+
+/** Apply one externally reviewed historical retirement through the original invocation fence. */
+export async function retireRegisteredHistoricalCheckRunSnapshot(
+  decision: CheckRunHistoricalSnapshotRetirement,
+  stateOptions: CheckRunStateOptions = {},
+): Promise<CheckRunInvocationRecord> {
+  return retireHistoricalCheckRunSnapshot(
+    decision,
+    async (record, coverage, pin) => {
+      const snapshot = record.snapshot!;
+      if (record.historicalSnapshotRetirement && directoryIsAbsent(snapshot.scratch)) {
+        const worktrees = git(dirname(dirname(snapshot.scratch)), ['worktree', 'list', '--porcelain', '-z']);
+        if (worktrees.split('\0').includes(`worktree ${snapshot.workspace}`))
+          throw new CheckRunUnavailable('check-run: retired snapshot still has a Git worktree registration');
+        return;
+      }
+      assertExactSnapshotWorktree(record);
+      await assertPublishedCancelledSnapshot(record, coverage);
+      assertExactSnapshotWorktree(record);
+      if (hasCheckGitPublicationJournals(snapshot.workspace))
+        throw new CheckRunUnavailable('check-run: frozen workspace still owns Git publication journals');
+      await pin();
+      cleanupWorktree(snapshot.workspace, snapshot.scratch);
+      if (existsSync(snapshot.workspace) || existsSync(snapshot.scratch))
+        throw new CheckRunUnavailable('check-run: historical snapshot removal was not verified');
+    },
+    stateOptions,
+  );
 }
 
 /** Retire only the failed original snapshot after the caller explicitly abandons return recovery. */

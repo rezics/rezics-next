@@ -176,6 +176,7 @@ export type CheckRunInvocationRecord = {
   physicalCleanup?: CheckRunPhysicalCleanup;
   /** The original controller returned from transport before entering the command runner. */
   cancelledBeforeCommand?: true;
+  historicalSnapshotRetirement?: CheckRunHistoricalSnapshotRetirement;
 };
 
 export type CheckRunFinalCustodyObservation = {
@@ -269,6 +270,18 @@ export type CheckRunFailedSnapshotDiscardDecision = {
   physical: CheckRunPhysicalIdentity;
   native: NonNullable<CheckRunNativeDisposition>;
   finalSha256: string;
+};
+
+/** An operator's disposition of frozen source, separate from the original check outcome. */
+export type CheckRunHistoricalSnapshotRetirement = {
+  schema: 1;
+  invocationId: string;
+  nonce: string;
+  physical: CheckRunPhysicalIdentity;
+  bindingSha256: string;
+  sourceSha256: string;
+  executor: { threadId: string; turnId: string; itemId: string; exitCode: 129 | 130 | 143 };
+  sourceCoverage: { kind: 'exact-history' | 'reviewed-staged'; commit: string; evidence: string };
 };
 
 export type CheckRunInvocationPage = {
@@ -492,6 +505,47 @@ function validatePhysical(value: unknown): CheckRunPhysicalIdentity {
   const run = boundedText(item.run, 'physical run id', 96);
   if (!PHYSICAL_RUN.test(run)) throw new Error('check-run-settlement: invalid physical run id');
   return { host: item.host, run };
+}
+
+function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistoricalSnapshotRetirement {
+  const item = closedObject(
+    value,
+    ['schema', 'invocationId', 'nonce', 'physical', 'bindingSha256', 'sourceSha256', 'executor', 'sourceCoverage'],
+    'historical snapshot retirement',
+  );
+  const executor = closedObject(item.executor, ['threadId', 'turnId', 'itemId', 'exitCode'], 'executor observation');
+  const source = closedObject(item.sourceCoverage, ['kind', 'commit', 'evidence'], 'published source disposition');
+  const { threadId, turnId, itemId, exitCode } = executor;
+  const { kind, commit } = source;
+  const evidence = boundedText(source.evidence, 'published source evidence', 1024);
+  if (
+    item.schema !== 1 ||
+    typeof item.invocationId !== 'string' ||
+    !UUID.test(item.invocationId) ||
+    typeof threadId !== 'string' ||
+    !UUID.test(threadId) ||
+    typeof turnId !== 'string' ||
+    !UUID.test(turnId) ||
+    typeof itemId !== 'string' ||
+    !itemId.startsWith('exec-') ||
+    !UUID.test(itemId.slice(5)) ||
+    (exitCode !== 129 && exitCode !== 130 && exitCode !== 143) ||
+    (kind !== 'exact-history' && kind !== 'reviewed-staged') ||
+    typeof commit !== 'string' ||
+    !REVISION.test(commit) ||
+    !evidence.trim()
+  )
+    throw new Error('check-run-settlement: invalid historical snapshot retirement');
+  return {
+    schema: 1,
+    invocationId: item.invocationId.toLowerCase(),
+    nonce: boundedHash(item.nonce, 'historical retirement nonce'),
+    physical: validatePhysical(item.physical),
+    bindingSha256: boundedHash(item.bindingSha256, 'historical retirement binding hash'),
+    sourceSha256: boundedHash(item.sourceSha256, 'historical retirement frozen source hash'),
+    executor: { threadId, turnId, itemId, exitCode },
+    sourceCoverage: { kind, commit, evidence },
+  };
 }
 
 function validateTransportChild(value: unknown): CheckRunTransportChildIdentity {
@@ -1816,6 +1870,7 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
       'finalCustody',
       'physicalCleanup',
       'cancelledBeforeCommand',
+      'historicalSnapshotRetirement',
     ],
     'invocation record',
   );
@@ -1896,6 +1951,10 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
   const finalCustody = item.finalCustody == null ? null : validateFinalCustody(item.finalCustody);
   const physicalCleanup =
     item.physicalCleanup === undefined ? undefined : validatePhysicalCleanup(item.physicalCleanup);
+  const historicalSnapshotRetirement =
+    item.historicalSnapshotRetirement === undefined
+      ? undefined
+      : validateHistoricalSnapshotRetirement(item.historicalSnapshotRetirement);
   if (item.cancelledBeforeCommand !== undefined && item.cancelledBeforeCommand !== true)
     throw new Error('check-run-settlement: invalid pre-command cancellation observation');
   if (physicalCleanup)
@@ -1939,6 +1998,7 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
     failure,
     ...(physicalCleanup ? { physicalCleanup } : {}),
     ...(item.cancelledBeforeCommand ? { cancelledBeforeCommand: true } : {}),
+    ...(historicalSnapshotRetirement ? { historicalSnapshotRetirement } : {}),
   };
 }
 
@@ -2725,7 +2785,7 @@ export async function cancelCheckRunInvocation(
   if (![1, 2, 15].includes(signal)) throw new Error('check-run-settlement: invalid cancellation signal');
   return mutateRecord(invocationId, options, async (directory, record) => {
     if (record.nonce !== nonce) throw new Error('check-run-settlement: wrong invocation nonce');
-    if (record.final || record.cancelledBeforeCommand) return record;
+    if (record.final || record.cancelledBeforeCommand || record.historicalSnapshotRetirement) return record;
     const selectedSignal = record.cancellation.signal ?? signal;
     const next = await updateRecord(directory, record, {
       // Keep the terminal native observation's phase so a racing authenticated final can still be admitted.
@@ -3090,6 +3150,64 @@ export async function discardCheckRunFailedSnapshot(
   });
 }
 
+/** Retire reviewed local source without accepting a native result or revising physical cleanup. */
+export async function retireHistoricalCheckRunSnapshot(
+  value: CheckRunHistoricalSnapshotRetirement,
+  remove: (
+    record: CheckRunInvocationRecord,
+    coverage: CheckRunHistoricalSnapshotRetirement['sourceCoverage'],
+    pin: () => Promise<void>,
+  ) => Promise<void>,
+  options: CheckRunStateOptions = {},
+): Promise<CheckRunInvocationRecord> {
+  const decision = validateHistoricalSnapshotRetirement(value);
+  return mutateRecord(decision.invocationId, options, async (directory, record) => {
+    const prior = record.historicalSnapshotRetirement;
+    if (
+      record.invocationId !== decision.invocationId ||
+      record.nonce !== decision.nonce ||
+      record.physical?.host !== decision.physical.host ||
+      record.physical?.run !== decision.physical.run ||
+      checkRunBindingHash(record.binding) !== decision.bindingSha256 ||
+      record.binding.sourceSha256 !== decision.sourceSha256 ||
+      record.snapshot?.sourceSha256 !== decision.sourceSha256 ||
+      (prior && jsonSha256(prior) !== jsonSha256(decision))
+    )
+      throw new Error(
+        'check-run-settlement: historical retirement differs from the exact invocation or prior decision',
+      );
+    if (prior && record.snapshotCustody === 'removed') return record;
+    if (
+      record.phase !== 'unknown' ||
+      record.snapshotCustody !== 'owned' ||
+      !record.candidateWorkspace ||
+      !record.cancellation.requested ||
+      record.cancellation.signal === null ||
+      decision.executor.exitCode !== 128 + record.cancellation.signal ||
+      !record.physicalCleanup?.reconciliationTransportChildReaped ||
+      record.transportChild ||
+      record.cancelledBeforeCommand ||
+      record.native ||
+      record.final ||
+      record.finalCustody ||
+      record.failure === null ||
+      record.returns.length ||
+      record.binding.returnsSha256 !== jsonSha256([])
+    )
+      throw new Error(
+        'check-run-settlement: historical retirement needs the original cancelled, artifact-free run and verified remote cleanup',
+      );
+    await remove(record, decision.sourceCoverage, async () => {
+      if (!record.historicalSnapshotRetirement)
+        record = await updateRecord(directory, record, { historicalSnapshotRetirement: decision });
+    });
+    if (!record.historicalSnapshotRetirement)
+      throw new Error('check-run-settlement: historical removal needs a pinned decision');
+    const updated = await updateRecord(directory, record, { snapshotCustody: 'removed' });
+    return (await cleanupPrivateReferencesUnderLock(directory, updated, options)).record;
+  });
+}
+
 export async function discardCheckRunPreparedExecution(
   invocationId: string,
   nonce: string,
@@ -3217,6 +3335,7 @@ function usage(): string {
     '  bun scripts/check-run-settlement.ts reconcile --descriptor <absolute-private-json> [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--limit 1-64] [--apply] [--max-removals 0-2] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts retire-cancelled-snapshot --decision <absolute-private-json> [--state-dir <absolute-dir>]',
   ].join('\n');
 }
 
@@ -3272,6 +3391,26 @@ async function main(): Promise<void> {
             ...(cleanupOnly ? { cleanupOnly: true } : {}),
           });
       process.stdout.write(`${JSON.stringify(reconciled)}\n`);
+    } else if (operation === 'retire-cancelled-snapshot') {
+      const selected = stateAt < 0 ? args : [...args.slice(0, stateAt), ...args.slice(stateAt + 2)];
+      const decisionFile = selected[1];
+      if (
+        selected.length !== 2 ||
+        selected[0] !== '--decision' ||
+        !decisionFile ||
+        !isAbsolute(decisionFile) ||
+        (stateAt >= 0 && (!stateDirectory || !isAbsolute(stateDirectory)))
+      )
+        throw new Error('retire-cancelled-snapshot requires an absolute private --decision file');
+      const bytes = readPrivateFile(
+        decisionFile,
+        CHECK_RUN_SETTLEMENT_MAX_BYTES,
+        'historical snapshot retirement decision',
+      );
+      const decision = validateHistoricalSnapshotRetirement(parseUniqueJson(bytes.toString('utf8')));
+      const checkRun = await import('./check-run.ts');
+      const retired = await checkRun.retireRegisteredHistoricalCheckRunSnapshot(decision, stateOptions);
+      process.stdout.write(`${JSON.stringify(retired)}\n`);
     } else if (operation === 'discard-failed-snapshot') {
       const selected = stateAt < 0 ? args : [...args.slice(0, stateAt), ...args.slice(stateAt + 2)];
       if (
