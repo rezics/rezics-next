@@ -69,8 +69,8 @@ export const IndexBookReturn: Story = {
     expect(entry).toHaveAttribute('id', 'entry-work-quiet-harbours');
     await waitFor(() => expect(entry).toHaveFocus());
 
-    const navigation = within(canvas.getByRole('navigation', { name: 'Books Zone' }));
-    await follow(navigation.getByRole('link', { name: 'Books', exact: true }));
+    const zone = within(canvas.getByRole('region', { name: 'Books Zone sample' }));
+    await follow(zone.getByRole('link', { name: 'Books', exact: true }));
     await heading('Books');
   },
 };
