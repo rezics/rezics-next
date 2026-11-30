@@ -1037,6 +1037,36 @@ async function commitObservedScope(
   if (committed.value !== undefined) throw new TypeError('Semantic capture commit returned an unexpected value');
 }
 
+async function restartUnpublishedCapture(
+  pool: Pool,
+  input: CanonicalCall,
+  l: CollectionSourceLedger,
+  metadata: NativeCollectionMetadata,
+  saved: ScopeRow,
+  fence: string,
+): Promise<boolean> {
+  const old = saved.frontier;
+  if (!old || saved.capture !== null || saved.revision !== null) return false;
+  return (await mutate(pool, input, l, metadata, async (tx) => {
+    // The owner still binds this Source. Discard only the exact unfinished scan without a receipt or plan.
+    const [reset] = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().restartScopeCapture, [
+      input.route,
+      input.collectionId,
+      fence,
+      JSON.stringify(old),
+      old.captureId,
+    ]);
+    if (!reset) return false;
+    await enqueueIntent(tx, {
+      queue: 'maintenance',
+      workflowName: CANONICAL_SOURCE_WORKFLOW,
+      workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:${old.captureId}:restart`,
+      input: { accounts: [metadata.curatorAccountId!], collectionId: input.collectionId },
+    });
+    return true;
+  })) === true;
+}
+
 /** Bounded native population capture precedes canonical mapping; source originals include rejects/order inputs. */
 export async function advanceCanonicalSourceCapture(
   pool: Pool,
@@ -1116,11 +1146,16 @@ export async function advanceCanonicalSourceCapture(
           identity: row.identity,
           frontier: row.frontier,
           limit: Math.min(100, allowance.remaining.candidateKeys),
+          replayCommittedPage: true,
           deadline: input.deadline,
           allowance,
         }),
       );
-      if (page.status !== 'pending') return notReady(l, 'identity');
+      if (page.status !== 'pending') {
+        if (page.reason === 'writer' && (await restartUnpublishedCapture(pool, input, l, metadata, row, fence)))
+          return notReady(l, 'incomplete');
+        return notReady(l, 'identity');
+      }
       await mutate(pool, input, l, metadata, async (tx) => {
         const changed = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().updateScopeFrontier, [
           input.route,
@@ -1142,7 +1177,11 @@ export async function advanceCanonicalSourceCapture(
     const completed = await l.run((allowance) =>
       custody.finishCapture({ identity: row.identity, frontier: row.frontier!, deadline: input.deadline, allowance }),
     );
-    if (completed.status !== 'complete') return notReady(l, 'identity');
+    if (completed.status !== 'complete') {
+      if (completed.reason === 'writer' && (await restartUnpublishedCapture(pool, input, l, metadata, row, fence)))
+        return notReady(l, 'incomplete');
+      return notReady(l, 'identity');
+    }
     const [predecessor] = await withBoundedReadConnection(pool, l.deadline, (client) =>
       query<ScopeRow>(client, l, CANONICAL_SOURCE_STATEMENTS().predecessorScope, [
         input.route,

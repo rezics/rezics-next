@@ -469,7 +469,8 @@ export async function createReleasedDiscoveryFixture(
       });
       if (!source) return;
       const work = await ownerIndexClient();
-      for (let turn = 0; turn < 12; turn++) {
+      // One admitted writer change can restart the raw capture from its actual beginning.
+      for (let turn = 0; turn < 24; turn++) {
         const handle = await work.enqueue(
           {
             workflowName: CANONICAL_SOURCE_WORKFLOW,

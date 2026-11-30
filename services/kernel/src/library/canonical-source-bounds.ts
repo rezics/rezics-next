@@ -227,6 +227,23 @@ export const CANONICAL_SOURCE_SQL = Object.freeze({
   insertScope: `INSERT INTO library.canonical_source_scope(route,collection_id,source_fence,identity,logical_owner_id) VALUES($1,$2,$3,$4::jsonb,$5) ON CONFLICT DO NOTHING`,
   updateScopeFrontier: `UPDATE library.canonical_source_scope SET frontier=$4::jsonb
         WHERE route=$1 AND collection_id=$2 AND source_fence=$3 AND frontier IS NOT DISTINCT FROM $5::jsonb RETURNING collection_id`,
+  restartScopeCapture: `WITH selected AS MATERIALIZED (
+    SELECT route,collection_id,source_fence FROM library.canonical_source_scope
+    WHERE route=$1 AND collection_id=$2 AND source_fence=$3 AND frontier=$4::jsonb
+      AND capture_id IS NULL AND committed_revision IS NULL FOR UPDATE
+  ), discarded AS (
+    DELETE FROM library.native_source_capture c USING selected s
+    WHERE c.route=s.route AND c.collection_id=s.collection_id AND c.capture_id=$5
+      AND c.effect_key='collection-source:' || s.source_fence AND NOT c.complete
+      AND NOT EXISTS (SELECT 1 FROM library.native_source_receipt r
+        WHERE r.route=c.route AND r.capture_id=c.capture_id)
+      AND NOT EXISTS (SELECT 1 FROM library.identity_scope_plan p
+        WHERE p.route=c.route AND p.capture_id=c.capture_id AND p.collection_id=c.collection_id)
+    RETURNING c.route,c.collection_id
+  )
+  UPDATE library.canonical_source_scope s SET frontier=NULL FROM discarded d
+  WHERE s.route=d.route AND s.collection_id=d.collection_id AND s.source_fence=$3
+  RETURNING s.collection_id`,
 });
 
 const seekValues = [maxRoute, maxUuid, maxUuid, maxUuid];
@@ -252,6 +269,7 @@ const completeGenerationValues = [...maxGenerationValues, maxUuid, maxBigintText
 const insertGenerationValues = [maxRoute, maxUuid, maxUuid, maxBasisJson, 'member', maxUuid];
 const updateFrontierValues = [maxRoute, maxUuid, maxUuid, 'session', maxUuid, maxUuid, true];
 const updateScopeFrontierValues = [maxRoute, maxUuid, 'f'.repeat(64), maxFrontierString, maxFrontierString];
+const restartScopeCaptureValues = [maxRoute, maxUuid, 'f'.repeat(64), maxFrontierString, maxUuid];
 const insertScopeValues = [maxRoute, maxUuid, 'f'.repeat(64), 'a'.repeat(identityJsonCeiling), maxUuid];
 
 export function CANONICAL_SOURCE_STATEMENTS() {
@@ -453,6 +471,21 @@ export function CANONICAL_SOURCE_STATEMENTS() {
           CANONICAL_SOURCE_SQL.updateScopeFrontier,
           updateScopeFrontierValues,
           jsonBytes([{ collection_id: maxUuid }]),
+        ),
+      ),
+      restartScopeCapture: statement(
+        'canonical-source-restart-unpublished-capture',
+        CANONICAL_SOURCE_SQL.restartScopeCapture,
+        restartScopeCaptureValues,
+        jsonBytes([{ collection_id: maxUuid }]),
+        1,
+        point(
+          CANONICAL_SOURCE_SQL.restartScopeCapture,
+          restartScopeCaptureValues,
+          jsonBytes([{ collection_id: maxUuid }]),
+          1,
+          24,
+          5,
         ),
       ),
     }),
@@ -717,6 +750,7 @@ export function CANONICAL_SOURCE_REPAIR_STEP(
       observation(),
       observation(),
       CANONICAL_SOURCE_STATEMENTS().predecessorScope.bound,
+      CANONICAL_SOURCE_STATEMENTS().restartScopeCapture.bound,
       CANONICAL_SOURCE_TERMS(observations).rawWindow,
       CANONICAL_SOURCE_TERMS(observations).mapping,
       CANONICAL_SOURCE_TERMS(observations).repairWrite,

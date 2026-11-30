@@ -72,6 +72,47 @@ test('native capture admits the saved owner source under its independently decla
   expect(result.status, JSON.stringify(result)).toBe('pending');
 });
 
+test('canonical capture restarts an unpublished scan after an independent native writer advances', async () => {
+  const id = await saved();
+  const route = routeOf(id)!;
+  const call = () => ({
+    route,
+    collectionId: id,
+    deadline: Date.now() + 30_000,
+    allowance: { reservationId: randomUUID(), ...canonicalSourceCallAllowance() },
+  });
+  const current = async () =>
+    (await f.database.admin.query<typeof scope>(
+      'SELECT identity,frontier FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2',
+      [route, id],
+    )).rows[0]!;
+  expect(await advanceCanonicalSourceCapture(f.database.pool, call())).toMatchObject({ reason: 'incomplete' });
+  const previous = await current();
+  const captureId = previous.frontier!.captureId;
+  if (previous.identity.scope === 'public_output') throw new Error('Expected a private owner capture');
+  const account = previous.identity.accountId;
+  // The account writer advances native custody without changing the Collection or its owner fact head.
+  await f.database.admin.query('UPDATE access.account SET handle=handle WHERE route=$1 AND account_id=$2', [
+    routeOf(account)!,
+    account,
+  ]);
+
+  expect(await advanceCanonicalSourceCapture(f.database.pool, call())).toMatchObject({ reason: 'incomplete' });
+  expect(await current()).toEqual({ identity: previous.identity, frontier: null });
+  expect(
+    (await f.database.admin.query('SELECT 1 FROM library.native_source_capture WHERE route=$1 AND capture_id=$2', [
+      route,
+      captureId,
+    ])).rowCount,
+  ).toBe(0);
+
+  expect(await advanceCanonicalSourceCapture(f.database.pool, call())).toMatchObject({ reason: 'incomplete' });
+  const restarted = await current();
+  expect(restarted.identity).toEqual(previous.identity);
+  expect(restarted.frontier?.captureId).toEqual(expect.any(String));
+  expect(restarted.frontier?.captureId).not.toBe(captureId);
+});
+
 test('completed native capture admits an explicit empty publication through the native command', async () => {
   const collectionId = await saved();
   await f.prepareSource(collectionId);
