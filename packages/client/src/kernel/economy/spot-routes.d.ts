@@ -856,6 +856,10 @@ export declare function economySpotRoutes(app: ReturnType<typeof createApp>, dep
                                                 quoteFeeUnits: string;
                                                 status: "settled";
                                                 settledAt: string;
+                                                statementOperations: {
+                                                    base: string;
+                                                    quote: string;
+                                                };
                                             })[];
                                             next: string | null;
                                         };

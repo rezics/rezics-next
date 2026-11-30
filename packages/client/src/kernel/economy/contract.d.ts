@@ -33,6 +33,7 @@ export declare const WALLET_BALANCE_PAGE_LIMIT = 100;
 export type WalletEntry = Readonly<{
     position: string;
     operationId: string;
+    relatedOperationId?: string;
     kind: 'issue' | 'transfer' | 'reserve' | 'capture' | 'release' | 'expire' | 'deposit' | 'withdrawal' | 'withdrawal_return' | 'chargeback' | 'withdrawal_refusal' | 'redeem' | 'credit_expiry';
     postedDelta: string;
     heldDelta: string;
@@ -62,7 +63,7 @@ type WalletCommand = WalletKey & Readonly<{
 type WalletHold = WalletCommand & Readonly<{
     holdId: string;
 }>;
-export type HoldAllocationPurpose = 'spot_fill' | 'market_trade' | 'withdrawal';
+export type HoldAllocationPurpose = 'spot_fill' | 'market_trade' | 'withdrawal' | 'prediction_position';
 export type HoldAllocationKey = WalletKey & Readonly<{
     holdId: string;
     purpose: HoldAllocationPurpose;
@@ -105,6 +106,10 @@ export type SpotOrderFill = Readonly<Omit<SpotTrade, 'settledAt'> & {
 } | {
     status: 'settled';
     settledAt: string;
+    statementOperations: Readonly<{
+        base: string;
+        quote: string;
+    }>;
 })>;
 export type SpotOrderFillsPage = Readonly<{
     fills: SpotOrderFill[];
@@ -168,6 +173,7 @@ export interface EconomyLedger extends EconomyWalletPort {
         issuanceSource: string;
         sourceReference: string;
         amount: string;
+        sourceWitness?: string;
     }>): Promise<EconomyResult<EconomyReceipt>>;
     redeemProgramUnits(input: WalletKey & Readonly<{
         amount: string;
