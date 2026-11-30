@@ -9,6 +9,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { sameExact, type ExactDocument, type StudioPresentation, type StudioRevision } from './contract';
 import type { StudioController, StudioState, WorkingDocument } from './controller';
 import { revisionConflictCopy } from './revision-conflict-copy';
+import { RevisionHunks } from './revision-hunks';
 import { RevisionSummary } from './revision-summary';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
@@ -627,6 +628,27 @@ function VersionVisit({
           </div>
         ) : null}
       </div>
+      {active &&
+      historical &&
+      selected.source.permissions.edit &&
+      selected.source.visibility === 'draft' &&
+      selected.source.native &&
+      controller.port.reapplyDraftBlock ? (
+        <RevisionHunks
+          key={JSON.stringify([selected.source.revision.exact, historical.exact])}
+          source={historical}
+          target={selected.source.revision}
+          blocked={copyBlocked || selected.dirty || selected.conflicted || selected.invalid}
+          onApply={(blockId) => {
+            if (!readingCurrent()) return;
+            void controller.reapplyVersionBlock({
+              base: selected.source.revision.exact,
+              source: historical.exact,
+              blockId,
+            });
+          }}
+        />
+      ) : null}
     </section>
   );
 }

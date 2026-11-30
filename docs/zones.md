@@ -387,13 +387,18 @@ owner's rows are mutated. Error paths leave no new revision, receipt or event.
 
 ## Public directory
 
-`GET /v1/zones/directory?limit=&cursor=` supplies the public `/zones` Web index. It applies the
+`GET /v1/zones/directory?limit=&cursor=&primaryLanguage=` supplies the public `/zones` Web index. It applies the
 anonymous `zone:read` decision, requires current public visibility and a readable name, and lists
 Zones whose current home document can be opened without a source read. Deleted, unlisted, private
 and withheld homes are excluded. The closed response is
 `{ zones: [{ id, labels, primaryLanguage?, introductions?, sections }], next }`.
 Label redaction and primary-language omission or withholding follow the native Zone shell. Web uses
 the existing Zone name selection and links directly to the native Zone home.
+
+The optional `primaryLanguage` filter accepts an exact supported UI locale. It matches the current
+disclosed primary language stored in the published configuration. A translated name, a legacy name
+fallback or a withheld language does not produce a match. The Web directory offers all languages
+and individual primary languages. Choosing a language or clearing the filter starts at the first page.
 
 Owners can save optional `configuration.introductions` in the native create and configure commands.
 In Web, open My Zones, choose Edit, and use Directory introduction and its translation fields.
@@ -407,9 +412,11 @@ top-level `Section` with a readable title and an explicit `moreRoute`. Its desti
 the public navigation and open without source reads. Only the route and the disclosed localized
 title are returned. A section link adds no source access.
 
-The owner seeks a partial public index in ascending Zone ID order. A page examines at most the
+The owner seeks a partial public index in ascending Zone ID order, with the primary language as
+the leading key when requested. A page examines at most the
 requested limit of candidates (default 12, maximum 24) plus one lookahead. It may return an empty
-batch with a continuation. The sealed cursor binds the operation, limit and ordering version.
+batch with a continuation. The sealed cursor binds the operation, limit, optional primary language
+and ordering version. Delivery rechecks the current disclosed primary language on each matched candidate.
 It advances past the last examined ID, including a candidate that no longer qualifies. Replays over
 unchanged data are stable. Continuations read current authority, so a withdrawal applies immediately
 and a newly discoverable ID behind the cursor appears on a new walk. Malformed or rebound tokens

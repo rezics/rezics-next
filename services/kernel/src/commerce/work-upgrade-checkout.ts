@@ -22,17 +22,22 @@ export type ReadWorkUpgradeEvidence = (
 ) => Promise<readonly ChapterCreditEvidence[]>;
 
 export type WorkUpgradeConsent = Readonly<{ offerId: string; offerRevision: number; binding: string }>;
+export type WorkUpgradeFunding = 'checkout' | 'credit-funded';
 
 type WorkUpgradeQuote = ReturnType<typeof quoteWorkUpgrade>;
 export type WorkUpgradeReceipt = Readonly<
   Pick<WorkUpgradeQuote, 'binding' | 'workPriceMinor' | 'creditMinor' | 'dueMinor'>
 >;
+export type CreditFundedWorkReceipt = Readonly<{ kind: 'credit-funded'; entitlementId: string }>;
 
+const consentErrorMessages = {
+  'quote-changed': 'The accepted Work upgrade quote has changed',
+  'checkout-unavailable': 'Work credit Checkout unavailable',
+  'credit-funding-unavailable': 'Native Work credit funding unavailable',
+};
 export class WorkUpgradeConsentError extends Error {
-  constructor(readonly reason: 'quote-changed' | 'checkout-unavailable') {
-    super(
-      reason === 'quote-changed' ? 'The accepted Work upgrade quote has changed' : 'Work credit Checkout unavailable',
-    );
+  constructor(readonly reason: keyof typeof consentErrorMessages) {
+    super(consentErrorMessages[reason]);
     this.name = 'WorkUpgradeConsentError';
   }
 }
@@ -51,15 +56,26 @@ export function requirePayableWorkUpgrade(
   moneyPolicy: CommerceMoneyPolicy,
   binding: string,
 ) {
+  return requireAcceptedWorkUpgrade(offer, buyerAccountId, evidence, moneyPolicy, binding, 'checkout');
+}
+
+export function requireAcceptedWorkUpgrade(
+  offer: WorkUpgradeOffer,
+  buyerAccountId: string,
+  evidence: readonly ChapterCreditEvidence[],
+  moneyPolicy: CommerceMoneyPolicy,
+  binding: string,
+  funding: WorkUpgradeFunding,
+) {
   const quote = quoteWorkUpgrade(offer, buyerAccountId, evidence, moneyPolicy);
   if (quote.binding !== binding) throw new WorkUpgradeConsentError('quote-changed');
-  if (quote.payment.kind !== 'checkout' || quote.creditMinor <= 0)
-    throw new WorkUpgradeConsentError('checkout-unavailable');
+  if (quote.payment.kind !== funding || quote.creditMinor <= 0)
+    throw new WorkUpgradeConsentError(funding === 'checkout' ? 'checkout-unavailable' : 'credit-funding-unavailable');
   const receipt: WorkUpgradeReceipt = {
     binding: quote.binding,
     workPriceMinor: quote.workPriceMinor,
     creditMinor: quote.creditMinor,
-    dueMinor: quote.payment.amountMinor,
+    dueMinor: quote.dueMinor,
   };
   return { quote, receipt };
 }

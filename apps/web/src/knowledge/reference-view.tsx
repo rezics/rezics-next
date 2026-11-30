@@ -6,7 +6,9 @@ import { Input } from '@rezics/ui/shadcn/input';
 import type { DocumentSnapshot } from '@rezics/document';
 import { DocumentBody } from '../document-body';
 import { subjectHref } from '../subject/subject-href';
-import { knowledgeExactHref, knowledgeLiveHref } from './public-read';
+import { knowledgeExactHref, knowledgeLiveHref, type KnowledgePublicProvenance } from './public-read';
+import { KnowledgeValue, knowledgeLink } from './workspace';
+import { m } from '../paraglide/messages.js';
 import { referenceCopy } from './reference-copy';
 import { referenceLabel, type KnowledgeReference, type KnowledgeReferenceTarget } from './reference-model';
 import type { ReferenceInspection, ReferenceInspector } from './reference-read';
@@ -77,6 +79,35 @@ export function ReferenceIdentity({ reference, locale }: { reference: KnowledgeR
         </>
       )}
     </dl>
+  );
+}
+
+export function KnowledgeReuseProvenance({
+  provenance,
+  locale,
+}: {
+  provenance: KnowledgePublicProvenance;
+  locale: string;
+}) {
+  const copy = referenceCopy(locale);
+  const options = { locale: locale as never };
+  const href = knowledgeExactHref(locale, provenance.documentId, provenance.revisionId, {
+    sha256: provenance.sourceSha256,
+    publicationId: provenance.publicationId,
+  });
+  return (
+    <div className="min-w-0 space-y-3 border-t border-border pt-3">
+      <h4 className="text-sm font-medium">{m.knowledge_history_provenance({}, options)}</h4>
+      <dl className="min-w-0 space-y-2">
+        <KnowledgeValue label={copy.documentId} value={provenance.documentId} exact />
+        <KnowledgeValue label={copy.revisionId} value={provenance.revisionId} exact />
+        <KnowledgeValue label={m.knowledge_publication_identity({}, options)} value={provenance.publicationId} exact />
+        <KnowledgeValue label={copy.digest} value={provenance.sourceSha256} exact />
+      </dl>
+      <a href={href} className={knowledgeLink}>
+        {m.knowledge_history_source({}, options)}
+      </a>
+    </div>
   );
 }
 

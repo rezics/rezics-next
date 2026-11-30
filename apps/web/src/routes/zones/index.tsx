@@ -4,26 +4,29 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ClosedErrorPage } from '../../shell/closed';
 import { ZoneDirectoryFirstPage, ZoneDirectoryPage } from '../../zones/directory/page';
-import { validDirectoryCursor } from '../../zones/directory/role';
+import { zoneDirectorySearch } from '../../zones/directory/role';
 import { loadZoneDirectory } from '../../zones/directory/server';
-import { zonePageSearch } from '../../zones/visit';
 
 export const Route = createFileRoute('/zones/')({
-  validateSearch: zonePageSearch,
-  loaderDeps: ({ search }) => ({ cursor: search.cursor }),
+  validateSearch: zoneDirectorySearch,
+  loaderDeps: ({ search }) => search,
   // The pinned code splitter wraps split loaders as functions, dropping the reload mode.
   codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   preload: false,
   shouldReload: true,
   loader: {
     staleReloadMode: 'blocking',
-    handler: async ({ deps: { cursor }, location }) => {
-      const outcome = admitPageRead(await loadZoneDirectory({ data: cursor }));
+    handler: async ({ deps, location }) => {
+      const { cursor, primaryLanguage } = deps;
+      const outcome = admitPageRead(await loadZoneDirectory({ data: deps }));
       if (outcome.kind === 'zone')
         throw redirect({
           to: '/zones/$id',
           params: { id: outcome.id },
-          search: validDirectoryCursor(cursor) ? { directoryCursor: cursor } : {},
+          search: {
+            ...(cursor ? { directoryCursor: cursor } : {}),
+            ...(primaryLanguage ? { primaryLanguage } : {}),
+          },
           hash: location.hash,
           headers: { 'cache-control': 'private, no-store' },
           replace: true,
@@ -39,16 +42,25 @@ export const Route = createFileRoute('/zones/')({
 });
 
 function Directory() {
-  const { cursor } = Route.useSearch();
-  return <ZoneDirectoryPage {...Route.useLoaderData()} {...(cursor ? { cursor } : {})} />;
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return (
+    <ZoneDirectoryPage
+      {...Route.useLoaderData()}
+      {...search}
+      onLanguageChange={(primaryLanguage) => void navigate({ search: primaryLanguage ? { primaryLanguage } : {} })}
+    />
+  );
 }
 
 function DirectoryError({ error, reset }: { error: unknown; reset?: () => void }) {
-  const { cursor } = Route.useSearch();
+  const { cursor, primaryLanguage } = Route.useSearch();
   return (
     <>
       <ClosedErrorPage error={error} {...(reset ? { reset } : {})} />
-      {cursor ? <ZoneDirectoryFirstPage locale={getLocale()} /> : null}
+      {cursor ? (
+        <ZoneDirectoryFirstPage locale={getLocale()} {...(primaryLanguage ? { primaryLanguage } : {})} />
+      ) : null}
     </>
   );
 }
