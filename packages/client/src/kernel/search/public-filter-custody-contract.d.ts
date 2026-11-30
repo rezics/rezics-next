@@ -153,6 +153,7 @@ export interface PublicFilterCustody {
     }>, search: OpenSearch, context: PublicFilterConsumerContext): Promise<Readonly<{
         status: 'registered';
         consumerWork?: string | null;
+        consumerBootstrap?: string | null;
         registration: CustodyRegistration;
         consumer: PublicFilterConsumer;
         cost: CustodyCost;
