@@ -33,6 +33,42 @@ async function kernelJson<T>(path: string, status: number, persona?: string, ini
   return JSON.parse(body) as T;
 }
 
+function kernelCommand<T>(path: string, status: number, persona: string, body: unknown): Promise<T> {
+  return kernelJson(path, status, persona, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
+    body: JSON.stringify(body),
+  });
+}
+
+async function preparePublicProfile(handle: string) {
+  await kernelCommand('/v1/platform/exposure/agent_verification:open', 200, 'governor', {});
+  const { subject } = await kernelCommand<{ subject: { id: string } }>('/v1/subjects', 201, 'alice', {
+    type: 'schema:Person',
+    labels: { en: 'Native trial member' },
+  });
+  const { verificationRequest } = await kernelCommand<{ verificationRequest: { id: string } }>(
+    `/v1/accounts/${memberId}:requestVerification`,
+    201,
+    'alice',
+    { subject: subject.id, statement: 'This catalogue identity belongs to me.', links: [] },
+  );
+  await kernelCommand(`/v1/verification-requests/${verificationRequest.id}:approve`, 200, 'governor', {});
+  await browserExpect
+    .poll(
+      async () => {
+        const response = await stack.kernel('/v1/pages:read', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ target: { account: handle }, languages: ['en'] }),
+        });
+        return response.status === 200 ? ((await response.json()) as { account?: string }).account : response.status;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(memberId);
+}
+
 nativeBeforeAll(lifecycle, 600_000, async () => {
   await prepareNativeAuthMessages();
   stack = await startNativeWebStack();
@@ -47,16 +83,13 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
   const account = identities.accounts[0]!;
   expect(account.id).toBe(memberId);
   profilePath = `/en/@${encodeURIComponent(account.handle)}`;
-  await kernelJson('/v1/grants', 201, 'governor', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
-    body: JSON.stringify({
-      resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
-      subject: { kind: 'account', id: memberId },
-      actions: ['gate:achievements'],
-      valid: '(,)',
-    }),
+  await kernelCommand('/v1/grants', 201, 'governor', {
+    resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
+    subject: { kind: 'account', id: memberId },
+    actions: ['gate:achievements', 'subject:create'],
+    valid: '(,)',
   });
+  await preparePublicProfile(account.handle);
 
   // Prepare a controlled award through the native owner port on this stack's isolated database.
   // This journey covers browser disclosure and settings, with source replay covered by the Kernel suite.
@@ -86,7 +119,7 @@ nativeAfterAll(lifecycle, 180_000);
 
 async function open(page: Page, path: string) {
   const response = await page.goto(stack.web + path, { waitUntil: 'domcontentloaded' });
-  expect(response?.status()).toBe(200);
+  expect(response?.status(), path).toBe(200);
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
   return response!;
 }
