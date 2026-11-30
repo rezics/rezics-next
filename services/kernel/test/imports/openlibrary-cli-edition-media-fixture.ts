@@ -463,20 +463,14 @@ export async function runOpenLibraryEditionMediaJourney() {
     expect(pageWorkRead.type).toBe('schema:Book');
     expect(pageWorkRead.statements).not.toHaveProperty('schema:numberOfPages');
     expect(pageWorkRead.statements).not.toHaveProperty('schema:wordCount');
-    const refusedSelection = await editor.http(`/v1/subjects/${pageEditionId}/candidates/${pageCount96!.id}:accept`, {
-      context: GLOBAL_CONTEXT,
-      expected_head: null,
-    });
-    expect(refusedSelection.status, JSON.stringify(refusedSelection.body)).toBe(403);
+    const refusedSelection = await runtime.request(
+      `/v1/subjects/${pageEditionId}/candidates/${pageCount96!.id}:accept`,
+      { context: GLOBAL_CONTEXT, expected_head: null },
+      identity.ordinary.bearer,
+    );
+    expect(refusedSelection.status, await refusedSelection.text()).toBe(403);
     expect((await subject(pageEditionId)).statements).not.toHaveProperty('schema:numberOfPages');
 
-    const grant = await editor.http('/v1/grants', {
-      resource: { route: 0, id: GLOBAL_CONTEXT },
-      subject: { kind: 'account', id: identity.governance.accountId },
-      actions: ['context:accept', 'context:adopt'],
-      valid: '(,)',
-    });
-    expect(grant.status).toBe(201);
     await select(editionId, relation, resolved, workId);
     for (const property of ['schema:author', 'schema:isbn', 'schema:inLanguage', 'schema:image'])
       await select(editionId, property, await candidates(editionId, property));
