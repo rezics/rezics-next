@@ -48,6 +48,37 @@ test('current source applicability removes unrelated owner facets and labels mix
   expect(applicableRefinementProperties(roster, undefined)).toEqual([]);
 });
 
+test('repeated facet values show one selection while undisplayed fields retain every occurrence', () => {
+  const language = 'schema:inLanguage';
+  const undisplayed = 'schema:author';
+  const initial = { status: 'ready' as const, page: { facets: [], as_of } };
+  const html = renderToStaticMarkup(
+    createElement(HeaderSearchFilterProvider, {
+      children: createElement(Refinement, {
+        query: 'reading',
+        locale: 'en',
+        conditions: { facetValues: { [language]: ['en', 'en'], [undisplayed]: [author, author] } },
+        data: {
+          key: 'repeated-fields',
+          properties: refinementProperties(release, book).filter(({ property }) => property === language),
+          initial,
+        },
+        load: async () => initial,
+      }),
+    }),
+  );
+  const inputs = [...html.matchAll(/<input\b[^>]*>/g)].map(([input]) => input);
+  expect(
+    inputs.filter((input) => input.includes('type="checkbox"') && input.includes(`name="f.${language}"`)),
+  ).toHaveLength(1);
+  expect(html.match(/aria-label="Remove [^"]+"/g)).toHaveLength(2);
+  expect(
+    inputs
+      .filter((input) => input.includes('type="hidden"') && input.includes(`name="f.${undisplayed}"`))
+      .map((input) => input.match(/\bvalue="([^"]*)"/)?.[1]),
+  ).toEqual([author, author]);
+});
+
 test('selected values and ranges compile one closed predicate without detaching nested or same-statement conditions', () => {
   const condition: FilterDocument = { not: { statement: { property: 'schema:inLanguage', in: ['ja'] } } };
   const filter = compileRefinement(release, {
@@ -306,7 +337,7 @@ test('the mounted Search language refinement uses the generated facet client and
   expect(html).toContain('pt-BR');
   expect(html).toContain('es-419');
   expect(html).toContain('checked=""');
-  expect(html).toContain('Choose a property');
+  expect(html).toContain('Find a property');
   expect(html).toContain('Clear filters');
   expect(html).not.toMatch(/Trending|total|estimate|permission|opaque|More values/);
   const refused = render({ status: 'refused', httpStatus: 403, code: 'platform_closed' });
