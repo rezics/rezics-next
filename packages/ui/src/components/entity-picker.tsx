@@ -303,8 +303,12 @@ export function EntityPicker({
         disabled={isDisabled}
         actionsRef={popup}
         {...(suggestedSearch && { open: open && !isDisabled })}
-        onOpenChange={(next) => {
+        onOpenChange={(next, details) => {
           if (next) preserveClosingDraft.current = false;
+          if (!next && details.reason === 'escape-key' && pending.current) {
+            cancel();
+            setResults({ phase: 'idle', query: '', items: [], multiple, selectionKey: multiple ? '' : selectedKey });
+          }
           setOpen(next);
         }}
         value={multiple ? selected : singleValue}

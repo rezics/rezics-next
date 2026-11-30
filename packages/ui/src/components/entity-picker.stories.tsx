@@ -674,3 +674,28 @@ export const ConnectedSelectionLifetime: Story = {
     await expect(canvas.queryByRole('combobox', { name: 'Journey subject' })).toBeNull();
   },
 };
+
+export const DismissPendingSearch: Story = {
+  render: () => <ConnectedJourneyHarness />,
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole<HTMLInputElement>('combobox', { name: 'Journey subject' });
+    await userEvent.type(input, 'first', { initialSelectionStart: 0, initialSelectionEnd: input.value.length });
+    await waitFor(() => expect(activeJourney().calls).toHaveLength(1));
+    await act(async () => resolveJourneyQuery('first'));
+    const row = await enabled(/Result for first/);
+    await userEvent.type(input, 'second', { initialSelectionStart: 0, initialSelectionEnd: input.value.length });
+    await expect(row).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(activeJourney().changes).toHaveLength(0);
+    await waitFor(() => expect(activeJourney().calls).toHaveLength(2));
+
+    await userEvent.keyboard('{Escape}');
+    await expect(input).toHaveFocus();
+    await expect(activeJourney().calls[1]!.signal.aborted).toBe(true);
+    await act(async () => resolveJourneyQuery('second'));
+    await expect(input).toHaveAttribute('aria-expanded', 'false');
+    await expect(screen.queryByRole('option')).toBeNull();
+    await expect(activeJourney().changes).toHaveLength(0);
+  },
+};

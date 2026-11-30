@@ -7,6 +7,7 @@ const stories = ['src/components/entity-picker.stories.tsx'];
 
 const typing = [
   'Connected Selection Lifetime: passed',
+  'Dismiss Pending Search: passed',
   'Search As You Type: passed',
   'Search Suggested Title: passed',
   'Select Several: passed',
