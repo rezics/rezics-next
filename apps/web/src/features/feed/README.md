@@ -200,9 +200,11 @@ Kernel source defines optional `reactionTarget`, `reactions` and `viewerReaction
 summaries and optional `reactionsAsOf` on the page. Home receiving is wired to those response fields and passes the
 exact target, count map, viewer slot and page watermark into the shared reaction engine. It does not add a browser
 DTO or infer a thread target from `summary.id`. A post target is admitted only when its supplied post ID matches the
-native destination. An empty count map means known zero, absent counts mean unavailable. Anonymous viewer-slot
-omission differs from authenticated `null`, and a null watermark does not prove a later write converged. Following
-projection failure withholds its rows and preserves its input frontier for retry.
+native destination. An empty count map means known zero, absent counts mean unavailable. Disclosed counts remain
+readable when a signed-in viewer's selection is unavailable. The controls stay read-only until Home has the current
+viewer selection and matching action advice. Anonymous viewer-slot omission differs from authenticated `null`, and a
+null watermark does not prove a later write converged. Following projection failure withholds its rows and preserves
+its input frontier for retry.
 
 Home also renders the generated current review target and citation, including the cited question identity and
 revision, recorded units, and vote revision. A concealed target never falls back to the discovery label. Reply cards
@@ -227,10 +229,8 @@ requires a supplied projection watermark at least as recent as that baseline; an
 watermark retains explicit recovery rather than claiming convergence. Known receipts retry only the point read.
 Home supplies the admitted watermark from the generated feed response when present.
 
-`home-native-reactions` stories connect prepared pages without reaction fields to Home at 390 and 1280, light/dark,
-with anonymous/current-viewer admission, replacement and revocation. Counts remain unavailable. Exact-count and
-target-mismatch receiving remain dependent on generated publication. These stories do not prove native or rendered
-delivery, including anonymous Content discovery.
+`home-native-reactions` uses prepared pages to show unavailable counts, replacement and viewer revocation. Its
+signed-in Discovery review at phone width shows disclosed counts, the supplied selection and current action advice.
 
 Home receives the existing public verification configuration with its page result and reuses `PostActions` for
 reporting. The row's canonical destination also feeds that owner's copy/recovery flow. Missing verification

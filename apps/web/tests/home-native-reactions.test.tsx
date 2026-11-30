@@ -198,6 +198,69 @@ test('native thread advice enables exactly the advised kinds, and an empty advic
   expect(nativeFetch).not.toHaveBeenCalled();
 });
 
+test.each(['thread', 'post'] as const)(
+  'Home keeps disclosed %s counts read-only while the signed-in viewer selection is unavailable',
+  async (kind) => {
+    const target = { targetKind: kind, targetId: id };
+    const item = (countsDisclosed: boolean): FeedItem => {
+      const row = {
+        id: `occurrence:${kind}`,
+        source: 'following',
+        occurredAt: null,
+      } as const;
+      const summary = {
+        id,
+        title: 'Card',
+        createdAt: '2026-11-04T00:00:00Z',
+        reactionTarget: target,
+        reactionAdvice: { target, state: 'current', allowed: ['upvote', 'love'] } as const,
+        ...(countsDisclosed ? { reactions: { upvote: 2, love: 3 } } : {}),
+      };
+      return kind === 'thread'
+        ? {
+            ...row,
+            key: { owner: 'content', kind: 'thread', route: 0, id },
+            summary: { ...summary, kind: 'discussion' },
+            destination: { kind: 'thread', id, title: 'Card' },
+          }
+        : {
+            ...row,
+            key: { owner: 'content', kind: 'post', route: 0, id },
+            summary: { ...summary, threadId: id },
+            destination: { kind: 'post', id, postId: id, threadId: id, title: 'Card' },
+          };
+    };
+    const paintCard = (feedItem: FeedItem) =>
+      paint(
+        <HomeFeed
+          result={{
+            ...result,
+            page: { ...result.page, feedItems: [feedItem], reactionsAsOf: { epoch: 1, position: '2' } },
+          }}
+          locale="en"
+          signedIn
+        />,
+      );
+
+    await paintCard(item(true));
+    const controls = host.querySelector('[data-slot="reactions"]');
+    expect(controls?.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('2');
+    expect(controls?.querySelector('[aria-label="Love 3"]')).not.toBeNull();
+    expect(controls?.querySelectorAll('button:not([disabled])')).toHaveLength(0);
+    expect(controls?.querySelector('[aria-pressed="true"]')).toBeNull();
+    expect(host.querySelector('[data-slot="feed-reaction-admission"]')?.textContent).toContain(
+      m.reaction_unavailable(),
+    );
+
+    await paintCard(item(false));
+    expect(host.querySelector('[data-slot="reactions"]')).toBeNull();
+    expect(host.querySelector('[data-slot="vote-unavailable"]')?.getAttribute('aria-label')).toBe(
+      m.feed_action_votes_unavailable(),
+    );
+    expect(nativeFetch).not.toHaveBeenCalled();
+  },
+);
+
 test('a Home baseline retires across session, request, provider and route incarnations', async () => {
   const baseline = { ...result, page: { ...result.page } };
   let latestOrigin: ReturnType<typeof useHomeReactionCurrentness>['origin'] | undefined;
