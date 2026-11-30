@@ -8265,6 +8265,8 @@
   "literary_intro": "Décrivez l’œuvre, puis ajoutez une preuve pour chaque fait. Les propositions doivent être examinées avant de pouvoir modifier la vue actuelle.",
   "literary_reader_about_reading": "À propos de cette lecture",
   "literary_reader_aliases": "Autres noms",
+  "literary_reader_citation_download": "Télécharger la référence (CSL-JSON)",
+  "literary_reader_citation_download_failed": "Impossible de télécharger la référence.",
   "literary_reader_descriptions": "Descriptions",
   "literary_reader_detail_hint": "Ouvrez un titre dans un nouvel onglet pour conserver votre position sur cette page.",
   "literary_reader_editions": "Comparer les éditions",

@@ -8265,6 +8265,8 @@
   "literary_intro": "작품을 설명하고 각 사실의 근거를 추가하세요. 제안은 검토가 있어야 현재 보기를 바꿀 수 있습니다.",
   "literary_reader_about_reading": "이 읽기 화면 정보",
   "literary_reader_aliases": "다른 이름",
+  "literary_reader_citation_download": "인용 정보 다운로드(CSL-JSON)",
+  "literary_reader_citation_download_failed": "인용 정보를 다운로드할 수 없습니다.",
   "literary_reader_descriptions": "설명",
   "literary_reader_detail_hint": "제목을 새 탭에서 열면 이 페이지의 읽던 위치를 유지할 수 있습니다.",
   "literary_reader_editions": "판본 비교",

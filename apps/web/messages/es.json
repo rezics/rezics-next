@@ -8265,6 +8265,8 @@
   "literary_intro": "Describe la obra y añade pruebas para cada dato. Las propuestas necesitan revisión antes de poder cambiar la vista actual.",
   "literary_reader_about_reading": "Acerca de esta lectura",
   "literary_reader_aliases": "Otros nombres",
+  "literary_reader_citation_download": "Descargar cita (CSL-JSON)",
+  "literary_reader_citation_download_failed": "No se pudo descargar la cita.",
   "literary_reader_descriptions": "Descripciones",
   "literary_reader_detail_hint": "Abre un título en una pestaña nueva para mantener tu posición en esta página.",
   "literary_reader_editions": "Comparar ediciones",

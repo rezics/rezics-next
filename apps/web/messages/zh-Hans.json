@@ -8265,6 +8265,8 @@
   "literary_intro": "先描述作品，再为每项事实添加依据。提案需要经过核对，才可能改变当前视图。",
   "literary_reader_about_reading": "关于此阅读页面",
   "literary_reader_aliases": "其他名称",
+  "literary_reader_citation_download": "下载引用（CSL-JSON）",
+  "literary_reader_citation_download_failed": "无法下载引用。",
   "literary_reader_descriptions": "描述",
   "literary_reader_detail_hint": "在新标签页打开标题链接，即可保留此页的阅读位置。",
   "literary_reader_editions": "比较版本",
