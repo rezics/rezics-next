@@ -115,10 +115,10 @@ Record the source, target revision, and smallest check that confirms each outcom
 work available in its worktree with its owner and next runnable step. Use existing stashes and archive
 references as recovery inputs and retain them while they contain unfinished work.
 
-Remove a worktree only after all its assigned work is integrated and minimally verified. Immediately before
+Remove a worktree once all its assigned work is integrated, minimally verified, and published. Immediately before
 ordinary removal, confirm the recorded integration, a clean worktree, and continued access to evidence and
-scripts. Confirm that no active task still needs the checkout. Apply the same integration check to a disposable
-branch or recovery reference before retiring it separately.
+scripts. Confirm that no active task still needs the checkout. Retire its temporary branches and recovery references
+once the recorded target covers each source and their owners have finished using them.
 
 ## Local Codex launch permissions
 
