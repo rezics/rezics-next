@@ -2,20 +2,22 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
-import { createNativeEconomyLedger } from '../../src/composition/economy.ts';
+import { createNativeEconomyLedger, createNativeEconomyWallet } from '../../src/composition/economy.ts';
 import { createNativeEconomySpot, createNativeEconomySpotWork } from '../../src/composition/economy-spot.ts';
-import type { SpotQuote, SpotTrade } from '../../src/economy/contract.ts';
+import type { EconomyWalletPort, SpotQuote, SpotTrade } from '../../src/economy/contract.ts';
 import type { SpotAccessPort } from '../../src/economy/spot-routes.ts';
+import { reconcileBook } from '../../src/economy/storage/book-reconciliation.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { openBroadEconomyAdmission } from './fixtures/broad-admission.ts';
+import { bookFixtureDatabase } from './fixtures/book-reconciliation-native.ts';
 
 const issuer = 'https://auth.spot.economy.test';
 const audience = 'https://api.rezics.test';
 const marketPath = '/v1/economy/spot/pair';
-const scopes = ['spot:read', 'spot:place', 'spot:cancel'];
+const scopes = ['spot:read', 'spot:place', 'spot:cancel', 'wallet:read', 'viewer_actions:read'];
 const seller = newId(0x6271);
 const second = newId(0x6272);
 const ordinary = newId(0x6273);
@@ -24,7 +26,7 @@ const order = { side: 'sell', price: '9007199254740993', lots: '2' };
 let db: GrowthDatabase;
 let app: ReturnType<typeof createKernel>;
 let closed: ReturnType<typeof createKernel>;
-let mount: (economySpot?: SpotAccessPort) => ReturnType<typeof createKernel>;
+let mount: (economySpot?: SpotAccessPort, economy?: EconomyWalletPort) => ReturnType<typeof createKernel>;
 let ledger: ReturnType<typeof createNativeEconomyLedger>;
 let spot: SpotAccessPort;
 let work: ReturnType<typeof createNativeEconomySpotWork>;
@@ -104,12 +106,13 @@ beforeAll(async () => {
       sign(viewer, ['market:read']),
     ]);
   const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(31)]]) };
-  mount = (economySpot?: SpotAccessPort) =>
+  mount = (economySpot, economy) =>
     createKernel({
       pool: db.pool,
       routeKey: new Uint8Array(32),
       tokens,
       ...(economySpot === undefined ? {} : { economySpot }),
+      ...(economy === undefined ? {} : { economy }),
       writeRate: {
         async spend() {
           return { allowed: true as const };
@@ -274,6 +277,219 @@ test('native order identity, private reads, and cancellation remain exact throug
     }),
   ).rejects.toMatchObject({ code: 'platform_closed' });
 });
+
+test('an admitted tester trades earned credit once after a partial fill, cancellation and worker exit', async () => {
+  const bookId = `test:reward-trade-${crypto.randomUUID()}`;
+  const config = { bookId, node: 'b' };
+  const path = '/v1/economy/spot/test-credit';
+  const orders = `${path}/orders`;
+  const credits = '/v1/economy/wallets/reward-credit';
+  const base = '/v1/economy/wallets/test-item';
+  const book = createNativeEconomyLedger(db.pool, bookId);
+  const work = createNativeEconomySpotWork(db.pool, config);
+  const kernel = mount(createNativeEconomySpot(db.pool, config), createNativeEconomyWallet(db.pool, config));
+  const award = {
+    accountId: second,
+    assetId: 'reward-credit',
+    issuanceSource: 'fixture-contribution',
+    sourceReference: 'accepted-contribution-1',
+    amount: '1000',
+  };
+  const feeAccountId = crypto.randomUUID();
+  await grant(second);
+  await grant(seller);
+  expect((await call(closed, credits, ordinaryToken)).status).toBe(403);
+  expect((await call(kernel, credits, ordinaryToken)).status).toBe(403);
+  expect(
+    await book.provisionAssetProgram({
+      id: award.assetId,
+      programId: 'private-reward',
+      version: '1',
+      scale: 0,
+      transferable: true,
+      issuanceSource: award.issuanceSource,
+      supplyCap: '1000',
+      redeemable: true,
+      expiresAt: null,
+    }),
+  ).toMatchObject({ kind: 'ok' });
+  expect(await book.enrollAssetProgramRecipient(award)).toMatchObject({ kind: 'ok' });
+  const issued = await book.issueProgramUnits(award);
+  expect(issued).toMatchObject({ kind: 'ok' });
+  expect(await book.issueProgramUnits(award)).toEqual(issued);
+  expect(await book.issueProgramUnits({ ...award, amount: '999' })).toEqual({ kind: 'operation_conflict' });
+  expect(await book.provisionAsset({ id: 'test-item', scale: 0, transferable: true })).toMatchObject({ kind: 'ok' });
+  expect(
+    await book.issue({
+      accountId: seller,
+      assetId: 'test-item',
+      amount: '10',
+      operationId: 'fixture-item',
+    }),
+  ).toMatchObject({ kind: 'ok' });
+  expect(
+    await work.provision({
+      id: 'test-credit',
+      ledgerBookId: bookId,
+      policyVersion: 1n,
+      baseAssetId: 'test-item',
+      quoteAssetId: award.assetId,
+      baseUnitsPerLot: 2n,
+      quoteUnitsPerPriceTick: 1n,
+      makerFeeBps: 100n,
+      takerFeeBps: 200n,
+      feeAccountId,
+    }),
+  ).toMatchObject({ kind: 'ok' });
+
+  async function read(target: string, token = secondToken) {
+    const response = await call(kernel, target, token);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    return response.json();
+  }
+  async function place(token: string, terms: typeof order) {
+    const response = await call(kernel, orders, token, { method: 'POST', order: terms });
+    expect(response.status).toBe(200);
+    return response.json();
+  }
+  async function grantedOperations() {
+    const response = await kernel.handle(
+      new Request('http://kernel.test/v1/viewerActions', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${secondToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ resources: [{ type: 'access.account', id: second }] }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const { resources } = await response.json();
+    const entry = resources.find((resource: { id: string }) => resource.id === second);
+    return entry?.viewerActions?.flatMap((action: { operations: string[] }) => action.operations) ?? [];
+  }
+  expect(await grantedOperations()).toEqual(expect.arrayContaining(['wallet.list', 'spot.list_instruments']));
+  expect(await read(credits)).toMatchObject({ available: '1000', posted: '1000', held: '0' });
+  const ask = await place(sellerToken, { side: 'sell', price: '100', lots: '2' });
+  expect(await work.match('test-credit', 1n)).toMatchObject({ kind: 'ok', value: { status: 'resting' } });
+  const buy = { side: 'buy', price: '120', lots: '5' };
+  const bid = await place(secondToken, buy);
+  expect(await place(secondToken, buy)).toEqual(bid);
+  const conflict = await call(kernel, orders, secondToken, { method: 'POST', order: { ...buy, lots: '6' } });
+  expect(conflict.status).toBe(422);
+  expect(await conflict.json()).toMatchObject({ code: 'idempotency_conflict' });
+  expect(await read(credits)).toMatchObject({ available: '385', posted: '1000', held: '615' });
+  const ready = await work.readyMatches();
+  if (ready.kind !== 'ok' || ready.value.length !== 1)
+    throw new Error('Expected the accepted bid to have one matching continuation');
+  const continuation = ready.value[0]!;
+  const matched = await work.match(continuation.instrumentId, continuation.revision);
+  if (matched.kind !== 'ok') throw new Error(`Matching failed: ${matched.kind}`);
+  expect(matched.value.fillIds).toHaveLength(1);
+  const fillId = matched.value.fillIds[0]!;
+  const fillsPath = `${orders}/${bid.orderId}/fills`;
+  expect((await call(kernel, fillsPath, sellerToken)).status).toBe(404);
+  const pending = { price: '100', lots: '2', baseUnits: '4', quoteUnits: '200', quoteFeeUnits: '4' };
+  expect(await read(fillsPath)).toEqual({ fills: [{ ...pending, status: 'pending' }], next: null });
+  expect(await read(`${path}/trades`)).toEqual({ trades: [], next: null });
+  expect(await read(`${orders}/${bid.orderId}`)).toMatchObject({ status: 'resting', remainingLots: '3' });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const cancelled = await call(kernel, `${orders}/${bid.orderId}/cancel`, secondToken, { method: 'POST' });
+    expect(cancelled.status).toBe(200);
+    expect(await cancelled.json()).toEqual(bid);
+  }
+  expect(await read(credits)).toMatchObject({ available: '796', posted: '1000', held: '204' });
+
+  // Exit without settling after the worker has committed its claim.
+  const claimWorker = `
+    import { Pool } from 'pg';
+    import { createNativeEconomySpotWork } from ${JSON.stringify(new URL('../../src/composition/economy-spot.ts', import.meta.url).href)};
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const claim = await createNativeEconomySpotWork(pool, ${JSON.stringify(config)}).claimFill(${JSON.stringify(fillId)});
+    console.log(JSON.stringify(claim));
+    process.exit(claim.kind === 'ok' ? 19 : 1);
+  `;
+  const worker = Bun.spawn([process.execPath, '--no-env-file', '-e', claimWorker], {
+    env: { ...process.env, DATABASE_URL: db.url },
+    stdout: 'pipe',
+    stderr: 'inherit',
+  });
+  const claimTimeout = setTimeout(() => worker.kill('SIGKILL'), 10_000);
+  const [stopped, claimOutput] = await Promise.all([worker.exited, new Response(worker.stdout).text()]).finally(() =>
+    clearTimeout(claimTimeout),
+  );
+  expect(stopped).toBe(19);
+  const oldClaim = JSON.parse(claimOutput);
+  expect(oldClaim).toMatchObject({ kind: 'ok', value: { fillId, token: expect.any(String) } });
+  expect(await work.readyFills()).toEqual({ kind: 'ok', value: [] });
+  await db.admin.query(
+    `UPDATE economy.spot_fill SET due_at = statement_timestamp() - interval '1 second'
+     WHERE book_id = $1 AND fill_id = $2`,
+    [bookId, fillId],
+  );
+  expect(await work.readyFills()).toEqual({ kind: 'ok', value: [fillId] });
+  const recovered = await work.claimFill(fillId);
+  if (recovered.kind !== 'ok') throw new Error(`Claim takeover failed: ${recovered.kind}`);
+  expect(await work.settleFill(fillId, oldClaim.value.token)).toEqual({ kind: 'stale_claim' });
+  const result = { kind: 'ok', value: { operationId: fillId } };
+  expect(await work.settleFill(fillId, recovered.value.token)).toEqual(result);
+  expect(await work.settleFill(fillId, recovered.value.token)).toEqual(result);
+  expect(await work.readyFills()).toEqual({ kind: 'ok', value: [] });
+
+  expect(await read(credits)).toMatchObject({ available: '796', posted: '796', held: '0' });
+  expect(await read(base)).toMatchObject({ available: '4', posted: '4', held: '0' });
+  expect(await read(credits, sellerToken)).toMatchObject({ available: '198', posted: '198', held: '0' });
+  expect(await read(base, sellerToken)).toMatchObject({ available: '6', posted: '6', held: '0' });
+  expect(await book.readBalance({ assetId: award.assetId, accountId: feeAccountId })).toMatchObject({
+    kind: 'ok',
+    value: { posted: '6', held: '0' },
+  });
+  const { fills } = await read(fillsPath);
+  expect(fills).toEqual([
+    {
+      ...pending,
+      status: 'settled',
+      settledAt: expect.any(String),
+      statementOperations: { base: expect.any(String), quote: expect.any(String) },
+    },
+  ]);
+  const { base: baseOperation, quote: quoteOperation } = fills[0].statementOperations;
+  expect((await read(`${orders}/${ask.orderId}/fills`, sellerToken)).fills[0].statementOperations).toEqual({
+    base: baseOperation,
+    quote: quoteOperation,
+  });
+  expect((await read(`${credits}/statement`)).entries).toMatchObject([
+    { kind: 'capture', operationId: quoteOperation, postedDelta: '-204', heldDelta: '-204' },
+    { kind: 'release', postedDelta: '0', heldDelta: '-369' },
+    { kind: 'release', postedDelta: '0', heldDelta: '-42' },
+    { kind: 'reserve', postedDelta: '0', heldDelta: '615' },
+    { kind: 'issue', postedDelta: '1000', heldDelta: '0' },
+  ]);
+  expect((await read(`${base}/statement`)).entries).toMatchObject([
+    { kind: 'capture', operationId: baseOperation, postedDelta: '4', heldDelta: '0' },
+  ]);
+  expect((await read(`${credits}/statement`, sellerToken)).entries).toMatchObject([
+    { kind: 'capture', operationId: quoteOperation, postedDelta: '198', heldDelta: '0' },
+  ]);
+  expect((await read(`${path}/trades`)).trades).toEqual([
+    { price: '100', lots: '2', baseUnits: '4', quoteUnits: '200', settledAt: fills[0].settledAt },
+  ]);
+  expect(await reconcileBook(bookFixtureDatabase(db.pool), { bookId, deadline: Date.now() + 5000 })).toMatchObject({
+    kind: 'consistent',
+    findingCount: 0,
+    assets: [
+      { assetId: award.assetId, journalNet: '0' },
+      { assetId: 'test-item', journalNet: '0' },
+    ],
+  });
+  await db.admin.query(
+    `DELETE FROM access.resource_grant WHERE route = 0 AND resource_id = $1 AND subject_id = $2 AND action = 'gate:economy'`,
+    [GLOBAL_CONTEXT.id, second],
+  );
+  for (const target of [credits, `${credits}/statement`, fillsPath])
+    expect((await call(kernel, target, secondToken)).status).toBe(403);
+  const revokedOperations = await grantedOperations();
+  expect(revokedOperations).not.toContain('wallet.list');
+  expect(revokedOperations).not.toContain('spot.list_instruments');
+}, 30_000);
 
 test('the signed trade feed only exposes settled amounts and seeks across native time and identity ties', async () => {
   const instrumentId = 'trade-pair';
@@ -525,6 +741,7 @@ test('a private order fill page merges both matching roles and exposes only the 
     quoteFeeUnits: expectedFee(price, takerFeeBps, 7n),
     status: 'settled',
     settledAt,
+    statementOperations: { base: expect.any(String), quote: expect.any(String) },
   };
   const response = await call(app, bid, secondToken);
   expect(response.status).toBe(200);
@@ -556,7 +773,7 @@ test('a private order fill page merges both matching roles and exposes only the 
   ]);
   expect(await (await call(app, `${bid}${follow}`, secondToken)).json()).toEqual({ fills: [settled], next: null });
   expect(await (await call(app, bid, secondToken)).json()).toEqual({
-    fills: [{ ...pending, status: 'settled', settledAt }, settled],
+    fills: [{ ...pending, status: 'settled', settledAt, statementOperations: settled.statementOperations }, settled],
     next: null,
   });
 

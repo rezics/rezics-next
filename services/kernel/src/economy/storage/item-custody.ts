@@ -11,6 +11,13 @@ import {
   type ItemTradeInstruction,
   type ItemWorkClaim,
 } from './item-custody-work.ts';
+import {
+  resolveReleaseItemEvidence,
+  validReleaseItemReference,
+  type ReleaseItemAuthority,
+  type ReleaseItemEvidence,
+  type ReleaseItemRegistration,
+} from './release-item-eligibility.ts';
 
 type Query = Pick<PoolClient, 'query'>;
 type Receipt = MarketTradeAck['receipt'];
@@ -29,6 +36,7 @@ type Result<Value> = Readonly<{ kind: 'ok'; value: Value }> | Readonly<{ kind: F
 /** Load exact issued work under the installed coordinator's authenticated claim authority. */
 export interface ItemCustodyAuthority {
   findIssuedWork(claim: ItemWorkClaim & Readonly<{ homeId: string }>): Promise<MarketWork | null>;
+  releaseItems?: ReleaseItemAuthority;
 }
 
 export type CustodiedItem = Readonly<{
@@ -37,6 +45,7 @@ export type CustodiedItem = Readonly<{
   holderId: string;
   generation: bigint;
   marketable: boolean;
+  releaseSource: ReleaseItemEvidence | null;
 }>;
 
 type ListingReservation = Readonly<{
@@ -100,7 +109,8 @@ async function lockOperation(client: Query, type: 'listing' | 'trade', homeId: s
 
 async function loadItem(client: Query, homeId: string, itemId: string, lock = false): Promise<CustodiedItem | null> {
   const { rows } = await client.query<ItemRow>(
-    `SELECT home_id AS "homeId", item_id AS "itemId", holder_id AS "holderId", generation::text, marketable
+    `SELECT home_id AS "homeId", item_id AS "itemId", holder_id AS "holderId", generation::text, marketable,
+        release_source AS "releaseSource"
      FROM economy.market_item WHERE home_id = $1 AND item_id = $2 ${lock ? 'FOR UPDATE' : ''}`,
     [homeId, itemId],
   );
@@ -281,6 +291,28 @@ async function applyItemTrade(
 export function createItemCustody(database: MarketStoreDatabase, homeId: string, authority: ItemCustodyAuthority) {
   if (!custodyKey.test(homeId)) throw new Error('Invalid item custody home ID');
 
+  function registerItem(
+    input: Readonly<{ itemId: string; holderId: string; marketable: boolean }>,
+    releaseSource: ReleaseItemEvidence | null,
+  ): Promise<Result<{ itemId: string }>> {
+    const source = releaseSource === null ? null : JSON.stringify(releaseSource);
+    return database.transaction(async (client) => {
+      const { rowCount } = await client.query(
+        `INSERT INTO economy.market_item (home_id, item_id, initial_holder_id, holder_id, marketable, release_source)
+         VALUES ($1, $2, $3, $3, $4, $5::jsonb) ON CONFLICT DO NOTHING`,
+        [homeId, input.itemId, input.holderId, input.marketable, source],
+      );
+      if (rowCount === 1) return ok({ itemId: input.itemId });
+      const existing = await client.query(
+        `SELECT 1 FROM economy.market_item
+         WHERE home_id = $1 AND item_id = $2 AND initial_holder_id = $3 AND marketable = $4
+           AND release_source IS NOT DISTINCT FROM $5::jsonb`,
+        [homeId, input.itemId, input.holderId, input.marketable, source],
+      );
+      return existing.rowCount === 1 ? ok({ itemId: input.itemId }) : { kind: 'conflict' };
+    });
+  }
+
   return {
     readItem(itemId: string): Promise<CustodiedItem | null> {
       return custodyKey.test(itemId)
@@ -293,20 +325,19 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
     ): Promise<Result<{ itemId: string }>> {
       if (![input.itemId, input.holderId].every((id) => custodyKey.test(id)) || typeof input.marketable !== 'boolean')
         return Promise.resolve({ kind: 'invalid_request' });
-      return database.transaction(async (client) => {
-        const { rowCount } = await client.query(
-          `INSERT INTO economy.market_item (home_id, item_id, initial_holder_id, holder_id, marketable)
-           VALUES ($1, $2, $3, $3, $4) ON CONFLICT DO NOTHING`,
-          [homeId, input.itemId, input.holderId, input.marketable],
-        );
-        if (rowCount === 1) return ok({ itemId: input.itemId });
-        const existing = await client.query(
-          `SELECT 1 FROM economy.market_item
-           WHERE home_id = $1 AND item_id = $2 AND initial_holder_id = $3 AND marketable = $4`,
-          [homeId, input.itemId, input.holderId, input.marketable],
-        );
-        return existing.rowCount === 1 ? ok({ itemId: input.itemId }) : { kind: 'conflict' };
-      });
+      return registerItem(input, null);
+    },
+
+    async registerReleaseItem(input: ReleaseItemRegistration): Promise<Result<{ itemId: string }>> {
+      if (
+        ![input.itemId, input.holderId].every((id) => custodyKey.test(id)) ||
+        !validReleaseItemReference(input.release)
+      )
+        return { kind: 'invalid_request' };
+      if (!authority.releaseItems) return { kind: 'not_eligible' };
+      const source = await resolveReleaseItemEvidence(authority.releaseItems, homeId, input);
+      if (!source) return { kind: 'not_eligible' };
+      return registerItem({ ...input, marketable: true }, source);
     },
 
     reserveListing(input: ListingReservation): Promise<Result<MarketListingProof>> {

@@ -38,6 +38,8 @@ ledger owner.
 
 ## Acceptance
 
+Record the current personas, fixtures and executable surfaces in the [Economy capability evidence](economy.capabilities.md).
+
 Run outcome cases at the owner ports and through the real, granted Kernel routes. Exercise double spend, exact replay,
 concurrent transfer, holds racing expiry, conflicting provider data, outage after external acceptance and interruption
 at each cross-owner settlement step. Prove page and statement bounds as unrelated data grows, and measure hot book and

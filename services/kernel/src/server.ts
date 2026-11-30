@@ -9,6 +9,7 @@ import { withCommittedSpotWake } from './composition/economy-spot-wake.ts';
 import { createNativeEconomyMarket, readEconomyMarketConfig } from './composition/economy-market.ts';
 import { createNativeEconomyMarketRepair } from './composition/economy-market-repair.ts';
 import { createNativeEconomyTestFunding, readEconomyTestFundingConfig } from './composition/economy-test-funding.ts';
+import { createNativeEconomyPrediction, readEconomyPredictionConfig } from './composition/economy-prediction.ts';
 import type { WriteRateLimiter } from './access/write-rate.ts';
 import { createWriteRateStage, type WriteRateStageOptions } from './access/write-rate-stage.ts';
 import { createPool, KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './database/pool.ts';
@@ -88,6 +89,7 @@ export type ServerConfig = {
   economyNode?: string;
   economyMarket?: NonNullable<ReturnType<typeof readEconomyMarketConfig>>;
   economyTestFunding?: NonNullable<ReturnType<typeof readEconomyTestFundingConfig>>;
+  economyPrediction?: NonNullable<ReturnType<typeof readEconomyPredictionConfig>>;
   content: ContentRuntime & { shelfTitleInputs?: ReturnType<typeof composeNativeContentShelfTitleInputs> };
   search?: SearchConfig;
   writeRate?: WriteRateLimiter;
@@ -137,9 +139,11 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     throw new ConfigError('KERNEL_ECONOMY_NODE');
   const economyMarket = readEconomyMarketConfig(env);
   const economyTestFunding = readEconomyTestFundingConfig(env);
-  if ((economyMarket || economyTestFunding) && economyBookId === undefined)
-    throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
-  if ((economyMarket || economyTestFunding) && economyNode === undefined) throw new ConfigError('KERNEL_ECONOMY_NODE');
+  const economyPrediction = readEconomyPredictionConfig(env);
+  const requiresEconomyOwner = economyMarket || economyTestFunding || economyPrediction;
+  if (requiresEconomyOwner && economyBookId === undefined) throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
+  if (requiresEconomyOwner && economyNode === undefined) throw new ConfigError('KERNEL_ECONOMY_NODE');
+  if (economyPrediction && !economyBookId?.startsWith('test:')) throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
   return {
     databaseUrl,
     httpPermits,
@@ -160,6 +164,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     ...(economyNode === undefined ? {} : { economyNode }),
     ...(economyMarket === undefined ? {} : { economyMarket }),
     ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+    ...(economyPrediction === undefined ? {} : { economyPrediction }),
     moneyPolicy: readCommerceMoneyPolicy(env),
     content: readContentConfig(env),
     ...(search === undefined ? {} : { search }),
@@ -315,6 +320,10 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
       process.env.NODE_ENV !== 'development' || economyConfig === undefined || config.economyTestFunding === undefined
         ? undefined
         : createNativeEconomyTestFunding(pool, { ...config.economyTestFunding, ...economyConfig }).port;
+    const economyPrediction =
+      process.env.NODE_ENV !== 'development' || economyConfig === undefined || config.economyPrediction === undefined
+        ? undefined
+        : createNativeEconomyPrediction(pool, { ...config.economyPrediction, ...economyConfig });
     app = createKernel({
       ...(config.normalQueueLimit === undefined
         ? {}
@@ -336,6 +345,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
             economyMarketRepair: createNativeEconomyMarketRepair(pool, economyMarketBinding, enqueueMarketRepair),
           }),
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+      ...(economyPrediction === undefined ? {} : { economyPrediction }),
       rating: createNativeRatingCapabilities({ clock: defaults.clock }),
       moneyPolicy,
       pool,

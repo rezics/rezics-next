@@ -478,23 +478,45 @@ export function createSpotStore(database: EconomyDatabase, bookId: string) {
           to_char(settled_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "settledAt"`;
         const range = after === null ? '' : 'AND fill_id < $5::text';
         const { rows } = await tx.query<
-          Omit<SpotTrade, 'settledAt'> & { fill_id: string; quoteFeeUnits: string; settledAt: string | null }
+          Omit<SpotTrade, 'settledAt'> & {
+            fill_id: string;
+            quoteFeeUnits: string;
+            settledAt: string | null;
+            baseOperation: string | null;
+            quoteOperation: string | null;
+          }
         >(
-          `(SELECT ${columns} FROM economy.spot_fill
-             WHERE book_id = $1 AND instrument_id = $2 AND maker_order_id = $3 ${range}
-             ORDER BY fill_id DESC LIMIT $4)
-           UNION ALL
-           (SELECT ${columns} FROM economy.spot_fill
-             WHERE book_id = $1 AND instrument_id = $2 AND taker_order_id = $3 ${range}
-             ORDER BY fill_id DESC LIMIT $4)
-           ORDER BY fill_id DESC LIMIT $4`,
+          `WITH matching AS (
+             (SELECT ${columns} FROM economy.spot_fill
+               WHERE book_id = $1 AND instrument_id = $2 AND maker_order_id = $3 ${range}
+               ORDER BY fill_id DESC LIMIT $4)
+             UNION ALL
+             (SELECT ${columns} FROM economy.spot_fill
+               WHERE book_id = $1 AND instrument_id = $2 AND taker_order_id = $3 ${range}
+               ORDER BY fill_id DESC LIMIT $4)
+             ORDER BY fill_id DESC LIMIT $4
+           )
+           SELECT matching.*, settlement.base_transaction_id::text AS "baseOperation",
+                  settlement.quote_transaction_id::text AS "quoteOperation"
+           FROM matching
+           LEFT JOIN economy.spot_settlement AS settlement
+             ON settlement.book_id = $1 AND settlement.fill_id = matching.fill_id
+           ORDER BY matching.fill_id DESC`,
           [bookId, instrumentId, orderId, limit + 1, ...(after === null ? [] : [after])],
         );
         const shown = rows.slice(0, limit);
         return ok({
-          fills: shown.map(({ fill_id, settledAt, ...fill }): SpotOrderFill =>
-            settledAt === null ? { ...fill, status: 'pending' } : { ...fill, status: 'settled', settledAt },
-          ),
+          fills: shown.map(({ fill_id, settledAt, baseOperation, quoteOperation, ...fill }): SpotOrderFill => {
+            if (settledAt === null) return { ...fill, status: 'pending' };
+            if (baseOperation === null || quoteOperation === null)
+              throw new Error('Settled spot fill is missing its wallet statement operations');
+            return {
+              ...fill,
+              status: 'settled',
+              settledAt,
+              statementOperations: { base: baseOperation, quote: quoteOperation },
+            };
+          }),
           after: rows.length > limit ? shown.at(-1)!.fill_id : null,
         });
       });
