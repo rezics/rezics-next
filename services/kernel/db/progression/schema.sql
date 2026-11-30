@@ -1,0 +1,110 @@
+--
+-- PostgreSQL database dump
+--
+
+
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+--
+-- Name: progression; Type: SCHEMA; Schema: -; Owner: -
+--
+
+CREATE SCHEMA progression;
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: xp_entry; Type: TABLE; Schema: progression; Owner: -
+--
+
+CREATE TABLE progression.xp_entry (
+    account_id uuid NOT NULL,
+    track text NOT NULL,
+    version smallint NOT NULL,
+    kind text NOT NULL,
+    entry_id uuid NOT NULL,
+    action_id uuid NOT NULL,
+    source_event_id text,
+    xp_delta integer NOT NULL,
+    reverses_entry_id uuid,
+    reverses_kind text GENERATED ALWAYS AS (
+CASE
+    WHEN (kind = 'correction'::text) THEN 'first_post'::text
+    ELSE NULL::text
+END) STORED,
+    correction_reason text,
+    recorded_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    CONSTRAINT xp_entry_check CHECK ((((kind = 'first_post'::text) AND (xp_delta = 100) AND (source_event_id IS NOT NULL) AND (reverses_entry_id IS NULL) AND (correction_reason IS NULL)) OR ((kind = 'correction'::text) AND (xp_delta = '-100'::integer) AND (source_event_id IS NULL) AND (reverses_entry_id IS NOT NULL) AND (correction_reason IS NOT NULL) AND (correction_reason = ANY (ARRAY['source_withdrawn'::text, 'eligibility_corrected'::text]))))),
+    CONSTRAINT xp_entry_source_event_id_check CHECK (((octet_length(source_event_id) >= 1) AND (octet_length(source_event_id) <= 128))),
+    CONSTRAINT xp_entry_track_check CHECK ((track = 'contribution'::text)),
+    CONSTRAINT xp_entry_version_check CHECK ((version = 1))
+);
+
+
+--
+-- Name: xp_entry xp_entry_account_id_track_version_kind_entry_id_key; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.xp_entry
+    ADD CONSTRAINT xp_entry_account_id_track_version_kind_entry_id_key UNIQUE (account_id, track, version, kind, entry_id);
+
+
+--
+-- Name: xp_entry xp_entry_action_id_key; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.xp_entry
+    ADD CONSTRAINT xp_entry_action_id_key UNIQUE (action_id);
+
+
+--
+-- Name: xp_entry xp_entry_entry_id_key; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.xp_entry
+    ADD CONSTRAINT xp_entry_entry_id_key UNIQUE (entry_id);
+
+
+--
+-- Name: xp_entry xp_entry_pkey; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.xp_entry
+    ADD CONSTRAINT xp_entry_pkey PRIMARY KEY (account_id, track, version, kind);
+
+
+--
+-- Name: xp_entry xp_entry_source_event_id_key; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.xp_entry
+    ADD CONSTRAINT xp_entry_source_event_id_key UNIQUE (source_event_id);
+
+
+--
+-- Name: xp_entry xp_entry_account_id_track_version_reverses_kind_reverses_e_fkey; Type: FK CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.xp_entry
+    ADD CONSTRAINT xp_entry_account_id_track_version_reverses_kind_reverses_e_fkey FOREIGN KEY (account_id, track, version, reverses_kind, reverses_entry_id) REFERENCES progression.xp_entry(account_id, track, version, kind, entry_id);
+
+
+--
+-- PostgreSQL database dump complete
+--
+
+
