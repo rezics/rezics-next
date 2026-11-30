@@ -14461,6 +14461,13 @@ CREATE UNIQUE INDEX candidate_erasure_key ON semantic.candidate USING btree (era
 
 
 --
+-- Name: candidate_isbn_edition_lookup; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX candidate_isbn_edition_lookup ON semantic.candidate USING btree (replace(((statement -> 'value'::text) ->> 'content'::text), '-'::text, ''::text), route, subject_id) WHERE ((property = 'schema:isbn'::text) AND (((statement -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (replace(((statement -> 'value'::text) ->> 'content'::text), '-'::text, ''::text) ~ '^97[89][0-9]{10}$'::text));
+
+
+--
 -- Name: candidate_page; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -14787,6 +14794,13 @@ CREATE INDEX fact_erasure_home_lookup ON semantic.fact USING btree (((route / 16
 --
 
 CREATE UNIQUE INDEX fact_erasure_key ON semantic.fact USING btree (route, erasure_key);
+
+
+--
+-- Name: fact_isbn_edition_lookup; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX fact_isbn_edition_lookup ON semantic.fact USING btree (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text), route, subject_id) WHERE ((kind = 'statement'::text) AND (operation = 'assert'::text) AND (property = 'schema:isbn'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text) ~ '^97[89][0-9]{10}$'::text));
 
 
 --
