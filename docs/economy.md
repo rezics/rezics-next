@@ -85,6 +85,8 @@ Ingest authenticated, distinct external movements by provider namespace, mode an
 movements remain reconciliation obligations. The wallet reports queued and uncertain deposit units separately as
 pending credit. Confirmation or refusal removes those units in the same transaction as the outcome. Spendability
 follows confirmed wallet postings. Funding posts against distinct provider-clearing and chargeback-receivable accounts.
+Wallet statement rows for a withdrawal return or chargeback link the original confirmed posting within that wallet
+and asset. The link carries a statement operation ID and keeps provider movement identities private.
 Withdrawal confirmations use the protected allocation after ordinary hold expiry, and a chargeback recovers only the
 locked spendable value before posting any shortfall separately. Deposit, refund, dispute, reserves, available creator payable and actual
 payout are separate facts. Withdrawal reserves value before rail submission; retry reuses its original dispatch

@@ -36,6 +36,7 @@ export const WALLET_BALANCE_PAGE_LIMIT = 100;
 export type WalletEntry = Readonly<{
   position: string;
   operationId: string;
+  relatedOperationId?: string;
   kind:
     | 'issue'
     | 'transfer'

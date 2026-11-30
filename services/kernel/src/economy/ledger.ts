@@ -1475,27 +1475,52 @@ export function createEconomyLedger(
       return database.read(async (client) => {
         if ((await getAsset(client, bookId, assetId)) === undefined) return failure('asset_missing');
         const cutoff = before === null ? maxInteger : BigInt(before) - 1n;
-        const result = await client.query<Omit<WalletEntry, 'recordedAt'> & { recordedAt: Date }>(
-          `SELECT e.position::text,
+        const result = await client.query<
+          Omit<WalletEntry, 'recordedAt' | 'relatedOperationId'> & {
+            recordedAt: Date;
+            relatedOperationId: string | null;
+          }
+        >(
+          `WITH page AS (
+             SELECT e.*
+             FROM economy.entry AS e
+             WHERE e.book_id = $1 AND e.asset_id = $2 AND e.account_id = $3 AND e.position <= $4::bigint
+               AND EXISTS (SELECT 1 FROM economy.position AS wallet
+                           WHERE wallet.book_id = $1 AND wallet.asset_id = $2 AND wallet.account_id = $3
+                             AND wallet.account_role = 'wallet')
+             ORDER BY e.position DESC LIMIT $5
+           )
+           SELECT e.position::text,
                   CASE WHEN j.namespace = 'wallet' AND j.origin_id = e.account_id THEN j.operation_id
                        ELSE j.transaction_id::text END AS "operationId",
                   CASE j.kind WHEN 'capture_allocation' THEN 'capture'
                               WHEN 'release_allocation' THEN 'release'
                               WHEN 'release_amount' THEN 'release' ELSE j.kind END AS kind,
                   e.posted_delta::text AS "postedDelta",
-                  e.held_delta::text AS "heldDelta", j.recorded_at AS "recordedAt"
-           FROM economy.entry AS e
-           JOIN economy.journal AS j ON j.book_id = e.book_id AND j.asset_id = e.asset_id AND j.transaction_id = e.transaction_id
-           WHERE e.book_id = $1 AND e.asset_id = $2 AND e.account_id = $3 AND e.position <= $4::bigint
-             AND EXISTS (SELECT 1 FROM economy.position AS wallet
-                         WHERE wallet.book_id = $1 AND wallet.asset_id = $2 AND wallet.account_id = $3
-                           AND wallet.account_role = 'wallet')
-           ORDER BY e.position DESC LIMIT $5`,
+                  e.held_delta::text AS "heldDelta", j.recorded_at AS "recordedAt",
+                  original.transaction_id::text AS "relatedOperationId"
+           FROM page AS e
+           JOIN economy.journal AS j ON (j.book_id, j.asset_id, j.transaction_id) = (e.book_id, e.asset_id, e.transaction_id)
+           LEFT JOIN economy.funding_posting AS adjustment
+             ON j.kind IN ('withdrawal_return', 'chargeback')
+             AND (adjustment.book_id, adjustment.asset_id, adjustment.transaction_id)
+               = (e.book_id, e.asset_id, e.transaction_id)
+           LEFT JOIN economy.funding_evidence AS evidence USING (provider_namespace, provider_mode, source_kind, source_id)
+           LEFT JOIN economy.funding_intent AS intent
+             ON (intent.book_id, intent.intent_id) = (evidence.book_id, evidence.intent_id)
+             AND intent.wallet_id = e.account_id
+           LEFT JOIN economy.funding_posting AS original
+             ON (original.provider_namespace, original.provider_mode, original.source_kind, original.source_id)
+               = (intent.provider_namespace, intent.provider_mode, 'movement', intent.confirmed_movement_id)
+             AND (original.book_id, original.asset_id) = (e.book_id, e.asset_id)
+           ORDER BY e.position DESC`,
           [bookId, assetId, accountId, cutoff.toString(), limit + 1],
         );
-        const entries = result.rows
-          .slice(0, limit)
-          .map((row) => ({ ...row, recordedAt: row.recordedAt.toISOString() }));
+        const entries = result.rows.slice(0, limit).map(({ recordedAt, relatedOperationId, ...row }) => ({
+          ...row,
+          recordedAt: recordedAt.toISOString(),
+          ...(relatedOperationId === null ? {} : { relatedOperationId }),
+        }));
         return success({ entries, next: result.rows.length > limit ? entries[entries.length - 1]!.position : null });
       });
     },
