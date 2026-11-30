@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { createBody, day, problem, resourceFixture, type ResourceFixture } from './resource-fixture.ts';
+import { createBody, day, page, problem, resourceFixture, type ResourceFixture } from './resource-fixture.ts';
 let f: ResourceFixture;
 beforeAll(async () => {
-  f = await resourceFixture();
+  f = await resourceFixture({ scopes: ['exposure:open'] });
 }, 120_000);
 afterAll(async () => {
   await f?.close();
@@ -58,6 +59,96 @@ test('Zone resource commands initialize real ownership and preserve receipted CA
   expect(races.map((r) => r.status).sort()).toEqual([200, 412]);
   await f.access.revoke({ route: 0, id: GLOBAL_CONTEXT }, 'owner', 'zone:create');
   expect((await f.call('owner', 'POST', '/v1/zones', input, key)).status).toBe(403);
+}, 180_000);
+
+test('duplicate creates one fresh private layout using current native source authority', async () => {
+  await f.available();
+  const global = { route: 0, id: GLOBAL_CONTEXT };
+  await f.access.grant(global, 'owner', 'collection:create');
+  await f.access.grant(global, 'editor', 'zone:create');
+  await f.access.grant(global, 'operator', 'moderation:takedown');
+  await f.access.grant(PLATFORM_RESOURCE, 'operator', 'exposure:open');
+  const collections = await f.call('operator', 'POST', '/v1/platform/exposure/collections:open', {});
+  expect(collections.status, JSON.stringify(collections.body)).toBe(200);
+  const collection = await f.call('owner', 'POST', '/v1/collections', {
+    title: 'Private mount',
+    visibility: 'private',
+  });
+  expect(collection.status, JSON.stringify(collection.body)).toBe(201);
+
+  const pages = [
+    { route: '', document: page('Current static home', { density: 'compact' }) },
+    { route: 'notes', document: page('Current static notes') },
+  ];
+  const source = await f.call('owner', 'POST', '/v1/zones', {
+    configuration: {
+      labels: { en: 'Published source' },
+      primaryLanguage: 'en',
+      introductions: { en: 'Source introduction' },
+      headerMode: 'auto-hide',
+      pages,
+      scope: ['book/all'],
+    },
+    mounts: [collection.body.collection.id],
+    visibility: 'public',
+  });
+  expect(source.status, JSON.stringify(source.body)).toBe(201);
+  const id = source.body.zone.id as string;
+  const endpoint = `${path(id)}:duplicate`;
+  const naming = { labels: { en: 'New private draft' }, primaryLanguage: 'en' };
+  await f.grant(id, 'editor', 'zone:read');
+  await f.grant(id, 'editor', 'zone:configure');
+  expect((await f.call('editor', 'POST', endpoint, naming, f.conditional('1'))).status).toBe(403);
+  expect((await f.call('owner', 'POST', endpoint, naming, f.conditional('2'))).status).toBe(412);
+  const missingName = await f.call('owner', 'POST', endpoint, { ...naming, labels: {} }, f.conditional('1'));
+  expect(missingName.status).toBe(400);
+  expect(missingName.body.errors).toEqual([{ pointer: '/labels/en', code: 'invalid_format' }]);
+  const before = await f.receipts();
+
+  const key = { 'idempotency-key': JSON.stringify(randomUUID()), ...f.conditional('1') };
+  const result = await f.call('owner', 'POST', endpoint, naming, key);
+  expect(result.status, JSON.stringify(result.body)).toBe(201);
+  const copy = result.body.zone.id as string;
+  expect(copy).not.toBe(id);
+  expect(result.headers.get('location')).toBe(path(copy));
+  expect(result.headers.get('etag')).toBe('"1"');
+  expect((await f.configuration(copy)).body).toMatchObject({ zone: { visibility: 'private', revision: '1' } });
+  expect((await f.configuration(copy)).body.configuration).toEqual({
+    ...naming,
+    headerMode: 'auto-hide',
+    pages,
+    scope: [],
+  });
+  expect((await f.configuration(copy)).body.mounts).toEqual([]);
+  expect((await f.call('anonymous', 'GET', path(copy))).status).toBe(404);
+  expect((await f.call('editor', 'GET', `${path(copy)}/configuration`)).status).toBe(403);
+  expect((await f.configuration(id)).body.mounts).toEqual([collection.body.collection.id]);
+  expect((await f.events(copy)).map(({ type }) => type)).toEqual(['com.rezics.zone.created.v1']);
+  expect(await f.receipts()).toBe(before + 1);
+  const rebound = await f.call('owner', 'POST', endpoint, { ...naming, labels: { en: 'Other draft' } }, key);
+  expect(rebound.status).toBe(422);
+  expect(rebound.body.code).toBe('idempotency_conflict');
+
+  const withheld = await f.call(
+    'operator',
+    'POST',
+    `${path(id)}:takedown`,
+    { pointers: ['/pages/1/document/content/0/props/text'] },
+    f.conditional('1'),
+  );
+  expect(withheld.status, JSON.stringify(withheld.body)).toBe(200);
+  expect((await f.call('owner', 'POST', endpoint, naming, key)).body).toEqual(result.body);
+  expect((await f.call('owner', 'POST', endpoint, naming, f.conditional('1'))).status).toBe(412);
+  const ineligible = await f.call('owner', 'POST', endpoint, naming, f.conditional('2'));
+  expect(ineligible.status, JSON.stringify(ineligible.body)).toBe(409);
+  expect(await f.receipts()).toBe(before + 1);
+
+  const dynamic = await f.create();
+  expect(
+    (await f.call('owner', 'POST', `${path(dynamic.id)}:duplicate`, naming, f.conditional(dynamic.revision))).status,
+  ).toBe(409);
+  await f.access.revoke(global, 'owner', 'zone:create');
+  expect((await f.call('owner', 'POST', endpoint, naming, key)).status).toBe(403);
 }, 180_000);
 test('Zone metadata and own listing disclose only current allowed resources and delete restore use the owner window', async () => {
   await f.available();

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { normalizeDocument } from '@rezics/document';
 import type { PassageNotebook } from '../../src/library/passage-notebook-format.ts';
 import { hostedChaptersFixture } from '../content/support/hosted-chapters-fixture.ts';
+import { nativeOperator } from '../content/support/native-system.ts';
 
 const notebookPath = '/v1/libraryPassageNotebook';
 const bookmarksPath = '/v1/libraryPassageBookmarks';
@@ -9,6 +10,18 @@ const bookmarksPath = '/v1/libraryPassageBookmarks';
 test('a mounted passage notebook restores an admitted block once into the recipient account', async () => {
   const f = await hostedChaptersFixture();
   try {
+    const { system } = f.native;
+    const opening = await system.kernel.handle(
+      new Request('https://content.test/v1/platform/exposure/reading_progress:open', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${nativeOperator(system).bearer}`,
+          'idempotency-key': JSON.stringify(crypto.randomUUID()),
+        },
+      }),
+    );
+    expect(opening.status, await opening.text()).toBe(200);
+
     const blockId = 'opening';
     const chapter = await f.native.thread(
       'published',
