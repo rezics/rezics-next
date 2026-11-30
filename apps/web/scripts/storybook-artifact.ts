@@ -259,6 +259,7 @@ export async function readStorybookArtifactIdentity(
   for (const path of [
     'apps/web/scripts/screenshots.ts',
     'apps/web/scripts/storybook-artifact.ts',
+    'scripts/paraglide-filesystem.ts',
     ...(mode === 'full'
       ? [
           'apps/web/scripts/generate.ts',
