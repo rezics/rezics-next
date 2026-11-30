@@ -99,20 +99,23 @@ function parseCreate(input: unknown): (LoanWrite & { idempotencyKey: string }) |
   };
 }
 
-function parseRevisioned(
-  input: unknown,
-): { loanId: string; revision: number; day: string; idempotencyKey: string } | undefined {
-  if (!isRecord(input)) return undefined;
+function parseRevisionOperand(input: Record<string, unknown>) {
   const loanId = typeof input.loanId === 'string' && uuid.test(input.loanId) ? input.loanId : undefined;
   const revision =
     typeof input.revision === 'number' && Number.isSafeInteger(input.revision) && input.revision >= 1
       ? input.revision
       : undefined;
-  const day = loanCalendarDay(input.dueOn ?? input.returnedOn);
   const idempotencyKey =
     typeof input.idempotencyKey === 'string' && uuid.test(input.idempotencyKey) ? input.idempotencyKey : undefined;
-  if (!loanId || revision === undefined || !day || !idempotencyKey) return undefined;
-  return { loanId, revision, day, idempotencyKey };
+  if (!loanId || revision === undefined || !idempotencyKey) return undefined;
+  return { loanId, revision, idempotencyKey };
+}
+
+function parseRevisioned(input: unknown) {
+  if (!isRecord(input)) return undefined;
+  const operand = parseRevisionOperand(input);
+  const day = loanCalendarDay(input.dueOn ?? input.returnedOn);
+  return operand && day ? { ...operand, day } : undefined;
 }
 
 export async function loadLoansPage(
@@ -146,13 +149,23 @@ export async function loadLoansPage(
       return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
     if (
       result.data.filter !== filter ||
-      ((direction || dueThrough) &&
-        result.data.items.some(({ loan }) => {
-          if (direction && loan.direction !== direction) return true;
-          if (!dueThrough) return false;
-          const dueOn = loanCalendarDay(loan.dueOn);
-          return !dueOn || dueOn > dueThrough;
-        }))
+      result.data.items.some(({ loan }) => {
+        if (direction && loan.direction !== direction) return true;
+        if (loan.state === 'voided')
+          return filter !== 'history' || loan.returnedOn !== null || !loanCalendarDay(loan.voidedOn);
+        if (loan.state === 'returned')
+          return filter !== 'history' || loan.voidedOn !== undefined || !loanCalendarDay(loan.returnedOn);
+        if (
+          filter !== 'open' ||
+          loan.returnedOn !== null ||
+          loan.voidedOn !== undefined ||
+          !['due', 'overdue', 'undated'].includes(loan.state)
+        )
+          return true;
+        if (!dueThrough) return false;
+        const dueOn = loanCalendarDay(loan.dueOn);
+        return !dueOn || dueOn > dueThrough;
+      })
     )
       return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
     return {
@@ -233,6 +246,38 @@ export async function returnLoan(
     );
     if (result.error || !result.data?.loan) return writeLoanFailure(result.status, result.error);
     return { ok: true, loan: result.data.loan, boundary: result.data.boundary };
+  } catch (error) {
+    if (isPlatformClosedError(error) || error instanceof PlatformClosedError) return { ok: false, reason: 'closed' };
+    throw error;
+  }
+}
+
+export async function voidLoan(
+  client: KernelClient,
+  request: Request,
+  sessionEnv: Partial<SessionEnv>,
+  input: unknown,
+): Promise<LoanWriteResult> {
+  const draft = isRecord(input) ? parseRevisionOperand(input) : undefined;
+  if (!draft || draft.revision > 2_147_483_647) return { ok: false, reason: 'invalid' };
+  try {
+    const authorization = await bearer(request, sessionEnv);
+    if (typeof authorization !== 'string') return authorization;
+    const result = await client['copy-loans']({ loanId: draft.loanId }).void.post(
+      { revision: draft.revision },
+      { headers: writeHeaders(authorization, draft.idempotencyKey) },
+    );
+    if (result.error || !result.data?.loan) return writeLoanFailure(result.status, result.error);
+    const { loan, boundary } = result.data;
+    if (
+      loan.id !== draft.loanId ||
+      loan.revision !== draft.revision + 1 ||
+      loan.state !== 'voided' ||
+      loan.returnedOn !== null ||
+      !loanCalendarDay(loan.voidedOn)
+    )
+      return { ok: false, reason: 'unavailable' };
+    return { ok: true, loan, boundary };
   } catch (error) {
     if (isPlatformClosedError(error) || error instanceof PlatformClosedError) return { ok: false, reason: 'closed' };
     throw error;

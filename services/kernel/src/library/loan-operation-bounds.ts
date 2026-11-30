@@ -10,7 +10,7 @@ export const MAX_OPEN_LOAN_PAGE = 100;
 export const MAX_HISTORY_LOAN_PAGE = 50;
 export const MAX_LOAN_GENERATION = 2_147_483_647;
 
-export type LoanHttpOperation = 'list' | 'create' | 'extend' | 'return';
+export type LoanHttpOperation = 'list' | 'create' | 'extend' | 'return' | 'void';
 export type LoanHttpWorkContext = Readonly<{
   operation: LoanHttpOperation;
   request: Request;
@@ -137,6 +137,7 @@ function loanProjection() {
     startedOn: '9999-12-31T00:00:00.000Z',
     dueOn: '9999-12-31T00:00:00.000Z',
     returnedOn: '9999-12-31T00:00:00.000Z',
+    voidedOn: '9999-12-31T00:00:00.000Z',
     revision: MAX_LOAN_REVISION,
     copySubjectId: uuid,
     copyRevision: MAX_LOAN_REVISION,
@@ -150,11 +151,12 @@ function loanProjection() {
 const loanColumns = `l.loan_id::text AS "loanId", l.account_id::text AS "accountId", l.copy_id::text AS "copyId",
        l.direction, l.counterparty_kind AS "counterpartyKind", l.counterparty_name AS "counterpartyName",
        l.counterparty_person_id::text AS "counterpartyPersonId", l.started_on AS "startedOn", l.due_on AS "dueOn",
-       l.returned_on AS "returnedOn", l.revision`;
+       l.returned_on AS "returnedOn", l.voided_on AS "voidedOn", l.revision`;
 const pageColumns = `p.loan_id::text AS "loanId", p.account_id::text AS "accountId", p.copy_id::text AS "copyId",
        p.direction, p.counterparty_kind AS "counterpartyKind", p.counterparty_name AS "counterpartyName",
        p.counterparty_person_id::text AS "counterpartyPersonId", p.started_on AS "startedOn", p.due_on AS "dueOn",
-       p.returned_on AS "returnedOn", p.revision`;
+       p.returned_on AS "returnedOn", p.voided_on AS "voidedOn", p.revision`;
+const openLoan = 'returned_on IS NULL AND voided_on IS NULL';
 const copyJoin = `LEFT JOIN LATERAL (
   SELECT c.subject_id::text AS "copySubjectId", c.revision AS "copyRevision", c.kind AS "copyKind",
          c.status AS "copyStatus", c.disposed_on AS "copyDisposedOn", c.deletion_id::text AS "copyDeletionId"
@@ -178,6 +180,7 @@ export type LoanNativeRow = QueryResultRow & {
   startedOn: string | Date;
   dueOn: string | Date | null;
   returnedOn: string | Date | null;
+  voidedOn: string | Date | null;
   revision: number;
   copySubjectId: string | null;
   copyRevision: number | null;
@@ -266,9 +269,9 @@ export function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow
     const seek = after ? ` AND (l.due_on,l.loan_id)>(${bind(after.day)}::date,${bind(after.id)}::uuid)` : '';
     const sql = `WITH page AS (
       SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
-             l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
+             l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.voided_on,l.revision
         FROM library.copy_loan l
-       WHERE ${owner} AND l.returned_on IS NULL${cutoff}${seek}
+       WHERE ${owner} AND ${openLoan}${cutoff}${seek}
        ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT ${bind(limit)}
     )
     SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
@@ -282,9 +285,9 @@ export function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow
     const size = bind(limit);
     const sql = `WITH page AS (
       SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
-             l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
+             l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.voided_on,l.revision
         FROM library.copy_loan l
-       WHERE ${owner} AND l.returned_on IS NULL AND l.due_on IS NULL AND l.loan_id>${id}::uuid
+       WHERE ${owner} AND ${openLoan} AND l.due_on IS NULL AND l.loan_id>${id}::uuid
        ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT ${size}
     )
     SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
@@ -299,16 +302,16 @@ export function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow
     const size = bind(limit);
     const sql = `WITH candidates AS (
       (SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
-              l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
+              l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.voided_on,l.revision
          FROM library.copy_loan l
-        WHERE ${owner} AND l.returned_on IS NULL AND l.due_on IS NOT NULL
+        WHERE ${owner} AND ${openLoan} AND l.due_on IS NOT NULL
           AND (l.due_on,l.loan_id)>(${day}::date,${id}::uuid)
         ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT ${size})
       UNION ALL
       (SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
-              l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
+              l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.voided_on,l.revision
          FROM library.copy_loan l
-         WHERE ${owner} AND l.returned_on IS NULL AND l.due_on IS NULL
+         WHERE ${owner} AND ${openLoan} AND l.due_on IS NULL
         ORDER BY l.due_on ASC NULLS LAST,l.loan_id ASC LIMIT ${size})
     ), page AS (
       SELECT * FROM candidates ORDER BY due_on ASC NULLS LAST,loan_id ASC LIMIT ${size}
@@ -319,17 +322,18 @@ export function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow
     return pagePlan('loan-page-dated', sql, operands, limit * 2, 2, limit);
   }
 
-  const seek = after ? ` AND (l.returned_on,l.loan_id)<(${bind(after.day)}::date,${bind(after.id)}::uuid)` : '';
+  const closedOn = 'COALESCE(l.returned_on,l.voided_on)';
+  const seek = after ? ` AND (${closedOn},l.loan_id)<(${bind(after.day)}::date,${bind(after.id)}::uuid)` : '';
   const sql = `WITH page AS (
     SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
-           l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.revision
+           l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.voided_on,l.revision
       FROM library.copy_loan l
-     WHERE ${owner} AND l.returned_on IS NOT NULL${seek}
-     ORDER BY l.returned_on DESC,l.loan_id DESC LIMIT ${bind(limit)}
+     WHERE ${owner} AND ${closedOn} IS NOT NULL${seek}
+     ORDER BY ${closedOn} DESC,l.loan_id DESC LIMIT ${bind(limit)}
   )
   SELECT ${pageColumns}, c."copySubjectId",c."copyRevision",c."copyKind",c."copyStatus",c."copyDisposedOn",c."copyDeletionId"
     FROM page p ${copyJoin}
-   ORDER BY p.returned_on DESC,p.loan_id DESC`;
+   ORDER BY COALESCE(p.returned_on,p.voided_on) DESC,p.loan_id DESC`;
   return pagePlan(after ? 'loan-history-next' : 'loan-history-first', sql, operands, limit, 1, limit);
 }
 
@@ -372,7 +376,7 @@ export function loanOpenProbePlan(input: Point): LoanNativePlan<{ loan_id: strin
   return plan(
     'open-loan',
     `SELECT loan_id FROM library.copy_loan WHERE route=$1 AND account_id=$2 AND copy_id=$3
-            AND returned_on IS NULL LIMIT 1`,
+            AND ${openLoan} LIMIT 1`,
     pointOperands(input),
     2,
     1,
@@ -445,21 +449,22 @@ export function loanUpdatePlan(
   next: Loan,
   command: Readonly<{ time: string; transactionId: string }>,
 ): LoanNativePlan<QueryResultRow> {
-  // Extend retains five indexes. Return replaces the three open indexes with
+  // Extend retains five indexes. Closing replaces the three open indexes with
   // the two history indexes and retains the primary and owner indexes.
   // A failed revision CAS consumes the same declaration; it never refunds rows.
-  const indexEntries = next.returnedOn === null ? 5 + 5 : 5 + 4;
+  const indexEntries = next.returnedOn === null && next.voidedOn === undefined ? 5 + 5 : 5 + 4;
   return plan(
     'update',
     `UPDATE library.copy_loan
-        SET due_on=$4, returned_on=$5, revision=$6, updated_at=$7, transaction_id=$8
-      WHERE route=$1 AND account_id=$2 AND loan_id=$3 AND revision=$9 AND returned_on IS NULL`,
+        SET due_on=$4, returned_on=$5, voided_on=$6, revision=$7, updated_at=$8, transaction_id=$9
+      WHERE route=$1 AND account_id=$2 AND loan_id=$3 AND revision=$10 AND ${openLoan}`,
     [
       routeOf(current.accountId),
       current.accountId,
       current.id,
       next.dueOn,
       next.returnedOn,
+      next.voidedOn ?? null,
       next.revision,
       command.time,
       command.transactionId,

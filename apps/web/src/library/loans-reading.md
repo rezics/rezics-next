@@ -9,7 +9,9 @@ for an ID and guessed revision. Both consumers use `LoanControls` and `LoanComma
 selected-copy read implementation remain with their owners.
 
 A row shows supplied work/copy identity, direction, private counterparty text, start/due/return days and native state.
-Review opens a contextual region. Choosing extend or return opens only those fields. Back returns focus to the
+Review opens a contextual region. Choosing extend or return opens only those fields. Void opens an explicit
+confirmation for the selected open revision. The receipt and History show the void date and retain the original
+loan details. Back returns focus to the
 operation button; Close returns focus to Review. Initial and background Copy reads do not move focus. A deliberate
 refresh preserves the mounted controls and focuses the current Inspect or Retry destination only if focus stayed
 with that refresh. After a valid refreshed read, only a settled saved/refused presentation resets in place to current

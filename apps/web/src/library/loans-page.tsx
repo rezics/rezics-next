@@ -9,6 +9,7 @@ import { Exposure } from '../kernel/exposure';
 import type { LoansPageData } from './loans-read';
 import { loansFirstSearch, sameLoansAddress, type LoansAddress } from './loans-query';
 import { loansFilterCopy } from './loans-filter-copy';
+import { loanVoidCopy } from './loans-void-copy';
 import type { LoansOrigin } from './loan-intent';
 import { LoanControls } from './loan-controls';
 import { LoanFacts, LoanIdentity, loanButton, loanQuiet, type LoanItem } from './loan-reading';
@@ -101,7 +102,7 @@ export function LoansPage({
             : address.direction || address.dueThrough
               ? loansFilterCopy(address.locale).noMatches
               : address.filter === 'history'
-                ? m.library_loans_history_empty()
+                ? loanVoidCopy(address.locale).historyEmpty
                 : m.library_loans_empty();
   const firstSearch = loansFirstSearch(address);
   return (
@@ -151,7 +152,7 @@ export function LoansPage({
           tabIndex={-1}
           className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {address.filter === 'history' ? m.library_loans_history() : m.library_loans_open()}
+          {address.filter === 'history' ? m.library_loans_filter_history() : m.library_loans_open()}
         </h2>
         {address.filter === 'open' ? (
           <Link to="/library/copies" className={loanQuiet}>

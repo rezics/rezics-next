@@ -835,7 +835,7 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
     );
     const loan = operationSql(
       `SELECT loan_id FROM library.copy_loan
-     WHERE route=$1 AND account_id=$2 AND copy_id=$3 AND returned_on IS NULL LIMIT 1`,
+     WHERE route=$1 AND account_id=$2 AND copy_id=$3 AND returned_on IS NULL AND voided_on IS NULL LIMIT 1`,
       [input.route, input.accountId, input.copyId],
       {
         candidateKeys: 1,

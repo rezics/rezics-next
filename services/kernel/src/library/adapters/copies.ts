@@ -122,7 +122,7 @@ async function assertNoOpenLoan(
 ): Promise<void> {
   const open = await tx.query(
     `SELECT loan_id FROM library.copy_loan
-     WHERE route=$1 AND account_id=$2 AND copy_id=$3 AND returned_on IS NULL LIMIT 1`,
+     WHERE route=$1 AND account_id=$2 AND copy_id=$3 AND returned_on IS NULL AND voided_on IS NULL LIMIT 1`,
     [route, accountId, copyId],
   );
   if (open.rows.length) throw new CopyConflictError();

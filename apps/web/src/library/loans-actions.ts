@@ -10,6 +10,7 @@ import {
   loadLoansPage,
   returnLoan,
   submitLoan,
+  voidLoan,
   type LoansPageData,
   type LoanWriteResult,
 } from './loans-read';
@@ -80,6 +81,13 @@ export const completeLoan = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<LoanWriteResult> => {
     setResponseHeader('cache-control', 'private, no-store');
     return returnLoan(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+  });
+
+export const voidRecordedLoan = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<LoanWriteResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    return voidLoan(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
 
 export type OpenCopyLoanOutcome =

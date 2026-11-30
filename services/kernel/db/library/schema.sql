@@ -4538,6 +4538,7 @@ CREATE TABLE library.copy_loan (
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL,
     transaction_id uuid NOT NULL,
+    voided_on date,
     CONSTRAINT copy_loan_direction CHECK ((direction = ANY (ARRAY['lent'::text, 'borrowed'::text]))),
     CONSTRAINT copy_loan_due_after_start CHECK (((due_on IS NULL) OR (due_on >= started_on))),
     CONSTRAINT copy_loan_party_kind CHECK ((counterparty_kind = ANY (ARRAY['name'::text, 'person'::text]))),
@@ -4546,7 +4547,8 @@ CREATE TABLE library.copy_loan (
     CONSTRAINT copy_loan_revision_positive CHECK (((revision >= 1) AND (revision <= 2147483647))),
     CONSTRAINT copy_loan_route_account CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT copy_loan_route_copy CHECK ((route = ((get_byte(uuid_send(copy_id), 10) * 256) + get_byte(uuid_send(copy_id), 11)))),
-    CONSTRAINT copy_loan_route_id CHECK ((route = ((get_byte(uuid_send(loan_id), 10) * 256) + get_byte(uuid_send(loan_id), 11))))
+    CONSTRAINT copy_loan_route_id CHECK ((route = ((get_byte(uuid_send(loan_id), 10) * 256) + get_byte(uuid_send(loan_id), 11)))),
+    CONSTRAINT copy_loan_terminal_exclusive CHECK (((returned_on IS NULL) OR (voided_on IS NULL)))
 );
 
 
@@ -4554,7 +4556,7 @@ CREATE TABLE library.copy_loan (
 -- Name: TABLE copy_loan; Type: COMMENT; Schema: library; Owner: -
 --
 
-COMMENT ON TABLE library.copy_loan IS 'Private owner loan history. copy_id is intentionally not a foreign key so returned history survives copy deletion; terminal owner erasure removes loan and generation rows in bounded pages.';
+COMMENT ON TABLE library.copy_loan IS 'Private owner loan history. copy_id is intentionally not a foreign key so closed history survives copy deletion; terminal owner erasure removes loan and generation rows in bounded pages.';
 
 
 --
@@ -9737,35 +9739,35 @@ CREATE INDEX copy_live_subject_created ON library.copy USING btree (route, accou
 -- Name: copy_loan_history_direction_seek; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX copy_loan_history_direction_seek ON library.copy_loan USING btree (route, account_id, direction, returned_on DESC, loan_id DESC) WHERE (returned_on IS NOT NULL);
+CREATE INDEX copy_loan_history_direction_seek ON library.copy_loan USING btree (route, account_id, direction, COALESCE(returned_on, voided_on) DESC, loan_id DESC) WHERE (COALESCE(returned_on, voided_on) IS NOT NULL);
 
 
 --
 -- Name: copy_loan_history_seek; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX copy_loan_history_seek ON library.copy_loan USING btree (route, account_id, returned_on DESC, loan_id DESC) WHERE (returned_on IS NOT NULL);
+CREATE INDEX copy_loan_history_seek ON library.copy_loan USING btree (route, account_id, COALESCE(returned_on, voided_on) DESC, loan_id DESC) WHERE (COALESCE(returned_on, voided_on) IS NOT NULL);
 
 
 --
 -- Name: copy_loan_one_open_per_copy; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE UNIQUE INDEX copy_loan_one_open_per_copy ON library.copy_loan USING btree (route, account_id, copy_id) WHERE (returned_on IS NULL);
+CREATE UNIQUE INDEX copy_loan_one_open_per_copy ON library.copy_loan USING btree (route, account_id, copy_id) WHERE ((returned_on IS NULL) AND (voided_on IS NULL));
 
 
 --
 -- Name: copy_loan_open_direction_due_seek; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX copy_loan_open_direction_due_seek ON library.copy_loan USING btree (route, account_id, direction, due_on, loan_id) WHERE (returned_on IS NULL);
+CREATE INDEX copy_loan_open_direction_due_seek ON library.copy_loan USING btree (route, account_id, direction, due_on, loan_id) WHERE ((returned_on IS NULL) AND (voided_on IS NULL));
 
 
 --
 -- Name: copy_loan_open_due_seek; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX copy_loan_open_due_seek ON library.copy_loan USING btree (route, account_id, due_on, loan_id) WHERE (returned_on IS NULL);
+CREATE INDEX copy_loan_open_due_seek ON library.copy_loan USING btree (route, account_id, due_on, loan_id) WHERE ((returned_on IS NULL) AND (voided_on IS NULL));
 
 
 --

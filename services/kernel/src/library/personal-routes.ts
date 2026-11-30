@@ -654,7 +654,10 @@ const loanPartyResponse = t.Union([
   t.Object({ kind: t.Literal('person'), state: t.Literal('concealed') }, closed),
 ]);
 const loanActionResponse = t.Object(
-  { allowed: t.Boolean(), reason: t.Union([t.Literal('returned'), t.Literal('copy_unavailable'), t.Null()]) },
+  {
+    allowed: t.Boolean(),
+    reason: t.Union([t.Literal('returned'), t.Literal('voided'), t.Literal('copy_unavailable'), t.Null()]),
+  },
   closed,
 );
 const loanRevision = t.Integer({ minimum: 1, maximum: 2_147_483_647 });
@@ -667,10 +670,20 @@ const loanResponse = t.Object(
     startedOn: t.String(),
     dueOn: nullable,
     returnedOn: nullable,
+    voidedOn: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
     revision: loanRevision,
-    state: t.Union([t.Literal('overdue'), t.Literal('due'), t.Literal('undated'), t.Literal('returned')]),
+    state: t.Union([
+      t.Literal('overdue'),
+      t.Literal('due'),
+      t.Literal('undated'),
+      t.Literal('returned'),
+      t.Literal('voided'),
+    ]),
     viewer: t.Object({ state: t.Literal('owner') }, closed),
-    actions: t.Object({ extend: loanActionResponse, return: loanActionResponse }, closed),
+    actions: t.Object(
+      { extend: loanActionResponse, return: loanActionResponse, void: t.Optional(loanActionResponse) },
+      closed,
+    ),
   },
   closed,
 );
@@ -982,10 +995,11 @@ function loanView(
   boundary: LoanDueBoundary,
   people: ReadonlyMap<string, string | null>,
   copyAvailable = true,
+  voidAction?: LoanResponse['actions']['void'],
 ): LoanResponse {
   const state = loanState(loan, boundary);
   const reason: LoanResponse['actions']['extend']['reason'] =
-    state === 'returned' ? 'returned' : copyAvailable ? null : 'copy_unavailable';
+    state === 'returned' || state === 'voided' ? state : copyAvailable ? null : 'copy_unavailable';
   const action: LoanResponse['actions']['extend'] = { allowed: reason === null, reason };
   const counterparty =
     loan.counterparty.kind === 'name'
@@ -1006,10 +1020,11 @@ function loanView(
     startedOn: loan.startedOn,
     dueOn: loan.dueOn,
     returnedOn: loan.returnedOn,
+    ...(typeof loan.voidedOn === 'string' ? { voidedOn: loan.voidedOn } : {}),
     revision: loan.revision,
     state,
     viewer: { state: 'owner' as const },
-    actions: { extend: action, return: action },
+    actions: { extend: action, return: action, ...(voidAction === undefined ? {} : { void: voidAction }) },
   };
 }
 function followView({ targetId, targetType, state, reason, updatedAt, accountId }: Follow) {
@@ -2049,7 +2064,13 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
                     },
               };
               return {
-                loan: loanView(item.loan, page.boundary, people, item.actions.extend.allowed),
+                loan: loanView(
+                  item.loan,
+                  page.boundary,
+                  people,
+                  item.actions.extend.allowed,
+                  owner.scopes.includes('copy:update') ? item.actions.void : undefined,
+                ),
                 copy,
               };
             }),
@@ -2152,6 +2173,42 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           );
           session.record(result);
           set.headers['cache-control'] = 'private, no-store';
+          const boundary = loanDueBoundary((dependencies.clock ?? systemClock)());
+          const people =
+            result.value.counterparty.kind === 'person'
+              ? await loanPeopleDisplay(
+                  config(),
+                  actor,
+                  [result.value.counterparty.personId],
+                  job.deadline,
+                  languageRanges(request.headers.get('accept-language')),
+                )
+              : new Map<string, string | null>();
+          return { loan: loanView(result.value, boundary, people), boundary };
+        });
+      },
+    )
+    .post(
+      '/v1/copy-loans/:loanId/void',
+      {
+        params: t.Object({ loanId: id }),
+        headers: headers(),
+        body: t.Object({ revision: loanRevision }, closed),
+        response: {
+          200: t.Object({ loan: loanResponse, boundary: loanBoundaryResponse }, closed),
+          ...loanWriteFailures(),
+        },
+        detail: { ...detail('copy_loan.void', 'copy:update', true), 'x-private-response': true },
+      },
+      async ({ actor, params, body, headers, admission, job, request, set, session }) => {
+        account(actor);
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        return loanRequest('void', actor, request, job.deadline, { loanId: params.loanId, body }, async () => {
+          const result = await admission.run('normal', job, () =>
+            command(() => loans().voidLoan(actor, params.loanId, body, key, job.deadline)),
+          );
+          session.record(result);
           const boundary = loanDueBoundary((dependencies.clock ?? systemClock)());
           const people =
             result.value.counterparty.kind === 'person'
