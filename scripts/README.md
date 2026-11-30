@@ -888,14 +888,7 @@ remain separate questions for the existing compiler/health chain; this cohort su
    `releaseCheckGit(workspace, manifestOrJournalPath, { settled: true })`.
    Recover any existing publisher journal from its owning checkout and use the same release path. A receiver
    cache identifies a fetched commit by physical run. It does not supply the publisher's original ref or journal.
-   For an abandoned historical publication without a journal, the maintainer may retire the Git ref as source
-   maintenance after the publisher epoch is closed. Pin the live Origin advertisement and the published `dev`
-   head. For each exact ref and candidate, require its full tree and every parent history on `dev`. Confirm
-   terminal receiver custody if available. For an unjoined historical candidate, establish that its publisher
-   epoch is closed, the maximum check lifetime has elapsed, and registered active readers and retained
-   publications do not claim that ref. Use the advertised candidate as the expected old value on deletion
-   and verify the live advertisement afterward. Record the covered source and retirement evidence without
-   retaining a new ref or claiming an original journal, native result, or check settlement.
+   Use [CONTRIBUTING](../CONTRIBUTING.md#historical-check-references) for historical Git source retirement.
    Ref release keeps its two-second foreground bound. Explicit deadline cancellation records the absolute deadline,
    elapsed time and actual Git exit/signal separately from genuine Git rejection; the owned transport group is stopped
    and reaped. Deferred custody retains its first and latest failure and becomes eligible after 60 seconds; eligibility

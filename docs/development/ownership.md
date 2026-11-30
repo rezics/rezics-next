@@ -94,36 +94,7 @@ dependent item; no idle manager or approval relay is required.
 
 ## Worktree lifecycle
 
-The primary checkout integrates and publishes `dev`. Start each independent assignment from the current
-`origin/dev` in one named branch and linked worktree. Write source, tracked documentation and acceptance
-fixtures in that checkout. Reuse it until the outcome lands. Run checks that need source isolation in a
-separate checkout.
-
-1. Read the assigned outcome, commits, staged and unstaged changes, relevant untracked files and handoff.
-   Read the actual changes in their owning modules. Resolve overlaps against the current contract and bring
-   every intended change into a coherent increment on `dev`. For outcomes already delivered, identify the
-   covering commit and the affected entry point. Keep separate unfinished assignments in their owning
-   worktree and branch, with a specific next action.
-2. Integrate the whole batch locally and run the smallest relevant check before publishing `dev`. Reuse
-   matching evidence. Repeat a check only when a change invalidates its result. If concurrent edits keep
-   the primary checkout occupied, use an isolated integration checkout from the current `origin/dev`
-   and fast-forward the primary after those edits have been integrated. Confirm the published target
-   against the live Origin head.
-3. Record the source, covered outcomes, published commit and focused check. Confirm that the worktree is
-   clean, its evidence is still available and its owners and check processes have released it. Remove the
-   worktree, its local branch and any published task branch. Retire the completed task's temporary tags,
-   stashes, snapshots and recovery refs using their recorded identities. Use the expected old tip when
-   deleting a ref that another writer could advance. Verify the checkout and refs are gone.
-
-The completed outcome and its required history live on `dev`. Closure removes temporary history pointers,
-including duplicate local and remote task names. Do not create a backup branch, stash, bundle, or archival
-ref as a substitute for merging. Use existing archives solely to recover unfinished source and remove them
-once their outcomes are published. List any work still open with its owner and next action. Preserve the
-maintained release and legacy reference names.
-
-Check transports and frozen check workspaces follow the [check custody protocol](../../scripts/README.md#trusted-check-run-settlement).
-Keep check results and source disposition distinct. A source retirement record does not establish that a check ran
-or passed.
+See [CONTRIBUTING](../../CONTRIBUTING.md#worktree-lifecycle).
 
 ## Local Codex launch permissions
 

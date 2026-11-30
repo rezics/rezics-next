@@ -1,6 +1,6 @@
 # Development workflow
 
-Start from the assigned outcome and read the owner sections needed for the decision. The
+Follow [CONTRIBUTING](../../CONTRIBUTING.md) for the worktree lifecycle. The
 [rezics-workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) points to the relevant procedures.
 
 [Design the feature](feature-design.md) and [integrate independent increments on `dev`](delivery.md).
@@ -12,7 +12,7 @@ Start from the assigned outcome and read the owner sections needed for the decis
 size budgets.
 
 [Goal definitions](../goals/README.md) describe what must be completed.
-[Direct ownership](ownership.md) covers assignment, design research, modeling, implementation, handoff and worktree consolidation.
+[Direct ownership](ownership.md) covers assignment, design research, modeling, implementation, and handoff.
 [Existing Goal manager identities](supermanager.md) are documented for runtime compatibility, not staffing.
 [Goal tooling](../../tools/goal/README.md) owns dispatch, task state, routing, integration, promotion and recovery.
 

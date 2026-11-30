@@ -151,11 +151,8 @@ Any change under `tools/goal/` is a control-plane task that lands on `main`, whe
 changes outside `tools/goal/` in a separate task targeting `dev`; integrating a control-plane change only into `dev`
 does not make it live. Follow the [control-plane landing mechanics](../../tools/goal/README.md#integration-promotion-culprit-isolation-and-attempt-fencing).
 
-Each execution unit uses one shared worktree for its native Goal session, subagents and Grok CLI. Different units
-use separate worktrees. Assign file ownership before concurrent writes and designate one integration writer for
-staging and coherent commits. Keep identifiers in commit metadata, never code or documents. Preserve other writers'
-unfinished changes; do not reset, stash, clean or rebase shared work. Keep the live checkout stable and address Git
-operations explicitly to the assigned worktree.
+Use the [contribution workflow](../../CONTRIBUTING.md#worktree-lifecycle) for worktrees and cleanup.
+Address Git operations explicitly to the assigned worktree and preserve other writers' unfinished changes.
 [Direct source integration](#direct-source-integration) owns source merging. The controller retains promotion;
 publication keeps its existing owner. Ref updates preserve the current head and peers' required changes.
 
@@ -181,7 +178,7 @@ state, owner links, blockers and next actions. Resume only when authorized.
 
 # Delivery ownership
 
-See [direct ownership](ownership.md) for allocation, independent work and worktree cleanup.
+See [direct ownership](ownership.md) for allocation and independent work.
 [Existing runtime identities](supermanager.md) retain their authorization and incident procedures.
 If first source stalls, inspect the prompt's first writable function and remove irrelevant context or stale
 check demands. Use the existing hourly Traditional Chinese [delivery report](efficiency.md).

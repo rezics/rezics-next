@@ -17,6 +17,8 @@ REZICS is being rebuilt from scratch. This branch holds only what the rewrite ha
 
 - **Reference code.** [Browse useful upstream implementations and pinned clone commands](docs/reference-code.md).
 
+- **Contributing.** [Worktrees, integration, and cleanup](CONTRIBUTING.md).
+
 ## Reading legacy code
 
 ```sh
