@@ -78,10 +78,24 @@ test('an operator sees only the current exact comparison and account preview sta
     await compare();
     expect(onCompare.mock.calls[1]?.[0]).toEqual({ key: original.key, fromVersion: '1', toVersion: '3' });
     await act(async () => {
-      current.resolve({ from: original, to: { ...original, version: 3, title: 'Current draft', state: 'draft' } });
+      current.resolve({
+        from: original,
+        to: {
+          ...original,
+          version: 3,
+          title: 'Current draft',
+          state: 'draft',
+          activeWindow: { startsOn: '2024-02-29', endsOn: '2024-03-01' },
+        },
+      });
     });
     expect(getByRole(comparison, 'status').textContent).toContain('Comparing version 1 with version 3');
     expect(comparison.textContent).toContain('Current draft');
+    expect(comparison.textContent).toContain('First qualifying date (UTC)');
+    expect(comparison.textContent).toContain('Last qualifying date (UTC)');
+    expect(comparison.textContent).toContain('Any date');
+    expect(comparison.textContent).toContain('2024-02-29');
+    expect(comparison.textContent).toContain('2024-03-01');
 
     await act(async () => {
       stale.resolve({ from: original, to: { ...original, version: 2, title: 'Stale draft', state: 'draft' } });

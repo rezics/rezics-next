@@ -26,8 +26,14 @@ export function AchievementDefinitionDraft({
     const key = String(data.get('key')).trim();
     const title = String(data.get('title')).trim();
     const description = String(data.get('description')).trim();
+    const startsOn = String(data.get('startsOn') ?? '');
+    const endsOn = String(data.get('endsOn') ?? '');
     if (!key || !title || !description || !requirements.length) {
       setError('Enter a key, title, description, and at least one source requirement.');
+      return;
+    }
+    if ((startsOn || endsOn) && (!startsOn || !endsOn || startsOn > endsOn)) {
+      setError('Enter both dates and choose a last date on or after the first date.');
       return;
     }
     setError('');
@@ -38,6 +44,7 @@ export function AchievementDefinitionDraft({
       version: Number(data.get('version')),
       ...visibility,
       requirements,
+      ...(startsOn && endsOn ? { activeWindow: { startsOn, endsOn } } : {}),
     });
     if (saved) {
       form.reset();
@@ -75,6 +82,20 @@ export function AchievementDefinitionDraft({
               <Input defaultValue={0} max={100} min={0} name={source} required type="number" />
             </label>
           ))}
+        </fieldset>
+        <fieldset className="grid gap-2">
+          <legend className="mb-1 text-sm font-medium">Active date window</legend>
+          <p className="text-sm text-muted-foreground">
+            Leave both blank to accept contributions on any date. The first and last dates count in UTC.
+          </p>
+          <label className="grid gap-1.5 text-sm font-medium">
+            First qualifying date
+            <Input min="0001-01-01" max="9999-12-31" name="startsOn" type="date" />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Last qualifying date
+            <Input min="0001-01-01" max="9999-12-31" name="endsOn" type="date" />
+          </label>
         </fieldset>
         <fieldset>
           <legend className="mb-1 text-sm font-medium">Visibility</legend>
