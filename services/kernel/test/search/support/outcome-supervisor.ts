@@ -57,6 +57,7 @@ export interface SupervisorObservation {
   authIssuer?: string;
   workerStats?: WorkerStats;
   workerOutput: string;
+  interruptedWorker?: { pid: number; signal: 'SIGKILL' };
   lostAliasResponses?: number;
 }
 
@@ -245,6 +246,7 @@ function supervise(parent: OutcomeRpc) {
   let workerExit: Promise<{ code: number | null; signal: string | null }> | undefined;
   let exited = false;
   let stoppingWorker: Promise<void> | undefined;
+  let restartingWorker = false;
   let operator: Awaited<ReturnType<SemanticOutcomeDriver['fixtures']['person']>> | undefined;
   type Account = Awaited<ReturnType<SemanticOutcomeDriver['fixtures']['person']>>;
   const votersByName = new Map<string, Promise<{ voter: string; accountId: string }>>();
@@ -269,9 +271,24 @@ function supervise(parent: OutcomeRpc) {
       failures.push(error);
     }
   }
-  function stopWorker() {
+  function stopWorker(interrupt = false) {
     return (stoppingWorker ??= (async () => {
-      if (!worker || !workerExit) return;
+      if (!worker || !workerExit) {
+        if (interrupt) throw new Error('No owned worker to interrupt');
+        return;
+      }
+      if (interrupt) {
+        const pid = worker.pid;
+        if (!pid || exited || !worker.kill('SIGKILL')) throw new Error('Could not interrupt the owned worker');
+        const result = await workerExit;
+        workerRpc?.close();
+        if (result.code !== null || result.signal !== 'SIGKILL')
+          throw new Error(
+            `Owned worker did not exit from SIGKILL: ${JSON.stringify(result)}: ${observation.workerOutput}`,
+          );
+        observation.interruptedWorker = { pid, signal: result.signal };
+        return;
+      }
       const errors: unknown[] = [];
       let forced = false;
       const timer = setTimeout(() => {
@@ -711,15 +728,29 @@ function supervise(parent: OutcomeRpc) {
       observation.workerStats = await workerRpc!.request<WorkerStats>('stats', params);
       return snapshot();
     }
+    if (method === 'restartWorker') {
+      const interrupt = params !== undefined;
+      if (interrupt) {
+        exact(params, ['interrupt']);
+        if (params.interrupt !== true) throw new Error('Invalid worker restart option');
+      }
+      if (restartingWorker || stoppingWorker) throw new Error('Owned worker is already stopping or restarting');
+      restartingWorker = true;
+      try {
+        await stopWorker(interrupt);
+        stoppingWorker = undefined;
+        await launchWorker(workerEnvironment!);
+        return snapshot();
+      } catch (error) {
+        if (interrupt && !exited) stoppingWorker = undefined;
+        throw error;
+      } finally {
+        restartingWorker = false;
+      }
+    }
     empty(params);
     if (method === 'nativeCoverage') return nativeCoverage!();
     if (method === 'requestRebuild') return workerRpc!.request('requestRebuild');
-    if (method === 'restartWorker') {
-      await stopWorker();
-      stoppingWorker = undefined;
-      await launchWorker(workerEnvironment!);
-      return snapshot();
-    }
     if (method === 'loseActivationResponse') {
       proxy!.loseAliasResponse(`${prefix}subjects`);
       return null;

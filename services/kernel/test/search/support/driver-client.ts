@@ -42,7 +42,7 @@ export interface DriverClient {
   importReleasedBook(input: ReleasedBookInput): Promise<ReleasedBookReceipt>;
   /** Request ordinary native rebuild allocation without waiting for worker-owned publication. */
   requestRebuild(): Promise<{ generation: number }>;
-  restartWorker(): Promise<SupervisorObservation>;
+  restartWorker(options?: { interrupt: true }): Promise<SupervisorObservation>;
   loseActivationResponse(): Promise<void>;
   nativeCoverage(): Promise<{ nativeKeys: number; engineKeys: number; homes: number; sourceRevision: string }>;
   init(): Promise<SearchDriver>;
@@ -355,7 +355,7 @@ export function createDriverClient(
       return { status: response.status, body: response.body, headers };
     },
     requestRebuild: () => admit('requestRebuild'),
-    restartWorker: () => admit('restartWorker'),
+    restartWorker: (options) => admit('restartWorker', options),
     loseActivationResponse: () => admit('loseActivationResponse'),
     nativeCoverage: () => admit('nativeCoverage'),
     init() {
