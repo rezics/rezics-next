@@ -93,6 +93,7 @@ test('a device passage reopens the exact retained chapter once for the originati
   const address = { ...bookmark.address, documentPosition: { blockId: 'paragraph', offset: 0 as const } };
   navigation.stage('alice', address, href);
   navigation.observe(href);
+  expect(navigation.take('alice', pageFor(id(10), id(11)))).toBeUndefined();
   expect(navigation.take('alice', pageFor())).toEqual(address);
   expect(navigation.take('alice', pageFor())).toBeUndefined();
 
