@@ -2,7 +2,7 @@ import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useSession } from '../../../session/query';
 import { ZonesOwnerWorkspace } from '../../../features/zones/manage/workspace';
-import { changeMyZone, readMyZones } from '../../../features/zones/manage/actions';
+import { changeMyZone, duplicateMyZone, readMyZones } from '../../../features/zones/manage/actions';
 import { listInput } from '../../../features/zones/manage/model';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ZonesPending, ZonesRouteError } from '../../../features/zones/manage/route-feedback';
@@ -73,6 +73,20 @@ function MyZonesRoute() {
         });
       }}
       onReload={() => router.invalidate()}
+      duplicateLayout={{
+        submit: (command, capture): Promise<CommandOutcome> => {
+          if (!lifetime.isCurrent(capture)) return Promise.resolve({ kind: 'stale' });
+          return duplicateMyZone({
+            data: {
+              ...command,
+              expectedReader: capture.observation.reader,
+              admission: capture.observation.admission,
+            },
+            headers: { 'X-CSRF-Token': capture.csrfToken ?? '' },
+          });
+        },
+        navigate: (href) => window.location.assign(href),
+      }}
     />
   );
 }
