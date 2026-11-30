@@ -1,5 +1,6 @@
 import type { SubjectRead } from '@rezics/client';
-import { relatedTarget, type ReleaseStream } from '../model';
+import type { Release } from '@rezics/definitions';
+import { isCatalogueFileType, isReleaseGroupType, isReleaseType, relatedTarget, type ReleaseStream } from '../model';
 import type { ReleaseFidelityRead, ReleaseRow } from '../read';
 
 export type ReleasePageRead = Omit<Extract<ReleaseFidelityRead, { ok: true }>, 'detail'>;
@@ -72,6 +73,16 @@ export type ReleaseReturnReceipt = {
 
 export function rowTarget(row: ReleaseRow, stream: ReleaseStream): string | undefined {
   return stream.direction === 'inverse' ? row.holder : row.statement ? relatedTarget(row.statement) : undefined;
+}
+
+/** The exact disclosed target determines the mounted route, including in mixed or inverse streams. */
+export function releaseRowCompanion(release: Release, row: ReleaseRow, stream: ReleaseStream) {
+  const id = rowTarget(row, stream);
+  const summary = row.summary;
+  if (!id || row.readability !== 'readable' || summary?.id !== id) return;
+  if (isReleaseType(release, summary.type)) return { id, kind: 'release' as const };
+  if (isCatalogueFileType(release, summary.type) || isReleaseGroupType(release, summary.type))
+    return { id, kind: 'file' as const };
 }
 
 export function occurrenceFor(row: ReleaseRow, stream: ReleaseStream): ReleaseOccurrence | undefined {

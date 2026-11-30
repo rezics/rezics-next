@@ -28,6 +28,7 @@ import {
   type VisitWork,
 } from './model';
 import { encodedBytes } from './encoding';
+import { releaseRowCompanion } from './reading/state';
 
 type Endpoint = ReturnType<KernelClient['subjects']>;
 type ForwardPage = NonNullable<Awaited<ReturnType<Endpoint['relations']['get']>>['data']>;
@@ -147,16 +148,6 @@ function factRows(read: SubjectRead, release: Release, properties: string[], loc
     const statements = selectedStatements(read.subject.statements[property]);
     if (!statements.length) return [];
     return [{ property, label: pickText(release.properties[property]?.labels ?? {}, locale), statements }];
-  });
-}
-
-function listedOnPage(rows: ReleaseRow[], detail: string, current: string): boolean {
-  if (detail === current) return false;
-  return rows.some((row) => {
-    if (row.holder === detail) return true;
-    if (row.statement && relatedTarget(row.statement) === detail) return true;
-    if (row.summary?.id === detail) return true;
-    return Object.hasOwn(row.related, detail);
   });
 }
 
@@ -340,9 +331,21 @@ export async function readReleaseFidelity(
               (stream.direction === 'inverse' ? row.holder : row.statement && relatedTarget(row.statement)) ===
                 returnedOccurrence.target,
           )));
-    if (query.detail && exactReturn && stream?.kind === 'release') {
-      const listed = listedOnPage(rows, query.detail, query.id);
-      if (!listed) return { ok: false, reason: 'invalid' };
+    const detailAdmitted =
+      query.detail &&
+      query.detail !== query.id &&
+      stream &&
+      rows.some((row) => {
+        if (
+          returnedOccurrence &&
+          (row.holder !== returnedOccurrence.holder || row.statementId !== returnedOccurrence.statementId)
+        )
+          return false;
+        const companion = releaseRowCompanion(release, row, stream);
+        return companion?.kind === 'release' && companion.id === query.detail;
+      });
+    if (query.detail && exactReturn && !detailAdmitted && !query.returning) return { ok: false, reason: 'invalid' };
+    if (query.detail && exactReturn && detailAdmitted) {
       const selected = await client.subjects({ id: query.detail }).get({
         query: { context, language: query.locale },
         headers,

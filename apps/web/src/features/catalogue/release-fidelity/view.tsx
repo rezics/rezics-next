@@ -52,7 +52,7 @@ import {
   admittedRow,
   occurrenceFor,
   pageIntent,
-  rowTarget,
+  releaseRowCompanion,
   returnReceipt,
   returnReceiptCurrent,
   selectionIntent,
@@ -403,7 +403,7 @@ function ReleaseFidelityLive({
     clearFocus.current = true;
   }
   function inspect(row: ReleaseRow, event: MouseEvent<HTMLButtonElement>) {
-    if (!read?.stream || read.stream.kind !== 'release' || row.readability !== 'readable') return;
+    if (!read?.stream || releaseRowCompanion(read.release, row, read.stream)?.kind !== 'release') return;
     const occurrence = occurrenceFor(row, read.stream);
     if (!occurrence || !admitted) return;
     void startRead(selectionIntent(admitted.address, occurrence), event, admitted);
@@ -959,32 +959,19 @@ function ReleaseFidelityLive({
                 {read.streamState === 'empty' && <p>{m.release_fidelity_related_empty({}, o)}</p>}
                 <ul className="space-y-3">
                   {read.rows.map((row) => {
-                    const target = read.stream ? rowTarget(row, read.stream) : undefined;
+                    const target = read.stream ? releaseRowCompanion(read.release, row, read.stream) : undefined;
                     const occurrence = read.stream ? occurrenceFor(row, read.stream) : undefined;
                     const isSelected = !!occurrence && occurrence.key === selection?.key;
                     const summaryLabel = row.summary?.label?.value || m.subject_value_unlabelled({}, o);
                     const companion =
-                      row.readability === 'readable' &&
-                      row.summary?.label?.value &&
-                      read.stream?.kind === 'file' &&
-                      target
+                      target && row.summary?.label?.value
                         ? destination(
-                            `${subjectHref({ id: target, label: summaryLabel }, locale).href}/file`,
-                            'file',
+                            `${subjectHref({ id: target.id, label: summaryLabel }, locale).href}/${target.kind}`,
+                            target.kind,
                             'inspection',
                             occurrence,
                           )
-                        : row.readability === 'readable' &&
-                            row.summary?.label?.value &&
-                            read.stream?.kind === 'release' &&
-                            target
-                          ? destination(
-                              `${subjectHref({ id: target, label: summaryLabel }, locale).href}/release`,
-                              'release',
-                              'inspection',
-                              occurrence,
-                            )
-                          : undefined;
+                        : undefined;
                     return (
                       <li
                         key={`${row.holder}:${row.statementId}`}
@@ -1034,7 +1021,7 @@ function ReleaseFidelityLive({
                                 link={ReleaseValueLink}
                               />
                             ) : null}
-                            {row.statement && row.readability === 'readable' && read.stream?.kind === 'file' && (
+                            {row.statement && target?.kind === 'file' && (
                               <details className="min-w-0 space-y-3" data-slot="release-occurrence-evidence">
                                 <summary className={summaryClass}>{m.release_fidelity_select_detail({}, o)}</summary>
                                 <ReleaseStatementEvidence
@@ -1056,7 +1043,7 @@ function ReleaseFidelityLive({
                             {row.readability === 'readable' && row.historical && (
                               <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
                             )}
-                            {occurrence && row.readability === 'readable' && read.stream?.kind === 'release' && (
+                            {occurrence && target?.kind === 'release' && (
                               <Button
                                 type="button"
                                 variant="outline"
@@ -1240,9 +1227,15 @@ function restoredReading(
   visit: ReleaseVisit,
 ): ReleaseReadingState {
   const selection = visit.occurrence;
-  if (!selection || read.returned !== 'restored' || !admittedRow(page, selection))
+  const row = selection && admittedRow(page, selection);
+  if (
+    !selection ||
+    read.returned !== 'restored' ||
+    !row ||
+    !read.stream ||
+    releaseRowCompanion(read.release, row, read.stream)?.kind !== 'release'
+  )
     return { kind: 'page', admitted: page };
-  if (page.read.stream?.kind === 'file') return { kind: 'page', admitted: page };
   if (!read.detail || read.detail.subject.context !== visit.context || read.detail.subject.id !== selection.target)
     return { kind: 'selection-unavailable', admitted: page, selection };
   if (!isReleaseType(read.release, read.detail.subject.type))

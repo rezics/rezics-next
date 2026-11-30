@@ -10,6 +10,8 @@ import {
   visitBound,
 } from '../src/features/catalogue/release-fidelity/model';
 import { ReleaseFidelityEntry } from '../src/features/catalogue/release-fidelity/entry';
+import { releaseVisitExample, visitRelease, visitTarget } from '../src/features/catalogue/release-fidelity/examples';
+import { releaseRowCompanion } from '../src/features/catalogue/release-fidelity/reading/state';
 import { catalogueEntries } from '../src/features/catalogue/catalogue-entry';
 import {
   basedOnProperty,
@@ -128,6 +130,27 @@ test('selected detail is one listed related subject; independent detail failure 
   const recovered = await fixture.read(`forward:${basedOnProperty}`, undefined, releaseAlt);
   expect(recovered.ok && recovered.rows.length).toBeGreaterThan(0);
   expect(recovered.ok && recovered.detail).toBeUndefined();
+});
+
+test('native association routes follow the disclosed target of a mixed or inverse stream', async () => {
+  const fixture = releaseVisitExample(undefined, 'rezics:AnimeRelease');
+  const page = await fixture.read('forward:schema:associatedMedia');
+  if (!page.ok || !page.stream || !page.rows[0]?.summary) throw new Error('Expected a native file association');
+  const row = page.rows[0];
+  const mixed = { ...page.stream, kind: 'release' as const };
+  expect(releaseRowCompanion(page.release, row, mixed)).toEqual({ id: visitTarget, kind: 'file' });
+  const inverse = { ...mixed, direction: 'inverse' as const };
+  expect(releaseRowCompanion(page.release, { ...row, holder: visitTarget }, inverse)).toEqual({
+    id: visitTarget,
+    kind: 'file',
+  });
+  expect(releaseRowCompanion(page.release, { ...row, holder: visitRelease }, inverse)).toBeUndefined();
+  expect(releaseRowCompanion(page.release, { ...row, readability: 'concealed' }, mixed)).toBeUndefined();
+  expect(await fixture.read('forward:schema:associatedMedia', undefined, visitTarget)).toEqual({
+    ok: false,
+    reason: 'invalid',
+  });
+  expect(fixture.calls.some((call) => call.path.endsWith(`/subjects/${visitTarget}`))).toBe(false);
 });
 
 test('stale correction keeps the original statement and exact command key', async () => {
