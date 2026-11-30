@@ -10,6 +10,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -20,6 +21,8 @@ import { StudioController, type WorkingDocument } from './controller';
 import { NativeDraftComposer } from './native-draft-composer';
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
+import { BookOutlineImport } from './book-outline-import-view';
+import { outlineHeadingBlocks, type OutlineReviewRow } from './book-outline-import';
 import { StudioDraftNavigation } from './studio-draft-navigation';
 import {
   BookOrganizationCanvas,
@@ -121,6 +124,7 @@ export function StudioWorkbench({
   const [returnToAuthoring, setReturnToAuthoring] = useState(false);
   const [focusHistory, setFocusHistory] = useState(false);
   const writingCanvas = useRef<HTMLElement>(null);
+  const appendOutlineBlocks = useRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>(null);
   const historyHeading = useRef<HTMLHeadingElement>(null);
   const [canvas, setCanvas] = useState<'document' | 'create' | 'organize'>('document');
   const [creationVisited, setCreationVisited] = useState(false);
@@ -195,6 +199,35 @@ export function StudioWorkbench({
     startingBook,
   );
   const blocked = Boolean(state.operation) || unresolved || startingBook;
+  const canImportOutline = Boolean(
+    selected?.source.permissions.edit &&
+    selected.body.profile === 'blocks' &&
+    (selected.source.visibility === undefined || selected.source.visibility === 'draft'),
+  );
+
+  function importOutline(reviewed: DocumentSnapshot, rows: readonly OutlineReviewRow[]) {
+    const live = controller.snapshot();
+    const draft = live.selected;
+    if (
+      !editorCurrent() ||
+      canvas !== 'document' ||
+      view !== 'write' ||
+      historyOpen ||
+      startingBook ||
+      nativeCreationPending ||
+      live.operation ||
+      controller.hasUnresolvedCommand() ||
+      !draft?.source.permissions.edit ||
+      (draft.source.visibility !== undefined && draft.source.visibility !== 'draft') ||
+      draft.conflicted ||
+      draft.snapshotPending ||
+      draft.invalid ||
+      draft.uploading ||
+      draft.body !== reviewed
+    )
+      return 'stale';
+    return appendOutlineBlocks.current?.(reviewed, outlineHeadingBlocks(rows)) ? 'applied' : 'invalid';
+  }
   const navigationFocus = useCallback(
     (target: HTMLElement | null) => (controller.current() && visibleWorkbenchTarget(target) ? target : null),
     [controller],
@@ -897,6 +930,22 @@ export function StudioWorkbench({
                   }
                   onChange={(event) => controller.changeTitle(event.target.value)}
                 />
+                {canImportOutline ? (
+                  <BookOutlineImport
+                    key={`outline:${postId}:${editorGeneration}`}
+                    body={selected.body}
+                    disabled={
+                      canvas !== 'document' ||
+                      blocked ||
+                      nativeCreationPending ||
+                      selected.conflicted ||
+                      selected.snapshotPending ||
+                      selected.invalid ||
+                      selected.uploading
+                    }
+                    apply={importOutline}
+                  />
+                ) : null}
                 <RichTextEditor
                   {...editorPresentation}
                   {...(upload ? { upload } : {})}
@@ -904,6 +953,7 @@ export function StudioWorkbench({
                   lang={editorPresentation?.lang ?? locale}
                   key={`${postId}:${selected.editorGeneration}`}
                   value={selected.body}
+                  appendBlocksRef={appendOutlineBlocks}
                   label={
                     input.profile.kind === 'book'
                       ? m.studio_workspace_chapter_document({}, options)
