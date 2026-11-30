@@ -80,6 +80,7 @@ export function contributionProgressRoutes(
         'x-exposure': `gate:${contributionProgressGate}`,
         'x-authority-resource-types': ['access.account'],
         'x-account-authority': 'self',
+        'x-private-response': true,
         'x-action': 'account:read',
         security: [{ bearerAuth: [] }],
       },
