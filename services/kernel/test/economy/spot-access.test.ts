@@ -17,7 +17,7 @@ import { bookFixtureDatabase } from './fixtures/book-reconciliation-native.ts';
 const issuer = 'https://auth.spot.economy.test';
 const audience = 'https://api.rezics.test';
 const marketPath = '/v1/economy/spot/pair';
-const scopes = ['spot:read', 'spot:place', 'spot:cancel', 'wallet:read'];
+const scopes = ['spot:read', 'spot:place', 'spot:cancel', 'wallet:read', 'viewer_actions:read'];
 const seller = newId(0x6271);
 const second = newId(0x6272);
 const ordinary = newId(0x6273);
@@ -353,6 +353,20 @@ test('an admitted tester trades earned credit once after a partial fill, cancell
     expect(response.status).toBe(200);
     return response.json();
   }
+  async function grantedOperations() {
+    const response = await kernel.handle(
+      new Request('http://kernel.test/v1/viewerActions', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${secondToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ resources: [{ type: 'access.account', id: second }] }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const { resources } = await response.json();
+    const entry = resources.find((resource: { id: string }) => resource.id === second);
+    return entry?.viewerActions?.flatMap((action: { operations: string[] }) => action.operations) ?? [];
+  }
+  expect(await grantedOperations()).toEqual(expect.arrayContaining(['wallet.list', 'spot.list_instruments']));
   expect(await read(credits)).toMatchObject({ available: '1000', posted: '1000', held: '0' });
   const ask = await place(sellerToken, { side: 'sell', price: '100', lots: '2' });
   expect(await work.match('test-credit', 1n)).toMatchObject({ kind: 'ok', value: { status: 'resting' } });
@@ -472,6 +486,9 @@ test('an admitted tester trades earned credit once after a partial fill, cancell
   );
   for (const target of [credits, `${credits}/statement`, fillsPath])
     expect((await call(kernel, target, secondToken)).status).toBe(403);
+  const revokedOperations = await grantedOperations();
+  expect(revokedOperations).not.toContain('wallet.list');
+  expect(revokedOperations).not.toContain('spot.list_instruments');
 }, 30_000);
 
 test('the signed trade feed only exposes settled amounts and seeks across native time and identity ties', async () => {
