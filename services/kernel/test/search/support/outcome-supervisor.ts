@@ -1,11 +1,12 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Persona } from '../../../../../specs/semantic-driver.ts';
-import { routeOf } from '../../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../../src/route/route.ts';
 import { STANDARD_QUESTION_ID } from '../../../src/rating/votes.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { composeSearchNativePorts } from '../../../src/composition/search-native.ts';
 import { systemClock } from '../../../src/clock.ts';
+import { receiptKeysFor } from '../../../src/command/receipt-key.ts';
 import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import {
   createDefaultPublicFilterRuntime,
@@ -30,7 +31,9 @@ import { createReleasedBookImport } from './released-imports.ts';
 import { assertNativeGenerationCoverage } from './native-generation.ts';
 import { createSubjectSourceKeyPages } from '../../../src/semantic/subject-source-key-pages.ts';
 import { subjectGenerations, subjectIndexName } from '../../../src/search/indices.ts';
+import { subjectTarget } from '../../../src/semantic/subject.ts';
 import { searchProxy } from './outcome-proxy.ts';
+import { readSubjectPublicationRoster, type PlannedSubjectPublication } from './subject-publication-roster.ts';
 
 export { searchProxy };
 
@@ -91,6 +94,13 @@ function supervise(parent: OutcomeRpc) {
   let nativePorts: ReturnType<typeof composeSearchNativePorts> | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let nativeCoverage: (() => ReturnType<typeof assertNativeGenerationCoverage>) | undefined;
+  let subjectPublications:
+    | ((
+        plan: readonly PlannedSubjectPublication[],
+        release: string,
+        accountId: string,
+      ) => ReturnType<typeof readSubjectPublicationRoster>)
+    | undefined;
   let preparationClient: Promise<WorkClient> | undefined;
   let releasedBook: ReturnType<typeof createReleasedBookImport> | undefined;
   let proxy: Awaited<ReturnType<typeof searchProxy>> | undefined;
@@ -364,6 +374,12 @@ function supervise(parent: OutcomeRpc) {
       semantic = await createSemanticDriver(
         (config) => {
           if (!config.tokens) throw new Error('Semantic fixtures did not supply session keys');
+          subjectPublications = (plan, release, accountId) =>
+            readSubjectPublicationRoster(config.pool, plan, release, {
+              accountId,
+              receiptKeys: receiptKeysFor(config.pool),
+              homeForKey: (key) => partitionOf(subjectTarget(config.routeKey, accountId, key).route),
+            });
           const ports = searchPorts();
           const { source, ratings } = createRatedSubjectSource(config.pool, config.routeKey, undefined, ports);
           return createKernel({
@@ -448,6 +464,32 @@ function supervise(parent: OutcomeRpc) {
   }
 
   async function operate(method: string, params: unknown) {
+    if (method === 'subjectPublicationRoster') {
+      exact(params, ['plan', 'release']);
+      if (
+        !subjectPublications ||
+        !Array.isArray(params.plan) ||
+        params.plan.length === 0 ||
+        params.plan.length > 256 ||
+        typeof params.release !== 'string' ||
+        !params.release ||
+        params.release.length > 128
+      )
+        throw new Error('Invalid Subject publication roster');
+      const plan = params.plan.map((entry: unknown) => {
+        exact(entry, ['key', 'title']);
+        if (
+          typeof entry.key !== 'string' ||
+          typeof entry.title !== 'string' ||
+          !entry.title ||
+          entry.title.length > 255
+        )
+          throw new Error('Invalid planned Subject publication');
+        return { key: entry.key, title: entry.title };
+      });
+      const editor = await semantic!.fixtures.person('editor');
+      return (await subjectPublications(plan, params.release, editor.accountId)) ?? null;
+    }
     if (method === 'importReleasedBook') {
       releasedBook ??= createReleasedBookImport(semantic!);
       return releasedBook.import(params);
@@ -654,6 +696,7 @@ function supervise(parent: OutcomeRpc) {
           'restartWorker',
           'loseActivationResponse',
           'nativeCoverage',
+          'subjectPublicationRoster',
           'inspect',
           'nativeVoter',
           'nativeVote',

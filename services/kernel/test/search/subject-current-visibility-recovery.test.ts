@@ -433,12 +433,33 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       expect(new Set(plan.map(({ title }) => title)).size).toBe(plan.length);
       await driver.indexing('paused');
       const books: (Awaited<ReturnType<typeof publishBook>> & { key: string; birth: Birth })[] = [];
+      const observePublications = async () => {
+        const startedAtMs = performance.now();
+        const entries = await managed.subjectPublicationRoster(plan, bundledDigest);
+        const readBracketMs = [startedAtMs, performance.now()] as const;
+        if (!entries) throw new Error('The fixed Subject publication roster was unavailable');
+        expect(entries).toEqual(
+          plan.map((entry, offset) => {
+            const accepted = books[offset];
+            return { ...entry, birth: accepted ? { id: accepted.id, home: accepted.home, ...accepted.birth } : null };
+          }),
+        );
+        return { readBracketMs, entries };
+      };
       const counts = new Map<number, number>();
-      for (const request of plan) {
-        const book = await publishBook(driver, request);
-        books.push({ ...book, key: request.key, birth: await birth(book) });
-        counts.set(book.home, (counts.get(book.home) ?? 0) + 1);
-      }
+      const publishPlanned = async (requests: typeof plan) => {
+        for (const request of requests) {
+          const book = await publishBook(driver, request);
+          books.push({ ...book, key: request.key, birth: await birth(book) });
+          counts.set(book.home, (counts.get(book.home) ?? 0) + 1);
+        }
+      };
+      const beforePublications = await observePublications();
+      const midpoint = plan.length / 2;
+      await publishPlanned(plan.slice(0, midpoint));
+      const partialPublications = await observePublications();
+      await publishPlanned(plan.slice(midpoint));
+      const admittedPublications = await observePublications();
       expect(new Set(books.map(({ id }) => id)).size).toBe(plan.length);
       expect(counts.size).toBeGreaterThanOrEqual(2);
       const homeCounts = Array.from(counts, ([home, count]) => ({ home, books: count })).sort(
@@ -541,6 +562,11 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
         'installed-book-observations': {
           clock: 'fixture-monotonic',
           homeCounts,
+          publicationRoster: {
+            before: beforePublications,
+            partial: partialPublications,
+            admitted: admittedPublications,
+          },
           publications: books.map(({ key, title, id, home, birth, enqueueBracketMs }) => ({
             key,
             title,

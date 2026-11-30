@@ -4,6 +4,7 @@ import type { HttpResponse, SearchDriver } from '../../../../../specs/search-dri
 import { createOutcomeRpc } from './outcome-rpc.ts';
 import type { ReleasedBookInput, ReleasedBookReceipt } from './released-imports.ts';
 import type { OwnedResource, SupervisorObservation, SupervisorReady, WireResponse } from './outcome-supervisor.ts';
+import type { PlannedSubjectPublication, SubjectPublicationRosterEntry } from './subject-publication-roster.ts';
 
 const STARTUP_MS = 180_000;
 const OPERATION_MS = 180_000;
@@ -47,6 +48,11 @@ export interface DriverClient {
   restartWorker(options?: { interrupt: true }): Promise<SupervisorObservation>;
   loseActivationResponse(): Promise<void>;
   nativeCoverage(): Promise<{ nativeKeys: number; engineKeys: number; homes: number; sourceRevision: string }>;
+  /** Read the ordinary creation receipts owned by this fixture's editor. */
+  subjectPublicationRoster(
+    plan: readonly PlannedSubjectPublication[],
+    release: string,
+  ): Promise<SubjectPublicationRosterEntry[] | null>;
   init(): Promise<SearchDriver>;
   inspect(options?: { preparation: true }): Promise<SupervisorObservation>;
   ledger(): DriverLedger;
@@ -360,6 +366,7 @@ export function createDriverClient(
     restartWorker: (options) => admit('restartWorker', options),
     loseActivationResponse: () => admit('loseActivationResponse'),
     nativeCoverage: () => admit('nativeCoverage'),
+    subjectPublicationRoster: (plan, release) => admit('subjectPublicationRoster', { plan, release }),
     init() {
       return (initializing ??= (async () => {
         try {

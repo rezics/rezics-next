@@ -261,6 +261,13 @@ coverage for every member after resume. The receipt includes the actual home dis
 resume brackets. Each Book's age bounds use the paused negative cut and its first qualified positive cut for
 each frontier independently. Finite-drain cuts report frontier counts and omit rates.
 
+The private fixture supervisor reads the frozen request roster before submission, after the first four Books,
+and after all eight. It scopes each lookup to the actual fixture editor, command, home and encoded receipt key.
+An admitted slot requires the receipt's Book and the exact native birth event at the receipt position. A slot
+with no receipt is recorded as unborn. A present receipt that lacks matching birth evidence makes the roster
+unavailable. The returned roster carries no receipt-key material. Its observation brackets stay on the fixture
+clock alongside the separate public response brackets.
+
 The finite-drain receipt samples the same worker through the supervisor before the opening cut and after the
 closing cut. Each sample carries its own worker timestamp and the caller's request-to-return bracket.
 `workerClockEnclosure` reports the outer interval on the worker clock only when request order brackets the
