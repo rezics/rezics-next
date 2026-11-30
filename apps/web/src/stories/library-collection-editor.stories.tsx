@@ -137,7 +137,7 @@ async function reviewDuplicateTransfer(canvasElement: HTMLElement) {
   await userEvent.click(within(rows[1]!).getByRole('checkbox'));
   const tools = canvasElement.querySelector<HTMLDetailsElement>('[data-collection-transfer-tools]')!;
   await userEvent.click(tools.querySelector('summary')!);
-  await userEvent.click(await canvas.findByRole('button', { name: 'Weekend reading', exact: true }));
+  await userEvent.click(await canvas.findByRole('button', { name: 'Weekend reading' }));
   const anchor = await waitFor(() => {
     const control = canvasElement.querySelector<HTMLButtonElement>(`[data-move-anchor="${collectionStoryAnchorId}"]`);
     expect(control).toBeEnabled();
@@ -496,7 +496,7 @@ export const DestinationRecovery: Story = {
     await expect(canvas.getByText(m.library_collection_move_receipt_destination_header())).toBeVisible();
     await expect(canvas.getByText(m.library_collection_move_receipt_members_unavailable())).toBeVisible();
     const members = within(canvasElement.querySelector<HTMLElement>('[data-collection-members]')!);
-    await expect(members.queryByRole('link', { name: 'Snow Country', exact: true })).toBeNull();
+    await expect(members.queryByRole('link', { name: 'Snow Country' })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_move_read_current() }));
     await expect(await canvas.findByText(m.library_collection_move_reconciled())).toBeVisible();
     await expect(canvas.getByText(m.library_collection_move_receipt_destination_ready())).toBeVisible();

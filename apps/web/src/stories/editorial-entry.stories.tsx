@@ -74,10 +74,10 @@ async function open(canvasElement: HTMLElement, visitor: 'signed-in' | 'signed-o
   if (visitor === 'signed-in') {
     await waitFor(() => expect(canvasElement.querySelector('[data-session-slot]')).toBeInTheDocument());
   } else {
-    await canvas.findByRole('link', { name: m.account_sign_in(), exact: true });
+    await canvas.findByRole('link', { name: m.account_sign_in() });
   }
   await openReadingOverviewTools(canvasElement);
-  const findTrigger = () => canvas.findByRole('button', { name: m.contribute_title(), exact: true });
+  const findTrigger = () => canvas.findByRole('button', { name: m.contribute_title() });
   const trigger = await findTrigger();
   trigger.focus();
   await expect(trigger).toHaveFocus();

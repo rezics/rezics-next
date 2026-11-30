@@ -286,7 +286,7 @@ type Story = StoryObj<typeof meta>;
 
 async function openDraftNavigation(canvasElement: HTMLElement) {
   const page = within(canvasElement.ownerDocument.body);
-  const trigger = page.queryByRole('button', { name: m.shell_open_navigation(), exact: true });
+  const trigger = page.queryByRole('button', { name: m.shell_open_navigation() });
   if (trigger && trigger.getAttribute('aria-expanded') !== 'true') await userEvent.click(trigger);
 }
 
@@ -295,14 +295,11 @@ export const Empty: Story = { args: { scenario: 'empty' } };
 
 async function previewWorkingDraft(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft, exact: true }));
+  await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
   const form = within(await canvas.findByRole('form', { name: m.studio_account_create() }));
   await userEvent.type(form.getByRole('textbox', { name: m.studio_account_board() }), 'community/fiction');
-  await userEvent.type(
-    form.getByRole('textbox', { name: m.studio_account_title(), exact: true }),
-    'Before the first save',
-  );
-  const editor = form.getByRole('textbox', { name: m.studio_account_body(), exact: true });
+  await userEvent.type(form.getByRole('textbox', { name: m.studio_account_title() }), 'Before the first save');
+  const editor = form.getByRole('textbox', { name: m.studio_account_body() });
   const clipboardData = new DataTransfer();
   clipboardData.setData(
     'text/html',
@@ -310,10 +307,8 @@ async function previewWorkingDraft(canvasElement: HTMLElement) {
   );
   editor.focus();
   editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
-  await waitFor(() =>
-    expect(form.getByRole('button', { name: m.studio_workspace_preview(), exact: true })).toBeEnabled(),
-  );
-  await userEvent.click(form.getByRole('button', { name: m.studio_workspace_preview(), exact: true }));
+  await waitFor(() => expect(form.getByRole('button', { name: m.studio_workspace_preview() })).toBeEnabled());
+  await userEvent.click(form.getByRole('button', { name: m.studio_workspace_preview() }));
   await expect(form.getByText(m.studio_workspace_preview_unsaved())).toBeVisible();
   return { form, editor };
 }
@@ -352,9 +347,9 @@ export const ReturnFromWideInspection: Story = {
     const dialog = within(inspector);
     await expect(inspector.querySelector('pre')?.textContent).toContain('const workingDraft');
     await userEvent.click(dialog.getByRole('button', { name: m.wide_document_inspector_close() }));
-    await userEvent.click(form.getByRole('button', { name: m.studio_workspace_write(), exact: true }));
-    await expect(form.getByRole('textbox', { name: m.studio_account_body(), exact: true })).toBe(editor);
-    await expect(form.getByRole('button', { name: m.editor_undo(), exact: true })).toBeEnabled();
+    await userEvent.click(form.getByRole('button', { name: m.studio_workspace_write() }));
+    await expect(form.getByRole('textbox', { name: m.studio_account_body() })).toBe(editor);
+    await expect(form.getByRole('button', { name: m.editor_undo() })).toBeEnabled();
   },
 };
 
@@ -363,7 +358,7 @@ export const CreationAndReview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const locale = getLocale();
-    await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[locale].newDraft, exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[locale].newDraft }));
     await userEvent.type(
       await canvas.findByRole('textbox', { name: m.studio_account_board({}, { locale }) }),
       'community/fiction',
@@ -422,7 +417,7 @@ export const UncertainIntent: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const locale = getLocale();
-    await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[locale].newDraft, exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[locale].newDraft }));
     await userEvent.type(
       await canvas.findByRole('textbox', { name: m.studio_account_board({}, { locale }) }),
       'community/fiction',
@@ -458,7 +453,7 @@ export const PhoneKeyboardRecovery: Story = {
   globals: { locale: 'ja', viewport: { value: 'phone390', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const navigation = await canvas.findByRole('button', { name: m.shell_open_navigation(), exact: true });
+    const navigation = await canvas.findByRole('button', { name: m.shell_open_navigation() });
     navigation.focus();
     await expect(navigation).toHaveFocus();
     await userEvent.keyboard('{Enter}');

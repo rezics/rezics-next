@@ -374,7 +374,7 @@ export const ExactChapter: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.book_reader_display_reset() }));
     await expect(article).toHaveAttribute('data-size', '17');
     await expect(reader).toHaveAttribute('data-reading-mode', 'flow');
-    await userEvent.click(canvas.getByRole('button', { name: m.book_reader_show_controls(), exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: m.book_reader_show_controls() }));
     await expect(reader).toHaveAttribute('data-reading-mode', 'pinned');
   },
 };
@@ -417,7 +417,7 @@ async function pageRoundTrip({
   await expect(
     canvas.getByRole('link', { name: `${m.book_reader_open_chapter()} · Dawn, an echo / 再読` }),
   ).toHaveAttribute('aria-current', 'location');
-  await userEvent.click(canvas.getAllByRole('button', { name: m.book_reader_contents(), exact: true })[0]!);
+  await userEvent.click(canvas.getAllByRole('button', { name: m.book_reader_contents() })[0]!);
   await expect(canvas.getByRole('link', { name: `${m.book_reader_open_chapter()} · Dawn / 黎明` })).toBeVisible();
 }
 

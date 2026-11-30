@@ -99,7 +99,7 @@ export const NativeZoneInspection: Story = {
   play: async ({ canvasElement }) => {
     let row = await followRow(canvasElement, followingStoryZoneTitle);
     await expect(within(row).getByText(m.library_following_kind_zone(), { exact: true })).toBeVisible();
-    await userEvent.click(within(canvasElement).getByRole('link', { name: m.following_kind_zone(), exact: true }));
+    await userEvent.click(within(canvasElement).getByRole('link', { name: m.following_kind_zone() }));
     await waitFor(() => expect(libraryFollowingStoryReads().at(-1)?.targetType).toBe('zone'));
     row = await followRow(canvasElement, followingStoryZoneTitle);
     await expect(

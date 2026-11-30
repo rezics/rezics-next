@@ -1,7 +1,7 @@
 import { chooseSelectValue } from './select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within, type Mock } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CharacterProfile } from '../features/catalogue/character-profile-view';
 import type { CharacterCommand, CharacterTransport } from '../features/catalogue/character-profile';
@@ -223,7 +223,7 @@ export const UncertainRetry: Story = {
     await expect(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[0]).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.correction_retry() }));
     await expect(canvas.findByRole('link', { name: m.candidate_view_public() })).resolves.toBeVisible();
-    const attempts = args.onAttempt as ReturnType<typeof fn<(command: CharacterCommand) => void>>;
+    const attempts = args.onAttempt as Mock<(command: CharacterCommand) => void>;
     await expect(attempts).toHaveBeenCalledTimes(2);
     await expect(attempts.mock.calls[1]![0]).toEqual(attempts.mock.calls[0]![0]);
   },

@@ -47,8 +47,8 @@ export const Column: Story = {
 const newDraft: Story['play'] = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   const copy = workbenchCopy[getLocale()];
-  const selected = await canvas.findByRole('textbox', { name: m.studio_workspace_title(), exact: true });
-  await userEvent.click(canvas.getByRole('button', { name: copy.newDraft, exact: true }));
+  const selected = await canvas.findByRole('textbox', { name: m.studio_workspace_title() });
+  await userEvent.click(canvas.getByRole('button', { name: copy.newDraft }));
   const form = canvas.getByRole('form', { name: copy.newDraft });
   const title = within(form).getByRole('textbox', { name: m.studio_workspace_new_title() });
   await userEvent.type(title, 'An unsent opening');
@@ -56,7 +56,7 @@ const newDraft: Story['play'] = async ({ canvasElement }) => {
   await userEvent.click(canvas.getByRole('button', { name: copy.returnToDocument }));
   await expect(selected).toBeVisible();
   await expect(form).not.toBeVisible();
-  await userEvent.click(canvas.getByRole('button', { name: copy.newDraft, exact: true }));
+  await userEvent.click(canvas.getByRole('button', { name: copy.newDraft }));
   await expect(title).toHaveValue('An unsent opening');
   await expect(title).toHaveFocus();
 };
@@ -71,7 +71,7 @@ export const ColumnPreparationUnavailable: Story = { args: { profile: 'column', 
 
 const workingPreview: Story['play'] = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  const preview = await canvas.findByRole('button', { name: m.studio_workspace_preview(), exact: true });
+  const preview = await canvas.findByRole('button', { name: m.studio_workspace_preview() });
   await waitFor(() => expect(preview).toBeEnabled());
   await userEvent.click(preview);
   await canvas.findByRole('heading', { name: 'Harbour observations' });

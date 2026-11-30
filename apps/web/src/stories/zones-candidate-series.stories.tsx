@@ -29,14 +29,14 @@ function seriesPage(id: string, route = '') {
 
 async function visibleHeading(canvasElement: HTMLElement, name: string) {
   const canvas = within(canvasElement);
-  await waitFor(() => expect(canvas.getByRole('heading', { name, exact: true })).toBeVisible());
+  await waitFor(() => expect(canvas.getByRole('heading', { name })).toBeVisible());
   return canvas;
 }
 
 async function returnToSeries(canvasElement: HTMLElement, routeHeading: string, routeCopy: string | RegExp) {
   const canvas = await visibleHeading(canvasElement, routeHeading);
   await expect(canvas.getByText(routeCopy)).toBeVisible();
-  await userEvent.click(canvas.getByRole('link', { name: 'Series', exact: true }));
+  await userEvent.click(canvas.getByRole('link', { name: 'Series' }));
   await visibleHeading(canvasElement, 'Series');
 }
 
@@ -51,7 +51,7 @@ export const DevelopmentPreview: Story = {
     await userEvent.click(canvas.getByRole('link', { name: SERIES_CANDIDATE_SUBJECTS[0].label }));
     const subject = await visibleHeading(canvasElement, SERIES_CANDIDATE_SUBJECTS[0].label);
     await expect(subject.getByText(/no series membership or ordering facts/i)).toBeVisible();
-    await userEvent.click(subject.getByRole('link', { name: 'Series', exact: true }));
+    await userEvent.click(subject.getByRole('link', { name: 'Series' }));
     await visibleHeading(canvasElement, 'Series');
   },
 };

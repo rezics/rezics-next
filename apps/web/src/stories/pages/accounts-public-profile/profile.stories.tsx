@@ -119,7 +119,7 @@ export const Human: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = await profileShellReady(context.canvasElement, 'Mira Okabe');
-    const follow = await view.findByRole('link', { name: m.library_follow(), exact: true });
+    const follow = await view.findByRole('link', { name: m.library_follow() });
     await expect(follow).toHaveAttribute(
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/@mira`)}`,

@@ -20,7 +20,7 @@ const page = () => within(document.body);
 const closed = () =>
   waitFor(() => expect(page().queryByRole('dialog', { name: m.shell_navigation() })).not.toBeInTheDocument());
 async function open() {
-  await userEvent.click(page().getByRole('button', { name: m.shell_open_navigation(), exact: true }));
+  await userEvent.click(page().getByRole('button', { name: m.shell_open_navigation() }));
   return within(await page().findByRole('dialog', { name: m.shell_navigation() }));
 }
 const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
@@ -29,7 +29,7 @@ const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
   const before = (title as HTMLInputElement).value;
   const second = args.profile === 'book' ? 'A map drawn from memory' : 'The case for taking the slow ferry';
   const navigation = await open();
-  const choice = await navigation.findByRole('button', { name: second, exact: true });
+  const choice = await navigation.findByRole('button', { name: second });
   choice.focus();
   await userEvent.keyboard('{Enter}');
   await closed();
@@ -41,7 +41,7 @@ const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
     await expect(title).toHaveValue(before);
     await waitFor(() => expect(canvasElement.querySelector('.studio-document-heading h2')).toHaveFocus());
   } else {
-    await waitFor(() => expect(canvas.getByRole('heading', { name: second, exact: true })).toHaveFocus());
+    await waitFor(() => expect(canvas.getByRole('heading', { name: second })).toHaveFocus());
   }
   const selected =
     args.scenario === 'dirty'
@@ -49,7 +49,7 @@ const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
         ? 'The lighthouse before dawn'
         : 'What the harbour keeps'
       : second;
-  await userEvent.click((await open()).getByRole('button', { name: selected, exact: true }));
+  await userEvent.click((await open()).getByRole('button', { name: selected }));
   await closed();
   await waitFor(() => expect(canvasElement.querySelector('.studio-document-heading h2')).toHaveFocus());
 };
@@ -128,7 +128,7 @@ export const MenuDismissalFocus: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1 });
-    const trigger = page().getByRole('button', { name: m.shell_open_navigation(), exact: true });
+    const trigger = page().getByRole('button', { name: m.shell_open_navigation() });
     await open();
     await frames();
     await userEvent.keyboard('{Escape}');
@@ -146,7 +146,7 @@ export const MenuDismissalFocus: Story = {
       await open();
       await frames();
       fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-      const destination = canvas.getByRole('button', { name, exact: true });
+      const destination = canvas.getByRole('button', { name });
       fireEvent.click(destination);
       destination.focus();
       await frames();

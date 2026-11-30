@@ -522,7 +522,7 @@ export const ExplicitPresentationChoice: Story = {
     const canvas = within(canvasElement);
     const mixed = await canvas.findByRole('radio', { name: new RegExp(m.library_collection_mixed_label()) });
     await expect(mixed).toBeChecked();
-    const book = await canvas.findByRole('radio', { name: 'Book', exact: true });
+    const book = await canvas.findByRole('radio', { name: 'Book' });
     await expect(book).not.toBeChecked();
     await userEvent.click(book);
     await expect(book).toBeChecked();

@@ -16,7 +16,7 @@ type Story = StoryObj<typeof meta>;
 
 async function openNavigation(canvasElement: HTMLElement) {
   const page = within(canvasElement.ownerDocument.body);
-  const trigger = page.queryByRole('button', { name: m.shell_open_navigation(), exact: true });
+  const trigger = page.queryByRole('button', { name: m.shell_open_navigation() });
   if (trigger && trigger.getAttribute('aria-expanded') !== 'true') await userEvent.click(trigger);
 }
 
@@ -74,12 +74,10 @@ export const UnavailablePreparationKeepsWritingAvailable: Story = {
 
 const workingPreviewReturnsToDraft: Story['play'] = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  const title = await canvas.findByRole('textbox', { name: m.studio_workspace_title(), exact: true });
+  const title = await canvas.findByRole('textbox', { name: m.studio_workspace_title() });
   const editor = canvasElement.querySelector<HTMLElement>('.tiptap')!;
-  await waitFor(() =>
-    expect(canvas.getByRole('button', { name: m.studio_workspace_preview(), exact: true })).toBeEnabled(),
-  );
-  await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_preview(), exact: true }));
+  await waitFor(() => expect(canvas.getByRole('button', { name: m.studio_workspace_preview() })).toBeEnabled());
+  await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_preview() }));
   const preview = canvas.getByRole('region', { name: m.studio_workspace_preview_region() });
   const reading = within(preview);
   await expect(reading.getByRole('heading', { name: 'Harbour observations' })).toBeVisible();
@@ -89,35 +87,34 @@ const workingPreviewReturnsToDraft: Story['play'] = async ({ canvasElement }) =>
   let dialog = page.getByRole('dialog');
   await userEvent.click(within(dialog).getByRole('button', { name: m.wide_document_code_wrap() }));
   await expect(dialog.querySelector('code')).toHaveTextContent('const readings');
-  await userEvent.click(within(dialog).getByRole('button', { name: m.wide_document_inspector_close(), exact: true }));
+  await userEvent.click(within(dialog).getByRole('button', { name: m.wide_document_inspector_close() }));
   await waitFor(() => expect(page.queryByRole('dialog')).not.toBeInTheDocument());
   await userEvent.click(reading.getByRole('button', { name: m.wide_document_table_inspect() }));
   dialog = page.getByRole('dialog');
   await expect(within(dialog).getByRole('cell', { name: 'East harbour' })).toBeVisible();
-  await userEvent.click(within(dialog).getByRole('button', { name: m.wide_document_inspector_close(), exact: true }));
+  await userEvent.click(within(dialog).getByRole('button', { name: m.wide_document_inspector_close() }));
   await waitFor(() => expect(page.queryByRole('dialog')).not.toBeInTheDocument());
-  await userEvent.click(reading.getByRole('button', { name: m.post_references_title(), exact: true }));
+  await userEvent.click(reading.getByRole('button', { name: m.post_references_title() }));
   dialog = page.getByRole('dialog');
   await userEvent.click(
     within(dialog).getByRole('button', {
       name: m.post_references_entry({ number: 1, label: 'field source' }),
-      exact: true,
     }),
   );
   await expect(within(dialog).getByRole('textbox', { name: m.post_references_destination() })).toHaveValue(
     'https://example.org/harbour?edition=1#notes',
   );
-  await userEvent.click(within(dialog).getByRole('button', { name: m.post_references_return(), exact: true }));
-  await waitFor(() => expect(reading.getByRole('link', { name: 'field source', exact: true })).toHaveFocus());
-  await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_write(), exact: true }));
+  await userEvent.click(within(dialog).getByRole('button', { name: m.post_references_return() }));
+  await waitFor(() => expect(reading.getByRole('link', { name: 'field source' })).toHaveFocus());
+  await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_write() }));
   await expect(title).toBeVisible();
   await expect(canvasElement.querySelector('.tiptap')).toBe(editor);
-  await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_versions(), exact: true }));
-  await canvas.findByRole('heading', { name: m.studio_revision_heading(), exact: true });
-  await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].closeHistory, exact: true }));
+  await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_versions() }));
+  await canvas.findByRole('heading', { name: m.studio_revision_heading() });
+  await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].closeHistory }));
   await expect(title).toBeVisible();
   await expect(canvasElement.querySelector('.tiptap')).toBe(editor);
-  await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_preview(), exact: true }));
+  await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_preview() }));
   await expect(canvas.getByRole('button', { name: m.thread_reveal_spoiler() })).toBeVisible();
 };
 
@@ -143,20 +140,20 @@ export const BookOrganizationDraft: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const copy = workbenchCopy[getLocale()];
-    const title = await canvas.findByRole('textbox', { name: m.studio_workspace_title(), exact: true });
+    const title = await canvas.findByRole('textbox', { name: m.studio_workspace_title() });
     const editor = canvasElement.querySelector('.tiptap');
     await openNavigation(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
     const outline = page.getByRole('region', { name: m.studio_book_outline_label() });
-    await userEvent.click(within(outline).getByRole('button', { name: m.studio_book_add_heading(), exact: true }));
+    await userEvent.click(within(outline).getByRole('button', { name: m.studio_book_add_heading() }));
     const form = canvas.getByRole('form', { name: m.studio_book_add_heading() });
     const placement = within(form).getByRole('textbox', { name: m.studio_book_placement_title() });
     await userEvent.type(placement, 'A retained chapter placement');
     await expect(title).not.toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: copy.returnToDocument, exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: copy.returnToDocument }));
     await expect(title).toBeVisible();
     await expect(canvasElement.querySelector('.tiptap')).toBe(editor);
-    await userEvent.click(canvas.getByRole('button', { name: m.studio_book_organize(), exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: m.studio_book_organize() }));
     await expect(canvas.getByRole('form', { name: m.studio_book_add_heading() })).toBe(form);
     await expect(placement).toHaveValue('A retained chapter placement');
   },

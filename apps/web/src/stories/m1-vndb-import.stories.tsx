@@ -224,7 +224,7 @@ async function inspectCurrentLibrary(canvasElement: HTMLElement) {
   const view = within(root);
   await waitFor(() => expect(root.querySelectorAll('[data-vndb-current-entry]')).toHaveLength(3));
   for (const name of [m.library_layout_list(), m.library_layout_grid(), m.library_layout_table()]) {
-    await userEvent.click(view.getByRole('button', { name, exact: true }));
+    await userEvent.click(view.getByRole('button', { name }));
     expect(root.querySelector('[data-vndb-inspected-entry]')).toBeNull();
     const openers = view.getAllByRole('button', { expanded: false });
     const opener = openers[1]!;

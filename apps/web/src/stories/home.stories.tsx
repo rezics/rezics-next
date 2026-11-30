@@ -112,7 +112,7 @@ export const PartialSources: Story = {
     const results = canvas.getByRole('region', { name: m.home_feed_discovery() });
     await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
     const actions = partial.nextElementSibling as HTMLElement;
-    const retry = within(actions).getByRole('button', { name: m.library_follow_retry(), exact: true });
+    const retry = within(actions).getByRole('button', { name: m.library_follow_retry() });
     await expect(retry).toBeEnabled();
   },
 };
@@ -128,7 +128,7 @@ export const PartialSourcesRetryInteraction: Story = {
     const results = canvas.getByRole('region', { name: m.home_feed_discovery() });
     await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
     const actions = partial.nextElementSibling as HTMLElement;
-    const retry = within(actions).getByRole('button', { name: m.library_follow_retry(), exact: true });
+    const retry = within(actions).getByRole('button', { name: m.library_follow_retry() });
     await expect(retry).toBeEnabled();
     await userEvent.click(retry);
     await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();

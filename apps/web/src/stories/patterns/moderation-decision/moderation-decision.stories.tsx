@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState } from 'react';
-import { expect, fn, userEvent, within, waitFor } from 'storybook/test';
+import { expect, fn, userEvent, within, waitFor, type Mock } from 'storybook/test';
 import { DecisionPageView, DecisionReadStatus, type DecisionAppealAction } from '../../../moderation/decision-page';
 import type { DecisionPage } from '../../../moderation/decision-read';
 import { m } from '../../../paraglide/messages.js';
@@ -170,7 +170,7 @@ export const LostAcknowledgementRetry: Story = {
     view.getByRole('button', { name: m.decision_retry_same() }).focus();
     await userEvent.keyboard('{Enter}');
     await expect(await view.findByText(m.decision_appeal_pending())).toHaveFocus();
-    const calls = (args.onAppeal as ReturnType<typeof fn<DecisionAppealAction>>).mock.calls;
+    const calls = (args.onAppeal as Mock<DecisionAppealAction>).mock.calls;
     await expect(calls).toHaveLength(2);
     await expect(calls[1]![0]).toBe(calls[0]![0]);
   },

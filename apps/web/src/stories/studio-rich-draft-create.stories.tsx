@@ -166,7 +166,7 @@ type Story = StoryObj<typeof meta>;
 
 async function compose(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft, exact: true }));
+  await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
   const form = await canvas.findByRole('form', { name: m.studio_account_create() });
   const fields = within(form);
   await userEvent.type(fields.getByRole('textbox', { name: m.studio_account_board() }), id(7));
@@ -242,8 +242,8 @@ export const AcknowledgedTransition: Story = {
     const editor = await canvas.findByRole('textbox', { name: m.studio_workspace_article_document() });
     await expect(editor.querySelector('h2')).toHaveTextContent('Before the boats return');
     await expect(editor.querySelector('table')).toHaveTextContent('Two returning boats');
-    await expect(canvas.getByRole('heading', { name: title, exact: true })).toHaveFocus();
-    await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft, exact: true }));
+    await expect(canvas.getByRole('heading', { name: title })).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
     await expect(fields.getByRole('textbox', { name: m.studio_account_title() })).toHaveValue('');
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].returnToDocument }));
     await userEvent.click(editor);
@@ -261,7 +261,7 @@ export const VisitReplacement: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Replace account visit' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Finish old response' }));
     await expect(editor).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft, exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
     const destination = canvas.getByRole('textbox', { name: m.studio_account_board() });
     await userEvent.click(destination);
     await expect(destination).toHaveValue('');
