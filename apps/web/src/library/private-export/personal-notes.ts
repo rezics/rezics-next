@@ -34,7 +34,7 @@ export function createPersonalNotesArtifact(
     const selected = readOwnedPersonalNote(readRecord('annotations', row), owner);
     if (!selected) return null;
     const { note, subjectId } = selected;
-    notes.set(subjectId, {
+    notes.set(subjectId.toLowerCase(), {
       note,
       subject: { id: subjectId, href: `https://rezics.com/subjects/${subjectId}` },
       sourceRecords: [],
@@ -46,7 +46,7 @@ export function createPersonalNotesArtifact(
     const record = readRecord('provenance', row);
     if (record?.section !== 'provenance' || record.accountId !== owner || typeof record.subjectId !== 'string')
       continue;
-    const note = notes.get(record.subjectId);
+    const note = notes.get(record.subjectId.toLowerCase());
     const { observation } = record;
     if (!note || !observation || typeof observation !== 'object' || Array.isArray(observation)) continue;
     const { provider, recordId } = observation;
@@ -59,6 +59,6 @@ export function createPersonalNotesArtifact(
   return {
     filename: 'rezics-personal-notes.json',
     mediaType: 'application/json',
-    bytes: new TextEncoder().encode(JSON.stringify(body)),
+    bytes: new TextEncoder().encode(JSON.stringify(body, null, 2)),
   };
 }
