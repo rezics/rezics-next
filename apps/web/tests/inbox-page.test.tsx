@@ -744,6 +744,108 @@ test('Mention follows a sparse page and returns to the exact filtered cursor', a
   }
 });
 
+test('Inbox catches up on one exact conversation and acknowledges only the selected notice', async () => {
+  const attempts: InboxNoticeSeenAttempt[] = [];
+  const acknowledged = new Set<string>();
+  const fromThread = (id: string, threadId: string, kind = 'reply') => {
+    const reportId = kind === 'moderation_decision' ? 'private-report' : null;
+    return {
+      id,
+      kind,
+      createdAt: '2026-10-29T10:00:00.000Z',
+      unread: !acknowledged.has(id),
+      actorId: reportId ? null : 'actor',
+      actor: reportId
+        ? { state: 'system', displayName: 'Moderation team', handle: null, avatar: null, avatarUrl: null }
+        : {
+            state: 'available',
+            accountId: 'actor',
+            displayName: 'Momo',
+            handle: null,
+            avatar: null,
+            avatarUrl: null,
+            automated: false,
+          },
+      threadId,
+      postId: id,
+      decisionId: null,
+      reportId,
+      target: {
+        state: 'available',
+        threadId,
+        postId: id,
+        boardId: 'board',
+        threadTitle: 'Shared title',
+        boardTitle: null,
+      },
+      summary: 'Discussion activity',
+      actions: {
+        open: reportId ? { kind: 'report_outcome', reportId } : { kind: 'thread_post', threadId, postId: id },
+        markSeen: { method: 'POST', path: `/v1/accounts/alice/notifications/${id}:markSeen` },
+      },
+    };
+  };
+  const view = await mountRouted(
+    async ({ selection, kind }) => {
+      const rows = [
+        fromThread('chosen', 'thread'),
+        fromThread('other-thread', 'different'),
+        fromThread('sibling', 'thread'),
+        fromThread('private-outcome', 'thread', 'moderation_decision'),
+        fromThread('board-update', 'thread', 'board_activity'),
+      ];
+      const page = reads.decodeInboxPage(
+        reads.nativeInboxEnvelope(kind ? [] : rows, null, 'alice', selection, kind),
+        'alice',
+      );
+      const resolved = await reads.resolveInboxItems(page, (_, { id, postId }) => `/threads/${id}#post-${postId}`);
+      return { signedIn: true, state: 'ready', ...resolved };
+    },
+    async (attempt) => {
+      attempts.push(attempt);
+      acknowledged.add(attempt.noticeId);
+    },
+  );
+  const group = () => view.host.querySelector<HTMLDetailsElement>('details[data-inbox-conversation]');
+  const row = (id: string) => view.host.querySelector<HTMLElement>(`[data-notice-id="${id}"]`);
+  const action = () => row('chosen')?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]');
+  try {
+    await view.settle(() => !!group());
+    expect(view.host.querySelectorAll('details[data-inbox-conversation]')).toHaveLength(1);
+    expect(group()?.open).toBe(false);
+    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_unread_count({ count: '2' }));
+    expect(
+      [...group()!.querySelectorAll<HTMLElement>('[data-notice-id]')].map((element) => element.dataset.noticeId),
+    ).toEqual(['chosen', 'sibling']);
+    for (const id of ['other-thread', 'private-outcome', 'board-update'])
+      expect(row(id)?.closest('details[data-inbox-conversation]')).toBeNull();
+
+    await act(async () => {
+      group()!.open = true;
+      row('chosen')!
+        .querySelector('a[href]')!
+        .dispatchEvent(new window.MouseEvent('click', { bubbles: true, button: 0 }));
+    });
+    await view.settle(() => view.router.state.location.pathname === '/threads/thread');
+    expect(attempts).toEqual([]);
+    await act(async () => view.router.history.back());
+    await view.settle(() => !!action() && document.activeElement === action());
+    expect(group()?.open).toBe(true);
+
+    await act(async () => action()!.click());
+    await view.settle(() => row('chosen')?.dataset.unread === 'false');
+    expect(attempts.map(({ accountId, noticeId }) => [accountId, noticeId])).toEqual([['alice', 'chosen']]);
+    expect(row('sibling')?.dataset.unread).toBe('true');
+    expect(row('other-thread')?.dataset.unread).toBe('true');
+    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_notice_unread());
+
+    await view.click(m.inbox_kind_mention());
+    await view.settle(() => !row('chosen') && !group());
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('a missing returned notice names the changed result, focuses the heading, and offers a fresh first-page read', async () => {
   const queries: InboxPageQuery[] = [];
   const noticeAcknowledgements: InboxNoticeSeenAttempt[] = [];

@@ -45,6 +45,11 @@ thread page; board subscription management remains in the existing Settings Watc
 **Decision:** Page reads and target navigation never imply acknowledgement; only the selected-item command or the
 owner-admitted displayed boundary may mark notices read. Unread continuation does not admit bulk mark-through.
 
+Inbox groups replies, mentions and thread-watch notices when their admitted destinations match the same exact
+thread on the current page. Each expandable group shows its loaded unread count. The original notice destinations
+and individual acknowledgements stay inside the group. Returning from an unread member reopens its group before
+restoring focus. The account unread summary continues to use its own native observation.
+
 **Decision:** Native All/Unread and the optional Mention filter are part of the Inbox page identity. Duplicate notice IDs on one page keep native order
 and the latest details; a successful page replaces the retained window rather than accumulating earlier rows.
 
