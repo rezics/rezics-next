@@ -53,7 +53,7 @@ export function AuthPage({
         {identity}
         {returnToSecurity ? (
           <nav className="auth-operation-exit" aria-label={m.auth_security_heading()}>
-            <a ref={returnRef} className="pointer-coarse:hitbox-y-2" href="/security">
+            <a ref={returnRef} href="/security">
               <ArrowLeft aria-hidden="true" size={16} />
               {m.auth_account_operation_return()}
             </a>

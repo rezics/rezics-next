@@ -310,23 +310,22 @@ test('consent reduction posts only the selected third-party grant and never trea
   expect(calls).toHaveLength(0);
 });
 
-async function miraTouchPoint(control: Locator, wraps = false) {
+async function touchPoint(control: Locator) {
   await control.evaluate((node) => node.scrollIntoView({ block: 'center' }));
   const size = await control.boundingBox();
-  if (wraps) expect(size?.height).toBeGreaterThan(28);
-  else expect(size?.height).toBe(28);
+  expect(size?.height).toBeGreaterThanOrEqual(44);
   expect(size?.width).toBeGreaterThanOrEqual(44);
   const target = await control.evaluate((node) => {
     const { left, top, width, height } = node.getBoundingClientRect();
     const x = left + width / 2;
     const centerY = top + height / 2;
     const hits = (pointY: number) => node.contains(document.elementFromPoint(x, pointY));
-    const edge = Math.max(21.5, height / 2 + 4);
+    const edge = height / 2 - 1;
     return { x, y: centerY + edge - 1.5, hitsTop: hits(centerY - edge), hitsBottom: hits(centerY + edge) };
   });
   expect(target.hitsTop).toBe(true);
   expect(target.hitsBottom).toBe(true);
-  return { x: target.x, y: target.y };
+  return { x: target.x, y: target.y, position: { x: size!.width / 2, y: size!.height - 4 } };
 }
 
 // Deferred browser coverage: use the default routes, shell, styles and native adapters.
@@ -458,8 +457,8 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
         expect(await prerequisites.locator('a[href="/security"]').count()).toBe(1);
         await boundedReview();
         await confirmation.fill(copy.auth_account_delete_confirmation_phrase);
-        const deletePoint = await miraTouchPoint(deletion);
-        await page.touchscreen.tap(deletePoint.x, deletePoint.y);
+        const deletePoint = await touchPoint(deletion);
+        await deletion.tap({ position: deletePoint.position });
         const refusal = page.getByRole('alert').filter({ hasText: copy.auth_account_delete_denied });
         await refusal.waitFor();
         expect(writes.map(({ path }) => path)).toEqual(['/account-operations/approve']);
@@ -489,7 +488,7 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
         const beforeExit = writes.length;
         const exit = page.locator('.auth-operation-exit a');
         expect(await exit.getAttribute('href')).toBe('/security');
-        await miraTouchPoint(exit);
+        await touchPoint(exit);
         await exit.focus();
         expect(await exit.evaluate((link) => document.activeElement === link)).toBe(true);
         await exit.click();
@@ -536,7 +535,7 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
           route.fulfill({ status: 403, json: { error: 'account_operation_denied', effect_status: 'not_applied' } }),
         );
         await visit('/operators/transfer?return_to=%2F%2Funtrusted.example');
-        expect((await page.locator('#transfer-request-file').boundingBox())?.height).toBe(28);
+        expect((await page.locator('#transfer-request-file').boundingBox())?.height).toBe(44);
         await page.locator('#transfer-subject').fill(subject);
         await page.locator('#transfer-destination').fill(destination);
         await page.getByRole('button', { name: copy.auth_transfer_prepare, exact: true }).click();
@@ -550,7 +549,7 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
         await boundedReview();
         await page.setViewportSize({ width: 390, height: 844 });
         const manual = page.locator('summary').filter({ hasText: copy.auth_transfer_handoff_manual_acceptance });
-        await miraTouchPoint(manual, locale === 'en');
+        await touchPoint(manual);
         const acceptance = page.locator('#transfer-acceptance');
         await manual.press('Enter');
         expect(await acceptance.isVisible()).toBe(true);
@@ -729,7 +728,7 @@ test('Default Security and deletion flows show a genuine recognizable current si
       expect(await details.getAttribute('open')).toBe('');
       await summary.press('Space');
       expect(await details.getAttribute('open')).toBeNull();
-      const point = await miraTouchPoint(summary);
+      const point = await touchPoint(summary);
       await page.touchscreen.tap(point.x, point.y);
       expect(await details.innerText()).toContain(state.sessionAccountId);
     }
@@ -781,7 +780,7 @@ test('Default Security and deletion flows show a genuine recognizable current si
           return Promise.reject(new TypeError('Failed to fetch'));
         };
       });
-      const interruptedPoint = await miraTouchPoint(retry);
+      const interruptedPoint = await touchPoint(retry);
       await page.touchscreen.tap(interruptedPoint.x, interruptedPoint.y);
       await page.waitForFunction(() => window.fetch.name !== 'interruptIdentityRead');
       await retry.waitFor();
@@ -790,7 +789,7 @@ test('Default Security and deletion flows show a genuine recognizable current si
       );
       expect(await page.locator('.auth-card').innerText()).not.toContain(secondEmail);
 
-      const retryPoint = await miraTouchPoint(retry);
+      const retryPoint = await touchPoint(retry);
       await page.touchscreen.tap(retryPoint.x, retryPoint.y);
       await assertIdentity(secondEmail, 'security');
 

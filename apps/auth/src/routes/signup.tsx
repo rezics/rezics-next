@@ -1051,7 +1051,7 @@ function SignupForm({
               <span>{m.auth_signup_heading()}</span>
             </div>
             <AuthActions>
-              <Button type="submit" aria-busy={false}>
+              <Button type="submit" size="lg" aria-busy={false}>
                 {m.auth_signup_heading()}
               </Button>
             </AuthActions>

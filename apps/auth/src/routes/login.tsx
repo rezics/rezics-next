@@ -556,7 +556,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
                 <section aria-label={m.auth_login_password()} className="grid min-w-0 content-start gap-3">
                   <h3 className="text-base font-medium">{m.auth_login_password()}</h3>
                   <AuthActions>
-                    <Button type="submit" disabled={pending} aria-busy={pending && !passkeyPending}>
+                    <Button type="submit" size="lg" disabled={pending} aria-busy={pending && !passkeyPending}>
                       {m.auth_login_heading()}
                     </Button>
                   </AuthActions>

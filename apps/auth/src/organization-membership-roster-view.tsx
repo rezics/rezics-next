@@ -102,9 +102,7 @@ export function OrganizationMembershipRoster({
                           details.querySelector('summary')?.focus();
                       }}
                     >
-                      <summary className="auth-disclosure pointer-coarse:hitbox-y-2">
-                        {m.auth_members_account_address()}
-                      </summary>
+                      <summary className="auth-disclosure">{m.auth_members_account_address()}</summary>
                       <code className="break-all">{holder.accountId}</code>
                     </details>
                   </div>
