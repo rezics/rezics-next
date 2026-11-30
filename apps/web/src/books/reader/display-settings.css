@@ -79,3 +79,13 @@
 .book-reading-display[data-punctuation='strict'] .post-reading-document * {
   line-break: strict;
 }
+
+@media (hover: none) and (pointer: coarse) and ((width < 40rem) or (height < 40rem)) {
+  [data-slot='hosted-book-reader'][data-mobile-tools='hidden']
+    :is([data-book-reader-tools], [data-slot='reading-position'], [data-slot='post-reading-controls']):not(
+      :focus-within
+    ) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

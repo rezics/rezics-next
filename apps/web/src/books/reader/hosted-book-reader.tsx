@@ -24,6 +24,7 @@ import { ShellContextNavigation } from '../../shell/contextual-navigation';
 import { BookOutlineView } from './outline';
 import { ReaderWorkspace } from './reader-workspace';
 import { BookDisplaySettings, useBookDisplay } from './display-settings';
+import { useMobileReaderTools } from './mobile-tools';
 import { sameBookLanguagePreference } from './languages';
 import { BookLanguageControls } from './language-controls';
 import { ChapterProgress } from './chapter-progress';
@@ -237,6 +238,10 @@ function BookReaderView({
   const isPageCurrent = useCallback(
     () => reader.current() && reader.getSnapshot() === state && state.state === 'ready',
     [reader, state],
+  );
+  const { hidden: mobileToolsHidden, ...bodyTouches } = useMobileReaderTools(
+    page?.kind === 'chapter' && state.state === 'ready' ? state : null,
+    isPageCurrent,
   );
   const checkpointPosition = useMemo(
     () => createCheckpointPosition(page, article, isPageCurrent),
@@ -522,7 +527,10 @@ function BookReaderView({
         }
         controls={
           page?.kind === 'chapter' && !offline ? (
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-1">
+            <div
+              data-book-reader-tools
+              className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-1"
+            >
               <Button
                 className={cn(control, readingControl, 'gap-2 px-2')}
                 variant="ghost"
@@ -566,6 +574,7 @@ function BookReaderView({
         locale={locale}
         readingMode={pinNavigation ? 'pinned' : 'flow'}
         pinReadingPosition={pinCheckpoint}
+        mobileToolsHidden={mobileToolsHidden}
       >
         {page?.kind === 'chapter' ? (
           <>
@@ -574,7 +583,7 @@ function BookReaderView({
                 {m.book_reader_language_location_unavailable({}, options)}
               </p>
             )}
-            <div className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
+            <div data-book-reader-tools className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
               <BookDisplaySettings {...display} locale={locale} />
               {languageSource && (
                 <BookLanguageControls
@@ -588,6 +597,7 @@ function BookReaderView({
             </div>
             <article
               ref={article}
+              {...bodyTouches}
               data-size={display.display.size}
               data-width={display.display.width}
               data-face={display.display.face}
@@ -623,6 +633,7 @@ function BookReaderView({
             ) : null}
             {!offline ? (
               <nav
+                data-book-reader-tools
                 aria-label={m.book_reader_navigation({}, options)}
                 className={`${pinNavigation ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10' : ''} grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 bg-background/95 pb-[env(safe-area-inset-bottom)] [overflow-wrap:anywhere]`}
               >
@@ -640,7 +651,9 @@ function BookReaderView({
                 {step(page.next, true)}
               </nav>
             ) : (
-              <div className={pinNavigation ? 'sticky bottom-0 z-10 bg-background' : undefined}>{progress}</div>
+              <div data-book-reader-tools className={pinNavigation ? 'sticky bottom-0 z-10 bg-background' : undefined}>
+                {progress}
+              </div>
             )}
           </>
         ) : page?.kind === 'contents' ? (
