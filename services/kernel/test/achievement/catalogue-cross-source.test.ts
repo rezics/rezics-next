@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { recordAchievementEvidence } from '../../src/achievement/award.ts';
+import { createAchievementCatalogueEffect } from '../../src/achievement/catalogue-observation-work.ts';
 import { createAchievementDraft, publishAchievementDefinition } from '../../src/achievement/definitions.ts';
-import { createAchievementEffect } from '../../src/achievement/effect.ts';
 import { readPublicPostPublication } from '../../src/content/public-opening-publication.ts';
 import { registerEffects, relayEffects } from '../../src/events/effects.ts';
 import { realmAwareContentAccess } from '../../src/http/kernel.ts';
@@ -24,9 +24,7 @@ function urlStatement(url: string) {
 }
 
 test('two approved posts and an adopted correction qualify the actual contributor exactly once', async () => {
-  const effects = registerEffects([
-    createAchievementEffect({ catalogue: readAdoptedContributionEvidence, includePosts: false }),
-  ]);
+  const effects = registerEffects([createAchievementCatalogueEffect()]);
   const fixture = await postPublicationFixture();
   try {
     const { author, pool, system } = fixture;
