@@ -603,6 +603,8 @@ function BookReaderView({
               data-face={display.display.face}
               data-indent={display.display.indent}
               data-spacing={display.display.spacing}
+              data-line-spacing={display.display.lineSpacing}
+              data-paragraph-spacing={display.display.paragraphSpacing}
               data-punctuation={display.display.punctuation}
               aria-labelledby={headingId}
               lang={page.language ?? ''}

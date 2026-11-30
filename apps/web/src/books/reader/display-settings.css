@@ -71,6 +71,14 @@
 .book-reading-display[data-indent='true'] .post-reading-document > p {
   text-indent: 2em;
 }
+.book-reading-display[data-line-spacing='relaxed'] .post-reading-document > p,
+.book-reading-display[data-line-spacing='relaxed'] .post-reading-document > blockquote > p,
+.book-reading-display[data-line-spacing='relaxed'] .post-reading-document > :is(ul, ol) > li > p {
+  line-height: 2.1;
+}
+.book-reading-display[data-paragraph-spacing='relaxed'] .post-reading-document > p:not(:last-child) {
+  margin-block-end: 1.25em;
+}
 .book-reading-display[data-spacing='none'] .post-reading-document,
 .book-reading-display[data-spacing='none'] .post-reading-document * {
   text-autospace: no-autospace;
