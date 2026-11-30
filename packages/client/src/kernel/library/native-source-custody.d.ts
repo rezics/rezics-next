@@ -84,6 +84,7 @@ export interface NativeLibrarySourceCustody {
         identity: NativeSourceIdentity;
         frontier: NativeSourceFrontier | null;
         limit: number;
+        replayCommittedPage?: true;
     }): Promise<Unavailable | {
         status: 'pending';
         frontier: NativeSourceFrontier;
