@@ -10,6 +10,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -20,6 +21,8 @@ import { StudioController, type WorkingDocument } from './controller';
 import { NativeDraftComposer } from './native-draft-composer';
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
+import { BookOutlineImport } from './book-outline-import-view';
+import { outlineHeadingBlocks, type OutlineReviewRow } from './book-outline-import';
 import { StudioDraftNavigation } from './studio-draft-navigation';
 import {
   BookOrganizationCanvas,
@@ -120,7 +123,9 @@ export function StudioWorkbench({
   const [historyVisited, setHistoryVisited] = useState(Boolean(state.historical));
   const [returnToAuthoring, setReturnToAuthoring] = useState(false);
   const [focusHistory, setFocusHistory] = useState(false);
+  const [draftFilter, setDraftFilter] = useState('');
   const writingCanvas = useRef<HTMLElement>(null);
+  const appendOutlineBlocks = useRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>(null);
   const historyHeading = useRef<HTMLHeadingElement>(null);
   const [canvas, setCanvas] = useState<'document' | 'create' | 'organize'>('document');
   const [creationVisited, setCreationVisited] = useState(false);
@@ -167,6 +172,15 @@ export function StudioWorkbench({
     ),
   );
   const draftDocuments = state.documents.items.filter((document) => !placedPosts.has(document.postId));
+  const draftQuery = input.nativeDrafts ? draftFilter.trim().normalize('NFC').toLocaleLowerCase(locale) : '';
+  const visibleDrafts = draftQuery
+    ? draftDocuments.filter(
+        (document) =>
+          document.state === 'draft' &&
+          document.openable !== false &&
+          document.title.normalize('NFC').toLocaleLowerCase(locale).includes(draftQuery),
+      )
+    : draftDocuments;
   const editorGeneration = selected?.editorGeneration ?? 0;
   const conflictKey = selected?.conflicted && canvas === 'document' ? `${postId}:${editorGeneration}` : null;
   const conflictOpen = conflictKey !== null && reviewingConflict === conflictKey;
@@ -195,6 +209,35 @@ export function StudioWorkbench({
     startingBook,
   );
   const blocked = Boolean(state.operation) || unresolved || startingBook;
+  const canImportOutline = Boolean(
+    selected?.source.permissions.edit &&
+    selected.body.profile === 'blocks' &&
+    (selected.source.visibility === undefined || selected.source.visibility === 'draft'),
+  );
+
+  function importOutline(reviewed: DocumentSnapshot, rows: readonly OutlineReviewRow[]) {
+    const live = controller.snapshot();
+    const draft = live.selected;
+    if (
+      !editorCurrent() ||
+      canvas !== 'document' ||
+      view !== 'write' ||
+      historyOpen ||
+      startingBook ||
+      nativeCreationPending ||
+      live.operation ||
+      controller.hasUnresolvedCommand() ||
+      !draft?.source.permissions.edit ||
+      (draft.source.visibility !== undefined && draft.source.visibility !== 'draft') ||
+      draft.conflicted ||
+      draft.snapshotPending ||
+      draft.invalid ||
+      draft.uploading ||
+      draft.body !== reviewed
+    )
+      return 'stale';
+    return appendOutlineBlocks.current?.(reviewed, outlineHeadingBlocks(rows)) ? 'applied' : 'invalid';
+  }
   const navigationFocus = useCallback(
     (target: HTMLElement | null) => (controller.current() && visibleWorkbenchTarget(target) ? target : null),
     [controller],
@@ -653,6 +696,18 @@ export function StudioWorkbench({
                   ? m.studio_workspace_book_drafts_help({}, options)
                   : m.studio_workspace_article_drafts_help({}, options)}
               </p>
+              {input.nativeDrafts ? (
+                <div className="grid min-w-0 gap-2">
+                  <label htmlFor={`${id}-draft-filter`}>{copy.draftFilter}</label>
+                  <Input
+                    id={`${id}-draft-filter`}
+                    type="search"
+                    maxLength={512}
+                    value={draftFilter}
+                    onChange={(event) => setDraftFilter(event.currentTarget.value)}
+                  />
+                </div>
+              ) : null}
               {draftPicker ? (
                 <HostedDraftPickerView
                   picker={draftPicker}
@@ -661,12 +716,17 @@ export function StudioWorkbench({
                 />
               ) : null}
               <StudioDraftNavigation
-                documents={draftDocuments}
+                documents={visibleDrafts}
                 activePostId={canvas === 'document' ? postId : null}
                 disabled={blocked}
                 onOpen={open}
               />
-              {!draftDocuments.length ? <p>{m.studio_workspace_empty_page({}, options)}</p> : null}
+              {!visibleDrafts.length &&
+                (draftQuery ? (
+                  <p role="status">{copy.noMatchingDrafts}</p>
+                ) : (
+                  <p>{m.studio_workspace_empty_page({}, options)}</p>
+                ))}
               {state.documents.nextCursor ? (
                 <Button
                   type="button"
@@ -897,6 +957,22 @@ export function StudioWorkbench({
                   }
                   onChange={(event) => controller.changeTitle(event.target.value)}
                 />
+                {canImportOutline ? (
+                  <BookOutlineImport
+                    key={`outline:${postId}:${editorGeneration}`}
+                    body={selected.body}
+                    disabled={
+                      canvas !== 'document' ||
+                      blocked ||
+                      nativeCreationPending ||
+                      selected.conflicted ||
+                      selected.snapshotPending ||
+                      selected.invalid ||
+                      selected.uploading
+                    }
+                    apply={importOutline}
+                  />
+                ) : null}
                 <RichTextEditor
                   {...editorPresentation}
                   {...(upload ? { upload } : {})}
@@ -904,6 +980,7 @@ export function StudioWorkbench({
                   lang={editorPresentation?.lang ?? locale}
                   key={`${postId}:${selected.editorGeneration}`}
                   value={selected.body}
+                  appendBlocksRef={appendOutlineBlocks}
                   label={
                     input.profile.kind === 'book'
                       ? m.studio_workspace_chapter_document({}, options)

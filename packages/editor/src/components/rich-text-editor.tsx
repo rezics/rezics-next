@@ -9,7 +9,8 @@ import {
   type DocumentSnapshot,
 } from '@rezics/document';
 import { Extension, type Editor as TiptapEditor, type JSONContent } from '@tiptap/core';
-import { history } from '@tiptap/pm/history';
+import { closeHistory, history } from '@tiptap/pm/history';
+import { Fragment } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { useEditor } from '@tiptap/react';
@@ -17,6 +18,7 @@ import { ImageIcon } from 'lucide-react';
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -24,6 +26,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -142,6 +145,8 @@ export interface RichTextEditorProps {
   onSnapshotPending?: () => void;
   /** Unnormalized editor nodes for explicit local recovery; never a submit-ready snapshot. */
   onSnapshotError?: (document: DocumentNode) => void;
+  /** Append blocks to the mounted editable document only while the reviewed snapshot is current. */
+  appendBlocksRef?: Ref<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>;
   /** Caller actions follow the media control and can wrap onto their own row. */
   actions?: ReactNode;
   onBlur?: () => void;
@@ -316,6 +321,7 @@ export function RichTextEditor({
   onSnapshotPending,
   onSnapshotError,
   lookupMention,
+  appendBlocksRef,
   actions,
   onBlur,
   onFocus,
@@ -380,6 +386,8 @@ export function RichTextEditor({
   };
 
   const controlled = useRef({ key: controlledKey, profile: value.profile });
+  const renderedValue = useRef(value);
+  renderedValue.current = value;
   const emittedKey = useRef<string | null>(null);
   const lastPublishedDoc = useRef<TiptapEditor['state']['doc'] | null>(null);
   const publishedEditor = useRef<TiptapEditor | null>(null);
@@ -710,6 +718,36 @@ export function RichTextEditor({
   const isCurrent = useCallback(
     () => ownsVisit(visit, value.profile, currentMentionGeneration, editor),
     [currentMentionGeneration, editor, ownsVisit, value.profile, visit],
+  );
+  useImperativeHandle(
+    appendBlocksRef,
+    () => (reviewed, blocks) => {
+      if (
+        !editor ||
+        !isCurrent() ||
+        reviewed !== value ||
+        reviewed !== renderedValue.current ||
+        value.profile !== 'blocks' ||
+        !blocks.length ||
+        editor.view.composing ||
+        uploadStatus.current.state !== 'ready' ||
+        editor.state.doc !== lastPublishedDoc.current
+      )
+        return false;
+
+      const { doc, schema, tr } = editor.state;
+      try {
+        const fragment = Fragment.fromArray(blocks.map((block) => schema.nodeFromJSON(block)));
+        if (!doc.canReplace(doc.childCount, doc.childCount, fragment)) return false;
+        const transaction = closeHistory(tr.insert(doc.content.size, fragment));
+        editorSnapshot(transaction.doc, value.profile);
+        editor.view.dispatch(transaction);
+      } catch {
+        return false;
+      }
+      return doc !== editor.state.doc;
+    },
+    [editor, isCurrent, value],
   );
   const ownsWorkbench = useCallback(
     () => ownsVisit(visit, value.profile, currentMentionGeneration, editor, !readOnly),

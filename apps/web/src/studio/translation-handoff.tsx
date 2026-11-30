@@ -1,0 +1,201 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { canonicalLanguageKey, MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
+import { hostedId } from './hosted-contract';
+import { ExactVersionDetails } from './revisions';
+import {
+  readTranslationHandoff,
+  type TranslationHandoffPage,
+  type TranslationHandoffRequest,
+} from './translation-handoff-actions';
+import { translationHandoffCopy } from './translation-handoff-copy';
+
+type Props = Readonly<{
+  accountId: string;
+  catalogueId: string;
+  draftRevisionId: string;
+  isCurrent: () => boolean;
+  locale: Locale;
+}>;
+type Review =
+  | { kind: 'loading' | 'stale' | 'unavailable'; input: TranslationHandoffRequest }
+  | { kind: 'ready'; input: TranslationHandoffRequest; page: TranslationHandoffPage };
+
+export function TranslationHandoff(props: Props) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="studio-technical" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>{translationHandoffCopy[props.locale].heading}</summary>
+      {open ? <Comparison {...props} /> : null}
+    </details>
+  );
+}
+
+function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale }: Props) {
+  const id = useId();
+  const request = useRef<AbortController | null>(null);
+  const [handoffDraft, setHandoffDraft] = useState('');
+  const [sourceInput, setSourceInput] = useState('');
+  const [targetInput, setTargetInput] = useState('');
+  const [review, setReview] = useState<Review | null>(null);
+  const copy = translationHandoffCopy[locale];
+  const options = { locale };
+  const handoffRevisionId = handoffDraft.trim();
+  const sourceLanguage = canonicalLanguageKey(sourceInput.trim());
+  const targetLanguage = canonicalLanguageKey(targetInput.trim());
+  const loading = review?.kind === 'loading';
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  async function load(input: TranslationHandoffRequest) {
+    if (request.current || !isCurrent()) return;
+    const pending = new AbortController();
+    request.current = pending;
+    setReview({ kind: 'loading', input });
+    try {
+      const result = await readTranslationHandoff({ data: input, signal: pending.signal });
+      if (!pending.signal.aborted && isCurrent()) setReview({ ...result, input });
+    } catch {
+      if (!pending.signal.aborted && isCurrent()) setReview({ kind: 'unavailable', input });
+    } finally {
+      if (request.current === pending) request.current = null;
+    }
+  }
+
+  const valid =
+    v.is(hostedId, handoffRevisionId) &&
+    handoffRevisionId !== draftRevisionId &&
+    !!sourceLanguage &&
+    !!targetLanguage &&
+    sourceLanguage !== targetLanguage;
+  if (!isCurrent()) return null;
+
+  return (
+    <div className="studio-stack min-w-0" aria-busy={loading}>
+      <p className="studio-help">{copy.help}</p>
+      <p className="studio-help break-all">
+        {copy.current} <bdi>{draftRevisionId}</bdi>
+      </p>
+      <form
+        className="studio-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (valid && sourceLanguage && targetLanguage)
+            void load({
+              accountId, catalogueId, draftRevisionId, handoffRevisionId, sourceLanguage, targetLanguage, cursor: null,
+            });
+        }}
+      >
+        <Field>
+          <FieldLabel htmlFor={`${id}-history`}>{copy.baseline}</FieldLabel>
+          <Input
+            id={`${id}-history`}
+            value={handoffDraft}
+            maxLength={36}
+            autoComplete="off"
+            disabled={loading}
+            onChange={(event) => {
+              setHandoffDraft(event.target.value);
+              setReview(null);
+            }}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${id}-source`}>{copy.source}</FieldLabel>
+          <Input
+            id={`${id}-source`}
+            value={sourceInput}
+            maxLength={MAX_LANGUAGE_KEY_LENGTH}
+            autoComplete="off"
+            disabled={loading}
+            onChange={(event) => {
+              setSourceInput(event.target.value);
+              setReview(null);
+            }}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${id}-target`}>{copy.target}</FieldLabel>
+          <Input
+            id={`${id}-target`}
+            value={targetInput}
+            maxLength={MAX_LANGUAGE_KEY_LENGTH}
+            autoComplete="off"
+            disabled={loading}
+            onChange={(event) => {
+              setTargetInput(event.target.value);
+              setReview(null);
+            }}
+          />
+        </Field>
+        <Button type="submit" variant="outline" disabled={!valid || loading}>
+          {copy.compare}
+        </Button>
+      </form>
+      {loading ? <p role="status">{m.studio_draft_point_loading({}, options)}</p> : null}
+      {review?.kind === 'stale' ? <p role="status">{copy.stale}</p> : null}
+      {review?.kind === 'unavailable' ? (
+        <div className="studio-stack">
+          <p role="alert">{m.studio_draft_point_read_failed({}, options)}</p>
+          <Button type="button" variant="outline" onClick={() => void load(review.input)}>
+            {m.studio_draft_point_retry_read({}, options)}
+          </Button>
+        </div>
+      ) : null}
+      {review?.kind === 'ready' ? (
+        <div className="studio-stack">
+          {review.page.items.length ? (
+            <ol className="divide-y">
+              {review.page.items.map((item) => (
+                <li key={item.occurrenceId} className="studio-stack min-w-0 py-2">
+                  <h3 className="break-words font-medium" lang={review.input.sourceLanguage} dir="auto">
+                    {item.title}
+                  </h3>
+                  <p>{copy[item.status]}</p>
+                  <p className="studio-help break-all">
+                    {m.studio_book_pinned_version({ revision: item.source.revisionId }, options)}
+                  </p>
+                  <details>
+                    <summary>{m.studio_book_structure_version({}, options)}</summary>
+                    <p>{copy.currentSource}</p>
+                    <ExactVersionDetails exact={item.source} />
+                    {item.previousSource ? (
+                      <>
+                        <p>{copy.previousSource}</p>
+                        <ExactVersionDetails exact={item.previousSource} />
+                      </>
+                    ) : null}
+                    {item.translation ? (
+                      <>
+                        <p>
+                          <bdi>{review.input.targetLanguage}</bdi>
+                        </p>
+                        <ExactVersionDetails exact={item.translation} />
+                      </>
+                    ) : null}
+                  </details>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p role="status">{copy.empty}</p>
+          )}
+          {review.page.nextCursor !== null ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void load({ ...review.input, cursor: review.page.nextCursor })}
+            >
+              {m.studio_draft_point_next({}, options)}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

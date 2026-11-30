@@ -37,6 +37,7 @@ import type { EditorBehaviorAction } from './editor-behavior-actions.ts';
 
 export type EditorMediaPropertiesDraft = {
   alt: string;
+  decorative?: boolean;
   title: string;
   width: string;
   height: string;
@@ -132,6 +133,19 @@ export function EditorMediaPropertiesDialog({
         <FieldGroup className="min-w-0 gap-3">
           {image ? (
             <>
+              <Field orientation="horizontal" className="min-w-0">
+                <Checkbox
+                  id={`${field}-decorative`}
+                  checked={draft.decorative === true}
+                  onCheckedChange={(checked) => {
+                    touched.current.alt = true;
+                    onDraftChange({ ...draft, decorative: checked === true });
+                  }}
+                />
+                <FieldLabel htmlFor={`${field}-decorative`}>
+                  {controlLabel(labels, 'imageDecorative')}
+                </FieldLabel>
+              </Field>
               <Field className="min-w-0">
                 <FieldLabel htmlFor={`${field}-alt`}>{labels.imageAlt}</FieldLabel>
                 <Textarea
@@ -139,11 +153,16 @@ export function EditorMediaPropertiesDialog({
                   autoFocus
                   className="min-w-0"
                   value={draft.alt}
+                  disabled={draft.decorative === true}
+                  aria-describedby={`${field}-alt-help`}
                   onChange={(event) => {
                     touched.current.alt = true;
                     onDraftChange({ ...draft, alt: event.target.value });
                   }}
                 />
+                <FieldDescription id={`${field}-alt-help`}>
+                  {controlLabel(labels, 'imageAltHelp')}
+                </FieldDescription>
               </Field>
               <Field className="min-w-0">
                 <FieldLabel htmlFor={`${field}-title`}>{controlLabel(labels, 'imageTitle')}</FieldLabel>
@@ -328,6 +347,7 @@ function MediaView({ node, editor, getPos, selected, fallback }: NodeViewProps &
     returning.current = null;
     setDraft({
       alt: occurrence.alt,
+      decorative: occurrence.decorative === true,
       title: occurrence.title ?? '',
       width: occurrence.width?.toString() ?? '',
       height: occurrence.height?.toString() ?? '',
@@ -373,13 +393,14 @@ function MediaView({ node, editor, getPos, selected, fallback }: NodeViewProps &
       return;
     }
     const pos = captured.getPos()!;
+    const authoredAlt = draft.decorative ? '' : draft.alt.trim() ? draft.alt : null;
     const changed =
       !apply ||
       (image
         ? applyImageProperties(
             captured,
             {
-              alt: touched.current.alt ? draft.alt : (captured.node.attrs.alt ?? null),
+              alt: touched.current.alt ? authoredAlt : (captured.node.attrs.alt ?? null),
               title: touched.current.title ? draft.title || null : (captured.node.attrs.title ?? null),
               width: width as number | null,
               height: height as number | null,
@@ -410,7 +431,8 @@ function MediaView({ node, editor, getPos, selected, fallback }: NodeViewProps &
       (local ? (
         <img
           src={local.url}
-          alt={occurrence.alt || ports.labels.image}
+          alt={occurrence.decorative ? '' : occurrence.alt || ports.labels.image}
+          aria-hidden={occurrence.decorative}
           title={occurrence.title ?? undefined}
           width={occurrence.width ?? undefined}
           height={occurrence.height ?? undefined}
