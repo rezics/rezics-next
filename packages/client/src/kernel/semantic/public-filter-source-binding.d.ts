@@ -62,6 +62,30 @@ export type PublicFilterSourceBinding = Readonly<{
     /** Older basic bindings have no repair producer. Native bootstrap bindings always provide this method. */
     readRepairStep?(request: NativeSourceRepairStepRead, context: PublicFilterConsumerContext): Promise<NativeSourceRepairStepVerification>;
     readRepairReceipt?(request: NativeSourceRepairRead, context: PublicFilterConsumerContext): Promise<NativeSourceRepairVerification>;
+    beginTerminalDiscovery?(request: Readonly<{
+        source: PublicFilterSource;
+        meaning: PublicFilterProjectionMeaning;
+        capture: DiscoveryConsumerCaptureInput;
+        target: string;
+        incarnation: string;
+        allocation: string;
+        pinnedBootstrap?: string;
+    }>, context: PublicFilterConsumerContext): Promise<Readonly<{
+        start: object;
+        directory: string;
+        observe(receipt: object): Promise<(() => Promise<boolean>) | undefined>;
+    }> | undefined>;
+    beginTerminalSubject?(request: Readonly<{
+        source: PublicFilterSource;
+        meaning: PublicFilterProjectionMeaning;
+        capture: PublicFilterConsumerCaptureInput | PublicSuggestionCaptureInput;
+        scopedSuggestion?: true;
+        target: string;
+        incarnation: string;
+    }>, context: PublicFilterConsumerContext): Promise<Readonly<{
+        start: object;
+        observe(receipt: object): Promise<(() => Promise<boolean>) | undefined>;
+    }> | undefined>;
     /** Read an already retained definition through the current Source owner. */
     readDefinition?(request: Readonly<{
         source: PublicFilterSource;

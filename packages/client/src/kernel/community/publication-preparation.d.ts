@@ -1,3 +1,4 @@
+import type { SessionComponent } from '../tokens/session.ts';
 import type { SubjectSummary } from '../semantic/summaries.ts';
 import type { PublicationDependencies, PublicationReadContext, PublicationVerdict } from './publication.ts';
 export declare const PUBLICATION_PREPARATION_MAX_UTF8_BYTES: number;
@@ -319,6 +320,15 @@ export declare const PublicationPreparationResponseSchema: import("typebox").TOb
         }>;
     }>;
 }>;
+export declare function observePublicationPlacement(deps: PublicationDependencies, realmId: string, subjectId: string, context: PublicationReadContext): Promise<{
+    item: {
+        realmId: string;
+        verdict: "adopt" | "reject" | "withdraw";
+        title: string | null;
+    };
+    component: SessionComponent;
+    current(): Promise<boolean>;
+} | null>;
 declare function presentationValue(summary: SubjectSummary | null, coverState: 'available' | 'absent' | 'concealed' | undefined): {
     label: {
         state: 'available';

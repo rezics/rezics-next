@@ -210,6 +210,7 @@ export declare function retainSubjectPageSource(tx: CommandTransaction, input: {
     source: Source;
     routeKey: Uint8Array;
 }): Promise<void>;
+export declare function readSubjectPageSourceOwners(tx: CommandTransaction, subject: SubjectKey, candidates: string[]): Promise<Map<string, OwnerKey>>;
 export declare function readSubjectPageSourceOwner(tx: CommandTransaction, subject: SubjectKey, candidate: string): Promise<OwnerKey | null>;
 export type PublicationOrigin = {
     changeId: string;

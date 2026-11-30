@@ -58,6 +58,10 @@ export declare function validateDiscoveryDocumentFormat(registry: DiscoveryRegis
 /** Subject/Account typed view of the same strict canonical validator. */
 export declare function validateDiscoveryDocument(registry: DiscoveryRegistry, value: unknown): IndexedDiscoveryDocument;
 /** Typed parser for native mixed hits, including the local second-scope seam. */
+export declare function parseDiscoveryHit(registry: DiscoveryRegistry, hit: unknown): {
+    key: DiscoveryDocumentKey;
+    document: DiscoveryDocumentValue;
+};
 export declare function parseDiscoveryHitKey(registry: DiscoveryRegistry, hit: unknown): DiscoveryDocumentKey;
 /** Additive parser for native mixed hits. This never changes the UUID-only Subject receipt/parser contract. */
 export declare function parseDiscoveryHitIdentity(registry: DiscoveryRegistry, hit: unknown): DiscoveryUnionKey;

@@ -1129,19 +1129,8 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                 reason: "currentness" | "identity" | "response_limit";
                                 retryable: boolean;
                             } | {
-                                state: "current";
-                                question: {
-                                    id: string;
-                                    revision: number;
-                                    grain: string;
-                                    scale: {
-                                        min: number;
-                                        max: number;
-                                        displayStep: number;
-                                    };
-                                    meaning: string;
-                                } | null;
                                 rows: {
+                                    resolvedSubjectId?: string;
                                     rowKey: string;
                                     subjectId: string;
                                     entry: {
@@ -1169,8 +1158,19 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                         state: "unavailable";
                                         reason: "question" | "scope";
                                     };
-                                    resolvedSubjectId?: string;
                                 }[];
+                                state: "current";
+                                question: {
+                                    id: string;
+                                    revision: number;
+                                    grain: string;
+                                    scale: {
+                                        min: number;
+                                        max: number;
+                                        displayStep: number;
+                                    };
+                                    meaning: string;
+                                } | null;
                             } | null;
                             collectionFollows?: {
                                 state: "signed-out";

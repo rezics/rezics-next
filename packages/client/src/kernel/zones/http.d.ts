@@ -7387,6 +7387,144 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
 } & {
     v1: {
         zones: {
+            directory: {
+                get: {
+                    body: unknown;
+                    params: {};
+                    query: {
+                        limit?: string;
+                        cursor?: string;
+                    };
+                    headers: unknown;
+                    response: {
+                        200: {
+                            zones: {
+                                id: string;
+                                labels: {
+                                    de?: string;
+                                    en?: string;
+                                    es?: string;
+                                    fr?: string;
+                                    ja?: string;
+                                    ko?: string;
+                                    "zh-Hans"?: string;
+                                    "zh-Hant"?: string;
+                                };
+                                primaryLanguage?: "de" | "en" | "es" | "fr" | "ja" | "ko" | "zh-Hans" | "zh-Hant" | null;
+                                introductions?: {
+                                    de?: string;
+                                    en?: string;
+                                    es?: string;
+                                    fr?: string;
+                                    ja?: string;
+                                    ko?: string;
+                                    "zh-Hans"?: string;
+                                    "zh-Hant"?: string;
+                                };
+                                sections: {
+                                    route: string;
+                                    title: string | Record<string, string>;
+                                }[];
+                            }[];
+                            next: string | null;
+                        };
+                        400: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        401: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        403: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        404: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        409: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        412: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        422: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        503: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                    };
+                    error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        zones: {
             ":id": {
                 get: {
                     body: unknown;

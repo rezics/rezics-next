@@ -642,6 +642,7 @@ export declare function EVENT_TYPES(): Readonly<{
     }>;
     readonly 'com.rezics.commerce.order.created.v1': Type.TObject<{
         orderId: Type.TString;
+        testOnly: Type.TOptional<Type.TLiteral<true>>;
     }>;
     readonly 'com.rezics.commerce.order.repair_requested.v1': Type.TObject<{
         orderId: Type.TString;
@@ -650,15 +651,18 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.commerce.order.updated.v1': Type.TObject<{
         orderId: Type.TString;
         revision: Type.TInteger;
+        testOnly: Type.TOptional<Type.TLiteral<true>>;
     }>;
     readonly 'com.rezics.commerce.money.observed.v1': Type.TObject<{
         orderId: Type.TString;
         transactionIds: Type.TArray<Type.TString>;
+        testOnly: Type.TOptional<Type.TLiteral<true>>;
     }>;
     readonly 'com.rezics.commerce.transactions.recorded.v1': Type.TObject<{
         orderId: Type.TString;
         creatorAccountId: Type.TString;
         transactionIds: Type.TArray<Type.TString>;
+        testOnly: Type.TOptional<Type.TLiteral<true>>;
     }>;
     readonly 'com.rezics.commerce.entitlement.granted.v1': Type.TObject<{
         entitlementId: Type.TString;
@@ -1126,6 +1130,7 @@ export declare function EVENT_TYPES(): Readonly<{
         kind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"board">]>;
         watchId: Type.TString;
     }>;
+    readonly 'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.own-drafts.repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.board.slow-mode.changed.v1': Type.TObject<{

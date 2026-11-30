@@ -1,6 +1,7 @@
 export type { accessCheck, accessExplicitCheck, accessCommandAuthorization, actorOf, prepareReadDecisions, } from '../request/access.ts';
 /** Native Access producer for Content's chosen operations. Composition installs it before use. */
 import type { ContentAccessPort } from '../content/access-port.ts';
+export type { accessRoot } from './derived-access.ts';
 export type { readAccount, readPublicIdentities, readPublicIdentityObservations } from './account-data.ts';
 export type { readAccountDiscoverySummaries } from './account-discovery-source.ts';
 export type { accountStandingCheck } from './account-standing.ts';
@@ -21,7 +22,7 @@ export type { createResourcePublicEligibility } from './public-eligibility.ts';
 export type { resourceAuthorization, resourceAuthorizationPage } from './resource-authorization.ts';
 export type { createResourceCreationManifest } from './creation-manifest.ts';
 export type { initializeResourceGrants } from './resource-initialization.ts';
-export type { installStandingParentGrant } from './standing-parent.ts';
+export type { ensureStandingParentGrant, installStandingParentGrant } from './standing-parent.ts';
 export type { readViewerActions } from './viewer-actions.ts';
 export type { PublicIdentity, PublicIdentityObservation } from './account-data.ts';
 export type { DurableOperationAnchor, InitiatorRestorer } from './durable-initiator.ts';

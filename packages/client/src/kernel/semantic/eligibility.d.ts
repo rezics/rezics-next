@@ -34,6 +34,8 @@ export type SubjectDetailCheck = AccessCheck & {
 /** Planning a signed Global detail can share its visibility preparation with the statement-presence probe.
  * The resource snapshot checks the hint before any statement audience is used. */
 export declare function prepareSubjectDetailCheck(resource: Identity, planTerms: boolean, prepare: (resource: Resource) => Promise<AccessCheck>): Promise<SubjectDetailCheck>;
+/** Public eligibility requires the same visible security revision on both observations. */
+export declare function subjectRevisionEligibility(prepared: ReadonlyMap<string, string>, current: ReadonlyMap<string, string>): ReadDecisionEligibility;
 export declare function subjectReadEligibility(resource: {
     route: number;
     id: string;

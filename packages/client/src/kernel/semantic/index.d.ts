@@ -35,6 +35,7 @@ export type { NativeBookPreparation, NativePublicFilterPreparation, NativePublic
 export { createSubjectSourceKeyPages } from './subject-source-key-pages.ts';
 export type { SubjectSourceKeyCursor, SubjectSourceKeyPage, SubjectSourceKeyPages, } from './subject-source-key-pages.ts';
 export { publicFilterSource, publicFilterSourceOrigin, createNativePublicFilterSource, recordPrivacyReduction, } from './public-filter-source.ts';
+export { terminalSubjectCandidateLimit } from './public-filter-source-contract.ts';
 export type * from './public-filter-source-contract.ts';
 export { createLibraryObservationApplication } from './library-observation.ts';
 export type { LibraryObservationProvider } from './contract/library-observation.ts';

@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 export { EVENT_TYPES } from './catalogue.ts';
 export declare const BATCH_ENVELOPES = 64;
 export type CloudEvent = {
@@ -62,6 +62,14 @@ export type ProjectionProgress = {
     blocked?: ReturnType<typeof logPoint>;
     reason?: StopReason;
 };
+export type ProjectionSuffix = {
+    partition: number;
+    epoch: number;
+    after: bigint;
+    through: bigint;
+};
+/** Certify complete per-home suffixes on one snapshot within a single shared event budget. */
+export declare function readUnaffectingProjectionSuffixes(client: Pick<PoolClient, 'query'>, suffixes: readonly ProjectionSuffix[], noEffects: (envelopes: readonly Envelope[]) => boolean): Promise<boolean>;
 /**
  * Reads and applies one short transactional batch. `apply` runs inside the open transaction, whose
  * session becomes idle in a transaction after five seconds, so effects should only record or enqueue work.

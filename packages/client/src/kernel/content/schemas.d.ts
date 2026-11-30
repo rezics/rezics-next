@@ -246,6 +246,11 @@ export declare function ThreadInputSchema(): import("typebox").TObject<{
         units: import("typebox").TInteger;
         revision: import("typebox").TInteger;
     }>>;
+    voteCitations: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+        questionId: import("typebox").TString;
+        units: import("typebox").TInteger;
+        revision: import("typebox").TInteger;
+    }>>>;
 }>;
 export declare function PostInputSchema(): import("typebox").TObject<{
     visibility: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>>;
@@ -269,6 +274,11 @@ export declare function RevisionInputSchema(): import("typebox").TObject<{
         units: import("typebox").TInteger;
         revision: import("typebox").TInteger;
     }>>;
+    voteCitations: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+        questionId: import("typebox").TString;
+        units: import("typebox").TInteger;
+        revision: import("typebox").TInteger;
+    }>>>;
 }>;
 export declare const ContentPageQuerySchema: import("typebox").TObject<{
     cursor: import("typebox").TOptional<import("typebox").TString>;
@@ -599,6 +609,32 @@ export declare function HistoryPageContextSchema(): import("typebox").TObject<{
                     revision: import("typebox").TInteger;
                 }>>;
             }>;
+            citations: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                citation: import("typebox").TObject<{
+                    questionId: import("typebox").TString;
+                    units: import("typebox").TInteger;
+                    revision: import("typebox").TInteger;
+                }>;
+                question: import("typebox").TObject<{
+                    id: import("typebox").TString;
+                    revision: import("typebox").TInteger;
+                    label: import("typebox").TString;
+                    grain: import("typebox").TUnion<[import("typebox").TLiteral<"work">, import("typebox").TLiteral<"release">, import("typebox").TLiteral<"episode">, import("typebox").TLiteral<"character">]>;
+                    scale: import("typebox").TObject<{
+                        min: import("typebox").TInteger;
+                        max: import("typebox").TInteger;
+                        displayStep: import("typebox").TInteger;
+                    }>;
+                    realmId: import("typebox").TOptional<import("typebox").TString>;
+                    meaning: import("typebox").TOptional<import("typebox").TString>;
+                    canonicalLabel: import("typebox").TOptional<import("typebox").TString>;
+                    labelRevision: import("typebox").TOptional<import("typebox").TInteger>;
+                    lifecycle: import("typebox").TOptional<import("typebox").TObject<{
+                        state: import("typebox").TUnion<[import("typebox").TLiteral<"active">, import("typebox").TLiteral<"retired">]>;
+                        revision: import("typebox").TInteger;
+                    }>>;
+                }>;
+            }>>>;
         }>, import("typebox").TObject<{
             revisionId: import("typebox").TString;
             state: import("typebox").TLiteral<"unavailable">;
@@ -869,6 +905,32 @@ export declare function RevisionPageResponseSchema(): import("typebox").TObject<
                         revision: import("typebox").TInteger;
                     }>>;
                 }>;
+                citations: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                    citation: import("typebox").TObject<{
+                        questionId: import("typebox").TString;
+                        units: import("typebox").TInteger;
+                        revision: import("typebox").TInteger;
+                    }>;
+                    question: import("typebox").TObject<{
+                        id: import("typebox").TString;
+                        revision: import("typebox").TInteger;
+                        label: import("typebox").TString;
+                        grain: import("typebox").TUnion<[import("typebox").TLiteral<"work">, import("typebox").TLiteral<"release">, import("typebox").TLiteral<"episode">, import("typebox").TLiteral<"character">]>;
+                        scale: import("typebox").TObject<{
+                            min: import("typebox").TInteger;
+                            max: import("typebox").TInteger;
+                            displayStep: import("typebox").TInteger;
+                        }>;
+                        realmId: import("typebox").TOptional<import("typebox").TString>;
+                        meaning: import("typebox").TOptional<import("typebox").TString>;
+                        canonicalLabel: import("typebox").TOptional<import("typebox").TString>;
+                        labelRevision: import("typebox").TOptional<import("typebox").TInteger>;
+                        lifecycle: import("typebox").TOptional<import("typebox").TObject<{
+                            state: import("typebox").TUnion<[import("typebox").TLiteral<"active">, import("typebox").TLiteral<"retired">]>;
+                            revision: import("typebox").TInteger;
+                        }>>;
+                    }>;
+                }>>>;
             }>, import("typebox").TObject<{
                 revisionId: import("typebox").TString;
                 state: import("typebox").TLiteral<"unavailable">;
@@ -2712,10 +2774,12 @@ export declare function SubjectThreadsResponseSchema(): import("typebox").TObjec
     }>;
 }>;
 export declare const AuthorPostsQuerySchema: import("typebox").TObject<{
+    realmId: import("typebox").TOptional<import("typebox").TString>;
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
 }>;
 export declare const AuthorThreadsQuerySchema: import("typebox").TObject<{
+    realmId: import("typebox").TOptional<import("typebox").TString>;
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
     kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>>;

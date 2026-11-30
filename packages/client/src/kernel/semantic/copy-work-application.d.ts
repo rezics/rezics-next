@@ -1,5 +1,5 @@
 import { type CopyWorkDisclosureObservation, type CopyWorkDisclosureRequest, type CopyWorkDisclosureState } from './copy-work-disclosure-contract.ts';
-import type { CopyWorkDisclosureDependencies, CopyWorkReaderPort, CopyWorkListPresentationOptions } from './copy-work-reader-port.ts';
+import type { CopyWorkDisclosureDependencies, CopyWorkReaderPort, CopyWorkListPresentationOptions, CopyWorkListPresentationDependencies } from './copy-work-reader-port.ts';
 /** Copy-work disclosure orchestration; all current native reads remain explicit producer ports. */
 export declare function readCopyWorkDisclosureWith(port: CopyWorkReaderPort, deps: CopyWorkDisclosureDependencies, request: CopyWorkDisclosureRequest): Promise<CopyWorkDisclosureObservation>;
 export declare function createSemanticCopyWorkApplication(port: CopyWorkReaderPort): Readonly<{
@@ -39,7 +39,10 @@ export declare function createSemanticCopyWorkApplication(port: CopyWorkReaderPo
     createFacetPopulationSource: (config: Parameters<CopyWorkReaderPort['createFacetPopulationSource']>[0]) => Readonly<{
         readFacetPopulationPage: import("./facet-population-contract.ts").ReadFacetPopulationPage;
     }>;
-    readListPresentationFacts: (deps: CopyWorkDisclosureDependencies, originals: readonly string[], options?: CopyWorkListPresentationOptions) => Promise<import("./copy-work-reader-port.ts").CopyWorkListPresentationResult>;
+    prepareListPresentationFacts: (deps: CopyWorkListPresentationDependencies, originals: readonly string[], options?: CopyWorkListPresentationOptions) => Promise<Readonly<{
+        finish(): Promise<import("./copy-work-reader-port.ts").CopyWorkListPresentationResult | null>;
+    }>>;
+    readListPresentationFacts: (deps: CopyWorkListPresentationDependencies, originals: readonly string[], options?: CopyWorkListPresentationOptions) => Promise<import("./copy-work-reader-port.ts").CopyWorkListPresentationResult>;
 }>;
 export type SemanticCopyWorkApplication = ReturnType<typeof createSemanticCopyWorkApplication>;
 /** Runtime composition installs the concrete native readers and Search evidence exactly once per process boot. */
@@ -53,5 +56,8 @@ export declare const readWorkReleaseCards: (...args: Parameters<SemanticCopyWork
 export declare const createFacetPopulationSource: (...args: Parameters<SemanticCopyWorkApplication['createFacetPopulationSource']>) => Readonly<{
     readFacetPopulationPage: import("./facet-population-contract.ts").ReadFacetPopulationPage;
 }>;
+export declare const prepareListPresentationFacts: (...args: Parameters<SemanticCopyWorkApplication['prepareListPresentationFacts']>) => Promise<Readonly<{
+    finish(): Promise<import("./copy-work-reader-port.ts").CopyWorkListPresentationResult | null>;
+}>>;
 export declare const readListPresentationFacts: (...args: Parameters<SemanticCopyWorkApplication['readListPresentationFacts']>) => Promise<import("./copy-work-reader-port.ts").CopyWorkListPresentationResult>;
 export type { CopyWorkSearchEvidencePort, CopyWorkReaderPort } from './copy-work-reader-port.ts';

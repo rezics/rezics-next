@@ -11,6 +11,11 @@ import type { IndexedStatement, SearchPlan } from '../search/index.ts';
 import type { Statement } from './item.ts';
 import type { PublicFilterQueriedObservation } from './source-binding-port.ts';
 export type { PublicFilterQueriedObservation } from './source-binding-port.ts';
+/**
+ * A terminal Subject read can bind four candidate windows, including lookahead.
+ * Each of its at most 100 originals may introduce one more canonical key at FINAL.
+ */
+export declare function terminalSubjectCandidateLimit(slots: number): number;
 /** Shared native source contract. Its implementation remains local to Semantic and grants no permission. */
 export type PublicFilterCost = Readonly<{
     inputKeys: number;

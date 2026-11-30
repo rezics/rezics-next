@@ -13,6 +13,15 @@ export type ExposureState = {
     open: boolean;
     at: string;
 };
+/**
+ * Read a bounded page of temporal openings with its Global partition witness.
+ * The caller owns the native time through the end of the snapshot.
+ */
+export declare function readExposureGroups(pool: Pool, groups: readonly string[], time: AuthoritativeTime, deadline: number): Promise<{
+    group: string;
+    at: string;
+    open: boolean;
+}[]>;
 /** The exposure read is a single temporal primary-key probe at the kernel's request T. */
 export declare function readExposure(pool: Pool, group: string, at: Date | AuthoritativeTime, deadline: number, work?: AccessWorkAccounting, time?: AuthoritativeTime): Promise<ExposureState>;
 export type ExposureMutationContext = AccessContext & {

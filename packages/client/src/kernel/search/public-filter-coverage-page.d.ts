@@ -1,3 +1,4 @@
+import type { Pool, PoolClient } from 'pg';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
 import type { PublicCanonicalCaptureInput, PublicFilterConsumerCapture, PublicFilterConsumerContext, PublicFilterConsumerOperations, PublicFilterConsumerQuery, PublicFilterConsumerRefill, PublicFilterConsumerUnavailable, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
@@ -17,8 +18,8 @@ export type PublicFilterCoveragePage = Readonly<{
     captureWitness?(): PublicFilterCaptureWitness | undefined;
     query(queried: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill): Promise<PublicFilterConsumerQuery>;
     queryDiscovery(queried: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill): Promise<DiscoveryConsumerQuery>;
-    /** Persist the actual raw prefix consumed by owner hydration before refill or sealing. */
-    consume(execution: string, consumed: number): Promise<void>;
+    /** Persist each prefix before refill. The final window can seal its exact prefix in the same revision. */
+    consume(execution: string, consumed: number, finalWindow?: boolean): Promise<void>;
     /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */
     finish(): Promise<void>;
     /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */
@@ -46,4 +47,7 @@ export declare function withPublicFilterCoverageStarts<T>(pages: readonly Readon
 }>[], run: () => Promise<T>): Promise<T>;
 export declare function withPublicFilterCoverageStart<T>(context: PublicFilterConsumerContext, id: string, run: () => Promise<T>): Promise<T>;
 export declare function publicFilterCoverageStart(context: PublicFilterConsumerContext): string | null;
+/** Only the exact native Source role may join its page's bounded READ COMMITTED transaction. */
+export declare function withPublicFilterRoleClient<T>(context: PublicFilterConsumerContext, pool: Pool, client: PoolClient, run: () => Promise<T>): Promise<T>;
+export declare function publicFilterRoleClient(context: PublicFilterConsumerContext, pool: Pool): PoolClient | undefined;
 export {};

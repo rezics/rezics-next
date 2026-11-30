@@ -3,9 +3,10 @@ import { type ContentEditionBuyerFactReader, type ContentPostBuyerFactReader } f
 import { type PermissionAccount } from './account-authority.ts';
 import { type Account } from './account-data.ts';
 import { type AuthoritativeTime } from '../command/command.ts';
-import { type ResourcePage, type AccessRealmRoleReader, type ReadDecisions, type Access, type AccessClient, type AccessContext, type AccessCheck, type AccountActor, type ActionCatalogue, type Actor, type Resource } from './check.ts';
+import { type ResourcePage, type AccessRealmRoleReader, type PrepareReadDecisionsInput, type ReadDecisions, type Access, type AccessClient, type AccessContext, type AccessCheck, type AccountActor, type ActionCatalogue, type Actor, type Resource } from './check.ts';
 import { type ResourceRoleCatalogue } from './resource-roles.ts';
 import { type KindOriginalProducer } from './kind-audience-original.ts';
+import type { ActionGrantOperandFacts } from './action-grant-operands.ts';
 /** Use compiled wire text and codecs. The signed detail reader also prepares its repeated point statement. */
 export declare function withCompiledPermissionChecks<T>(body: () => T, plan?: 'subject-detail'): T;
 /** Exact compiled dispatch literals for callers that include Access checks in an outer SQL work envelope.
@@ -79,10 +80,13 @@ export declare function permissionHistoryAccounts(evidence: unknown, actor: Acto
  * Reuse through accessCheck so every actual command attempt checks current rows/time.
  */
 export declare function checkPermission(client: AccessClient, actor: Actor, action: string, resource: Resource, evidence?: unknown, time?: AuthoritativeTime, clock?: () => Date): Promise<boolean>;
-/** Thin Access adapter. Auth and the kernel request hook are separate bindings. */
-export declare function createAccess(config: PermissionConfig): Access;
+type NativePermissionAccess = Access & {
+    readActionGrantFacts(input: PrepareReadDecisionsInput, action: string): Promise<ActionGrantOperandFacts>;
+};
+export declare function createAccess(config: PermissionConfig): NativePermissionAccess;
 /** Prepare each proposed permission before checkout, then check all of them on
  * every attempt. This deliberately provides no grant mutation or HTTP helper.
  * The command separately checks its registered grant-management action.
  */
 export declare function checkDelegationBounds(access: Access, actor: Actor, actions: readonly string[], resource: Resource, context: AccessContext): Promise<AccessCheck>;
+export {};

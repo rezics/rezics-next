@@ -8,6 +8,7 @@ export declare const VIEWER_FACTS_SCOPE = "library_entry:read";
 type Dependencies = {
     pool: Pool;
     access: Access;
+    coLocatedHomes?: true;
 };
 type MappingRecord = Readonly<{
     subjectId: string;
@@ -25,6 +26,17 @@ export type PreparedViewerFacts = Readonly<{
 }>;
 /** Capture bounded Content identity and question meaning before the consumer checks out its read client. */
 export declare function prepareViewerFacts(dependencies: Dependencies, actor: Actor, inputRows: readonly ViewerFactInput[], questionId: string, deadline: number): Promise<PreparedViewerFacts>;
+/** A co-located consumer must finish the independent native mapping visit before publishing its private page. */
+export declare function prepareViewerFactsForRecheck(...args: Parameters<typeof prepareViewerFacts>): Promise<Readonly<{
+    accountId: string;
+    actorIdentity: string;
+    questionId: string;
+    question: ViewerQuestion | null;
+    mappings: readonly MappingRecord[];
+    rows: readonly ViewerFactInput[];
+    canReadEntries: boolean;
+    canReadVotes: boolean;
+}>>;
 /** Read all private facts on the consumer's already-owned repeatable-read client. */
 export declare function readViewerFacts(client: Pick<PoolClient, 'query'>, actor: AccountActor, prepared: PreparedViewerFacts): Promise<ViewerFactsPage>;
 /** Recheck every authority term after the caller releases its account-home snapshot. */

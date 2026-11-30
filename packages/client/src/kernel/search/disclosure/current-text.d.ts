@@ -8,6 +8,8 @@ export declare const CURRENT_TEXT_LIMITS: Readonly<{
     batchBytes: number;
     batchesPerSubject: 9;
     concurrency: 16;
+    retainedValues: 4096;
+    retainedBytes: number;
 }>;
 /** Analyze current native text with the same analyzer installed on the queried Search generation. */
 export declare function createCurrentTextMatcher(analyzeCurrent: CurrentTextAnalysis): {

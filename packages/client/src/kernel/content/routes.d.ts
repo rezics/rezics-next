@@ -1,3 +1,4 @@
+import { type ModerationDirectoryDependencies } from './moderation-directory.ts';
 import { type ContentBoardDependencies } from './boards.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { createApp } from '../http/app.ts';
@@ -5,7 +6,7 @@ import { type ContentCommandDependencies } from './commands.ts';
 import type { ContentRuntime } from './runtime.ts';
 import type { ReadingPageViewerActionRuntime } from './reading-page.ts';
 import { type ItemView, type PostEntry, type SubjectReactionKind } from './reads.ts';
-export type Dependencies = ContentCommandDependencies & ContentBoardDependencies & ContentRuntime & Readonly<{
+export type Dependencies = ContentCommandDependencies & ContentBoardDependencies & ContentRuntime & Pick<ModerationDirectoryDependencies, 'readModerationAuthority' | 'readModerationCandidates'> & Readonly<{
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
     now: () => number;
     id: () => string;
@@ -13798,6 +13799,11 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                         units: number;
                         revision: number;
                     };
+                    voteCitations?: {
+                        questionId: string;
+                        units: number;
+                        revision: number;
+                    }[];
                 };
                 params: {};
                 query: unknown;
@@ -14841,9 +14847,42 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                                 metadata: {
                                                     state: "unavailable";
                                                 };
+                                                currentQuestion?: {
+                                                    id: string;
+                                                    realmId?: string;
+                                                    label: string;
+                                                    revision: number;
+                                                    scale: {
+                                                        min: number;
+                                                        max: number;
+                                                        displayStep: number;
+                                                    };
+                                                };
                                             } | {
                                                 state: "absent" | "withheld";
                                             };
+                                            citations?: ({
+                                                state: "available";
+                                                questionId: string;
+                                                units: number;
+                                                voteRevision: number;
+                                                metadata: {
+                                                    state: "unavailable";
+                                                };
+                                                currentQuestion?: {
+                                                    id: string;
+                                                    realmId?: string;
+                                                    label: string;
+                                                    revision: number;
+                                                    scale: {
+                                                        min: number;
+                                                        max: number;
+                                                        displayStep: number;
+                                                    };
+                                                };
+                                            } | {
+                                                state: "absent" | "withheld";
+                                            })[];
                                         }[];
                                     };
                                 };
@@ -15217,6 +15256,11 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                 units: number;
                                 revision: number;
                             };
+                            voteCitations?: {
+                                questionId: string;
+                                units: number;
+                                revision: number;
+                            }[];
                         };
                         params: {
                             id: string;
@@ -15568,6 +15612,32 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                                     revision: number;
                                                 };
                                             };
+                                            citations?: {
+                                                citation: {
+                                                    questionId: string;
+                                                    units: number;
+                                                    revision: number;
+                                                };
+                                                question: {
+                                                    id: string;
+                                                    revision: number;
+                                                    label: string;
+                                                    grain: "character" | "episode" | "release" | "work";
+                                                    scale: {
+                                                        min: number;
+                                                        max: number;
+                                                        displayStep: number;
+                                                    };
+                                                    realmId?: string;
+                                                    meaning?: string;
+                                                    canonicalLabel?: string;
+                                                    labelRevision?: number;
+                                                    lifecycle?: {
+                                                        state: "active" | "retired";
+                                                        revision: number;
+                                                    };
+                                                };
+                                            }[];
                                         } | {
                                             revisionId: string;
                                             state: "unavailable";
@@ -17153,6 +17223,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                             accountId: string;
                         };
                         query: {
+                            realmId?: string;
                             cursor?: string;
                             kind?: "discussion" | "review";
                             limit?: string;
@@ -17267,6 +17338,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                             accountId: string;
                         };
                         query: {
+                            realmId?: string;
                             cursor?: string;
                             limit?: string;
                         };

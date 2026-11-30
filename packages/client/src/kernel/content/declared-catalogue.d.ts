@@ -194,6 +194,7 @@ export declare function contentDeclaredEvents(): Readonly<{
         kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
         watchId: import("typebox").TString;
     }>;
+    'com.rezics.content.thread.reading-position.changed.v1': import("typebox").TObject<{}>;
     'com.rezics.content.own-drafts.repaired.v1': import("typebox").TObject<{}>;
     'com.rezics.content.hosted-catalogue.locator-repaired.v1': import("typebox").TObject<{}>;
     'com.rezics.content.board.slow-mode.changed.v1': import("typebox").TObject<{

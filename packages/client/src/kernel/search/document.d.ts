@@ -1,3 +1,4 @@
+import { type MatchAtom } from './match-atoms.ts';
 import { type IndexedSubject, type SubjectSnapshot } from './source.ts';
 import { type CreditedNameDocument } from './credit-search-document.ts';
 export declare const MISSING_NAME = "\uDBFF\uDFFF";
@@ -27,6 +28,7 @@ export type SubjectDocument = {
     type: string;
     security_revision: number;
     names: string[];
+    match_atoms?: MatchAtom[];
     descriptions: string[];
     /** Native write preparation supplies null for normalized keys exceeding MAX_NAME_SORT_CHARACTERS. */
     name_sort: string | null;

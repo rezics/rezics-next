@@ -3,6 +3,7 @@
  * No Access implementation is loaded when Content imports these forwarding functions. */
 import type * as NativeAccess from '../access/content-adapter.ts';
 export interface ContentAccessPort {
+    readonly accessRoot: typeof NativeAccess.accessRoot;
     readonly accessCheck: typeof NativeAccess.accessCheck;
     readonly accessExplicitCheck: typeof NativeAccess.accessExplicitCheck;
     readonly accessCommandAuthorization: typeof NativeAccess.accessCommandAuthorization;
@@ -23,6 +24,7 @@ export interface ContentAccessPort {
     readonly deadlineClient: typeof NativeAccess.deadlineClient;
     readonly durableInitiatorCommitment: typeof NativeAccess.durableInitiatorCommitment;
     readonly initializeResourceGrants: typeof NativeAccess.initializeResourceGrants;
+    readonly ensureStandingParentGrant: typeof NativeAccess.ensureStandingParentGrant;
     readonly installStandingParentGrant: typeof NativeAccess.installStandingParentGrant;
     readonly notificationAllowed: typeof NativeAccess.notificationAllowed;
     readonly parentCreationAuthorization: typeof NativeAccess.parentCreationAuthorization;
@@ -46,6 +48,7 @@ export interface ContentAccessPort {
 }
 export declare function bindContentAccess(port: ContentAccessPort): ContentAccessPort;
 export declare function contentAccess(): ContentAccessPort;
+export declare const accessRoot: typeof NativeAccess.accessRoot;
 export declare const accessCheck: typeof NativeAccess.accessCheck;
 export declare const accessExplicitCheck: typeof NativeAccess.accessExplicitCheck;
 export declare const accessCommandAuthorization: typeof NativeAccess.accessCommandAuthorization;
@@ -66,6 +69,7 @@ export declare const creationDeclares: typeof NativeAccess.creationDeclares;
 export declare const deadlineClient: typeof NativeAccess.deadlineClient;
 export declare const durableInitiatorCommitment: typeof NativeAccess.durableInitiatorCommitment;
 export declare const initializeResourceGrants: typeof NativeAccess.initializeResourceGrants;
+export declare const ensureStandingParentGrant: typeof NativeAccess.ensureStandingParentGrant;
 export declare const installStandingParentGrant: typeof NativeAccess.installStandingParentGrant;
 export declare const notificationAllowed: typeof NativeAccess.notificationAllowed;
 export declare const parentCreationAuthorization: typeof NativeAccess.parentCreationAuthorization;

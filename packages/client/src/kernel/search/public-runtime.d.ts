@@ -1,8 +1,8 @@
 import type { RetainedSearchContinuation } from './cursor.ts';
-import type { SearchHit } from './query.ts';
+import type { SearchHit, SubjectHit } from './query.ts';
 import { type RetainedUsefulPage } from './useful-page.ts';
 import type { Pool } from 'pg';
-import type { DiscoveryRegistry } from './discovery.ts';
+import type { DiscoveryRegistry, DiscoveryConsumerCaptureInput, DiscoveryEngineHit } from './discovery.ts';
 import type { DiscoveryProducerEntry } from './discovery-api.ts';
 import { type DiscoveryTarget } from './account-discovery.ts';
 import type { GenerationPublicationJob, SearchGenerationPublication } from './generation-publication.ts';
@@ -10,7 +10,7 @@ import type { Access } from '../request/access.ts';
 import type { KernelClock } from '../clock.ts';
 import { type PublicSuggestionOperations } from './public-suggestion.ts';
 import type { PublicFilterConsumerCapture, PublicFilterConsumerCaptureInput, PublicFilterConsumerContext, PublicFilterConsumerJob, PublicFilterConsumerOperations, PublicDiscoveryConsumerOperations, PublicFilterConsumerUnavailable, PublicFilterQueriedObservation, PublicSuggestionCaptureInput } from './public-filter-consumer-contract.ts';
-import type { OpenSearch } from './opensearch.ts';
+import { type OpenSearch } from './opensearch.ts';
 import type { CreditSearchSource } from './credit-search.ts';
 import type { FacetDiscoveryProvider } from './facet-discovery-native.ts';
 import type { FacetAccessObservationPort } from './facet-access-port.ts';
@@ -43,6 +43,18 @@ export type DefaultPublicFilterRuntime = Readonly<{
         sourceAdvanced?: boolean;
     } | Pick<PublicFilterConsumerUnavailable, 'status' | 'reason'>>;
     preparePublication(generation: number, context: PublicFilterConsumerContext): ReturnType<SearchGenerationPublication['prepare']>;
+    readScopedSuggestion?(plan: PublicSuggestionCaptureInput, context: PublicFilterConsumerContext, receive: (hits: readonly SearchHit[], exhausted: boolean) => Promise<number>): Promise<Readonly<{
+        hits: readonly SearchHit[];
+        finish(): Promise<boolean>;
+    }> | undefined>;
+    readTerminalSuggestion?(plan: PublicSuggestionCaptureInput, context: PublicFilterConsumerContext): Promise<Readonly<{
+        hits: readonly SubjectHit[];
+        finish(): Promise<boolean>;
+    }> | undefined>;
+    readTerminalSubject?(plan: PublicFilterConsumerCaptureInput, context: PublicFilterConsumerContext): Promise<Readonly<{
+        hits: readonly SearchHit[];
+        finish(): Promise<boolean>;
+    }> | undefined>;
     bindRequest(request: Readonly<{
         plan: PublicFilterConsumerCaptureInput;
         snapshot: 'pit' | 'prepared' | 'bounded-relevance';
@@ -53,7 +65,17 @@ export type DefaultPublicFilterRuntime = Readonly<{
         operations: PublicSuggestionOperations;
         capture: PublicFilterConsumerCapture;
     }>>;
-    repair(job: PublicFilterConsumerJob, context: PublicFilterConsumerContext): ReturnType<PublicFilterConsumerOperations['repairStep']>;
+    repair(job: PublicFilterConsumerJob, context: PublicFilterConsumerContext): Promise<Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>> | {
+        status: 'retired';
+    }>;
+    readTerminalDiscovery?(plan: DiscoveryConsumerCaptureInput, registry: DiscoveryRegistry, scope: DiscoveryTarget, meaning: import('../semantic/public-filter-source-contract.ts').PublicFilterProjectionMeaning, context: PublicFilterConsumerContext, pinnedBootstrap?: string): Promise<{
+        hits: readonly DiscoveryEngineHit[];
+        directory: string;
+        physicalTarget: string;
+        incarnation: string;
+        generation: number;
+        finish(): Promise<boolean>;
+    } | undefined>;
     releaseExhausted(operations: PublicFilterConsumerOperations, queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext, dispose: () => Promise<void>): Promise<void>;
     closeRetainedObservation(queried: PublicFilterQueriedObservation, context: PublicFilterConsumerContext): Promise<void>;
     /** Typed currentness and aggregate proofs over retained capture/query/repair. */

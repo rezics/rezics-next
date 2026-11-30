@@ -369,6 +369,20 @@ export declare function ZoneListSchema(): import("typebox").TObject<{
     }>>;
     next: TUnion<[import("typebox").TString, import("typebox").TNull]>;
 }>;
+export declare function ZoneDirectorySchema(): import("typebox").TObject<{
+    zones: import("typebox").TArray<import("typebox").TObject<{
+        id: import("typebox").TString;
+        labels: import("typebox").TObject<OptionalLocaleProperties<readonly ["en", "zh-Hant", "zh-Hans", "ja", "ko", "de", "fr", "es"], import("typebox").TIntersect<[import("typebox").TString, import("typebox").TString]>>>;
+        primaryLanguage: TOptional<TUnion<[TUnion<[TLiteral<"en">, TLiteral<"zh-Hant">, TLiteral<"zh-Hans">, TLiteral<"ja">, TLiteral<"ko">, TLiteral<"de">, TLiteral<"fr">, TLiteral<"es">]>, import("typebox").TNull]>>;
+        introductions: TOptional<import("typebox").TObject<OptionalLocaleProperties<readonly ["en", "zh-Hant", "zh-Hans", "ja", "ko", "de", "fr", "es"], import("typebox").TIntersect<[import("typebox").TString, import("typebox").TString]>>>>;
+        sections: import("typebox").TArray<import("typebox").TObject<{
+            route: import("typebox").TString;
+            title: import("typebox").TUnsafe<string | Record<string, string>>;
+        }>>;
+    }>>;
+    next: TUnion<[import("typebox").TString, import("typebox").TNull]>;
+}>;
+export type ZoneDirectoryPage = Static<ReturnType<typeof ZoneDirectorySchema>>;
 export declare const ZonePublishInputSchema: import("typebox").TObject<{
     visibility: TUnion<[TLiteral<"private">, TLiteral<"unlisted">, TLiteral<"public">]>;
 }>;

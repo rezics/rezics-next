@@ -8,6 +8,7 @@ export type Freshness = {
 export type FreshnessReadContext = Readonly<{
     deadline: number;
 }>;
+export declare function freshnessAt(at: Date, behind: number, oldest: Date | null): Freshness;
 export declare function readFreshness(pool: Pool, consumer: string, context?: FreshnessReadContext): Promise<Freshness>;
 /**
  * Answers each `current()` call from a read that began after the call. At most one read runs; calls made while it runs

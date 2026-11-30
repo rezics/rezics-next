@@ -4,7 +4,7 @@ import type { PublicFilterSource } from '../semantic/index.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { type MixedDiscoveryRequest } from './discovery-request.ts';
-import type { DiscoveryPage, DiscoveryReadContext, DiscoveryRegistry, DiscoveryOwnerRegistry, DiscoveryUnionHit, DiscoveryKey } from './discovery.ts';
+import type { DiscoveryPage, DiscoveryReadContext, DiscoveryRegistry, DiscoveryOwnerRegistry, DiscoveryUnionHit, DiscoveryEngineHit, DiscoveryKey } from './discovery.ts';
 import type { DiscoverySearch } from './discovery-api.ts';
 import type { IndexedSubject, RelationFacetMatch } from './source.ts';
 import type { PublicFilterConsumerJob, PublicDiscoveryConsumerOperations, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
@@ -29,6 +29,18 @@ type DiscoveryConfiguration = {
         release: FilterRelease;
         digest: string;
     }>;
+    readTerminal?(plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput, pinnedBootstrap?: string): Promise<{
+        hits: readonly DiscoveryEngineHit[];
+        directory: string;
+        generation: number;
+        physicalTarget: string;
+        incarnation: string;
+        finish(): Promise<boolean>;
+    } | undefined>;
+    terminalAsOf?(physical: {
+        physicalTarget: string;
+        incarnation: string;
+    }): ReturnType<DiscoveryConfiguration['asOf']>;
     now(): number;
     asOf(queried: PublicFilterQueriedObservation): Promise<string | import('./search-context.ts').SearchObservation>;
     prepareConceptFilter?(input: Readonly<{
@@ -38,6 +50,8 @@ type DiscoveryConfiguration = {
         limit: number;
         countCandidateLimit: number;
     }>): Promise<ConceptFilterExecution | undefined>;
+    /** The installed text matcher only consumes public names, aliases and descriptions. */
+    currentTextProjection?: 'terms';
     currentTextMatches?: (physicalTarget: string, subject: IndexedSubject, query: TextNode) => Promise<RelationFacetMatch>;
     prepare?(job: PublicFilterConsumerJob): Promise<void>;
 };

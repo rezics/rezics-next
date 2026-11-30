@@ -248,9 +248,42 @@ export declare function ReadingPageResponseSchema(): import("typebox").TObject<{
                     metadata: import("typebox").TObject<{
                         state: import("typebox").TLiteral<"unavailable">;
                     }>;
+                    currentQuestion: import("typebox").TOptional<import("typebox").TObject<{
+                        id: import("typebox").TString;
+                        realmId: import("typebox").TOptional<import("typebox").TString>;
+                        label: import("typebox").TString;
+                        revision: import("typebox").TInteger;
+                        scale: import("typebox").TObject<{
+                            min: import("typebox").TInteger;
+                            max: import("typebox").TInteger;
+                            displayStep: import("typebox").TInteger;
+                        }>;
+                    }>>;
                 }>, import("typebox").TObject<{
                     state: import("typebox").TUnion<[import("typebox").TLiteral<"absent">, import("typebox").TLiteral<"withheld">]>;
                 }>]>;
+                citations: import("typebox").TOptional<import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
+                    state: import("typebox").TLiteral<"available">;
+                    questionId: import("typebox").TString;
+                    units: import("typebox").TInteger;
+                    voteRevision: import("typebox").TInteger;
+                    metadata: import("typebox").TObject<{
+                        state: import("typebox").TLiteral<"unavailable">;
+                    }>;
+                    currentQuestion: import("typebox").TOptional<import("typebox").TObject<{
+                        id: import("typebox").TString;
+                        realmId: import("typebox").TOptional<import("typebox").TString>;
+                        label: import("typebox").TString;
+                        revision: import("typebox").TInteger;
+                        scale: import("typebox").TObject<{
+                            min: import("typebox").TInteger;
+                            max: import("typebox").TInteger;
+                            displayStep: import("typebox").TInteger;
+                        }>;
+                    }>>;
+                }>, import("typebox").TObject<{
+                    state: import("typebox").TUnion<[import("typebox").TLiteral<"absent">, import("typebox").TLiteral<"withheld">]>;
+                }>]>>>;
             }>>;
         }>;
     }>>;
@@ -639,9 +672,42 @@ export declare function readContentReadingPage(dependencies: ReadingPageDependen
                         metadata: {
                             state: "unavailable";
                         };
+                        currentQuestion?: {
+                            id: string;
+                            realmId?: string;
+                            label: string;
+                            revision: number;
+                            scale: {
+                                min: number;
+                                max: number;
+                                displayStep: number;
+                            };
+                        };
                     } | {
                         state: "absent" | "withheld";
                     };
+                    citations?: ({
+                        state: "available";
+                        questionId: string;
+                        units: number;
+                        voteRevision: number;
+                        metadata: {
+                            state: "unavailable";
+                        };
+                        currentQuestion?: {
+                            id: string;
+                            realmId?: string;
+                            label: string;
+                            revision: number;
+                            scale: {
+                                min: number;
+                                max: number;
+                                displayStep: number;
+                            };
+                        };
+                    } | {
+                        state: "absent" | "withheld";
+                    })[];
                 }[];
             };
         };

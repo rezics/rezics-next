@@ -7079,7 +7079,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                 status: number;
                                 code: unknown;
                                 retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied";
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
@@ -7090,7 +7090,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                 status: number;
                                 code: unknown;
                                 retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied";
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
@@ -7101,7 +7101,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                 status: number;
                                 code: unknown;
                                 retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied";
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
@@ -7112,7 +7112,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                 status: number;
                                 code: unknown;
                                 retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied";
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
@@ -7123,7 +7123,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                 status: number;
                                 code: unknown;
                                 retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied";
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
@@ -7134,7 +7134,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                 status: number;
                                 code: unknown;
                                 retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied";
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
@@ -7145,7 +7145,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                 status: number;
                                 code: unknown;
                                 retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied";
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
@@ -7156,10 +7156,10 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                 status: number;
                                 code: unknown;
                                 retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied";
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
                             };
                             503: Response | {
                                 type: unknown;
@@ -7167,7 +7167,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                 status: number;
                                 code: unknown;
                                 retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied";
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;

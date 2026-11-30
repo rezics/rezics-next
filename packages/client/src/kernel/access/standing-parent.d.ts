@@ -26,3 +26,5 @@ export declare function installStandingParentGrant(input: {
     }>;
     actions: string[];
 }>>;
+/** Process startup needs the durable installation, including a grant that was later revoked. */
+export declare function ensureStandingParentGrant(input: Parameters<typeof installStandingParentGrant>[0]): Promise<void>;

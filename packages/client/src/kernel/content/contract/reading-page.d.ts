@@ -117,6 +117,12 @@ export type ReadingPageCitationPost = Readonly<{
     availability: 'available' | 'erased' | 'withheld';
     revisionId?: string;
     disclosure: 'absent' | 'visible' | 'withheld';
+    currentQuestions?: readonly ReadingPageCitationQuestion[];
+    voteCitations?: readonly {
+        questionId: string;
+        units: number;
+        revision: number;
+    }[];
     voteCitation?: Readonly<{
         questionId: string;
         units: number;
@@ -142,11 +148,23 @@ export type ReadingPageReviewTarget = {
 } | {
     state: 'absent' | 'withheld' | 'unavailable';
 };
+export type ReadingPageCitationQuestion = {
+    id: string;
+    label: string;
+    revision: number;
+    realmId?: string;
+    scale: {
+        min: number;
+        max: number;
+        displayStep: number;
+    };
+};
 export type ReadingPagePublishedCitation = {
     state: 'available';
     questionId: string;
     units: number;
     voteRevision: number;
+    currentQuestion?: ReadingPageCitationQuestion;
     metadata: {
         state: 'unavailable';
     };
@@ -166,6 +184,7 @@ export type ReadingPageReviewContext = {
             postId: string;
             sourceRevisionId: string | null;
             citation: ReadingPagePublishedCitation;
+            citations?: ReadingPagePublishedCitation[];
         }[];
     };
 };

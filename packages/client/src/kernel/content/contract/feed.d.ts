@@ -1,3 +1,4 @@
+import type { DocumentImagePresentation } from './document-media.ts';
 import type { SubjectSummary } from '../../semantic/contract/index.ts';
 import type { ContinuePage, ContinueSubject, PublicCollectionDiscoverySummary as LibraryCollectionCard, ViewerPersonalActionsPage } from '../../library/contract/index.ts';
 /** Mixed Home feed vocabulary and consumer-owned continuation, summary and presentation ports. */
@@ -200,7 +201,12 @@ export type FeedParentContext = Readonly<{
         state: 'withheld';
     }>;
 }>;
+export type FeedPostPhoto = Readonly<{
+    image: DocumentImagePresentation;
+    alt: string;
+}>;
 export type FeedContentSummary = {
+    photos?: readonly FeedPostPhoto[];
     author?: FeedAuthor;
     excerpt?: string;
     reviewContext?: FeedReviewContext;
@@ -320,6 +326,7 @@ export type FeedLaneCandidate = Readonly<{
         subjectId: string;
         threadId: string;
         voteRevision?: number;
+        voteQuestionId?: string;
     } & ({
         kind: 'thread';
         postId?: never;

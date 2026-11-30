@@ -194,6 +194,7 @@ export declare function CONTENT_EVENTS(): {
         kind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"board">]>;
         watchId: Type.TString;
     }>;
+    readonly 'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.own-drafts.repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.board.slow-mode.changed.v1': Type.TObject<{

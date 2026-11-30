@@ -1,3 +1,4 @@
+import type { RecoveryCut } from './recovery-cut.ts';
 import type { DiscoveryFilterDocument, FilterDocument, FilterRelease, SpoilerThreshold } from '@rezics/filter';
 import type { AdmissionYield } from '../http/request.ts';
 import type { Pool } from 'pg';
@@ -95,6 +96,8 @@ export type BookPagePublication = {
 };
 export type PublicSearchReadContext = Readonly<{
     bookPage?: BookPagePublication;
+    /** Request the native frontier only for a recoverable first page with zero results. */
+    emptyRecovery?: boolean;
     /** The admitted HTTP reader can park while the public rank or other readers' summaries run. */
     bookAdmission?: {
         wait: AdmissionYield;
@@ -169,6 +172,7 @@ export type SearchServiceContract = Readonly<{
         deadline: number;
         filter?: unknown;
         scope?: LeafOptions;
+        recoveryCut?: (cut: RecoveryCut | undefined) => void;
         suggestionWorkContext?: SuggestionWorkContextReader;
         complete(page: {
             subjects: SearchResult[];

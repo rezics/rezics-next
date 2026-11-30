@@ -1,15 +1,17 @@
+import { type StoredReviewCitations } from './review-citations.ts';
 import { type RealmSubjectReadContext } from './realm-subject-disclosure-work.ts';
 import type { Pool } from 'pg';
 import type { AuthoritativeTime } from '../command/command.ts';
 import type { AccessContext } from '../request/access.ts';
 import type { ContentEditionSource } from './edition-model.ts';
 import type { RevisionDisclosureReaderGate, RevisionDisclosureTarget } from './revision-disclosure-model.ts';
+import type { ProtectedWorkSourceGuard } from './protected-work-release-source.ts';
 import type { DurableOperationAnchor, InitiatorRestorer } from '../access/content-adapter.ts';
 import { type Partition } from '../partition/partition.ts';
 import type { Access, AccessClient, Actor, ReadDecisions, Resource } from '../request/access.ts';
 import { type ContentPostBenefit } from '../access/authenticated-benefit.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { Anchored, AnchoredPosition, BoardId, BoardRecord as BoardView, ErasedPlaceholder, ItemView as StoredItemView, Page, PostId, ReadContext, RevisionId, RevisionView as StoredRevisionView, ReviewVoteCitation, ThreadId, ThreadView as StoredThreadView, Visibility } from './model.ts';
+import type { Anchored, AnchoredPosition, BoardId, BoardRecord as BoardView, ErasedPlaceholder, ItemView as StoredItemView, Page, PostId, ReadContext, RevisionId, RevisionView as StoredRevisionView, ThreadId, ThreadView as StoredThreadView, Visibility } from './model.ts';
 import { REACTION_KINDS } from './events.ts';
 import { type NativePostRevisionPage } from './history-page.ts';
 declare const subjectReactionKinds: readonly ['like', 'love', 'laugh', 'insightful', 'sad'];
@@ -134,7 +136,7 @@ type Row = {
     first_post_id: string | null;
     thread_kind: 'discussion' | 'review' | null;
     board_purpose: 'discussion' | 'reviews' | null;
-    vote_citation: ReviewVoteCitation | null;
+    vote_citation: StoredReviewCitations;
     title: string | null;
     visibility: Visibility;
     security_revision: string;
@@ -176,8 +178,16 @@ type BoardDisclosureHint = Readonly<{
 }>;
 export declare function withBoardDisclosure<T>(boardId: BoardId, board: BoardView, work: () => Promise<T>, decisions?: ReadDecisions, options?: Pick<BoardDisclosureHint, 'query' | 'expectedRevisions' | 'onFinal'>): Promise<T>;
 export declare function prepareBoardPageDecisions(dependencies: ContentReadDependencies, context: ReadContext): Promise<ReadDecisions>;
+type ProtectedWorkOpening = Readonly<{
+    kind: 'protected-work';
+    actor: Extract<Actor, {
+        kind: 'account';
+    }>;
+    source: ProtectedWorkSourceGuard;
+}>;
+type ScopedOpening = RevisionDisclosureReaderGate | ProtectedWorkOpening;
 /** @internal Shared post-read resources: every domain operand uses the evaluator's principal. */
-export declare function readResource(row: Row, evidence: object, tombstone?: boolean, placeholder?: boolean, withheldReference?: boolean, bookGate?: RevisionDisclosureReaderGate, revisionPubliclyWithheld?: boolean, postBenefit?: ContentPostBenefit): Resource;
+export declare function readResource(row: Row, evidence: object, tombstone?: boolean, placeholder?: boolean, withheldReference?: boolean, opening?: ScopedOpening, revisionPubliclyWithheld?: boolean, postBenefit?: ContentPostBenefit): Resource;
 export declare function readBoard(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext): Promise<Anchored<import('./model.ts').BoardView | null>>;
 export declare function readBoardPageCandidateSnapshot<T>(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext, decisions: ReadDecisions, candidatePage: (client: AccessClient, partition: Partition) => Promise<T>): Promise<Readonly<{
     board: BoardView;
@@ -209,6 +219,18 @@ export type BoardPageActionEvidence = Readonly<{
 /** Batch current action checks for the exact mounted Board and disclosed threads.
  * Commands still repeat these checks inside their write transactions. */
 export declare function readBoardPageActionEvidence(dependencies: ContentReadDependencies, boardId: BoardId, baseline: BoardView, threadIds: readonly string[], context: ReadContext): Promise<BoardPageActionEvidence>;
+export type CurrentCitationQuestion = {
+    id: string;
+    label: string;
+    revision: number;
+    realmId?: string;
+    scale: {
+        min: number;
+        max: number;
+        displayStep: number;
+    };
+};
+export declare function readCitationQuestions(post: PostEntry): CurrentCitationQuestion[];
 /** The public context projector may distinguish a missing citation from one
  * removed by native question disclosure without exposing a private question. */
 export declare function readCitationDisclosure(value: PostEntry | ThreadView): 'absent' | 'visible' | 'withheld';
@@ -246,7 +268,7 @@ type ReactionCountProjection<T extends {
         source: ReactionCountFreshness;
     }>[];
 }>;
-/** One index seek per partition over the page's targets. Zero kinds are omitted.
+/** One page of keyed aggregate lookups. Zero kinds are omitted.
  * The freshness is the oldest source watermark among the count rows actually read. */
 export declare function withReactionCounts<T extends {
     readonly id: string;
@@ -261,9 +283,11 @@ export declare function withReactionCountsAndCoverage<T extends {
 }>(dependencies: ContentReadDependencies, targets: readonly T[], deadline: number): Promise<ReactionCountProjection<T>>;
 /** Keep the final disclosed source and the reaction fields read before that last check. */
 export declare function retainCurrentReactions<T extends object, E extends object>(current: T, enriched: E): T & E;
-/** Read at most five relayed subject totals per id with one statement per target partition. */
+/** Read at most five relayed subject totals per id with one statement for the page. */
 export declare function readSubjectReactionCounts(dependencies: Pick<ContentReadDependencies, 'pool'>, subjectIds: readonly string[], deadline?: number): Promise<Map<string, SubjectReactionCounts>>;
-export declare function readThread(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext, retain?: RetainContentRead<ThreadView>): Promise<Anchored<ThreadView | null>>;
+export declare function readThread(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext & {
+    authorRealmId?: string;
+}, retain?: RetainContentRead<ThreadView>): Promise<Anchored<ThreadView | null>>;
 /** Subject listings use the same final thread, post, board and Access checks as exact thread reads, then
  * confirm the current subject reference and board's current Global/Realm placement in that snapshot. */
 export declare function readSubjectThread(dependencies: ContentReadDependencies, threadId: ThreadId, subjectId: string, placeId: string, context: ReadContext): Promise<Anchored<ThreadView | null>>;
@@ -296,6 +320,12 @@ export declare function postReadableByAccount(dependencies: Pick<ContentReadDepe
 export declare function readBookScopedPost(dependencies: ContentReadDependencies, catalogueId: string, target: RevisionDisclosureTarget, gate: RevisionDisclosureReaderGate, context: ReadContext): Promise<Anchored<PostEntry | null>>;
 /** Metadata-only variant of the same Book-scoped source authority. */
 export declare function readBookScopedPostMetadata(dependencies: ContentReadDependencies, catalogueId: string, target: RevisionDisclosureTarget, gate: RevisionDisclosureReaderGate, context: ReadContext, retain?: RetainContentRead<NativePostMetadata>): Promise<Anchored<NativePostMetadata | null>>;
+/** Exact private opening, after the Work reader admits placement and buyer.
+ * The source guard is checked in the same snapshot as the bytes. Board,
+ * Realm and resource Access still run through the ordinary disclosure path. */
+export declare function readProtectedWorkOpening(dependencies: ContentReadDependencies, source: ProtectedWorkSourceGuard, context: ReadContext & {
+    actor: ProtectedWorkOpening['actor'];
+}): Promise<PostEntry | null>;
 export declare function readPost(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, revisionId?: RevisionId, retain?: RetainContentRead<PostEntry>): Promise<Anchored<PostEntry | null>>;
 /** Private inventory projection of ordinary source disclosure. This path never
  * requests revision bytes; account ownership does not replace container Access.
