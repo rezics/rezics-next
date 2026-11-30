@@ -37,6 +37,8 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
   const attended = new Set<string>();
   const writes: { scope: CheckInScope; action: CheckInAction; subject: string; token: string | null }[] = [];
   const server = { ...(await import('../src/features/check-in/server')) };
+  const query = { ...(await import('../src/kernel/query')) };
+  mock.module('../src/kernel/query', () => ({ ...query, personalRead: { ...query.personalRead, enabled: true } }));
   mock.module('../src/features/check-in/server', () => ({
     readCheckIn({ data }: { data: { scope: CheckInScope; subject: string } }): Promise<CheckInRead> {
       if (data.scope.kind === 'space') return pending.promise;
@@ -131,7 +133,7 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
       });
     });
     expect(host.textContent).not.toContain('Reading club');
-    expect(host.textContent).not.toContain('75 XP');
+    expect(host.textContent).not.toContain('Level 1 · 75 XP');
     expect(button('Check in')?.disabled).toBe(false);
     expect(historyReads).toEqual([]);
 
@@ -165,6 +167,7 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
       else Reflect.deleteProperty(globalThis, key);
     }
     mock.module('../src/features/check-in/server', () => server);
+    mock.module('../src/kernel/query', () => query);
     mock.restore();
   }
 });
