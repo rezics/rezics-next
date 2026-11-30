@@ -18,6 +18,7 @@ import { uploadReplyImage, UploadRefusal } from '../threads/upload';
 import type { BookOrganizerPort, StudioInput, StudioPort, StudioPresentation } from './contract';
 import { StudioController, type WorkingDocument } from './controller';
 import { NativeDraftComposer } from './native-draft-composer';
+import { useDraftEditPosition } from './draft-edit-position';
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
 import { StudioDraftNavigation } from './studio-draft-navigation';
@@ -172,6 +173,25 @@ export function StudioWorkbench({
   const conflictOpen = conflictKey !== null && reviewingConflict === conflictKey;
   const authoringSelection = useAuthoringSelection(writingCanvas, `${postId}:${editorGeneration}`);
   const editorCurrent = () => postId !== null && controller.isEditorCurrent(postId, editorGeneration);
+  const draftDeviceAccount = port.draftDeviceAccount?.();
+  const draftDeviceIdentity =
+    draftDeviceAccount && postId && selected?.source.visibility === 'draft' && selected.source.permissions.edit
+      ? { accountId: draftDeviceAccount, postId }
+      : null;
+  const draftDeviceCurrent = () => {
+    const live = controller.snapshot().selected;
+    return (
+      draftDeviceIdentity !== null &&
+      port.draftDeviceAccount?.() === draftDeviceIdentity.accountId &&
+      live?.source.revision.exact.postId === draftDeviceIdentity.postId &&
+      live.editorGeneration === editorGeneration &&
+      live.source.visibility === 'draft' &&
+      live.source.permissions.edit
+    );
+  };
+  const editPosition = useDraftEditPosition(draftDeviceIdentity, draftDeviceCurrent);
+  const positionVisit = draftDeviceIdentity ? JSON.stringify([draftDeviceAccount, postId, editorGeneration]) : null;
+  const [positionUnavailable, setPositionUnavailable] = useState<string | null>(null);
   const uploadThreadId =
     input.nativeDrafts && selected?.source.permissions.edit ? selected.source.native?.threadId : null;
   const upload =
@@ -897,6 +917,25 @@ export function StudioWorkbench({
                   }
                   onChange={(event) => controller.changeTitle(event.target.value)}
                 />
+                {draftDeviceIdentity && editPosition.hasPosition ? (
+                  <div className="studio-action-row">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={blocked}
+                      onClick={() => {
+                        if (!editorCurrent() || !visibleWorkbenchTarget(writingCanvas.current)) return;
+                        setPositionUnavailable(editPosition.resume() ? null : positionVisit);
+                      }}
+                    >
+                      {m.studio_workspace_resume_editing({}, options)}
+                    </Button>
+                    {positionUnavailable === positionVisit ? (
+                      <p role="status">{m.studio_workspace_edit_position_unavailable({}, options)}</p>
+                    ) : null}
+                  </div>
+                ) : null}
                 <RichTextEditor
                   {...editorPresentation}
                   {...(upload ? { upload } : {})}
@@ -919,6 +958,9 @@ export function StudioWorkbench({
                     state.operation === 'withdraw' ||
                     (unresolved && Boolean(state.review))
                   }
+                  {...(draftDeviceIdentity
+                    ? { onEditPosition: editPosition.record, editPositionRef: editPosition.restoreRef }
+                    : {})}
                   onChange={(body) => {
                     if (editorCurrent()) controller.changeBody(body);
                   }}

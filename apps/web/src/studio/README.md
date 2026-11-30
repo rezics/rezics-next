@@ -105,6 +105,11 @@ implementation stays in Content and Studio remains the receiving owner.
 Shared Studio puts the document first; Shell owns its sidebar and phone drawer.
 [Editing language](workspace-language.md) owns localized feedback and evidence.
 
+After admitting the current private draft, Studio offers **Resume editing here**. It retains one stable block ID
+and block-relative caret offset per signed-in account and Post on this device. Only manuscript-editing transactions
+record positions. Resume locates the block in the current editor, clamps the caret to the block if it has shortened,
+and reports if the block is unavailable. A selection-only transaction preserves the manuscript and its undo history.
+
 ## Writing workbench
 
 Decision: Book chapters and Column drafts live in the main Shell sidebar through

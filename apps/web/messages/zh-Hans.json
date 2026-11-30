@@ -12368,6 +12368,8 @@
   "studio_workspace_readonly": "你当前的角色只能阅读此文档。",
   "studio_workspace_region": "{title} Studio",
   "studio_workspace_reload": "重新加载已保存的草稿",
+  "studio_workspace_resume_editing": "从这里继续编辑",
+  "studio_workspace_edit_position_unavailable": "当前草稿中找不到上次编辑的区块。",
   "studio_workspace_restored": "版本已复制到工作草稿。保存以创建新修订。",
   "studio_workspace_retry": "重试同一操作",
   "studio_workspace_review_required": "发布前请重新审阅当前已保存的版本。",

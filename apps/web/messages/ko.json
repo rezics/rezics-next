@@ -12368,6 +12368,8 @@
   "studio_workspace_readonly": "현재 역할에서는 이 문서를 읽기만 할 수 있습니다.",
   "studio_workspace_region": "{title} Studio",
   "studio_workspace_reload": "저장된 초안 다시 불러오기",
+  "studio_workspace_resume_editing": "여기서 편집 이어가기",
+  "studio_workspace_edit_position_unavailable": "이 초안에서 마지막으로 편집한 블록을 찾을 수 없습니다.",
   "studio_workspace_restored": "작업 중인 초안에 버전을 복사했습니다. 저장하면 새 버전이 생성됩니다.",
   "studio_workspace_retry": "동일한 작업 다시 시도",
   "studio_workspace_review_required": "게시하기 전에 현재 저장된 버전을 다시 검토하세요.",

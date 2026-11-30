@@ -12368,6 +12368,8 @@
   "studio_workspace_readonly": "Votre rôle actuel permet uniquement de lire ce document.",
   "studio_workspace_region": "Studio de {title}",
   "studio_workspace_reload": "Recharger le brouillon enregistré",
+  "studio_workspace_resume_editing": "Reprendre la rédaction ici",
+  "studio_workspace_edit_position_unavailable": "Le dernier bloc modifié est introuvable dans ce brouillon.",
   "studio_workspace_restored": "Version copiée dans le brouillon de travail. Enregistrez pour créer une nouvelle révision.",
   "studio_workspace_retry": "Réessayer la même opération",
   "studio_workspace_review_required": "Vérifiez à nouveau les versions enregistrées actuelles avant de publier.",

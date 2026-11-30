@@ -12368,6 +12368,8 @@
   "studio_workspace_readonly": "現在の権限では、この文書は読み取り専用です。",
   "studio_workspace_region": "{title}のStudio",
   "studio_workspace_reload": "保存済みの下書きを再読み込み",
+  "studio_workspace_resume_editing": "ここから編集を再開",
+  "studio_workspace_edit_position_unavailable": "最後に編集したブロックはこの下書きにありません。",
   "studio_workspace_restored": "作業中の下書きに版をコピーしました。保存すると新しい版が作成されます。",
   "studio_workspace_retry": "同じ操作を再試行",
   "studio_workspace_review_required": "公開する前に、現在保存されている版を再確認してください。",

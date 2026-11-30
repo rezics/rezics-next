@@ -12368,6 +12368,8 @@
   "studio_workspace_readonly": "Mit deiner aktuellen Rolle kannst du dieses Dokument nur lesen.",
   "studio_workspace_region": "{title} – Studio",
   "studio_workspace_reload": "Gespeicherten Entwurf neu laden",
+  "studio_workspace_resume_editing": "Hier weiterschreiben",
+  "studio_workspace_edit_position_unavailable": "Der zuletzt bearbeitete Block ist in diesem Entwurf nicht mehr verfügbar.",
   "studio_workspace_restored": "Version in den Arbeitsentwurf kopiert. Speichere ihn, um eine neue Revision zu erstellen.",
   "studio_workspace_retry": "Denselben Vorgang erneut versuchen",
   "studio_workspace_review_required": "Prüfe die aktuell gespeicherten Versionen vor der Veröffentlichung erneut.",

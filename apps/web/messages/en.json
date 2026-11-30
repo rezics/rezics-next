@@ -12547,6 +12547,8 @@
   "studio_workspace_readonly": "This document is read only for your current role.",
   "studio_workspace_region": "{title} Studio",
   "studio_workspace_reload": "Reload saved draft",
+  "studio_workspace_resume_editing": "Resume editing here",
+  "studio_workspace_edit_position_unavailable": "The last edited block is no longer available in this draft.",
   "studio_workspace_restored": "Version copied into the working draft. Save to create a new revision.",
   "studio_workspace_retry": "Retry the same operation",
   "studio_workspace_review_required": "Review the current saved versions again before publishing.",
