@@ -96,8 +96,8 @@ capacity, allowance or check-host admission.
 
 The worker of product work on dev verifies every concrete premise of its brief against its base before it designs
 the change: paths, counts, package ownership and where stories or fixtures actually live. It builds on what is there
-and records a premise that did not hold in its summary. The manager preflights control-plane, stabilize-target and
-verification briefs before dispatch or reshape. A claim that all stories share one Storybook must be checked rather
+and records a premise that did not hold in its summary. The responsible owner preflights control-plane, stabilize-target
+and verification briefs before dispatch or reshape, subject to existing Goal authorization. A claim that all stories share one Storybook must be checked rather
 than assumed. Check:
 
 - required exports, fixtures and dependencies exist on the recorded base;
@@ -159,12 +159,13 @@ operations explicitly to the assigned worktree.
 [Direct source integration](#direct-source-integration) owns source merging. The controller retains promotion;
 publication keeps its existing owner. Ref updates preserve the current head and peers' required changes.
 
-Role boundaries and allocation are in [supermanager](supermanager.md#execution-units).
+Role boundaries and allocation are in [direct ownership](ownership.md).
 
 On dev, units resolve routine ambiguity reversibly from the Goal and owner documents. Record lasting decisions in
-the owner and return actionable conflicts to the manager. Only the genuinely dependent operation waits for missing
-authority. Preserve coherent source and propose independent repairs with their observed failure, write boundary and
-smallest useful check; the manager owns allocation and cross-unit priorities.
+the owner and raise actionable conflicts directly with affected owners. Only the genuinely dependent operation
+waits for missing authority. Preserve coherent source and propose independent repairs with their observed failure,
+write boundary and smallest useful check. Coordinate directly with peers. Dot can help with unresolved priorities
+without becoming an approval step.
 
 Use [direct source integration](#direct-source-integration) when it applies; otherwise use the controller's retry
 process. A landing failure or a tool blocker of product work on dev resumes the same worker
@@ -180,7 +181,8 @@ state, owner links, blockers and next actions. Resume only when authorized.
 
 # Delivery ownership
 
-See [supermanager](supermanager.md) for allocation, independent work, incident response and supervision.
+See [direct ownership](ownership.md) for allocation, independent work and worktree cleanup.
+[Existing runtime identities](supermanager.md) retain their authorization and incident procedures.
 If first source stalls, inspect the prompt's first writable function and remove irrelevant context or stale
 check demands. Use the existing hourly Traditional Chinese [delivery report](efficiency.md).
 

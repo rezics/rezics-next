@@ -11,10 +11,9 @@ Start from the assigned outcome and read the owner sections needed for the decis
 [Instructions and documentation](documentation.md) owns instruction layers, owner documents, research records and
 size budgets.
 
-[Direct ownership](ownership.md) covers assignment, handoff and worktree consolidation.
-
 [Goal definitions](../goals/README.md) describe what must be completed.
-[Supermanager](supermanager.md) owns role boundaries, allocation and resident operations.
+[Direct ownership](ownership.md) covers assignment, design research, modeling, implementation, handoff and worktree consolidation.
+[Existing Goal manager identities](supermanager.md) are documented for runtime compatibility, not staffing.
 [Goal tooling](../../tools/goal/README.md) owns dispatch, task state, routing, integration, promotion and recovery.
 
 [Agent conduct](agent-conduct.md) covers collaboration, research and failures.
