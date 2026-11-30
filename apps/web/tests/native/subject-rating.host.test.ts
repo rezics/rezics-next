@@ -115,19 +115,22 @@ async function rateSubjectWithoutScript() {
   try {
     await noScriptContext.addCookies(await browserReader.context.cookies(pageUrl));
     const noScriptPage = await noScriptContext.newPage();
+    const requestOffset = (await stack.sampleKernelRequests()).length;
     const noScriptResponse = await noScriptPage.goto(pageUrl, { waitUntil: 'domcontentloaded' });
     expect(noScriptResponse?.status()).toBe(200);
     expect(noScriptPage.url()).toBe(pageUrl);
     await noScriptPage.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-    await stack.syncKernelRequests();
-    expect(
-      stack
-        .kernelRequests()
-        .some(
-          ({ fixtureRequest, method, url }) =>
-            !fixtureRequest && method === 'GET' && url === `/v1/subjects/${subjectId}`,
-        ),
-    ).toBe(true);
+    const documentRequests = (await stack.sampleKernelRequests())
+      .slice(requestOffset)
+      .filter(({ fixtureRequest, method }) => !fixtureRequest && method === 'GET');
+    expect(documentRequests.some(({ url }) => url === `/v1/subjects/${subjectId}`)).toBe(true);
+    const publicQuestionReads = documentRequests.filter(
+      ({ url }) => url === `/v1/rating-questions/${standardQuestion}`,
+    );
+    expect(publicQuestionReads.map(({ authorization, responseStatus }) => [authorization, responseStatus])).toEqual([
+      [null, 200],
+    ]);
+    expect(documentRequests.some(({ url }) => url === votePath)).toBe(false);
     const rating = await openWorkRating(noScriptPage);
     const noScriptForm = rating.locator('noscript form');
     expect(await noScriptForm.count(), (await rating.innerText()).slice(0, 300)).toBe(1);
