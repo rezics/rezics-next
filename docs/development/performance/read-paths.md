@@ -1040,6 +1040,10 @@ The identity change removed about 6.4% of mounted statements in each order. The 
 affected the work inside each property query. One order still exceeded the 100 ms page target.
 These serial results leave mixed-load capacity unqualified.
 
+### Representing empty relations on public Search cards
+
+The public card reader has a separately priced application cost for constructing and comparing empty relation evidence. On 68 source-qualified archived originals with two builds each, the dense form averaged **0.14441 local Bun CPU-ms per original**, including 0.13076 on 53 singleton originals. A sparse representation tied to the complete ordered property plan cost 0.00185 and 0.00138 ms, respectively. Positive locator order, revisions and the fourth lookahead item must survive reconstruction. Four originals lack the required comparison and earn zero savings credit. This measured operator is too small to explain a 21.55 CPU-ms/Search whole-route deficit at those prices. The next structural candidate remains the public page read across the display owners on each required observation. [Paired source and operands](../../../.temp/handoffs/serving-acceptance-2026-11-30/public-search-service/sparse-relation-basis/decision.md) · [Budget and transferable design](../../../.temp/handoffs/serving-acceptance-2026-11-30/public-search-service/industry-cut.md)
+
 ### Sealing a completed Discovery window
 
 On the published Home route, the last raw window previously paid one synchronous transaction
