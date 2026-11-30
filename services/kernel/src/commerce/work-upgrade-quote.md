@@ -30,9 +30,12 @@ Native settlement needs a Content-owned canonical chapter binding for the
 purchased benefit across releases and languages, and a current complete
 refund-principal observation from the Commerce payment owner. Existing
 publication programme assignments identify exact delivery locations. They
-carry no canonical purchased-chapter identity across those locations. Existing
-refund evidence records gross movement without carrying an explicit principal
-and tax split for a taxed partial refund.
+carry no canonical purchased-chapter identity across those locations.
+[Payment observation](work-upgrade-payment.ts) uses the original captured
+subtotal, separate tax and the complete current Checkout refund and dispute
+lists. It can establish principal for a verified charge with no refund, a
+tax-free refund or a full refund. A pending refund or a taxed partial refund
+without explicit allocation leaves the principal contribution unavailable.
 
 Final admission must serialize acquisition and lock the current source revisions
 on the buyer home, atomically revalidate accepted consent, preserve every source
