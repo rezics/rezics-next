@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect as useBrowserLayoutEffect, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -352,7 +352,7 @@ export function DiscoveryKinds({
         <ul className="space-y-2 pt-3">
           {values.map((kind) => {
             const label = localizedLabel(kind.labels, locale);
-            const description = pickText(bundledRelease.types[kind.id]?.descriptions ?? {}, locale);
+            const description = pickText(bundledTypeDescriptions(kind.id) ?? {}, locale);
             const count = initial.values.find((value) => value.id === kind.id)?.count;
             const evidence =
               count && 'value' in count

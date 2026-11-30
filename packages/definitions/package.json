@@ -16,6 +16,7 @@
       "browser": "./src/bundled-browser.ts",
       "default": "./src/bundled.ts"
     },
+    "./bundled-display": "./src/bundled-display.ts",
     "./reviewed-vocabulary": "./src/reviewed-vocabulary.ts",
     "./validate": "./src/validate.ts",
     "./bulk": "./src/bulk.ts",
