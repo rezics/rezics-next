@@ -3,7 +3,14 @@ import { configuredKernelOrigin, kernelClient } from '../../kernel/client';
 import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { hostedEpubOffer, hostedEpubSelection, type HostedEpubBinding, type HostedEpubOffer } from './epub-offer';
+import { readHostedDiscovery } from './discovery';
+import {
+  hostedEpubMediaType,
+  hostedEpubOffer,
+  hostedEpubSelection,
+  type HostedEpubBinding,
+  type HostedEpubOffer,
+} from './epub-offer';
 import { createHostedCatalogueApi, type HostedPage, type HostedRead } from './native-api';
 import { bookSelectionFromNative, decodeHostedBookDocument } from './native-mapper';
 
@@ -29,6 +36,14 @@ function available<T>(read: HostedRead<T>): T {
   throw new ExportRefused(read.state === 'unavailable' ? 503 : 404);
 }
 
+function exportAuthorization(request: Request, authorId: string): string {
+  const authorization = viewerCredential(request);
+  if (!authorization || (!request.headers.has('authorization') && sessionSubject(request) !== authorId))
+    throw new ExportRefused(404);
+  // The native owner read authenticates explicit credentials against the exact author account.
+  return authorization;
+}
+
 function exactPublication(
   page: Pick<HostedPage, 'kind' | 'catalogueId' | 'revisionId' | 'sourceRevisionId'>,
   offer: HostedEpubOffer,
@@ -50,7 +65,7 @@ async function readExport(
 ): Promise<Uint8Array<ArrayBuffer>> {
   const client = kernelClient(locale);
   const reader = createHostedCatalogueApi(client, authorization, signal);
-  const { catalogueId, release, authorId } = offer;
+  const { catalogueId, release, authorId, editionSubjectId } = offer;
   const query = { kind: 'publication', revisionId: release } as const;
   const { outline, body } = reader;
   if (!outline || !body) throw new ExportRefused(503);
@@ -71,11 +86,17 @@ async function readExport(
     )
       throw new ExportRefused(404);
   };
+  const requireCurrentEdition = async (sourceRevisionId: string) => {
+    if (!editionSubjectId) return;
+    const page = available(await readHostedDiscovery(client, authorization, editionSubjectId, undefined, signal));
+    if (!page.items.some((item) => exactPublication(item, offer, sourceRevisionId))) throw new ExportRefused(404);
+  };
 
   await requireCurrentOwner();
   const page = available(await outline(catalogueId, { ...query, limit: '20' }));
   const sourceRevisionId = page.sourceRevisionId;
   if (!sourceRevisionId || !exactPublication(page, offer, sourceRevisionId)) throw new ExportRefused(404);
+  await requireCurrentEdition(sourceRevisionId);
   if (page.nextCursor !== null || page.items.filter(({ kind }) => kind === 'chapter').length > maxChapters)
     throw new UnsupportedEpubContent('Publication exceeds the initial export bounds');
   if (page.items.some(({ availability }) => availability !== 'available')) throw new ExportRefused(404);
@@ -139,33 +160,52 @@ async function readExport(
     rights: licence,
     contents,
   });
-  // Close both native permissions after assembling bytes. No partial archive leaves the server.
+  // Recheck the exact publication, Edition association and author before releasing the archive.
   const final = available(await outline(catalogueId, { ...query, limit: '20' }));
   if (JSON.stringify(final) !== JSON.stringify(page)) throw new ExportRefused(404);
+  await requireCurrentEdition(sourceRevisionId);
   await requireCurrentOwner();
   signal.throwIfAborted();
   return epub;
+}
+
+/** Use the download's complete admission for the one Edition explicitly offered to the directory. */
+export async function admitsHostedEpubAcquisition(
+  request: Request,
+  offer: HostedEpubOffer,
+  locale: string,
+  signal: AbortSignal,
+): Promise<boolean> {
+  if (!offer.editionSubjectId) return false;
+  try {
+    await readExport(offer, locale, exportAuthorization(request, offer.authorId), signal);
+    return true;
+  } catch {
+    signal.throwIfAborted();
+    return false;
+  }
 }
 
 export async function hostedBookEpubResponse(request: Request, env: ExportEnv): Promise<Response> {
   if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...headers, allow: 'GET' } });
   const selection = hostedEpubSelection(new URL(request.url));
   const offer = selection && hostedEpubOffer(env, selection);
-  if (!offer || !selection) return new Response(null, { status: 404, headers });
+  if (!offer || !selection || selection.editionSubjectId !== offer.editionSubjectId)
+    return new Response(null, { status: 404, headers });
 
   try {
     return await readWithin(
       async (signal) => {
         const stale = await prepareSession(request, env);
-        const authorization = viewerCredential(request);
-        if (stale || !authorization || sessionSubject(request) !== offer.authorId) throw new ExportRefused(404);
+        if (stale) throw new ExportRefused(404);
+        const authorization = exportAuthorization(request, offer.authorId);
         signal.throwIfAborted();
         if (!configuredKernelOrigin()) throw new ExportRefused(503);
         const archive = await readExport(offer, selection.locale, authorization, signal);
         return new Response(archive, {
           headers: {
             ...headers,
-            'content-type': 'application/epub+zip',
+            'content-type': hostedEpubMediaType,
             'content-disposition': `attachment; filename="${offer.release}.epub"`,
             'content-length': String(archive.byteLength),
           },
