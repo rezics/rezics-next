@@ -64,6 +64,8 @@ const reactionIcons: Record<ReactionKind, LucideIcon> = {
 export interface ReactionsProps {
   /** Counts for the target. A kind appears only when its count is above zero. */
   counts: Partial<Record<ReactionKind, number>>;
+  /** False when omitted kinds have no disclosed count. */
+  completeCounts?: boolean | undefined;
   /** The viewer's own reaction, or null when they have none. */
   value: ReactionKind | null;
   /**
@@ -120,6 +122,7 @@ interface QueueView {
 
 interface CurrentReactionProps {
   counts: Partial<Record<ReactionKind, number>>;
+  completeCounts: boolean | undefined;
   value: ReactionKind | null;
   disabled: boolean | undefined;
   signInHref: string | undefined;
@@ -177,11 +180,12 @@ export function applyReactionChange(
   counts: Partial<Record<ReactionKind, number>>,
   from: ReactionKind | null,
   to: ReactionKind | null,
+  completeCounts = true,
 ): Partial<Record<ReactionKind, number>> {
   if (from === to) return counts;
   const next: Partial<Record<ReactionKind, number>> = { ...counts };
-  if (from) next[from] = Math.max(0, (next[from] ?? 0) - 1);
-  if (to) next[to] = (next[to] ?? 0) + 1;
+  if (from && (completeCounts || next[from] !== undefined)) next[from] = Math.max(0, (next[from] ?? 0) - 1);
+  if (to && (completeCounts || next[to] !== undefined)) next[to] = (next[to] ?? 0) + 1;
   return next;
 }
 
@@ -228,6 +232,7 @@ export const Reactions = (props: ReactionsProps) => {
   const disabled = props.disabled === true;
   const currentPropsRef = React.useRef<CurrentReactionProps>({
     counts: props.counts,
+    completeCounts: props.completeCounts,
     value: props.value,
     disabled: props.disabled,
     signInHref: props.signInHref,
@@ -255,6 +260,7 @@ export const Reactions = (props: ReactionsProps) => {
   useClientLayoutEffect(() => {
     currentPropsRef.current = {
       counts: props.counts,
+      completeCounts: props.completeCounts,
       value: props.value,
       disabled: props.disabled,
       signInHref: props.signInHref,
@@ -266,6 +272,7 @@ export const Reactions = (props: ReactionsProps) => {
     failedLabelRef.current = labels.failed;
   }, [
     props.counts,
+    props.completeCounts,
     props.value,
     props.disabled,
     props.signInHref,
@@ -359,7 +366,7 @@ export const Reactions = (props: ReactionsProps) => {
       const pending =
         current.optimistic === false
           ? undefined
-          : { counts: applyReactionChange(base.counts, base.value, next), value: next };
+          : { counts: applyReactionChange(base.counts, base.value, next, current.completeCounts), value: next };
       queue.overlay = pending ?? previous;
       queue.failure = null;
       publish(queue);
@@ -400,29 +407,28 @@ export const Reactions = (props: ReactionsProps) => {
   ) : (
     labels.react
   );
-  // Native count maps omit zero kinds. An admitted map is a complete projection, not a generic click count.
-  const score = (shown.counts.upvote ?? 0) - (shown.counts.downvote ?? 0);
+  const countFor = (kind: ReactionKind) => shown.counts[kind] ?? (props.completeCounts === false ? undefined : 0);
+  const upvotes = countFor('upvote');
+  const downvotes = countFor('downvote');
+  const score = upvotes === undefined || downvotes === undefined ? undefined : upvotes - downvotes;
   const voteArrow = (kind: 'upvote' | 'downvote') => {
     const Icon = reactionIcons[kind];
     const pressed = shown.value === kind;
-    const count = shown.counts[kind] ?? 0;
+    const count = countFor(kind);
+    const name = count === undefined ? labels[kind] : `${labels[kind]} ${formatExactCount(props.locale, count)}`;
     const className = cn(
       buttonVariants({ variant: pressed ? 'secondary' : 'ghost', size: 'icon-sm' }),
       touchTargetClass,
       pressed && pressedClass,
     );
     return signedOut ? (
-      <a
-        href={signInHref}
-        aria-label={`${labels[kind]} ${formatExactCount(props.locale, count)}`}
-        className={className}
-      >
+      <a href={signInHref} aria-label={name} className={className}>
         <Icon aria-hidden className={cn(pressed && 'fill-current')} />
       </a>
     ) : (
       <Button
         type="button"
-        aria-label={`${labels[kind]} ${formatExactCount(props.locale, count)}`}
+        aria-label={name}
         aria-pressed={pressed}
         className={cn(touchTargetClass, pressed && pressedClass)}
         disabled={selectionDisabled || !admittedKinds(props.allowedKinds).includes(kind)}
@@ -449,24 +455,27 @@ export const Reactions = (props: ReactionsProps) => {
           className={cn('inline-flex items-center', props.presentation !== 'vote-plain' && 'rounded-md bg-muted')}
         >
           {voteArrow('upvote')}
-          <output
-            aria-label={formatAccessibleCount(props.locale, score)}
-            aria-live="polite"
-            className="min-w-8 px-1 text-center text-sm font-semibold tabular-nums"
-          >
-            {formatCount(props.locale, score)}
-          </output>
+          {score === undefined ? null : (
+            <output
+              aria-label={formatAccessibleCount(props.locale, score)}
+              aria-live="polite"
+              className="min-w-8 px-1 text-center text-sm font-semibold tabular-nums"
+            >
+              {formatCount(props.locale, score)}
+            </output>
+          )}
           {voteArrow('downvote')}
         </div>
       ) : null}
       {kinds.map((kind) => {
         if (votes && (kind === 'upvote' || kind === 'downvote')) return null;
-        const count = shown.counts[kind] ?? 0;
-        if (count <= 0 && !props.inlineKinds && shown.value !== kind) return null;
+        const count = countFor(kind);
+        if ((count ?? 0) <= 0 && !props.inlineKinds && shown.value !== kind) return null;
         const pressed = shown.value === kind;
-        const formatted = formatCount(props.locale, count);
+        const formatted = count === undefined ? undefined : formatCount(props.locale, count);
         const Icon = reactionIcons[kind];
-        const name = `${labels[kind]} ${formatAccessibleCount(props.locale, count)}`;
+        const name =
+          count === undefined ? labels[kind] : `${labels[kind]} ${formatAccessibleCount(props.locale, count)}`;
         if (signedOut) {
           if (props.inlineKinds) {
             return (
@@ -484,7 +493,7 @@ export const Reactions = (props: ReactionsProps) => {
                 key={kind}
               >
                 <Icon aria-hidden className={cn(pressed && 'fill-current')} />
-                <span className="tabular-nums">{formatted}</span>
+                {formatted === undefined ? null : <span className="tabular-nums">{formatted}</span>}
               </a>
             );
           }
@@ -502,9 +511,11 @@ export const Reactions = (props: ReactionsProps) => {
               role="img"
             >
               <Icon aria-hidden className={cn(pressed && 'fill-current')} />
-              <span aria-hidden className="tabular-nums">
-                {formatted}
-              </span>
+              {formatted === undefined ? null : (
+                <span aria-hidden className="tabular-nums">
+                  {formatted}
+                </span>
+              )}
             </span>
           );
         }
@@ -523,7 +534,7 @@ export const Reactions = (props: ReactionsProps) => {
           >
             <Icon aria-hidden className={cn(pressed && 'fill-current')} />
             <span className="sr-only">{labels[kind]}</span>
-            <span className="tabular-nums">{formatted}</span>
+            {formatted === undefined ? null : <span className="tabular-nums">{formatted}</span>}
           </Button>
         );
       })}
@@ -544,10 +555,12 @@ export const Reactions = (props: ReactionsProps) => {
               {kinds.map((kind) => {
                 const Icon = reactionIcons[kind];
                 const pressed = shown.value === kind;
-                const count = shown.counts[kind] ?? 0;
+                const count = countFor(kind);
+                const name =
+                  count === undefined ? labels[kind] : `${labels[kind]} ${formatAccessibleCount(props.locale, count)}`;
                 return (
                   <Button
-                    aria-label={`${labels[kind]} ${formatAccessibleCount(props.locale, count)}`}
+                    aria-label={name}
                     aria-pressed={pressed}
                     className={cn(
                       'h-auto min-h-6 w-full justify-start py-1 text-start whitespace-normal',
@@ -562,7 +575,7 @@ export const Reactions = (props: ReactionsProps) => {
                   >
                     <Icon aria-hidden className={cn(pressed && 'fill-current')} />
                     <span className="min-w-0 [overflow-wrap:anywhere]">{labels[kind]}</span>
-                    {phoneRow !== null && count > 0 && (
+                    {phoneRow !== null && count !== undefined && count > 0 && (
                       <span className="ms-auto shrink-0 whitespace-nowrap tabular-nums sm:hidden">
                         {formatCount(props.locale, count)}
                       </span>

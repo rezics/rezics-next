@@ -1,6 +1,7 @@
 import { fromMarkdown, withDocumentIds } from '@rezics/document';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { applyReactionChange } from '@rezics/ui/reactions';
 import { createElement } from 'react';
 import { renderToString, renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -91,6 +92,21 @@ test('zero, unknown, lower bounds and denied advice keep their meaning at the mo
   const denied = await render(receiveBoardOpeningPage(boardOpeningExample('denied')));
   expect(denied).not.toContain('#reply');
   expect(denied).not.toContain(`return_to=${encodeURIComponent('/en/threads/')}`);
+});
+
+test('a Board keeps the selected reaction without inventing a count for it', async () => {
+  const response = boardOpeningExample();
+  response.board = { ...response.board, community: null };
+  const card = response.pinnedThreads[0]!;
+  card.actions.react = 'allowed';
+  card.interaction.counts = { state: 'as-of', values: { like: 3 }, source: { epoch: 2, position: '12' } };
+  card.interaction.viewer = { state: 'current', reaction: 'love' };
+  const html = await render(receiveBoardOpeningPage(response));
+  expect(html.includes(`aria-label="${m.reaction_love()} 0"`)).toBe(false);
+  expect(html.includes(`aria-label="${m.reaction_love()}" aria-pressed="true"`)).toBe(true);
+  expect(html.includes(`aria-label="${m.reaction_like()} 3"`)).toBe(true);
+  expect(applyReactionChange({ like: 3 }, 'like', 'love', false)).toEqual({ like: 2 });
+  expect(applyReactionChange({ like: 3 }, 'love', 'like', false)).toEqual({ like: 4 });
 });
 
 test('same-input retry, all native sorts, sparse continuation, exhaustion and explicit invalid-cursor restart', async () => {

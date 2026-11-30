@@ -106,6 +106,7 @@ export function boardOpeningReaction(card: BoardOpeningCard, signedIn: boolean, 
   return {
     target: card.interaction.target,
     counts: counts.state === 'as-of' ? { ...counts.values } : {},
+    completeCounts: false,
     value: card.interaction.viewer.state === 'current' ? card.interaction.viewer.reaction : null,
     personalReady: admitted,
     signInAllowed: card.actions.react === 'sign-in',
