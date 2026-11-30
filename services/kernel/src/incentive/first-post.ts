@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
+import type { AccessClient } from '../request/access.ts';
 
 const actionKinds = ['xp', 'achievement', 'test_credit'] as const;
 type ActionKind = (typeof actionKinds)[number];
@@ -141,6 +142,42 @@ export async function readFirstPostReceipt(
     policyVersion,
     actions,
   };
+}
+
+/** Select a takedown only for the configured recipient's existing source claim. */
+export async function firstPostClaimMatches(client: AccessClient, accountId: string, postId: string): Promise<boolean> {
+  const selected = await client.query(`SELECT 1 FROM incentive.first_post WHERE account_id = $1 AND post_id = $2`, [
+    accountId,
+    postId,
+  ]);
+  return selected.rows.length === 1;
+}
+
+/** A new owner write holds this claim open on its own transaction until commit. */
+export async function lockFirstPostIssuance(client: AccessClient, accountId: string): Promise<boolean> {
+  const selected = await client.query(
+    `SELECT 1 FROM incentive.first_post WHERE account_id = $1 AND withdrawal_event_id IS NULL FOR SHARE`,
+    [accountId],
+  );
+  return selected.rows.length === 1;
+}
+
+/** A producer-attested withdrawal stops new issuance and survives lost acknowledgement. */
+export async function retainFirstPostWithdrawal(
+  pool: Pool,
+  accountId: string,
+  original: OpeningPublicationLocator,
+  withdrawalEventId: string,
+): Promise<boolean> {
+  const updated = await withBoundedCommandConnection(pool, Date.now() + 2_000, (client) =>
+    client.query(
+      `UPDATE incentive.first_post SET withdrawal_event_id = $6
+     WHERE account_id = $1 AND source_event_id = $2 AND source_partition = $3 AND source_epoch = $4
+       AND source_position = $5 AND (withdrawal_event_id IS NULL OR withdrawal_event_id = $6)`,
+      [accountId, original.eventId, original.partition, original.epoch, original.position, withdrawalEventId],
+    ),
+  );
+  return updated.rowCount === 1;
 }
 
 export function createFirstPostIncentive(pool: Pool, ports: FirstPostPorts) {

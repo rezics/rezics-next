@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { createFirstPostBinding } from '../../src/incentive/first-post-binding.ts';
 import { correctFirstPostProgression } from '../../src/incentive/first-post-correction.ts';
-import { createFirstPostIncentive } from '../../src/incentive/first-post.ts';
+import { createFirstPostIncentive, lockFirstPostIssuance } from '../../src/incentive/first-post.ts';
 import { bindFirstPostRewardOwners, FirstPostIssuancePaused } from '../../src/incentive/owner-ports.ts';
 import { grantFirstPostXp, readContributionTrack } from '../../src/progression/track.ts';
 import { newId } from '../../src/route/route.ts';
@@ -278,21 +278,16 @@ test('an exact correction compensates the original XP even after its acknowledge
   const retained = await incentive.read(source.accountId);
   expect(retained?.actions.xp.result).toBeNull();
 
-  const ports = {
-    readFirstPost: incentive.read,
-    async readCorrection(locator: typeof withdrawn) {
-      return {
-        accountId: source.accountId,
-        publication: locator.eventId === withdrawn.eventId ? source.original : unrelated,
-        correctionEventId: locator.eventId,
-        reason: 'source_withdrawn' as const,
-      };
-    },
-  };
-  expect(await correctFirstPostProgression(pool, ports, unrelated)).toBeNull();
-  const correction = await correctFirstPostProgression(pool, ports, withdrawn);
+  const readWithdrawal = async (locator: typeof withdrawn) => ({
+    accountId: source.accountId,
+    publication: locator.eventId === withdrawn.eventId ? source.original : unrelated,
+    correctionEventId: locator.eventId,
+    reason: 'source_withdrawn' as const,
+  });
+  expect(await correctFirstPostProgression(pool, readWithdrawal, unrelated)).toBeNull();
+  const correction = await correctFirstPostProgression(pool, readWithdrawal, withdrawn);
   expect(correction).toEqual({ entryId: expect.any(String) });
-  expect(await correctFirstPostProgression(pool, ports, withdrawn)).toEqual(correction);
+  expect(await correctFirstPostProgression(pool, readWithdrawal, withdrawn)).toEqual(correction);
   expect(await readContributionTrack(pool, source.accountId)).toMatchObject({
     progress: { level: 1, totalXp: 0 },
     activity: [
@@ -301,4 +296,67 @@ test('an exact correction compensates the original XP even after its acknowledge
     ],
   });
   expect(await incentive.read(source.accountId)).toEqual(retained);
+});
+
+test('a retained withdrawal waits for an in-flight XP grant and forbids new issuance', async () => {
+  const source = opening();
+  const withdrawal = opening('2').original;
+  const decline: Ports['xp'] = async () => ({ status: 'refused', reason: 'not_eligible' });
+  const incentive = createFirstPostIncentive(pool, {
+    admit: async () => true,
+    xp: decline,
+    achievement: decline,
+    test_credit: decline,
+  });
+  expect(await incentive.admit(source)).toEqual({ state: 'admitted' });
+  const retained = await incentive.read(source.accountId);
+  if (!retained) throw new Error('Expected the admitted first post');
+
+  const locked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const action = {
+    accountId: source.accountId,
+    sourceEventId: source.sourceEventId,
+    actionId: retained.actions.xp.actionId,
+  };
+  const grant = grantFirstPostXp(pool, action, async (client) => {
+    if (!(await lockFirstPostIssuance(client, action.accountId))) throw new Error('The source was closed early');
+    locked.resolve();
+    await release.promise;
+  });
+  await Promise.race([locked.promise, grant]);
+  const observed = Promise.withResolvers<void>();
+  const correction = correctFirstPostProgression(
+    pool,
+    async () => {
+      observed.resolve();
+      return {
+        accountId: source.accountId,
+        publication: source.original,
+        correctionEventId: withdrawal.eventId,
+        reason: 'source_withdrawn',
+      };
+    },
+    withdrawal,
+  );
+  try {
+    await observed.promise;
+  } finally {
+    release.resolve();
+  }
+  expect(await grant).toEqual({ entryId: expect.any(String) });
+  expect(await correction).toEqual({ entryId: expect.any(String) });
+  const client = await pool.connect();
+  try {
+    expect(await lockFirstPostIssuance(client, action.accountId)).toBe(false);
+  } finally {
+    client.release();
+  }
+  expect(await readContributionTrack(pool, action.accountId)).toMatchObject({
+    progress: { level: 1, totalXp: 0 },
+    activity: [
+      { kind: 'first_post', xpDelta: 100 },
+      { kind: 'correction', xpDelta: -100 },
+    ],
+  });
 });

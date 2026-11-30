@@ -40,6 +40,7 @@ CREATE TABLE incentive.first_post (
     source_partition integer NOT NULL,
     source_epoch bigint NOT NULL,
     source_position bigint NOT NULL,
+    withdrawal_event_id uuid,
     CONSTRAINT first_post_policy_version_check CHECK ((policy_version = 1)),
     CONSTRAINT first_post_source_epoch_check CHECK (((source_epoch >= 1) AND (source_epoch <= '9007199254740991'::bigint))),
     CONSTRAINT first_post_source_partition_check CHECK (((source_partition >= 0) AND (source_partition < 4096))),

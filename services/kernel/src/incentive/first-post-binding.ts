@@ -10,6 +10,7 @@ import {
 export type { OpeningPublicationLocator } from './first-post.ts';
 
 export const openingPublicationEvent = 'com.rezics.content.post.published.v1';
+export const openingTakedownEvent = 'com.rezics.content.moderation.takedown.v1';
 
 export interface FirstPostBindingPorts extends FirstPostPorts {
   /** Content owns exact origin authentication, current disclosure and opening-post eligibility. */
@@ -17,11 +18,19 @@ export interface FirstPostBindingPorts extends FirstPostPorts {
 }
 
 export function openingPublicationLocator(event: CloudEvent): OpeningPublicationLocator {
+  return contentEventLocator(event, openingPublicationEvent);
+}
+
+export function openingTakedownLocator(event: CloudEvent): OpeningPublicationLocator {
+  return contentEventLocator(event, openingTakedownEvent);
+}
+
+function contentEventLocator(event: CloudEvent, expectedType: string): OpeningPublicationLocator {
   const origin = /^urn:rezics:log:(\d+)\.([1-9][0-9]*)$/.exec(event.source);
   const partition = Number(origin?.[1]);
   const epoch = Number(origin?.[2]);
   if (
-    event.type !== openingPublicationEvent ||
+    event.type !== expectedType ||
     !Number.isInteger(partition) ||
     partition < 0 ||
     partition >= PARTITIONS ||
@@ -31,7 +40,7 @@ export function openingPublicationLocator(event: CloudEvent): OpeningPublication
     BigInt(event.sequence) < 1n ||
     BigInt(event.sequence) > 9223372036854775807n
   ) {
-    throw new TypeError('Invalid Incentive publication locator');
+    throw new TypeError('Invalid Incentive Content locator');
   }
   return { partition, epoch, position: BigInt(event.sequence).toString(), eventId: event.id };
 }

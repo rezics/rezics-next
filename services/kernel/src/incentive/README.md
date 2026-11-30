@@ -8,7 +8,7 @@ The host supplies affirmative trial admission and authenticated first-publicatio
 
 Incentive opens one record per account and creates three action IDs atomically. The account key survives deletion or replacement of the post. Each action commits its exact owner result independently. A thrown or unavailable leg stays pending. An authoritative business refusal is terminal once the owner's policy has settled it. Other actions can finish while a leg is pending. A repeat run skips recorded actions. A lost acknowledgement repeats the same owner key. Concurrent repeats converge on the exact recorded result, and a differing result is a conflict.
 
-Progression owns integer XP, level thresholds and linked compensation. Achievement owns definitions, qualification, awards and their disclosure. Economy owns the test programme, spendable credit, the exact ledger receipt and reconciliation. A source correction appends a linked negative XP entry once through Progression. Any Achievement or Economy correction follows a command owned by that domain.
+Progression owns integer XP, level thresholds and linked compensation. Achievement owns definitions, qualification, awards and their disclosure. Economy owns the test programme, spendable credit, the exact ledger receipt and reconciliation. An authenticated whole-post withdrawal seals new issuance on the retained original and appends a linked negative XP entry once through Progression. An in-flight XP write holds the source row until commit. Confirmation then finds and compensates the exact grant, including after a lost response. Restoration does not open another first-post reward for this trial. Any Achievement or Economy correction follows a command owned by that domain.
 
 ## Recipient view
 

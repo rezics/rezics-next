@@ -1,7 +1,12 @@
 import type { Pool, PoolClient } from 'pg';
 import { findFirstPostXpGrant, grantFirstPostXp } from '../progression/track.ts';
 import type { FirstPostBindingPorts } from './first-post-binding.ts';
-import { firstPostSourceTime, type FirstPostActionInput, type FirstPostActionResult } from './first-post.ts';
+import {
+  firstPostSourceTime,
+  lockFirstPostIssuance,
+  type FirstPostActionInput,
+  type FirstPostActionResult,
+} from './first-post.ts';
 
 export interface FirstPostRewardOwner {
   issue(input: FirstPostActionInput): Promise<FirstPostActionResult>;
@@ -57,7 +62,11 @@ export function bindFirstPostRewardOwners(pool: Pool, bindings: FirstPostOwnerBi
       },
       async issue(input) {
         const receipt = await grantFirstPostXp(pool, input, async (client) => {
-          if (!(await bindings.lockXpRecipient(client, input))) throw new FirstPostIssuancePaused();
+          if (
+            !(await bindings.lockXpRecipient(client, input)) ||
+            !(await lockFirstPostIssuance(client, input.accountId))
+          )
+            throw new FirstPostIssuancePaused();
         });
         return { status: 'succeeded', ownerReceiptId: receipt.entryId };
       },
