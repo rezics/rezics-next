@@ -1,0 +1,21 @@
+# First-post Incentive
+
+In the private trial, an admitted person earns 100 XP on contribution track version 1 for their first eligible opening post, reaching level 2 from level 1. Content supplies the committed original publication identity and verifies the opening post's current eligibility and disclosure. An ordinary publication admitted by Content policy qualifies for this trial. Drafts, replies, subsequent revisions, historical imports and a second opening by the same person do not qualify.
+
+## Admission and reward ownership
+
+The host supplies affirmative trial admission and authenticated first-publication evidence. A host without a trial registers no consumer. The effect carries only the original event address. Work schedules the workflow in its relay admission transaction and uses the source partition for queue ordering. The workflow authenticates the original before opening a new recipient record. Owner adapters apply their current admission and their action's policy when a new write is possible. They return historical results for exact reconciliation without making another award or credit posting.
+
+Incentive opens one record per account and creates three action IDs atomically. The account key survives deletion or replacement of the post. Each action commits its exact owner result independently. A thrown or unavailable leg stays pending. An authoritative business refusal is terminal once the owner's policy has settled it. Other actions can finish while a leg is pending. A repeat run skips recorded actions. A lost acknowledgement repeats the same owner key. Concurrent repeats converge on the exact recorded result, and a differing result is a conflict.
+
+Progression owns integer XP, level thresholds and linked compensation. Achievement owns definitions, qualification, awards and their disclosure. Economy owns the test programme, spendable credit, the exact ledger receipt and reconciliation. A source correction appends a linked negative XP entry once through Progression. Any Achievement or Economy correction follows a command owned by that domain.
+
+## Recipient view
+
+A verified account with current self and trial admission reads its own progress. Reward status and details are returned only by the authorized owner read. The reason is a closed product phrase derived from Progression activity. The summary contains no post title, URL, source key, award key, issuing identity or unrelated account data. A source link requires a separate current Content disclosure check. Closed admission returns a uniform empty shape.
+
+## Cost and retention
+
+Each account has one source record and three action records at most. A unique source-event index identifies resumed work and a primary key on `(account_id, kind)` selects at most three actions. Admission uses one account point read and one insert of up to four rows, plus one read on an admission race. Settlement uses one point read and up to three owner calls and three point updates. Retries keep three action IDs and at most three bounded owner receipt IDs. Index probes grow logarithmically with admitted accounts. The workflow input carries the source event address only.
+
+The exact `account_id` primary key is the owner locator for erasure. Removing the source row cascades to its three action rows. Native trial deployment requires deletion behind the Account participant's admission fence. Separate Progression, Achievement and Economy rows follow their owners' retention rules.
