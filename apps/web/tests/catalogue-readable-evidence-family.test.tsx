@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
-import type { ChangeDetail, ChangesState } from '../src/features/catalogue/subject-changes';
+import type { ChangeDetail, ChangesState, ChangesTransport } from '../src/features/catalogue/subject-changes';
 import type { ValueRead } from '../src/features/catalogue/value-explanation';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -80,6 +80,106 @@ function readingText(region: Element): string {
   for (const details of copy.querySelectorAll('details')) details.remove();
   return copy.textContent ?? '';
 }
+
+test('Changes filters adoption decisions locally and keeps the native continuation when the current page has no matches', async () => {
+  await mounted(async ({ host, render }) => {
+    const { SubjectChanges } = await import('../src/features/catalogue/subject-changes-page');
+    const { catalogueChangesFixture, changesCursor, changesLastCursor } =
+      await import('../src/kernel/fake/catalogue-changes');
+    const { m } = await import('../src/paraglide/messages.js');
+    const fixture = catalogueChangesFixture();
+    const initial = await fixture.transport.list();
+    if (initial.kind !== 'ready') throw new Error('Expected the supplied revision list');
+    const reads: Array<[string | undefined, string | undefined]> = [];
+    const detailReads: number[] = [];
+    const transport: ChangesTransport = {
+      list: async (cursor, session) => {
+        reads.push([cursor, session]);
+        const page = initial.page;
+        if (cursor === undefined)
+          return { ...initial, page: { ...page, revisions: [{ revision: 5, kind: 'propose' }] } };
+        if (cursor === changesCursor)
+          return {
+            ...initial,
+            page: {
+              ...page,
+              revisions: [{ revision: 4, kind: 'reject' }, { revision: 3, kind: 'adopt' }],
+              next: changesLastCursor,
+            },
+          };
+        if (cursor === changesLastCursor)
+          return { ...initial, page: { ...page, revisions: [{ revision: 2, kind: 'terms' }], next: null } };
+        return { kind: 'unavailable' };
+      },
+      detail: async (revision) => {
+        detailReads.push(revision);
+        return { kind: 'ready', detail: { id: fixture.id, revision, summary: { kind: 'limited' } } };
+      },
+    };
+    await render(h(SubjectChanges, { locale: 'en', transport }));
+    const toggle = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const revision = (value: number) =>
+      [...host.querySelectorAll<HTMLButtonElement>('ol li button')].find((button) =>
+        button.textContent?.includes(m.changes_revision({ revision: String(value) })),
+      );
+    const more = () =>
+      [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+        (button) => button.textContent === m.changes_more(),
+      );
+    const loadMore = async () => {
+      const button = more()!;
+      expect(button.disabled).toBe(false);
+      const MouseEvent = host.ownerDocument.defaultView!.MouseEvent;
+      button.focus();
+      await act(async () => {
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+      });
+    };
+    const empty = m.changes_adoptions_empty_page();
+    const end = m.changes_adoptions_end();
+    expect(toggle.labels?.[0]?.textContent).toBe(m.changes_adoptions_only());
+    expect(toggle.checked).toBe(false);
+    await act(async () => revision(5)!.click());
+    expect(host.textContent).toContain(m.changes_limited());
+
+    await act(async () => toggle.click());
+    expect(revision(5)).toBeUndefined();
+    expect(host.textContent).not.toContain(m.changes_limited());
+    expect(host.textContent).toContain(empty);
+    expect(host.textContent).not.toContain(end);
+    expect(reads).toEqual([[undefined, undefined]]);
+    expect(detailReads).toEqual([5]);
+
+    await loadMore();
+    expect(revision(4)).toBeUndefined();
+    expect(revision(3)).toBeDefined();
+    expect(host.textContent).not.toContain(empty);
+    expect(host.ownerDocument.activeElement).toBe(
+      revision(3)?.closest('li')?.querySelector('[data-changes-focus="batch"]'),
+    );
+
+    await loadMore();
+    expect(revision(3)).toBeDefined();
+    expect(revision(2)).toBeUndefined();
+    expect(host.textContent).toContain(empty);
+    expect(host.textContent).toContain(end);
+    expect(more()).toBeUndefined();
+    expect(host.ownerDocument.activeElement).toBe(host.querySelector('[data-changes-focus="batch"]'));
+    expect(reads).toEqual([
+      [undefined, undefined],
+      [changesCursor, initial.session],
+      [changesLastCursor, initial.session],
+    ]);
+
+    await act(async () => toggle.click());
+    expect(revision(5)?.getAttribute('aria-pressed')).toBe('true');
+    expect(revision(4)).toBeDefined();
+    expect(revision(2)).toBeDefined();
+    expect(host.textContent).toContain(m.changes_limited());
+    expect(detailReads).toEqual([5]);
+    expect(reads).toHaveLength(3);
+  });
+});
 
 test('Changes shows actual currentness, keeps limited evidence visible and preserves retry and More controls', async () => {
   await mounted(async ({ host, render, click }) => {
