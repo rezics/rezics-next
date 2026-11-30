@@ -109,7 +109,7 @@ spyOn(dynamicModule, 'DynamicCollectionPage').mockImplementation((props) => {
   return <OriginalDynamic {...props} />;
 });
 const { Route } = await import('../src/routes/collections/$id');
-const { sessionQuery } = await import('../src/session/query');
+const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { LibraryApplicationContext } = await import('../src/library/application');
 const { libraryApplication } = await import('../src/session/library-application');
@@ -211,7 +211,7 @@ function CommitSnapshot({ observe }: { observe: () => void }) {
   useLayoutEffect(observe);
   return null;
 }
-async function mount(initialAddress: typeof address = { id: 'original' }) {
+async function mount(initialAddress: typeof address = { id: 'original' }, { observeViewer = false } = {}) {
   calls.length = 0;
   pageProps = undefined;
   dynamicProps = undefined;
@@ -223,23 +223,30 @@ async function mount(initialAddress: typeof address = { id: 'original' }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnMount: false, gcTime: Infinity } },
   });
-  const exposure = viewerExposureLifetime(client);
-  const stopExposure = exposure.subscribe(() => {});
+  const exposure = observeViewer ? viewerExposureLifetime(client) : undefined;
+  const stopExposure = exposure?.subscribe(() => {});
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   const invalidations = spyOn(router, 'invalidate').mockResolvedValue(undefined);
   const commits: string[] = [];
+  const content = () => (
+    <>
+      <Screen />
+      <CommitSnapshot
+        observe={() => {
+          commits.push(host.textContent ?? '');
+        }}
+      />
+    </>
+  );
   const tree = () => (
     <StrictMode>
       <QueryClientProvider client={client}>
         <RouterContextProvider router={router}>
-          <LibraryApplicationContext value={libraryApplication}>
-            <Screen />
-            <CommitSnapshot
-              observe={() => {
-                commits.push(host.textContent ?? '');
-              }}
-            />
-          </LibraryApplicationContext>
+          {observeViewer ? (
+            <LibraryApplicationContext value={libraryApplication}>{content()}</LibraryApplicationContext>
+          ) : (
+            content()
+          )}
         </RouterContextProvider>
       </QueryClientProvider>
     </StrictMode>
@@ -255,13 +262,18 @@ async function mount(initialAddress: typeof address = { id: 'original' }) {
         csrfToken: patch.csrf === undefined ? 'csrf' : patch.csrf,
       });
       const admitted = patch.admitted === false ? [] : ['collections'];
-      const reader = exposure.getSnapshot();
-      if (reader.state === 'signed-in')
-        client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
-          subject: reader.observation.subject,
-          admitted,
-        });
-      client.setQueryData(['exposure', 'anonymous'], { subject: null, admitted: ['collections'] });
+      if (exposure) {
+        const reader = exposure.getSnapshot();
+        if (reader.state === 'signed-in')
+          client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
+            subject: reader.observation.subject,
+            admitted,
+          });
+        client.setQueryData(['exposure', 'anonymous'], { subject: null, admitted: ['collections'] });
+      } else {
+        client.setQueryData(exposureQuery.queryKey, admitted);
+        client.setQueryData(['exposure', 'anonymous'], ['collections']);
+      }
       client.setQueryData(libraryNavigationQuery('en', 100).queryKey, { pins: { state: 'closed' }, collections: [] });
       root.render(tree());
     });
@@ -288,7 +300,7 @@ async function mount(initialAddress: typeof address = { id: 'original' }) {
     async close() {
       await act(async () => root.unmount());
       invalidations.mockRestore();
-      stopExposure();
+      stopExposure?.();
       client.clear();
       host.remove();
     },
@@ -781,7 +793,7 @@ test('filtered Everything retries the private first page and keeps the native cu
   const filters = { [range]: '1990,1999' };
   const filter = { statement: { property: 'schema:datePublished', range: { gte: 1990, lte: 1999 } } };
   const nativeCursor = 'everything/range+window==';
-  const ui = await mount({ id, filters });
+  const ui = await mount({ id, filters }, { observeViewer: true });
   const navigation = () => ui.host.querySelector(`nav[aria-label="${m.library_collection_members()}"]`);
   try {
     await ui.show('bob');
