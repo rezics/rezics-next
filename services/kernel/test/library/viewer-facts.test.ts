@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test as bunTest } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest } from '@rezics/definitions/bundled';
-import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
+import { STANDARD_QUESTION_ID, VOTE_SCOPE } from '../../src/rating/votes.ts';
 import {
   compileViewerActionBindings,
   type ViewerActionBindings,
@@ -16,6 +16,7 @@ import {
 import { readViewerPersonalActionsPage } from '../../src/library/viewer-personal-actions.ts';
 import type { LibraryProfilePin } from '../../src/library/profile.ts';
 import { subjectViewerActionResources } from '../../src/semantic/viewer-actions.ts';
+import { readSubjectSummaryObservation } from '../../src/semantic/summaries.ts';
 import { createCollectionReads } from '../../src/library/collection-reads.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { routeOf } from '../../src/route/route.ts';
@@ -265,7 +266,9 @@ bunTest.serial(
 bunTest.serial(
   'Collection viewer facts mark completion only from the accepted Book profile',
   async () => {
-    const [pinned, legacy] = await Promise.all([fixture.createSubject(), fixture.createSubject()]);
+    const figures = fixture.nativeFigures!;
+    const [pinned, legacy] = figures.subjectIds;
+    if (!pinned || !legacy) throw new Error('Expected two released Books in the native fixture');
     await entry(pinned, 'completed', {
       provenance: 'profile',
       releaseDigest: bundledDigest,
@@ -278,17 +281,36 @@ bunTest.serial(
       acceptingType: 'schema:Book',
       profileId: 'legacy-fixed-v1',
     });
+    await figures.drain();
 
+    const reader = { ...owner, scopes: owner.scopes.filter((scope) => scope !== VOTE_SCOPE) };
+    const summary = await readSubjectSummaryObservation({ ...deps(), actor: reader, deadline: deadline() }, [
+      pinned,
+      legacy,
+    ]);
+    expect([summary.summaries.get(pinned)?.type, summary.summaries.get(legacy)?.type]).toEqual([
+      'schema:Book',
+      'schema:Book',
+    ]);
     const runtime = personalDependencies();
+    let observed: Awaited<ReturnType<typeof readViewerPersonalActionsPage>> | undefined;
+    let failure: unknown;
     const reads = createCollectionReads({
       ...deps(),
       routeKey: fixture.routeKey,
       tokens: testTokens(),
-      viewerPersonalActions: (actor, rows, question, deadline, bookCompletion) =>
-        readViewerPersonalActionsPage(runtime, actor, rows, question, deadline, bookCompletion),
+      async viewerPersonalActions(actor, rows, question, deadline, bookCompletion) {
+        try {
+          observed = await readViewerPersonalActionsPage(runtime, actor, rows, question, deadline, bookCompletion);
+          return observed;
+        } catch (error) {
+          failure = error;
+          throw error;
+        }
+      },
     });
     const { viewerFacts } = await reads.withViewerFacts(
-      owner,
+      reader,
       {
         members: [
           { id: 'pinned', subjectId: pinned },
@@ -298,7 +320,8 @@ bunTest.serial(
       deadline(),
     );
 
-    expect(viewerFacts).toMatchObject({
+    if (failure !== undefined) throw failure;
+    const expected = {
       state: 'current',
       rows: [
         {
@@ -308,7 +331,9 @@ bunTest.serial(
         },
         { rowKey: 'legacy', subjectId: legacy, entry: { state: 'present', entryState: 'completed' } },
       ],
-    });
+    };
+    expect(observed).toMatchObject(expected);
+    expect(viewerFacts).toMatchObject(expected);
     if (viewerFacts?.state !== 'current') throw new Error('Expected current Collection viewer facts');
     expect(viewerFacts.rows[1]!.entry).not.toHaveProperty('bookCompleted');
   },
