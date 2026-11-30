@@ -110,11 +110,11 @@ export function ContinueRow({
         <CoverRow ratio={ratio} label={m.home_continue_heading()} density={density}>
           {cards}
         </CoverRow>
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 max-md:pointer-fine:gap-6 max-md:pointer-fine:p-3">
           <Button
             type="button"
             variant="secondary"
-            size="icon-sm"
+            size="icon-xs"
             aria-label={m.home_continue_previous()}
             aria-hidden={!canScrollBack}
             data-available={canScrollBack}
@@ -123,14 +123,14 @@ export function ContinueRow({
             onClick={() =>
               rowHost.current?.querySelector('[data-slot="cover-row"]')?.scrollBy({ left: -240, behavior: 'smooth' })
             }
-            className="pointer-fine:flex pointer-coarse:hidden hidden data-[available=false]:hidden"
+            className="pointer-fine:flex pointer-coarse:hidden hidden data-[available=false]:hidden max-md:hitbox-[11px]"
           >
             <ChevronLeft aria-hidden />
           </Button>
           <Button
             type="button"
             variant="secondary"
-            size="icon-sm"
+            size="icon-xs"
             aria-label={m.home_continue_next()}
             aria-hidden={!canScrollForward}
             data-available={canScrollForward}
@@ -139,7 +139,7 @@ export function ContinueRow({
             onClick={() =>
               rowHost.current?.querySelector('[data-slot="cover-row"]')?.scrollBy({ left: 240, behavior: 'smooth' })
             }
-            className="pointer-fine:flex pointer-coarse:hidden hidden data-[available=false]:hidden"
+            className="pointer-fine:flex pointer-coarse:hidden hidden data-[available=false]:hidden max-md:hitbox-[11px]"
           >
             <ChevronRight aria-hidden />
           </Button>
@@ -276,7 +276,7 @@ export function ContinueSection({
             href={`/${locale}/library/continue`}
             className={cn(
               buttonVariants({ variant: 'link', size: 'sm' }),
-              'h-auto min-h-6 max-w-full whitespace-normal px-0 wrap-anywhere',
+              'h-auto min-h-6 min-w-6 max-w-full whitespace-normal px-0 wrap-anywhere max-md:m-3 max-md:hitbox-[11px] pointer-coarse:m-3 pointer-coarse:hitbox-[11px]',
             )}
           >
             {m.library_more({}, options)}
@@ -372,7 +372,11 @@ function WindowNavigation({
   if (actions.length === 0) return null;
   return (
     <div className="space-y-2">
-      <nav aria-label={m.library_continue()} aria-busy={busy || undefined} className="flex flex-wrap gap-2">
+      <nav
+        aria-label={m.library_continue()}
+        aria-busy={busy || undefined}
+        className="flex flex-wrap gap-2 max-md:gap-6 max-md:p-3 pointer-coarse:gap-6 pointer-coarse:p-3"
+      >
         {actions.map((action) => (
           <a
             key={`${action.direction}:${action.target ?? 'first'}`}
@@ -437,7 +441,7 @@ function WindowNavigation({
             }}
             className={cn(
               buttonVariants({ variant: 'outline', size: 'sm' }),
-              'h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere aria-disabled:cursor-wait aria-disabled:opacity-60',
+              'h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere aria-disabled:cursor-wait aria-disabled:opacity-60 max-md:hitbox-[11px] pointer-coarse:hitbox-[11px]',
             )}
           >
             {action.label}

@@ -2,13 +2,18 @@
 
 The maintainer may work with owners directly or use a supermanager as the single point of contact.
 Supermanager is a coordination role, not a particular assistant or an additional approval layer. The coordinator
-routes work, shares evidence and decisions, reconciles cross-owner dependencies, and reports verified outcomes.
+routes work, shares evidence and decisions, and reconciles cross-owner dependencies.
 Each owner runs their own Goal, chooses how to get to acceptance, and works directly with peers. The maintainer
 makes outcome-changing product decisions. Reuse the existing owner and visible session.
 
 Route requests for new project worker sessions through the maintainer's designated Supermanager session.
 This is a dispatch path, not an approval gate or a change of ownership for existing Goals. Bounded research
 may still use temporary subagents directly without opening a new project worker session.
+
+## Owner communication
+
+Owners may contact anyone directly, including the Supermanager. Share useful updates directly and keep routine
+progress and completion evidence in the owner record. The Supermanager reports project status when asked.
 
 ## Feedback is not a gate
 
@@ -20,11 +25,9 @@ release, or authority gate.
 
 ## From brief to delivery
 
-1. **Assign one owner.** State the user outcome, write boundary, dependencies, acceptance and known evidence.
-   Brief the owner as a colleague: lead with what needs to be true, give the constraints that actually matter,
-   and link prior work instead of retelling it. Let the owner choose the approach, delegate, and decide the next
-   in-scope step. Do not open another session or worktree for a duplicate assignment. Keep one integration writer
-   per unit.
+1. **Assign one owner.** Give the outcome, essential constraints and acceptance. Link relevant contracts and
+   evidence. Reuse the existing owner, session and worktree for follow-ups. The owner chooses the approach and
+   keeps one integration writer per unit.
 2. **Have that owner design.** If reference sites matter, the owner opens them, inspects the relevant flows and
    records what worked, what to reject and why, and what access prevented inspection. A coordinator's summary
    does not replace this. For a user-facing redesign, write and share the desktop and mobile proposal, section
@@ -38,10 +41,9 @@ release, or authority gate.
 4. **Implement within the unit.** The owner may write directly or delegate bounded slices to native subagents.
    Use Sol for routine implementation and engineering verification. Give concurrent writers disjoint paths and
    use the unit's shared worktree. The owner integrates and remains accountable for the result.
-5. **Verify and report.** Use the actual entry point and the relevant
-   [acceptance phase](delivery.md#implementation-and-acceptance). Report the revision, what passed, what was not
-   run and the next owner action. The coordinator verifies what they report without gating continuation. A checked
-   candidate is not a merge, and a merge is not a release.
+5. **Verify and record.** Use the actual entry point and the relevant
+   [acceptance phase](delivery.md#implementation-and-acceptance). Record the revision, observed results, remaining
+   checks and next owner action. Record source integration and publication by their actual observed revisions.
 
 ## Carry research forward
 
@@ -72,8 +74,8 @@ A finished chat turn is not necessarily a finished outcome. Before ending a turn
 any ready, in-scope step or leave the exact continuation with its responsible owner, trigger, and evidence.
 If a test rules out an approach, send the counterexample to the existing decision owner with the next question;
 do not restart the rejected test. If an operation is blocked, record the specific gate and what event will
-resume it, and finish independent work. Use an existing completion notification or a bounded check when nobody
-else is watching that event. Do not duplicate pending requests or keep sessions busy just to look active.
+resume it, and finish independent work. Use the existing result event or a bounded check when a dependent operation
+needs action after the result settles. Do not duplicate pending requests or keep sessions busy just to look active.
 
 ## Goal queue and completion
 
@@ -85,12 +87,10 @@ Coordinator follow-ups add evidence, constraints or product decisions; they do n
 Preserve incomplete Goals and original execution authority. If the native Goal cannot continue, state the
 specific blocker rather than reporting a chat turn as an active Goal.
 
-Each completed Goal creates one continuation event keyed by its native identity. The owner records acceptance and the
-next ready item and notifies the coordinator directly. Reconcile repeated events without redispatching. Use a bounded scheduled
-check if the native completion notification is unavailable. A completion starts a new allocation decision, not
-necessarily a new chat: consume the ready backlog first, keep the current owner where it fits, and open a visible
-owner chat only for an independent unowned task. Send the maintainer its link. A genuine block affects only the
-dependent item; no idle manager or approval relay is required.
+Each completed Goal records acceptance and the next ready item in one continuation event keyed by its native
+identity. Reconcile repeated events without redispatching. When a new allocation is needed, consume the ready
+backlog first, keep the current owner where it fits, and open a visible owner chat only for an independent unowned
+task. Record its link in the owner index. A genuine block affects only the dependent item.
 
 ## Worktree lifecycle
 
