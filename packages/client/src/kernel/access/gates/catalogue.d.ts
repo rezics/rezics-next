@@ -5,7 +5,7 @@ import type { AccessClient, AccountActor, AccessContext, Resource } from '../../
 import { isExposureGroup } from '@rezics/access';
 export declare const GLOBAL_CONTEXT: Resource;
 export { isExposureGroup };
-/** Economy remains a private beta for accounts with its exact platform grant. */
+/** Private trials require the account's exact platform grant. */
 export declare function requiresExplicitExposureGrant(group: string): boolean;
 export declare function gateAuthorityActions(group: string): readonly string[];
 export declare function readExplicitExposureGrant(client: AccessClient, group: string, accountId: string, at?: string): Promise<boolean>;
