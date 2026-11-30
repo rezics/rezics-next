@@ -18,12 +18,16 @@ export type CheckoutCreationAdmission =
 // Leave time for the entire bounded provider operation before either validity limit.
 export const CREATION_SAFE_WINDOW_MS = 23 * 60 * 60 * 1000;
 const PROVIDER_BUDGET_MS = 20_000;
+export function orderCheckoutExpiresAt(createdAt: string): number {
+  return Math.floor(Date.parse(createdAt) / 1000) + 3600;
+}
+export function checkoutExpiryCutoff(expiresAt: number): number {
+  return expiresAt * 1000 - 30 * 60 * 1000 - PROVIDER_BUDGET_MS;
+}
 export function creationRetryUntil(attempt: CheckoutCreationAttempt): number {
-  return (
-    Math.min(
-      Date.parse(attempt.firstAttemptAt) + CREATION_SAFE_WINDOW_MS,
-      attempt.request.expiresAt * 1000 - 30 * 60 * 1000,
-    ) - PROVIDER_BUDGET_MS
+  return Math.min(
+    Date.parse(attempt.firstAttemptAt) + CREATION_SAFE_WINDOW_MS - PROVIDER_BUDGET_MS,
+    checkoutExpiryCutoff(attempt.request.expiresAt),
   );
 }
 

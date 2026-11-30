@@ -3,6 +3,7 @@ import { routeOf } from '../route/contract.ts';
 import { decodeWorkBuyoutTerms, type WorkBuyoutTerms } from './work-buyout.ts';
 import type { quoteWorkUpgrade } from './work-upgrade-quote.ts';
 import finalize from './work-upgrade-finalize.sql';
+import read from './work-upgrade-credit-read.sql';
 import reserve from './work-upgrade-reserve.sql';
 
 type WorkQuote = ReturnType<typeof quoteWorkUpgrade>;
@@ -11,6 +12,10 @@ function anchor(buyerAccountId: string, orderId: string) {
   const route = routeOf(buyerAccountId);
   if (route === null || routeOf(orderId) !== route) throw new TypeError('Invalid Work upgrade order anchor');
   return { route, order_id: orderId, buyer_account_id: buyerAccountId };
+}
+
+export function readWorkUpgradeCredit(client: CommandTransaction, buyerAccountId: string, orderId: string) {
+  return read.run(client, anchor(buyerAccountId, orderId));
 }
 
 /** Internal command effect only. Caller owns current authority and admission,

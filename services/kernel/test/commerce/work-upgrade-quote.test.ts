@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
 import { readCommerceMoneyPolicy } from '../../src/commerce/money.ts';
 import {
+  confirmsWorkUpgradeCredit,
+  requirePayableWorkUpgrade,
+  WorkUpgradeConsentError,
+} from '../../src/commerce/work-upgrade-checkout.ts';
+import {
   quoteWorkUpgrade,
   type ChapterCreditEvidence,
   type WorkUpgradeOffer,
@@ -173,4 +178,54 @@ test('recomputed consent changes when native proof or exact programme offer term
   const ordinaryOffer = { ...offer };
   delete ordinaryOffer.workBuyout;
   expect(() => quoteWorkUpgrade(ordinaryOffer, buyer, [paid], policy)).toThrow(RangeError);
+});
+
+test('admits exactly the accepted positive residual and retains the original price in its receipt', () => {
+  const evidence = (principalMinor: number): ChapterCreditEvidence => ({
+    ...paid,
+    principalMinor,
+    adjustment: { state: 'complete', refundedPrincipalMinor: 0, dispute: 'none' },
+  });
+  const source = evidence(650);
+  const binding = quoteWorkUpgrade(offer, buyer, [source], policy).binding;
+  expect(requirePayableWorkUpgrade(offer, buyer, [source], policy, binding).receipt).toEqual({
+    binding,
+    workPriceMinor: 700,
+    creditMinor: 650,
+    dueMinor: 50,
+  });
+  expect(() => requirePayableWorkUpgrade(offer, buyer, [evidence(649)], policy, binding)).toThrow(
+    new WorkUpgradeConsentError('quote-changed'),
+  );
+  for (const amount of [0, 680, 700]) {
+    const rows = [evidence(amount)];
+    const accepted = quoteWorkUpgrade(offer, buyer, rows, policy);
+    expect(() => requirePayableWorkUpgrade(offer, buyer, rows, policy, accepted.binding)).toThrow(
+      new WorkUpgradeConsentError('checkout-unavailable'),
+    );
+  }
+});
+
+test('fulfilment requires every reserved source to retain both current owner proofs', () => {
+  const quote = quoteWorkUpgrade(offer, buyer, [paid, other], policy);
+  const sources = quote.contributions.map((row) => ({
+    ...row,
+    state: 'reserved' as const,
+    creditMinor: String(row.creditMinor),
+  }));
+  const destination = { ...offer, buyerAccountId: buyer, unitAmountMinor: 50 };
+  expect(confirmsWorkUpgradeCredit(destination, sources, [other, paid])).toBe(true);
+  expect(confirmsWorkUpgradeCredit(destination, sources, [paid, paid])).toBe(false);
+  expect(confirmsWorkUpgradeCredit(destination, sources, [paid])).toBe(false);
+  for (const change of [
+    { orderRevision: paid.orderRevision + 1 },
+    { entitlementRevision: paid.entitlementRevision + 1 },
+    { chapterBindingRevision: 'withdrawn-release' },
+    { settlementEvidenceId: 'later-refund' },
+    { buyerAccountId: newId(731) },
+    { adjustment: { state: 'complete', refundedPrincipalMinor: 0, dispute: 'open-or-lost' } },
+    { adjustment: { state: 'complete', refundedPrincipalMinor: 499, dispute: 'none' } },
+  ] satisfies Partial<ChapterCreditEvidence>[]) {
+    expect(confirmsWorkUpgradeCredit(destination, sources, [{ ...paid, ...change }, other])).toBe(false);
+  }
 });

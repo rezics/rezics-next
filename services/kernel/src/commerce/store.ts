@@ -184,7 +184,7 @@ export async function reviseOfferPrice(
 export async function insertOrder(
   client: Client,
   route: number,
-  input: { id: string; buyerAccountId: string; offer: Offer },
+  input: { id: string; buyerAccountId: string; offer: Offer; unitAmountMinor?: number },
   context: WriteContext,
 ): Promise<Order> {
   const { offer } = input;
@@ -203,7 +203,7 @@ export async function insertOrder(
         creator_account_id: offer.creatorAccountId,
         title: offer.title,
         currency: offer.currency,
-        unit_amount_minor: offer.unitAmountMinor,
+        unit_amount_minor: input.unitAmountMinor ?? offer.unitAmountMinor,
         tax_code: offer.taxCode,
         money_unit: offer.moneyUnit ? JSON.stringify(offer.moneyUnit) : '',
         tax_behavior: offer.taxBehavior ?? '',

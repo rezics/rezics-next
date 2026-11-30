@@ -60,6 +60,18 @@ revisions. The eventual caller must keep reservation with original order
 creation and consumption with settlement and fulfilment, rolling back when
 the complete effect cannot be recorded.
 
-The adapter has no checkout or settlement caller. Content membership, final
-native consent admission, zero-residual fulfilment and retention qualification
-remain dependencies for exposing credit-funded acquisitions.
+The explicit private Checkout composition recomputes the accepted binding from
+the admitted offer and a trusted owner evidence reader. It inserts the exact
+residual as the provider subtotal and reserves the sources in the same
+buyer-home transaction. The command receipt retains the original Work price,
+credit, due and consent binding. Exact replay retains the original order and
+provider key. On fulfilment, Commerce rereads the reserved sources without
+advancing their revisions and checks their membership and payment evidence
+before consuming credit in the entitlement transaction. A stale contribution
+leaves the paid observation eligible for reconciliation. A verified terminal
+release frees reservations, including an elapsed first-call window with no
+recorded provider attempt.
+
+The composition requires an installed evidence reader and the existing loopback
+Checkout provider. Content membership production, zero-residual fulfilment
+and retention qualification remain dependencies for broader exposure.
