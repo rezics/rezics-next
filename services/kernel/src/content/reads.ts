@@ -1503,7 +1503,7 @@ export async function readBoardPageActionEvidence(
 async function disclose(
   dependencies: ContentReadDependencies,
   threadId: string,
-  context: ReadContext,
+  context: ReadContext & { authorRealmId?: string },
   postId?: string,
   revisionId?: string,
   threadDetail = false,
@@ -1589,6 +1589,7 @@ async function disclose(
     checks: readonly AccessCheck[],
   ): Promise<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | null> => {
     if (!initial || !board?.value || checks.length !== rows.length) return null;
+    if (context.authorRealmId !== undefined && board.value.realmId !== context.authorRealmId) return null;
     const current = await chain(client, threadId, initial.posts[0]?.id, revisionId);
     if (!current || fingerprint(initial) !== fingerprint(current)) return null;
     // This keyed policy is checked after the fresh exact chain is selected and
@@ -2055,7 +2056,7 @@ export async function readSubjectReactionCounts(
 export async function readThread(
   dependencies: ContentReadDependencies,
   threadId: ThreadId,
-  context: ReadContext,
+  context: ReadContext & { authorRealmId?: string },
   retain?: RetainContentRead<ThreadView>,
 ): Promise<Anchored<ThreadView | null>> {
   return withRealmDisclosureScope(

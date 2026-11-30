@@ -256,6 +256,11 @@ reporter history requirements, independent IDs and opaque return operands.
 
 ## Public author contribution context
 
+The author posts and threads reads accept an optional exact `realmId`. Both the opening read and final disclosure
+require admission to that Realm. Each candidate uses its native thread’s current board and parent Realm. The
+continuation binds the Realm alongside the author, reader and contribution kind. A bounded page can contain no
+matches and still carry a continuation. Omitting the Realm retains the original public profile traversal.
+
 Decision: author source snapshots use one deadline-bound connection lifetime; expired or uncertain reads discard the
 client, while rollback stays bounded by the original deadline and preserves the primary error.
 

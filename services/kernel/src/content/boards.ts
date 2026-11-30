@@ -68,7 +68,7 @@ type ListedBoardCandidate = {
   rankRefreshedAt?: string;
 };
 
-async function prepareRealmRead(
+export async function prepareRealmRead(
   dependencies: ContentBoardDependencies,
   actor: Actor,
   realmId: string,

@@ -1824,6 +1824,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               { actor, deadline: job.deadline },
               {
                 kind: query.kind ?? 'discussion',
+                ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
               },
@@ -1860,6 +1861,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               accountId,
               { actor, deadline: job.deadline },
               {
+                ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
               },

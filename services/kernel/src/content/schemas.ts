@@ -1686,6 +1686,7 @@ export function SubjectThreadsResponseSchema() {
 
 export const AuthorPostsQuerySchema = t.Object(
   {
+    realmId: t.Optional(ContentIdSchema),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
   },
