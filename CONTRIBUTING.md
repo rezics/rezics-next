@@ -13,7 +13,7 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
 4. **Own publication and closeout.** The task owner publishes directly. Use the landing train when the
    task is registered there. For other tasks, run `bun run worktree:finish <task-branch>` from the clean
    primary `dev` checkout. The command publishes the exact reviewed tip by fast-forward, confirms Origin
-   coverage, and removes the task worktree and its covered local and published branch refs. If the primary
+   coverage, and removes the task worktree, covered local and published branch refs, and local tracking settings. If the primary
    checkout is in use, run `bun run worktree:finish --no-update-primary <task-branch>` from either checkout.
    This publishes and retires the reviewed task without changing the primary checkout. If the task worktree
    is already gone, retry the same command from the primary checkout. Update and review the task branch if

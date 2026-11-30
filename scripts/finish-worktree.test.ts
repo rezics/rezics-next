@@ -72,7 +72,8 @@ function fixture() {
 test('requires owner integration of divergent dev and publishes the exact reviewed source', () => {
   const f = fixture();
   const source = f.commit(f.work, 'task.txt', 'task source');
-  git(f.work, 'push', 'origin', branch);
+  git(f.work, 'push', '--set-upstream', 'origin', branch);
+  git(f.root, 'config', `branch.${branch}.child.remote`, 'origin');
   const other = f.commit(f.root, 'other.txt', 'upstream change');
   git(f.root, 'push', 'origin', 'dev');
   git(f.root, 'reset', '--hard', f.base);
@@ -88,6 +89,10 @@ test('requires owner integration of divergent dev and publishes the exact review
   expect(f.refs()).toEqual({ dev: reviewed, live: reviewed, local: '', remote: '' });
   expect(git(f.root, 'show', 'HEAD:task.txt')).toBe('task source');
   expect(git(f.root, 'show', 'HEAD:other.txt')).toBe('upstream change');
+  const tracking = git(f.root, 'config', '--local', '--name-only', '--list').split('\n');
+  expect(tracking).not.toContain(`branch.${branch}.remote`);
+  expect(tracking).not.toContain(`branch.${branch}.merge`);
+  expect(tracking).toContain(`branch.${branch}.child.remote`);
   expect(existsSync(f.work)).toBe(false);
 });
 

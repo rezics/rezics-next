@@ -328,6 +328,11 @@ function finishWorktree(name: string, updatePrimary: boolean) {
       throw new Error('The task worktree reappeared; retain the local ref');
     if (refTip(root, branch) !== undefined) git(root, 'update-ref', '--no-deref', '-d', branch, approval.tip);
     if (refTip(root, branch) !== undefined) throw new Error('The task ref still exists: ' + branch);
+    const branchSection = 'branch.' + name;
+    const keyPrefix = branchSection + '.';
+    const localKeys = git(root, 'config', '--local', '--name-only', '--null', '--list').split('\0');
+    if (localKeys.some((key) => key.startsWith(keyPrefix) && !key.slice(keyPrefix.length).includes('.')))
+      git(root, 'config', '--local', '--remove-section', branchSection);
     unlinkSync(pendingPath);
     console.log('Published ' + approval.tip + ' on Origin dev ' + settled.dev + ' and retired ' + name);
   } finally {
