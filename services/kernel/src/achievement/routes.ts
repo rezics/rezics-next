@@ -35,6 +35,7 @@ import {
 
 export type AchievementRouteDependencies = {
   pool: Pool;
+  node?: string;
   isProfileVisible(client: PoolClient, accountId: string): Promise<boolean>;
 };
 
@@ -264,7 +265,7 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
       },
       (ctx) =>
         write(ctx, 'self', (accountId, authorize) =>
-          setAchievementVisibility(deps.pool, accountId, ctx.body, authorize, ctx.job.deadline),
+          setAchievementVisibility(deps.pool, accountId, ctx.body, authorize, ctx.job.deadline, deps.node),
         ),
     )
     .get(
@@ -353,7 +354,7 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
       (ctx) =>
         write(ctx, 'platform', (operator, authorize) => {
           if (!ctx.body.reason.trim()) throw new ProblemError('invalid_request');
-          return correctAchievementAward(deps.pool, operator, ctx.body, authorize, ctx.job.deadline);
+          return correctAchievementAward(deps.pool, operator, ctx.body, authorize, ctx.job.deadline, deps.node);
         }),
     );
 }
