@@ -179,7 +179,7 @@ async function provision(email: string) {
   return account;
 }
 
-async function signInSession(email: string, profile = security) {
+async function signInSession(email: string, profile: { client_id: string; scope: string[] } = security) {
   const signed = await signIn(email, profile);
   expect(signed.status).toBe(200);
   const cookie = signed.headers

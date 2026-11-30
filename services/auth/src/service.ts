@@ -974,7 +974,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
 
     // The original signed session can resume its exact committed admission after
     // the epoch moves, without gaining authority to start or approve a new change.
-    const exact = await emailChanges.read({ accountId, operationId });
+    const selectedOperation = operationId === undefined ? { accountId } : { accountId, operationId };
+    const exact = await emailChanges.read(selectedOperation);
     const continuation =
       exact?.sourceSessionId === sessionId &&
       exact.fromEpoch === cookie.session.authnEpoch &&
@@ -993,7 +994,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       const newEmail = text(body.new_email).trim().toLowerCase();
       if (newEmail.length > 254 || !recoveryEmail.test(newEmail)) throw new Denied(400);
       const started = await withEmailChangeReview(headers, reviewed, (human, connection) =>
-        emailChanges.start({ accountId, fromEpoch: human.authn_epoch, newEmail, operationId }, connection),
+        emailChanges.start({ ...selectedOperation, fromEpoch: human.authn_epoch, newEmail }, connection),
       );
       if (!started) throw new Denied(409);
       if (!(await emailChange.sendChallenges(started.attempt, started.challenges))) throw new Denied(503);
@@ -1245,7 +1246,11 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             ? await trustedAccess.readAccount(owner.accountId, 'signin')
             : null;
         const signed = await sessionBinding(
-          { ...selected, emailAdmission: true, subjectId: account?.accountId, epoch: account?.authnEpoch },
+          {
+            ...selected,
+            emailAdmission: true,
+            ...(account ? { subjectId: account.accountId, epoch: account.authnEpoch } : {}),
+          },
           () => getAuth().api.signInEmail({ headers, body: { email, password }, asResponse: true }),
         );
         if (!signed.ok) {
