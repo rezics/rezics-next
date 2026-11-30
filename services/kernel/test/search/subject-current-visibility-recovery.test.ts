@@ -784,6 +784,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       path: '/_bulk?require_alias=true&wait_for_active_shards=all&refresh=wait_for',
       bulkItem: { index: writeAlias, id: book.id },
     } as const;
+    const intactWire = { dropped: 0, unobservedRequests: 0, pendingRequests: 0 };
     if (scenario === 'unclaimed rejection') {
       const preparation = { method: 'POST', path: `/${index}/_analyze`, phase: 'request' } as const;
       const wire = proxy.observeBulkWire(bulk);
@@ -822,7 +823,6 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
         intent: subjectRelayIntent(action),
         disposition: 'rejected',
       } as const;
-      const intactWire = { dropped: 0, unobservedRequests: 0, pendingRequests: 0 };
       expect(wire.snapshot()).toEqual({ ...intactWire, actions: [rejectedWire] });
       const documentPath = `/${index}/_doc/${book.id}`;
       await expect(search.request('GET', documentPath)).rejects.toMatchObject({ status: 404 });
@@ -973,6 +973,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       return;
     }
     const beforeEngine = scenario === 'claimed retry';
+    const wire = proxy.observeBulkWire(bulk);
     if (beforeEngine) {
       disarmRejection = proxy.rejectBulkRequestOnce(bulk);
       interruptedWire = proxy.barrier({ ...bulk, phase: 'request', repeat: true });
@@ -1012,7 +1013,20 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       ? decodeSubjectRelayRetry(original.relay_rejected_action!)
       : { op: 'index' as const, id: book.id, version: BigInt(hit!._version), document: hit!._source };
     expect(originalAction).toMatchObject({ id: book.id, document: { id: book.id, names: [book.title] } });
-    expect(original.relay_intent).toBe(subjectRelayIntent(originalAction));
+    const originalWireAction = {
+      op: 'index',
+      version: String(originalAction.version),
+      intent: subjectRelayIntent(originalAction),
+    } as const;
+    expect(original.relay_intent).toBe(originalWireAction.intent);
+    const rejectedOriginal = { ...originalWireAction, disposition: 'rejected' } as const;
+    const pendingOriginal = { ...originalWireAction, disposition: 'pending' } as const;
+    const forwardedOriginal = { ...originalWireAction, disposition: 'forwarded' } as const;
+    const interruptionWire = wire.snapshot();
+    expect(interruptionWire).toEqual({
+      ...intactWire,
+      actions: beforeEngine ? [rejectedOriginal, pendingOriginal] : [forwardedOriginal],
+    });
     expect(await checkpoint(book.home)).toEqual(before);
 
     const interruptedSchedule = await capturedSchedule(managed);
@@ -1181,6 +1195,19 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
     expect(recovered!.writer_transaction_id).not.toBe(original!.writer_transaction_id);
     expect(BigInt(recovered!.writer_position!)).toBeGreaterThan(BigInt(original!.writer_position!));
     if (successor) expect(BigInt(recovered!.writer_position!)).toBeGreaterThan(BigInt(successor.event.position));
+    const recoveredOriginal = beforeEngine
+      ? [rejectedOriginal, { ...originalWireAction, disposition: 'discarded' } as const, forwardedOriginal]
+      : [forwardedOriginal];
+    const atFreshDispatch = wire.snapshot();
+    const freshAction = atFreshDispatch.actions.at(-1);
+    if (!freshAction?.version || !recovered!.relay_intent)
+      throw new Error('The fresh Subject dispatch lacks an observed version or durable intent');
+    const freshWireAction = { op: 'index', version: freshAction.version, intent: recovered!.relay_intent } as const;
+    expect(BigInt(freshWireAction.version)).toBeGreaterThan(originalAction.version);
+    expect(atFreshDispatch).toEqual({
+      ...intactWire,
+      actions: [...recoveredOriginal, { ...freshWireAction, disposition: 'pending' }],
+    });
     let latestPendingCheckpoint = await readCheckpoint(book.home);
     expect(latestPendingCheckpoint.point).toEqual(before);
     expect(await visible(book)).toEqual([hit]);
@@ -1301,6 +1328,29 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
     expect((await subjectGenerations(search, prefix)).active).toBe(generation);
     expect(await readSubjectIndexUuid(search, prefix, generation)).toBe(incarnation);
 
+    const terminalWire = await eventually(
+      deadline,
+      'Subject bulk observations were still pending',
+      async () => wire.snapshot(),
+      ({ pendingRequests, actions }) =>
+        pendingRequests === 0 && actions.every(({ disposition }) => disposition !== 'pending'),
+    );
+    expect(terminalWire).toMatchObject(intactWire);
+    const expectedWire = [...recoveredOriginal, { ...freshWireAction, disposition: 'forwarded' } as const];
+    expect(terminalWire.actions.slice(0, expectedWire.length)).toEqual(expectedWire);
+    // A later turn may legitimately project a newer version of the terms revision.
+    for (const action of terminalWire.actions.slice(expectedWire.length)) {
+      expect(successor).toBeDefined();
+      expect(action).toMatchObject({
+        op: 'index',
+        disposition: 'forwarded',
+        version: expect.any(String),
+        intent: expect.any(String),
+      });
+      expect(BigInt(action.version!)).toBeGreaterThan(BigInt(freshWireAction.version));
+    }
+    wire.stop();
+
     const scope = { consumer, incarnation };
     const bookEvidence = (
       { id, home, enqueueBracketMs }: Awaited<ReturnType<typeof publishBook>>,
@@ -1325,6 +1375,7 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       fixture: 'installed-subject-recovery',
       release: release.body,
       generation,
+      wire: { interruption: interruptionWire, beforeFreshHandoff: atFreshDispatch, terminal: terminalWire },
       interruption: {
         kind: scenario,
         book: book.id,
