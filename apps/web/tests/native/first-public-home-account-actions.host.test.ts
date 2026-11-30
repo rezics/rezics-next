@@ -1,8 +1,10 @@
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
+import { builtinCollectionId } from '../../../../services/kernel/src/library/builtin-identity.ts';
 import { subjectHref } from '../../scripts/semantic-first-public-native.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { prepareEverythingSource, prepareLibraryDirectory } from './library-directory-readiness.ts';
 import { prepareLibraryEntryCreator } from './library-navigation-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { exactCookie, visitLibrarySignIn } from './native-auth-security-fixture.ts';
@@ -53,11 +55,36 @@ function continueCard(page: Page, book: Book) {
   return page.locator(`${continueCards}[data-feed-id="continue:${book.id}"]`);
 }
 
+async function expectNativeContinue(reader: Reader, book: Book) {
+  const response = await stack.kernel(
+    '/v1/libraryContinue?view=FULL&limit=6',
+    { headers: { 'accept-language': 'en' } },
+    reader,
+  );
+  const payload = (await response.json()) as { subjects?: { subjectId: string }[]; code?: string };
+  expect(response.status, `native Continue for ${reader}${payload.code ? ` (${payload.code})` : ''}`).toBe(200);
+  expect(payload.subjects?.find(({ subjectId }) => subjectId === book.id)).toMatchObject({
+    state: 'in_progress',
+    activeProgressSession: null,
+  });
+}
+
 async function waitForHomeBook(page: Page, book: Book) {
   await page.waitForURL((url) => isHome(url));
   await check(page.locator('#account-menu-button')).toBeVisible();
   const ready = page.locator(`${mountedFeed}[data-home-feed-state="ready"][data-feed-source-state~="continue:ready"]`);
-  await check(ready.locator(continueCard(page, book))).toBeVisible();
+  try {
+    await check(ready.locator(continueCard(page, book))).toBeVisible();
+  } catch (cause) {
+    const requests = (await stack.sampleKernelRequests().catch(() => []))
+      .filter(
+        ({ fixtureRequest, method, url }) => !fixtureRequest && method === 'GET' && url.startsWith('/v1/feedItems?'),
+      )
+      .slice(-4)
+      .map(({ authorization, responseStatus }) => ({ authenticated: Boolean(authorization), status: responseStatus }));
+    console.info('W12 mounted Home requests for missing Continue row', JSON.stringify({ bookId: book.id, requests }));
+    throw cause;
+  }
 }
 
 function subjectAddress(book: Book) {
@@ -143,7 +170,7 @@ async function signOutOnPage(page: Page) {
 nativeTest(
   'W12 opens an exact Continue Subject, saves personal actions and returns after Website session replacement',
   420_000,
-  async () => {
+  async (signal) => {
     const exposure = await stack.kernel(
       '/v1/platform/exposure/reading_progress:open',
       { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
@@ -151,13 +178,19 @@ nativeTest(
     );
     expect(exposure.status).toBe(200);
 
-    const createBook = async (reader: Reader, label: string): Promise<Book> => {
-      const { authorization } = await stack.authPersona(reader);
+    const createBook = async (reader: Reader, label: string) => {
+      const { accountId, authorization } = await stack.authPersona(reader);
       const createEntry = await prepareLibraryEntryCreator(stack, reader, authorization);
-      return { ...(await createEntry(label)), label };
+      const book = { ...(await createEntry(label)), label };
+      const collectionId = builtinCollectionId(accountId, { kind: 'everything' });
+      await prepareLibraryDirectory(stack, accountId, signal);
+      await prepareEverythingSource(stack, accountId, collectionId, signal);
+      await expectNativeContinue(reader, book);
+      return { book, accountId, collectionId };
     };
-    const aliceBook = await createBook('alice', 'W12 Alice reading the Island Almanac');
-    const bobBook = await createBook('bob', 'W12 Bob reading the Orchard Atlas');
+    const alice = await createBook('alice', 'W12 Alice reading the Island Almanac');
+    const { book: aliceBook } = alice;
+    const { book: bobBook } = await createBook('bob', 'W12 Bob reading the Orchard Atlas');
     const votePath = `/v1/subjects/${aliceBook.id}/ratings/${standardQuestion}/vote`;
 
     const context = await auth.newContext('alice');
@@ -177,6 +210,8 @@ nativeTest(
       state: 'in_progress',
       revision: paused.revision + 1,
     });
+    await prepareLibraryDirectory(stack, alice.accountId, signal);
+    await prepareEverythingSource(stack, alice.accountId, alice.collectionId, signal);
 
     const rating = page.locator('details[data-slot="book-rating-personal"]');
     const openRating = () => rating.locator('summary').click();
