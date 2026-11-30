@@ -144,6 +144,15 @@ export async function readFirstPostReceipt(
   };
 }
 
+/** Read the original claim identity without disclosing action or owner receipts. */
+export async function readFirstPostClaimEventId(client: AccessClient, accountId: string): Promise<string | null> {
+  const { rows } = await client.query<{ source_event_id: string }>(
+    `SELECT source_event_id::text FROM incentive.first_post WHERE account_id = $1`,
+    [accountId],
+  );
+  return rows[0]?.source_event_id ?? null;
+}
+
 /** Select a takedown only for the configured recipient's existing source claim. */
 export async function firstPostClaimMatches(client: AccessClient, accountId: string, postId: string): Promise<boolean> {
   const selected = await client.query(`SELECT 1 FROM incentive.first_post WHERE account_id = $1 AND post_id = $2`, [

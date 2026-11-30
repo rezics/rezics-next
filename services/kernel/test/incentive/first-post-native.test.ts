@@ -10,7 +10,10 @@ import type {
 } from '../../src/achievement/contract.ts';
 import { createNativeEconomyLedger, createNativeEconomyWallet } from '../../src/composition/economy.ts';
 import { createNativeRewardCreditIssuePort } from '../../src/composition/economy-reward-credit.ts';
-import { createFirstPostTrialComposition } from '../../src/composition/incentive-first-post.ts';
+import {
+  createFirstPostClaimReader,
+  createFirstPostTrialComposition,
+} from '../../src/composition/incentive-first-post.ts';
 import {
   readOpeningPublicationTakedown,
   readPublicOpeningPublication,
@@ -142,7 +145,14 @@ test('a public opening earns three exact owner results and recovery records only
       amount: '1',
       node: home.node,
     } as const;
-    const trial = createFirstPostTrialComposition({ accountId, startsAt: new Date().toISOString(), credit: programme });
+    const startsAt = new Date().toISOString();
+    const trial = createFirstPostTrialComposition({ accountId, startsAt, credit: programme });
+    const trialClaim = createFirstPostClaimReader(pool, { accountId, startsAt });
+    const claimContext = () => ({ deadline: Date.now() + 2_000 });
+    expect(await trialClaim({ accountId, occurredAt: '2020-01-01T00:00:00Z' }, claimContext())).toEqual({
+      kind: 'outside-policy',
+    });
+    expect(await trialClaim({ accountId, occurredAt: startsAt }, claimContext())).toEqual({ kind: 'unclaimed' });
     const reader = createKernel({
       pool,
       routeKey: system.routeKey,
@@ -166,6 +176,11 @@ test('a public opening earns three exact owner results and recovery records only
       explanation: null,
     });
     await installIdentityGrants(pool, GLOBAL_CONTEXT.id, system.actors.other.actor.accountId, ['gate:any']);
+    const broadOnlyAccount = system.actors.other.actor.accountId;
+    const broadOnlyClaim = createFirstPostClaimReader(pool, { accountId: broadOnlyAccount, startsAt });
+    expect(await broadOnlyClaim({ accountId: broadOnlyAccount, occurredAt: startsAt }, claimContext())).toEqual({
+      kind: 'outside-policy',
+    });
     const outsideTrial = await readProgress(system.actors.other.bearer);
     expect(outsideTrial.status).toBe(403);
     expect(outsideTrial.headers.get('cache-control')).toBe('private, no-store');
@@ -311,6 +326,11 @@ test('a public opening earns three exact owner results and recovery records only
         achievement: { result: { status: 'succeeded' } },
         test_credit: { result: null },
       },
+    });
+    expect(await trialClaim(source, claimContext())).toEqual({ kind: 'claimed', sourceEventId: publication.id });
+    expect(await createFirstPostClaimReader(pool)(source, claimContext())).toEqual({
+      kind: 'claimed',
+      sourceEventId: publication.id,
     });
     const xp = await findFirstPostXpGrant(pool, { ...partial, actionId: partial.actions.xp.actionId });
     if (!xp) throw new Error('The recorded XP result has no owner entry');
