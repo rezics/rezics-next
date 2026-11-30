@@ -1101,7 +1101,8 @@ function hasExactRegisteredStagedIndex(workspace: string, indexTree: string): bo
 
 function hasExactPublishedReplay(workspace: string, original: string, replay: string, published: string): boolean {
   const base = git(workspace, ['--no-replace-objects', 'merge-base', '--all', original, published]);
-  if (!gitObjectId.test(base) || original === base) return false;
+  if (!gitObjectId.test(base)) return false;
+  if (original === base) return replay === original;
   for (let count = 0; original !== base; count++) {
     if (count === CHECK_RUN_SOURCE_REPLAY_MAX_COMMITS) return false;
     const originalParent = singleParent(workspace, original, sourceReplayGitEnv);
@@ -1262,7 +1263,7 @@ async function assertPublishedSourceReplay(record: CheckRunInvocationRecord, rep
       ? []
       : workingCandidates;
   const changes = new Set([...staged, ...working]).size;
-  if (changes > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
+  if ((changes === 0 && replay === sourceRevision) || changes > CHECK_RUN_SOURCE_REPLAY_MAX_PATHS)
     throw new CheckRunUnavailable('check-run: frozen source path count is outside the published replay bound');
   if (!hasPublishedStagedPaths(workspace, indexTree, published, staged))
     throw new CheckRunUnavailable('check-run: staged source paths differ from the published dev tree');

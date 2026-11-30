@@ -1459,6 +1459,67 @@ test('maintenance releases cancelled checks only after exact published replay an
   });
 });
 
+test('maintenance verifies an exact nonempty overlay on an already published base', async () => {
+  const root = fixtureRoot();
+  const { candidate, sourceRevision } = gitCandidate(root);
+  const physical = { host: 'a', run: 'original-run-1' };
+  const sourcePath = join(candidate, 'source.txt');
+  const publish = (revision: string) => git(candidate, ['update-ref', 'refs/remotes/origin/dev', revision]);
+  publish(sourceRevision);
+
+  async function cancelSnapshot(directory: string) {
+    const options = { stateDirectory: privateDirectory(root, directory), readIoPressure: () => 0 };
+    const frozen = await prepareCandidateSnapshot(candidate, sourceRevision);
+    const snapshot = { ...frozen, sourceSha256: frozen.sourceHash };
+    const { invocationId, nonce } = await registerCheckRunInvocation(
+      { ...binding(), sourceRevision, indexTree: frozen.indexTree, sourceSha256: frozen.sourceHash },
+      { ...options, candidateWorkspace: candidate, snapshot, returns: [] },
+    );
+    await markCheckRunQueued(invocationId, nonce, options);
+    await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
+    await cancelCheckRunInvocation(invocationId, nonce, 2, options);
+    const original = await setCheckRunUnknown(invocationId, nonce, '', { ...options, preCommandPhysical: physical });
+    const observed = reconcileCheckRunPhysicalCleanup(physical, original, precommandCleanup(), 'unknown');
+    if (observed.disposition !== 'physical-cleanup') throw new Error('expected bound cleanup');
+    await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
+    return (publishedReplayBase: string) => maintainCheckRunSnapshots({ ...options, limit: 1, publishedReplayBase });
+  }
+
+  const clean = await cancelSnapshot('clean');
+  expect((await clean(sourceRevision)).items[0]).toMatchObject({
+    disposition: 'retained',
+    reason: 'check-run: frozen source path count is outside the published replay bound',
+  });
+
+  writeFileSync(sourcePath, 'exact overlay\n');
+  chmodSync(sourcePath, 0o755);
+  const overlay = await cancelSnapshot('overlay');
+  expect((await overlay(sourceRevision)).items[0]).toMatchObject({
+    disposition: 'retained',
+    reason: 'check-run: working source paths differ from the published dev tree',
+  });
+  chmodSync(sourcePath, 0o644);
+  git(candidate, ['commit', '-am', 'publish the exact text without its mode']);
+  publish(git(candidate, ['rev-parse', 'HEAD']));
+  expect((await overlay(sourceRevision)).items[0]).toMatchObject({
+    disposition: 'retained',
+    reason: 'check-run: working source paths differ from the published dev tree',
+  });
+
+  chmodSync(sourcePath, 0o755);
+  git(candidate, ['commit', '-am', 'publish the exact mode']);
+  const live = git(candidate, ['rev-parse', 'HEAD']);
+  publish(live);
+  expect((await overlay(live)).items[0]).toMatchObject({
+    disposition: 'retained',
+    reason: 'check-run: published replay does not match the exact frozen commit sequence',
+  });
+  expect((await overlay(sourceRevision)).items[0]).toMatchObject({
+    disposition: 'ready',
+    releaseKind: 'cancelled-before-command',
+  });
+});
+
 test('maintenance verifies clean replay with exact Web locale transitions', async () => {
   const root = fixtureRoot();
   const { candidate } = gitCandidate(root);
