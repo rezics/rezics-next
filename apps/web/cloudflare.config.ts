@@ -25,8 +25,8 @@ export default {
       ASSETS: { type: 'assets' },
       SESSIONS: { type: 'durable-object', worker: 'rezics-web', exportName: 'SessionStore' },
       AUTH_ISSUER: fixtureBinding(process.env.AUTH_ISSUER ?? ''),
-      ...(process.env.AUTH_TEST_LOOPBACK_ORIGIN
-        ? { AUTH_TEST_LOOPBACK_ORIGIN: { type: 'text', value: process.env.AUTH_TEST_LOOPBACK_ORIGIN } }
+      ...(stagedRelease || process.env.AUTH_TEST_LOOPBACK_ORIGIN
+        ? { AUTH_TEST_LOOPBACK_ORIGIN: fixtureBinding(process.env.AUTH_TEST_LOOPBACK_ORIGIN ?? '') }
         : {}),
       ...(nativeSitemapExportToken
         ? { NATIVE_WEB_SITEMAP_EXPORT_TOKEN: { type: 'text', value: nativeSitemapExportToken } }
@@ -34,6 +34,8 @@ export default {
       BUILD_ID: { type: 'text', value: process.env.BUILD_ID ?? process.env.GITHUB_SHA ?? 'development' },
       PUBLIC_ORIGIN: fixtureBinding(process.env.PUBLIC_ORIGIN ?? ''),
       SITE_ORIGINS: fixtureBinding(process.env.SITE_ORIGINS ?? ''),
+      NATIVE_SIGN_IN_ORIGIN: fixtureBinding(process.env.NATIVE_SIGN_IN_ORIGIN ?? ''),
+      NATIVE_OFFLINE_BOOK_OFFER: fixtureBinding(process.env.NATIVE_OFFLINE_BOOK_OFFER ?? ''),
       API_RESOURCE: fixtureBinding(process.env.API_RESOURCE ?? ''),
       WEBSITE_SCOPES: stagedRelease ? { type: 'secret' } : { type: 'text', value: websiteWorkerScopes(process.env) },
       WEBSITE_CLIENT_ID: fixtureBinding(process.env.WEBSITE_CLIENT_ID ?? ''),

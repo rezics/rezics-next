@@ -1,6 +1,7 @@
 import { env, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import { authRequest } from './session/routes.ts';
+import { nativeHandoffCompletePath } from './session/native-handoff';
 import { prepareSession } from './session/request.ts';
 import { cookie, clearCookie, SESSION_COOKIE, validId } from './session/cookies.ts';
 import type { SessionEnv } from './session/client.ts';
@@ -32,6 +33,7 @@ import {
 import { trendingResponse } from './search/trending.ts';
 import { suggestionResponse } from './search/suggestions.ts';
 import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
+import { offlineBookOfferPath, offlineBookOfferResponse } from './books/reader/offline-offer.server';
 import { limitRead, readLimitKey, type ReadRateLimitEnv } from './rate-limit/read.ts';
 import { orderStatusResponse } from './checkout/order.server.ts';
 import { startCheckout } from './checkout/start.ts';
@@ -49,6 +51,8 @@ import {
   recordPublicPageFailure,
 } from './security/page-cache.ts';
 import { isPlatformClosedError } from './kernel/platform-closed.ts';
+import { configuredKernelOrigin, kernelClient } from './kernel/client';
+import { createHostedCatalogueApi } from './books/reader/native-api';
 import { createNonce, requestNonce } from './security/nonce.ts';
 import { adaptUnavailableDocument } from './shell/dependency-recovery/document';
 import {
@@ -410,6 +414,29 @@ async function fetchRequest(request: Request): Promise<Response> {
   const crawlerFile = await sitemapResponse(request, publicEnv);
   if (crawlerFile) return crawlerFile;
   const sessionEnv = env as Partial<SessionEnv>;
+  if (url.pathname === offlineBookOfferPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `offline-book-offer:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    if (refused) return refused;
+    return offlineBookOfferResponse(
+      request,
+      (env as { NATIVE_OFFLINE_BOOK_OFFER?: string }).NATIVE_OFFLINE_BOOK_OFFER,
+      (locale, signal) =>
+        configuredKernelOrigin() ? createHostedCatalogueApi(kernelClient(locale), null, signal) : undefined,
+    );
+  }
+  if (url.pathname === nativeHandoffCompletePath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `native-sign-in:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    // The complete action has its own origin and device-proof admission independent of an old WebView cookie.
+    return refused ?? authRequest(request, sessionEnv);
+  }
   if (
     isUnsafeRequest(request) &&
     carriesSession(request) &&
