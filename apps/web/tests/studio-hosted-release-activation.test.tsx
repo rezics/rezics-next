@@ -277,9 +277,10 @@ test('the preparation composition checks one page per action, pauses, and requir
     expect(link.getAttribute('href')).toContain(`release=${id(60)}`);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener');
-    expect(
-      f.calls.every((call) => call.input.body.stageId === id(20) && call.input.candidateGenerationId === id(31)),
-    ).toBe(true);
+    for (const { input } of f.calls) {
+      expect(input).toMatchObject({ stageId: id(20), candidateGenerationId: id(31) });
+      expect(input.body).toEqual({});
+    }
   });
   preparation.dispose();
   f.visit.dispose();
@@ -344,7 +345,12 @@ test('lost activation replay retains original body/key/credential; observations 
   await ready(f.visit);
   await f.visit.activate();
   const lost = f.calls.at(-1)!;
-  expect(f.visit.snapshot()).toMatchObject({ phase: 'unknown', receipt: null, pending: { body: { stageId: id(20) } } });
+  expect(f.visit.snapshot()).toMatchObject({
+    phase: 'unknown',
+    receipt: null,
+    pending: { stageId: id(20), candidateGenerationId: id(31) },
+  });
+  expect(lost.input.body).toEqual({});
   const pending = f.visit.snapshot();
   await f.visit.readPublication();
   expect(f.visit.snapshot()).toMatchObject({
