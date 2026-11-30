@@ -451,6 +451,22 @@ $$;
 
 
 --
+-- Name: inherit_realm_reading_schedule(); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.inherit_realm_reading_schedule() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  SELECT revision.reading_schedule INTO NEW.reading_schedule
+  FROM community.realm_revision AS revision
+  WHERE revision.route = NEW.route AND revision.realm_id = NEW.realm_id AND revision.revision_id = NEW.predecessor;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: inherit_realm_votes(); Type: FUNCTION; Schema: community; Owner: -
 --
 
@@ -1624,12 +1640,18 @@ CREATE TABLE community.realm_revision (
     board_scheme_id uuid,
     votes jsonb DEFAULT '{"upvote": 1, "downvote": -1}'::jsonb NOT NULL,
     presentation jsonb DEFAULT '{"rules": null, "avatarMediaId": null, "bannerMediaId": null}'::jsonb NOT NULL,
+    reading_schedule jsonb,
     CONSTRAINT realm_revision_board_scheme_id_check CHECK (((board_scheme_id)::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text)),
     CONSTRAINT realm_revision_check CHECK ((predecessor <> revision_id)),
     CONSTRAINT realm_revision_check1 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
     CONSTRAINT realm_revision_check2 CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
     CONSTRAINT realm_revision_check3 CHECK ((route = ((get_byte(uuid_send(predecessor), 10) * 256) + get_byte(uuid_send(predecessor), 11)))),
     CONSTRAINT realm_revision_presentation_check CHECK (community.realm_presentation_allowed(presentation)),
+    CONSTRAINT realm_revision_reading_schedule_check CHECK (((reading_schedule IS NULL) OR
+CASE
+    WHEN (jsonb_typeof(reading_schedule) = 'array'::text) THEN (jsonb_array_length(reading_schedule) <= 12)
+    ELSE false
+END)),
     CONSTRAINT realm_revision_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT realm_revision_summary_check CHECK ((char_length(summary) <= 4096)),
     CONSTRAINT realm_revision_title_check CHECK (((char_length(title) >= 0) AND (char_length(title) <= 1024))),
@@ -2913,6 +2935,13 @@ CREATE TRIGGER realm_revision_immutable BEFORE DELETE OR UPDATE ON community.rea
 --
 
 CREATE TRIGGER realm_revision_publication_authority AFTER INSERT OR DELETE OR UPDATE ON community.realm_revision FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+
+--
+-- Name: realm_revision realm_revision_reading_schedule; Type: TRIGGER; Schema: community; Owner: -
+--
+
+CREATE TRIGGER realm_revision_reading_schedule BEFORE INSERT ON community.realm_revision FOR EACH ROW WHEN (((new.predecessor IS NOT NULL) AND (new.reading_schedule IS NULL))) EXECUTE FUNCTION community.inherit_realm_reading_schedule();
 
 
 --

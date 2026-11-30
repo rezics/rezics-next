@@ -172,8 +172,13 @@ export function MatchEvidenceView({ evidence, locale }: { evidence: MatchEvidenc
     return pieces;
   };
   const renderReason = (reason: (typeof reasons)[number], index: number) => (
-    <span key={`${reason.field}:${reason.language}:${index}`} lang={reason.language} dir="auto">
-      <span className="font-medium">{evidenceFieldLabel(reason.field, locale)}:</span> {text(reason)}
+    <span key={`${reason.field}:${reason.language}:${index}`}>
+      <span className="font-medium" lang={locale}>
+        {evidenceFieldLabel(reason.field, locale)}:
+      </span>{' '}
+      <span lang={reason.language} dir="auto">
+        {text(reason)}
+      </span>
     </span>
   );
   return (
