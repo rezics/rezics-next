@@ -11,7 +11,7 @@ export type UploadedImage = { src: string; width?: number; height?: number };
 export type UploadAttachment = Readonly<{
   id: string;
   file: File;
-  alt: string;
+  alt: string | null;
   phase: 'pending' | 'stored' | 'failed';
 }>;
 export type UploadAttachmentActions = {
@@ -40,7 +40,7 @@ export interface UploadEntry {
   id: string;
   file: File;
   phase: 'pending' | 'stored' | 'failed';
-  alt: string;
+  alt: string | null;
   tracked: ReturnType<typeof trackPosition>;
   controller: AbortController;
 }
@@ -150,7 +150,7 @@ export function editorUploads(
     report();
   }
   const manager = {
-    add(files: File[], position: number, alt = '') {
+    add(files: File[], position: number, alt: string | null = null) {
       if (!active() || !editor.isEditable || !editor.schema.nodes.image) return;
       const uploader = upload();
       if (!uploader) return;

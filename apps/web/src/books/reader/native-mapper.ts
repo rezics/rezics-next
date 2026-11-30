@@ -204,6 +204,7 @@ export async function readHostedBook(
   signal: AbortSignal,
   current: () => boolean = () => true,
   expectedCurrent?: Readonly<{ releaseRevisionId: string; structureRevisionId: string }>,
+  readChapterImages?: (document: DocumentSnapshot, threadId: string) => Promise<void>,
 ): Promise<BookReadResult> {
   try {
     requireCondition(
@@ -307,7 +308,9 @@ export async function readHostedBook(
       );
       const document = await decodeHostedBookDocument(exact, selection);
       live();
-      requireCondition(document && exact.occurrence.availability === 'available');
+      requireCondition(
+        document && exact.occurrence.availability === 'available' && exact.occurrence.kind === 'chapter',
+      );
       let row = exact.occurrence;
       let currentLocationUnavailable = false;
       try {
@@ -350,6 +353,10 @@ export async function readHostedBook(
           next.state !== 'available' ||
           previous.address.selection.occurrenceId !== next.address.selection.occurrenceId,
       );
+      if (readChapterImages) {
+        live();
+        await readChapterImages(document, exact.occurrence.target.threadId);
+      }
       result = {
         state: 'ready',
         page: {
@@ -358,7 +365,7 @@ export async function readHostedBook(
           publicationTitle,
           currentStructureRevisionId: now.sourceRevisionId!,
           currentReleaseRevisionId: now.revisionId,
-          title: exact.occurrence.availability === 'available' ? exact.occurrence.title : row.title,
+          title: exact.occurrence.title,
           ancestors: path,
           language: selection.bodyLanguage ?? null,
           ...(currentLocationUnavailable ? { currentLocationUnavailable: true as const } : {}),

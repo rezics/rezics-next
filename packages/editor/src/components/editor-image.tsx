@@ -22,7 +22,7 @@ export function ImageInsert({
   editor: Editor;
   position: number;
   labels: RichTextEditorLabels;
-  onInsert: (files: File[], position: number, alt: string) => void;
+  onInsert: (files: File[], position: number, alt: string | null) => void;
   onClose: () => void;
   isCurrent?: () => boolean;
   isPositionCurrent?: (position: number) => boolean;

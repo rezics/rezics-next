@@ -10,6 +10,8 @@ export function localizedMediaLabels(locale?: string): EditorMediaLabels {
     mediaUnavailable: m.editor_media_media_unavailable({}, options),
     embeddedComponent: m.editor_media_embedded_component({}, options),
     revealImage: m.editor_media_reveal_image({}, options),
+    imageAltHelp: m.editor_media_image_alt_help({}, options),
+    imageDecorative: m.editor_media_image_decorative({}, options),
     imageTitle: m.editor_media_image_title({}, options),
     imageWidth: m.editor_media_image_width({}, options),
     imageHeight: m.editor_media_image_height({}, options),

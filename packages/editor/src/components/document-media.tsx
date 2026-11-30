@@ -8,6 +8,8 @@ export type DocumentImageOccurrence = Readonly<{
   /** Alias retained for existing reader callbacks. */
   mediaId: string;
   alt: string;
+  /** Only an explicitly empty alternative marks an authored decoration. */
+  decorative?: true;
   title: string | null;
   width: number | null;
   height: number | null;
@@ -35,6 +37,7 @@ export function documentImageOccurrence(node: Attributed): DocumentImageOccurren
     src,
     mediaId: src,
     alt: typeof attrs.alt === 'string' ? attrs.alt : '',
+    ...(attrs.alt === '' ? { decorative: true as const } : {}),
     title: typeof attrs.title === 'string' ? attrs.title : null,
     width: dimension(attrs.width),
     height: dimension(attrs.height),
@@ -53,7 +56,16 @@ export function documentMediaOccurrence(node: Attributed): DocumentMediaOccurren
 }
 
 export function imageOccurrenceKey(image: DocumentImageOccurrence): string {
-  return JSON.stringify([image.id, image.src, image.alt, image.title, image.width, image.height, image.conceal]);
+  return JSON.stringify([
+    image.id,
+    image.src,
+    image.alt,
+    image.decorative,
+    image.title,
+    image.width,
+    image.height,
+    image.conceal,
+  ]);
 }
 
 /** No resolver is invoked before this occurrence's authored concealment is deliberately revealed. */
@@ -96,6 +108,7 @@ export function DocumentImageView({
           <div
             role="img"
             aria-label={image.alt || unavailable}
+            aria-hidden={image.decorative}
             className="min-w-0 max-w-full rounded-xl bg-muted p-4 text-sm text-muted-foreground [overflow-wrap:anywhere]"
           >
             {unavailable}
