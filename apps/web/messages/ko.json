@@ -8019,6 +8019,8 @@
   "library_vndb_confirm_state": "라이브러리 상태 {state}을(를) 추가합니다. 기존 세부 내용은 그대로입니다.",
   "library_vndb_confirm_title": "표시된 선택 항목 확인",
   "library_vndb_date_precision": "원본 날짜 정밀도: {precision}",
+  "library_vndb_download_results": "가져오기 결과 다운로드",
+  "library_vndb_download_results_failed": "표시된 가져오기 결과를 다운로드할 수 없습니다.",
   "library_vndb_download_source": "원본 XML 다운로드",
   "library_vndb_effect_applying": "이 변경을 적용하는 중입니다.",
   "library_vndb_effect_count": "별도 변경 {count}개 선택됨",
