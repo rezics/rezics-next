@@ -18,7 +18,8 @@ rezics-import compare --left <previous-preview-dir> --right <incoming-preview-di
 The review gives each provider observation its configured source, exact Edition key, source revision, digest
 and converter revision. It separately rereads the public Global selection on the native Edition bound to that
 key and API origin. It reports editorial or provider provenance when the selected statement is visible in the
-bounded native candidate page. An unavailable or ambiguous selection is reported as such.
+bounded native candidate page. It preserves quantity bounds and explicit unknown or no-value selections.
+An unavailable or ambiguous selection is reported as such.
 
 The optional read is for a single Open Library Edition and its released page-count property. It uses anonymous
 GETs, with at most one Subject read and one candidate page, and refuses to follow canonical redirects. The

@@ -290,11 +290,23 @@ function renderEditionReview(review: Awaited<ReturnType<typeof reviewEditionPage
     );
   }
   const current = review.current;
-  lines.push(
-    current.status === 'observed'
-      ? `  Public Global selection: ${current.pages} (origin=${current.origin}, Edition=${terminalString(current.subject)}, statement=${terminalString(current.statement)}, subject revision=${current.revision})`
-      : `  Public Global selection: ${current.status}`,
-  );
+  if (current.status === 'observed') {
+    const value =
+      current.kind === 'quantity'
+        ? [
+            current.pages,
+            current.lowerBound && `lower bound ${current.lowerBound}`,
+            current.upperBound && `upper bound ${current.upperBound}`,
+          ]
+            .filter(Boolean)
+            .join(', ')
+        : current.kind === 'somevalue'
+          ? 'page count unknown'
+          : 'no page count';
+    lines.push(
+      `  Public Global selection: ${value} (origin=${current.origin}, Edition=${terminalString(current.subject)}, statement=${terminalString(current.statement)}, subject revision=${current.revision})`,
+    );
+  } else lines.push(`  Public Global selection: ${current.status}`);
   if (review.differs === true) lines.push('  Incoming page count differs from the public Global selection.');
   if (review.differs === false) lines.push('  Incoming page count agrees with the public Global selection.');
   lines.push('  Refresh submits proposals. Changing the Global selection requires separate editorial adoption.');
