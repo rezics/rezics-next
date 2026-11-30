@@ -1653,7 +1653,8 @@ async function failedSnapshotFixture(
   git(candidate, ['add', 'contracts/openapi.json']);
   git(candidate, ['commit', '-m', 'fixture generated source']);
   const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
-  const returns = ['contracts/openapi.json'];
+  const sourceRejected = exitCode === 0 && cleanup.source === 'changed';
+  const returns = sourceRejected ? [] : ['contracts/openapi.json'];
   const scratch = allocatedScratchName === undefined ? undefined : join(candidate, '.temp', allocatedScratchName);
   const allocation = scratch === undefined ? undefined : { scratch, workspace: join(scratch, 'workspace') };
   const frozen = await prepareCandidateSnapshot(candidate, sourceRevision, undefined, returns, allocation);
@@ -1704,19 +1705,21 @@ async function failedSnapshotFixture(
       binding: selected,
       physical,
       native,
-      preparedInputs: {
-        status: 'unavailable',
-        sourceSha256: null,
-        manifestSha256: null,
-        fileCount: 0,
-        totalBytes: 0,
-      },
+      preparedInputs: sourceRejected
+        ? {
+            status: 'verified',
+            sourceSha256: selected.sourceSha256,
+            manifestSha256: '5'.repeat(64),
+            fileCount: frozen.inputFiles.length,
+            totalBytes: 1,
+          }
+        : { status: 'unavailable', sourceSha256: null, manifestSha256: null, fileCount: 0, totalBytes: 0 },
       returns: {
-        status: 'missing',
+        status: sourceRejected ? 'empty' : 'missing',
         declarationsSha256: selected.returnsSha256,
         entries: [],
         missing: returns,
-        failures: ['original preparation produced no returned source'],
+        failures: sourceRejected ? [] : ['original preparation produced no returned source'],
       },
       cleanup: {
         disposition: 'unknown',
@@ -1727,7 +1730,12 @@ async function failedSnapshotFixture(
         failures: ['failed return recovery retains the local snapshot'],
         ...cleanup,
       },
-      failures: { primary: [`original native exit ${exitCode}`, 'prepared inputs unavailable'], cleanup: [] },
+      failures: {
+        primary: sourceRejected
+          ? ['candidate source changed while the command was active']
+          : [`original native exit ${exitCode}`, 'prepared inputs unavailable'],
+        cleanup: [],
+      },
     });
     await acceptCheckRunFinalSettlement(encodeCheckRunFinalSettlement(final), options);
   }
@@ -1778,6 +1786,26 @@ test('explicit failed snapshot discard retains native70, missing returns and imm
   expect(result.phase).toBe('unknown');
   expect(result.finalCustody?.aggregate).not.toBe('settled');
   expect(checkRunSnapshotReleaseKind(result)).toBeNull();
+});
+
+test('explicit discard retires a source-rejected native success and preserves its final', async () => {
+  const f = await failedSnapshotFixture(0, { source: 'changed' });
+  const original = encodeCheckRunFinalSettlement(f.final!);
+  writeFileSync(join(f.candidate, 'source.txt'), 'later caller work\n');
+  expect(checkRunSnapshotReleaseKind(f.record)).toBeNull();
+
+  const result = await discardRegisteredCheckRunFailedSnapshot(
+    f.registration.invocationId,
+    f.registration.nonce,
+    true,
+    f.options,
+  );
+
+  expect(result.phase).toBe('unknown');
+  expect(result.snapshotCustody).toBe('removed');
+  expect(existsSync(f.snapshot.workspace)).toBe(false);
+  expect(encodeCheckRunFinalSettlement(result.final!)).toBe(original);
+  expect(readFileSync(join(f.candidate, 'source.txt'), 'utf8')).toBe('later caller work\n');
 });
 
 test('failed snapshot discard refuses absent abandonment and changed nonce, binding, physical or native identity', async () => {

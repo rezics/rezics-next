@@ -381,7 +381,8 @@ cleanup stays unknown; already verified physical cleanup is replayed without ano
 original transport identity stays unknown. The caller can explicitly discard a failed snapshot after abandoning
 return recovery when the original failure and both remote cleanup and original transport terminality are proven.
 Discard revalidates the frozen worktree against its original binding, including when the original final recorded an
-advance of the mutable candidate. It preserves the failed final and its returns.
+advance of the mutable candidate. This also covers a native exit zero when the final rejected the changed source,
+verified the prepared inputs, and had no return artifacts. Discard preserves the original final and its returns.
 `reconcileRegisteredCheckRun` exposes the same explicit mode through `{ cleanupOnly: true }`; ordinary reconciliation
 retains its existing result/restoration fences. A final record is replayed by `status`; `run-prepared` rejects its descriptor
 after the one claim and never starts a replacement.

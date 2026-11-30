@@ -3017,13 +3017,17 @@ export async function discardCheckRunFailedSnapshot(
       !custody
     )
       throw new Error('check-run-settlement: failed snapshot has no exact retained terminal custody');
+    const sourceRejected =
+      final.cleanup.source === 'changed' &&
+      final.preparedInputs.status === 'verified' &&
+      final.returns.status === 'empty' &&
+      final.failures.primary.length > 0;
     if (
       boundedHash(decision.bindingSha256, 'discard binding hash') !== checkRunBindingHash(record.binding) ||
       physical.host !== record.physical.host ||
       physical.run !== record.physical.run ||
       !native ||
-      native.exitCode === 0 ||
-      record.native.exitCode === 0 ||
+      (native.exitCode === 0 && !sourceRejected) ||
       native.exitCode !== record.native.exitCode ||
       native.lifetimeFailure !== record.native.lifetimeFailure ||
       native.receiptSha256 !== record.native.receiptSha256 ||
