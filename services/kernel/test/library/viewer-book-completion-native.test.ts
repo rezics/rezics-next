@@ -8,11 +8,14 @@ import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { subjectViewerActionResources } from '../../src/semantic/viewer-actions.ts';
 import { createSourceStatisticLifecycleFixture } from '../rating/source-statistic-lifecycle-fixture.ts';
+import { bindNativeLibraryFixture } from './support/native-library-fixture-binding.ts';
 
 test('the native Collection viewer producer recognizes only the accepted Book profile', async () => {
   const fixture = await createSourceStatisticLifecycleFixture();
+  let restoreLibrary: (() => void) | undefined;
   try {
     const { admin, pool } = fixture.database;
+    restoreLibrary = bindNativeLibraryFixture({ pool, access: fixture.access, routeKey: fixture.routeKey });
     await admin.query(
       `INSERT INTO semantic.definition_release (route, digest, body, recorded_transaction_id)
        VALUES (0,$1,$2::jsonb,$3) ON CONFLICT (route, digest) DO NOTHING`,
@@ -84,6 +87,7 @@ test('the native Collection viewer producer recognizes only the accepted Book pr
     if (facts.state !== 'current') throw new Error('Expected current Collection viewer facts');
     expect(facts.rows[1]!.entry).not.toHaveProperty('bookCompleted');
   } finally {
+    restoreLibrary?.();
     await fixture.close();
   }
 }, 120_000);

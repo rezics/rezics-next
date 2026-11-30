@@ -206,6 +206,15 @@ establish native publication acceptance. No new API, progress store, automatic s
 
 ## Controls and progress
 
+### Passage bookmarks
+
+The signed-in Reader offers separate account and device lists. The account list uses the installed private Library
+commands for the exact released chapter. The device list stores an explicitly supplied name and exact zero-offset
+block address in one bounded browser bucket per account and catalogue. It retains up to 32 bookmarks across
+available releases. The stored fields are limited to the bookmark identity, name and block address. Choosing a saved
+passage reopens the original release and chapter through normal Content admission. The exact block is focused only after a current reading
+matches that address, and the one-time focus intent retires on unrelated navigation or session replacement.
+
 Keyboard navigation focuses the heading while its original focus intent remains. Pointer activation never schedules
 a focus transfer. Contents return focuses the selected occurrence where present. Choosing
 a shared search/header control during navigation or moving focus during a request cancels the transfer. Arrow

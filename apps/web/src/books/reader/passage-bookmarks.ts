@@ -10,10 +10,14 @@ export const passageBookmarkPosition = v.strictObject({
   offset: v.literal(0),
 });
 export const passageBookmarkChapter = v.omit(checkpointAddressSchema, ['documentPosition']);
-const address = v.strictObject({ ...passageBookmarkChapter.entries, documentPosition: passageBookmarkPosition });
-const item = v.strictObject({ id: hostedId, name: passageBookmarkName, address });
+export const passageBookmarkAddress = v.strictObject({
+  ...passageBookmarkChapter.entries,
+  documentPosition: passageBookmarkPosition,
+});
+const item = v.strictObject({ id: hostedId, name: passageBookmarkName, address: passageBookmarkAddress });
 const list = v.strictObject({ state: v.literal('ready'), rows: v.pipe(v.array(item), v.maxLength(32)) });
 
+export type PassageBookmarkAddress = v.InferOutput<typeof passageBookmarkAddress>;
 export type PassageBookmarkChapter = v.InferOutput<typeof passageBookmarkChapter>;
 export type PassageBookmark = v.InferOutput<typeof item>;
 

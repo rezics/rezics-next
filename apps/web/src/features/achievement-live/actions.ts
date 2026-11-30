@@ -136,6 +136,7 @@ function definitionDraft({
   allowProfile,
   allowInbox,
   requirements,
+  activeWindow,
 }: AchievementDraftInput) {
   return {
     key,
@@ -147,6 +148,7 @@ function definitionDraft({
     inboxEligible: allowInbox,
     approvedPosts: requirements.find(({ source }) => source === 'approved-post')?.required ?? 0,
     adoptedCorrections: requirements.find(({ source }) => source === 'adopted-catalogue-correction')?.required ?? 0,
+    ...(activeWindow ? { activeWindow } : {}),
   };
 }
 
