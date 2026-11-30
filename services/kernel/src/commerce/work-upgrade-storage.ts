@@ -2,6 +2,7 @@ import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/contract.ts';
 import { decodeWorkBuyoutTerms, type WorkBuyoutTerms } from './work-buyout.ts';
 import type { quoteWorkUpgrade } from './work-upgrade-quote.ts';
+import type { WorkUpgradeFunding } from './work-upgrade-checkout.ts';
 import finalize from './work-upgrade-finalize.sql';
 import read from './work-upgrade-credit-read.sql';
 import reserve from './work-upgrade-reserve.sql';
@@ -36,17 +37,19 @@ export async function reserveWorkUpgradeCredit(
   orderId: string,
   acceptedTerms: WorkBuyoutTerms,
   quote: WorkQuote,
+  funding: WorkUpgradeFunding = 'checkout',
 ): Promise<boolean> {
   const binding = anchor(quote.buyerAccountId, orderId);
   const terms = decodeWorkBuyoutTerms(acceptedTerms);
   if (
     quote.workId !== terms.workId ||
     quote.programmeId !== terms.programmeId ||
-    quote.payment.kind !== 'checkout' ||
-    quote.payment.amountMinor !== quote.dueMinor ||
+    quote.payment.kind !== funding ||
+    (quote.payment.kind === 'checkout'
+      ? quote.dueMinor <= 0 || quote.payment.amountMinor !== quote.dueMinor
+      : quote.dueMinor !== 0) ||
     !Number.isSafeInteger(quote.dueMinor) ||
     !Number.isSafeInteger(quote.creditMinor) ||
-    quote.dueMinor <= 0 ||
     quote.creditMinor <= 0 ||
     quote.dueMinor + quote.creditMinor !== quote.workPriceMinor ||
     new Set(quote.contributions.map((c) => c.chapterId)).size !== quote.contributions.length ||
@@ -73,7 +76,7 @@ export async function reserveWorkUpgradeCredit(
     programme_id: terms.programmeId,
     currency: quote.currency,
     money_unit: JSON.stringify(quote.moneyUnit),
-    due_minor: quote.dueMinor.toString(),
+    order_amount_minor: (funding === 'credit-funded' ? quote.workPriceMinor : quote.dueMinor).toString(),
     credit_minor: quote.creditMinor.toString(),
     contributions: quote.contributions.map((row) => ({
       chapter_id: row.chapterId,

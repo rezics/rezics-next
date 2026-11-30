@@ -279,6 +279,7 @@ export function ZoneReadBoundary({
     request.credentialMode ?? null,
     request.cursor ?? null,
     request.directoryCursor ?? null,
+    request.directoryPrimaryLanguage ?? null,
   ]);
   const visitRef = useRef({ requestKey, initial, revision: 0 });
   if (visitRef.current.requestKey !== requestKey || visitRef.current.initial !== initial) {

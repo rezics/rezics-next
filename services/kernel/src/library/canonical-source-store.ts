@@ -1097,11 +1097,25 @@ export async function advanceCanonicalSourceCapture(
     if (!row) {
       const identity = nativeSourceIdentity(metadata);
       await mutate(pool, input, l, metadata, async (tx) => {
-        const retained = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().retainedScopes, [
+        const retained = await query<{ source_fence: string }>(tx, l, CANONICAL_SOURCE_STATEMENTS().retainedScopes, [
           input.route,
           input.collectionId,
         ]);
-        if (retained.length === 2) return; // Missing disposition retains custody and consumes capacity.
+        if (retained.length === 2) {
+          if (metadata.createdAt !== null || retained.some((scope) => scope.source_fence === fence)) return;
+          // The worker holds the current logical Source and fact head. A superseded empty reservation
+          // that never opened native custody can be dropped before admitting the new cut.
+          const retired = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().retireEmptyLogicalScope, [
+            input.route,
+            input.collectionId,
+            retained.map((scope) => scope.source_fence),
+            fence,
+            metadata.curatorAccountId,
+            metadata.sourceGeneration,
+            metadata.stamp.epoch,
+          ]);
+          if (retired.length !== 1) return;
+        }
         await query(tx, l, CANONICAL_SOURCE_STATEMENTS().insertScope, [
           input.route,
           input.collectionId,

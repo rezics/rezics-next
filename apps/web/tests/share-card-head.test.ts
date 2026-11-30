@@ -2,6 +2,7 @@ import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import type { CoverSummary } from '@rezics/ui/cover';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import { projectShareCardPage } from '../src/media/share-card-page';
+import { shareCardPath, shareCardResponse } from '../src/media/share-card';
 import * as cards from '../src/shell/share-card';
 import recording from '../src/kernel/recorded/subject-page.json';
 
@@ -61,6 +62,35 @@ test('the book link uses the composed landscape preview; the current cover stays
   expect(tag(result, 'og:image:height')).toBe('630');
   expect(tag(result, 'og:image:alt')).toBe(subjectBody(page)!.subject.labels.en);
   expect(result.links.find((link) => link.rel === 'preload')?.imagesrcset).toContain('webp-1200');
+});
+
+test('a selected Edition shares its own anonymous landscape card and no Work poster', async () => {
+  const page = pageWithCover(cover);
+  const read = page.reads.r0!;
+  const body = read.body as typeof recording.reads.r0.body;
+  const subject = { ...body.subject, type: 'bf:Instance', labels: { en: 'Selected Edition' } };
+  read.body = { ...body, subject };
+  const target = { id, locale: 'en' } as const;
+  const projection = projectShareCardPage({ kind: 'page', page }, target);
+  if (projection.kind !== 'ready') throw new Error('Edition projection unavailable');
+  expect(projection.page.title).toBe('Selected Edition');
+  expect(projection.page.book).toMatchObject({ edition: true, href: `/en/subjects/${id}/selected-edition` });
+  expect(projection.page.cover?.media).toBe(cover.media);
+  expect(tag(head(page), 'og:image')).toBe(new URL(shareCardPath(target), origin).href);
+
+  const source = { read: async () => projection, render: mock(() => Promise.reject(new Error('Unexpected render'))) };
+  const request = (format: 'link' | 'poster') =>
+    new Request(new URL(shareCardPath(target, format), origin), { method: 'HEAD' });
+  expect((await shareCardResponse(request('link'), source)).status).toBe(200);
+  expect((await shareCardResponse(request('poster'), source)).status).toBe(404);
+  expect(source.render).not.toHaveBeenCalled();
+
+  read.body = { ...body, subject, summary: { ...body.summary, cover: { ...cover, withheld: true } } };
+  const withdrawn = projectShareCardPage({ kind: 'page', page }, target);
+  expect(withdrawn).toMatchObject({ kind: 'ready' });
+  if (withdrawn.kind !== 'ready') throw new Error('Edition projection unavailable after cover withdrawal');
+  expect(withdrawn.page.cover).toBeUndefined();
+  expect((head(page).links ?? []).some((link) => link.rel === 'preload')).toBe(false);
 });
 
 test('uncovered and withheld pages consume the actual shared projection and image helper', () => {

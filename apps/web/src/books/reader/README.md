@@ -445,7 +445,12 @@ the exact body, author and CC0 licence. The reader checks the bytes and digest b
 successful download. Ordinary published reads supply no retention opt-in.
 
 The same route supplies the saved document to the existing `HostedBookReader` source. Contents, neighbours, language discovery,
-Discussion and account checkpoint writes require their live owners and have no offline adapter in this slice.
+Discussion and server checkpoint writes require their live owners. An installed offline Reader with a current
+signed-in session observation can explicitly retain a visible block for the current viewer and exact downloaded chapter.
+After reconnect, the signed-in Subject reader compares that device position with the current server checkpoint.
+Selecting a position can reveal its admitted block. Saving the device position uses the observed server revision
+and the existing replay intent. Confirming the server choice releases only the observed local position revision
+and follows the existing exact resume link when the server checkpoint points to a different chapter.
 Removing the copy is an explicit native operation. Once confirmed, it retires the visible local source.
 
 The mounted acceptance publishes one original, explicitly permitted fixture through the native Hosted API,
