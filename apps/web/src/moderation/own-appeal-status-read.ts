@@ -1,4 +1,4 @@
-import { SESSION_HEADER, type KernelClient } from '@rezics/client';
+import { SESSION_HEADER, type Kernel, type KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -7,7 +7,7 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { preparedPrivateReaderOrigin } from './private-reader-origin';
 
-export type OwnAppealStatus = 'pending' | 'upheld' | 'reversed';
+export type OwnAppealStatus = Kernel['~Routes']['v1']['moderation-appeals'][':id']['get']['response'][200]['status'];
 export type AppealReceiptSelection = { id: string; decisionId: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
