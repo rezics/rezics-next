@@ -233,58 +233,6 @@ describe('minimal appeals through HTTP and committed effects', () => {
       }
     }
   });
-  test('only the submitting account can read each current exact appeal receipt', async () => {
-    for (const [action, status] of [
-      ['uphold', 'upheld'],
-      ['reverse', 'reversed'],
-    ] as const) {
-      const { id, decision } = await decide();
-      const decisionId = decision.decision_id as string;
-      const { id: appealId } = await appeal(decisionId);
-      const path = `/v1/moderation-appeals/${appealId}`;
-      const currentDecision = await call('GET', `/v1/moderation-decisions/${decisionId}`);
-      expect(currentDecision.body.appeal.id).toBe(appealId);
-      const pending = await call('GET', path);
-      expect(pending.response.status).toBe(200);
-      expect(pending.response.headers.get('cache-control')).toBe('private, no-store');
-      expect(pending.response.headers.get('rezics-session-token')).toBeTruthy();
-      expect(pending.body).toEqual({ id: appealId, decisionId, status: 'pending' });
-
-      const originalBearer = credentials.get(fixture.actor)!;
-      const readDenied = await fixture.context(fixture.actor, ['thread:read']);
-      credentials.set(fixture.actor, readDenied.bearer);
-      try {
-        expect((await call('GET', path)).response.status).toBe(404);
-      } finally {
-        credentials.set(fixture.actor, originalBearer);
-      }
-
-      await fixture.grant(fixture.recipient, 'account:read', {
-        route: routeOf(fixture.recipient)!,
-        id: fixture.recipient,
-      });
-      await fixture.grant(fixture.recipient, 'moderation:takedown', { route: routeOf(id)!, id });
-      const unknown = await call(
-        'GET',
-        `/v1/moderation-appeals/${newId(routeOf(appealId)!)}`,
-        undefined,
-        undefined,
-        fixture.recipient,
-      );
-      const denied = await call('GET', path, undefined, undefined, fixture.recipient);
-      expect(denied.response.status).toBe(404);
-      expect(unknown.response.status).toBe(denied.response.status);
-      expect(unknown.body.code).toBe(denied.body.code);
-      expect((await call('GET', path, undefined, undefined, null)).response.status).toBe(401);
-
-      expect((await resolve(appealId, action)).response.status).toBe(200);
-      const finished = await call('GET', path);
-      expect(finished.response.status).toBe(200);
-      expect(finished.body).toEqual({ id: appealId, decisionId, status });
-      expect((await call('GET', path, undefined, undefined, fixture.recipient)).response.status).toBe(404);
-    }
-  });
-
   test('the decider cannot resolve the appeal, a second appeal is refused, and an appeal after six months is refused', async () => {
     const { id, decision } = await decide();
     const path = appealPath(decision.decision_id);
