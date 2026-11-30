@@ -66,7 +66,7 @@ async function moderationDuty(
   signal: AbortSignal,
 ): Promise<ModerationDuties> {
   const directory = await directoryDuty(client, authorization, signal);
-  if (directory.catalogue.state === 'permitted' || directory.moderation.state === 'permitted') return directory;
+  if (directory.catalogue.state === 'permitted') return directory;
   const started = Date.now();
   try {
     const result = await withVerificationDeadline(

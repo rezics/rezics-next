@@ -14,10 +14,11 @@ const readOnlyExposure = {
 test('staff eligibility uses bounded native reads and preserves independent permission outcomes', async () => {
   for (const [directory, catalogue, verification, expected] of [
     ['open', 403, 403, { moderation: 'permitted', catalogue: 'denied', verification: 'denied' }],
+    ['open', 200, 403, { moderation: 'permitted', catalogue: 'permitted', verification: 'denied' }],
     ['both', 403, 403, { moderation: 'permitted', catalogue: 'permitted', verification: 'denied' }],
     ['empty', 403, 200, { moderation: 'denied', catalogue: 'denied', verification: 'permitted' }],
     ['empty', 403, 404, { moderation: 'denied', catalogue: 'denied', verification: 'denied' }],
-    ['sparse', 403, 503, { moderation: 'permitted', catalogue: 'denied', verification: 'unavailable' }],
+    ['sparse', 200, 503, { moderation: 'permitted', catalogue: 'permitted', verification: 'unavailable' }],
     ['preparing', 403, 200, { moderation: 'unavailable', catalogue: 'denied', verification: 'permitted' }],
     ['preparing', 200, 403, { moderation: 'unavailable', catalogue: 'permitted', verification: 'denied' }],
     ['expired', 403, 200, { moderation: 'unavailable', catalogue: 'denied', verification: 'permitted' }],
@@ -97,7 +98,7 @@ test('staff eligibility uses bounded native reads and preserves independent perm
     }).toEqual(expected);
     if (directory === 'sparse') expect(result.moderation).toMatchObject({ destination: 'directory' });
     expect(JSON.stringify(result)).not.toMatch(/private|cursor|native-observation/);
-    expect(calls.size).toBe(directory === 'open' || directory === 'both' || directory === 'sparse' ? 4 : 5);
+    expect(calls.size).toBe(directory === 'both' ? 4 : 5);
   }
 });
 

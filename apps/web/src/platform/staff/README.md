@@ -6,8 +6,8 @@ reads and commands.
 
 The private landing probes under the current credential in parallel. It seeks one native moderation-directory page of
 at most 20 scopes and probes pending-verification admission with a limit of one. Board work and Global catalogue
-reports have separate entries. One exact Global catalogue reports read with limit one can establish that entry when
-the directory has no usable advice. A sparse first page with a continuation offers the scope directory so the viewer
+reports have separate entries. When the current directory page does not admit catalogue reports, one exact Global
+catalogue reports read with limit one checks that entry independently of any admitted Board work. A sparse first page with a continuation offers the scope directory so the viewer
 can continue from the workbench. Local community and Board entry points retain their own authority. An admitted empty
 verification queue still permits opening it.
 

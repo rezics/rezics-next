@@ -91,6 +91,11 @@ test('the four reported private destinations are protected routes', () => {
     expect(isSignedInPath(path)).toBe(true);
 });
 
+test('the localized Staff landing uses the private shell path', () => {
+  expect(isSignedInPath('/en/platform/staff')).toBe(true);
+  expect(isSignedInPath('/zh-Hant/platform/staff/')).toBe(true);
+});
+
 test('unavailable and malformed observations fail closed with the existing unavailable error', async () => {
   const queryClient = client();
   try {
