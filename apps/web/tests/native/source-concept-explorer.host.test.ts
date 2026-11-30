@@ -107,7 +107,7 @@ nativeTest(
       await openConcept('en');
       await hydrate(page);
       await page.getByRole('button', { name: 'Language: English', exact: true }).click();
-      await page.getByRole('radio', { name: '繁體中文', exact: true }).click();
+      await page.getByRole('menuitemradio', { name: '繁體中文', exact: true }).click();
       await expectLocalizedWorks('zh-Hant');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     } finally {
