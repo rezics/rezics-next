@@ -1552,6 +1552,16 @@ that experience gap.
   report, revision, authority, nested-disclosure and serialized-byte growth measurements remain deferred; no new
   physical ceiling is claimed.
 
+### Related moderation cases
+
+The internal related-case read starts from an exact selected report ID. Current target readability and
+`moderation:read_reports` authority are checked before the target index scan and again after the case reads.
+One exact target index scan selects at most ten other cases in newest-first order. Each candidate must match its
+native report route, target kind, target ID and creation timestamp. A missing candidate is skipped without refill.
+The response contains each case's ID, timestamps and independent native outcome, including `withdrawn`.
+The selected report is checked again before the result is returned. Workbench currently groups cases within its
+own queue window.
+
 ## Board moderation decision history
 
 `GET /v1/boards/{id}/moderation-history` returns `{ entries, nextCursor, viewer }`, newest first, with `limit` 1–100

@@ -6,9 +6,16 @@ import { globalContextAnchor } from '../../src/semantic/context.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
+import { readModerationReportReference, readRelatedReportCases } from '../../src/content/reports.ts';
+import relatedCasesPage from '../../src/content/page-related-report-cases.sql';
 import type { CloudEvent } from '../../src/events/log.ts';
-import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';
+import {
+  createNativeContentSystemWithWriteRateOverrides,
+  registerNativeContentAccount,
+  type NativeContentSystem,
+} from './support/native-system.ts';
 import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority, seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { observeSql } from './support/sql-observer.ts';
 import type { ContentCredential } from './support/system.ts';
 
 let system: NativeContentSystem;
@@ -223,3 +230,116 @@ test('a board-scoped moderator cannot inspect a catalogue report without current
   );
   expect((await call(moderator, 'GET', `/v1/reports/${reportId}`)).status).toBe(404);
 });
+
+test('related moderation cases cross the queue window under exact current target and moderator authority', async () => {
+  const reporter = system.actors.author;
+  const fixtureId = crypto.randomUUID().replaceAll('-', '');
+  const { accountId } = await registerNativeContentAccount(system, {
+    key: `related-cases-${fixtureId}`,
+    handle: `relatedcases${fixtureId.slice(0, 12)}`,
+    email: `relatedcases-${fixtureId}@content.test`,
+    password: 'ordinary native registration password',
+  });
+  const moderator = await system.auth.issue({
+    accountId,
+    clientId: system.auth.ordinaryClient.id,
+    scopes: system.auth.ordinaryScopes,
+  });
+  const targetId = await catalogueSubject();
+  const unrelatedId = await catalogueSubject();
+  await seedGovernanceAuthority(
+    system.database.pool,
+    globalContextAnchor.resource.route,
+    globalContextAnchor.resource.id,
+    reporter.actor.accountId,
+    ['report:create'],
+  );
+  await seedGovernanceAuthority(
+    system.database.pool,
+    globalContextAnchor.resource.route,
+    globalContextAnchor.resource.id,
+    moderator.actor.accountId,
+    ['moderation:read_reports'],
+  );
+  for (const subjectId of [targetId, unrelatedId]) {
+    for (const actor of [reporter.actor, moderator.actor]) {
+      await seedGovernanceAuthority(system.database.pool, routeOf(subjectId)!, subjectId, actor.accountId, [
+        'subject:read',
+      ]);
+    }
+  }
+  async function report(subjectId: string) {
+    const created = await call(reporter, 'POST', '/v1/reports', {
+      target: { kind: 'subject', id: subjectId },
+      reason: 'spam',
+      evidence: 'Independent submitted evidence',
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.reportId as string;
+    await project(id);
+    return id;
+  }
+
+  const withdrawnId = await report(targetId);
+  const pendingId = await report(targetId);
+  const selectedId = await report(targetId);
+  const unrelatedReportId = await report(unrelatedId);
+  expect((await call(reporter, 'POST', `/v1/reports/${withdrawnId}:withdraw`)).status).toBe(200);
+  const queue = await call(moderator, 'GET', `/v1/subjects/${targetId}/reports?limit=1`);
+  expect(queue.status).toBe(200);
+  expect(queue.body.reports).toHaveLength(1);
+  expect(queue.body.next).toBeString();
+
+  const deps = {
+    pool: system.database.pool,
+    access: system.access,
+    routeKey: system.routeKey,
+    clock: () => new Date(),
+  };
+  const context = (person: ContentCredential) => ({ actor: person.actor, deadline: Date.now() + 30_000 });
+  const related = await readRelatedReportCases(deps, selectedId, context(moderator));
+  expect(related).toHaveLength(2);
+  expect(related.find(({ id }) => id === pendingId)).toEqual({
+    id: pendingId,
+    createdAt: expect.any(String),
+    outcome: null,
+    resolvedAt: null,
+  });
+  expect(related.find(({ id }) => id === withdrawnId)).toEqual({
+    id: withdrawnId,
+    createdAt: expect.any(String),
+    outcome: 'withdrawn',
+    resolvedAt: expect.any(String),
+  });
+  expect(related.map(({ id }) => id)).not.toContain(unrelatedReportId);
+  expect(await readRelatedReportCases(deps, selectedId, context(reporter))).toEqual([]);
+
+  const observer = observeSql(system.database.pool);
+  const barrier = observer.hold({ statement: relatedCasesPage.sql }, 'after');
+  const inFlight = readRelatedReportCases(deps, selectedId, context(moderator));
+  try {
+    await Promise.race([
+      barrier.entered,
+      inFlight.then(() => {
+        throw new Error('Related case selection completed before reaching the native page query');
+      }),
+    ]);
+    await seedResourceDenial(system.database.pool, routeOf(targetId)!, targetId, moderator.actor.accountId, [
+      'subject:read',
+    ]);
+  } finally {
+    barrier.release();
+    await observer.close();
+  }
+  expect(await inFlight).toEqual([]);
+  expect(await readRelatedReportCases(deps, selectedId, context(moderator))).toEqual([]);
+  expect((await readModerationReportReference(deps, selectedId, context(moderator))).value?.id).toBe(selectedId);
+  await seedResourceDenial(
+    system.database.pool,
+    globalContextAnchor.resource.route,
+    globalContextAnchor.resource.id,
+    moderator.actor.accountId,
+    ['moderation:read_reports'],
+  );
+  expect((await readModerationReportReference(deps, selectedId, context(moderator))).value).toBeNull();
+}, 60_000);
