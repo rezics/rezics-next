@@ -131,7 +131,7 @@ export async function readIsbnEditions(
           });
         });
         const unfenced = await withoutFencedEntries(client, routeKey, matching, MAX_PROVENANCE_BYTES).catch((error) => {
-          if (error instanceof FencePending) throw new AccessUnavailableError('fenced');
+          if (error instanceof FencePending) throw new AccessUnavailableError('contention');
           throw error;
         });
         const evidence = unfenced.map(({ body, subject_id, candidate_id, fact, release }) => {
