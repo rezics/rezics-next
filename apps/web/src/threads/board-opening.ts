@@ -36,13 +36,18 @@ function retainOpeningCard(card: BoardOpeningCard): BoardOpeningCard {
 export function boardOpeningMatches(card: BoardOpeningCard, thread: BoardOpeningCard['thread']): boolean {
   const source = card.thread;
   return (
+    card.target.id === thread.id &&
+    card.target.boardId === thread.boardId &&
     source.id === thread.id &&
+    source.boardId === thread.boardId &&
+    source.firstPost.id === thread.firstPost.id &&
     source.securityRevision === thread.securityRevision &&
     source.availability === thread.availability &&
     source.firstPost.availability === thread.firstPost.availability &&
     (source.firstPost.availability !== 'available' ||
       thread.firstPost.availability !== 'available' ||
       (source.firstPost.revisionId === thread.firstPost.revisionId &&
+        source.firstPost.sha256 === thread.firstPost.sha256 &&
         source.firstPost.securityRevision === thread.firstPost.securityRevision))
   );
 }
