@@ -3327,7 +3327,12 @@ export function verifyHistoricalSnapshotRetirement(
   )
     throw new Error('check-run-settlement: historical retirement differs from the exact invocation or prior decision');
   const upload = decision.uploadTranscriptSha256 !== undefined;
-  if (upload && !historicalPreCommandTransportFailureMatches(record, decision, options.uploadTranscript))
+  const preCommandCancellation =
+    upload && decision.unproducedReturns !== undefined && record.cancelledBeforeCommand === true;
+  if (
+    upload &&
+    !historicalPreCommandTransportFailureMatches(record, decision, preCommandCancellation, options.uploadTranscript)
+  )
     throw new Error(
       'check-run-settlement: historical upload retirement needs the original pre-command transport transcript',
     );
@@ -3353,18 +3358,18 @@ export function verifyHistoricalSnapshotRetirement(
           (decision.executor.exitCode === 128 + cancellation.signal &&
             cleanup.transportIdentity === 'gone-or-replaced'))
       : !record.transportChild &&
-        (upload
+        (upload && !preCommandCancellation
           ? !cancellation.requested && cancellation.signal === null
           : cancellation.requested &&
             cancellation.signal !== null &&
-            decision.executor.exitCode === 128 + cancellation.signal);
+            (preCommandCancellation || decision.executor.exitCode === 128 + cancellation.signal));
   if (
     record.phase !== 'unknown' ||
     (record.snapshotCustody !== 'owned' && !(decision.unproducedReturns && record.snapshotCustody === null)) ||
     !record.candidateWorkspace ||
     !cleanupMatches ||
     !cleanup?.reconciliationTransportChildReaped ||
-    Boolean(record.cancelledBeforeCommand) !== reviewedEquivalent ||
+    Boolean(record.cancelledBeforeCommand) !== (reviewedEquivalent || preCommandCancellation) ||
     record.native ||
     record.final ||
     record.finalCustody ||
@@ -3454,10 +3459,17 @@ function historicalSlotTakeTimeoutMatches(
 function historicalPreCommandTransportFailureMatches(
   record: CheckRunInvocationRecord,
   decision: CheckRunHistoricalSnapshotRetirement,
+  preCommandCancellation: boolean,
   transcript?: Buffer,
 ): boolean {
-  if (!transcript || transcript.length > CHECK_RUN_SETTLEMENT_MAX_BYTES || !record.snapshot || !record.failure)
+  if (!transcript || transcript.length > CHECK_RUN_SETTLEMENT_MAX_BYTES || !record.snapshot || record.failure === null)
     return false;
+  if (createHash('sha256').update(transcript).digest('hex') !== decision.uploadTranscriptSha256) return false;
+  const output = transcript.toString('utf8').split(/\r\n|\r|\n/);
+  const frozen = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${record.snapshot.workspace} source-sha256=${decision.sourceSha256}`;
+  const lines = output.filter(Boolean);
+  const noCommandStart = !lines.some((line) => line.startsWith('remote-check: running on '));
+  if (preCommandCancellation) return record.failure === '' && lines.at(-1) === frozen && noCommandStart;
   const reaped =
     /^remote-check: connection to ([^ ]+) failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after [1-9][0-9]* ms without increasing transfer bytes \(last observed byte count: (?:none|[0-9]+)\)$/.exec(
       record.failure,
@@ -3473,18 +3485,10 @@ function historicalPreCommandTransportFailureMatches(
         (record.snapshotCustody === 'removed' && record.historicalSnapshotRetirement !== undefined)),
   );
   if (!baseLookup && !slotTake && reaped?.[1] !== decision.physical.host) return false;
-  if (createHash('sha256').update(transcript).digest('hex') !== decision.uploadTranscriptSha256) return false;
-  const output = transcript.toString('utf8').split(/\r\n|\r|\n/);
-  const frozen = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${record.snapshot.workspace} source-sha256=${decision.sourceSha256}`;
-  const retained = output.indexOf(frozen);
   if (baseLookup || slotTake) {
-    const lines = output.filter(Boolean);
-    return (
-      lines.at(-2) === frozen &&
-      lines.at(-1) === record.failure &&
-      !lines.some((line) => line.startsWith('remote-check: running on '))
-    );
+    return lines.at(-2) === frozen && lines.at(-1) === record.failure && noCommandStart;
   }
+  const retained = output.indexOf(frozen);
   return retained >= 0 && output.indexOf(record.failure, retained + 1) >= 0;
 }
 

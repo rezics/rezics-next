@@ -2007,27 +2007,33 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   expect(retire(decision).status).toBe(0);
 }
 
-test.each(['pre-command', 'interrupted'] as const)(
+test.each(['base lookup', 'pre-command cancellation', 'interrupted'] as const)(
   'historical transport retirement preserves declarations and the proof of unproduced returns (%s)',
   testUnproducedReturns,
 );
 
-async function testUnproducedReturns(stage: 'pre-command' | 'interrupted') {
+async function testUnproducedReturns(stage: 'base lookup' | 'pre-command cancellation' | 'interrupted') {
   const interrupted = stage === 'interrupted';
+  const cancelled = stage === 'pre-command cancellation';
   const root = fixtureRoot();
   const { candidate } = gitCandidate(root);
   const options = { stateDirectory: privateDirectory(root, 'state') };
   const openApi = 'contracts/openapi.json';
+  const schema = 'services/kernel/db/library/schema.sql';
   const declaration = `${KERNEL_CLIENT_OUTPUT.root}/example.d.ts`;
-  const returns = [KERNEL_CLIENT_OUTPUT.transport, openApi];
+  const returns = [KERNEL_CLIENT_OUTPUT.transport, openApi, schema];
+  const baseSchema = `CREATE TABLE baseline (id integer);\n${Array.from({ length: 12 }, (_, index) => `-- existing schema line ${index}\n`).join('')}`;
   mkdirSync(join(candidate, 'contracts'), { recursive: true });
+  mkdirSync(join(candidate, 'services/kernel/db/library'), { recursive: true });
   mkdirSync(join(candidate, KERNEL_CLIENT_OUTPUT.root), { recursive: true });
   writeFileSync(join(candidate, openApi), '{}\n');
+  writeFileSync(join(candidate, schema), baseSchema);
   writeFileSync(join(candidate, declaration), 'export type Prior = string;\n');
   git(candidate, ['add', '--all']);
   git(candidate, ['commit', '-m', 'retain prior generated outputs']);
   const base = git(candidate, ['rev-parse', 'HEAD']);
   writeFileSync(join(candidate, 'source.txt'), 'authored native source\n');
+  writeFileSync(join(candidate, schema), `CREATE TABLE exact (id integer);\n${baseSchema}`);
   git(candidate, ['commit', '-am', 'prepare authored source']);
   const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
   const frozen = await prepareCandidateSnapshot(candidate, sourceRevision, undefined, returns);
@@ -2036,9 +2042,14 @@ async function testUnproducedReturns(stage: 'pre-command' | 'interrupted') {
 
   const published = join(root, 'published');
   git(candidate, ['worktree', 'add', '-b', 'published', published, interrupted ? sourceRevision : base]);
-  git(published, ['commit', '--allow-empty', '-m', 'independent published base']);
-  if (!interrupted) git(published, ['cherry-pick', sourceRevision]);
-  const commit = interrupted ? sourceRevision : git(published, ['rev-parse', 'HEAD']);
+  if (!interrupted) {
+    writeFileSync(join(published, schema), `${baseSchema}-- independently published baseline addition\n`);
+    git(published, ['commit', '-am', 'inherit independent generated schema content']);
+    git(published, ['cherry-pick', sourceRevision]);
+  }
+  const commit = git(published, ['rev-parse', 'HEAD']);
+  if (interrupted)
+    writeFileSync(join(published, schema), `CREATE TABLE exact (id integer);\n${baseSchema}-- later published schema\n`);
   writeFileSync(join(published, openApi), '{"paths":{}}\n');
   writeFileSync(join(published, declaration), 'export type Current = string;\n');
   git(published, ['commit', '-am', 'publish authoritative generated closure']);
@@ -2070,10 +2081,13 @@ async function testUnproducedReturns(stage: 'pre-command' | 'interrupted') {
       options,
       () => child,
     );
-    await cancelCheckRunInvocation(invocationId, nonce, 15, options);
   }
-  const failure = interrupted ? '' : 'remote-check: connection to a failed during base lookup before a result';
-  const record = await setCheckRunUnknown(invocationId, nonce, failure, options);
+  if (interrupted || cancelled) await cancelCheckRunInvocation(invocationId, nonce, 15, options);
+  const failure = interrupted || cancelled ? '' : 'remote-check: connection to a failed during base lookup before a result';
+  const record = await setCheckRunUnknown(invocationId, nonce, failure, {
+    ...options,
+    ...(cancelled && { preCommandPhysical: physical }),
+  });
   const observed = reconcileCheckRunPhysicalCleanup(
     physical,
     record,
@@ -2114,6 +2128,15 @@ async function testUnproducedReturns(stage: 'pre-command' | 'interrupted') {
       : { uploadTranscript: Buffer.from(transcript) }),
   };
   const verify = () => verifyRegisteredHistoricalCheckRunSnapshot(decision, evidence);
+  if (cancelled) {
+    const afterLaunch = `remote-check: running on a\n${transcript}`;
+    await expect(
+      verifyRegisteredHistoricalCheckRunSnapshot(
+        { ...decision, uploadTranscriptSha256: digest(afterLaunch) },
+        { ...options, uploadTranscript: Buffer.from(afterLaunch) },
+      ),
+    ).rejects.toThrow('needs the original pre-command transport transcript');
+  }
   writeFileSync(join(frozen.workspace, openApi), '{"unexpected":true}\n');
   await expect(verify()).rejects.toThrow('declared returns were produced');
   unlinkSync(join(frozen.workspace, openApi));
@@ -2134,6 +2157,7 @@ async function testUnproducedReturns(stage: 'pre-command' | 'interrupted') {
     returns,
     native: null,
     final: null,
+    ...(cancelled && { cancelledBeforeCommand: true, cancellation: { requested: true, signal: 15 } }),
     historicalSnapshotRetirement: decision,
   });
 }
