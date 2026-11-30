@@ -25,6 +25,7 @@ import {
 } from './inbox-query';
 import { useInboxAmbient } from './adapters/ambient-view.tsx';
 import { InboxUnreadSummary } from './unread-badge';
+import { renderInboxCatchUp, revealInboxConversation } from './conversation-catch-up';
 import { inboxViewerCsrfToken, useInboxViewer, type InboxViewer } from './inbox-viewer';
 import { InboxEntryState, retryInboxSession } from './inbox-entry-state';
 import { m } from '../paraglide/messages.js';
@@ -109,6 +110,7 @@ function acknowledgementFailureMessage(failure: NativeInboxFailure) {
 export function InboxRows({
   page,
   content,
+  groupConversations = false,
   onLoadMore,
   loading = false,
   onMarkSeen,
@@ -125,6 +127,7 @@ export function InboxRows({
 }: {
   page: Pick<ResolvedInboxPage, 'items' | 'next'>;
   content: InboxContentPort;
+  groupConversations?: boolean;
   onLoadMore?: () => void;
   loading?: boolean;
   onMarkSeen?: (noticeId: string) => void;
@@ -173,7 +176,7 @@ export function InboxRows({
           onOpenNotice?.(noticeId);
         }}
       >
-        {page.items.map((item) => {
+        {renderInboxCatchUp(page.items, groupConversations, (item) => {
           const hasComposedDisclosure = !!item.actor && !!item.target && !!item.actions;
           const hiddenLegacyItem = item.unavailable && !hasComposedDisclosure;
           const href = hiddenLegacyItem ? undefined : item.href || undefined;
@@ -737,6 +740,7 @@ export function ViewerInboxPage({
       const row = Array.from(document.querySelectorAll<HTMLElement>('[data-notice-id]')).find(
         (candidate) => candidate.dataset.noticeId === item.id,
       );
+      revealInboxConversation(row);
       const action = row?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]');
       if (action && !action.disabled) action.focus();
       else boundary.current?.focus();
@@ -1559,6 +1563,9 @@ export function ViewerInboxPage({
                   items: visibleItems,
                 }}
                 content={content}
+                groupConversations={
+                  page !== null && received.current?.viewer.accountId === viewer.subject && episodeOwnerCurrent()
+                }
                 onMarkSeen={markNoticeSeen}
                 onRetrySeen={retryNoticeSeen}
                 pendingNoticeId={noticePendingId}
