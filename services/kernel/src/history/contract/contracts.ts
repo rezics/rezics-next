@@ -258,6 +258,8 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.community.publication.adopted.v1': nonPersonal,
   'com.rezics.community.publication.rejected.v1': nonPersonal,
   'com.rezics.community.publication.withdrawn.v1': nonPersonal,
+  'com.rezics.community.publication-intent.opened.v1': nonPersonal,
+  'com.rezics.community.publication-intent.aborted.v1': nonPersonal,
   'com.rezics.community.realm.ban.v1': personal('subject', 'actor', 'member'),
   'com.rezics.community.realm.board-scheme.v1': nonPersonal,
   'com.rezics.community.realm.created.v1': nonPersonal,

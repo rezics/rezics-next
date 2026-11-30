@@ -1,5 +1,9 @@
 import { createKernel } from '../../src/http/kernel.ts';
 import { readPublicationBookHome } from '../../src/community/publication-book-home.ts';
+import {
+  abortCrossHomePublicationIntent,
+  openCrossHomePublicationIntent,
+} from '../../src/community/publication-intent.ts';
 import { AuthenticationError } from '../../src/request/access.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { productionActions } from '../support/production-actions.ts';
@@ -192,7 +196,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await admin.query(
-    'TRUNCATE community.publication_head, community.publication, community.realm, community.realm_revision, community.space, community.space_revision, access.resource_initialization, access.resource_role_grant, access.resource_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
+    'TRUNCATE community.publication_head, community.publication, community.publication_intent, community.realm, community.realm_revision, community.space, community.space_revision, access.resource_initialization, access.resource_role_grant, access.resource_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
   );
   await f.restoreAccounts();
   await f.grant(f.actor.accountId);
@@ -266,6 +270,72 @@ async function slot(realmId: string, subjectId: string) {
       }
     | undefined;
 }
+
+test('an exact cross-home Realm abort records terminal custody while leaving the publication slot empty', async () => {
+  const { realmId, route, revisionId } = await createRealm();
+  const partition = partitionOf(route);
+  const subjectRoute = partition === partitionOf(0x4321) ? 0x4332 : 0x4321;
+  const subjectId = await insertSubject(subjectRoute);
+  const input = { realmId, subjectId, expectedRealmRevision: revisionId };
+  const request = context();
+  const otherRequest = context();
+  const abort = () => abortCrossHomePublicationIntent(deps(), f.actor, input, request);
+
+  expect(await abort()).toEqual({ kind: 'preparing' });
+  const opened = await openCrossHomePublicationIntent(deps(), f.actor, input, request);
+  const other = await openCrossHomePublicationIntent(deps(), f.actor, input, otherRequest);
+  if (!opened || !other) throw new Error('Expected cross-home Realm intent receipts');
+  expect(await openCrossHomePublicationIntent(deps(), f.actor, input, request)).toEqual({ ...opened, replayed: true });
+  expect(await slot(realmId, subjectId)).toBeUndefined();
+  await expect(abortCrossHomePublicationIntent(deps(), f.other, input, request)).rejects.toBeInstanceOf(
+    GrantDeniedError,
+  );
+
+  const result = await abort();
+  if (result.kind !== 'aborted') throw new Error('Expected the exact native Realm terminal receipt');
+  expect(result.receipt).toMatchObject({
+    value: { intentId: opened.value.intentId },
+    partition,
+    replayed: false,
+  });
+  expect(await abort()).toEqual({ kind: 'aborted', receipt: { ...result.receipt, replayed: true } });
+  expect(
+    (
+      await admin.query(
+        `SELECT i.accepted_transaction_id, i.aborted_transaction_id, e.type, e.subject, e.data,
+                i.xmin = b.xmin AND b.xmin = e.xmin AS same_transaction
+         FROM community.publication_intent i
+         JOIN editorial.write_basis b ON b.transaction_id = i.aborted_transaction_id AND b.partition_no = $3
+         JOIN core.outbox e ON (e.partition_no, e.epoch, e.position, e.event_seq) = (b.partition_no, b.epoch, b.position, 0)
+         WHERE (i.route, i.intent_id) = ($1, $2)`,
+        [route, opened.value.intentId, partition],
+      )
+    ).rows,
+  ).toEqual([
+    {
+      accepted_transaction_id: opened.transactionId,
+      aborted_transaction_id: result.receipt.transactionId,
+      type: 'com.rezics.community.publication-intent.aborted.v1',
+      subject: realmId,
+      data: { intentId: opened.value.intentId },
+      same_transaction: true,
+    },
+  ]);
+
+  // An intent from the previous authority generation cannot settle under the new one.
+  await admin.query("UPDATE core.partition SET write_state = 'fenced' WHERE partition_no = $1", [partition]);
+  await admin.query("UPDATE core.partition SET write_state = 'active' WHERE partition_no = $1", [partition]);
+  expect(await abortCrossHomePublicationIntent(deps(), f.actor, input, otherRequest)).toEqual({ kind: 'preparing' });
+  expect(
+    (
+      await admin.query(
+        'SELECT aborted_transaction_id FROM community.publication_intent WHERE (route, intent_id) = ($1, $2)',
+        [route, other.value.intentId],
+      )
+    ).rows,
+  ).toEqual([{ aborted_transaction_id: null }]);
+  expect(await slot(realmId, subjectId)).toBeUndefined();
+}, 120_000);
 
 test("a Realm moderator publishes an existing subject into the Realm's single slot for it, and withdraw or reject moves the same head", async () => {
   const { realmId, route } = await createRealm();

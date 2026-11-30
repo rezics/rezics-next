@@ -2380,3 +2380,17 @@ each placement's current publish, Realm and host-Space authority. An unavailable
 or overflow returns same-home `preparing` without a partial page. An empty ready result is scoped to
 manageable same-home placements; `allRealms` remains `preparing`. No inverse projection, broad scans,
 cross-home dispatch, or global readiness are introduced.
+
+### Cross-home Realm publication intent
+
+The internal Community command records a cross-home intent under the ordinary Realm publication
+authorization and governance lock. Its receipt binds the original Subject, Realm revision and exact
+slot head. The durable row records its native home, epoch and topology generation. The open command
+precedes any publication, inverse candidate or Work reservation.
+
+The original actor can reauthorize and record a terminal abort under the same Realm lock and
+current native generation. The abort transaction stores the terminal marker with its own Command
+receipt and outbox event. Repeating the same command returns that historical receipt. Recording a
+new abort receipt requires the intent's original topology generation. Work dispatch and custody
+release require a transferable source binding and an exact terminal acknowledgement receiver.
+Community exposes these commands through its internal API.

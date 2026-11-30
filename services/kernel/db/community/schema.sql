@@ -1122,6 +1122,37 @@ CREATE TABLE community.publication_head (
 
 
 --
+-- Name: publication_intent; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.publication_intent (
+    route integer NOT NULL,
+    intent_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_revision_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    expected_head uuid,
+    accepted_transaction_id uuid NOT NULL,
+    source_node text NOT NULL,
+    source_epoch integer NOT NULL,
+    source_generation uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    aborted_transaction_id uuid,
+    aborted_at timestamp with time zone,
+    CONSTRAINT publication_intent_check CHECK ((expires_at > created_at)),
+    CONSTRAINT publication_intent_check1 CHECK ((route = ((get_byte(uuid_send(intent_id), 10) * 256) + get_byte(uuid_send(intent_id), 11)))),
+    CONSTRAINT publication_intent_check2 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT publication_intent_check3 CHECK ((route = ((get_byte(uuid_send(realm_revision_id), 10) * 256) + get_byte(uuid_send(realm_revision_id), 11)))),
+    CONSTRAINT publication_intent_check4 CHECK ((route = ((get_byte(uuid_send(expected_head), 10) * 256) + get_byte(uuid_send(expected_head), 11)))),
+    CONSTRAINT publication_intent_check5 CHECK (((route >> 4) <> (((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)) >> 4))),
+    CONSTRAINT publication_intent_check6 CHECK ((((aborted_transaction_id IS NULL) = (aborted_at IS NULL)) AND ((aborted_at IS NULL) OR (aborted_at >= created_at)))),
+    CONSTRAINT publication_intent_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT publication_intent_source_epoch_check CHECK ((source_epoch >= 0))
+);
+
+
+--
 -- Name: realm; Type: TABLE; Schema: community; Owner: -
 --
 
@@ -1980,6 +2011,14 @@ ALTER TABLE ONLY community.party_locator
 
 ALTER TABLE ONLY community.publication_head
     ADD CONSTRAINT publication_head_pkey PRIMARY KEY (route, realm_id, subject_id);
+
+
+--
+-- Name: publication_intent publication_intent_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_intent
+    ADD CONSTRAINT publication_intent_pkey PRIMARY KEY (route, intent_id);
 
 
 --

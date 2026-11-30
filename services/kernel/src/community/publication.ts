@@ -238,27 +238,14 @@ export async function reject(
   return decide(deps, actor, input, context, 'reject');
 }
 
-function decide(
+/** Compose the Realm governance lock and exact original Subject read for publication commands. */
+export function publicationAuthorization(
   deps: PublicationDependencies,
   actor: Actor,
   input: PublicationInput,
   context: PublicationContext,
-  verdict: PublicationVerdict,
+  realmRoute: number,
 ) {
-  const author = account(actor);
-  if (!open(context.deadline, deps.deadlineNow)) throw new GrantDeniedError();
-  const realmRoute = routeOf(input.realmId);
-  const subjectRoute = routeOf(input.subjectId);
-  if (realmRoute === null || subjectRoute === null) throw new PublicationInputError();
-  const expected = input.expectedHead === undefined ? null : input.expectedHead;
-  if (expected !== null && routeOf(expected) !== realmRoute) throw new PublicationInputError();
-  const body = {
-    realmId: input.realmId,
-    subjectId: input.subjectId,
-    expectedHead: expected,
-    verdict,
-  };
-  const publicationId = newId(realmRoute);
   const subject = subjectResource(input.subjectId);
   const checks = new WeakMap<AuthoritativeTime, AccessCheck>();
   const wrapped = deriveAccess(deps.access, {
@@ -289,6 +276,30 @@ function decide(
     },
     context: { pool: deps.pool, deadline: context.deadline, partition: partitionOf(realmRoute) },
   });
+  return realmGovernanceAuthorization(authorization, { route: realmRoute, id: input.realmId });
+}
+
+function decide(
+  deps: PublicationDependencies,
+  actor: Actor,
+  input: PublicationInput,
+  context: PublicationContext,
+  verdict: PublicationVerdict,
+) {
+  const author = account(actor);
+  if (!open(context.deadline, deps.deadlineNow)) throw new GrantDeniedError();
+  const realmRoute = routeOf(input.realmId);
+  const subjectRoute = routeOf(input.subjectId);
+  if (realmRoute === null || subjectRoute === null) throw new PublicationInputError();
+  const expected = input.expectedHead === undefined ? null : input.expectedHead;
+  if (expected !== null && routeOf(expected) !== realmRoute) throw new PublicationInputError();
+  const body = {
+    realmId: input.realmId,
+    subjectId: input.subjectId,
+    expectedHead: expected,
+    verdict,
+  };
+  const publicationId = newId(realmRoute);
   const identity = principalCommandIdentity(author);
   return runCommand(
     deps.pool,
@@ -304,7 +315,7 @@ function decide(
           .update(canonicalize([identity, verdict, body])!)
           .digest(),
       },
-      authorization: realmGovernanceAuthorization(authorization, { route: realmRoute, id: input.realmId }),
+      authorization: publicationAuthorization(deps, actor, input, context, realmRoute),
     },
     async (tx, command) => {
       const at = authoritativeTimeValue(command.time);
