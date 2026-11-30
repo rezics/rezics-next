@@ -129,13 +129,14 @@ async function walkHierarchy() {
   const schemeLabel = `Native scheme ${marker}`;
   const parentLabel = `Native broader ${marker}`;
   const sourceLabel = `Native source concept ${marker}`;
+  const sourceCitation = `https://example.org/concepts/${marker}`;
+  const citation = { property: { id: 'schema:url' }, value: { type: 'value', content: sourceCitation } };
   const scheme = await createSourceSubject('skos:ConceptScheme', schemeLabel);
   const membership = { 'skos:inScheme': [statement('skos:inScheme', scheme)] };
   const parent = await createSourceSubject('skos:Concept', parentLabel, membership);
   const source = await createSourceSubject('skos:Concept', sourceLabel, {
     ...membership,
-    'skos:broader': [statement('skos:broader', parent)],
-    'wdt:P3180': [statement('wdt:P3180', `v${100000 + Math.floor(Math.random() * 800000)}`)],
+    'skos:broader': [{ ...statement('skos:broader', parent), references: [{ parts: [citation] }] }],
   });
   const children: string[] = [];
   for (let index = 0; index < 21; index++) {
@@ -154,8 +155,11 @@ async function walkHierarchy() {
   };
   expect(native.subject.id).toBe(source);
   expect(native.subject.statements['skos:inScheme']?.[0]?.value.content).toBe(scheme);
-  expect(native.subject.statements['skos:broader']?.[0]?.value.content).toBe(parent);
-  expect(native.subject.statements['wdt:P3180']?.[0]?.value.content).toMatch(/^v[1-9][0-9]*$/);
+  expect(native.subject.statements['skos:broader']?.[0]).toMatchObject({
+    property: { id: 'skos:broader' },
+    value: { content: parent },
+    references: [{ parts: [citation] }],
+  });
   const linkRead = await fixture.stack.kernel(
     `/v1/subjects/${source}/links?property=skos:broader&limit=20&language=en`,
   );
@@ -186,6 +190,9 @@ async function walkHierarchy() {
   await ui(page.getByText(source, { exact: false })).toBeVisible();
   await ui(page.getByText('A historical source pin was requested', { exact: false })).toBeVisible();
   await ui(page.getByRole('link', { name: 'Correct this fact', exact: true })).toBeVisible();
+  const broader = page.locator('section[aria-labelledby="concept-broader-heading"]');
+  await broader.getByText('Citations', { exact: true }).click();
+  await ui(broader.getByRole('link', { name: sourceCitation, exact: true })).toHaveAttribute('href', sourceCitation);
   const hierarchy = page.locator('section[aria-labelledby="concept-narrower-heading"]');
   await ui(hierarchy.getByRole('alert')).toBeVisible();
   await hierarchy.getByRole('button', { name: 'Retry this page', exact: true }).click();
