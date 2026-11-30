@@ -9,9 +9,10 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { anonymousZoneFetch, readCurrentPublicZone } from '../public-zone-read';
 import {
   configuredDirectoryZoneId,
-  validDirectoryCursor,
+  zoneDirectorySearch,
   type DirectoryZoneEnvironment,
   type DirectoryZoneRole,
+  type ZoneDirectorySearch,
 } from './role';
 
 async function publicDirectoryZoneId(role: DirectoryZoneRole, locale: string, signal: AbortSignal) {
@@ -25,11 +26,11 @@ async function publicDirectoryZoneId(role: DirectoryZoneRole, locale: string, si
 export async function readZoneDirectoryPage(
   locale: string,
   signal: AbortSignal,
-  cursor?: string,
+  query: ZoneDirectorySearch,
 ): Promise<ZoneDirectoryPage> {
   const client = kernelClient(locale, undefined, anonymousZoneFetch);
   const result = await readWithin(
-    (signal) => client.zones.directory.get({ query: cursor ? { cursor } : {}, fetch: { signal } }),
+    (signal) => client.zones.directory.get({ query, fetch: { signal } }),
     signal,
     5_000,
   ).catch((error: unknown) => {
@@ -45,15 +46,15 @@ export async function readZoneDirectoryPage(
 }
 
 export const loadZoneDirectory = createServerFn({ method: 'GET' })
-  .validator((cursor: unknown) => (validDirectoryCursor(cursor) ? cursor : undefined))
-  .handler(({ data: cursor }) =>
+  .validator(zoneDirectorySearch)
+  .handler(({ data }) =>
     capturePageRead(async () => {
       setResponseHeader('cache-control', 'private, no-store');
       const locale = getLocale();
       const { signal } = getRequest();
       const id = await publicDirectoryZoneId('zones', locale, signal);
       if (id) return { kind: 'zone' as const, id };
-      const page = await readZoneDirectoryPage(locale, signal, cursor);
+      const page = await readZoneDirectoryPage(locale, signal, data);
       return { kind: 'ready' as const, page, locale };
     }),
   );
