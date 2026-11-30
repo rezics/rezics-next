@@ -29,7 +29,7 @@ async function call(
 }
 
 async function json<T>(response: Response, status = 200): Promise<T> {
-  expect(response.status).toBe(status);
+  expect(response.status, response.status === status ? undefined : await response.clone().text()).toBe(status);
   return response.json() as Promise<T>;
 }
 
@@ -245,7 +245,8 @@ test.serial(
           actions: { removeMember: unknown };
         };
       }>(await call('GET', `${roster}?accountId=${fixture.member.id}`));
-    await json(await call('POST', roster, fixture.owner, { accountId: fixture.member.id }), 202);
+    const membership = `/v1/realms/${currentRealm.realmId}/membership`;
+    await json(await call('POST', membership, fixture.member), 202);
     await driver.settle();
     const originalFollow = await json(await call('GET', follow, fixture.member));
     expect(originalFollow).toMatchObject({ follow: { state: 'following', reason: 'membership' } });
@@ -285,7 +286,7 @@ test.serial(
     expect(after.selected).toMatchObject({ membership: 'none', banState: 'clear' });
     expect(await json(await call('GET', follow, fixture.member))).toEqual(originalFollow);
 
-    await json(await call('POST', `/v1/realms/${currentRealm.realmId}/membership`, fixture.member), 202);
+    await json(await call('POST', membership, fixture.member), 202);
     await driver.settle();
     const rejoined = await inspect();
     expect(rejoined.selected.membership).toBe('member');
