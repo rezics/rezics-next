@@ -5,10 +5,12 @@ import type {
   CompositionViolation,
   CompositionViolationCode,
 } from './registry.ts';
-import { PLAIN_TEXT } from './strings.ts';
+import { PLAIN_TEXT } from './string-patterns.ts';
 import { validateComposition } from './validate.ts';
 
-export const UI_LOCALES = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
+import { UI_LOCALES, type ZoneLanguage } from './zone-language.ts';
+export { UI_LOCALES, zonePrimaryLanguage, pickZoneName, type ZoneLanguage } from './zone-language.ts';
+
 export const MAX_ZONE_PAGES = 16;
 export const MAX_ZONE_SCOPE = 16;
 export const ZONE_HEADER_MODES = ['replace', 'auto-hide'] as const;
@@ -34,7 +36,6 @@ export type ZoneStarter = {
   scope: string[];
 };
 
-export type ZoneLanguage = (typeof UI_LOCALES)[number];
 /** Zone settings and authored pages share one versioned configuration. */
 export type ZoneConfiguration = Omit<ZoneStarter, 'labels'> & {
   labels: Partial<Record<ZoneLanguage, string>>;
@@ -44,25 +45,6 @@ export type ZoneConfiguration = Omit<ZoneStarter, 'labels'> & {
   headerArtworkMediaId?: string;
   introductions?: Partial<Record<ZoneLanguage, string>>;
 };
-
-/** Legacy order is explicit and independent of object insertion order or interface language. */
-export function zonePrimaryLanguage(
-  zone: Pick<ZoneConfiguration, 'labels' | 'primaryLanguage'>,
-): ZoneLanguage | undefined {
-  return zone.primaryLanguage ?? UI_LOCALES.find((language) => !!zone.labels[language]?.trim());
-}
-
-/** Consume only readable names. A null primary is withheld; only omission permits legacy fallback. */
-export function pickZoneName(
-  zone: { labels: ZoneConfiguration['labels']; primaryLanguage?: ZoneLanguage | null },
-  requested: string,
-): { text: string; lang?: string } {
-  const language =
-    UI_LOCALES.find((language) => language === requested && !!zone.labels[language]?.trim()) ??
-    (zone.primaryLanguage && zone.labels[zone.primaryLanguage]?.trim() ? zone.primaryLanguage : undefined) ??
-    (zone.primaryLanguage === undefined ? UI_LOCALES.find((language) => !!zone.labels[language]?.trim()) : undefined);
-  return language ? { text: zone.labels[language]!, lang: language } : { text: '' };
-}
 
 export function validateZoneConfiguration(
   registry: CompositionRegistry,
