@@ -145,9 +145,10 @@ own state, nonce, PKCE and callback. The ordinary browser callback still logs th
 
 On native completion, the callback retains the server-side credentials for at most one minute and redirects to
 the exact origin's `/auth/mobile/return` App Link with only the attempt and a random grant. The native app checks
-the link and its current attempt, then performs a same-origin navigation POST to `/auth/mobile/complete` in
-its WebView. The form contains `attempt`, `grant` and `verifier`. The independent proof and explicit Origin
-checks cover that action even when the WebView already has a session. The grant store consumes matching proofs
+the link and its current attempt, then submits a top-level form to `/auth/mobile/complete` from a trusted
+same-origin document in its WebView. The form contains `attempt`, `grant` and `verifier`. Completion requires
+the exact Website Origin header and verifies the independent proof even when the WebView already has a session.
+The grant store consumes matching proofs
 atomically. Incorrect proofs leave the original short-lived grant available.
 
 The BFF repeats the confidential Auth refresh and current admission checks before minting an ordinary, independently

@@ -40,7 +40,7 @@ function login(returnTo = chapter, site = origin) {
 function complete(options: { url?: string; body?: string | URLSearchParams; headers?: HeadersInit } = {}) {
   return new Request(options.url ?? origin + nativeHandoffCompletePath, {
     method: 'POST',
-    headers: options.headers ?? { 'content-type': 'application/x-www-form-urlencoded' },
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin, ...options.headers },
     body: options.body ?? new URLSearchParams({ attempt, grant, verifier }),
   });
 }
@@ -90,8 +90,8 @@ test('native auth refuses defaulted, partial, cross-host and changed destination
   expect(() => nativeLoginBinding(login())).toThrow('invalid_request');
 });
 
-test('a native WebView can redeem with a navigation POST without an Origin header', async () => {
-  const response = await readNativeHandoffCompletion(complete(), origin);
+test('a same-origin WebView form redeems through a navigation POST', async () => {
+  const response = await readNativeHandoffCompletion(complete({ headers: { 'sec-fetch-site': 'same-origin' } }), origin);
   expect(response).toEqual({ attempt, grant, challenge, origin });
   expect(response).not.toHaveProperty('verifier');
   expect(matchesNativeHandoff(response, { attempt, challenge, origin })).toBe(true);
@@ -112,6 +112,8 @@ test('completion rejects alternate origins, duplicate fields, query data and ove
     complete({ url: `${origin}${path}?attempt=${attempt}` }),
     complete({ url: `${origin}${path}?` }),
     complete({ url: `https://other.example${path}` }),
+    new Request(origin + path, { method: 'POST', body }),
+    complete({ headers: { origin: 'null' } }),
     complete({ headers: { 'content-type': type, origin: 'https://other.example' } }),
     complete({ headers: { 'content-type': type, 'sec-fetch-site': 'cross-site' } }),
     complete({ headers: { 'content-type': type, 'content-length': '10000' } }),

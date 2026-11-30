@@ -117,8 +117,8 @@ export async function readNativeHandoffCompletion(
   if (
     request.method !== 'POST' ||
     url.href !== origin + nativeHandoffCompletePath ||
-    (requestOrigin !== null && requestOrigin !== origin) ||
-    (fetchSite !== undefined && fetchSite !== 'same-origin' && fetchSite !== 'none')
+    requestOrigin !== origin ||
+    (fetchSite !== undefined && fetchSite !== 'same-origin')
   )
     throw invalid();
 
