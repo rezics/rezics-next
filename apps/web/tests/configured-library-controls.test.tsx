@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { KernelClient } from '@rezics/client';
 import type { LibraryProfile } from '@rezics/definitions';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Release } from '../src/subject/definitions';
 import type { ConfiguredLibraryVisit, VisitProgress } from '../src/library/configured-profile-controls/visit';
 import {
@@ -43,13 +44,17 @@ mock.module('../src/library/library-workspace-admission', () => ({
   useLibraryWorkspaceAdmission: () => ({ store: { allowed: () => true } }),
 }));
 
+const startCalls: { data: unknown; headers: unknown }[] = [];
 const recordCalls: unknown[] = [];
 let startResult: { ok: true; id: string } | { ok: false; reason: string } = { ok: false, reason: 'unavailable' };
 let recordResult:
   | { ok: true; session: { id: string; revision: number; amount: string } }
   | { ok: false; reason: string } = { ok: false, reason: 'conflict' };
 mock.module('../src/library/progress-server', () => ({
-  startProgressSession: async () => startResult,
+  startProgressSession: async (input: { data: unknown; headers: unknown }) => {
+    startCalls.push(input);
+    return startResult;
+  },
   recordProgressSession: async (input: { data: unknown; headers: unknown }) => {
     recordCalls.push(input);
     return recordResult;
@@ -398,6 +403,25 @@ test('zero amount, absent amount and absent session are distinct single-manual m
   if (absent.state === 'ready' && absent.progress.meaning === 'absent') expect(absent.progress.session).toBeUndefined();
 });
 
+test('released work profiles keep their exact manual Progress choices', () => {
+  const releasedPairs = [
+    ['wd:Q689445', 'percent'],
+    ['schema:TVSeries', 'episode'],
+    ['schema:Book', 'page'],
+  ] as const;
+  for (const [type, unitId] of releasedPairs) {
+    expect(readConfiguredProfileCapabilities(bundledRelease, type, 'en')).toMatchObject({
+      state: 'ready',
+      identity: null,
+      measure: { mode: 'scalar_amount', unit: { id: unitId } },
+    });
+  }
+  expect(readConfiguredProfileCapabilities(bundledRelease, 'schema:Person', 'en')).toEqual({
+    state: 'unsupported',
+    identity: null,
+  });
+});
+
 test('a completed occurrence never receives the next reread value', async () => {
   const completed = { ...sessionRow(1, SERIES, '24', 'chapter'), state: 'completed' as const };
   const reread = sessionRow(2, SERIES, '0', 'chapter');
@@ -448,7 +472,7 @@ test('unavailable retry keeps sender, credential, key and operands; conflict doe
   expect(conflict.response).toBeUndefined();
 });
 
-test('conflict keeps the draft and the next save uses a new key', async () => {
+test('conflict takes a fresh key and an unavailable Start retries the same first amount', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -539,7 +563,8 @@ test('conflict keeps the draft and the next save uses a new key', async () => {
       .click();
   });
   expect((recordCalls[2] as { data: unknown }).data).toMatchObject({ measureId: 'chapter', clear: true });
-  startResult = { ok: true, id: id(10) };
+  startCalls.length = 0;
+  startResult = { ok: false, reason: 'unavailable' };
   await act(async () =>
     root.render(
       createElement(ConfiguredProgressPanel, {
@@ -563,6 +588,23 @@ test('conflict keeps the draft and the next save uses a new key', async () => {
       .find((button) => button.textContent === m.library_configured_start_progress())!
       .click();
   });
+  expect(startCalls).toHaveLength(1);
+  expect(startCalls[0]).toMatchObject({
+    data: { subjectId: SERIES, mode: 'scalar_amount', unit: 'chapter', idempotencyKey: expect.any(String) },
+    headers: { 'X-CSRF-Token': 'csrf' },
+  });
+  expect(recordCalls).toHaveLength(3);
+  expect(input.disabled).toBe(true);
+  expect(input.value).toBe('3');
+  const retry = [...host.querySelectorAll('button')].find(
+    (button) => button.textContent === m.library_configured_retry(),
+  );
+  expect(retry).toBeDefined();
+  startResult = { ok: true, id: id(10) };
+  await act(async () => retry!.click());
+  expect(startCalls).toHaveLength(2);
+  expect(startCalls[1]).toEqual(startCalls[0]);
+  expect(recordCalls).toHaveLength(4);
   expect((recordCalls[3] as { data: unknown }).data).toMatchObject({
     sessionId: id(10),
     revision: 1,
