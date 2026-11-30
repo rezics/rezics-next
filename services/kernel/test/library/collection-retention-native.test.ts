@@ -4,7 +4,18 @@ import {
   purgeExpiredCollectionPage,
   type CollectionDeletionKey,
 } from '../../src/library/collection-retention.ts';
-import { runCommand, type CommandTransaction, type AuthoritativeTime } from '../../src/command/command.ts';
+import {
+  principalCommandIdentity,
+  runCommand,
+  type CommandTransaction,
+  type AuthoritativeTime,
+} from '../../src/command/command.ts';
+import { resourceAuthorization } from '../../src/library/access-port.ts';
+import {
+  nativeSourceCustodyOperationBound,
+  nativeSourceCustodyWorkDimensions,
+  type NativeSourceCustodyOperation,
+} from '../../src/library/native-source-custody-bounds.ts';
 import {
   createNativeLibrarySourceCustody,
   type NativeSourceIdentity,
@@ -222,6 +233,14 @@ test('due cleanup uses the original deadline, erases children before the head, a
     ).status,
   ).toBe(409);
   expect(await purgeExpiredCollectionPage({ pool: f.pool, clock }, key)).toEqual({ status: 'progress', removed: 1 });
+  const metadataState = () =>
+    f.pool.query('SELECT FROM library.collection_metadata_history_state WHERE route=$1 AND collection_id=$2', [
+      key.route,
+      key.collectionId,
+    ]);
+  expect((await metadataState()).rowCount).toBe(1);
+  expect(await purgeExpiredCollectionPage({ pool: f.pool, clock }, key)).toEqual({ status: 'progress', removed: 1 });
+  expect((await metadataState()).rowCount).toBe(0);
   expect(await purgeExpiredCollectionPage({ pool: f.pool, clock }, key)).toEqual({ status: 'purged', removed: 1 });
   expect(await snapshot(row.id)).toEqual([]);
   expect(
@@ -277,25 +296,16 @@ test('public custody stays explicitly retained until actual Source and destinati
   expect((await f.send('anonymous', 'GET', `/v1/collections/${row.id}`)).status).toBe(404);
 }, 120000);
 
-const retirementWork = () => ({
-  deadline: Date.now() + 30000,
+const retirementWork = (operation: NativeSourceCustodyOperation) => ({
+  deadline: Date.now() + 30_000,
   allowance: {
     reservationId: entryKey(),
-    remaining: {
-      candidateKeys: 100,
-      identityMetadataRows: 0,
-      nativeRows: 10000,
-      nativePoints: 256,
-      witnessKeys: 0,
-      statements: 100,
-      bytes: 1024 * 1024,
-      emptySeeks: 100,
-    },
+    remaining: nativeSourceCustodyWorkDimensions(nativeSourceCustodyOperationBound(operation)),
   },
 });
 async function captureForRetirement(collectionId: string) {
   const route = routeOf(collectionId)!;
-  const metadata = await readNativeCollectionMetadata(f.pool, { route, collectionId }, retirementWork());
+  const metadata = await readNativeCollectionMetadata(f.pool, { route, collectionId }, retirementWork('capturePage'));
   if (!metadata.metadata) throw new Error('Missing native Collection');
   const identity: NativeSourceIdentity = {
     route,
@@ -312,11 +322,11 @@ async function captureForRetirement(collectionId: string) {
   const custody = createNativeLibrarySourceCustody({ pool: f.pool });
   let frontier: NativeSourceFrontier | null = null;
   for (let n = 0; n < 30; n++) {
-    const page = await custody.capturePage({ ...retirementWork(), identity, frontier, limit: 100 });
+    const page = await custody.capturePage({ ...retirementWork('capturePage'), identity, frontier, limit: 100 });
     if (page.status !== 'pending') throw new Error(`Capture unavailable: ${page.reason}`);
     frontier = page.frontier;
     if (frontier.driver === 'done') {
-      const completed = await custody.finishCapture({ ...retirementWork(), identity, frontier });
+      const completed = await custody.finishCapture({ ...retirementWork('finishCapture'), identity, frontier });
       if (completed.status !== 'complete') throw new Error('Missing native receipt');
       return { identity, captureId: completed.capture.captureId, custody };
     }
@@ -375,7 +385,7 @@ test('unheld native Source capture retires before default due private Collection
   const attempt = (identity: NativeSourceIdentity, key: CollectionDeletionKey) =>
     custodyCommand(captured.identity, (client, at) =>
       captured.custody.retireCapture({
-        ...retirementWork(),
+        ...retirementWork('retireCapture'),
         client,
         at,
         identity,
@@ -396,7 +406,7 @@ test('unheld native Source capture retires before default due private Collection
     (
       await custodyCommand(captured.identity, (client, at) =>
         captured.custody.readAndHold({
-          ...retirementWork(),
+          ...retirementWork('readAndHold'),
           ...captured,
           client,
           at,
@@ -414,7 +424,8 @@ test('live native holds survive generation changes and deletion; only committed 
   await custodyCommand(captured.identity, async (client, at) => {
     for (const holdId of holdIds)
       expect(
-        (await captured.custody.readAndHold({ ...retirementWork(), ...captured, client, at, holdId })).status,
+        (await captured.custody.readAndHold({ ...retirementWork('readAndHold'), ...captured, client, at, holdId }))
+          .status,
       ).toBe('held');
     return true;
   });
@@ -436,14 +447,23 @@ test('live native holds survive generation changes and deletion; only committed 
   ).rows[0].generation as string;
   const released = await custodyCommand(captured.identity, async (client, at) => {
     expect(
-      (await captured.custody.readAndHold({ ...retirementWork(), ...captured, client, at, holdId: entryKey() })).status,
+      (
+        await captured.custody.readAndHold({
+          ...retirementWork('readAndHold'),
+          ...captured,
+          client,
+          at,
+          holdId: entryKey(),
+        })
+      ).status,
     ).toBe('unavailable');
     for (const holdId of holdIds)
       expect(
-        (await captured.custody.releaseHold({ ...retirementWork(), ...captured, client, at, holdId })).status,
+        (await captured.custody.releaseHold({ ...retirementWork('releaseHold'), ...captured, client, at, holdId }))
+          .status,
       ).toBe('released');
     return captured.custody.retireCapture({
-      ...retirementWork(),
+      ...retirementWork('retireCapture'),
       ...captured,
       client,
       at,
@@ -485,7 +505,7 @@ test('unheld ever-public native capture stays retained and its whole custody fam
   ).rows[0].generation as string;
   const result = await custodyCommand(captured.identity, (client, at) =>
     captured.custody.retireCapture({
-      ...retirementWork(),
+      ...retirementWork('retireCapture'),
       ...captured,
       client,
       at,
@@ -565,10 +585,35 @@ test('public Collection reductions keep head, log and unresolved coverage atomic
       })
     ).status,
   ).toBe(200);
-  await remove(id, (await current(id)).revision);
-  await check();
+  const commandOptions = () => {
+    const actor = owner.actor;
+    const deadline = Date.now() + 30_000;
+    return {
+      ...principalCommandIdentity(actor),
+      partition,
+      clock,
+      deadline,
+      authorization: resourceAuthorization({
+        access: f.access,
+        actor,
+        action: 'collection:update',
+        anchor: {
+          resource: { route, id },
+          async validate(client) {
+            const { rowCount } = await client.query(
+              `SELECT 1 FROM library.collection WHERE route=$1 AND collection_id=$2
+               AND curator_account_id=$3 AND state='active'`,
+              [route, id, actor.accountId],
+            );
+            return rowCount === 1;
+          },
+        },
+        context: { pool: f.pool, partition, deadline },
+      }),
+    };
+  };
   const standalone = () =>
-    runCommand(f.pool, { partition }, async (tx, command) => {
+    runCommand(f.pool, commandOptions(), async (tx, command) => {
       await recordPublicCollectionReduction(tx, route, id, command.transactionId);
       return {
         value: null,
@@ -579,14 +624,14 @@ test('public Collection reductions keep head, log and unresolved coverage atomic
   await check();
   const before = await log();
   await expect(
-    runCommand(f.pool, { partition }, async (tx, command) => {
+    runCommand(f.pool, commandOptions(), async (tx, command) => {
       await recordPublicCollectionReduction(tx, route, id, command.transactionId);
       throw new Error('Rollback original Collection reduction');
     }),
   ).rejects.toThrow('Rollback original Collection reduction');
   expect(await log()).toEqual(before);
   await expect(
-    runCommand(f.pool, { partition }, async (tx, command) => {
+    runCommand(f.pool, commandOptions(), async (tx, command) => {
       await tx.query('UPDATE semantic.public_filter_privacy_head SET owner_epoch=owner_epoch+1 WHERE partition_no=$1', [
         partition,
       ]);
@@ -595,4 +640,6 @@ test('public Collection reductions keep head, log and unresolved coverage atomic
     }),
   ).rejects.toThrow();
   expect(await log()).toEqual(before);
+  await remove(id, (await current(id)).revision);
+  await check();
 }, 120000);
