@@ -554,6 +554,7 @@ The supported launch is `bun scripts/worker-check.ts -- <command...>`. The docum
 
 Kernel, Auth and web test lanes run each test file in a separate `bun test` process and print its output when it
 finishes. The runner uses Bun's dot reporter so stdout and stderr arrive on their original streams as tests complete.
+The Auth check command starts two native lanes by default. Set `AUTH_CHECK_CONCURRENCY` to override it.
 Files with recorded times run longest first, followed by files without a record. Timings use the shared main-checkout directory; set
 `<SERVICE>_CHECK_TIMINGS` to choose another directory. Remote check commands explicitly set the kernel and Auth
 timing directories under their disposable rsynced checkout because it has no `.git`; other callers without git
