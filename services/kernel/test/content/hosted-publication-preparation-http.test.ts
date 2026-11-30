@@ -966,6 +966,165 @@ test('first publication prepares only the selected private root and its exact la
   expect(otherChapter.value.occurrence).not.toHaveProperty('target');
 });
 
+test('sealed comparison reviews an exact language removal, replacement and addition before activation', async () => {
+  const book = await newBook(20);
+  const { catalogueId, path, target, publicChapter, newId } = book;
+  const frenchBody = fromPlainText('Le texte français reste dans la première édition.');
+  const french = f.target(await f.native.thread('draft', frenchBody));
+  await f.native.command(`/v1/posts/${french.postId}:issueRevisionDisclosure`, { catalogueId, target: french }, 200);
+  const bind = (
+    expectedRevisionId: string,
+    language: string,
+    title: string,
+    body: typeof target | null,
+    makeDefault?: boolean,
+  ) =>
+    f.native.command(
+      `${path}/occurrences/${publicChapter}:bindLanguage`,
+      {
+        expectedRevisionId,
+        language,
+        title,
+        target: body,
+        ...(makeDefault ? { makeDefault } : {}),
+      },
+      200,
+    );
+  const english = await bind(book.created.revisionId, 'en', 'Existing release A', target, true);
+  const both = await bind(english.revisionId, 'fr', 'Première édition', french);
+  const occurrenceIds = book.placements
+    .filter(({ parentId, kind }) => parentId === null && kind === 'chapter')
+    .map(({ occurrenceId }) => occurrenceId);
+  const previous = await f.native.command(
+    `${path}:publish`,
+    {
+      expectedRevisionId: both.revisionId,
+      expectedPublicationId: book.published.revisionId,
+      occurrenceIds,
+    },
+    200,
+  );
+  const cleared = await bind(both.revisionId, 'fr', 'Première édition', null);
+  const updated = await f.native.command(
+    `${path}:updateDraftPoint`,
+    {
+      expectedRevisionId: cleared.revisionId,
+      occurrenceId: publicChapter,
+      title: 'Second edition',
+      target,
+    },
+    200,
+  );
+  const added = newId();
+  const draft = await f.native.command(
+    `${path}:appendRootChapter`,
+    {
+      expectedRevisionId: updated.revisionId,
+      occurrenceId: added,
+      title: 'New chapter',
+      target,
+    },
+    200,
+  );
+  const stageId = newId();
+  const stage = prepPath(path, stageId);
+  const expectedPublicationId = previous.revisionId;
+  let preparation = await f.native.command(
+    `${path}:prepareRelease`,
+    {
+      stageId,
+      expectedRevisionId: draft.revisionId,
+      expectedPublicationId,
+      mode: 'selection',
+    },
+    202,
+  );
+  await f.native.command(
+    `${stage}:appendSelectionBatch`,
+    { batchId: newId(), occurrenceIds: [...occurrenceIds, added] },
+    200,
+  );
+  await f.native.command(`${stage}:freezeSelection`, {}, 200);
+  for (let page = 0; !preparation.candidate?.coverageComplete; page++) {
+    expect(page).toBeLessThan(10);
+    preparation = await f.native.command(`${stage}:advance`, { stepId: newId() }, 200);
+  }
+  const sealed = await f.native.command(`${stage}:seal`, {}, 200);
+  const candidateGenerationId = sealed.candidate.generationId;
+  const query = new URLSearchParams({ candidateGenerationId, expectedPublicationId });
+  const compare = () => `${stage}/comparison?${query}`;
+  expect((await f.native.call('GET', compare(), undefined, { anonymous: true })).status).toBe(401);
+  expect((await f.native.call('GET', compare(), undefined, { other: true })).status).toBe(404);
+  const changes = [];
+  let firstCursor: string | null = null;
+  for (let page = 0; ; page++) {
+    expect(page).toBeLessThan(6);
+    const response = await f.native.call('GET', compare());
+    expect(response.status, JSON.stringify(response.value)).toBe(200);
+    expect(response.value).toMatchObject({
+      catalogueId,
+      stageId,
+      candidateGenerationId,
+      expectedPublicationId,
+      sourceRevisionId: draft.revisionId,
+    });
+    expect(response.value.items.length).toBeLessThanOrEqual(20);
+    changes.push(...response.value.items);
+    if (page === 0) firstCursor = response.value.nextCursor;
+    if (!response.value.nextCursor) break;
+    query.set('cursor', response.value.nextCursor);
+  }
+  expect(firstCursor).toEqual(expect.any(String));
+  expect(changes).toEqual([
+    {
+      occurrenceId: publicChapter,
+      language: 'en',
+      change: 'replaced',
+      before: { title: 'Existing release A', target, isDefault: true },
+      after: { title: 'Second edition', target, isDefault: true },
+    },
+    {
+      occurrenceId: added,
+      language: null,
+      change: 'added',
+      before: null,
+      after: { title: 'New chapter', target, isDefault: true },
+    },
+    {
+      occurrenceId: publicChapter,
+      language: 'fr',
+      change: 'removed',
+      before: { title: 'Première édition', target: french, isDefault: false },
+      after: null,
+    },
+  ]);
+  expect(await selectedRelease(catalogueId)).toBe(expectedPublicationId);
+  let activation = await f.native.command(`${stage}:startActivation`, {}, 200);
+  for (let page = 0; activation.state !== 'ready'; page++) {
+    expect(page).toBeLessThan(4);
+    activation = await f.native.command(`${stage}:advanceActivation`, {}, 200);
+  }
+  const active = await f.native.command(`${stage}:activate`, {}, 200);
+  query.set('cursor', firstCursor!);
+  expect((await f.native.call('GET', compare())).status).toBe(412);
+  const read = (publicationId: string, suffix: string) =>
+    f.native.call(
+      'GET',
+      `${path}/occurrences/${publicChapter}/${suffix}&kind=publication&revisionId=${publicationId}`,
+      undefined,
+      { anonymous: true },
+    );
+  const languages = await read(active.publicationId, 'languages?limit=20');
+  expect(languages.status).toBe(200);
+  expect(languages.value.items.map((item: { language: string }) => item.language)).toEqual(['en']);
+  const exactFrench = `body?language=fr&targetPostId=${french.postId}&targetRevisionId=${french.revisionId}&targetSha256=${french.sha256}`;
+  expect((await read(active.publicationId, exactFrench)).value.document).toBeNull();
+  expect((await read(expectedPublicationId, exactFrench)).value).toMatchObject({
+    selectedLanguage: 'fr',
+    document: { canonicalBytes: Buffer.from(serializeDocument(frenchBody)).toString('base64'), sha256: french.sha256 },
+  });
+});
+
 test('selection advance replays acknowledged steps and fences stale settlement and closure', async () => {
   const startSelection = async (book: Awaited<ReturnType<typeof newBook>>, occurrenceIds: string[]) => {
     const started = await f.native.call('POST', `${book.path}:prepareRelease`, {

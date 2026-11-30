@@ -119,6 +119,11 @@ retarget that default, infer translations, create another document model or copy
 Ordinary Post editing, revisions, authorship, licence and source consent retain their existing owners.
 
 A binding change uses the expected draft head and the existing chapter-target attachment/authority machinery.
+An explicit release selection chooses an ancestor-closed set of occurrences. Each selected chapter carries its
+canonical body and every live association at the pinned draft revision. To release the default and omit an
+alternative, the author explicitly clears that association before creating a new preparation. Earlier editions
+keep their own exact binding and current disclosure checks. Stage-local language filtering requires a distinct
+frozen selection contract. The canonical body remains part of each selected chapter.
 Publication atomically freezes the selected language bindings, default and TOC under one release. Each selected
 alternative passes its own exact source eligibility; selecting a language grants no additional draft or direct
 Post visibility. Later private body edits or association changes cannot replace a frozen target. Every public
@@ -141,6 +146,17 @@ committed publication descriptor, not a guessed namespace ID or a complete stage
 addressable by that exact publication, including older releases after withdrawal, and survive ordinary staging
 cleanup. Cleanup follows that retained publication identity rather than only the current publication pointer. Reused point-publication chapters may retain their existing immutable public namespace rather than copying
 or consulting a private temporal source. There is no post-activation copying or finalization window.
+
+The author reviews changes with `GET /v1/hostedCatalogues/{id}/publicationPreparations/{stageId}/comparison`.
+Supply `candidateGenerationId`, and supply `expectedPublicationId` when a current release exists. Each request
+rechecks native catalogue edit authority, the initiating account epoch, the live sealed stage and generation, and
+the pinned draft and publication pointers. A stale review returns 412. Continue with the same binding and the
+opaque `nextCursor`, including after an empty page. Each page examines at most 20 placements and language keys
+combined, plus bounded continuation lookahead and matching exact point reads. Changes are keyed by occurrence and
+language, using null for an undeclared canonical language. A replacement changes the exact target, title or default
+role. Each side returns title, default role and exact target identity only while its source metadata is currently
+admitted. A withheld change is neutral with neither language nor source metadata. The comparison includes no
+document bodies and does not attest to activation eligibility.
 
 Public language/title/body selection reads the retained publication namespace, not a temporal private binding at
 an old version frontier. Private language facts therefore redact independently through the existing terminal

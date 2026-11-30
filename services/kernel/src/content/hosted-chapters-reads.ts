@@ -1,4 +1,5 @@
 import { accessCheck } from './access-port.ts';
+import type { AccessClient } from '../request/access.ts';
 import { boundedReadWindow } from '../database/pool.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import { routeOf } from '../route/route.ts';
@@ -60,7 +61,7 @@ function identity(catalogueId: string, revisionId?: string): number {
 
 type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{ includeTitle?: '1' }>;
 
-async function selectHostedCatalogue(
+export async function selectHostedCatalogue(
   deps: HostedDependencies,
   catalogueId: string,
   selection: HostedReadSelection,
@@ -103,11 +104,12 @@ async function selectHostedCatalogue(
         )
       : null;
   const current = observation.current;
-  const finish = async () => {
+  const finish = async (verify?: (client: AccessClient) => Promise<void>) => {
     const result = await current(async (client) => {
       if (revise && !(await revise(client))) throw new ContentNotFoundError();
       const row = await hostedCatalogue(client, catalogueId);
       if (!row || row.thread_id !== catalogue.thread_id) throw new ContentNotFoundError();
+      await verify?.(client);
     });
     if (!result.value || result.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
     return { anchor: result.anchor, post: result.value };
