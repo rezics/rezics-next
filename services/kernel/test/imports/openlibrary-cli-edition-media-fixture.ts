@@ -622,12 +622,19 @@ export async function runOpenLibraryEditionMediaJourney() {
     expect(pageProposal104BeforeFence.receipt).toBe(committedReceipt);
     const editionAfterReplay = await subject(pageEditionId);
     expect(editionAfterReplay).toMatchObject({ id: pageEditionId, type: 'bf:Instance' });
-    expect(editionAfterReplay.statements[relation]?.[0]?.value.content).toBe(pageWorkId);
     const correctionAfterReplay = editionAfterReplay.statements['schema:numberOfPages'];
     expect(correctionAfterReplay).toEqual(selectedCorrection);
     const pageCountAfterProposal = correctionAfterReplay?.[0]?.value.content;
     expect(pageCountAfterProposal).toEqual(correctionValue.content);
     expect((await subject(pageWorkId)).statements).not.toHaveProperty('schema:numberOfPages');
+    // The provider-owned relation receives new provenance with the refreshed record.
+    const refreshedWorkRelation = (await candidates(pageEditionId, relation, pageWorkId)).find(
+      (candidate) => candidate.source?.record_revision === '29',
+    );
+    expect(refreshedWorkRelation).toMatchObject({
+      statement: { value: { type: 'value', content: pageWorkId } },
+      rank: null,
+    });
 
     const pageCountReview = await candidatePage(pageEditionId, 'schema:numberOfPages');
     expect(pageCountReview.adoption).toEqual({ mode: 'replace', head: editorialHead });
@@ -696,6 +703,16 @@ export async function runOpenLibraryEditionMediaJourney() {
     expect(wrongDestination.code, wrongDestination.stdout + wrongDestination.stderr).toBe(0);
     expect(JSON.parse(wrongDestination.stdout).editionReview.current).toEqual({ status: 'not-bound' });
     expect(previewReads).toHaveLength(4);
+    console.info(
+      'Open Library Edition correction replay evidence',
+      JSON.stringify({
+        edition: pageEditionId,
+        work: pageWorkId,
+        preview: previewReview,
+        pageCountReview,
+        committedReceipt,
+      }),
+    );
 
     // Selecting the provider value still requires an explicit editorial transition.
     const providerHead = await select(pageEditionId, 'schema:numberOfPages', [pageCount104], undefined, editorialHead);
@@ -863,7 +880,6 @@ export async function runOpenLibraryEditionMediaJourney() {
         editionId,
         workId,
         foreignWorkId,
-        pageCountConflict: { edition: pageEditionId, work: pageWorkId, pageCountReview, committedReceipt },
         receipts,
         bootstrap: originalBootstrapAfter,
         media: availableCovers.map((m) => ({

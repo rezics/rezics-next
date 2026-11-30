@@ -25,8 +25,9 @@ The optional read is for a single Open Library Edition and its released page-cou
 GETs, with at most one Subject read and one candidate page, and refuses to follow canonical redirects. The
 SQLite binding and destination are read together without mutating the ledger. The current observation is
 refreshed every time the review is opened, including when reopening a retained comparison. Without `--state`
-and `--api`, comparison runs offline. The refresh submits proposals, and changing the public selection
-requires separate authorized acceptance and adoption.
+and `--api`, comparison runs offline. The refresh submits proposals. An independently adopted correction
+stays selected. Provider-owned candidates can be superseded as their source evidence changes, and selecting
+the new candidate requires separate authorized acceptance and adoption.
 
 ## Cross-media dump seed
 
