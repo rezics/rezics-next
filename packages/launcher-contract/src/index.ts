@@ -466,6 +466,13 @@ export type LaunchIssue = {
   summary: string;
 };
 
+export type LaunchSummary = {
+  finishedAt: number;
+  state: 'exited' | 'failed';
+  exitCode: number | null;
+  issue?: LaunchIssue['kind'];
+};
+
 export type LaunchReport = {
   state: 'running' | 'exited' | 'failed';
   output: string;
@@ -475,6 +482,7 @@ export type LaunchReport = {
   error?: string;
   issue?: LaunchIssue;
   crashReport?: { text: string; truncated: boolean };
+  terminalSummaries?: LaunchSummary[];
 };
 
 export type ModrinthPackInstallControl = { signal: AbortSignal; beginCommit?: () => void };
