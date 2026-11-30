@@ -1426,12 +1426,13 @@ test.each(['exact-history', 'reviewed-staged'] as const)(
   },
 );
 
-test.each(['watchdog', 'base lookup'] as const)(
-  'historical upload retirement requires the exact %s transcript and published cherry-pick',
+test.each(['watchdog', 'base lookup', 'interrupted run'] as const)(
+  'historical transport retirement requires the exact %s transcript and published source',
   testHistoricalUploadRetirement,
 );
 
-async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup') {
+async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup' | 'interrupted run') {
+  const cancelledRun = step === 'interrupted run';
   const root = fixtureRoot();
   const { candidate, sourceRevision: base } = gitCandidate(root);
   const stateDirectory = privateDirectory(root, 'state');
@@ -1446,7 +1447,8 @@ async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup') 
   git(candidate, ['add', 'unrelated.txt']);
   git(candidate, ['commit', '-m', 'unrelated published change']);
   const unrelated = git(candidate, ['rev-parse', 'HEAD']);
-  git(candidate, ['cherry-pick', sourceRevision]);
+  if (cancelledRun) git(candidate, ['merge', '--no-ff', '-m', 'retain the exact frozen source', sourceRevision]);
+  else git(candidate, ['cherry-pick', sourceRevision]);
   const commit = git(candidate, ['rev-parse', 'HEAD']);
   expect(commit).not.toBe(sourceRevision);
   git(candidate, ['update-ref', 'refs/remotes/origin/dev', commit]);
@@ -1458,13 +1460,38 @@ async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup') 
   const failure =
     step === 'base lookup'
       ? 'remote-check: connection to a failed during base lookup before a result'
-      : 'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)';
-  const prefix = step === 'base lookup' ? 'remote-check: connection 0.823 s on a\n' : '\r      3,599,248B   1%\r\n';
+      : cancelledRun
+        ? ''
+        : 'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)';
+  const prefix = step === 'base lookup'
+    ? 'remote-check: connection 0.823 s on a\n'
+    : cancelledRun
+      ? 'remote-check: running on a\n'
+      : '\r      3,599,248B   1%\r\n';
   const transcript = `${prefix}check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n`;
   await markCheckRunQueued(invocationId, nonce, options);
+  if (cancelledRun) await beginCheckRunAllocation(invocationId, nonce, options);
   await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
+  const transportChild = { pid: 4242, bootId: randomUUID(), start: '987654' };
+  if (cancelledRun) {
+    await withCheckRunSpawnPermit(
+      invocationId,
+      nonce,
+      physical.host,
+      physical.run,
+      () => ({ pid: transportChild.pid }),
+      options,
+      () => transportChild,
+    );
+    await cancelCheckRunInvocation(invocationId, nonce, 15, options);
+  }
   const before = await setCheckRunUnknown(invocationId, nonce, failure, options);
-  const observed = reconcileCheckRunPhysicalCleanup(physical, before, precommandCleanup(), 'unknown');
+  const observed = reconcileCheckRunPhysicalCleanup(
+    physical,
+    before,
+    precommandCleanup(),
+    cancelledRun ? 'gone-or-replaced' : 'unknown',
+  );
   if (observed.disposition !== 'physical-cleanup') throw new Error('expected exact physical cleanup');
   const cleaned = await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
   const decision: CheckRunHistoricalSnapshotRetirement = {
@@ -1474,10 +1501,10 @@ async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup') 
     physical,
     bindingSha256: checkRunBindingHash(cleaned.binding),
     sourceSha256: frozen.sourceHash,
-    uploadTranscriptSha256: digest(transcript),
+    ...(cancelledRun ? { cancelledRunTranscriptSha256: digest(transcript) } : { uploadTranscriptSha256: digest(transcript) }),
     executor: { threadId: randomUUID(), turnId: randomUUID(), itemId: `exec-${randomUUID()}`, exitCode: 75 },
     sourceCoverage: {
-      kind: 'exact-cherry-pick',
+      kind: cancelledRun ? 'exact-history' : 'exact-cherry-pick',
       commit,
       evidence: 'Published raw old/new objects match the source.',
     },
@@ -1491,7 +1518,7 @@ async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup') 
       process.execPath,
       [
         settlementCli,
-        'retire-upload-failed-snapshot',
+        cancelledRun ? 'retire-interrupted-run-snapshot' : 'retire-upload-failed-snapshot',
         '--decision',
         decisionFile,
         '--transcript',
@@ -1503,7 +1530,12 @@ async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup') 
     );
   };
   const changedOutput = transcript.replace(frozen.sourceHash, '9'.repeat(64));
-  expect(retire({ ...decision, uploadTranscriptSha256: digest(changedOutput) }, changedOutput).status).not.toBe(0);
+  const transcriptField = cancelledRun ? 'cancelledRunTranscriptSha256' : 'uploadTranscriptSha256';
+  expect(retire({ ...decision, [transcriptField]: digest(changedOutput) }, changedOutput).status).not.toBe(0);
+  if (cancelledRun) {
+    const noStart = transcript.replace('remote-check: running on a\n', '');
+    expect(retire({ ...decision, cancelledRunTranscriptSha256: digest(noStart) }, noStart).status).not.toBe(0);
+  }
   expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: unrelated } }).status).not.toBe(
     0,
   );
@@ -1520,11 +1552,11 @@ async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup') 
   expect(await getCheckRunStatus(invocationId, options)).toMatchObject({
     phase: 'unknown',
     failure,
-    transportChild: null,
+    transportChild: cancelledRun ? transportChild : null,
     native: null,
     final: null,
     physicalCleanup: cleaned.physicalCleanup,
-    cancellation: { requested: false, signal: null },
+    cancellation: cancelledRun ? { requested: true, signal: 15 } : { requested: false, signal: null },
     historicalSnapshotRetirement: decision,
   });
   expect(retire(decision).status).toBe(0);

@@ -457,6 +457,14 @@ Use `exact-history` when the original revision is published. Use `exact-cherry-p
 single-parent replay with byte-identical raw Git changes and ancestry covering the original parent.
 Snapshot retirement preserves the original unknown result and local SSH identity.
 
+For a cancelled check whose command started but returned no native result, use
+`bun scripts/check-run-settlement.ts retire-interrupted-run-snapshot --decision <absolute-private-json> --transcript <absolute-private-file>`.
+The original executor must have exit 75, and the transcript must show command start on the recorded host
+before the exact frozen source notice. Provide its digest as `cancelledRunTranscriptSha256`.
+Both the original transport and the reconciliation transport must be verified reaped. The exact frozen
+commit must be in published history, with empty returns and no pending publication journal.
+The operation removes only frozen source and preserves the unknown original result.
+
 If the original executor also proves the publisher exited after rejected pushes, the decision can identify its one retained local journal as `unpublishedGit` with the full `ref` and `commit`. Under the existing publication lease, the command checks the exact frozen source and journal, matching push and fetch Origin bindings, and a fresh exact Origin observation of absence. It then disposes of the journal locally. An advertised ref, changed journal or unavailable observation leaves the worktree held.
 
 ### Bounded returned artifacts

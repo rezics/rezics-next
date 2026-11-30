@@ -1029,7 +1029,7 @@ async function assertPublishedSnapshot(
 /** Apply one externally reviewed historical retirement through the original invocation fence. */
 export async function retireRegisteredHistoricalCheckRunSnapshot(
   decision: CheckRunHistoricalSnapshotRetirement,
-  stateOptions: CheckRunStateOptions & { uploadTranscript?: Buffer } = {},
+  stateOptions: CheckRunStateOptions & { uploadTranscript?: Buffer; cancelledRunTranscript?: Buffer } = {},
 ): Promise<CheckRunInvocationRecord> {
   return retireHistoricalCheckRunSnapshot(
     decision,
