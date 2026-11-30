@@ -1,6 +1,36 @@
 {
   "reports": [
     {
+      "path": "docs/research/profile-relative-address-resolution-astra.md",
+      "topic": "profile-relative-address-resolution",
+      "researcher": "gpt-6.2-astra",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/profile-address-cost-review-astra.md",
+      "topic": "profile-relative-address-resolution",
+      "researcher": "gpt-6.2-astra",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/address-namespaces-standards-astra.md",
+      "topic": "resource-addressing",
+      "researcher": "gpt-6.2-astra",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/address-resource-integration-astra.md",
+      "topic": "resource-addressing",
+      "researcher": "gpt-6.2-astra",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/subject-tags-collections-knowledge-astra.md",
+      "topic": "subject-tags-collections-knowledge",
+      "researcher": "gpt-6.2-astra",
+      "state": "open"
+    },
+    {
       "path": "docs/research/aspire-kernel-read-amplification-gpt-6.md",
       "topic": "aspire-kernel-read-amplification",
       "researcher": "gpt-6",
