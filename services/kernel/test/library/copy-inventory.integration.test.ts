@@ -5,7 +5,7 @@ import { fixture } from '../../../../packages/definitions/test/support/library-p
 import { createCopyCommands } from '../../src/library/copies.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
-import { newId } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { authenticateAccount } from '../support/admitted-access.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { createProfileEntryFixture, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
@@ -44,7 +44,7 @@ async function denyRead(subjectId: string): Promise<void> {
     `INSERT INTO access.resource_denial
        (route, resource_id, subject_id, subject_role, action, reason, valid, transaction_id)
      VALUES ($1, $2, $3, '', 'subject:read', 'resource', '(,)'::tstzrange, $4)`,
-    [route, subjectId, owner.accountId, randomUUID()],
+    [routeOf(subjectId), subjectId, owner.accountId, randomUUID()],
   );
 }
 
