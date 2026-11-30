@@ -404,6 +404,7 @@ export function HeaderSearchView({
                 buttonVariants({ variant: 'outline' }),
                 'w-full min-w-0 justify-start text-start text-muted-foreground lg:hidden',
               ),
+          'transition-none',
           expanded && 'hidden',
         )}
       >
@@ -527,6 +528,7 @@ export function HeaderSearchView({
                   value={query}
                   autoComplete="off"
                   maxLength={byteLimit ? undefined : 256}
+                  className="transition-none"
                 />
                 {keyboardShortcut && (
                   <Kbd

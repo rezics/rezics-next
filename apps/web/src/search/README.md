@@ -9,6 +9,7 @@ The expanded composer inherits the panel's `background` surface in both themes. 
 rounding only, so the rest pill does not remain as a second card. Its separator divides entry from discovery.
 The open search panel indicates query focus. Query errors appear in the associated message, and buttons keep
 their own keyboard focus rings.
+The query input and compact entry switch to their resting appearance immediately on dismissal.
 Keyboard-activated suggestion Retry
 restores that input when loading removes the action; the intent retires on close,
 unmount, owner change, or a reader who has moved. Official Mira tokens and danger styling retain their existing meaning.

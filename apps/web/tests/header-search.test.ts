@@ -132,6 +132,21 @@ test('the expanded panel provides the visible query focus state', () => {
   expect(input).toContain('aria-invalid:ring-0');
 });
 
+test('the empty search returns to controls without style transitions', () => {
+  const open = reduceHeaderSearchState(initialHeaderSearchState(), { type: 'focus' });
+  const state = reduceHeaderSearchState(open, { type: 'outside' });
+  const markup = renderToStaticMarkup(
+    createElement(HeaderSearchView, { id: 'empty', state, locale: 'en', region: null }),
+  );
+  const trigger = markup.match(/<button\b[^>]*class="header-search-trigger[^"]*"[^>]*>/u)?.[0];
+  const input = markup.match(/<input\b(?=[^>]*role="combobox")[^>]*>/u)?.[0];
+  expect(markup).toContain('data-expanded="false"');
+  expect(trigger).toContain('transition-none');
+  expect(trigger).not.toContain('transition-all');
+  expect(input).toContain('transition-none');
+  expect(input).not.toContain('transition-colors');
+});
+
 test('closing the search panel keeps an overlong draft and hides its layout-changing feedback', () => {
   const query = 'x'.repeat(513);
   const open = reduceHeaderSearchState(initialHeaderSearchState(undefined, query), { type: 'focus' });
