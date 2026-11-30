@@ -1,9 +1,40 @@
+import type { AccessClient } from '../request/access.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
 import { type HostedBodyLanguageQuery } from './hosted-chapter-languages.ts';
 import { type HostedDependencies, type HostedReadSelection, type HostedChildrenInput, type HostedNavigationInput, type HostedOccurrenceView, type OrderedHostedPlacement, type HostedPageView, type HostedResolutionView } from './hosted-chapters-model.ts';
 type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{
     includeTitle?: '1';
+}>;
+export declare function selectHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedReadSelection, context: ReadContext, requireRevise?: boolean): Promise<{
+    route: number;
+    epoch: number;
+    view: Readonly<{
+        catalogueId: string;
+        revisionId: string;
+        kind: 'structure' | 'publication';
+        sourceRevisionId: string | null;
+    }>;
+    finish: (verify?: (client: AccessClient) => Promise<void>) => Promise<{
+        anchor: Readonly<{
+            partition: import("../partition/partition.ts").Partition;
+            epoch: number;
+            position: bigint;
+        }>;
+        post: Readonly<{
+            id: string;
+            threadId: string;
+            revisionId: string;
+            authorId: string;
+            licence: string;
+            sha256: string;
+            visibility: import("./model.ts").Visibility;
+            kind: 'discussion' | 'review';
+            documentKind: 'opening' | 'reply';
+            title: string | null;
+            subjectIds: readonly string[];
+        }>;
+    }>;
 }>;
 export declare function readHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedCatalogueReadSelection, context: ReadContext): Promise<{
     value: {
@@ -30,7 +61,7 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
             kind: 'structure' | 'publication';
             sourceRevisionId: string | null;
         }>;
-        finish: () => Promise<{
+        finish: (verify?: (client: AccessClient) => Promise<void>) => Promise<{
             anchor: Readonly<{
                 partition: import("../partition/partition.ts").Partition;
                 epoch: number;
