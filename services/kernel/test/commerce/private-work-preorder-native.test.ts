@@ -8,9 +8,14 @@ import { createCommerceCommands, OfferRevisionConflictError } from '../../src/co
 import { createPrivateWorkReader } from '../../src/commerce/private-work-reading.ts';
 import { createStripePort } from '../../src/commerce/stripe.ts';
 import { readOrder, readOrderEntitlement, readOrderTransactions } from '../../src/commerce/store.ts';
+import { readCurrentWorkBuyout } from '../../src/commerce/work-buyout-buyer.ts';
 import { createWorkBuyoutDeliveryGuard } from '../../src/commerce/work-buyout-delivery.ts';
 import type { WorkBuyoutTerms, WorkReleaseBinding } from '../../src/commerce/work-buyout.ts';
 import { createNativeWorkProgrammeReader } from '../../src/commerce/work-programme-assignment.ts';
+import {
+  prepareProtectedWorkReleaseSource,
+  type ProtectedWorkReleaseSource,
+} from '../../src/content/protected-work-release-source.ts';
 import { observeRevisionDisclosureSource } from '../../src/content/revision-disclosure-source.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { deadlineFor, withRequestDeadline } from '../../src/request/deadline.ts';
@@ -159,6 +164,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       const { targetPostId: postId, targetRevisionId: revisionId, targetSha256: sha256, threadId } = chapter;
       const sourceRoute = routeOf(postId)!;
       const catalogueRoute = routeOf(chapter.catalogueId)!;
+      const consentId = newId(sourceRoute);
       // Provision owner-only placement and source consent for the native opening. Commerce still owns buyer creation.
       const identity = [
         workId,
@@ -180,7 +186,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,decode($12,'hex'),$13,$14,$15,$16,'issued',1)`,
           [
             sourceRoute,
-            newId(sourceRoute),
+            consentId,
             ...identity,
             threadId,
             postId,
@@ -200,6 +206,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,decode($11,'hex'))`,
         [catalogueRoute, ...identity, threadId, postId, revisionId, sha256],
       );
+      return consentId;
     }
     const readProtected = createPrivateWorkReader({ ...configuration, tokens: system.tokenKeys });
     const read = (binding: WorkReleaseBinding, bodyLanguage: string, actor = buyer) =>
@@ -268,6 +275,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     const replay = await purchase();
     expect(replay).toMatchObject({ id: order.id, settlement: 'paid', checkoutSessionId: session });
     const entitlement = await readOrderEntitlement(pool, route, order.id);
+    if (!entitlement) throw new Error('Paid Work order did not produce its native entitlement');
     expect(entitlement).toMatchObject({
       accountId: buyer.accountId,
       orderId: order.id,
@@ -275,6 +283,58 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       revision: 1,
       revokedAt: null,
     });
+    await expect(
+      pool.query('UPDATE commerce.entitlement SET work_buyout=$3 WHERE (route,entitlement_id)=($1,$2)', [
+        route,
+        entitlement.id,
+        JSON.stringify(completeTerms),
+      ]),
+    ).rejects.toMatchObject({ code: '23514', message: 'Captured Work buyout is immutable' });
+
+    // A fixture-only second capture exposes ambiguity without manufacturing a second checkout.
+    const duplicateId = newId(route);
+    const duplicateOrder = newId(route);
+    const insertDuplicate = (capture: WorkBuyoutTerms, subjectId = workId) =>
+      pool.query(
+        `INSERT INTO commerce.entitlement
+         (route,entitlement_id,account_id,order_id,offer_id,target_subject_id,granted_at,revision,transaction_id,work_buyout)
+         SELECT route,$3,account_id,$4,offer_id,$5,granted_at,1,$3,$6::jsonb
+         FROM commerce.entitlement WHERE (route,entitlement_id)=($1,$2)`,
+        [route, entitlement.id, duplicateId, duplicateOrder, subjectId, JSON.stringify(capture)],
+      );
+    await expect(insertDuplicate({ ...terms, programmeId: newId((workRoute + 16) & 0xffff) })).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'entitlement_work_buyout_check',
+    });
+    await expect(insertDuplicate(terms, newId(workRoute))).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'entitlement_work_buyout_subject',
+    });
+    const captureContext = { pool, deadline: deadlineFor(8_000) };
+    const captureTime = await readNativeAccessTime(captureContext);
+    const readCapture = (actor = buyer, scope = terms) =>
+      readCurrentWorkBuyout(pool, {
+        buyerAccountId: actor.accountId,
+        authnEpoch: actor.authnEpoch,
+        scope,
+        time: captureTime,
+        deadline: captureContext.deadline,
+      });
+    try {
+      expect((await insertDuplicate(completeTerms)).rowCount).toBe(1);
+      await expect(readCapture()).rejects.toMatchObject({ code: 'dependency_unavailable' });
+      expect(await readCapture(ordinary)).toBeNull();
+      expect(await readCapture(buyer, { ...terms, programmeId: newId(workRoute) })).toBeNull();
+      await pool.query(
+        `UPDATE commerce.entitlement SET revoked_at=clock_timestamp(),revoke_reason='refund',revision=2
+         WHERE (route,entitlement_id)=($1,$2)`,
+        [route, duplicateId],
+      );
+      expect(await readCapture()).toEqual({ entitlementId: entitlement.id, revision: 1, terms });
+    } finally {
+      releaseOperationalTime(captureTime);
+      await pool.query('DELETE FROM commerce.entitlement WHERE (route,entitlement_id)=($1,$2)', [route, duplicateId]);
+    }
     expect((await readOrderTransactions(pool, route, order.id)).map(({ kind }) => kind)).toEqual(['charge']);
     expect(await admission(first, 'en')).toBe(true);
     expectChapter(await read(first, 'en'), first, 'en');
@@ -286,7 +346,52 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     expect(await admission(later, 'ja')).toBe(true);
     expect(await admission(later, 'en')).toBe(false);
     expect(await read(later, 'ja')).toBeNull();
-    await publishProtected(later, 'ja');
+    const source: ProtectedWorkReleaseSource = {
+      workId,
+      programmeId: terms.programmeId,
+      catalogueId,
+      publicationRevisionId: later.publicationRevisionId,
+      occurrenceId: later.occurrenceId,
+      bodyLanguage: 'ja',
+      target: {
+        threadId: later.threadId,
+        postId: later.targetPostId,
+        revisionId: later.targetRevisionId,
+        sha256: later.targetSha256,
+      },
+    };
+    const prepareConsent = (input = source) =>
+      prepareProtectedWorkReleaseSource(configuration, input, deadlineFor(8_000));
+    expect(await prepareConsent()).toBeNull();
+    const consentId = await publishProtected(later, 'ja');
+    const originalConsent = await prepareConsent();
+    if (!originalConsent) throw new Error('Expected the original exact source consent');
+    expect(await originalConsent.recheck()).toBe(true);
+    expect(await withConnection(pool, originalConsent.check)).toBe(true);
+    expect(await prepareConsent({ ...source, bodyLanguage: 'en' })).toBeNull();
+    expect(await prepareConsent({ ...source, programmeId: newId(workRoute) })).toBeNull();
+    expect(await prepareConsent({ ...source, occurrenceId: fixture.newOccurrenceId() })).toBeNull();
+    expect(await prepareConsent({ ...source, publicationRevisionId: fixture.newOccurrenceId() })).toBeNull();
+    expect((await native.call('GET', `/v1/posts/${later.targetPostId}`, undefined, { anonymous: true })).status).toBe(
+      404,
+    );
+
+    const changeConsent = (state: 'issued' | 'revoked') =>
+      pool.query(
+        `UPDATE content.protected_work_release_source_consent SET state=$3,consent_revision=consent_revision+1
+         WHERE (route,consent_id)=($1,$2)`,
+        [routeOf(consentId), consentId, state],
+      );
+    expect((await changeConsent('revoked')).rowCount).toBe(1);
+    expect(await prepareConsent()).toBeNull();
+    expect(await originalConsent.recheck()).toBe(false);
+    expect(await withConnection(pool, originalConsent.check)).toBe(false);
+    expect(await admission(later, 'ja')).toBe(true);
+    expect(await read(later, 'ja')).toBeNull();
+    expectChapter(await read(first, 'en'), first, 'en');
+    expect((await changeConsent('issued')).rowCount).toBe(1);
+    expect(await originalConsent.recheck()).toBe(false);
+    expect(await withConnection(pool, originalConsent.check)).toBe(false);
     expectChapter(await read(later, 'ja'), later, 'ja');
     expect(await read(later, 'en')).toBeNull();
     await seedGovernanceAuthority(pool, 0, GLOBAL_CONTEXT, ordinary.accountId, ['gate:purchases']);
@@ -307,7 +412,10 @@ test('an admitted private serial checkout settles once, reads protected chapter 
         ),
       )
     ).value;
-    await seedGovernanceAuthority(pool, routeOf(complete.id)!, complete.id, buyer.accountId, ['offer:read', 'order:create']);
+    await seedGovernanceAuthority(pool, routeOf(complete.id)!, complete.id, buyer.accountId, [
+      'offer:read',
+      'order:create',
+    ]);
     await expect(checkout(checkoutDependencies, buyer, complete.id, complete.revision, key())).rejects.toMatchObject({
       code: 'benefit_already_owned',
     });
@@ -321,7 +429,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       workBuyout: terms,
     });
     expect(await readOrderEntitlement(pool, route, order.id)).toMatchObject({
-      id: entitlement?.id,
+      id: entitlement.id,
       revision: 2,
       revokedAt: expect.any(String),
       revokeReason: 'refund',
