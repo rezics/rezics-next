@@ -16,6 +16,7 @@ test('ban review GET carries pagination and exact selection and preserves the co
   const realmId = '019a1b2c-3d4e-7f00-8a00-000000000001';
   const accountId = '019a1b2c-3d4e-7f00-8a00-000000000002';
   const viewerId = '019a1b2c-3d4e-7f00-8a00-000000000003';
+  const episode = '019a1b2c-3d4e-7f00-8a00-000000000004';
   const at = '2026-11-04T00:00:00.000Z';
   const account: BanReviewIdentity = { state: 'concealed', accountId, label: 'Account', destination: null };
   const item: BanReviewPageItem = {
@@ -23,9 +24,10 @@ test('ban review GET carries pagination and exact selection and preserves the co
     reason: 'Current reason',
     actor: null,
     at,
+    expiresAt: null,
     account,
     moderator: null,
-    unban: { state: 'permitted', realmId, accountId, observedAt: at, membershipRestored: false },
+    unban: { state: 'permitted', realmId, accountId, episode, observedAt: at, membershipRestored: false },
     removal: { state: 'unavailable' },
   };
   const page: BanReviewPage = {
