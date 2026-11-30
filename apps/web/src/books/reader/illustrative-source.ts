@@ -203,15 +203,20 @@ export function createIllustrativeHostedBook(state: IllustrativeBookState = 'nes
     const extended =
       state === 'long-contents'
         ? Array.from({ length: illustrativeChapterCount }, (_, index): HostedOccurrence => {
-            const unavailable = index % 17 === 11;
-            return {
-              ...first,
+            const occurrence = {
               occurrenceId: `0192f3a0-6c1e-7b2a-9d4e-${(256 + index).toString(16).padStart(12, '0')}`,
+              parentId: first.parentId,
               position: index,
-              title: illustrativeChapterTitle(index),
-              availability: unavailable ? 'unavailable' : 'available',
-              target: unavailable ? null : first.target,
+              kind: 'chapter' as const,
             };
+            return index % 17 === 11
+              ? { ...occurrence, availability: 'unavailable' }
+              : {
+                  ...occurrence,
+                  availability: 'available',
+                  title: illustrativeChapterTitle(index),
+                  target: first.target,
+                };
           })
         : null;
     const chapterCursors = extended
