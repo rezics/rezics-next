@@ -21,6 +21,7 @@ import {
   readRatings,
   failedRatingSources,
   readOwnRating,
+  QUESTION,
   RATING_SOURCES,
   type RatingSource,
   type SubjectOwnRating,
@@ -832,7 +833,15 @@ export const subjectReactionsQuery = (id: string, locale: string) =>
 export const subjectRatingQuery = (id: string, locale: string, source?: RatingSource) =>
   queryOptions({
     ...publicRead,
-    queryKey: ['subject-rating', id, locale, ...(source ? [source] : [])] as const,
+    // The public question has no Work operand. Keep it out of the Work prefix invalidated after a vote.
+    queryKey:
+      source === 'question'
+        ? (['public-rating-question', QUESTION, locale] as const)
+        : (['subject-rating', id, locale, ...(source ? [source] : [])] as const),
+    staleTime:
+      source === 'question'
+        ? (query) => (query.state.data?.question.kind === 'ready' ? publicRead.staleTime : 0)
+        : publicRead.staleTime,
     retry: false,
     queryFn: async ({ signal }) => {
       try {

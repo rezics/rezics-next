@@ -3,6 +3,7 @@ import { subjectReadServerFixture } from './subject-read-server-fixture';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
+import { QUESTION } from '../src/features/pages/subject-ratings-ids';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -17,6 +18,7 @@ const serverSignals = server.signals;
 let preparation = Promise.resolve();
 let response = Promise.resolve();
 let ownReactionUnavailable = false;
+let questionUnavailable = false;
 const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
 const native = createKernelClient('https://kernel.test', {
   fetch: async (input, init) => {
@@ -27,6 +29,11 @@ const native = createKernelClient('https://kernel.test', {
       return Response.json({ kind: null }, { status: ownReactionUnavailable ? 503 : 200 });
     if (path.endsWith('/reactions')) return Response.json({ counts: [], watermark: null });
     if (path.endsWith('/source-statistics')) return Response.json([]);
+    if (path.endsWith(`/rating-questions/${QUESTION}`))
+      return Response.json(
+        { id: QUESTION, revision: 1, label: 'Rating', grain: 'work', scale: { min: 0, max: 20, displayStep: 1 } },
+        { status: questionUnavailable ? 503 : 200 },
+      );
     return new Response(null, { status: 404 });
   },
 });
@@ -66,6 +73,28 @@ const factories = [
   () => subjectOwnReactionQuery(id, 'en', scope),
 ] as const;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('public rating questions share ready data across works but not locales, and a failed read is stale', async () => {
+  calls.length = 0;
+  const client = new QueryClient();
+  const other = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02';
+  const en = subjectRatingQuery(id, 'en', 'question');
+  try {
+    expect((await client.fetchQuery(en)).question.kind).toBe('ready');
+    await client.invalidateQueries({ queryKey: subjectRatingQuery(id, 'en').queryKey });
+    expect((await client.fetchQuery(subjectRatingQuery(other, 'en', 'question'))).question.kind).toBe('ready');
+    expect(calls).toHaveLength(1);
+
+    questionUnavailable = true;
+    expect((await client.fetchQuery(subjectRatingQuery(id, 'fr', 'question'))).question.kind).toBe('failed');
+    questionUnavailable = false;
+    expect((await client.fetchQuery(subjectRatingQuery(other, 'fr', 'question'))).question.kind).toBe('ready');
+    expect(calls.map(({ path }) => path)).toEqual(Array(3).fill(`/v1/rating-questions/${QUESTION}`));
+  } finally {
+    questionUnavailable = false;
+    client.clear();
+  }
+});
 
 test('retiring during private preparation prevents native scheduling and produces no successful empty outcome', async () => {
   for (const factory of factories.slice(2)) {
