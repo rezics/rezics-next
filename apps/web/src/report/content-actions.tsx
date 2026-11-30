@@ -1,6 +1,7 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentActions } from '@rezics/ui/content-actions';
+import { FormActions } from '@rezics/ui/form-layout';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { ReportDialogLabels, ReportSubmission } from '@rezics/ui/report-dialog';
@@ -793,26 +794,38 @@ function ReportActionsVisit({
       {uncertainReport ? (
         <section
           aria-label={m.report_unavailable()}
-          className="min-w-0 max-w-full space-y-2 text-sm"
+          className="min-w-0 max-w-full space-y-3 rounded-xl border bg-card p-3 text-sm text-card-foreground [overflow-wrap:anywhere]"
           data-slot="report-recovery"
           role="alert"
         >
-          <p>{m.report_unavailable()}</p>
-          <p>{reportReasonText(uncertainReport.reason)}</p>
-          {retryError ? <p role="alert">{retryError}</p> : null}
-          <div className="flex flex-wrap gap-2">
+          <div className="space-y-1">
+            <p className="font-medium">{m.report_unavailable()}</p>
+            <p className="text-muted-foreground">{reportReasonText(uncertainReport.reason)}</p>
+          </div>
+          {retryError ? (
+            <p className="text-destructive" role="alert">
+              {retryError}
+            </p>
+          ) : null}
+          <FormActions className="gap-2 pt-3">
             <Button
               type="button"
-              variant="outline"
+              className="h-auto min-h-9 py-2 text-center whitespace-normal"
               disabled={retryingReport || !isRetainedReportCurrent(uncertainReport)}
               onClick={() => void retryRetainedReport()}
             >
               {retryingReport ? m.report_submitting() : m.editorial_retry()}
             </Button>
-            <Button type="button" variant="ghost" disabled={retryingReport} onClick={discardRetainedReport}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto min-h-9 py-2 text-center whitespace-normal"
+              disabled={retryingReport}
+              onClick={discardRetainedReport}
+            >
               {m.report_cancel()}
             </Button>
-          </div>
+          </FormActions>
         </section>
       ) : reportError ? (
         <p role="alert" data-slot="report-recovery-error" className="text-sm">

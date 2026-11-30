@@ -35,7 +35,11 @@ export function securityEnvelope(
       truncated: passkeys.length > 32,
       rows: passkeys.slice(0, 32).map((row) => ({ ...row, remove: row.remove ?? credential })),
     },
-    actions: { change_password: credential, register_passkey: passkeys.length >= 32 ? 'capacity' : credential },
+    actions: {
+      change_password: credential,
+      register_passkey: passkeys.length >= 32 ? 'capacity' : credential,
+      revoke_other_sessions: credential,
+    },
   };
 }
 export const currentSecuritySession = () => ({

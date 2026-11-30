@@ -1,6 +1,6 @@
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useEffect, useId, useRef, useState } from 'react';
-import { ImportDetails, ImportFileInput } from '../personal-list-import/presentation';
+import { ImportDetails, ImportFileInput, ImportUploadPanel } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import { BANGUMI_FORMAT, BANGUMI_ROWS, BANGUMI_UPLOAD_BYTES } from './contract';
 import { BangumiAction } from './controls';
@@ -57,8 +57,12 @@ export function BangumiUploadForm({
         void submit();
       }}
     >
-      <p>{m.library_bangumi_intro()}</p>
-      <p id={attestId}>{m.library_bangumi_attestation()}</p>
+      <div className="max-w-prose space-y-2">
+        <p>{m.library_bangumi_intro()}</p>
+        <p id={attestId} className="text-sm text-muted-foreground">
+          {m.library_bangumi_attestation()}
+        </p>
+      </div>
       <ImportDetails>
         <p>{m.library_bangumi_not_official()}</p>
         <p>{m.library_bangumi_not_account()}</p>
@@ -69,23 +73,27 @@ export function BangumiUploadForm({
           {m.library_bangumi_guidance({ size: Math.floor(BANGUMI_UPLOAD_BYTES / 1024), rows: BANGUMI_ROWS })}
         </p>
       </ImportDetails>
-      <Field>
-        <FieldLabel htmlFor={inputId} className="items-center">
-          {m.library_bangumi_file_label()}
-        </FieldLabel>
-        <ImportFileInput
-          ref={input}
-          id={inputId}
-
-          onChange={edit}
-          accept="application/json,.json"
-          aria-describedby={`${attestId} ${formatId} ${helpId}`}
-          disabled={busy || disabled}
-        />
-      </Field>
-      <BangumiAction type="submit" disabled={busy || disabled} aria-busy={busy}>
-        {busy ? m.library_bangumi_uploading() : m.library_bangumi_upload()}
-      </BangumiAction>
+      <ImportUploadPanel
+        action={
+          <BangumiAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
+            {busy ? m.library_bangumi_uploading() : m.library_bangumi_upload()}
+          </BangumiAction>
+        }
+      >
+        <Field>
+          <FieldLabel htmlFor={inputId} className="items-center">
+            {m.library_bangumi_file_label()}
+          </FieldLabel>
+          <ImportFileInput
+            ref={input}
+            id={inputId}
+            onChange={edit}
+            accept="application/json,.json"
+            aria-describedby={`${attestId} ${formatId} ${helpId}`}
+            disabled={busy || disabled}
+          />
+        </Field>
+      </ImportUploadPanel>
       {onReopen ? (
         <ImportDetails title={m.library_import_retained()}>
           <p>{m.library_import_reopen_help()}</p>

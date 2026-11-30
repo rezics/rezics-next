@@ -13,7 +13,7 @@ import type { documentRoutes } from './document-routes.ts';
 import { ContentForbiddenError, ContentNotFoundError as CommandNotFoundError } from './commands.ts';
 import type { AnchoredPosition } from './model.ts';
 import { ContentNotFoundError as ReadNotFoundError } from './reads.ts';
-import { dismissReport, ReportResolvedError } from './report-outcomes.ts';
+import { dismissReport, ReportResolvedError, withdrawReport } from './report-outcomes.ts';
 import { createReporterHistory, ReporterHistoryChangedError, ReporterHistoryCursorError } from './reporter-history.ts';
 import { ReporterHistoryPageSchema, ReporterHistoryQuerySchema } from './reporter-history-schemas.ts';
 import { parseReportBody, reportRequestContext, requireReportInspection } from './report-admission.ts';
@@ -142,6 +142,46 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
           () =>
             admission.run('normal', job, async () => {
               const result = await dismissReport(
+                dependencies,
+                actor,
+                id,
+                reportRequestContext(actor, request, job.deadline, undefined),
+              );
+              session.record(result);
+              return result.value;
+            }),
+          true,
+        );
+      },
+    )
+    .post(
+      customMethod('/v1/reports/:id', 'withdraw'),
+      {
+        params,
+        headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true }),
+        response: {
+          200: withHeaders(
+            t.Object({ reportId: t.String(), outcome: t.Literal('withdrawn') }, { additionalProperties: false }),
+            privateHeaders(),
+          ),
+          ...writeFailures(),
+          409: problemSchema('conflict'),
+        },
+        detail: {
+          operationId: 'report.withdraw',
+          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+          'x-exposure': 'public',
+          'x-action': 'account:update',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { id }, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        existingId(id);
+        return reportOperation(
+          () =>
+            admission.run('normal', job, async () => {
+              const result = await withdrawReport(
                 dependencies,
                 actor,
                 id,

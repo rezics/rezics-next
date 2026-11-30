@@ -78,6 +78,50 @@ test('native completion revalidates FULL reads and retains occurrence notes, dup
   ).toBe(true);
 });
 
+test('Markdown checklist uses terminal public Edition links in occurrence order with literal titles', async () => {
+  const source = native();
+  const first = {
+    ...members[0]!,
+    subject: { id: 'edition-first', label: 'Ed. [2] *hard*\nNext', type: 'schema:Book' },
+  };
+  source.state.members = [
+    first,
+    { ...members[1]!, subject: { id: 'edition-other', label: 'Other', type: 'schema:Book' } },
+    { ...first, id: 'repeat' },
+  ];
+  const page = await source.page();
+  const capture = captureCollectionExport(page)!;
+  const result = await loadCollectionExport(source.client, request, {}, capture, context, 'markdown');
+  expect(result).toEqual({
+    state: 'complete',
+    file: {
+      filename: 'collection-list.md',
+      mediaType: 'text/markdown',
+      text: [
+        String.raw`- [ ] [Ed\. \[2\] \*hard\* Next](<https://rezics.com/en/subjects/edition-first/ed-2-hard-next>)`,
+        '- [ ] [Other](<https://rezics.com/en/subjects/edition-other/other>)',
+        String.raw`- [ ] [Ed\. \[2\] \*hard\* Next](<https://rezics.com/en/subjects/edition-first/ed-2-hard-next>)`,
+      ].join('\n'),
+    },
+  });
+  expect(source.calls).toHaveLength(6);
+
+  const read = mock(async () => page);
+  const sessionCapture = {
+    ...capture,
+    provenance: { ...capture.provenance, mode: 'session' as const, viewerId: 'viewer' },
+  };
+  expect(await finishCollectionExport(sessionCapture, context, read, 'markdown')).toEqual({ state: 'unavailable' });
+  expect(read).not.toHaveBeenCalled();
+
+  let reads = 0;
+  const terminalUnlisted = async () => (++reads === 1 ? page : { ...page, publicExport: false });
+  expect(await finishCollectionExport(capture, context, terminalUnlisted, 'markdown')).toEqual({
+    state: 'unavailable',
+  });
+  expect(reads).toBe(2);
+});
+
 test('malformed and noncanonical captured addresses return unavailable before native reads', async () => {
   const source = native();
   const capture = captureCollectionExport(await source.page())!;

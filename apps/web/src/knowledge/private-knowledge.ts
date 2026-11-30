@@ -7,6 +7,18 @@ const digestPattern = /^[0-9a-f]{64}$/;
 const base64Pattern = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 export type KnowledgePrivateAddress = Readonly<{ notebookId: string; documentId: string }>;
+export type KnowledgeChildNoteAddress = Readonly<{
+  notebookId: string;
+  parentDocumentId: string;
+  parentPlacementId: string;
+  structureRevisionId: string;
+}>;
+type KnowledgePrivatePlacement = Readonly<{
+  placementId: string;
+  structureRevisionId: string;
+  notebookSubjectId: string;
+  notebookTitle: string;
+}>;
 export type KnowledgePrivateHead = Readonly<{
   accountId: string;
   notebookId: string;
@@ -21,6 +33,7 @@ export type KnowledgePrivateHead = Readonly<{
   subjectIds: readonly string[];
   body: DocumentSnapshot;
   references?: readonly KnowledgeReference[];
+  placement?: KnowledgePrivatePlacement;
 }>;
 export type KnowledgePrivateRead =
   | { state: 'ready'; head: KnowledgePrivateHead }
@@ -82,6 +95,17 @@ export type KnowledgeRevisionCommand = Readonly<{
 
 export function isKnowledgeId(value: unknown): value is string {
   return typeof value === 'string' && idPattern.test(value);
+}
+
+export function parseKnowledgeChildNoteAddress(value: unknown): KnowledgeChildNoteAddress | null {
+  if (!isRecord(value)) return null;
+  const { notebookId, parentDocumentId, parentPlacementId, structureRevisionId } = value;
+  return isKnowledgeId(notebookId) &&
+    isKnowledgeId(parentDocumentId) &&
+    isKnowledgeId(parentPlacementId) &&
+    isKnowledgeId(structureRevisionId)
+    ? { notebookId, parentDocumentId, parentPlacementId, structureRevisionId }
+    : null;
 }
 
 export function parseKnowledgePrivateSubjectSearch(value: unknown): { subjectId: string } | null {
@@ -149,6 +173,22 @@ export async function admitKnowledgePrivateHead(
   const subjectIds = ids(member(document, 'subjectIds'));
   const canonicalBytes = member(document, 'canonicalBytes');
   const digest = member(document, 'sha256');
+  const rawPlacement = member(document, 'placement');
+  let placement: KnowledgePrivatePlacement | undefined;
+  if (rawPlacement !== undefined) {
+    const placementId = member(rawPlacement, 'placementId');
+    const structureRevisionId = member(rawPlacement, 'structureRevisionId');
+    const notebookSubjectId = member(rawPlacement, 'notebookSubjectId');
+    const notebookTitle = member(rawPlacement, 'notebookTitle');
+    if (
+      !isKnowledgeId(placementId) ||
+      !isKnowledgeId(structureRevisionId) ||
+      !isKnowledgeId(notebookSubjectId) ||
+      !text(notebookTitle, 1, 256)
+    )
+      return { state: 'unavailable', status: 502 };
+    placement = { placementId, structureRevisionId, notebookSubjectId, notebookTitle };
+  }
   if (
     !isKnowledgeId(address.accountId) ||
     !isKnowledgeId(documentId) ||
@@ -189,6 +229,7 @@ export async function admitKnowledgePrivateHead(
         references,
         source,
         sha256: digest,
+        ...(placement === undefined ? {} : { placement }),
       },
     };
   } catch {

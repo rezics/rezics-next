@@ -11,7 +11,6 @@ import {
   ManagementReview,
   ManagementRow,
 } from './members/management-ui';
-import { getLocale } from '../paraglide/runtime.js';
 import {
   createRealmClaimReview,
   type RealmClaimReviewAdapter,
@@ -24,6 +23,7 @@ import {
   type RealmClaimCallerLifetime,
 } from './realm-claim-caller-lifetime';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
+import { RealmClaimDate } from './realm-claim-date';
 
 type FocusIntent =
   | { kind: 'queue'; ticket: number }
@@ -43,23 +43,6 @@ function sameRequest(a: RealmClaimReviewRequest, b: RealmClaimReviewRequest) {
   );
 }
 
-function OriginalDate({ value }: { value: string }) {
-  return (
-    <time dateTime={value} className="block min-w-0 select-text [overflow-wrap:anywhere]">
-      <span className="block">
-        {new Intl.DateTimeFormat(getLocale(), {
-          dateStyle: 'long',
-          timeStyle: 'short',
-          timeZone: 'UTC',
-        }).format(new Date(value))}{' '}
-        UTC
-      </span>
-      <span dir="ltr" className="mt-1 block select-all font-mono text-xs text-muted-foreground">
-        {value}
-      </span>
-    </time>
-  );
-}
 function ReferenceDetails({ realmId, requestId }: { realmId: string; requestId?: string }) {
   return (
     <ManagementReferences label={m.community_management_details_claim_summary()}>
@@ -100,13 +83,13 @@ function RequestDetails({ request, compact = false }: { request: RealmClaimRevie
           <Reference>{request.claimantAccountId}</Reference>
         </ManagementField>
         <ManagementField label={m.realm_claim_orphaned_at()}>
-          <OriginalDate value={request.orphanedAt} />
+          <RealmClaimDate className="select-text" value={request.orphanedAt} />
         </ManagementField>
         <ManagementField label={m.realm_claim_eligible_at()}>
-          <OriginalDate value={request.claimEligibleAt} />
+          <RealmClaimDate className="select-text" value={request.claimEligibleAt} />
         </ManagementField>
         <ManagementField label={m.realm_claim_requested_at()}>
-          <OriginalDate value={request.requestedAt} />
+          <RealmClaimDate className="select-text" value={request.requestedAt} />
         </ManagementField>
       </dl>
     </div>
@@ -564,7 +547,7 @@ function RealmClaimReviewContent({
                   <RequestDetails request={state.intent.source} />
                   {state.inspection.state === 'approved' ? (
                     <ManagementField label={m.realm_claim_status_approved_at()}>
-                      <OriginalDate value={state.inspection.approvedAt} />
+                      <RealmClaimDate className="select-text" value={state.inspection.approvedAt} />
                     </ManagementField>
                   ) : null}
                   <ReferenceDetails realmId={state.intent.realmId} requestId={state.intent.requestId} />
@@ -627,13 +610,13 @@ function RealmClaimReviewContent({
               <div className="min-w-0">
                 <dt className="text-muted-foreground">{m.realm_claim_orphaned_at()}</dt>
                 <dd>
-                  <OriginalDate value={receipt.orphanedAt} />
+                  <RealmClaimDate className="select-text" value={receipt.orphanedAt} />
                 </dd>
               </div>
               <div className="min-w-0">
                 <dt className="text-muted-foreground">{m.realm_claim_status_approved_at()}</dt>
                 <dd>
-                  <OriginalDate value={receipt.approvedAt} />
+                  <RealmClaimDate className="select-text" value={receipt.approvedAt} />
                 </dd>
               </div>
             </dl>
@@ -647,10 +630,10 @@ function RealmClaimReviewContent({
               </ContentItemHeading>
               <dl className="grid min-w-0 gap-4 text-sm sm:grid-cols-2">
                 <ManagementField label={m.realm_claim_eligible_at()}>
-                  <OriginalDate value={state.intent.source.claimEligibleAt} />
+                  <RealmClaimDate className="select-text" value={state.intent.source.claimEligibleAt} />
                 </ManagementField>
                 <ManagementField label={m.realm_claim_requested_at()}>
-                  <OriginalDate value={state.intent.source.requestedAt} />
+                  <RealmClaimDate className="select-text" value={state.intent.source.requestedAt} />
                 </ManagementField>
               </dl>
             </section>

@@ -1,5 +1,7 @@
 import type { WorkbenchCase } from './read';
 
+export type RelatedReportSummary = Pick<WorkbenchCase, 'id' | 'outcome'> & { reporterId?: string };
+
 /** Attach each group to its first report so the native queue order stays intact. */
 export function relatedReportsOnPage(cases: readonly WorkbenchCase[]): ReadonlyMap<string, readonly WorkbenchCase[]> {
   const byTarget = new Map<string, Map<string, WorkbenchCase>>();

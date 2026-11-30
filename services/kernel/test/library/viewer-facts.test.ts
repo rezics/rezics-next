@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test as bunTest } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { bundledDigest } from '@rezics/definitions/bundled';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import {
   compileViewerActionBindings,
@@ -13,6 +14,7 @@ import {
   viewerFactsCurrent,
 } from '../../src/library/viewer-facts.ts';
 import { readViewerPersonalActionsPage } from '../../src/library/viewer-personal-actions.ts';
+import type { LibraryProfilePin } from '../../src/library/profile.ts';
 import { subjectViewerActionResources } from '../../src/semantic/viewer-actions.ts';
 import { createCollectionReads } from '../../src/library/collection-reads.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
@@ -67,12 +69,12 @@ async function vote(id: string, units: number | null) {
   );
   expect(response.status, await response.clone().text()).toBe(units === null ? 204 : 200);
 }
-async function entry(id: string, state: string) {
+async function entry(id: string, state: string, pin: LibraryProfilePin | null = null) {
   await fixture.database.admin.query(
     `INSERT INTO library.entry
-    (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id)
-    VALUES($1,$2,$3,$4,1,now(),now(),$5,$6)`,
-    [routeOf(owner.accountId), owner.accountId, id, state, randomUUID(), randomUUID()],
+    (route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id,incarnation_id,library_profile_pin)
+    VALUES($1,$2,$3,$4,1,now(),now(),$5,$6,$7)`,
+    [routeOf(owner.accountId), owner.accountId, id, state, randomUUID(), randomUUID(), pin],
   );
 }
 async function staged(id: string) {
@@ -256,6 +258,54 @@ bunTest.serial(
     expect(concealed).toMatchObject({
       viewerFacts: { state: 'unavailable', reason: 'identity', retryable: true },
     });
+  },
+  180_000,
+);
+
+bunTest.serial(
+  'Collection viewer facts mark completion only from the accepted Book profile',
+  async () => {
+    const [pinned, unpinned] = await Promise.all([fixture.createSubject(), fixture.createSubject()]);
+    await entry(pinned, 'completed', {
+      provenance: 'profile',
+      releaseDigest: bundledDigest,
+      acceptingType: 'schema:Book',
+      profileId: 'book.reading',
+    });
+    await entry(unpinned, 'completed');
+
+    const runtime = personalDependencies();
+    const reads = createCollectionReads({
+      ...deps(),
+      routeKey: fixture.routeKey,
+      tokens: testTokens(),
+      viewerPersonalActions: (actor, rows, question, deadline, bookCompletion) =>
+        readViewerPersonalActionsPage(runtime, actor, rows, question, deadline, bookCompletion),
+    });
+    const { viewerFacts } = await reads.withViewerFacts(
+      owner,
+      {
+        members: [
+          { id: 'pinned', subjectId: pinned },
+          { id: 'unpinned', subjectId: unpinned },
+        ],
+      },
+      deadline(),
+    );
+
+    expect(viewerFacts).toMatchObject({
+      state: 'current',
+      rows: [
+        {
+          rowKey: 'pinned',
+          subjectId: pinned,
+          entry: { state: 'present', entryState: 'completed', bookCompleted: true },
+        },
+        { rowKey: 'unpinned', subjectId: unpinned, entry: { state: 'present', entryState: 'completed' } },
+      ],
+    });
+    if (viewerFacts?.state !== 'current') throw new Error('Expected current Collection viewer facts');
+    expect(viewerFacts.rows[1]!.entry).not.toHaveProperty('bookCompleted');
   },
   180_000,
 );

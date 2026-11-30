@@ -8,6 +8,7 @@ export type {
   UploadAttachmentActions,
 } from './components/editor-uploads.ts';
 export type { MentionAccount, MentionSource } from './components/editor-mention.tsx';
+export type { EditorEditPosition, EditorEditPositionRestorer } from './components/editor-edit-position.ts';
 export {
   EditorPreferencesPanel,
   editorPreferencesLabels,

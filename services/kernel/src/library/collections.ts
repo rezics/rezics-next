@@ -117,6 +117,7 @@ type MemberDraft = {
   subjectId: string;
   note?: string | null;
   after?: string | null;
+  privateCollectionRevision?: number;
 };
 
 const writers = new WeakMap<Pool, Pool>();
@@ -1083,7 +1084,7 @@ export function createCollectionCommands(config: {
     collectionId: string,
     draft: MemberDraft,
     requestKey: string,
-  ): Promise<CommandOutcome<CollectionMember>> {
+  ): Promise<CommandOutcome<CollectionMember & { collectionRevision?: number }>> {
     const note = draft.note === undefined ? null : optionalText(draft.note, NOTE_LIMIT);
     const position = positionOf(draft.after);
     const route = collectionRoute(collectionId);
@@ -1096,6 +1097,9 @@ export function createCollectionCommands(config: {
       note,
       after: draft.after ?? null,
       position: position.kind,
+      ...(draft.privateCollectionRevision === undefined
+        ? {}
+        : { privateCollectionRevision: draft.privateCollectionRevision }),
     };
     return runLibraryCommand(
       () =>
@@ -1108,6 +1112,15 @@ export function createCollectionCommands(config: {
           input,
           async (tx, command) => {
             const current = await activeCollection(tx, route, collectionId);
+            if (
+              draft.privateCollectionRevision !== undefined &&
+              (current.revision !== draft.privateCollectionRevision ||
+                current.curatorAccountId !== owner.accountId ||
+                current.membershipKind !== 'curated' ||
+                current.visibility !== 'private' ||
+                subject?.subjectId !== draft.subjectId)
+            )
+              throw new ProblemError('conflict');
             if (current.memberCount >= MAX_MEMBER_COUNT) throw new ProblemError('collection_full');
             const memberId = newId(route);
             const placed = await placeInCollection(tx, route, collectionId, position, memberId, false);
@@ -1130,7 +1143,15 @@ export function createCollectionCommands(config: {
               if (again && again.memberCount >= MAX_MEMBER_COUNT) throw new ProblemError('collection_full');
               throw notFound();
             }
-            return { value, events: [memberEvent(collectionId, value.id, value.subjectId)] };
+            // Capture the actual revision after placement, including any order repair.
+            const collectionRevision =
+              draft.privateCollectionRevision === undefined
+                ? undefined
+                : (await activeCollection(tx, route, collectionId)).revision;
+            return {
+              value: collectionRevision === undefined ? value : { ...value, collectionRevision },
+              events: [memberEvent(collectionId, value.id, value.subjectId)],
+            };
           },
           undefined,
           async (time) => {

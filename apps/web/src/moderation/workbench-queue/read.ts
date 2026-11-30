@@ -16,6 +16,7 @@ import {
 } from '../private-reader-lifetime';
 import { readModerationAppealPage, type Appeal, type AppealPage, type AppealProvenance } from '../appeals-read';
 import {
+  readModerationReportPage,
   readModerationReports,
   reportTargetsContainer,
   type CommunityReportTarget,
@@ -24,7 +25,7 @@ import {
 } from '../reports-read';
 import { historySource, readWorkbenchHistory, type HistoryRead, type HistorySource } from '../workbench-history/read';
 import { nativeModerationDirectory } from './native-directory';
-import { relatedReportsOnPage } from './related-reports';
+import type { RelatedReportSummary } from './related-reports';
 import {
   moderationDirectoryPage,
   nativeModerationDirectoryUnavailable,
@@ -46,12 +47,11 @@ export type WorkbenchCase = {
   kind: 'report' | 'appeal';
   id: string;
   createdAt: string;
-  outcome: 'actioned' | 'dismissed' | null;
+  outcome: 'actioned' | 'dismissed' | 'withdrawn' | null;
   reason: string | null;
   evidence: string | null;
   statement: string | null;
   decisionId: string | null;
-  reporterId?: string;
   target: Report['target'] | { kind: 'subject'; id: string };
 };
 export type WorkbenchDirectoryItem = { id: string; title: string | null };
@@ -179,19 +179,6 @@ function reportCase(
   };
 }
 
-function scopedReportCases(reports: Report[], reporters: ScopedReportPage['reporters']): WorkbenchCase[] {
-  const cases = reports.map(reportCase);
-  if (reporters) {
-    for (const group of relatedReportsOnPage(cases).values()) {
-      for (const item of group) {
-        const reporterId = reporters.get(item.id);
-        if (typeof reporterId === 'string' && reporterId) item.reporterId = reporterId;
-      }
-    }
-  }
-  return cases;
-}
-
 function appealCase(appeal: Appeal): WorkbenchCase | null {
   const target = appeal.decision.target;
   if (!target) return null;
@@ -281,7 +268,7 @@ export async function readWorkbench(
       ...identity,
       state: 'ready',
       ...idle,
-      cases: scopedReportCases(reports, page.reporters),
+      cases: reports.map(reportCase),
       next: boundedQueueContinuation(page.next),
     };
   }
@@ -313,7 +300,7 @@ export async function readWorkbench(
     ...identity,
     state: 'ready',
     ...idle,
-    cases: scopedReportCases(reports, page.reporters),
+    cases: reports.map(reportCase),
     reports,
     next: page.next,
   };
@@ -468,6 +455,85 @@ export const loadWorkbench = createServerFn({ method: 'GET' })
     request.signal.throwIfAborted();
     if (!authorization || !readerOrigin) return emptyRead(data, null, 'denied');
     return readWorkbenchPage(kernelClient(), data, authorization, readerOrigin, request.signal);
+  });
+
+export const loadWorkbenchRelatedReports = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => {
+    const value = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+    if (
+      typeof value.reportId !== 'string' ||
+      !value.reportId ||
+      value.reportId.length > 128 ||
+      !value.search ||
+      typeof value.search !== 'object'
+    )
+      throw new TypeError('Invalid related reports request');
+    return { reportId: value.reportId, search: workbenchSearch(value.search as Record<string, unknown>) };
+  })
+  .handler(async ({ data: { reportId, search } }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
+    const scope = workbenchQueueScope(search);
+    const cases: RelatedReportSummary[] = [];
+    if (
+      (scope?.kind !== 'board' && scope?.kind !== 'container') ||
+      search.history ||
+      search.case ||
+      search.queue === 'appeals'
+    )
+      return { readerOrigin: null, cases };
+
+    request.signal.throwIfAborted();
+    await prepareSession(request, env as Partial<SessionEnv>);
+    const authorization = viewerCredential(request);
+    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+    request.signal.throwIfAborted();
+    if (!authorization || !readerOrigin) return { readerOrigin: null, cases };
+
+    const client = kernelClient();
+    const source = nativeSource(client, authorization, readerOrigin, request.signal);
+    const selection = {
+      status: search.queue === 'resolved' ? 'resolved' : 'pending',
+      order: search.order,
+    } as const;
+    const queue =
+      scope.kind === 'board'
+        ? await source.boardReports(scope.boardId, search.cursor, { ...selection, targetKind: search.targetKind })
+        : await source.containerReports?.(scope.target, search.cursor, selection);
+    if (!queue) return { readerOrigin, cases };
+
+    const listed = bounded(queue.reports);
+    const anchor = listed.find((report) => report.id === reportId);
+    if (!anchor) return { readerOrigin, cases };
+    const related = listed.filter(({ target }) => target.kind === anchor.target.kind && target.id === anchor.target.id);
+    if (related.length < 2) return { readerOrigin, cases };
+
+    // The queue authorizes each record. The exact case read confirms ordinary target disclosure and placement.
+    request.signal.throwIfAborted();
+    const exact = await readModerationReportPage(
+      client,
+      scope.kind === 'board' ? { boardId: scope.boardId, reportId } : { container: scope.target, reportId },
+      authorization,
+      readerOrigin.subject,
+      readerOrigin,
+    );
+    request.signal.throwIfAborted();
+    const report = exact.reports[0];
+    if (
+      exact.state !== 'ready' ||
+      exact.inspection?.currentState !== 'available' ||
+      report?.id !== anchor.id ||
+      report.target.kind !== anchor.target.kind ||
+      report.target.id !== anchor.target.id ||
+      (scope.kind === 'board' && exact.inspection.destination?.boardId !== scope.boardId)
+    )
+      return { readerOrigin, cases };
+
+    for (const { id, outcome } of related) {
+      const reporterId = queue.reporters?.get(id);
+      cases.push({ id, outcome, ...(reporterId ? { reporterId } : {}) });
+    }
+    return { readerOrigin, cases };
   });
 
 export async function prepareWorkbenchRead(

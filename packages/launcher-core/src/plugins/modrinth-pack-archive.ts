@@ -113,9 +113,9 @@ export async function inspectPackArchive(source: string, signal?: AbortSignal) {
         if (bytes > maxPackArchive) throw new Error('The Modrinth archive is too large.');
         digest.update(chunk.subarray(0, bytesRead));
       }
-      const preview = await readPackArchive(
+      const { manifest, preview } = await readPackArchive(
         zip,
-        async (manifest, overrides) => packPreview(manifest, overrides),
+        async (manifest, overrides) => ({ manifest, preview: packPreview(manifest, overrides) }),
         signal,
       );
       const after = await descriptorStats(descriptor);
@@ -127,7 +127,7 @@ export async function inspectPackArchive(source: string, signal?: AbortSignal) {
       ) {
         throw new Error('The Modrinth archive changed while Launcher was reading it.');
       }
-      return { digest: digest.digest('hex'), preview };
+      return { digest: digest.digest('hex'), manifest, preview };
     });
   } catch (error) {
     if (error instanceof Error && 'path' in error)

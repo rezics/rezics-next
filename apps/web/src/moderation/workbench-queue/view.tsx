@@ -144,11 +144,7 @@ function CaseRow({
       {related && (scope.kind === 'board' || scope.kind === 'container') ? (
         <RelatedReports
           cases={related}
-          input={
-            scope.kind === 'board'
-              ? { boardId: scope.boardId, reportId: item.id }
-              : { container: scope.target, reportId: item.id }
-          }
+          search={search}
           {...(isCurrent ? { isCurrent } : {})}
           caseLink={(record) => caseLink(record, true)}
         />

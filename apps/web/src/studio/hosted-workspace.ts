@@ -216,6 +216,7 @@ export async function openHostedStudio(
   const readCurrentDraft = documents.readCurrentDraft?.bind(documents);
   const port: StudioPort = {
     isCurrent: current,
+    draftDeviceAccount: () => (current() ? viewer.accountId : null),
     documents: (request, requestSignal) =>
       documentOperation(request.projectId, requestSignal, () => documents.documents(request, requestSignal)),
     open: (request, requestSignal) =>

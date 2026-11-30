@@ -22,10 +22,11 @@ import { admitWorkEventEnvelope } from './core/index.ts';
 import { CONTENT_EVENTS } from './events.ts';
 import { withWritableNoticeRoute, writeNotices } from './notices.ts';
 import type { ReportDependencies, ReportTarget } from './reports.ts';
-import { ReportUnavailableError } from './reports.ts';
+import { reporterAccountIsCurrent, ReportUnavailableError } from './reports.ts';
 import type { RequestContext } from './model.ts';
 import claimNotice from './claim-report-outcome-notice.sql';
 import read from './read-report-outcome.sql';
+import lockOwnedReport from './lock-owned-report.sql';
 import resolve from './resolve-report-outcome.sql';
 import decision from './decision-report-outcome.sql';
 import progress from './read-report-outcome-progress.sql';
@@ -38,6 +39,7 @@ import subjectActionUpsert from './report-subject-action-upsert.sql';
 
 const takedown = 'com.rezics.content.moderation.takedown.v1';
 const resolved = 'com.rezics.content.report.resolved.v1';
+const withdrawn = 'com.rezics.content.report.withdrawn.v1';
 const projected = 'com.rezics.content.report-target.projected.v1';
 export const REPORT_OUTCOME_PAGE_SIZE = 100;
 export class ReportResolvedError extends Error {}
@@ -103,7 +105,7 @@ async function report(pool: Pool, id: string, deadline?: number) {
 async function notify(pool: Pool, id: string) {
   const deadline = Date.now() + 30_000;
   const row = await report(pool, id, deadline);
-  if (!row?.outcome || !row.reporter_account_id) return;
+  if (!row?.reporter_account_id || (row.outcome !== 'actioned' && row.outcome !== 'dismissed')) return;
   const recipient = row.reporter_account_id;
   const route = routeOf(recipient)!;
   await withWritableNoticeRoute(
@@ -199,6 +201,59 @@ export async function dismissReport(deps: ReportDependencies, actor: Actor, id: 
   return result;
 }
 
+export async function withdrawReport(deps: ReportDependencies, actor: Actor, id: string, context: RequestContext) {
+  const route = routeOf(id);
+  if (actor.kind !== 'account' || route === null) throw new ReportUnavailableError();
+  const accountRoute = routeOf(actor.accountId)!;
+  const partition = partitionOf(route);
+  const authority = resourceAuthorization({
+    access: deps.access,
+    actor,
+    action: 'account:update',
+    anchor: {
+      resource: { route: accountRoute, id: actor.accountId },
+      validate: (client) => reporterAccountIsCurrent(client, actor),
+    },
+    context: { pool: deps.pool, partition, deadline: context.deadline },
+  });
+  const kind = 'content.report.withdraw';
+  return runCommand(
+    deps.pool,
+    {
+      ...principalCommandIdentity(actor),
+      partition,
+      deadline: context.deadline,
+      clock: deps.clock,
+      authorization: {
+        ...authority,
+        async authorize(tx, attempt, proof) {
+          const mode = await authority.authorize(tx, attempt, proof);
+          // Validate ownership before receipt replay and hold the same row as moderation and erasure.
+          if (!(await lockOwnedReport.run(tx, { route, report_id: id, reporter: actor.accountId })))
+            throw new ReportUnavailableError();
+          return mode;
+        },
+      },
+      receipt: { kind, key: context.idempotencyKey, digest: requestDigest(kind, actor, { reportId: id }) },
+    },
+    async (tx, command) => {
+      const changed = await resolve.run(tx, {
+        route,
+        report_id: id,
+        outcome: 'withdrawn',
+        resolved_at: authoritativeTimeValue(command.time),
+        resolved_by: null,
+        decision_id: null,
+      });
+      if (!changed) throw new ReportResolvedError();
+      return {
+        value: { reportId: id, outcome: 'withdrawn' as const },
+        events: [{ type: withdrawn, subject: id, data: { reportId: id } }],
+      };
+    },
+  );
+}
+
 async function actionReport(pool: Pool, id: string, target: ReportTarget, chosen: Decision) {
   const route = routeOf(id)!;
   await runCommand(pool, { partition: partitionOf(route), deadline: Date.now() + 30_000 }, async (tx) => {
@@ -211,7 +266,7 @@ async function actionReport(pool: Pool, id: string, target: ReportTarget, chosen
       row.created_at! > chosen.decided_at!
     )
       return noEffect(null);
-    await resolve.run(tx, {
+    const changed = await resolve.run(tx, {
       route,
       report_id: id,
       outcome: 'actioned',
@@ -219,6 +274,7 @@ async function actionReport(pool: Pool, id: string, target: ReportTarget, chosen
       resolved_by: chosen.decider_account_id,
       decision_id: chosen.decision_id,
     });
+    if (!changed) return noEffect(null);
     return { value: null, events: [{ type: resolved, subject: id, data: { reportId: id } }] };
   });
   await notify(pool, id);
