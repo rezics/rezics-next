@@ -28,6 +28,24 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: check_in_xp_correction; Type: TABLE; Schema: progression; Owner: -
+--
+
+CREATE TABLE progression.check_in_xp_correction (
+    account_id uuid NOT NULL,
+    scope_id uuid NOT NULL,
+    grant_entry_id uuid NOT NULL,
+    action_id uuid NOT NULL,
+    reason text NOT NULL,
+    xp_delta smallint NOT NULL,
+    recorded_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    CONSTRAINT check_in_xp_correction_reason_check CHECK ((reason = ANY (ARRAY['source_withdrawn'::text, 'eligibility_corrected'::text]))),
+    CONSTRAINT check_in_xp_correction_scope_id_check CHECK ((scope_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT check_in_xp_correction_xp_delta_check CHECK ((xp_delta = '-25'::integer))
+);
+
+
+--
 -- Name: check_in_xp_entry; Type: TABLE; Schema: progression; Owner: -
 --
 
@@ -88,6 +106,22 @@ END) STORED,
 
 
 --
+-- Name: check_in_xp_correction check_in_xp_correction_action_id_key; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_correction
+    ADD CONSTRAINT check_in_xp_correction_action_id_key UNIQUE (action_id);
+
+
+--
+-- Name: check_in_xp_correction check_in_xp_correction_pkey; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_correction
+    ADD CONSTRAINT check_in_xp_correction_pkey PRIMARY KEY (grant_entry_id);
+
+
+--
 -- Name: check_in_xp_entry check_in_xp_entry_account_id_scope_id_subject_id_candidate__key; Type: CONSTRAINT; Schema: progression; Owner: -
 --
 
@@ -109,6 +143,14 @@ ALTER TABLE ONLY progression.check_in_xp_entry
 
 ALTER TABLE ONLY progression.check_in_xp_entry
     ADD CONSTRAINT check_in_xp_entry_pkey PRIMARY KEY (account_id, scope_id, day);
+
+
+--
+-- Name: check_in_xp_entry check_in_xp_entry_scope_entry_key; Type: CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_entry
+    ADD CONSTRAINT check_in_xp_entry_scope_entry_key UNIQUE (account_id, scope_id, entry_id);
 
 
 --
@@ -157,6 +199,21 @@ ALTER TABLE ONLY progression.xp_entry
 
 ALTER TABLE ONLY progression.xp_entry
     ADD CONSTRAINT xp_entry_source_event_id_key UNIQUE (source_event_id);
+
+
+--
+-- Name: check_in_xp_correction_scope_recent_idx; Type: INDEX; Schema: progression; Owner: -
+--
+
+CREATE INDEX check_in_xp_correction_scope_recent_idx ON progression.check_in_xp_correction USING btree (account_id, scope_id, recorded_at DESC, grant_entry_id DESC);
+
+
+--
+-- Name: check_in_xp_correction check_in_xp_correction_award_fkey; Type: FK CONSTRAINT; Schema: progression; Owner: -
+--
+
+ALTER TABLE ONLY progression.check_in_xp_correction
+    ADD CONSTRAINT check_in_xp_correction_award_fkey FOREIGN KEY (account_id, scope_id, grant_entry_id) REFERENCES progression.check_in_xp_entry(account_id, scope_id, entry_id) ON DELETE CASCADE;
 
 
 --

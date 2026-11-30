@@ -7,11 +7,25 @@ import { cachedBrowserSession } from '../../session/browser-state';
 import { browserObservation, type BrowserReader } from '../../session/observation';
 import { PageHeading } from '../../shell/page-heading';
 import { checkInSubjectFromInput, checkInSubjectInputLimit } from './address';
+import { CheckInXpHistory, checkInXpHistoryKey } from './history';
 import { readCheckIn, readCheckInSpaces, submitCheckIn, type CheckInAction, type CheckInScope } from './server';
 
 type Viewer = { observation: BrowserReader; csrfToken: string | null; current: () => boolean };
 
-function ScopePanel({ title, scope, viewer }: { title: string; scope: CheckInScope; viewer: Viewer }) {
+function ScopePanel({
+  title,
+  scope,
+  viewer,
+  historyOpen,
+  onToggleHistory,
+}: {
+  title: string;
+  scope: CheckInScope;
+  viewer: Viewer;
+  historyOpen: boolean;
+  onToggleHistory: () => void;
+}) {
+  const queryClient = useQueryClient();
   const heading = useId();
   const subjectInput = useId();
   const subjectHint = useId();
@@ -55,7 +69,10 @@ function ScopePanel({ title, scope, viewer }: { title: string; scope: CheckInSco
       });
       if (!current()) return;
       if (outcome.kind !== 'complete') setResult(outcome.kind);
-      else if (action.kind === 'claim') setSubjectAddress('');
+      else if (action.kind === 'claim') {
+        setSubjectAddress('');
+        void queryClient.invalidateQueries({ queryKey: checkInXpHistoryKey(viewer, scope), exact: true });
+      }
       await read.refetch({ cancelRefetch: false });
     } catch {
       if (current()) {
@@ -144,6 +161,7 @@ function ScopePanel({ title, scope, viewer }: { title: string; scope: CheckInSco
               ) : (
                 <p className="text-sm text-muted-foreground">{m.checkin_task_gate()}</p>
               )}
+              <CheckInXpHistory scope={scope} viewer={viewer} open={historyOpen} onToggle={onToggleHistory} />
             </div>
           ) : data.xpUnavailable ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -186,6 +204,7 @@ function CheckInScopes({ viewer }: { viewer: Viewer }) {
   const heading = useId();
   const selectId = useId();
   const [selected, select] = useState('');
+  const [historyScope, setHistoryScope] = useState<string | null>(null);
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
   const query = useQuery({
@@ -201,13 +220,26 @@ function CheckInScopes({ viewer }: { viewer: Viewer }) {
     viewer.current() && !query.isFetching && !query.isError && query.data?.kind === 'ready' ? query.data : null;
   const next = page?.next;
   const currentSpace = page?.spaces.find((space) => space.id === selected);
+  function selectSpace(spaceId: string) {
+    select(spaceId);
+    setHistoryScope((active) => (active === 'global' ? active : null));
+  }
+  function toggleHistory(scopeId: string) {
+    setHistoryScope((active) => (active === scopeId ? null : scopeId));
+  }
   function showPage(next: string[]) {
-    select('');
+    selectSpace('');
     setCursors(next);
   }
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <ScopePanel title={m.checkin_global()} scope={{ kind: 'global' }} viewer={viewer} />
+      <ScopePanel
+        title={m.checkin_global()}
+        scope={{ kind: 'global' }}
+        viewer={viewer}
+        historyOpen={historyScope === 'global'}
+        onToggleHistory={() => toggleHistory('global')}
+      />
       <div className="min-w-0 space-y-4">
         <section aria-labelledby={heading} className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
           <h2 id={heading} className="text-lg font-semibold">
@@ -221,7 +253,7 @@ function CheckInScopes({ viewer }: { viewer: Viewer }) {
               <select
                 id={selectId}
                 value={currentSpace?.id ?? ''}
-                onChange={(event) => select(event.currentTarget.value)}
+                onChange={(event) => selectSpace(event.currentTarget.value)}
                 className="min-h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
               >
                 <option value="">{m.checkin_space_choose()}</option>
@@ -277,6 +309,8 @@ function CheckInScopes({ viewer }: { viewer: Viewer }) {
             title={currentSpace.name}
             scope={{ kind: 'space', spaceId: currentSpace.id }}
             viewer={viewer}
+            historyOpen={historyScope === currentSpace.id}
+            onToggleHistory={() => toggleHistory(currentSpace.id)}
           />
         )}
       </div>

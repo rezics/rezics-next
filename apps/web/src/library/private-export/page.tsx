@@ -1,7 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
+import { PassageNotebookDownload } from '../passage-notebook/controls';
 import { createExportJourney, type ExportJourney, type ExportJourneySnapshot } from './controller';
 import type { ExportFileDelivery } from './contract';
 import { ExportAction } from './controls';
@@ -155,6 +156,7 @@ function ExportSession({ visit, ...runtime }: { visit: ExportVisit } & ExportRun
       headingRef={focus.heading}
       onAction={(event, action) => void act(event, (current) => current[action]())}
       onLeave={() => journey.current?.retire()}
+      passageNotebook={<PassageNotebookDownload visit={visit} />}
     />
   );
 }
@@ -169,6 +171,7 @@ export function ExportVisitView({
   noteSelection,
   onAction,
   onLeave,
+  passageNotebook,
 }: {
   snapshot: ExportJourneySnapshot;
   headingRef?: Ref<HTMLHeadingElement>;
@@ -176,6 +179,7 @@ export function ExportVisitView({
   noteSelection?: ExportNoteSelection | undefined;
   onAction: (event: MouseEvent<HTMLButtonElement>, action: ExportVisitAction) => void;
   onLeave: () => void;
+  passageNotebook?: ReactNode;
 }) {
   const headingId = useId();
   const locked = snap.notice?.kind === 'unknown';
@@ -262,6 +266,7 @@ export function ExportVisitView({
           />
         ) : null}
       </section>
+      {passageNotebook}
       <ArchiveRecoveryDestinations current="export" />
       {!terminal ? <LibraryReturnLink /> : null}
       <ExportDeparture

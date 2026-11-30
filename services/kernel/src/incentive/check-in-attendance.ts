@@ -1,8 +1,10 @@
 import type { CheckInXpScope } from '../access/gates/contribution-admission.ts';
-import type { CheckInTrackKey } from '../progression/check-in-xp.ts';
+import { GLOBAL_CHECK_IN_SCOPE_ID, type CheckInTrackKey } from '../progression/check-in-xp.ts';
 import type { AccessClient } from '../request/access.ts';
 
-const globalScopeId = '00000000-0000-0000-0000-000000000000';
+export function checkInScopeId(scope: CheckInXpScope): string {
+  return scope.kind === 'global' ? GLOBAL_CHECK_IN_SCOPE_ID : scope.spaceId;
+}
 
 export async function currentCheckInKey(
   client: AccessClient,
@@ -12,7 +14,7 @@ export async function currentCheckInKey(
   const { rows } = await client.query<{ day: string }>(
     "SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day",
   );
-  return { accountId, scopeId: scope.kind === 'global' ? globalScopeId : scope.spaceId, day: rows[0]!.day };
+  return { accountId, scopeId: checkInScopeId(scope), day: rows[0]!.day };
 }
 
 export async function readCheckIn(client: AccessClient, { accountId, scopeId, day }: CheckInTrackKey) {

@@ -88,6 +88,7 @@ export const OWNED_PHASES = [
   'hosted_reading',
   'collection_listing_history',
   'passage_bookmark_set',
+  'passage_notebook_import',
 ] as const;
 function childQueries(): {
   units: typeof units;
@@ -147,6 +148,7 @@ export type OwnedGraphPage = {
   blocked: boolean;
   collectionDone?: boolean;
   nativeDone?: boolean;
+  nativeHoldBlocked?: boolean;
   pendingCollection?: string;
   hasMore?: boolean;
 };
@@ -156,7 +158,11 @@ type OwnedParent = { id: string; everPublic?: boolean; retain?: boolean };
  * small progress together, including a commit followed by a lost DBOS checkpoint.
  * This is local disposition only; shared custody is never inferred from exhaustion.
  */
-export async function purgeOwnedGraphPage(pool: Pool, input: OwnedGraphInput): Promise<OwnedGraphPage> {
+export async function purgeOwnedGraphPage(
+  pool: Pool,
+  input: OwnedGraphInput,
+  reinspectEverythingCapture?: string,
+): Promise<OwnedGraphPage> {
   const { accountId, kind, parent, after, ordinal, segment } = input;
   const route = requireRoute(accountId);
   if (parent !== null && requireRoute(parent) !== route) throw new TypeError('Foreign graph parent');
@@ -175,7 +181,11 @@ export async function purgeOwnedGraphPage(pool: Pool, input: OwnedGraphInput): P
     throw new TypeError('Invalid Collection Kind consent cursor');
   if (!Number.isSafeInteger(ordinal) || ordinal < 0 || !Number.isSafeInteger(segment) || segment < 0)
     throw new TypeError('Invalid graph checkpoint');
-  const digest = createHash('sha256').update(JSON.stringify(input)).digest();
+  if (reinspectEverythingCapture !== undefined && kind !== 'native_source_capture')
+    throw new TypeError('Native reinspection requires the capture phase');
+  const receiptInput = reinspectEverythingCapture === undefined ? input : { input, reinspectEverythingCapture };
+  const digest = createHash('sha256').update(JSON.stringify(receiptInput)).digest();
+  const receiptKey = `graph:${segment}:${ordinal}${reinspectEverythingCapture === undefined ? '' : ':native-reinspect'}`;
   // Target-home work is completed before the account-home command opens. The returned
   // capabilities are rechecked under the source row locks before the cleanup SQL uses keys.
   const bulkHistoryDispositions =
@@ -188,7 +198,7 @@ export async function purgeOwnedGraphPage(pool: Pool, input: OwnedGraphInput): P
       receipt: {
         actorAccountId: accountId,
         kind: 'library.account-graph.purge',
-        key: normalizeCommandKey({ kind: 'account', id: accountId }, `graph:${segment}:${ordinal}`),
+        key: normalizeCommandKey({ kind: 'account', id: accountId }, receiptKey),
         digest,
       },
       authorization: {
@@ -373,7 +383,13 @@ export async function purgeOwnedGraphPage(pool: Pool, input: OwnedGraphInput): P
         return noEffect({ kind, removed: removed.rowCount ?? 0, parent: null, retain: false, blocked: false });
       }
       if (kind === 'native_source_capture') {
-        const capture = await nativeCapture.run(tx, { ...args, after_id: after });
+        const capture =
+          reinspectEverythingCapture === undefined
+            ? await nativeCapture.run(tx, args)
+            : {
+                id: reinspectEverythingCapture,
+                collectionId: builtinCollectionId(accountId, { kind: 'everything' }),
+              };
         if (!capture)
           return noEffect({ kind, removed: 0, parent: null, retain: false, blocked: false, nativeDone: true });
         const page = await retireNativeCollectionCapturePage(tx, {
@@ -390,7 +406,12 @@ export async function purgeOwnedGraphPage(pool: Pool, input: OwnedGraphInput): P
           retain: false,
           blocked,
           nativeDone: page.status !== 'progress',
-          ...(blocked ? { pendingCollection: capture.collectionId } : {}),
+          ...(blocked
+            ? {
+                pendingCollection: capture.collectionId,
+                nativeHoldBlocked: page.status === 'blocked' && page.reason === 'live_hold',
+              }
+            : {}),
         };
         if (value.removed === 0) return noEffect(value);
         return {
@@ -588,7 +609,7 @@ export async function purgeOwnedGraphPage(pool: Pool, input: OwnedGraphInput): P
           removed += controls;
           hasMore = controls >= 98;
         }
-        if (kind === 'collection_listing_history') hasMore = removed >= 100;
+        if (kind === 'collection_listing_history' || kind === 'passage_notebook_import') hasMore = removed >= 100;
       }
       const value = { kind, removed, parent: null, retain: false, blocked: false, ...(hasMore ? { hasMore } : {}) };
       return {
