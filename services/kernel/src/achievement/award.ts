@@ -60,7 +60,10 @@ export async function applyAchievementEvidence(
     publication_epoch: evidence.contentPublication?.epoch ?? null,
     publication_position: evidence.contentPublication ? BigInt(evidence.contentPublication.position) : null,
   });
-  const definitions = await unearnedDefinitions.run(client, { account_id: accountId, occurred_at: evidence.occurredAt });
+  const definitions = await unearnedDefinitions.run(client, {
+    account_id: accountId,
+    occurred_at: evidence.occurredAt,
+  });
   const windows = new Map<string, typeof definitions>();
   for (const definition of definitions) {
     if (requiredContributions(definition, source) === 0) continue;

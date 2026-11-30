@@ -4,7 +4,10 @@ import evidencePrefix from './evidence-prefix.sql';
 
 type StoredAchievementDates = Readonly<{ startsOn: string | null; endsOn: string | null }>;
 
-export function achievementActiveWindow({ startsOn, endsOn }: StoredAchievementDates): AchievementActiveWindow | undefined {
+export function achievementActiveWindow({
+  startsOn,
+  endsOn,
+}: StoredAchievementDates): AchievementActiveWindow | undefined {
   return startsOn !== null && endsOn !== null ? { startsOn, endsOn } : undefined;
 }
 
