@@ -50,7 +50,7 @@ test('an existing scoped route retains its own hidden context in a plain GET for
 
 test('available route filters report active conditions while preserving the one query', () => {
   const state = reduceHeaderSearchState(initialHeaderSearchState(), { type: 'focus' });
-  const markup = renderToStaticMarkup(
+  const markup = renderConnected(
     createElement(HeaderSearchView, {
       id: 'one',
       state,
@@ -120,7 +120,7 @@ test('desktop search remains one named search form at rest and while expanded wi
 test('the expanded panel extends the query form without a separate focus surface', () => {
   const rest = initialHeaderSearchState();
   const render = (state: typeof rest) =>
-    renderToStaticMarkup(createElement(HeaderSearchView, { id: 'desktop', state, locale: 'en', region: null }));
+    renderConnected(createElement(HeaderSearchView, { id: 'desktop', state, locale: 'en', region: null }));
   const markup = render(reduceHeaderSearchState(rest, { type: 'focus' }));
   const form = (html: string) => html.match(/<form\b[^>]*>/u)?.[0];
   expect(form(markup)).toBeDefined();
