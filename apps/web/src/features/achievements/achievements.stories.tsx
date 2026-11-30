@@ -256,7 +256,7 @@ export const OperatorLarge: Story = {
 
 export const MemberPagination: Story = {
   tags: ['!dev'],
-  render: MemberLarge.render,
+  render: () => <PageStory visitor="Signed In" path="/achievements" prepareFixture={prepareLargeAchievements} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const first = /Community contributor 001/;

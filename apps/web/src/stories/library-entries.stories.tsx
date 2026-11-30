@@ -309,8 +309,11 @@ export const MemberSparse: Story = {
   beforeEach: () => memberShelf('sparse'),
   render: () => <PageStory visitor="Signed In" credentialMode="session" path="/library?layout=table" />,
   play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text;
+    await expect(await canvas.findByRole('link', { name: first })).toBeVisible();
     await waitFor(() => expect(mountedShelfRows(canvasElement)).toHaveLength(3));
-    await expect(within(canvasElement).queryByRole('link', { name: m.library_next_page() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.library_next_page() })).toBeNull();
   },
 };
 

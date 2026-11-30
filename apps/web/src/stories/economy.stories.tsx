@@ -140,7 +140,7 @@ export const WalletLastPages: Story = {
 
 export const WalletPagination: Story = {
   tags: ['!dev'],
-  render: Wallet.render,
+  render: () => <PageStory visitor="Signed In" path={walletPath} prepareFixture={largeWallet} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const statementTitle = m.economy_statement_asset({ asset: 'TEST-CREDIT' });
