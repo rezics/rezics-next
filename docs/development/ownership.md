@@ -12,13 +12,12 @@ may still use temporary subagents directly without opening a new project worker 
 
 ## Owner communication
 
-Talk directly to the responsible peers for implementation, integration and acceptance. Keep routine progress,
-results and completion evidence in the visible owner record.
+Owners may contact anyone directly, including the Supermanager. Use direct conversation for questions,
+feedback, coordination and useful handoffs. Keep routine progress, results and completion evidence in the visible
+owner record. Share updates when requested or when they help the recipient's work.
 
-Contact the coordinator only when it has a concrete action to take, such as allocating a shared resource,
-resolving an issue the owners cannot settle, or obtaining a maintainer decision. State the action needed and link
-the relevant evidence. When the maintainer asks for status, the coordinator reads current owner records and reports
-the verified state.
+When the maintainer asks for project status, the coordinator reads the current owner records and reports the
+verified state.
 
 ## Feedback is not a gate
 
