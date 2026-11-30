@@ -14,6 +14,7 @@ export async function editorDOM<T>(operation: () => Promise<T> | T): Promise<T> 
     DocumentFragment: window.DocumentFragment,
     Text: window.Text,
     MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
     DOMParser: window.DOMParser,
     Event: window.Event,
     KeyboardEvent: window.KeyboardEvent,
