@@ -1,0 +1,385 @@
+package com.rezics.mobile;
+
+import android.util.AtomicFile;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Explicitly downloaded publication chapters, scoped to their issuing Web host. */
+final class OfflineChapterStore {
+    static final int MAX_CHAPTERS = 8;
+    private static final int MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_ENCODED_DOCUMENT_BYTES = (MAX_DOCUMENT_BYTES + 2) / 3 * 4;
+    private static final int MAX_FILE_BYTES = 3 * 1024 * 1024;
+    private static final String HOSTED_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+    private static final Pattern ID = Pattern.compile(HOSTED_ID);
+    private static final Pattern POSITION_REVISION = Pattern.compile(
+        "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+    );
+    private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
+    private static final Pattern BODY_LANGUAGE = Pattern.compile("[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*");
+    private static final Pattern BASE64 = Pattern.compile("[A-Za-z0-9+/]++={0,2}");
+    private static final Pattern PATH = Pattern.compile(
+        "/(en|zh-Hant|zh-Hans|ja|ko|de|fr|es)/books/(" + HOSTED_ID + ")/read"
+    );
+    // The Activity and plugin instances share the same bounded set of slots.
+    private static final Object FILE_LOCK = new Object();
+
+    private final List<AtomicFile> files = new ArrayList<>(MAX_CHAPTERS);
+    private final String origin;
+
+    OfflineChapterStore(File noBackupDirectory, String origin) {
+        this.origin = origin;
+        for (int slot = 0; slot < MAX_CHAPTERS; slot++) {
+            String name = slot == 0 ? "offline-chapter.json" : "offline-chapter-" + slot + ".json";
+            files.add(new AtomicFile(new File(noBackupDirectory, name)));
+        }
+    }
+
+    record Chapter(String locale, String catalogue, String release, String occurrence, String post,
+        String revision, String sha256, String language) {
+        String href() {
+            return "/" + locale + "/books/" + catalogue + "/read?view=chapter&release=" + release
+                + "&occurrence=" + occurrence + "&bodyPost=" + post + "&bodyRevision=" + revision
+                + "&bodySha256=" + sha256 + (language == null ? "" : "&bodyLanguage=" + language);
+        }
+    }
+
+    record Position(String blockId, int offset) {}
+
+    record Entry(String href, String publicationTitle, String chapterTitle) {}
+
+    static final class FullException extends IOException {
+        FullException() {
+            super("The offline chapter library is full");
+        }
+    }
+
+    // This revision guards removal of the saved device position.
+    record LocalPosition(String revision, Position position) {}
+
+    private record ScopedPosition(String viewer, LocalPosition value) {}
+
+    private record Download(Chapter chapter, JSONObject manifest, ScopedPosition position) {
+        Download withPosition(ScopedPosition next) {
+            return new Download(chapter, manifest, next);
+        }
+    }
+
+    private record StoredDownload(AtomicFile file, Download download) {}
+
+    static Chapter parseHref(String origin, String href) {
+        if (origin == null || href == null || href.length() > 1024) return null;
+        URI uri = MobileLinks.parse(href.startsWith("/") ? origin + href : href);
+        if (uri == null || !origin.equals(uri.getScheme() + "://" + uri.getRawAuthority())
+            || uri.getRawFragment() != null) return null;
+        Matcher path = PATH.matcher(uri.getRawPath());
+        if (!path.matches()) return null;
+
+        Map<String, String> query = NativeSignIn.parseQuery(uri.getRawQuery());
+        String view = query.get("view");
+        String release = query.get("release");
+        String occurrence = query.get("occurrence");
+        String post = query.get("bodyPost");
+        String revision = query.get("bodyRevision");
+        String sha256 = query.get("bodySha256");
+        String language = query.get("bodyLanguage");
+        int expectedKeys = 5 + (view == null ? 0 : 1) + (language == null ? 0 : 1);
+        if (query.size() != expectedKeys || (view != null && !"chapter".equals(view))
+            || !matches(ID, release) || !matches(ID, occurrence) || !matches(ID, post) || !matches(ID, revision)
+            || !matches(SHA256, sha256) || (language != null && (language.length() > 63
+            || !matches(BODY_LANGUAGE, language)))) return null;
+        return new Chapter(path.group(1), path.group(2), release, occurrence, post, revision, sha256, language);
+    }
+
+    String readLastHref() {
+        synchronized (FILE_LOCK) {
+            for (AtomicFile file : filesByRecentUpdate()) {
+                try {
+                    Download download = readDownload(file);
+                    if (download != null) return download.chapter().href();
+                } catch (IOException unreadable) {
+                    // Another intact download can still supply the launch route.
+                }
+            }
+            return null;
+        }
+    }
+
+    List<Entry> list() throws IOException {
+        synchronized (FILE_LOCK) {
+            List<Entry> entries = new ArrayList<>(MAX_CHAPTERS);
+            for (AtomicFile file : filesByRecentUpdate()) {
+                Download download = readDownload(file);
+                if (download == null) continue;
+                JSONObject manifest = download.manifest();
+                JSONObject occurrence = manifest.optJSONObject("resolution").optJSONObject("occurrence");
+                entries.add(new Entry(download.chapter().href(), text(manifest, "publicationTitle"), text(occurrence, "title")));
+            }
+            return entries;
+        }
+    }
+
+    boolean contains(Chapter chapter) throws IOException {
+        synchronized (FILE_LOCK) {
+            return find(chapter) != null;
+        }
+    }
+
+    JSONObject read(Chapter chapter) throws IOException {
+        synchronized (FILE_LOCK) {
+            StoredDownload stored = find(chapter);
+            return stored == null ? null : stored.download().manifest();
+        }
+    }
+
+    void write(Chapter chapter, JSONObject manifest) throws IOException, JSONException {
+        if (!matchesManifest(chapter, manifest)) throw new IllegalArgumentException("Invalid offline chapter");
+        synchronized (FILE_LOCK) {
+            AtomicFile available = null;
+            for (AtomicFile file : files) {
+                Download previous = readDownload(file);
+                if (previous == null) {
+                    if (available == null) available = file;
+                } else if (chapter.equals(previous.chapter())) {
+                    writeDownload(file, new Download(chapter, manifest, previous.position()));
+                    return;
+                }
+            }
+            if (available == null) throw new FullException();
+            writeDownload(available, new Download(chapter, manifest, null));
+        }
+    }
+
+    void remove(Chapter chapter) throws IOException {
+        synchronized (FILE_LOCK) {
+            StoredDownload stored = find(chapter);
+            if (stored == null) return;
+            AtomicFile file = stored.file();
+            file.delete();
+            try (FileInputStream remaining = file.openRead()) {
+                throw new IOException("Could not remove offline chapter");
+            } catch (FileNotFoundException removed) {
+                // Removal is complete when AtomicFile can no longer open the retained record.
+            }
+        }
+    }
+
+    LocalPosition readPosition(Chapter chapter, String viewer) throws IOException {
+        requireViewer(viewer);
+        synchronized (FILE_LOCK) {
+            StoredDownload stored = find(chapter);
+            return stored == null ? null : positionFor(stored.download(), viewer);
+        }
+    }
+
+    LocalPosition writePosition(Chapter chapter, String viewer, JSONObject input) throws IOException, JSONException {
+        requireViewer(viewer);
+        Position position = input != null && input.length() == 2 ? parsePosition(input) : null;
+        if (position == null) throw new IllegalArgumentException("Invalid device reading position");
+        synchronized (FILE_LOCK) {
+            StoredDownload stored = find(chapter);
+            if (stored == null) throw new IllegalArgumentException("The exact chapter is not downloaded");
+            Download download = stored.download();
+            LocalPosition previous = positionFor(download, viewer);
+            if (previous != null && position.equals(previous.position())) return previous;
+            LocalPosition next = new LocalPosition(UUID.randomUUID().toString(), position);
+            writeDownload(stored.file(), download.withPosition(new ScopedPosition(viewer, next)));
+            return next;
+        }
+    }
+
+    boolean removePosition(Chapter chapter, String viewer, String revision) throws IOException, JSONException {
+        requireViewer(viewer);
+        if (!matches(POSITION_REVISION, revision)) throw new IllegalArgumentException("Invalid device position revision");
+        synchronized (FILE_LOCK) {
+            StoredDownload stored = find(chapter);
+            if (stored == null) return false;
+            Download download = stored.download();
+            LocalPosition current = positionFor(download, viewer);
+            if (current == null || !revision.equals(current.revision())) return false;
+            writeDownload(stored.file(), download.withPosition(null));
+            return true;
+        }
+    }
+
+    private List<AtomicFile> filesByRecentUpdate() {
+        List<AtomicFile> sorted = new ArrayList<>(files);
+        sorted.sort(Comparator.comparingLong((AtomicFile file) -> file.getBaseFile().lastModified()).reversed());
+        return sorted;
+    }
+
+    private StoredDownload find(Chapter chapter) throws IOException {
+        for (AtomicFile file : files) {
+            Download download = readDownload(file);
+            if (download != null && chapter.equals(download.chapter())) return new StoredDownload(file, download);
+        }
+        return null;
+    }
+
+    private void writeDownload(AtomicFile file, Download download) throws IOException, JSONException {
+        JSONObject record = new JSONObject().put("origin", origin).put("href", download.chapter().href())
+            .put("manifest", download.manifest());
+        ScopedPosition scoped = download.position();
+        if (scoped != null) {
+            LocalPosition value = scoped.value();
+            record.put("position", new JSONObject().put("viewer", scoped.viewer()).put("revision", value.revision())
+                .put("blockId", value.position().blockId()).put("offset", value.position().offset()));
+        }
+        byte[] bytes = record.toString().getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_FILE_BYTES) throw new IllegalArgumentException("Offline chapter is too large");
+
+        FileOutputStream stream = file.startWrite();
+        try {
+            stream.write(bytes);
+            file.finishWrite(stream);
+        } catch (IOException failure) {
+            file.failWrite(stream);
+            throw failure;
+        }
+        // AtomicFile reports publication failures through logging. Confirm the new record is readable.
+        if (!Arrays.equals(bytes, readBytes(file))) throw new IOException("Could not publish offline chapter");
+    }
+
+    private Download readDownload(AtomicFile file) throws IOException {
+        byte[] bytes = readBytes(file);
+        if (bytes == null) return null;
+        try {
+            JSONObject record = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
+            if (record.length() != 3 + (record.has("position") ? 1 : 0) || !origin.equals(text(record, "origin"))) return null;
+            Chapter chapter = parseHref(origin, text(record, "href"));
+            JSONObject manifest = record.optJSONObject("manifest");
+            if (chapter == null || !matchesManifest(chapter, manifest)) return null;
+            // Optional position metadata is independent of the valid downloaded chapter.
+            return new Download(chapter, manifest, readScopedPosition(record.optJSONObject("position")));
+        } catch (JSONException malformed) {
+            return null;
+        }
+    }
+
+    private static LocalPosition positionFor(Download download, String viewer) {
+        ScopedPosition scoped = download.position();
+        return scoped != null && viewer.equals(scoped.viewer()) ? scoped.value() : null;
+    }
+
+    private static ScopedPosition readScopedPosition(JSONObject input) {
+        if (input == null || input.length() != 4) return null;
+        String viewer = text(input, "viewer");
+        String revision = text(input, "revision");
+        Position position = parsePosition(input);
+        return matches(ID, viewer) && matches(POSITION_REVISION, revision) && position != null
+            ? new ScopedPosition(viewer, new LocalPosition(revision, position)) : null;
+    }
+
+    private static Position parsePosition(JSONObject input) {
+        String blockId = text(input, "blockId");
+        if (blockId == null || blockId.isEmpty() || blockId.length() > 128) return null;
+        if (!(input.opt("offset") instanceof Number number)) return null;
+        double offset = number.doubleValue();
+        if (!(offset >= 0 && offset <= MAX_DOCUMENT_BYTES && offset == Math.floor(offset))) return null;
+        return new Position(blockId, (int) offset);
+    }
+
+    private static void requireViewer(String viewer) {
+        if (!matches(ID, viewer)) throw new IllegalArgumentException("Invalid device position viewer");
+    }
+
+    private static byte[] readBytes(AtomicFile file) throws IOException {
+        try (FileInputStream input = file.openRead()) {
+            if (input.getChannel().size() > MAX_FILE_BYTES) return null;
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count > MAX_FILE_BYTES - output.size()) return null;
+                output.write(buffer, 0, count);
+            }
+            return output.toByteArray();
+        } catch (FileNotFoundException missing) {
+            return null;
+        }
+    }
+
+    private static boolean matchesManifest(Chapter chapter, JSONObject manifest) {
+        if (manifest == null || manifest.length() != 5
+            || !(manifest.opt("version") instanceof Number version) || version.doubleValue() != 1
+            || !"retain-offline".equals(text(manifest, "permission"))
+            || !chapter.locale().equals(text(manifest, "locale"))
+            || !boundedText(manifest, "publicationTitle", 512)) return false;
+
+        JSONObject resolution = manifest.optJSONObject("resolution");
+        if (resolution == null || resolution.length() != 6 + (resolution.has("selectedLanguage") ? 1 : 0)
+            || !"publication".equals(text(resolution, "kind"))
+            || !chapter.catalogue().equals(text(resolution, "catalogueId"))
+            || !chapter.release().equals(text(resolution, "revisionId"))
+            || !matches(ID, text(resolution, "sourceRevisionId"))
+            || (resolution.has("selectedLanguage") && !matchesLanguage(resolution, chapter.language()))) return false;
+
+        JSONObject occurrence = resolution.optJSONObject("occurrence");
+        if (occurrence == null || occurrence.length() != 7 + (occurrence.has("selectedLanguage") ? 1 : 0)
+            || !"chapter".equals(text(occurrence, "kind"))
+            || !"available".equals(text(occurrence, "availability"))
+            || !chapter.occurrence().equals(text(occurrence, "occurrenceId"))
+            || (occurrence.opt("parentId") != JSONObject.NULL && !matches(ID, text(occurrence, "parentId")))
+            || !validPosition(occurrence.opt("position")) || !boundedText(occurrence, "title", 256)
+            || !matchesLanguage(occurrence, chapter.language())) return false;
+
+        JSONObject target = occurrence.optJSONObject("target");
+        if (target == null || target.length() != 4 || !matches(ID, text(target, "threadId"))
+            || !chapter.post().equals(text(target, "postId")) || !chapter.revision().equals(text(target, "revisionId"))
+            || !chapter.sha256().equals(text(target, "sha256"))) return false;
+
+        JSONObject document = resolution.optJSONObject("document");
+        // Web verifies the canonical bytes, digest and text model before rendering.
+        return document != null && document.length() == 5 && "base64".equals(text(document, "encoding"))
+            && "CC0-1.0".equals(text(document, "licence")) && chapter.sha256().equals(text(document, "sha256"))
+            && matches(ID, text(document, "authorId")) && boundedDocument(text(document, "canonicalBytes"));
+    }
+
+    private static boolean boundedDocument(String value) {
+        if (value == null || value.length() < 4 || value.length() > MAX_ENCODED_DOCUMENT_BYTES
+            || value.length() % 4 != 0 || !matches(BASE64, value)) return false;
+        int padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+        return value.length() / 4 * 3 - padding <= MAX_DOCUMENT_BYTES;
+    }
+
+    private static boolean validPosition(Object value) {
+        if (!(value instanceof Number number)) return false;
+        double position = number.doubleValue();
+        return position >= 0 && position <= 9_007_199_254_740_991d && position == Math.floor(position);
+    }
+
+    private static boolean matchesLanguage(JSONObject object, String language) {
+        Object selected = object.opt("selectedLanguage");
+        return selected == null || selected == JSONObject.NULL ? language == null : Objects.equals(language, selected);
+    }
+
+    private static boolean boundedText(JSONObject object, String key, int maxLength) {
+        String value = text(object, key);
+        return value != null && !value.isEmpty() && value.length() <= maxLength;
+    }
+
+    private static String text(JSONObject object, String key) {
+        return object.opt(key) instanceof String value ? value : null;
+    }
+
+    private static boolean matches(Pattern pattern, String value) {
+        return value != null && pattern.matcher(value).matches();
+    }
+}

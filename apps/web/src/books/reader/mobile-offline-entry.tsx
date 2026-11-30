@@ -1,0 +1,54 @@
+import { createRoot } from 'react-dom/client';
+import * as v from 'valibot';
+import { getLocale, type Locale } from '../../paraglide/runtime.js';
+import { m } from '../../paraglide/messages.js';
+import { parseSearch } from '../../router-search';
+import '../../styles.css';
+import { hostedBookVisitSchema } from './address';
+import { DownloadedBookChapters } from './downloaded-chapters';
+import { loadOfflineBookVisit, offlineChapterHref, OfflineBookVisitView } from './native-offline';
+
+const root = createRoot(document.getElementById('reader')!);
+const reload = () => window.location.reload();
+const controller = new AbortController();
+
+window.addEventListener('online', reload);
+window.addEventListener('pagehide', () => controller.abort(), { once: true });
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) reload();
+});
+
+function renderVisit(locale: Locale, visit?: Awaited<ReturnType<typeof loadOfflineBookVisit>>) {
+  root.render(
+    <>
+      <DownloadedBookChapters locale={locale} />
+      <OfflineBookVisitView visit={visit ?? { state: 'offline-unavailable' }} locale={locale} reload={reload} />
+    </>,
+  );
+}
+
+async function openChapter() {
+  const { pathname, search } = window.location;
+  const path = /^\/([^/]+)\/books\/([^/]+)\/read$/.exec(pathname);
+  const input = v.safeParse(hostedBookVisitSchema, {
+    locale: path?.[1],
+    catalogueId: path?.[2],
+    search: parseSearch(search),
+  });
+  const locale = input.success ? input.output.locale : getLocale();
+  document.documentElement.lang = locale;
+  root.render(<p role="status" className="mx-auto max-w-3xl p-4">{m.book_reader_loading({}, { locale })}</p>);
+
+  const visit =
+    input.success && offlineChapterHref(input.output) === pathname + search
+      ? await loadOfflineBookVisit(input.output, controller.signal)
+      : undefined;
+  if (controller.signal.aborted) return;
+
+  renderVisit(locale, visit);
+}
+
+void openChapter().catch(() => {
+  if (controller.signal.aborted) return;
+  renderVisit(getLocale());
+});

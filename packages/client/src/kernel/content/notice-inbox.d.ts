@@ -14,6 +14,7 @@ export type InboxDependencies = Readonly<{
 export declare const INBOX_SELECTIONS: readonly ['all', 'unread'];
 export type InboxSelection = (typeof INBOX_SELECTIONS)[number];
 export declare const DEFAULT_INBOX_SELECTION: InboxSelection;
+export type InboxKindFilter = Extract<NoticeCandidate['kind'], 'mention'>;
 export type InboxItem = Readonly<{
     id: string;
     kind: NoticeCandidate['kind'];
@@ -53,6 +54,7 @@ export type InboxListPage = Readonly<{
         accountId: string;
     }>;
     selection: InboxSelection;
+    kind?: InboxKindFilter;
     actions: Readonly<{
         markSeen: InboxPageMarkSeen | null;
     }>;
@@ -79,6 +81,7 @@ export declare function listNoticeInbox(dependencies: InboxDependencies, account
     limit: number;
     cursor?: string;
     selection?: InboxSelection;
+    kind?: InboxKindFilter;
 }): Promise<InboxListPage>;
 /** Read one owned identity without scanning the rolling page or changing its read state. */
 export declare function readNoticeInboxItem(dependencies: InboxDependencies, accountId: string, noticeId: string): Promise<InboxNoticeDetail>;
