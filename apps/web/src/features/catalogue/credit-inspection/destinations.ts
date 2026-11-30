@@ -1,3 +1,6 @@
+import type { SelectedContext } from '@rezics/composition';
+import { catalogueDigest } from '@rezics/definitions/catalogue';
+import { literaryAddress } from '../literary-reader/navigation';
 import { creditWindowHref } from './navigation';
 import type { CreditAssertion, CreditVisit } from './model';
 
@@ -17,4 +20,33 @@ export function creditDestinationHref(
     creditWindowHref(visit, locale, credit),
     locale,
   );
+}
+
+/** The return address is an expectation for a fresh Edition read. */
+export function editionTranslatorReturn(
+  edition: { id: string; label: string; context: string },
+  credit: CreditAssertion,
+  definition: string,
+  locale: string,
+  realm: string | undefined,
+  context: SelectedContext | undefined,
+): { focus: string; address: string } {
+  const { statement } = credit;
+  const focus = `direct:${statement.property.id}:${catalogueDigest(
+    new TextEncoder().encode(
+      JSON.stringify([
+        edition.id,
+        edition.context,
+        definition,
+        statement.id,
+        statement.rezics.release,
+        statement.rezics.revision,
+        statement.value.content,
+      ]),
+    ),
+  )}`;
+  return {
+    focus,
+    address: literaryAddress({ id: edition.id, label: edition.label, locale, view: 'overview', realm, context, focus }),
+  };
 }
