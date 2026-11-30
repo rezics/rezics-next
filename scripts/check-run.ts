@@ -1388,11 +1388,82 @@ async function assertReviewedWorkingSnapshot(
     throw new CheckRunUnavailable('check-run: reviewed working source or published dev changed during proof');
 }
 
+async function assertReviewedEquivalentSnapshot(
+  record: CheckRunInvocationRecord,
+  coverage: Extract<CheckRunHistoricalSnapshotRetirement['sourceCoverage'], { kind: 'reviewed-equivalent' }>,
+): Promise<void> {
+  const { workspace } = record.snapshot!;
+  const { sourceRevision, indexTree, sourceSha256 } = record.binding;
+  const dev = ['rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'];
+  const published = git(workspace, dev, sourceReplayGitEnv);
+  const ancestor = (base: string, tip: string) =>
+    gitResult(workspace, ['merge-base', '--is-ancestor', base, tip], sourceReplayGitEnv).exitCode === 0;
+  const base = singleParent(workspace, sourceRevision, sourceReplayGitEnv);
+  const clean = () =>
+    git(
+      workspace,
+      ['--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=normal'],
+      sourceReplayGitEnv,
+    ) === '';
+  if (
+    !base ||
+    git(workspace, ['rev-parse', `${coverage.commit}^{commit}`], sourceReplayGitEnv) !== coverage.commit ||
+    !ancestor(base, coverage.commit) ||
+    !ancestor(coverage.commit, published) ||
+    git(workspace, ['rev-parse', `${sourceRevision}^{tree}`], sourceReplayGitEnv) !== indexTree ||
+    !clean() ||
+    !sameSourcePaths(
+      changedSourcePaths(workspace, base, sourceRevision),
+      coverage.paths.map(({ original }) => original),
+    )
+  )
+    throw new CheckRunUnavailable('check-run: reviewed equivalent source needs a clean authored stage and every path');
+
+  const replacements = coverage.paths.flatMap(({ replacements }) => replacements);
+  const touched = new Map<string, Set<string>>();
+  for (const { commit, path } of replacements) {
+    let paths = touched.get(commit);
+    if (!paths) {
+      const parent = singleParent(workspace, commit, sourceReplayGitEnv);
+      if (
+        !parent ||
+        git(workspace, ['rev-parse', `${commit}^{commit}`], sourceReplayGitEnv) !== commit ||
+        !ancestor(commit, coverage.commit)
+      )
+        throw new CheckRunUnavailable('check-run: reviewed replacement commit is outside the pinned published history');
+      paths = new Set(changedSourcePaths(workspace, parent, commit));
+      touched.set(commit, paths);
+    }
+    if (!paths.has(path))
+      throw new CheckRunUnavailable('check-run: reviewed replacement commit did not change its path');
+  }
+
+  const destinationPaths = [...new Set(replacements.map(({ path }) => path))];
+  const entries = gitResult(
+    workspace,
+    [...sourceReplayTree, coverage.commit, '--', ...destinationPaths],
+    sourceReplayGitEnv,
+  );
+  if (
+    entries.exitCode !== 0 ||
+    entries.stdout.toString('utf8').split('\0').filter(Boolean).length !== destinationPaths.length ||
+    !hasPublishedStagedPaths(workspace, coverage.commit, published, destinationPaths)
+  )
+    throw new CheckRunUnavailable('check-run: reviewed replacement paths differ from the pinned published tree');
+  if (
+    (await inputFingerprint(workspace, workspaceFiles(workspace))) !== sourceSha256 ||
+    !clean() ||
+    git(workspace, dev, sourceReplayGitEnv) !== published
+  )
+    throw new CheckRunUnavailable('check-run: reviewed equivalent source or published dev changed during proof');
+}
+
 async function assertPublishedSnapshot(
   record: CheckRunInvocationRecord,
   coverage?: CheckRunHistoricalSnapshotRetirement['sourceCoverage'],
 ): Promise<void> {
   if (coverage?.kind === 'reviewed-working') return assertReviewedWorkingSnapshot(record, coverage);
+  if (coverage?.kind === 'reviewed-equivalent') return assertReviewedEquivalentSnapshot(record, coverage);
   const snapshot = record.snapshot!;
   const workspace = snapshot.workspace;
   const revision = record.binding.sourceRevision;

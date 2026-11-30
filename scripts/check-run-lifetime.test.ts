@@ -1523,6 +1523,90 @@ test('maintenance verifies an exact nonempty overlay on an already published bas
   });
 });
 
+test('read-only historical proof binds all reviewed equivalents to a clean original and pinned publication', async () => {
+  const root = fixtureRoot();
+  const { candidate, sourceRevision: base } = gitCandidate(root);
+  const options = { stateDirectory: privateDirectory(root, 'state') };
+  writeFileSync(join(candidate, 'source.txt'), 'literal stored text\n');
+  writeFileSync(join(candidate, 'legacy-panel.txt'), 'legacy panel\n');
+  git(candidate, ['add', '--all']);
+  git(candidate, ['commit', '-m', 'original authored stage']);
+  const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
+  const frozen = await prepareCandidateSnapshot(candidate, sourceRevision);
+  const snapshot = { ...frozen, sourceSha256: frozen.sourceHash };
+
+  const published = join(root, 'published');
+  git(candidate, ['worktree', 'add', '-b', 'published', published, base]);
+  writeFileSync(join(published, 'selector.txt'), 'validated selector\n');
+  writeFileSync(join(published, 'current-panel.txt'), 'resolved panel\n');
+  git(published, ['add', '--all']);
+  git(published, ['commit', '-m', 'land replacement owner paths']);
+  const replacement = git(published, ['rev-parse', 'HEAD']);
+  writeFileSync(join(published, 'selector.txt'), 'validated selector and digest\n');
+  git(published, ['commit', '-am', 'qualify and amend the replacement']);
+  const covering = git(published, ['rev-parse', 'HEAD']);
+  git(published, ['update-ref', 'refs/remotes/origin/dev', covering]);
+
+  const registration = await registerCheckRunInvocation(
+    { ...binding(), sourceRevision, indexTree: frozen.indexTree, sourceSha256: frozen.sourceHash },
+    { ...options, candidateWorkspace: candidate, snapshot, returns: [] },
+  );
+  const { invocationId, nonce } = registration;
+  const physical = { host: 'a', run: 'original-run-1' };
+  await markCheckRunQueued(invocationId, nonce, options);
+  await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
+  await cancelCheckRunInvocation(invocationId, nonce, 2, options);
+  const original = await setCheckRunUnknown(invocationId, nonce, '', { ...options, preCommandPhysical: physical });
+  const observation = reconcileCheckRunPhysicalCleanup(physical, original, precommandCleanup(), 'unknown');
+  if (observation.disposition !== 'physical-cleanup') throw new Error('expected bound cleanup');
+  const settled = await acceptCheckRunPhysicalCleanup(invocationId, observation.observation, options);
+  const coverage = {
+    kind: 'reviewed-equivalent',
+    commit: covering,
+    evidence: 'The published selector and panel retain the exact selected range.',
+    paths: [
+      {
+        original: 'source.txt',
+        replacements: [{ commit: replacement, path: 'selector.txt' }],
+        rationale: 'Exact range.',
+      },
+      {
+        original: 'legacy-panel.txt',
+        replacements: [{ commit: replacement, path: 'current-panel.txt' }],
+        rationale: 'Same controls.',
+      },
+    ],
+  } as const;
+  const verify = (paths = coverage.paths.slice()) =>
+    verifyRegisteredHistoricalCheckRunSnapshot(
+      {
+        schema: 1,
+        invocationId,
+        nonce,
+        physical,
+        bindingSha256: checkRunBindingHash(registration.binding),
+        sourceSha256: frozen.sourceHash,
+        executor: {
+          threadId: randomUUID(),
+          turnId: randomUUID(),
+          itemId: `exec-${randomUUID()}`,
+          exitCode: 75,
+        },
+        sourceCoverage: { ...coverage, paths: paths.map((row) => ({ ...row, replacements: [...row.replacements] })) },
+      },
+      options,
+    );
+
+  await expect(verify(coverage.paths.slice(1))).rejects.toThrow('clean authored stage and every path');
+  await expect(verify()).resolves.toBeUndefined();
+  chmodSync(join(published, 'selector.txt'), 0o755);
+  git(published, ['commit', '-am', 'change a covered path mode after review']);
+  git(published, ['update-ref', 'refs/remotes/origin/dev', git(published, ['rev-parse', 'HEAD'])]);
+  await expect(verify()).rejects.toThrow('replacement paths differ from the pinned published tree');
+  expect(await getCheckRunStatus(invocationId, options)).toEqual(settled);
+  expect(existsSync(snapshot.workspace)).toBe(true);
+});
+
 test('maintenance verifies clean replay with exact Web locale transitions', async () => {
   const root = fixtureRoot();
   const { candidate } = gitCandidate(root);
