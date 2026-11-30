@@ -15,8 +15,10 @@ import { subjectRelayIntent } from '../../src/search/subject-relay-recovery.ts';
 import { createDriverClient, type DriverClient } from './support/driver-client.ts';
 import { searchProxy } from './support/outcome-proxy.ts';
 import type { ReleasedTransportBarrier } from './support/released-discovery-runtime.ts';
+import { retainSubjectPublicationReceipt } from './support/subject-publication-receipt.ts';
 
 type Point = { epoch: number | null; position: string };
+type Birth = { epoch: number; position: string };
 type Claim = Extract<RelayScheduleObservation, { kind: 'claim' }>;
 type Writer = {
   incarnation: string;
@@ -96,6 +98,7 @@ async function publishBook(driver: SearchDriver) {
     .replaceAll('-', '')
     .replace(/[0-9]/g, (digit) => 'abcdefghij'[Number(digit)]!)}`;
   const started = Date.now();
+  const sentAtMs = performance.now();
   const response = await driver.request(
     'editor',
     'POST',
@@ -103,11 +106,27 @@ async function publishBook(driver: SearchDriver) {
     { type: 'schema:Book', labels: { en: title } },
     { 'Idempotency-Key': JSON.stringify(randomUUID()) },
   );
+  const acknowledgedAtMs = performance.now();
   expect(response.status).toBe(201);
   const { id, release } = response.body.subject as { id: string; release: string };
   expect(id).toBeString();
   expect(release).toBe(bundledDigest);
-  return { id, title, started, home: subjectPartition(id) };
+  return { id, title, started, home: subjectPartition(id), enqueueBracketMs: [sentAtMs, acknowledgedAtMs] as const };
+}
+
+function settlementEvidence(book: { id: string; home: number }, row: Writer, version: number) {
+  return {
+    atMs: performance.now(),
+    timing: 'first-observed',
+    id: book.id,
+    home: book.home,
+    incarnation: row.incarnation,
+    epoch: row.owner_epoch,
+    sourcePosition: row.source_position,
+    physicalVersion: String(version),
+    visibleTransactionId: row.visible_transaction_id,
+    settledTransactionId: row.settled_transaction_id,
+  };
 }
 
 async function publishInAnotherHome(driver: SearchDriver, blockedHome: number) {
@@ -142,6 +161,7 @@ async function publiclyVisible(driver: SearchDriver, book: Awaited<ReturnType<ty
 }
 
 test('installed Subject publication recovers a lost bulk ACK while an independent home completes', async () => {
+  const fixtureStartedAtMs = performance.now();
   const endpoint = process.env.OPENSEARCH_URL;
   const databaseUrl = process.env.DATABASE_URL;
   if (!endpoint || !databaseUrl) throw new Error('Requires the native Search test node and kernel database');
@@ -185,7 +205,7 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
         )
       ).rows[0] ?? { epoch: null, position: '0' };
     const birth = async (book: Awaited<ReturnType<typeof publishBook>>) => {
-      const { rows } = await native.query<Point>(
+      const { rows } = await native.query<Birth>(
         `SELECT epoch,position::text FROM core.outbox WHERE partition_no=$1 AND subject=$2
          AND type='com.rezics.subject.created.v1'`,
         [book.home, book.id],
@@ -195,22 +215,15 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     };
     const covers = (current: Point, published: Point) =>
       current.epoch === published.epoch && BigInt(current.position) >= BigInt(published.position);
-
-    const normal = await publishBook(driver);
-    await publiclyVisible(driver, normal, normal.started + 15_000);
-    const normalBirth = await birth(normal);
-    await eventually(
-      Date.now() + 60_000,
-      'Normal Subject checkpoint did not cover the Book birth',
-      () => checkpoint(normal.home),
-      (current) => covers(current, normalBirth),
-    );
-
-    await driver.indexing('paused');
-    const book = await publishBook(driver);
-    const published = await birth(book);
-    const before = await checkpoint(book.home);
-    expect(covers(before, published)).toBe(false);
+    const observeCheckpoint = async (home: number, published: Birth, deadline: number, detail: string) => {
+      const point = await eventually(
+        deadline,
+        detail,
+        () => checkpoint(home),
+        (current) => covers(current, published),
+      );
+      return { ...point, atMs: performance.now(), timing: 'first-observed', consumer, home };
+    };
     const writer = async (book: { home: number; id: string }) =>
       (
         await native.query<Writer>(
@@ -232,6 +245,44 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
       assertCompleteSearch(body);
       return body.hits.hits;
     };
+    const observeSettled = async (book: Awaited<ReturnType<typeof publishBook>>, born: Birth) => {
+      const row = await writer(book);
+      expect(row).toMatchObject({
+        incarnation,
+        owner_epoch: born.epoch,
+        dispatch_state: 'settled',
+        writer_token: null,
+        visible_transaction_id: expect.any(String),
+      });
+      expect(row!.visible_transaction_id).toBe(row!.settled_transaction_id);
+      const hits = await visible(book);
+      expect(hits).toEqual([
+        expect.objectContaining({
+          _index: index,
+          _id: book.id,
+          _version: Number(row!.source_position),
+          _source: expect.objectContaining({ id: book.id, names: [book.title] }),
+        }),
+      ]);
+      return settlementEvidence(book, row!, hits[0]!._version);
+    };
+
+    const normal = await publishBook(driver);
+    await publiclyVisible(driver, normal, normal.started + 15_000);
+    const normalBirth = await birth(normal);
+    const normalCheckpoint = await observeCheckpoint(
+      normal.home,
+      normalBirth,
+      Date.now() + 60_000,
+      'Normal Subject checkpoint did not cover the Book birth',
+    );
+    const normalSettlement = await observeSettled(normal, normalBirth);
+
+    await driver.indexing('paused');
+    const book = await publishBook(driver);
+    const published = await birth(book);
+    const before = await checkpoint(book.home);
+    expect(covers(before, published)).toBe(false);
     expect(await writer(book)).toBeUndefined();
     expect(await visible(book)).toEqual([]);
 
@@ -250,12 +301,12 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     lostAck = proxy.barrier({ ...bulk, phase: 'response' });
     await driver.indexing('running');
     await reached(lostAck, 'Original Subject bulk did not return from OpenSearch');
-    const { events: interruptedSchedule } = await capturedSchedule(managed);
-    const interruptedClaim = lastClaim(interruptedSchedule, consumer, book.home);
+    const interruptedSchedule = await capturedSchedule(managed);
+    const interruptedClaim = lastClaim(interruptedSchedule.events, consumer, book.home);
     if (!interruptedClaim) throw new Error('Original worker did not record the held Subject claim');
     expect(BigInt(interruptedClaim.through)).toBeGreaterThanOrEqual(BigInt(published.position));
     expect(
-      interruptedSchedule.some(
+      interruptedSchedule.events.some(
         (event) =>
           event.kind === 'scan' &&
           event.consumer === consumer &&
@@ -264,13 +315,12 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
           event.homes.some(({ partition, through }) => partition === book.home && through === interruptedClaim.through),
       ),
     ).toBe(true);
-    expect(releasedClaim(interruptedSchedule, interruptedClaim)).toBeUndefined();
+    expect(releasedClaim(interruptedSchedule.events, interruptedClaim)).toBeUndefined();
     nextSend = proxy.barrier({ ...bulk, phase: 'request' });
     const replacement = await managed.restartWorker({ interrupt: true });
     expect(replacement.interruptedWorker).toEqual({ pid, signal: 'SIGKILL' });
     const nextPid = replacement.resources.filter((item) => item.kind === 'worker_process').at(-1)?.pid;
-    expect(nextPid).toBeNumber();
-    expect(nextPid).not.toBe(pid);
+    if (!nextPid || nextPid === pid) throw new Error('The installed Subject worker was not replaced');
 
     const original = await writer(book);
     const hits = await visible(book);
@@ -304,29 +354,13 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     const independent = await publishInAnotherHome(driver, book.home);
     const independentBirth = await birth(independent);
     const independentDeadline = Date.now() + 60_000;
-    await eventually(
+    const independentCheckpoint = await observeCheckpoint(
+      independent.home,
+      independentBirth,
       independentDeadline,
       'The independent Subject home did not complete while original dispatch proof was held',
-      () => checkpoint(independent.home),
-      (point) => covers(point, independentBirth),
     );
-    const independentWriter = await writer(independent);
-    expect(independentWriter).toMatchObject({
-      incarnation,
-      owner_epoch: independentBirth.epoch,
-      dispatch_state: 'settled',
-      writer_token: null,
-      visible_transaction_id: expect.any(String),
-    });
-    expect(independentWriter!.visible_transaction_id).toBe(independentWriter!.settled_transaction_id);
-    expect(await visible(independent)).toEqual([
-      expect.objectContaining({
-        _index: index,
-        _id: independent.id,
-        _version: Number(independentWriter!.source_position),
-        _source: expect.objectContaining({ id: independent.id, names: [independent.title] }),
-      }),
-    ]);
+    const independentSettlement = await observeSettled(independent, independentBirth);
     expect(await writer(book)).toEqual(original);
     expect(await checkpoint(book.home)).toEqual(before);
     expect(await visible(book)).toEqual([hit]);
@@ -356,15 +390,16 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     expect(BigInt(recovered!.writer_position!)).toBeGreaterThan(BigInt(original!.writer_position!));
     expect(await checkpoint(book.home)).toEqual(before);
     expect(await visible(book)).toEqual([hit]);
+    const originalSettlement = settlementEvidence(book, recovered!, hit._version);
 
     lostAck.release();
     nextSend.release();
     const deadline = Date.now() + 60_000;
-    await eventually(
+    const recoveredCheckpoint = await observeCheckpoint(
+      book.home,
+      published,
       deadline,
       'Recovered Subject checkpoint did not cover the Book birth',
-      () => checkpoint(book.home),
-      (current) => covers(current, published),
     );
     const settled = await writer(book);
     expect(settled).toMatchObject({
@@ -394,7 +429,7 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     );
     await publiclyVisible(driver, book, deadline);
     await publiclyVisible(driver, independent, deadline);
-    await eventually(
+    const replacementSchedule = await eventually(
       deadline,
       'Replacement worker did not record a completed grant for the recovered Subject home',
       () => capturedSchedule(managed),
@@ -403,6 +438,53 @@ test('installed Subject publication recovers a lost bulk ACK while an independen
     expect((await driver.request('anonymous', 'GET', '/v1/definitions/active')).body).toEqual(release.body);
     expect((await subjectGenerations(search, prefix)).active).toBe(generation);
     expect(await readSubjectIndexUuid(search, prefix, generation)).toBe(incarnation);
+
+    const scope = { consumer, incarnation };
+    const bookEvidence = (
+      { id, home, enqueueBracketMs }: Awaited<ReturnType<typeof publishBook>>,
+      birth: Birth,
+      checkpoint: Awaited<ReturnType<typeof observeCheckpoint>>,
+      settlement: ReturnType<typeof settlementEvidence>,
+    ) => ({ id, home, enqueueBracketMs, birth, checkpoint, settlement });
+    const scheduleEvidence = (workerPid: number, snapshot: Awaited<ReturnType<typeof capturedSchedule>>) => ({
+      clock: 'worker-monotonic',
+      workerPid,
+      dropped: snapshot.dropped,
+      ordinarySubjectQueue: {
+        ...scope,
+        intervalMs: [0, snapshot.sampledAtMs],
+        books: [],
+        scheduleObservations: snapshot.events,
+      },
+    });
+    await retainSubjectPublicationReceipt({
+      version: 1,
+      fixture: 'installed-subject-recovery',
+      release: release.body,
+      generation,
+      interruption: {
+        book: book.id,
+        predecessor: before,
+        originalTransaction: original!.writer_transaction_id,
+        originalIntent: original!.relay_intent,
+        originalVersion: String(hit._version),
+        currentVersion: String(current[0]!._version),
+      },
+      'installed-book-observations': {
+        clock: 'fixture-monotonic',
+        ordinarySubjectQueue: {
+          ...scope,
+          intervalMs: [fixtureStartedAtMs, performance.now()],
+          books: [
+            bookEvidence(normal, normalBirth, normalCheckpoint, normalSettlement),
+            bookEvidence(book, published, recoveredCheckpoint, originalSettlement),
+            bookEvidence(independent, independentBirth, independentCheckpoint, independentSettlement),
+          ],
+        },
+      },
+      'interrupted-subject-schedule': scheduleEvidence(pid, interruptedSchedule),
+      'replacement-subject-schedule': scheduleEvidence(nextPid, replacementSchedule),
+    });
   } finally {
     lostAck?.release();
     proof?.release();

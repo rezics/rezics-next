@@ -205,6 +205,72 @@ test('censoring preserves observed phase time and does not turn missing phases i
   assert.deepEqual(observed.phasesMs, { ready: 5, backoff: null, processing: 7, unobserved: null });
 });
 
+test('first-observed frontiers preserve independent proof without supplying exact elapsed time', () => {
+  const first = book(firstId, 7);
+  const second = book(secondId, 8);
+  const firstObserved = { timing: 'first-observed' };
+  const firstSettlement = settle(first, 162, firstObserved);
+  const secondCheckpoint = checkpoint(second, 150, firstObserved);
+  const [observedSettlement, observedCheckpoint] = summarizeSubjectQueue(
+    sample({
+      books: [
+        { ...first, durableAtMs: 110, settlement: firstSettlement, checkpoint: checkpoint(first, 140) },
+        { ...second, durableAtMs: 120, settlement: settle(second, 130), checkpoint: secondCheckpoint },
+      ],
+    }),
+  ).books;
+  assert.deepEqual(observedSettlement.settlement, firstSettlement);
+  assert.equal(observedSettlement.durableToSettlementMs, null);
+  assert.equal(observedSettlement.durableToCheckpointMs, 30);
+  assert.deepEqual(observedCheckpoint.checkpoint, secondCheckpoint);
+  assert.equal(observedCheckpoint.durableToSettlementMs, 10);
+  assert.equal(observedCheckpoint.durableToCheckpointMs, null);
+  assert.equal(observedCheckpoint.phasesMs.unobserved, null);
+
+  const checkpointBeforeReadback = checkpoint(first, 139, firstObserved);
+  const [twoObservations] = summarizeSubjectQueue(
+    sample({
+      books: [
+        {
+          ...first,
+          durableAtMs: 110,
+          settlement: firstSettlement,
+          checkpoint: checkpointBeforeReadback,
+        },
+      ],
+    }),
+  ).books;
+  assert.deepEqual(twoObservations.settlement, firstSettlement);
+  assert.deepEqual(twoObservations.checkpoint, checkpointBeforeReadback);
+  assert.equal(twoObservations.durableToSettlementMs, null);
+  assert.equal(twoObservations.durableToCheckpointMs, null);
+});
+
+test('enqueue brackets are retained only within the window and never supply a durable instant', () => {
+  const original = book(firstId, 7);
+  const report = (enqueueBracketMs) =>
+    summarizeSubjectQueue(
+      sample({
+        books: [
+          { ...original, enqueueBracketMs, settlement: settle(original, 130), checkpoint: checkpoint(original, 140) },
+        ],
+      }),
+    ).books[0];
+
+  for (const bracket of [
+    [105, 120],
+    [110, 110],
+  ]) {
+    const observed = report(bracket);
+    assert.deepEqual(observed.enqueueBracketMs, bracket);
+    assert.equal(observed.durableToSettlementMs, null);
+    assert.equal(observed.durableToCheckpointMs, null);
+  }
+  for (const bracket of [undefined, [110], [90, 110], [110, 210], [110, 105], [110, Infinity]]) {
+    assert.equal(Object.hasOwn(report(bracket), 'enqueueBracketMs'), false);
+  }
+});
+
 test('overlapping intervals cannot double count clipped readiness or phases', () => {
   assert.throws(() =>
     summarizeSubjectQueue(

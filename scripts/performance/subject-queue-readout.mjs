@@ -37,8 +37,21 @@ function inWindow(at, [start, end]) {
   return isTime(at) && at >= start && at <= end;
 }
 
-function age(durableAt, frontierAt, interval) {
-  return inWindow(durableAt, interval) && inWindow(frontierAt, interval) && frontierAt >= durableAt
+function observedEnqueueBracket(bracket, interval) {
+  return (
+    Array.isArray(bracket) &&
+    bracket.length === 2 &&
+    bracket.every((at) => inWindow(at, interval)) &&
+    bracket[0] <= bracket[1]
+  );
+}
+
+function age(durableAt, frontier, interval) {
+  const frontierAt = frontier?.atMs;
+  return frontier?.timing === undefined &&
+    inWindow(durableAt, interval) &&
+    inWindow(frontierAt, interval) &&
+    frontierAt >= durableAt
     ? frontierAt - durableAt
     : null;
 }
@@ -89,14 +102,14 @@ export function summarizeSubjectQueue(capture) {
   const [start, end] = interval;
   const ids = new Set();
   const bookResults = books.map((book) => {
-    const { id, home, birth, durableAtMs, phases = [] } = book;
+    const { id, home, birth, enqueueBracketMs, durableAtMs, phases = [] } = book;
     if (!isIdentity(id) || ids.has(id) || !isHome(home) || !isEpoch(birth?.epoch) || !isPosition(birth?.position))
       throw new Error('Invalid or duplicate Subject Book origin');
     ids.add(id);
     const settlement = exactSettlement(book.settlement, book, incarnation, interval);
     const checkpoint = coveringCheckpoint(book.checkpoint, book, consumer, interval);
-    const durableToSettlementMs = age(durableAtMs, settlement?.atMs, interval);
-    const durableToCheckpointMs = age(durableAtMs, checkpoint?.atMs, interval);
+    const durableToSettlementMs = age(durableAtMs, settlement, interval);
+    const durableToCheckpointMs = age(durableAtMs, checkpoint, interval);
     const phasesMs = { ready: 0, backoff: 0, processing: 0 };
     const lower = isTime(durableAtMs) ? Math.max(start, durableAtMs) : start;
     const upper = checkpoint?.atMs ?? end;
@@ -114,6 +127,7 @@ export function summarizeSubjectQueue(capture) {
       id,
       home,
       birth,
+      ...(observedEnqueueBracket(enqueueBracketMs, interval) && { enqueueBracketMs }),
       settlement,
       checkpoint,
       durableToSettlementMs,

@@ -201,11 +201,14 @@ the field as `null`.
 
 - `books` identifies each original by `id`, `home`, and `birth` (`epoch` and decimal-string `position`). Include
   `durableAtMs` only when the durable enqueue boundary is observed. `core.outbox.recorded_at` records transaction
-  start, and a client ACK can arrive after commit.
+  start, and a client ACK can arrive after commit. `enqueueBracketMs` preserves a request-to-ACK bracket for a
+  fresh publish. The readout leaves exact age unknown when only a bracket is available.
 - For `settlement`, supply `atMs`, `id`, `home`, `incarnation`, `epoch`, decimal-string `sourcePosition` and
   `physicalVersion`, and the exact native `visibleTransactionId` and `settledTransactionId`. The capture must verify
   the original intent with a matching physical readback. For `checkpoint`, independently supply `atMs`, `consumer`,
-  `home`, `epoch`, and decimal-string `position`. Each output frontier can remain unknown independently.
+  `home`, `epoch`, and decimal-string `position`. Use `timing: 'first-observed'` for an `atMs` captured after a
+  positive read. The readout preserves that frontier and leaves exact age unknown. The two frontier observations
+  can arrive in either order.
 - A Book's `phases` can include `{ state, intervalMs }` spans for `ready` (eligible and unclaimed), `backoff`
   (an observed off-grant wait with a definite retry boundary), and `processing` (after actual grant). Leave gaps
   when polling or clock alignment prevents classification. Overlapping recorded spans fail validation. A censored
@@ -225,6 +228,15 @@ the field as `null`.
 
 Only compare queue ages and rates for matched capture windows and workload. This optional readout reports observed
 intervals and custody frontiers. Sustained throughput still requires the comparable native workload.
+
+The installed recovery test returns a JSON receipt through the admitted check's artifact stage when that stage is
+available. Its three windows keep Book observations on the fixture clock and schedule observations on each worker's
+own clock. The fault-injected receipt records exact Book and recovery evidence alongside the observed timestamps.
+
+```sh
+node scripts/performance/search-worker-receipts.mjs <receipt.json> \
+  installed-book-observations interrupted-subject-schedule replacement-subject-schedule
+```
 
 To evaluate a worker change, first restore the same verified publication under the serving routing authority.
 Compare ordinary and ordinary-plus-rebuild windows on that input, then compare candidate and unchanged control
