@@ -1,3 +1,4 @@
+import { QuestionCandidates } from '../../community/realm-latest/question-candidates';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
@@ -297,6 +298,21 @@ function NewThreadEditor({
               <PostComposer
                 initialKey={origin.idempotencyKey}
                 titleRequired
+                renderTitleSuggestions={
+                  !review && editable && board.visibility === 'published' && board.availability === 'available'
+                    ? (title, focusTitle) => (
+                        <QuestionCandidates
+                          key={searchScope}
+                          boardId={origin.boardId}
+                          title={title}
+                          topicIds={discussionSubjects.map((subject) => subject.id)}
+                          locale={getLocale()}
+                          isCurrent={() => lifetime.isEditable(ticket)}
+                          focusTitle={focusTitle}
+                        />
+                      )
+                    : undefined
+                }
                 canSubmit={current && canSubmitThread(origin.purpose, subjectId)}
                 boardId={origin.boardId}
                 slowModeScopeKey={JSON.stringify([

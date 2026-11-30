@@ -676,6 +676,7 @@ type PostComposerProps<T, Context> = {
   initialKey: string;
   initialBody?: DocumentSnapshot;
   titleRequired?: boolean;
+  renderTitleSuggestions?: ((title: string, focusTitle: () => void) => ReactNode) | undefined;
   localDraft?: boolean;
   canSubmit?: boolean;
   /** Current advice gates new drafts without retiring an immutable uncertain command. */
@@ -712,6 +713,7 @@ function PostComposerContent<T, Context = undefined>({
   initialKey,
   initialBody,
   titleRequired = false,
+  renderTitleSuggestions,
   localDraft = true,
   canSubmit = true,
   canStart = true,
@@ -1420,6 +1422,9 @@ function PostComposerContent<T, Context = undefined>({
               }}
               autoComplete="off"
             />
+            {!submitting && !replyIntent.current.unresolved && !acknowledged
+              ? renderTitleSuggestions?.(title, () => titleHost.current?.focus())
+              : null}
           </div>
         ) : null}
         <input type="hidden" name="idempotency_key" value={idempotencyKey} />
