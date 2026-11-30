@@ -7,6 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { readDecisionPage } from '../../moderation/decision-read';
 import { DecisionPageView, DecisionReadStatus } from '../../moderation/decision-page';
 import { decisionReadFailure, prepareDecisionRead } from '../../moderation/decision-read-model';
+import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
 
 export const Route = createFileRoute('/moderation/decisions/$id')({
   beforeLoad: requireSignedIn,
@@ -17,7 +18,7 @@ export const Route = createFileRoute('/moderation/decisions/$id')({
       (id) => readDecisionPage({ data: { id } }),
       abortController.signal,
     );
-    return { ...page, navigationKey: location.state.__TSR_key ?? location.href };
+    return { ...page, readNavigation: privateReaderRouteCoordinates(location) };
   },
   staleTime: 0,
   gcTime: 0,
@@ -34,12 +35,13 @@ export const Route = createFileRoute('/moderation/decisions/$id')({
 function DecisionRoute() {
   const page = Route.useLoaderData();
   const router = useRouter();
-  const navigation = useMemo(
-    () => ({
-      isCurrent: () => (router.state.location.state.__TSR_key ?? router.state.location.href) === page.navigationKey,
+  const navigation = useMemo(() => {
+    const matches = bindPrivateReaderRoute(router, page);
+    return {
+      isCurrent: () => matches(router.state.location),
       subscribe: (retire: () => void) => {
         const leave = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-          if ((toLocation.state.__TSR_key ?? toLocation.href) !== page.navigationKey) retire();
+          if (!matches(toLocation)) retire();
         });
         const reload = router.subscribe('onBeforeLoad', retire);
         return () => {
@@ -47,9 +49,8 @@ function DecisionRoute() {
           reload();
         };
       },
-    }),
-    [router, page.navigationKey, page.readGeneration],
-  );
+    };
+  }, [router, page]);
   return <DecisionPageView page={page} navigation={navigation} />;
 }
 

@@ -13459,5 +13459,12 @@
   "staff_tools_empty": "Für dieses Konto sind keine Mitarbeiterwerkzeuge verfügbar.",
   "staff_tools_loading": "Verfügbare Mitarbeiterwerkzeuge werden geprüft…",
   "staff_tools_title": "Mitarbeiterwerkzeuge",
-  "staff_tools_unavailable": "Einige Mitarbeiterwerkzeuge konnten nicht geprüft werden."
+  "staff_tools_unavailable": "Einige Mitarbeiterwerkzeuge konnten nicht geprüft werden.",
+  "moderation_scope_realm_reports": "Meldungen zu diesem Realm",
+  "moderation_scope_space_reports": "Meldungen zu diesem Space",
+  "report_board_title": "Dieses Forum melden",
+  "report_realm_actions": "Realm-Aktionen",
+  "report_realm_title": "Diesen Realm melden",
+  "report_space_actions": "Space-Aktionen",
+  "report_space_title": "Diesen Space melden"
 }

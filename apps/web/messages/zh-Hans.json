@@ -13513,5 +13513,12 @@
   "staff_tools_empty": "此账号没有可用的员工工具。",
   "staff_tools_loading": "正在检查可用的员工工具…",
   "staff_tools_title": "员工工具",
-  "staff_tools_unavailable": "暂时无法检查部分员工工具。"
+  "staff_tools_unavailable": "暂时无法检查部分员工工具。",
+  "moderation_scope_realm_reports": "关于此社区的举报",
+  "moderation_scope_space_reports": "关于此空间的举报",
+  "report_board_title": "举报此版块",
+  "report_realm_actions": "社区操作",
+  "report_realm_title": "举报此社区",
+  "report_space_actions": "空间操作",
+  "report_space_title": "举报此空间"
 }

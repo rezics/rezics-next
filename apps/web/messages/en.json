@@ -13513,5 +13513,12 @@
   "staff_tools_empty": "No staff tools are available for this account.",
   "staff_tools_loading": "Checking available staff tools…",
   "staff_tools_title": "Staff tools",
-  "staff_tools_unavailable": "Some staff tools could not be checked."
+  "staff_tools_unavailable": "Some staff tools could not be checked.",
+  "moderation_scope_realm_reports": "Reports about this Realm",
+  "moderation_scope_space_reports": "Reports about this Space",
+  "report_board_title": "Report this board",
+  "report_realm_actions": "Realm actions",
+  "report_realm_title": "Report this Realm",
+  "report_space_actions": "Space actions",
+  "report_space_title": "Report this Space"
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
@@ -39,11 +39,13 @@ import { RealmHomeHeader } from './realm-home-header';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CommunityManagementContext, type CommunityManagementOperation } from './community-management';
+import { CommunityQueueLinks, useCommunityQueueTargets } from '../moderation/community/entry';
 import { realmReadingReturn, realmReadingSelection, realmShelfReturn } from './realm-reading-return';
 import type { RealmCompleted, RealmPublicationCompletion } from './realm-community/completion';
 import type { CommunityVisitApplication, RealmShelfTransport } from './contract/visit';
 import { useRealmPublicationCompletion } from './application/publication-completion';
 import { useSpaceReadingReturn, useSupplyingShelfCompletion } from './space-reading';
+import { PostActions } from '../report/content-actions';
 
 export type { RealmShelfTransport } from './contract/visit';
 
@@ -517,6 +519,9 @@ export function SpacePage(props: {
   );
 }
 
+const subscribeWithoutLifetime = () => () => {};
+const currentWithoutLifetime = () => true;
+
 function SpaceHome({
   application,
   page,
@@ -599,6 +604,19 @@ function SpaceHome({
     setAdmissions((previous) => (previous[operation] === admitted ? previous : { ...previous, [operation]: admitted }));
   }, []);
   const management = useMemo(() => ({ entered, report }), [entered, report]);
+  const currentReader = useSyncExternalStore(
+    lifetime?.subscribe ?? subscribeWithoutLifetime,
+    lifetime?.current ?? currentWithoutLifetime,
+    lifetime?.current ?? currentWithoutLifetime,
+  );
+  const managementReader =
+    viewer !== null && currentReader && (!lifetime || lifetime.admission.credentialMode === 'session');
+  const reportTargets = useCommunityQueueTargets({
+    spaceId: spaceRemoved ? undefined : page.space.id,
+    realmId: realmRemoved || !readable ? undefined : realmId,
+    active: managementReader,
+    visit: application.href,
+  });
   const orphaned =
     nativeObservation?.viewer.state === 'orphaned' ||
     realmRestricted === 'orphaned' ||
@@ -627,13 +645,14 @@ function SpaceHome({
   const setupAdmitted =
     !managementRestricted && setup?.kind === 'ready' && Object.values(setup.permitted).some(Boolean);
   const admitted =
-    viewer !== null &&
-    (nativeObservation
-      ? nativeManageAdmitted
-      : setupAdmitted ||
-        admissions['space-lifecycle'] ||
-        (!orphaned && admissions['realm-lifecycle']) ||
-        (!managementRestricted && (admissions.appearance || admissions.bans)));
+    managementReader &&
+    (reportTargets.length > 0 ||
+      (nativeObservation
+        ? nativeManageAdmitted
+        : setupAdmitted ||
+          admissions['space-lifecycle'] ||
+          (!orphaned && admissions['realm-lifecycle']) ||
+          (!managementRestricted && (admissions.appearance || admissions.bans))));
   const presentationCurrent =
     !realmRemoved &&
     readable &&
@@ -641,6 +660,31 @@ function SpaceHome({
     (!claimRead ||
       (claimRead.kind === 'ready' && !!pageSource && sameRealmClaimSource(pageSource, claimRead.snapshot)));
   const showCommunity = presentationCurrent && page.realm && page.realm.presentation?.state !== 'hidden';
+  const verification = page.reportVerification?.sitekey ? page.reportVerification : null;
+  const sourceIsCurrent = lifetime ? () => lifetime.current() : undefined;
+  const waitingForReader =
+    application.session.state === 'unknown' || (viewer !== null && lifetime?.admission.credentialMode === 'anonymous');
+  const spaceReport =
+    verification && !spaceRemoved ? (
+      <PostActions
+        target={{ kind: 'space', id: page.space.id }}
+        verification={verification}
+        labels={{ moreActions: m.report_space_actions(), report: m.report_space_title() }}
+        waitingForReader={waitingForReader}
+        {...(sourceIsCurrent ? { sourceIsCurrent } : {})}
+      />
+    ) : null;
+  const realmReport =
+    verification && showCommunity && page.realm ? (
+      <PostActions
+        target={{ kind: 'realm', id: page.realm.id }}
+        verification={verification}
+        canonicalHref={`/${locale}/realms/${encodeURIComponent(page.realm.id)}`}
+        labels={{ moreActions: m.report_realm_actions(), report: m.report_realm_title() }}
+        waitingForReader={waitingForReader}
+        {...(sourceIsCurrent ? { sourceIsCurrent } : {})}
+      />
+    ) : null;
   const { Follow: FollowTargetControl, ResourceAccess: ResourceAccessLink, Heading: PageHeading } = application;
   const coverSrc = application.coverSrc;
   const participation = !spaceRemoved ? (
@@ -685,7 +729,13 @@ function SpaceHome({
       ) : null}
       <div data-slot="community-home-identity" className="min-w-0 space-y-6">
         {showCommunity && page.realm ? (
-          <RealmHomeHeader realm={page.realm} space={page.space} participation={participation} />
+          <RealmHomeHeader
+            realm={page.realm}
+            space={page.space}
+            participation={participation}
+            spaceActions={spaceReport}
+            realmActions={realmReport}
+          />
         ) : (
           <>
             <header className="min-w-0 overflow-hidden rounded-2xl bg-card text-card-foreground">
@@ -700,7 +750,10 @@ function SpaceHome({
                 />
               ) : null}
               <div className="min-w-0 space-y-4 px-4 py-6 sm:px-6 sm:py-8">
-                <PageHeading className="min-w-0">{page.space.title}</PageHeading>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <PageHeading className="min-w-0">{page.space.title}</PageHeading>
+                  {spaceReport}
+                </div>
                 {page.space.summary && !spaceRemoved ? (
                   <p className="max-w-prose leading-relaxed whitespace-pre-wrap text-muted-foreground">
                     {page.space.summary}
@@ -807,6 +860,11 @@ function SpaceHome({
             </header>
           ) : null}
           {entered && setupAdmitted ? <SpaceSetupEntry spaceId={page.space.id} read={setup} /> : null}
+          {entered && reportTargets.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              <CommunityQueueLinks targets={reportTargets} />
+            </div>
+          ) : null}
           {entered && !managementRestricted ? (
             <ResourceAccessLink resourceId={page.realm?.id ?? page.space.id} />
           ) : null}

@@ -13513,5 +13513,12 @@
   "staff_tools_empty": "此帳號沒有可用的員工工具。",
   "staff_tools_loading": "正在檢查可用的員工工具…",
   "staff_tools_title": "員工工具",
-  "staff_tools_unavailable": "暫時無法檢查部分員工工具。"
+  "staff_tools_unavailable": "暫時無法檢查部分員工工具。",
+  "moderation_scope_realm_reports": "關於此社群的檢舉",
+  "moderation_scope_space_reports": "關於此空間的檢舉",
+  "report_board_title": "檢舉此看板",
+  "report_realm_actions": "社群操作",
+  "report_realm_title": "檢舉此社群",
+  "report_space_actions": "空間操作",
+  "report_space_title": "檢舉此空間"
 }

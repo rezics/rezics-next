@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { readReporterStatus } from '../../moderation/reporter-status-read';
 import { prepareReporterStatusRead } from '../../moderation/reporter-status-read-model';
+import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
 import { reporterHistoryFocusFor } from '../../moderation/reporter-history/focus';
 import { reporterHistoryQuery } from '../../moderation/reporter-history/model';
 import { reporterHistoryReturnHref, reporterHistoryStatusSearch } from '../../moderation/reporter-history/navigation';
@@ -23,7 +24,7 @@ export const Route = createFileRoute('/moderation/reports/$id')({
       (data) => readReporterStatus({ data }),
       abortController.signal,
     );
-    return Object.assign(read, { navigationKey: location.state.__TSR_key ?? location.href });
+    return { ...read, readNavigation: privateReaderRouteCoordinates(location) };
   },
   pendingMs: 0,
   pendingMinMs: 0,
@@ -41,9 +42,10 @@ function ReporterStatusRoute() {
   const search = Route.useSearch();
   const router = useRouter();
   const focus = reporterHistoryFocusFor(router);
-  const navigation = useMemo(
-    () => ({
-      isCurrent: () => (router.state.location.state.__TSR_key ?? router.state.location.href) === initial.navigationKey,
+  const navigation = useMemo(() => {
+    const matches = bindPrivateReaderRoute(router, initial);
+    return {
+      isCurrent: () => matches(router.state.location),
       subscribe: (retire: () => void) => {
         const leave = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
           try {
@@ -55,7 +57,7 @@ function ReporterStatusRoute() {
           } catch {
             focus.cancel();
           }
-          if ((toLocation.state.__TSR_key ?? toLocation.href) !== initial.navigationKey) retire();
+          if (!matches(toLocation)) retire();
         });
         // An explicit route reload replaces the read generation even at the same URL.
         const reload = router.subscribe('onBeforeLoad', retire);
@@ -64,9 +66,8 @@ function ReporterStatusRoute() {
           reload();
         };
       },
-    }),
-    [router, initial.navigationKey, initial.generation, focus],
-  );
+    };
+  }, [router, initial, focus]);
   const returnPath = reporterHistoryReturnHref(search, initial.id) ?? '/moderation/reports';
   return (
     <ReporterStatusCurrent

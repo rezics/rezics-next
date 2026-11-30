@@ -111,3 +111,35 @@ test('report submission keeps K/D/R/A fixed as stored reports and sessions grow'
     }
   }
 });
+
+test('container report submission sends one exact target and treats concealed targets as refused', async () => {
+  for (const [index, kind] of (['board', 'space', 'realm'] as const).entries()) {
+    const target = { kind, id: contentId(index + 1) };
+    expect(() => validateReport({ ...draft, target })).toThrow('Invalid report');
+    const { revisionId: _revision, ...input } = draft;
+    const request = new Request('https://site.test/report', { method: 'POST' });
+    const data = validateReport({ ...input, target });
+    let calls = 0;
+    const client = createKernelClient('https://kernel.test', {
+      fetch: (async (url, init) => {
+        const native = new Request(url, init);
+        calls++;
+        expect(native.method).toBe('POST');
+        expect(new URL(native.url).pathname).toBe('/v1/reports');
+        expect(native.headers.get('idempotency-key')).toBe(JSON.stringify(data.idempotencyKey));
+        expect(await native.json()).toEqual({
+          target,
+          reason: 'spam',
+          evidence: 'Unsolicited advertising',
+          botToken: 'test-proof',
+        });
+        return Response.json(
+          { type: 'https://rezics.com/problems/not_found', code: 'not_found', status: 404 },
+          { status: 404 },
+        );
+      }) as typeof fetch,
+    });
+    expect(await submitReport(request, {}, data, client)).toEqual({ ok: false, reason: 'forbidden' });
+    expect(calls).toBe(1);
+  }
+});

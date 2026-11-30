@@ -1,0 +1,62 @@
+import type { KernelClient } from '@rezics/client';
+import { createServerFn } from '@tanstack/react-start';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { env } from 'cloudflare:workers';
+import { kernelClient } from '../../kernel/client';
+import type { SessionEnv } from '../../session/client';
+import { prepareSession, viewerCredential } from '../../session/request';
+import { preparedPrivateReaderOrigin } from '../private-reader-origin';
+import { communityReportTarget, type CommunityReportTarget } from '../reports-read';
+
+export type ReportQueueTarget = CommunityReportTarget | { kind: 'board'; id: string };
+
+const queueResourceType = { board: 'content.board', space: 'community.space', realm: 'community.realm' } as const;
+
+export async function readReportQueueTargets<Target extends ReportQueueTarget>(
+  client: KernelClient,
+  authorization: string,
+  targets: readonly Target[],
+  signal?: AbortSignal,
+): Promise<Target[]> {
+  const resources = targets.map((target) => ({
+    type: queueResourceType[target.kind],
+    id: target.id,
+  }));
+  const result = await client.viewerActions.post(
+    { resources },
+    { headers: { authorization }, fetch: { cache: 'no-store', ...(signal ? { signal } : {}) } },
+  );
+  if (result.status !== 200 || result.error || result.data?.resources.length !== targets.length) return [];
+  return targets.filter((target) => {
+    const matches = result.data.resources.filter(
+      (resource) => resource.type === queueResourceType[target.kind] && resource.id === target.id,
+    );
+    if (matches.length !== 1) return false;
+    const resource = matches[0]!;
+    return (
+      'viewerActions' in resource &&
+      resource.viewerActions.some(
+        (entry) => entry.action === 'moderation:read_reports' && entry.operations.includes(`${target.kind}.reports`),
+      )
+    );
+  });
+}
+
+export const loadCommunityQueueTargets = createServerFn({ method: 'GET' })
+  .validator((value: unknown) => {
+    if (!Array.isArray(value) || value.length < 1 || value.length > 2) throw new Error('Invalid community scope');
+    const targets = value.map(communityReportTarget);
+    if (targets.some((target) => !target) || new Set(targets.map((target) => target?.kind)).size !== targets.length)
+      throw new Error('Invalid community scope');
+    return targets.filter((target): target is CommunityReportTarget => !!target);
+  })
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
+    await prepareSession(request, env as Partial<SessionEnv>);
+    const authorization = viewerCredential(request);
+    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+    if (!authorization || !readerOrigin) return { readerOrigin: null, targets: [] };
+    const targets = await readReportQueueTargets(kernelClient(), authorization, data, request.signal);
+    return { readerOrigin, targets };
+  });

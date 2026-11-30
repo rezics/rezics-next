@@ -1,9 +1,17 @@
 export type ReportActionFailure = 'conflict' | 'forbidden' | 'sign-in' | 'unavailable' | 'error';
-export type ReportActionResult = { ok: true } | { ok: false; state: ReportActionFailure };
+export type ReportActionResult = { ok: true } | { ok: false; state: ReportActionFailure | 'uncertain' };
+
+export function isReportDeliveryUncertain(error: unknown): boolean {
+  return (
+    error instanceof TypeError && /^(Failed to fetch|fetch failed|Load failed|NetworkError.*)$/u.test(error.message)
+  );
+}
 
 /** Only public native status/code categories cross the server-function boundary. */
-export function reportActionResult(status: number, error: unknown): ReportActionResult {
+export function reportActionResult(status: number, error: unknown, response?: Response | null): ReportActionResult {
   if (!error && status >= 200 && status < 300) return { ok: true };
+  // The client classifies a lost fetch as 503 even though it has no native response.
+  if (status === 503 && response == null && isReportDeliveryUncertain(error)) return { ok: false, state: 'uncertain' };
   const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
   if (status === 409 || status === 412 || (status === 422 && code === 'idempotency_conflict'))
     return { ok: false, state: 'conflict' };

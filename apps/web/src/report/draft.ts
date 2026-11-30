@@ -1,9 +1,8 @@
-import type { SubjectReportPost } from '../moderation/catalogue-reports-client';
+import type { KernelClient } from '@rezics/client';
 
-export type ReportDraft = Omit<SubjectReportPost, 'target'> & {
-  target: SubjectReportPost['target'];
-  idempotencyKey: string;
-};
+type ReportPost = Parameters<KernelClient['reports']['post']>[0];
+export type ReportTarget = ReportPost['target'];
+export type ReportDraft = ReportPost & { idempotencyKey: string };
 export type ReportResult =
   | { ok: true; reportId: string }
   | { ok: false; reason: 'closed' | 'forbidden' | 'invalid' | 'rate-limited' | 'unavailable'; retryAfter?: number };
@@ -16,7 +15,12 @@ export function validateReport(input: unknown): ReportDraft {
   const target = data.target as Record<string, unknown> | undefined;
   if (
     !target ||
-    (target.kind !== 'thread' && target.kind !== 'post' && target.kind !== 'subject') ||
+    (target.kind !== 'thread' &&
+      target.kind !== 'post' &&
+      target.kind !== 'subject' &&
+      target.kind !== 'board' &&
+      target.kind !== 'space' &&
+      target.kind !== 'realm') ||
     typeof target.id !== 'string' ||
     !uuid.test(target.id) ||
     typeof data.idempotencyKey !== 'string' ||
@@ -26,7 +30,10 @@ export function validateReport(input: unknown): ReportDraft {
     data.botToken.length > 2048 ||
     typeof data.reason !== 'string' ||
     !['off_topic', 'inappropriate', 'spam', 'illegal', 'other'].includes(data.reason) ||
-    (data.revisionId !== undefined && (typeof data.revisionId !== 'string' || !uuid.test(data.revisionId))) ||
+    (data.revisionId !== undefined &&
+      ((target.kind !== 'thread' && target.kind !== 'post') ||
+        typeof data.revisionId !== 'string' ||
+        !uuid.test(data.revisionId))) ||
     (data.evidence !== undefined && (typeof data.evidence !== 'string' || data.evidence.length > 4096)) ||
     ((data.reason === 'illegal' || data.reason === 'other') &&
       (typeof data.evidence !== 'string' || !data.evidence.trim()))

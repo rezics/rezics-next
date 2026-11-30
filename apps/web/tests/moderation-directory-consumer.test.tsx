@@ -102,7 +102,7 @@ async function mount(page: ModerationDirectoryPage, onSearch = (_: unknown) => {
 test('a direct board is discoverable without membership; selection opens only its exact native queue', async () => {
   const selected: unknown[] = [];
   const host = await mount(directory(), (value) => selected.push(value));
-  await act(() => host.querySelector<HTMLButtonElement>('[data-moderation-scope]')!.click());
+  await act(() => host.querySelector<HTMLAnchorElement>('[data-moderation-scope]')!.click());
   expect(selected).toEqual([expect.objectContaining({ board: 'direct-board', queue: 'reports' })]);
   expect(selected[0]).not.toHaveProperty('scope');
   const page = await readWorkbench(source(directory()), workbenchSearch({ board: 'direct-board', cursor: 'native' }));

@@ -15,6 +15,8 @@ import { workbenchQueueHref, workbenchSearch } from '../moderation/workbench-que
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { PostActions } from '../report/content-actions';
+import type { VerificationConfig } from '../report/contract/contribution-actions';
 import { BoardContext } from './thread-context';
 import { BoardFeed } from './board-feed';
 import type { BoardOpeningReactionOrigin } from './board-opening';
@@ -212,8 +214,45 @@ export function BoardCommunity({
   );
 }
 
-export function BoardCommunityMenu({ boardId, signedIn = false }: { boardId: string; signedIn?: boolean }) {
+export function BoardCommunityMenu({
+  boardId,
+  canReviewReports = false,
+  verification,
+  sourceIsCurrent,
+  waitingForReader = false,
+}: {
+  boardId: string;
+  canReviewReports?: boolean;
+  verification?: VerificationConfig;
+  sourceIsCurrent?: () => boolean;
+  waitingForReader?: boolean;
+}) {
   const locale = getLocale();
+  const href = `/${locale}/boards/${encodeURIComponent(boardId)}`;
+  const entries = [
+    { type: 'link' as const, label: m.board_threads_heading(), href },
+    ...(canReviewReports
+      ? [
+          {
+            type: 'link' as const,
+            label: m.moderation_workbench_heading(),
+            href: `/${locale}${workbenchQueueHref(workbenchSearch({ board: boardId }))}`,
+          },
+        ]
+      : []),
+  ];
+  if (verification?.sitekey)
+    return (
+      <PostActions
+        target={{ kind: 'board', id: boardId }}
+        verification={verification}
+        canonicalHref={href}
+        labels={{ moreActions: m.board_more_actions(), report: m.report_board_title() }}
+        extraEntries={entries}
+        waitingForReader={waitingForReader}
+        {...(sourceIsCurrent ? { sourceIsCurrent } : {})}
+      />
+    );
   return (
     <Menu
       title={m.board_more_actions()}
@@ -222,18 +261,7 @@ export function BoardCommunityMenu({ boardId, signedIn = false }: { boardId: str
           <EllipsisIcon />
         </Button>
       }
-      entries={[
-        { type: 'link', label: m.board_threads_heading(), href: `/${locale}/boards/${boardId}` },
-        ...(signedIn
-          ? [
-              {
-                type: 'link' as const,
-                label: m.moderation_workbench_heading(),
-                href: `/${locale}${workbenchQueueHref(workbenchSearch({ board: boardId }))}`,
-              },
-            ]
-          : []),
-      ]}
+      entries={entries}
     />
   );
 }

@@ -248,13 +248,15 @@ export function createPrivateReaderLifetime(
     subscribe(listener: () => void) {
       if (local?.owner && local.owner !== identity) retire();
       if (local && !local.owner) local.owner = identity;
+      const connecting = !connected;
       connected = true;
       listeners.add(listener);
       const stopSession = source.subscribe(observe);
       const stopNavigation = navigation?.subscribe(retire);
       const abort = () => retire();
       local?.signal?.addEventListener('abort', abort, { once: true });
-      observe();
+      // Browser-prepared data can already be verified while commands still await this connection.
+      if (observe() && connecting) publish();
       return () => {
         connected = false;
         serial++;

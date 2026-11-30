@@ -192,7 +192,7 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
       />
     );
 
-  const result = workbenchCaseFromPage(props.page, props.reportId);
+  const result = workbenchCaseFromPage(props.page, props.reportId, props.input.container);
   if (result.state !== 'ready')
     return (
       <WorkbenchCaseStatus
@@ -208,7 +208,7 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
   return (
     <WorkbenchCaseDetail
       report={result.report}
-      boardId={currentPage.input.boardId}
+      {...(currentPage.input.boardId ? { boardId: currentPage.input.boardId } : {})}
       target={result.target}
       revision={result.revision}
       {...(current.page.inspection
@@ -269,6 +269,7 @@ export function WorkbenchCaseDetail({
 }) {
   const [controller] = useState(() => createReportsBulkAction([report], isCurrent));
   const [takenDown, setTakenDown] = useState(false);
+  const containerKind = report.target.kind === 'space' || report.target.kind === 'realm' ? report.target.kind : null;
   useLayoutEffect(() => {
     controller.attach();
     const release = register(controller);
@@ -286,6 +287,7 @@ export function WorkbenchCaseDetail({
         </WorkbenchCaseReturnLink>
         <header className="space-y-4">
           {boardId ? <ModerationScope kind="board" id={boardId} admitted={isCurrent()} /> : null}
+          {containerKind ? <ModerationScope kind={containerKind} id={report.target.id} admitted={isCurrent()} /> : null}
           <h1 className="min-w-0 space-y-1 text-2xl font-semibold [overflow-wrap:anywhere]">
             <span className="block text-xs font-medium text-muted-foreground">{m.moderation_reports_tab()}</span>
             <span className="block">
@@ -299,37 +301,42 @@ export function WorkbenchCaseDetail({
         <ReportReviewCard
           report={report}
           currentContext={
-            <div className="min-w-0 space-y-2">
-              {currentState && currentState !== 'available' ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {currentState === 'taken-down'
-                    ? m.moderation_target_taken_down()
-                    : currentState === 'erased'
-                      ? m.moderation_target_deleted()
-                      : currentState === 'withheld'
-                        ? m.moderation_target_withheld()
-                        : m.moderation_target_unavailable()}
-                </p>
-              ) : null}
-              {destination ? (
-                <nav aria-label={m.moderation_current_destination()} className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-                  <a
-                    className={moderationLink}
-                    href={localizeHref(`/boards/${encodeURIComponent(destination.boardId)}`)}
+            containerKind && currentState === 'available' ? null : (
+              <div className="min-w-0 space-y-2">
+                {currentState && currentState !== 'available' ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {currentState === 'taken-down'
+                      ? m.moderation_target_taken_down()
+                      : currentState === 'erased'
+                        ? m.moderation_target_deleted()
+                        : currentState === 'withheld'
+                          ? m.moderation_target_withheld()
+                          : m.moderation_target_unavailable()}
+                  </p>
+                ) : null}
+                {destination ? (
+                  <nav
+                    aria-label={m.moderation_current_destination()}
+                    className="flex flex-wrap gap-x-4 gap-y-2 text-sm"
                   >
-                    {m.moderation_current_board({ id: destination.boardId })}
-                  </a>
-                  {destination.threadId ? (
                     <a
                       className={moderationLink}
-                      href={localizeHref(`/threads/${encodeURIComponent(destination.threadId)}`)}
+                      href={localizeHref(`/boards/${encodeURIComponent(destination.boardId)}`)}
                     >
-                      {m.moderation_current_thread({ id: destination.threadId })}
+                      {m.moderation_current_board({ id: destination.boardId })}
                     </a>
-                  ) : null}
-                </nav>
-              ) : null}
-            </div>
+                    {destination.threadId ? (
+                      <a
+                        className={moderationLink}
+                        href={localizeHref(`/threads/${encodeURIComponent(destination.threadId)}`)}
+                      >
+                        {m.moderation_current_thread({ id: destination.threadId })}
+                      </a>
+                    ) : null}
+                  </nav>
+                ) : null}
+              </div>
+            )
           }
           target={target}
           revision={revision}

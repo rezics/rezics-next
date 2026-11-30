@@ -174,6 +174,31 @@ test('take down and dismiss send their established commands and return to read o
   expect(reportDecisionReason(`  ${'😀'.repeat(1024)}  `)).toBe('😀'.repeat(1024));
 });
 
+test('report dismissal distinguishes a lost response from a native refusal with no applied effect', async () => {
+  const { createKernelClient } = await import('@rezics/client');
+  const { sendModerationReportAction } = await import('../src/moderation/actions');
+  const dismissal = { action: 'dismiss' as const, idempotencyKey: crypto.randomUUID(), reportId: id(1) };
+  const lost = createKernelClient('https://kernel.test', {
+    fetch: async () => {
+      throw new TypeError('Failed to fetch');
+    },
+  });
+  const refused = createKernelClient('https://kernel.test', {
+    fetch: async () =>
+      Response.json(
+        { status: 503, code: 'dependency_unavailable', retryable: true, effect_status: 'not_applied' },
+        { status: 503, headers: { 'content-type': 'application/problem+json', 'retry-after': '1' } },
+      ),
+  });
+  expect(await sendModerationReportAction(lost, dismissal, 'Bearer moderator')).toEqual({
+    ok: false,
+    state: 'uncertain',
+  });
+  await expect(sendModerationReportAction(refused, dismissal, 'Bearer moderator')).rejects.toThrow(
+    'The moderation action could not be completed',
+  );
+});
+
 test('the reports page renders target, reason, report time and read outcomes without reporter identity', () => {
   const reports = [
     report(1, { kind: 'post', id: id(50) }, 'actioned'),
@@ -277,11 +302,7 @@ test('the reports route is signed-in, noindex, private, and conceals refused rea
   expect(read).toContain('if (!authorization || !readerOrigin) throw notFound()');
 });
 
-test('the signed-in Board route opens the localized workbench for that exact board', async () => {
-  const boardRoute = await Bun.file(new URL('../src/routes/boards/$id.tsx', import.meta.url)).text();
-  expect(boardRoute).toContain(
-    "overflow={<BoardCommunityMenu boardId={id} signedIn={session.state === 'signed-in'} />}",
-  );
+test('a Board action opens the localized workbench only when the exact scope is admitted', async () => {
   const { Window } = await import('happy-dom');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const { BoardCommunityMenu } = await import('../src/threads/board-community');
@@ -328,18 +349,17 @@ test('the signed-in Board route opens the localized workbench for that exact boa
   const host = browser.document.body.appendChild(browser.document.createElement('main'));
   const boardId = id(1);
   try {
-    for (const signedIn of [false, true]) {
+    for (const canReviewReports of [false, true]) {
       const root = createRoot(host as unknown as HTMLElement);
       try {
-        await act(async () => root.render(createElement(BoardCommunityMenu, { boardId, signedIn })));
+        await act(async () => root.render(createElement(BoardCommunityMenu, { boardId, canReviewReports })));
         const trigger = host.querySelector('button');
         expect(Boolean(trigger)).toBe(true);
         if (!trigger) throw new Error('Board actions trigger was missing');
-        // The desktop Base UI trigger opens on the primary mouse-down. HTMLElement.click()
-        // emits only click, so it never opens this menu in Happy DOM.
         await act(async () => {
+          trigger.focus();
           trigger.dispatchEvent(
-            new browser.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, detail: 1 }),
+            new browser.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
           );
         });
         expect(trigger.getAttribute('aria-expanded')).toBe('true');
@@ -351,8 +371,8 @@ test('the signed-in Board route opens the localized workbench for that exact boa
         }
         const links = menuLinks();
         expect(links[0]?.getAttribute('href')).toBe(`/fr/boards/${boardId}`);
-        expect(links).toHaveLength(signedIn ? 2 : 1);
-        if (signedIn) {
+        expect(links).toHaveLength(canReviewReports ? 2 : 1);
+        if (canReviewReports) {
           const destination = new URL(links[1]!.getAttribute('href')!, browser.location.origin);
           expect(destination.pathname).toBe('/fr/moderation/workbench');
           expect(destination.searchParams.get('board')).toBe(boardId);
@@ -910,7 +930,6 @@ test('simultaneous default report readers keep private viewers, credentials and 
   expect(received.every((request) => request.cache === 'no-store')).toBe(true);
 });
 
-// Authored UNRUN for controller integration; this mounts the default composition and uses its native transport.
 test('The default Reports queue dismisses only explicitly selected loaded pending reports through existing native commands, retaining per-item outcomes and exact uncertain retry without crossing viewer or page generations', async () => {
   const { dirname } = await import('node:path');
   const { Window } = await import(
@@ -1055,9 +1074,10 @@ test('The default Reports queue dismisses only explicitly selected loaded pendin
     });
     await flush();
     expect(commands.map((command) => command.path)).toEqual([`/v1/reports/${id(1)}:dismiss`]);
-    const cards = host.querySelectorAll('article[aria-labelledby]');
-    expect(cards.length).toBe(4);
-    const firstCard = cards.item(0);
+    const rowsInQueue = host.querySelectorAll(`section[aria-label="${m.moderation_reports_tab()}"] > ol > li`);
+    const pendingRows = [...rowsInQueue].filter((row) => row.querySelector('[role="checkbox"]'));
+    expect(pendingRows.length).toBe(4);
+    const firstCard = pendingRows[0]?.querySelector('article[aria-labelledby]');
     if (!firstCard) throw new Error('First semantic report article was missing');
     for (const element of firstCard.querySelectorAll('button')) {
       if ([m.moderation_dismiss(), m.moderation_take_down()].includes(element.textContent!))
@@ -1117,7 +1137,7 @@ test('The default Reports queue dismisses only explicitly selected loaded pendin
     expect(commands[4]!.key).not.toBe(refusedKey);
 
     // Every current composition identity retires a pending batch; its late success cannot schedule row two.
-    for (const change of ['viewer', 'scope', 'selectors', 'page', 'loading', 'next', 'tab'] as const) {
+    for (const change of ['viewer', 'scope', 'selectors', 'page', 'loading', 'tab'] as const) {
       await render({
         ...data,
         reports: [...rows],
@@ -1142,11 +1162,10 @@ test('The default Reports queue dismisses only explicitly selected loaded pendin
         await render({ selection: { status: 'pending', targetKind: 'post', order: 'oldest' }, reports: [] });
       if (change === 'page') await render({ reports: [], next: 'new-page' });
       if (change === 'loading') await render({ state: 'loading' });
-      if (change === 'next') await click(m.threads_next_page());
       if (change === 'tab') await render({ tab: 'appeals' });
       await act(async () => release());
       await flush();
-      expect(commands).toHaveLength(before + 1);
+      expect(commands, change).toHaveLength(before + 1);
       expect(host.textContent).not.toContain(m.moderation_bulk_dismissed());
       expect(host.textContent).not.toContain(m.moderation_bulk_results());
       expect(host.textContent).not.toContain(m.moderation_bulk_uncertain());

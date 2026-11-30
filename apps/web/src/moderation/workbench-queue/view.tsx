@@ -1,7 +1,7 @@
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useEffect, useId, type MouseEvent } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -103,37 +103,31 @@ function CaseRow({
             <WorkbenchTriageDetails item={item} identity={identity} />
           </div>
         </div>
-        <Button
-          nativeButton={false}
-          variant="outline"
-          className={`${control} text-center lg:self-start`}
-          render={
-            <a
-              aria-label={m.moderation_workbench_open_case({ id: item.id })}
-              href={href}
-              onClick={(event) => {
-                if (isCurrent && !isCurrent()) event.preventDefault();
-                else if (
-                  onOpenCase &&
-                  event.button === 0 &&
-                  !event.metaKey &&
-                  !event.ctrlKey &&
-                  !event.shiftKey &&
-                  !event.altKey
-                ) {
-                  event.preventDefault();
-                  const source = event.currentTarget;
-                  const keyboard = event.detail === 0 && source.ownerDocument.activeElement === source;
-                  const open = () => onOpenCase(item, href, source, keyboard);
-                  requestDeparture(open);
-                }
-              }}
-              {...(item.kind === 'appeal' ? { 'data-workbench-appeal-activator': encodeURIComponent(item.id) } : {})}
-            />
-          }
+        <a
+          aria-label={m.moderation_workbench_open_case({ id: item.id })}
+          className={buttonVariants({ variant: 'outline', className: `${control} text-center lg:self-start` })}
+          href={href}
+          onClick={(event) => {
+            if (isCurrent && !isCurrent()) event.preventDefault();
+            else if (
+              onOpenCase &&
+              event.button === 0 &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.shiftKey &&
+              !event.altKey
+            ) {
+              event.preventDefault();
+              const source = event.currentTarget;
+              const keyboard = event.detail === 0 && source.ownerDocument.activeElement === source;
+              const open = () => onOpenCase(item, href, source, keyboard);
+              requestDeparture(open);
+            }
+          }}
+          {...(item.kind === 'appeal' ? { 'data-workbench-appeal-activator': encodeURIComponent(item.id) } : {})}
         >
           {m.moderation_case_open()}
-        </Button>
+        </a>
       </div>
     </li>
   );
@@ -180,7 +174,7 @@ export function WorkbenchView({
   const isWindowQueue =
     !search.history &&
     !search.case &&
-    queueScope?.kind === 'board' &&
+    (queueScope?.kind === 'board' || queueScope?.kind === 'container') &&
     (search.queue === 'reports' || search.queue === 'resolved');
   const leaveFor = (
     event: MouseEvent<HTMLButtonElement>,
@@ -227,8 +221,9 @@ export function WorkbenchView({
         <div className="min-w-0 space-y-2 sm:max-w-md sm:text-right">
           {queueScope ? (
             <ModerationScope
-              kind={queueScope.kind}
+              kind={queueScope.kind === 'container' ? queueScope.target.kind : queueScope.kind}
               {...(boardId ? { id: boardId, label: page.boards.find((board) => board.id === boardId)?.title } : {})}
+              {...(queueScope.kind === 'container' ? { id: queueScope.target.id } : {})}
               admitted={page.state === 'ready' && isCurrent?.() !== false}
             />
           ) : (
@@ -339,7 +334,7 @@ export function WorkbenchView({
             ) : null}
             <nav aria-label={m.moderation_tabs_label()} className="flex min-w-0 flex-col gap-1">
               {(['reports', 'appeals', 'resolved'] as const)
-                .filter((queue) => scope.kind !== 'catalogue' || queue !== 'appeals')
+                .filter((queue) => scope.kind === 'board' || queue !== 'appeals')
                 .map((queue) => (
                   <Button
                     key={queue}
@@ -377,41 +372,48 @@ export function WorkbenchView({
                 </Button>
               ) : null}
             </nav>
-            {!search.history && !search.case && queueScope.kind === 'board' && search.queue !== 'appeals' ? (
+            {!search.history &&
+            !search.case &&
+            (queueScope.kind === 'board' || queueScope.kind === 'container') &&
+            search.queue !== 'appeals' ? (
               <fieldset className="grid min-w-0 gap-3 border-t pt-4">
-                <legend className="sr-only">{m.moderation_filter_kind()}</legend>
-                <Field className="min-w-0 space-y-1 text-sm">
-                  <FieldLabel htmlFor={`${filterId}-kind`}>{m.moderation_filter_kind()}</FieldLabel>
-                  <Select
-                    items={[
-                      { value: 'all', label: m.moderation_filter_all_kinds() },
-                      { value: 'board', label: m.moderation_queue_board() },
-                      { value: 'thread', label: m.moderation_queue_thread() },
-                      { value: 'post', label: m.moderation_queue_post() },
-                    ]}
-                    value={search.targetKind}
-                    onValueChange={(value) =>
-                      onSearch(
-                        workbenchSearch({
-                          ...workbenchWithoutContinuation(search),
-                          targetKind: value!,
-                        }),
-                      )
-                    }
-                  >
-                    <SelectTrigger id={`${filterId}-kind`} className="w-full min-w-0 max-w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="all">{m.moderation_filter_all_kinds()}</SelectItem>
-                        <SelectItem value="board">{m.moderation_queue_board()}</SelectItem>
-                        <SelectItem value="thread">{m.moderation_queue_thread()}</SelectItem>
-                        <SelectItem value="post">{m.moderation_queue_post()}</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
+                <legend className="sr-only">
+                  {queueScope.kind === 'board' ? m.moderation_filter_kind() : m.moderation_filter_order()}
+                </legend>
+                {queueScope.kind === 'board' ? (
+                  <Field className="min-w-0 space-y-1 text-sm">
+                    <FieldLabel htmlFor={`${filterId}-kind`}>{m.moderation_filter_kind()}</FieldLabel>
+                    <Select
+                      items={[
+                        { value: 'all', label: m.moderation_filter_all_kinds() },
+                        { value: 'board', label: m.moderation_queue_board() },
+                        { value: 'thread', label: m.moderation_queue_thread() },
+                        { value: 'post', label: m.moderation_queue_post() },
+                      ]}
+                      value={search.targetKind}
+                      onValueChange={(value) =>
+                        onSearch(
+                          workbenchSearch({
+                            ...workbenchWithoutContinuation(search),
+                            targetKind: value!,
+                          }),
+                        )
+                      }
+                    >
+                      <SelectTrigger id={`${filterId}-kind`} className="w-full min-w-0 max-w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="all">{m.moderation_filter_all_kinds()}</SelectItem>
+                          <SelectItem value="board">{m.moderation_queue_board()}</SelectItem>
+                          <SelectItem value="thread">{m.moderation_queue_thread()}</SelectItem>
+                          <SelectItem value="post">{m.moderation_queue_post()}</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                ) : null}
                 <Field className="min-w-0 space-y-1 text-sm">
                   <FieldLabel htmlFor={`${filterId}-order`}>{m.moderation_filter_order()}</FieldLabel>
                   <Select
@@ -518,7 +520,7 @@ export function WorkbenchView({
                         search={search}
                         identity={identity}
                         number={index + 1}
-                        {...(selection ? { selection } : {})}
+                        {...(selection && boardId ? { selection } : {})}
                         {...(isCurrent ? { isCurrent } : {})}
                         {...(onOpenCase ? { onOpenCase } : {})}
                         requestDeparture={departure.requestNavigation}

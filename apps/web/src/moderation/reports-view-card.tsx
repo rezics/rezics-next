@@ -69,6 +69,8 @@ export function ReportReviewCard({
   onRefresh?: () => Promise<void>;
 }) {
   const id = useId();
+  const targetType = report.target.kind;
+  const contentTarget = targetType === 'board' || targetType === 'thread' || targetType === 'post';
   const [reason, setReason] = useState('');
   const currentOwner = useRef(intentOwner);
   currentOwner.current = intentOwner;
@@ -149,7 +151,7 @@ export function ReportReviewCard({
       confirmed ||
       report.outcome ||
       failure ||
-      (takenDown && action === 'take-down') ||
+      ((!contentTarget || takenDown) && action === 'take-down') ||
       (actionAdvice !== undefined && !actionAdvice[action === 'dismiss' ? 'dismiss' : 'takeDown'])
     )
       return;
@@ -164,13 +166,16 @@ export function ReportReviewCard({
     const intent =
       confirmation.action === 'dismiss'
         ? { action: confirmation.action, reportId: report.id }
-        : {
-            action: confirmation.action,
-            reportId: report.id,
-            targetKind: report.target.kind,
-            targetId: report.target.id,
-            reason: confirmation.reason,
-          };
+        : contentTarget
+          ? {
+              action: confirmation.action,
+              reportId: report.id,
+              targetKind: targetType,
+              targetId: report.target.id,
+              reason: confirmation.reason,
+            }
+          : null;
+    if (!intent) return;
     if (intentOwner && !intentOwner.claimIndividual(report.id)) return;
     const focus = beginSettlement(source);
     setPending(true);
@@ -245,12 +250,13 @@ export function ReportReviewCard({
               ? m.moderation_queue_uncertain()
               : m.moderation_action_failed();
 
-  const targetKind =
-    report.target.kind === 'post'
-      ? m.moderation_queue_post()
-      : report.target.kind === 'thread'
-        ? m.moderation_queue_thread()
-        : m.moderation_queue_board();
+  const targetKind = {
+    board: m.moderation_queue_board,
+    post: m.moderation_queue_post,
+    thread: m.moderation_queue_thread,
+    space: m.reporter_status_space,
+    realm: m.reporter_status_realm,
+  }[targetType]();
 
   return (
     <ContentItemFrame as="article" className="min-w-0 space-y-6 p-4 sm:p-6" aria-labelledby={`${id}-title`}>
@@ -314,7 +320,7 @@ export function ReportReviewCard({
             ) : null}
           </div>
         </ModerationActionRegion>
-      ) : (
+      ) : contentTarget || actionAdvice?.dismiss ? (
         <div className="min-w-0 border-t pt-5">
           <Collapsible>
             <CollapsibleTrigger
@@ -335,45 +341,51 @@ export function ReportReviewCard({
                   void act('take-down', (event.nativeEvent as SubmitEvent).submitter === source ? source : null);
                 }}
               >
-                <p className="text-sm leading-6 text-muted-foreground">{m.moderation_action_review_hint()}</p>
+                {contentTarget ? (
+                  <p className="text-sm leading-6 text-muted-foreground">{m.moderation_action_review_hint()}</p>
+                ) : null}
                 <ModerationActionTarget
                   kind={targetKind}
                   id={report.target.id}
                   reference={{ label: m.moderation_queue_details_report_id(), value: report.id }}
                 />
-                <Field>
-                  <FieldLabel htmlFor={`${id}-reason`}>{m.moderation_reason_label()}</FieldLabel>
-                  <Textarea
-                    id={`${id}-reason`}
-                    name="reason"
-                    required
-                    maxLength={1024}
-                    rows={4}
-                    value={reason}
-                    disabled={bulkBlocked || pending || failure === 'uncertain'}
-                    aria-describedby={`${id}-hint`}
-                    onChange={(event) => {
-                      setReason(event.target.value);
-                      reviewAction.changed();
-                    }}
-                  />
-                  <FieldDescription id={`${id}-hint`}>{m.moderation_queue_reason_hint()}</FieldDescription>
-                </Field>
+                {contentTarget ? (
+                  <Field>
+                    <FieldLabel htmlFor={`${id}-reason`}>{m.moderation_reason_label()}</FieldLabel>
+                    <Textarea
+                      id={`${id}-reason`}
+                      name="reason"
+                      required
+                      maxLength={1024}
+                      rows={4}
+                      value={reason}
+                      disabled={bulkBlocked || pending || failure === 'uncertain'}
+                      aria-describedby={`${id}-hint`}
+                      onChange={(event) => {
+                        setReason(event.target.value);
+                        reviewAction.changed();
+                      }}
+                    />
+                    <FieldDescription id={`${id}-hint`}>{m.moderation_queue_reason_hint()}</FieldDescription>
+                  </Field>
+                ) : null}
                 {takenDown ? (
                   <p className="text-sm text-muted-foreground">{m.moderation_queue_takedown_confirmed()}</p>
                 ) : null}
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                  <Button
-                    type="submit"
-                    variant="destructive"
-                    className={moderationControl}
-                    disabled={blocked || takenDown || (actionAdvice !== undefined && !actionAdvice.takeDown)}
-                    onClick={(event) => {
-                      submitSource.current = keyboardSource(event);
-                    }}
-                  >
-                    {m.moderation_take_down()}
-                  </Button>
+                  {contentTarget ? (
+                    <Button
+                      type="submit"
+                      variant="destructive"
+                      className={moderationControl}
+                      disabled={blocked || takenDown || (actionAdvice !== undefined && !actionAdvice.takeDown)}
+                      onClick={(event) => {
+                        submitSource.current = keyboardSource(event);
+                      }}
+                    >
+                      {m.moderation_take_down()}
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="outline"
@@ -435,7 +447,7 @@ export function ReportReviewCard({
             </CollapsibleContent>
           </Collapsible>
         </div>
-      )}
+      ) : null}
       <section className="min-w-0 space-y-5 border-t pt-5">
         <section aria-labelledby={`${id}-submission`} className="min-w-0 space-y-3">
           <ContentItemHeading id={`${id}-submission`} level={3} className="text-sm font-semibold">
@@ -460,33 +472,35 @@ export function ReportReviewCard({
             </details>
           ) : null}
         </section>
-        <div className="grid min-w-0 gap-6 border-t pt-5 lg:grid-cols-2">
-          <section aria-labelledby={`${id}-revision`} className="min-w-0 space-y-3">
-            <ContentItemHeading id={`${id}-revision`} level={3} className="text-sm font-semibold">
-              {m.moderation_reported_revision_label()}
-            </ContentItemHeading>
-            {reportedRevisionState && reportedRevisionState !== 'available' ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {reportedRevisionState === 'taken-down'
-                  ? m.moderation_target_taken_down()
-                  : reportedRevisionState === 'erased'
-                    ? m.moderation_target_deleted()
-                    : reportedRevisionState === 'withheld'
-                      ? m.moderation_target_withheld()
-                      : m.moderation_target_unavailable()}
-              </p>
-            ) : null}
-            <div className="min-w-0 border-l-2 pl-3 text-sm leading-7">
-              {moderationTargetContent({ key: `post:${report.target.id}`, kind: 'post', value: revision })}
-            </div>
-          </section>
-          <section aria-labelledby={`${id}-current`} className="min-w-0 space-y-3">
-            <ContentItemHeading id={`${id}-current`} level={3} className="text-sm font-semibold">
-              {m.moderation_current_target_label()}
-            </ContentItemHeading>
-            <div className="min-w-0 border-l-2 pl-3 text-sm leading-7">{moderationTargetContent(target)}</div>
-          </section>
-        </div>
+        {contentTarget ? (
+          <div className="grid min-w-0 gap-6 border-t pt-5 lg:grid-cols-2">
+            <section aria-labelledby={`${id}-revision`} className="min-w-0 space-y-3">
+              <ContentItemHeading id={`${id}-revision`} level={3} className="text-sm font-semibold">
+                {m.moderation_reported_revision_label()}
+              </ContentItemHeading>
+              {reportedRevisionState && reportedRevisionState !== 'available' ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {reportedRevisionState === 'taken-down'
+                    ? m.moderation_target_taken_down()
+                    : reportedRevisionState === 'erased'
+                      ? m.moderation_target_deleted()
+                      : reportedRevisionState === 'withheld'
+                        ? m.moderation_target_withheld()
+                        : m.moderation_target_unavailable()}
+                </p>
+              ) : null}
+              <div className="min-w-0 border-l-2 pl-3 text-sm leading-7">
+                {moderationTargetContent({ key: `post:${report.target.id}`, kind: 'post', value: revision })}
+              </div>
+            </section>
+            <section aria-labelledby={`${id}-current`} className="min-w-0 space-y-3">
+              <ContentItemHeading id={`${id}-current`} level={3} className="text-sm font-semibold">
+                {m.moderation_current_target_label()}
+              </ContentItemHeading>
+              <div className="min-w-0 border-l-2 pl-3 text-sm leading-7">{moderationTargetContent(target)}</div>
+            </section>
+          </div>
+        ) : null}
       </section>
       <ModerationReference
         label={m.moderation_queue_details_reference()}

@@ -13459,5 +13459,12 @@
   "staff_tools_empty": "このアカウントで利用できるスタッフ用ツールはありません。",
   "staff_tools_loading": "利用できるスタッフ用ツールを確認しています…",
   "staff_tools_title": "スタッフ用ツール",
-  "staff_tools_unavailable": "一部のスタッフ用ツールを確認できませんでした。"
+  "staff_tools_unavailable": "一部のスタッフ用ツールを確認できませんでした。",
+  "moderation_scope_realm_reports": "このコミュニティに関する通報",
+  "moderation_scope_space_reports": "このスペースに関する通報",
+  "report_board_title": "この掲示板を通報",
+  "report_realm_actions": "コミュニティの操作",
+  "report_realm_title": "このコミュニティを通報",
+  "report_space_actions": "スペースの操作",
+  "report_space_title": "このスペースを通報"
 }

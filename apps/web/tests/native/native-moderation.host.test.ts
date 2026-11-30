@@ -1,7 +1,11 @@
 import { expect as bunExpect } from 'bun:test';
-import type { Locator, Page } from 'playwright';
+import type { Locator, Page, Request, Response as BrowserResponse } from 'playwright';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
-import { startNativeModerationFixture, type NativeModerationFixture } from './native-moderation-fixture.ts';
+import {
+  nativeReportTurnstileSiteKey,
+  startNativeModerationFixture,
+  type NativeModerationFixture,
+} from './native-moderation-fixture.ts';
 
 let fixture: NativeModerationFixture | undefined;
 const lifecycle = new NativeTestLifecycle('native moderation');
@@ -43,10 +47,201 @@ function pageFor(journey: Awaited<ReturnType<NativeModerationFixture['auth']['si
   return page;
 }
 
+async function waitForCommunityReport(
+  current: NativeModerationFixture,
+  kind: 'board' | 'space' | 'realm',
+  targetId: string,
+  reportId: string,
+) {
+  const path = `/v1/${kind}s/${targetId}/reports?limit=20`;
+  const persona = kind === 'board' ? 'appeal-moderator' : 'moderator';
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const page = await nativeJson<{ reports: { id: string }[] }>(await current.stack.kernel(path, {}, persona), path);
+    if (page.reports.some(({ id }) => id === reportId)) return;
+    await Bun.sleep(250);
+  }
+  throw new Error(`The selected ${kind} queue did not receive its report`);
+}
+
 async function visit(page: Page, url: string): Promise<Awaited<ReturnType<Page['goto']>>> {
   const response = await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
   return response;
+}
+
+type ReportBrowserStep = (name: string, action: (timeout: number) => Promise<unknown>) => Promise<void>;
+
+async function observeReportBrowserSteps(
+  page: Page,
+  target: URL,
+  budget: number,
+  run: (step: ReportBrowserStep) => Promise<void>,
+): Promise<void> {
+  const started = performance.now();
+  const requests: { method: string; path: string; status: number | 'pending' | 'failed' }[] = [];
+  const queueAdvice: (typeof requests)[number]['status'][] = [];
+  const note = (request: Request, status: (typeof requests)[number]['status']) => {
+    const source = new URL(request.url());
+    if (
+      source.origin !== target.origin ||
+      (request.resourceType() !== 'document' &&
+        !source.pathname.startsWith('/_serverFn/') &&
+        status !== 'failed' &&
+        (typeof status !== 'number' || status < 400))
+    )
+      return;
+    if (source.pathname.startsWith('/_serverFn/')) {
+      const operation = Buffer.from(source.pathname.slice('/_serverFn/'.length), 'base64url').toString('utf8');
+      if (operation.includes('loadCommunityQueueTargets')) {
+        queueAdvice.push(status);
+        if (queueAdvice.length > 8) queueAdvice.shift();
+      }
+    }
+    requests.push({ method: request.method(), path: source.pathname, status });
+    if (requests.length > 16) requests.shift();
+  };
+  const startedRequest = (request: Request) => note(request, 'pending');
+  const replied = (response: BrowserResponse) => note(response.request(), response.status());
+  const failedRequest = (request: Request) => note(request, 'failed');
+  page.on('request', startedRequest);
+  page.on('response', replied);
+  page.on('requestfailed', failedRequest);
+  let stage = 'start';
+  try {
+    await run(async (name, action) => {
+      stage = name;
+      await action(Math.max(1, budget - (performance.now() - started)));
+    });
+  } catch (cause) {
+    const name = cause instanceof Error ? cause.name : 'unknown error';
+    const location = new URL(page.url());
+    const scopeOperands = {
+      scope: location.searchParams.has('scope'),
+      container: location.searchParams.has('container'),
+    };
+    throw new Error(
+      `Report route ${target.pathname} failed at ${stage} after ${Math.round(performance.now() - started)}ms (${name}). ` +
+        `Current path ${location.pathname} and scope operand presence ${JSON.stringify(scopeOperands)}. ` +
+        `Recent request statuses ${JSON.stringify(requests)}. ` +
+        `Community report advice request statuses ${JSON.stringify(queueAdvice)}.`,
+    );
+  } finally {
+    page.off('request', startedRequest);
+    page.off('response', replied);
+    page.off('requestfailed', failedRequest);
+  }
+}
+
+async function visitReportRoute(
+  page: Page,
+  url: string,
+  mounted?: Locator,
+  follow?: {
+    link: Locator;
+    matches?: (url: URL) => boolean;
+    management?: { url: string; trigger: Locator; panel: Locator };
+  },
+): Promise<BrowserResponse | null> {
+  const target = new URL(url);
+  let document: BrowserResponse | null = null;
+  await observeReportBrowserSteps(page, target, 120_000, async (step) => {
+    if (follow) {
+      if (follow.management) {
+        const { url, trigger, panel } = follow.management;
+        await step('community document', (timeout) => page.goto(url, { waitUntil: 'domcontentloaded', timeout }));
+        await step('exact community route', (timeout) =>
+          page.waitForURL(url, { waitUntil: 'domcontentloaded', timeout }),
+        );
+        await step('community hydration', (timeout) =>
+          page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout }),
+        );
+        await step('open community management', (timeout) => trigger.click({ timeout }));
+        await step('mounted community management', (timeout) => panel.waitFor({ state: 'visible', timeout }));
+      }
+      await step('mounted scope link', (timeout) => follow.link.waitFor({ state: 'visible', timeout }));
+      await step('follow link', (timeout) => follow.link.click({ timeout }));
+    } else
+      await step('document', async (timeout) => {
+        document = await page.goto(url, { waitUntil: 'domcontentloaded', timeout });
+      });
+    await step('exact route', (timeout) =>
+      page.waitForURL(
+        (location) =>
+          location.origin === target.origin && (follow?.matches?.(location) ?? location.pathname === target.pathname),
+        { waitUntil: 'domcontentloaded', timeout },
+      ),
+    );
+    await step('hydration', (timeout) => page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout }));
+    if (mounted) await step('mounted control', (timeout) => mounted.waitFor({ state: 'visible', timeout }));
+  });
+  return document;
+}
+
+async function openReportTargetMenu(page: Page, name: string, label: string, ssr: BrowserResponse | null) {
+  const actions = page.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
+  const item = page.getByRole('menuitem', { name: label, exact: true });
+  const snapshot = () =>
+    page
+      .evaluate(
+        ({ triggerName, itemName }) => {
+          const trigger = [...document.querySelectorAll('button[aria-label]')].find(
+            (button) => button.getAttribute('aria-label') === triggerName,
+          );
+          const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim());
+          return {
+            hydrated: document.documentElement.hasAttribute('data-hydrated'),
+            signedInShell: !!document.getElementById('account-menu-button'),
+            sessionPending: !!document.querySelector('[data-session-pending]'),
+            navigationKey: typeof history.state?.__TSR_key === 'string' ? (history.state.__TSR_key as string) : null,
+            triggerPresent: !!trigger,
+            triggerDisabled: trigger?.matches(':disabled') ?? false,
+            triggerBusy: trigger?.getAttribute('aria-busy') === 'true',
+            triggerExpanded: trigger?.getAttribute('aria-expanded') === 'true',
+            triggerOwnsFocus: document.activeElement === trigger,
+            menuOpen: !!document.querySelector('[role="menu"]'),
+            copyItem: items.includes('Copy link'),
+            discussionsItem: items.includes('Discussions'),
+            reportItem: items.includes(itemName),
+          };
+        },
+        { triggerName: name, itemName: label },
+      )
+      .catch(() => null);
+  const before = await snapshot();
+  try {
+    await observeReportBrowserSteps(page, new URL(page.url()), 15_000, async (step) => {
+      await step('open target actions', (timeout) => actions.press('Enter', { timeout }));
+      await step('mounted report item', (timeout) => item.waitFor({ state: 'visible', timeout }));
+    });
+  } catch (cause) {
+    const after = await snapshot();
+    const documentHasFixtureSitekey = await ssr?.text().then(
+      (body) => body.includes(nativeReportTurnstileSiteKey),
+      () => null,
+    );
+    const diagnostic = {
+      documentStatus: ssr?.status() ?? null,
+      documentHasFixtureSitekey: documentHasFixtureSitekey ?? null,
+      navigationKeyStable:
+        before?.navigationKey && after?.navigationKey ? before.navigationKey === after.navigationKey : null,
+      before: before && { ...before, navigationKey: undefined },
+      after: after && { ...after, navigationKey: undefined },
+    };
+    throw new Error(`${name} did not show the report item. ${JSON.stringify(diagnostic)}`, { cause });
+  }
+  return item;
+}
+
+async function openReportReview(page: Page, report: Locator): Promise<void> {
+  const disclosure = report.getByRole('button', { name: 'Review report', exact: true });
+  const enabled = disclosure.and(page.locator(':enabled'));
+  const expanded = disclosure.and(page.locator('button[aria-expanded="true"]'));
+  await observeReportBrowserSteps(page, new URL(page.url()), 15_000, async (step) => {
+    await step('enabled report review', (timeout) => enabled.waitFor({ state: 'visible', timeout }));
+    await step('open report review', (timeout) => enabled.click({ timeout }));
+    await step('expanded report review', (timeout) => expanded.waitFor({ state: 'visible', timeout }));
+  });
 }
 
 async function reload(page: Page): Promise<void> {
@@ -129,6 +324,199 @@ async function waitForReportOutcome(
   }
   throw new Error(`The native report ${reportId} did not reach ${outcome} within 20 seconds`);
 }
+
+nativeTest('a catalogue moderator finds the Global reports queue through the staff entry', 120_000, async () => {
+  const current = fixture!;
+  const journey = await current.auth.signIn('editor');
+  const page = pageFor(journey);
+  try {
+    await visit(page, `${current.stack.web}/en/platform/staff`);
+    const tools = page.getByRole('region', { name: 'Staff tools', exact: true });
+    const catalogue = tools.getByRole('link', { name: 'Open catalogue reports', exact: true });
+    await catalogue.waitFor();
+    bunExpect(await tools.getByRole('link', { name: 'Review account verifications' }).count()).toBe(0);
+    await catalogue.click();
+    await page.waitForURL('**/moderation/catalogue');
+    await page.getByRole('heading', { name: 'Moderation reports', exact: true }).waitFor();
+  } finally {
+    await page.close();
+  }
+});
+
+nativeTest(
+  'readable Board, Space and Realm pages submit their exact target and serve scoped reports and receipts',
+  240_000,
+  async () => {
+    const current = fixture!;
+    const journey = await current.auth.signIn('moderation-alice', {
+      context: await current.auth.newContext('moderation-alice'),
+      sessionOnly: true,
+    });
+    const page = journey.continueOnPage();
+    const cases = [
+      {
+        path: `/en/boards/${current.boardId}`,
+        name: 'Board actions',
+        label: 'Report this board',
+        kind: 'board',
+        id: current.boardId,
+      },
+      {
+        path: `/en/realms/${current.realmId}`,
+        name: 'Space actions',
+        label: 'Report this Space',
+        kind: 'space',
+        id: current.spaceId,
+      },
+      {
+        path: `/en/realms/${current.realmId}`,
+        name: 'Realm actions',
+        label: 'Report this Realm',
+        kind: 'realm',
+        id: current.realmId,
+      },
+    ] as const;
+    const receipts = new Map<'board' | 'space' | 'realm', string>();
+    try {
+      for (const { path, name, label, kind, id } of cases) {
+        const actions = page.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
+        const document = await visitReportRoute(page, current.stack.web + path, actions);
+        const reportAction = await openReportTargetMenu(page, name, label, document);
+        if (kind === 'board') {
+          bunExpect(await page.getByRole('menuitem', { name: 'Moderation reports', exact: true }).count()).toBe(0);
+        }
+        await reportAction.press('Enter');
+        const dialog = page.getByRole('dialog', { name: label });
+        await dialog.getByRole('radio', { name: 'Spam', exact: true }).check();
+        const submit = dialog.getByRole('button', { name: 'Submit report', exact: true });
+        await submit.click();
+        await dialog.getByRole('status', { name: 'Thank you for your report.', exact: true }).waitFor();
+        const receipt = page.getByRole('link', { name: 'View report status' });
+        await page.keyboard.press('Escape');
+        const href = await receipt.getAttribute('href');
+        const reportId = href?.split('/').at(-1);
+        if (!reportId || [...receipts.values()].includes(reportId))
+          throw new Error(`Expected a distinct receipt for ${kind}`);
+        receipts.set(kind, reportId);
+        await visitReportRoute(
+          page,
+          `${current.stack.web}/en/moderation/reports/${reportId}`,
+          page.getByRole('article', { name: 'Your report', exact: true }),
+          { link: receipt },
+        );
+        const outcome = await nativeJson<{
+          report: { target: { kind: string; id: string }; revisionId: string | null };
+        }>(await current.stack.kernel(`/v1/reports/${reportId}`, {}, 'moderation-alice'), `/v1/reports/${reportId}`);
+        bunExpect(outcome.report.target).toEqual({ kind, id });
+        bunExpect(outcome.report.revisionId).toBeNull();
+      }
+      const reporterCookies = await journey.context.cookies(current.stack.web);
+      await journey.context.close();
+      const boardReportId = receipts.get('board')!;
+      await waitForCommunityReport(current, 'board', current.boardId, boardReportId);
+      const boardJourney = await current.auth.signIn('appeal-moderator', {
+        context: await current.auth.newContext('appeal-moderator'),
+        sessionOnly: true,
+      });
+      const boardModerator = boardJourney.continueOnPage();
+      try {
+        const actions = boardModerator
+          .getByRole('button', { name: 'Board actions', exact: true })
+          .and(boardModerator.locator(':enabled'));
+        await visitReportRoute(boardModerator, `${current.stack.web}/en/boards/${current.boardId}`, actions);
+        await actions.click();
+        const queue = boardModerator.getByRole('region', { name: 'Reports', exact: true });
+        const report = queue.getByRole('article').filter({ hasText: boardReportId });
+        await visitReportRoute(boardModerator, `${current.stack.web}/en/boards/${current.boardId}/moderation`, report, {
+          link: boardModerator.getByRole('menuitem', { name: 'Moderation reports', exact: true }),
+        });
+        await openReportReview(boardModerator, report);
+        await report.getByRole('button', { name: 'Dismiss', exact: true }).click();
+        await expect(report).toContainText('Dismissed');
+        for (const other of [receipts.get('space')!, receipts.get('realm')!])
+          bunExpect(await queue.getByRole('article').filter({ hasText: other }).count()).toBe(0);
+      } finally {
+        await boardJourney.context.close();
+      }
+      const moderatorJourney = await current.auth.signIn('moderator', {
+        context: await current.auth.newContext('moderator'),
+        sessionOnly: true,
+      });
+      const moderator = moderatorJourney.continueOnPage();
+      try {
+        for (const [kind, targetId, label] of [
+          ['space', current.spaceId, 'Reports about this Space'],
+          ['realm', current.realmId, 'Reports about this Realm'],
+        ] as const) {
+          const reportId = receipts.get(kind)!;
+          const otherReportId = receipts.get(kind === 'space' ? 'realm' : 'space')!;
+          const matchesScope = (url: URL) =>
+            url.searchParams.get('scope') === kind && url.searchParams.get('container') === targetId;
+          const matchesQueue = (url: URL) => url.pathname === '/en/moderation/workbench' && matchesScope(url);
+          const queueUrl = `${current.stack.web}/en/moderation/workbench`;
+          await waitForCommunityReport(current, kind, targetId, reportId);
+          const scope = moderator.locator('[data-workbench-frame]').filter({
+            hasText: targetId,
+            has: moderator.getByText('Queue access checked', { exact: true }),
+          });
+          const report = scope.getByRole('link', { name: new RegExp(reportId) });
+          const panel = moderator.locator('[data-slot="community-management-workspace"]');
+          const link = panel.getByRole('link', { name: label, exact: true });
+          await visitReportRoute(moderator, queueUrl, report, {
+            link,
+            matches: matchesQueue,
+            management: {
+              url: `${current.stack.web}/en/realms/${current.realmId}`,
+              trigger: moderator.getByRole('button', { name: 'Manage community', exact: true }),
+              panel,
+            },
+          });
+          bunExpect(await moderator.getByRole('link', { name: new RegExp(otherReportId) }).count()).toBe(0);
+          bunExpect(await moderator.getByRole('link', { name: new RegExp(receipts.get('board')!) }).count()).toBe(0);
+          const casePath = `/en/moderation/cases/${reportId}`;
+          const review = moderator.getByRole('article').filter({ hasText: reportId });
+          await visitReportRoute(
+            moderator,
+            current.stack.web + casePath,
+            review.getByRole('button', { name: 'Review report', exact: true }),
+            { link: report, matches: (url) => url.pathname === casePath && matchesScope(url) },
+          );
+          await openReportReview(moderator, review);
+          bunExpect(await review.getByRole('button', { name: 'Take down', exact: true }).count()).toBe(0);
+          await review.getByRole('button', { name: 'Dismiss', exact: true }).click();
+          await expect(review).toContainText('Dismissed');
+          await visitReportRoute(moderator, queueUrl, scope.getByText('Queue access checked', { exact: true }), {
+            link: moderator.getByRole('link', { name: 'Return to this queue', exact: true }),
+            matches: matchesQueue,
+          });
+        }
+        await visitReportRoute(
+          moderator,
+          `${current.stack.web}/en/moderation/workbench?realm=${current.realmId}`,
+          moderator.getByRole('heading', { name: 'Moderator workbench', exact: true }),
+        );
+        bunExpect(new URL(moderator.url()).searchParams.get('scope')).toBeNull();
+        bunExpect(await moderator.getByRole('link', { name: new RegExp(receipts.get('realm')!) }).count()).toBe(0);
+      } finally {
+        await moderatorJourney.context.close();
+      }
+      const receiptContext = await current.auth.newContext('moderation-alice');
+      try {
+        await receiptContext.addCookies(reporterCookies);
+        const receiptPage = await receiptContext.newPage();
+        const status = receiptPage.getByRole('article', { name: 'Your report', exact: true });
+        for (const reportId of receipts.values()) {
+          await visitReportRoute(receiptPage, `${current.stack.web}/en/moderation/reports/${reportId}`, status);
+          await expect(status).toContainText('Dismissed');
+        }
+      } finally {
+        await receiptContext.close();
+      }
+    } finally {
+      if (!page.isClosed()) await journey.context.close();
+    }
+  },
+);
 
 nativeTest(
   'native moderation reports, decisions and appeals stay private, scoped and receipt-backed through served pages',

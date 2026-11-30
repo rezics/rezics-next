@@ -4,6 +4,7 @@ import { ContentActions } from '@rezics/ui/content-actions';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { ReportDialogLabels, ReportSubmission } from '@rezics/ui/report-dialog';
+import { EllipsisIcon } from 'lucide-react';
 import {
   useCallback,
   useContext,
@@ -21,6 +22,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { sessionQuery } from '../session/query';
 import { sendReport } from './actions';
+import type { ReportTarget } from './draft';
 import type { ReportResult } from './submit.server';
 import { Verification, type VerificationConfig } from './turnstile';
 import type { OperationLease } from '../reader/lease';
@@ -108,7 +110,7 @@ function reportLeaseMatchesAuthority(
 }
 
 type RetainedReport = {
-  target: { kind: 'thread' | 'post' | 'subject'; id: string };
+  target: ReportTarget;
   revisionId?: string;
   reason: ReportSubmission['reason'];
   details: string;
@@ -160,9 +162,9 @@ function reportReasonText(reason: ReportSubmission['reason']): string {
   }
 }
 
-function labels(): ReportDialogLabels {
+function labels(title: string): ReportDialogLabels {
   return {
-    title: m.report_title(),
+    title,
     description: m.report_description(),
     reasons: m.report_reasons(),
     offTopic: m.report_off_topic(),
@@ -215,7 +217,7 @@ type CopyResult =
   | { kind: 'copied' }
   | { kind: 'manual'; url: string; isCurrent: () => boolean; focusIntent: CopyFocusIntent | null };
 
-/** The overflow menu of a thread, post or subject the viewer did not write: copy its link or report it. */
+/** Copy or report the exact resource shown by the current page. */
 export function PostActions({
   target,
   revisionId,
@@ -223,9 +225,12 @@ export function PostActions({
   extraEntries,
   canonicalHref,
   commandLease,
+  labels: actionLabels,
+  sourceIsCurrent,
+  waitingForReader = false,
   canStartReport = true,
 }: {
-  target: { kind: 'thread' | 'post' | 'subject'; id: string };
+  target: ReportTarget;
   revisionId?: string;
   verification: VerificationConfig;
   extraEntries?: MenuEntry[];
@@ -233,6 +238,10 @@ export function PostActions({
   canonicalHref?: string;
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
+  labels?: { moreActions: string; report: string };
+  sourceIsCurrent?: () => boolean;
+  /** A read can show public content before its session-bound actions are admitted. */
+  waitingForReader?: boolean;
   /** Current native advice gates new reports while an admitted uncertain report keeps its owner. */
   canStartReport?: boolean;
 }) {
@@ -248,11 +257,26 @@ export function PostActions({
     target.id,
     revisionId ?? null,
     canonicalHref ?? null,
+    verification.sitekey,
+    verification.scriptUrl,
     reportLeaseId(commandLease),
   ]);
   const ownerRef = useRef<OwnerToken | null>(null);
   if (!ownerRef.current || ownerRef.current.key !== ownerKey) ownerRef.current = { key: ownerKey, value: {} };
   const owner = ownerRef.current;
+
+  if (waitingForReader)
+    return (
+      <Button
+        aria-busy
+        aria-label={actionLabels?.moreActions ?? m.report_more()}
+        disabled
+        size="icon-sm"
+        variant="ghost"
+      >
+        <EllipsisIcon aria-hidden="true" />
+      </Button>
+    );
 
   return (
     <ReportActionsVisit
@@ -266,6 +290,8 @@ export function PostActions({
       {...(revisionId !== undefined ? { revisionId } : {})}
       verification={verification}
       canStartReport={canStartReport}
+      actionLabels={actionLabels}
+      sourceIsCurrent={sourceIsCurrent}
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
       {...(canonicalHref ? { canonicalHref } : {})}
@@ -286,16 +312,20 @@ function ReportActionsVisit({
   extraEntries,
   canonicalHref,
   commandLease,
+  actionLabels,
+  sourceIsCurrent,
 }: {
   activeOwner: MutableRefObject<OwnerToken | null>;
   owner: object;
   observation: SessionObservation;
   sessionRevision: number;
   sessionFingerprint: string;
-  target: { kind: 'thread' | 'post' | 'subject'; id: string };
+  target: ReportTarget;
   revisionId?: string;
   verification: VerificationConfig;
   canStartReport: boolean;
+  actionLabels: { moreActions: string; report: string } | undefined;
+  sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
   canonicalHref?: string;
   commandLease?: OperationLease<'report'>;
@@ -393,11 +423,12 @@ function ReportActionsVisit({
   }, [cancelCopyFocusIntent]);
 
   const currentOwner = useCallback(() => {
-    if (!mounted.current || activeOwner.current?.value !== owner) return false;
+    if (!mounted.current || activeOwner.current?.value !== owner || (sourceIsCurrent && !sourceIsCurrent()))
+      return false;
     if (observation.snapshot() !== sessionRevision) return false;
     const authority = observation.read();
     return authority.fingerprint === admittedFingerprint && reportLeaseMatchesAuthority(commandLease, authority);
-  }, [activeOwner, admittedFingerprint, commandLease, observation, owner, sessionRevision]);
+  }, [activeOwner, admittedFingerprint, commandLease, observation, owner, sessionRevision, sourceIsCurrent]);
 
   const currentOpen = useCallback(
     (incarnation: number) => currentOwner() && reportOpenRef.current && openIncarnation.current === incarnation,
@@ -652,9 +683,10 @@ function ReportActionsVisit({
     if (focusIntent) focusIntent.claimed = true;
     else cancelCopyFocusIntent();
 
+    const anchored = target.kind === 'post' || target.kind === 'thread';
     const url = canonicalHref
       ? new URL(canonicalHref, location.origin).href
-      : `${location.origin}${location.pathname}${target.kind === 'subject' ? '' : `#${target.kind}-${target.id}`}`;
+      : `${location.origin}${location.pathname}${anchored ? `#${target.kind}-${target.id}` : ''}`;
     const attempt = ++copyAttempt.current;
     const admittedCeremony = ceremony;
     const admittedRender = renderIncarnation;
@@ -693,8 +725,12 @@ function ReportActionsVisit({
           onReport={report}
           onReportOpenChange={changeReportOpen}
           reportOpen={reportOpen}
-          labels={{ moreActions: m.report_more(), copyLink: m.report_copy(), report: m.report_action() }}
-          reportLabels={labels()}
+          labels={{
+            moreActions: actionLabels?.moreActions ?? m.report_more(),
+            copyLink: m.report_copy(),
+            report: actionLabels?.report ?? m.report_action(),
+          }}
+          reportLabels={labels(actionLabels?.report ?? m.report_title())}
           maxDetails={4096}
           verified={canReport && Boolean(token.value)}
           verification={

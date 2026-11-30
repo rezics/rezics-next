@@ -13459,5 +13459,12 @@
   "staff_tools_empty": "Esta cuenta no tiene herramientas de personal disponibles.",
   "staff_tools_loading": "Comprobando las herramientas disponibles…",
   "staff_tools_title": "Herramientas del personal",
-  "staff_tools_unavailable": "No se pudieron comprobar algunas herramientas del personal."
+  "staff_tools_unavailable": "No se pudieron comprobar algunas herramientas del personal.",
+  "moderation_scope_realm_reports": "Denuncias sobre esta comunidad",
+  "moderation_scope_space_reports": "Denuncias sobre este espacio",
+  "report_board_title": "Denunciar este foro",
+  "report_realm_actions": "Acciones de la comunidad",
+  "report_realm_title": "Denunciar esta comunidad",
+  "report_space_actions": "Acciones del espacio",
+  "report_space_title": "Denunciar este espacio"
 }
