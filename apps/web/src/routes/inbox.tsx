@@ -1,5 +1,6 @@
 import { createFileRoute, useRouterState } from '@tanstack/react-router';
 import { createInboxShellPort, InboxPageView, InboxShellProvider, setInboxResponsePolicy } from '../inbox';
+import { InboxAchievementNotices } from '../features/achievement-live/projections';
 import { inboxContent } from '../inbox/adapters/presentation';
 import { m } from '../paraglide/messages.js';
 
@@ -22,6 +23,7 @@ function InboxRoutePage() {
   return (
     <InboxShellProvider port={inboxShell}>
       <InboxPageView historyKey={historyKey} content={inboxContent} />
+      <InboxAchievementNotices />
     </InboxShellProvider>
   );
 }

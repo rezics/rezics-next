@@ -1,0 +1,85 @@
+export type AchievementSource = 'approved-post' | 'adopted-catalogue-correction';
+
+export const achievementSourceLabel: Record<AchievementSource, string> = {
+  'approved-post': 'Approved post',
+  'adopted-catalogue-correction': 'Adopted catalogue correction',
+};
+
+export type AchievementRequirement = Readonly<{
+  source: AchievementSource;
+  count: number;
+  required: number;
+}>;
+
+export type AchievementBadge = Readonly<{
+  key: string;
+  title: string;
+  description: string;
+  earnedAt: string;
+}>;
+
+export type AchievementUnlockNotice = AchievementBadge & Readonly<{ id: string }>;
+
+export type AchievementVisibility = Readonly<{ key: string; profile: boolean; inbox: boolean }>;
+
+type AchievementEvidence = Readonly<{
+  source: AchievementSource;
+  reference: string;
+  occurredAt: string;
+}>;
+
+export type AchievementCorrection = Readonly<{
+  status: 'revoked' | 'restored';
+  reason: string;
+  occurredAt: string;
+}>;
+
+export type AchievementMemberRow = AchievementVisibility &
+  Readonly<{
+    version: number;
+    title: string;
+    description: string;
+    requirements: readonly AchievementRequirement[];
+    hidden: boolean;
+    canShowProfile: boolean;
+    canShowInbox: boolean;
+  }> &
+  (
+    | Readonly<{ state: 'in-progress' }>
+    | Readonly<{
+        state: 'earned' | 'revoked';
+        earnedAt: string;
+        evidence: readonly AchievementEvidence[];
+        corrections: readonly AchievementCorrection[];
+      }>
+  );
+
+export type AchievementDefinitionPin = Readonly<{ key: string; version: number }>;
+
+export type AchievementOperatorDefinition = AchievementDefinitionPin &
+  Readonly<{
+    title: string;
+    description: string;
+    state: 'draft' | 'published' | 'retired';
+    hidden: boolean;
+  }>;
+
+export type AchievementPreviewInput = AchievementDefinitionPin & Readonly<{ accountId: string }>;
+
+export type AchievementCorrectionInput = Readonly<{
+  idempotencyKey: string;
+  key: string;
+  accountId: string;
+  status: AchievementCorrection['status'];
+  reason: string;
+}>;
+
+export type AchievementDraftInput = AchievementDefinitionPin &
+  Readonly<{
+    title: string;
+    description: string;
+    hidden: boolean;
+    allowProfile: boolean;
+    allowInbox: boolean;
+    requirements: readonly Pick<AchievementRequirement, 'source' | 'required'>[];
+  }>;
