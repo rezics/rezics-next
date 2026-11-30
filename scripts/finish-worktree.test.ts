@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stageCheckGit } from './check-git.ts';
 
@@ -52,8 +52,12 @@ function fixture() {
     git(cwd, 'commit', '-m', value);
     return git(cwd, 'rev-parse', 'HEAD');
   }
-  function finish(name = branch, cwd = root) {
-    const result = spawnSync(process.execPath, ['--no-env-file', script, name], { cwd, env, encoding: 'utf8' });
+  function finish(name = branch, cwd = root, options: string[] = []) {
+    const result = spawnSync(process.execPath, ['--no-env-file', script, ...options, name], {
+      cwd,
+      env,
+      encoding: 'utf8',
+    });
     return { status: result.status, message: result.stdout + result.stderr };
   }
   const refs = () => ({
@@ -84,6 +88,24 @@ test('requires owner integration of divergent dev and publishes the exact review
   expect(f.refs()).toEqual({ dev: reviewed, live: reviewed, local: '', remote: '' });
   expect(git(f.root, 'show', 'HEAD:task.txt')).toBe('task source');
   expect(git(f.root, 'show', 'HEAD:other.txt')).toBe('upstream change');
+  expect(existsSync(f.work)).toBe(false);
+});
+
+test('a task owner can publish and retire their worktree while the primary checkout has live edits', () => {
+  const f = fixture();
+  const source = f.commit(f.work, 'task.txt', 'task source');
+  git(f.work, 'push', 'origin', branch);
+  const local = f.commit(f.root, 'shared.txt', 'unpublished primary commit');
+  const editing = 'primary edit in progress\n';
+  const primaryFile = join(f.root, 'shared.txt');
+  writeFileSync(primaryFile, editing);
+
+  const run = f.finish(branch, f.work, ['--no-update-primary']);
+
+  expect(run.status, run.message).toBe(0);
+  expect(f.refs()).toEqual({ dev: local, live: source, local: '', remote: '' });
+  expect(readFileSync(primaryFile, 'utf8')).toBe(editing);
+  expect(git(f.root, 'status', '--porcelain')).toBe('M shared.txt');
   expect(existsSync(f.work)).toBe(false);
 });
 
