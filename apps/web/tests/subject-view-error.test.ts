@@ -100,24 +100,29 @@ test('retry invalidates failed view data, coalesces clicks, and stays available 
   });
   await router.load().catch(() => {});
   const recover = createSubjectViewRecovery();
-  const visit = router.state.location.key;
+  const visit = router.state.location;
   let resets = 0;
   const first = recover(router, visit, () => resets++);
-  expect(recover(router, visit, () => resets++)).toBe(first);
+  expect(recover(router, { ...visit, state: { ...visit.state } }, () => resets++)).toBe(first);
   await first.catch(() => {});
   expect([reads, resets]).toEqual([2, 0]);
-  await recover(router, visit, () => resets++);
+  const current = router.state.location;
+  await recover(router, { ...current, state: { ...current.state } }, () => resets++);
   expect([reads, router.state.matches.at(-1)?.loaderData, resets]).toEqual([3, 'fresh page', 1]);
 });
 
-test('a completed recovery cannot reset a different subject visit', async () => {
-  const state = { location: {}, matches: [{ status: 'success' }] };
+test('a completed recovery cannot reset another history entry at the same subject address', async () => {
+  const state = {
+    location: { href: '/en/subjects/book/relations?cursor=first', state: { __TSR_key: 'first-visit' } },
+    matches: [{ status: 'success' }],
+  };
   let finish!: () => void;
   let resets = 0;
   const router = { state, invalidate: () => new Promise<void>((resolve) => (finish = resolve)) };
   const visit = state.location;
   const pending = createSubjectViewRecovery()(router, visit, () => resets++);
-  state.location = {};
+  await Promise.resolve();
+  state.location = { ...visit, state: { __TSR_key: 'second-visit' } };
   finish();
   await pending;
   expect(resets).toBe(0);

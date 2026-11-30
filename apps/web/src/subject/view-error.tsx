@@ -6,20 +6,39 @@ import { m } from '../paraglide/messages.js';
 
 const actionClass = 'hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal wrap-anywhere text-center';
 
+type RecoveryLocation = {
+  href?: string;
+  publicHref?: string;
+  state?: { __TSR_key?: string | undefined; key?: string | undefined };
+};
+
+function recoveryVisit(location: RecoveryLocation) {
+  const key = location.state?.__TSR_key ?? location.state?.key;
+  const href = location.publicHref ?? location.href;
+  return key && href ? JSON.stringify([key, href]) : location;
+}
+
+type RecoveryVisit = ReturnType<typeof recoveryVisit>;
+
 type SubjectViewRecoveryRouter = {
   invalidate: () => Promise<unknown>;
-  state: { location: object; matches: readonly { status: string }[] };
+  state: { location: RecoveryLocation; matches: readonly { status: string }[] };
 };
 
 export function createSubjectViewRecovery() {
-  let active: { visit: object; promise: Promise<void> } | null = null;
-  return (router: SubjectViewRecoveryRouter, visit: object, reset: () => void) => {
+  let active: { visit: RecoveryVisit; promise: Promise<void> } | null = null;
+  return (router: SubjectViewRecoveryRouter, location: RecoveryLocation, reset: () => void) => {
+    const visit = recoveryVisit(location);
     if (active?.visit === visit) return active.promise;
-    let attempt: { visit: object; promise: Promise<void> };
+    let attempt: { visit: RecoveryVisit; promise: Promise<void> };
     const promise = Promise.resolve()
       .then(() => router.invalidate())
       .then(() => {
-        if (router.state.location === visit && router.state.matches.every((match) => match.status === 'success'))
+        if (
+          active === attempt &&
+          recoveryVisit(router.state.location) === visit &&
+          router.state.matches.every((match) => match.status === 'success')
+        )
           reset();
       })
       .finally(() => {
@@ -37,14 +56,14 @@ export function SubjectViewError({ reset }: ErrorComponentProps) {
   const router = useRouter();
   const headingId = useId();
   const recovery = useRef<ReturnType<typeof createSubjectViewRecovery> | null>(null);
-  const [retryingVisit, setRetryingVisit] = useState<object | null>(null);
+  const [retryingVisit, setRetryingVisit] = useState<RecoveryVisit | null>(null);
   recovery.current ??= createSubjectViewRecovery();
-  const retrying = retryingVisit === location;
+  const visit = recoveryVisit(location);
+  const retrying = retryingVisit === visit;
   const retry = async () => {
-    const visit = location;
     setRetryingVisit(visit);
     try {
-      await recovery.current!(router, visit, reset);
+      await recovery.current!(router, location, reset);
     } catch {
       // Keep failures unavailable and retryable without exposing their causes.
     } finally {
