@@ -10,6 +10,8 @@ import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
+import { NativeBookDownload, offlineChapterHref } from './native-offline';
+import { offlineBookHref } from './offline-source';
 import { HostedBookDiscussion } from './discussion';
 import { hostedBookAddressHref, hostedBookHref, hostedBookSubjectHref, type HostedBookSearch } from './address';
 import { HostedBookCheckpoint } from './checkpoint';
@@ -511,8 +513,12 @@ export function HostedBookVisitView({
   const origin = visit.address.kind === 'contents' ? visit.address : visit.contentsReturn;
   const subjectId = visit.subjectId;
   const viewer = visit.admission.viewer;
+  const downloadHref = location && offlineChapterHref({ ...location, locale });
   return (
     <div className="min-w-0">
+      {downloadHref && visit.address.kind === 'chapter' && offlineBookHref(visit.address, locale) === downloadHref ? (
+        <NativeBookDownload key={downloadHref} href={downloadHref} locale={locale} />
+      ) : null}
       {catalogueReturnLink ? (
         <nav
           className="mx-auto flex max-w-[52rem] flex-wrap gap-2 px-4 pt-4 sm:px-8"

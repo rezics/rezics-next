@@ -1,6 +1,7 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import * as v from 'valibot';
 import { locales, type Locale } from '../../paraglide/runtime.js';
+import { hostedBookHref } from './address';
 import { hostedId } from './native-api';
 import {
   bookPublicationFromNative,
@@ -63,6 +64,19 @@ export type OfflineHostedBook = Readonly<{
   source: HostedBookSource;
   retire: () => void;
 }>;
+
+export function offlineBookHref(address: BookChapterAddress, locale: Locale): string {
+  const { publication, selection } = address;
+  return hostedBookHref(publication.id, locale, {
+    view: 'chapter',
+    release: publication.releaseRevisionId,
+    occurrence: selection.occurrenceId,
+    bodyPost: selection.body.postId,
+    bodyRevision: selection.body.revisionId,
+    bodySha256: selection.body.sha256,
+    ...(selection.bodyLanguage ? { bodyLanguage: selection.bodyLanguage } : {}),
+  });
+}
 
 /**
  * The native download owner supplies the authorized record. This adapter checks its wire and document

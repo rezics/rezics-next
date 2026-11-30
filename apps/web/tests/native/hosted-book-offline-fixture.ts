@@ -1,6 +1,9 @@
-import { hostedBookHref } from '../../src/books/reader/address';
 import { createHostedCatalogueApi } from '../../src/books/reader/native-api';
-import { createOfflineHostedBookSource, type OfflineHostedBookManifest } from '../../src/books/reader/offline-source';
+import {
+  createOfflineHostedBookSource,
+  offlineBookHref,
+  type OfflineHostedBookManifest,
+} from '../../src/books/reader/offline-source';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
 import type { NativeWebStack } from './stack.ts';
 
@@ -70,16 +73,7 @@ export async function createHostedBookOfflineFixture(stack: NativeWebStack) {
   };
   const download = await createOfflineHostedBookSource(manifest);
   if (!download) throw new Error('The exact authorized CC0 fixture failed the mounted offline-source contract');
-  const { bodyLanguage } = download.address.selection;
-  const href = hostedBookHref(book.catalogueId, 'en', {
-    view: 'chapter',
-    release: book.publicationRevisionId,
-    occurrence: book.occurrenceId,
-    bodyPost: book.chapter.postId,
-    bodyRevision: book.chapter.revisionId,
-    bodySha256: book.chapter.sha256,
-    ...(bodyLanguage ? { bodyLanguage } : {}),
-  });
+  const href = offlineBookHref(download.address, download.locale);
   download.retire();
-  return { href, chapterTitle, chapterText: originalChapterText, manifest };
+  return { href, authorId: book.authorAccountId, chapterTitle, chapterText: originalChapterText, manifest };
 }

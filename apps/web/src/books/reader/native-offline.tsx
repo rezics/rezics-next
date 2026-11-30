@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { hostedBookHref, type HostedBookVisitInput } from './address';
 import { HostedBookReader } from './hosted-book-reader';
-import { createOfflineHostedBookSource, type OfflineHostedBook } from './offline-source';
+import { createOfflineHostedBookSource, offlineBookHref, type OfflineHostedBook } from './offline-source';
 
 type ExactChapter = {
   release: string;
@@ -19,6 +19,7 @@ type ExactChapter = {
 
 type NativeOfflineBookBridge = {
   readExactChapter(input: { href: string }): Promise<unknown>;
+  storeExactChapter?(input: { href: string; manifest: unknown }): Promise<void>;
   removeExactChapter?(input: { href: string }): Promise<void>;
 };
 
@@ -55,6 +56,11 @@ export function offlineChapterSelection(input: HostedBookVisitInput): ExactChapt
   };
 }
 
+export function offlineChapterHref(input: HostedBookVisitInput): string | undefined {
+  const selection = offlineChapterSelection(input);
+  if (selection) return hostedBookHref(input.catalogueId, input.locale, selection);
+}
+
 function bridgeForNativeHost(): NativeOfflineBookBridge | undefined {
   if (typeof window === 'undefined') return;
   const capacitor = (window as NativeBookWindow).Capacitor;
@@ -83,9 +89,8 @@ export async function loadOfflineBookVisit(
   signal: AbortSignal,
   bridge = bridgeForNativeHost(),
 ): Promise<OfflineVisit | undefined> {
-  const search = offlineChapterSelection(input);
-  if (!bridge || !search) return;
-  const href = hostedBookHref(input.catalogueId, input.locale, search);
+  const href = offlineChapterHref(input);
+  if (!bridge || !href) return;
   const unavailable = { state: 'offline-unavailable' } as const;
   try {
     signal.throwIfAborted();
@@ -97,17 +102,7 @@ export async function loadOfflineBookVisit(
     const book = await createOfflineHostedBookSource(observation.manifest);
     signal.throwIfAborted();
     if (!book) return unavailable;
-    const { publication, selection } = book.address;
-    if (
-      book.locale !== input.locale ||
-      publication.id !== input.catalogueId ||
-      publication.releaseRevisionId !== search.release ||
-      selection.occurrenceId !== search.occurrence ||
-      selection.body.postId !== search.bodyPost ||
-      selection.body.revisionId !== search.bodyRevision ||
-      selection.body.sha256 !== search.bodySha256 ||
-      (selection.bodyLanguage ?? undefined) !== search.bodyLanguage
-    ) {
+    if (offlineBookHref(book.address, book.locale) !== href) {
       book.retire();
       return unavailable;
     }
@@ -120,6 +115,65 @@ export async function loadOfflineBookVisit(
     if (signal.aborted) throw error;
     return unavailable;
   }
+}
+
+/** Download only the independently offered exact chapter, on explicit action in the native host. */
+export function NativeBookDownload({ href, locale }: { href: string; locale: Locale }) {
+  const [status, setStatus] = useState<'offered' | 'saving' | 'saved' | 'error'>();
+  const lifetime = useRef<AbortSignal | null>(null);
+  const offer = '/api/book-offline-offer?' + new URLSearchParams({ href });
+  useEffect(() => {
+    if (typeof bridgeForNativeHost()?.storeExactChapter !== 'function') return;
+    const controller = new AbortController();
+    lifetime.current = controller.signal;
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)]);
+    void fetch(offer, { method: 'HEAD', credentials: 'omit', redirect: 'error', signal })
+      .then((response) => {
+        if (response.status === 204 && !signal.aborted) setStatus('offered');
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [offer]);
+  if (!status) return null;
+
+  async function download() {
+    const bridge = bridgeForNativeHost();
+    const current = lifetime.current;
+    if (!bridge?.storeExactChapter || !current || current.aborted || status === 'saving' || status === 'saved') return;
+    setStatus('saving');
+    const signal = AbortSignal.any([current, AbortSignal.timeout(15_000)]);
+    try {
+      const response = await fetch(offer, { credentials: 'omit', redirect: 'error', signal });
+      if (!response.ok) throw new Error('Offline chapter is unavailable');
+      const manifest: unknown = await response.json();
+      const book = await createOfflineHostedBookSource(manifest);
+      if (!book) throw new Error('Offline chapter is invalid');
+      const exact = offlineBookHref(book.address, book.locale) === href;
+      book.retire();
+      signal.throwIfAborted();
+      if (!exact) throw new Error('Offline chapter does not match the active reading');
+      await bridge.storeExactChapter({ href, manifest });
+      if (!current.aborted) setStatus('saved');
+    } catch {
+      if (!current.aborted) setStatus('error');
+    }
+  }
+
+  const options = { locale };
+  return (
+    <div className="mx-auto flex max-w-[52rem] flex-wrap items-center gap-2 px-4 pt-4 sm:px-8">
+      {status !== 'saved' ? (
+        <Button variant="outline" disabled={status === 'saving'} onClick={() => void download()}>
+          {status === 'saving'
+            ? m.book_reader_offline_saving({}, options)
+            : m.book_reader_offline_download({}, options)}
+        </Button>
+      ) : (
+        <p role="status">{m.book_reader_offline_saved({}, options)}</p>
+      )}
+      {status === 'error' ? <p role="status">{m.book_reader_unavailable({}, options)}</p> : null}
+    </div>
+  );
 }
 
 export function OfflineBookVisitView({

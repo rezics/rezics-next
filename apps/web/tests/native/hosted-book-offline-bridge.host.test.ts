@@ -15,12 +15,54 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
 nativeAfterAll(lifecycle, 180_000);
 
 nativeTest(
-  'the warmed Web reader reopens exactly one authorized CC0 chapter through the disconnected native bridge',
-  180_000,
+  'the Web reader downloads, reopens offline and removes exactly one explicitly offered CC0 chapter',
+  240_000,
   async () => {
     const fixture = await createHostedBookOfflineFixture(stack);
+    await stack.restartWeb({
+      publicOrigin: 'https://rezics.example.test',
+      nativeOfflineBookOffer: { href: fixture.href, authorId: fixture.authorId },
+    });
     const context = await browser.browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en' });
     try {
+      // Keep real Website admission, fixture bytes and rendering. Only device storage and connectivity are controlled.
+      const bridgeCalls: { input: string; operation: string }[] = [];
+      await context.exposeFunction('observeOfflineChapterBridge', (input: string, operation: string) => {
+        bridgeCalls.push({ input, operation });
+      });
+      await context.addInitScript(
+        ({ href }) => {
+          let stored: unknown;
+          const observe = (
+            globalThis as unknown as {
+              observeOfflineChapterBridge: (input: string, operation: string) => Promise<void>;
+            }
+          ).observeOfflineChapterBridge;
+          const bridge = {
+            async storeExactChapter(input: { href: string; manifest: unknown }) {
+              if (input.href !== href) throw new Error('Unexpected fixture chapter');
+              await observe(input.href, 'store');
+              stored = input.manifest;
+            },
+            async readExactChapter(input: { href: string }) {
+              if (navigator.onLine) return { state: 'online' };
+              await observe(input.href, 'read');
+              return { state: 'offline', ...(input.href === href && stored ? { manifest: stored } : {}) };
+            },
+            async removeExactChapter(input: { href: string }) {
+              if (input.href !== href) throw new Error('Unexpected fixture chapter');
+              await observe(input.href, 'remove');
+              stored = undefined;
+            },
+          };
+          Object.defineProperty(window, 'Capacitor', {
+            value: { isNativePlatform: () => true, Plugins: { RezicsOfflineBook: bridge } },
+            configurable: true,
+          });
+        },
+        { href: fixture.href },
+      );
+
       const page = await context.newPage();
       page.setDefaultTimeout(30_000);
       const response = await page.goto(new URL(fixture.href, stack.web).href, { waitUntil: 'domcontentloaded' });
@@ -29,6 +71,9 @@ nativeTest(
       const body = page.locator('article.book-reading-display').getByText(fixture.chapterText, { exact: true });
       await body.waitFor({ state: 'visible' });
       expect(await page.locator('[data-slot="downloaded-book-chapter"]').count()).toBe(0);
+      expect(bridgeCalls).toEqual([]);
+      await page.getByRole('button', { name: 'Download chapter', exact: true }).click();
+      await page.getByText('Chapter downloaded on this device.', { exact: true }).waitFor();
 
       const reader = page.locator('[data-slot="hosted-book-reader"]');
       await reader.getByRole('button', { name: 'Contents', exact: true }).first().click();
@@ -39,38 +84,6 @@ nativeTest(
       await chapter.waitFor({ state: 'visible' });
       await body.waitFor({ state: 'detached' });
 
-      // Emulate only native storage and the app bridge. Publication bytes and the mounted route remain real.
-      const bridgeCalls: { input: string; operation: string }[] = [];
-      await page.exposeFunction('observeOfflineChapterBridge', (input: string, operation: string) => {
-        bridgeCalls.push({ input, operation });
-      });
-      await page.evaluate(
-        ({ href, manifest }) => {
-          let stored = true;
-          const observe = (
-            globalThis as unknown as {
-              observeOfflineChapterBridge: (input: string, operation: string) => Promise<void>;
-            }
-          ).observeOfflineChapterBridge;
-          const bridge = {
-            async readExactChapter(input: { href: string }) {
-              await observe(input.href, 'read');
-              if (navigator.onLine) return { state: 'online' };
-              return input.href === href && stored ? { state: 'offline', manifest } : { state: 'offline' };
-            },
-            async removeExactChapter(input: { href: string }) {
-              await observe(input.href, 'remove');
-              if (input.href !== href) throw new Error('Unexpected fixture chapter');
-              stored = false;
-            },
-          };
-          Object.defineProperty(window, 'Capacitor', {
-            value: { isNativePlatform: () => true, Plugins: { RezicsOfflineBook: bridge } },
-            configurable: true,
-          });
-        },
-        { href: fixture.href, manifest: fixture.manifest },
-      );
       await stack.syncKernelRequests();
       const onlineHostedReads = stack
         .kernelRequests()
@@ -95,6 +108,7 @@ nativeTest(
       await page.getByText('This chapter is not downloaded on this device.', { exact: true }).waitFor();
       await body.waitFor({ state: 'detached' });
       expect(bridgeCalls).toEqual([
+        { input: fixture.href, operation: 'store' },
         { input: fixture.href, operation: 'read' },
         { input: fixture.href, operation: 'remove' },
       ]);

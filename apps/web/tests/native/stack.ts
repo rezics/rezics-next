@@ -127,6 +127,12 @@ export type NativeWebServices = Pick<NativeWebStack, 'authPersona' | 'databaseUr
   kernel(path: string, init?: RequestInit): Promise<Response>;
 };
 
+type NativeWebRestart = {
+  publicOrigin: string;
+  authIssuer?: string;
+  nativeOfflineBookOffer?: { href: string; authorId: string };
+};
+
 export type NativeWebStackOptions = {
   /** Serve the bundled TanStack client to the private browser across document navigations. */
   bundledClient?: boolean;
@@ -273,7 +279,7 @@ export type NativeWebStack = {
   workerLogs(): Promise<string>;
   peakMemoryBytes(): number;
   memoryObservation?(): NativeMemoryObservation | null;
-  restartWeb(options: { publicOrigin: string; authIssuer?: string }): Promise<void>;
+  restartWeb(options: NativeWebRestart): Promise<void>;
   stop(): Promise<void>;
 };
 
@@ -1719,6 +1725,7 @@ async function startStack(): Promise<
     };
     let publicOrigin = 'https://rezics.example.test';
     let authPageOrigin: string | undefined;
+    let nativeOfflineBookOffer: NativeWebRestart['nativeOfflineBookOffer'];
     const launch = async () => {
       const worker = startWeb(
         webOrigin,
@@ -1728,6 +1735,7 @@ async function startStack(): Promise<
           ...authEnvironment,
           SITE_ORIGINS: [...new Set([webOrigin, publicOrigin])].join(','),
           NATIVE_SIGN_IN_ORIGIN: testNativeBookSignIn ? webOrigin : undefined,
+          ...(nativeOfflineBookOffer ? { NATIVE_OFFLINE_BOOK_OFFER: JSON.stringify(nativeOfflineBookOffer) } : {}),
           ...(authPageOrigin ? { AUTH_ISSUER: authPageOrigin } : {}),
         },
         webStateDirectory,
@@ -1926,6 +1934,7 @@ async function startStack(): Promise<
         webCookies.clear();
         publicOrigin = options.publicOrigin;
         authPageOrigin = options.authIssuer;
+        nativeOfflineBookOffer = options.nativeOfflineBookOffer ?? nativeOfflineBookOffer;
         try {
           await launch();
         } catch (error) {
@@ -1990,7 +1999,7 @@ type HostCall = {
     | 'workerLogs'
     | 'stop';
   argument?: string;
-  options?: { publicOrigin: string; authIssuer?: string };
+  options?: NativeWebRestart;
 };
 
 function reportStackProgress(message: string): void {
