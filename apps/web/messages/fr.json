@@ -704,6 +704,7 @@
   "book_reader_part": "Partie",
   "book_reader_previous": "Chapitre précédent",
   "book_reader_previous_page": "Page précédente de ce niveau",
+  "book_reader_chapter_position": "Position dans le chapitre",
   "book_reader_progress_review": "Consulter la progression de lecture",
   "book_reader_progress_unavailable": "La progression est indisponible. Vous pouvez continuer à lire.",
   "book_reader_publication": "Livre publié {number}",

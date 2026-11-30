@@ -1,7 +1,8 @@
 import { QueryClientContext } from '@tanstack/react-query';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, List, Pin, PinOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, List, Pin, PinOff } from 'lucide-react';
 import {
   Component,
   useCallback,
@@ -25,6 +26,7 @@ import { ReaderWorkspace } from './reader-workspace';
 import { BookDisplaySettings, useBookDisplay } from './display-settings';
 import { sameBookLanguagePreference } from './languages';
 import { BookLanguageControls } from './language-controls';
+import { ChapterProgress } from './chapter-progress';
 import { PostReadingBody } from '../../threads/post-reading-body';
 import type { BookContentsMovement, BookContentsNavigation } from './contents-navigation';
 import { createCheckpointPosition, type CheckpointPosition } from './checkpoint-position';
@@ -452,6 +454,15 @@ function BookReaderView({
       }
     : null;
   const rootPage = page?.kind === 'contents' && page.address.parentOccurrenceId === null;
+  const progress =
+    page?.kind === 'chapter' && state.state === 'ready' ? (
+      <ChapterProgress
+        key={JSON.stringify(page.address)}
+        article={article}
+        label={m.book_reader_chapter_position({}, options)}
+        pinned={pinNavigation}
+      />
+    ) : null;
   const outline = (
     <BookOutlineView
       reader={reader}
@@ -601,28 +612,21 @@ function BookReaderView({
               />
             </article>
             {renderProgress ? (
-              <details className="group min-w-0 border-t pt-3">
-                <summary
-                  className={`flex cursor-pointer items-center justify-between gap-3 text-sm font-medium ${focusable}`}
+              <NativeDisclosure label={m.book_reader_progress_review({}, options)}>
+                <ProgressRegion
+                  key={JSON.stringify(page.address)}
+                  unavailable={m.book_reader_progress_unavailable({}, options)}
                 >
-                  {m.book_reader_progress_review({}, options)}
-                  <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
-                </summary>
-                <div className="min-w-0 py-3">
-                  <ProgressRegion
-                    key={JSON.stringify(page.address)}
-                    unavailable={m.book_reader_progress_unavailable({}, options)}
-                  >
-                    <ProgressOwner render={renderProgress} page={page} current={isPageCurrent} />
-                  </ProgressRegion>
-                </div>
-              </details>
+                  <ProgressOwner render={renderProgress} page={page} current={isPageCurrent} />
+                </ProgressRegion>
+              </NativeDisclosure>
             ) : null}
             {!offline ? (
               <nav
                 aria-label={m.book_reader_navigation({}, options)}
-                className={`${pinNavigation ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10' : ''} grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] pt-2 [overflow-wrap:anywhere]`}
+                className={`${pinNavigation ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10' : ''} grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 bg-background/95 pb-[env(safe-area-inset-bottom)] [overflow-wrap:anywhere]`}
               >
+                {progress}
                 {step(page.previous, false)}
                 <Button
                   variant="ghost"
@@ -635,7 +639,9 @@ function BookReaderView({
                 </Button>
                 {step(page.next, true)}
               </nav>
-            ) : null}
+            ) : (
+              <div className={pinNavigation ? 'sticky bottom-0 z-10 bg-background' : undefined}>{progress}</div>
+            )}
           </>
         ) : page?.kind === 'contents' ? (
           <>

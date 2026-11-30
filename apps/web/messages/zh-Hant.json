@@ -704,6 +704,7 @@
   "book_reader_part": "分部",
   "book_reader_previous": "上一章",
   "book_reader_previous_page": "此層級的上一頁",
+  "book_reader_chapter_position": "本章閱讀位置",
   "book_reader_progress_review": "檢視閱讀進度",
   "book_reader_progress_unavailable": "進度暫時無法使用，你仍可繼續閱讀。",
   "book_reader_publication": "已出版書籍 {number}",

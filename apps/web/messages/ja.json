@@ -704,6 +704,7 @@
   "book_reader_part": "部",
   "book_reader_previous": "前の章",
   "book_reader_previous_page": "この階層の前のページ",
+  "book_reader_chapter_position": "章内の位置",
   "book_reader_progress_review": "読書の進捗を確認",
   "book_reader_progress_unavailable": "進捗を利用できません。本文は引き続き読めます。",
   "book_reader_publication": "公開書籍 {number}",
