@@ -11,6 +11,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../../session/
 import { readHostedDiscovery } from './discovery';
 import { hostedBookVisitSchema } from './address';
 import { createHostedCatalogueApi } from './native-api';
+import type { ChapterPrintBinding } from './chapter-print-offer';
 import { observeHostedBookVisit, type HostedBookVisit } from './visit';
 
 /** Resolve public publication selections with the installed session, never a credential from a route operand. */
@@ -42,5 +43,6 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
       data,
       subject ? { kind: 'session', subject } : { kind: 'anonymous' },
       m.book_reader_title({}, { locale: data.locale }),
+      (env as ChapterPrintBinding).HOSTED_BOOK_PRINT_OFFER,
     );
   });

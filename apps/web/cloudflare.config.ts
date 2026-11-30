@@ -39,6 +39,9 @@ export default {
       SITE_ORIGINS: fixtureBinding(process.env.SITE_ORIGINS ?? ''),
       NATIVE_SIGN_IN_ORIGIN: fixtureBinding(process.env.NATIVE_SIGN_IN_ORIGIN ?? ''),
       NATIVE_OFFLINE_BOOK_OFFER: fixtureBinding(process.env.NATIVE_OFFLINE_BOOK_OFFER ?? ''),
+      ...(process.env.HOSTED_BOOK_PRINT_OFFER
+        ? { HOSTED_BOOK_PRINT_OFFER: fixtureBinding(process.env.HOSTED_BOOK_PRINT_OFFER) }
+        : {}),
       API_RESOURCE: fixtureBinding(process.env.API_RESOURCE ?? ''),
       WEBSITE_SCOPES: stagedRelease ? { type: 'secret' } : { type: 'text', value: websiteWorkerScopes(process.env) },
       WEBSITE_CLIENT_ID: fixtureBinding(process.env.WEBSITE_CLIENT_ID ?? ''),

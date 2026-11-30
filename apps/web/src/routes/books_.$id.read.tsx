@@ -8,6 +8,7 @@ import {
 import { loadOfflineBookVisit, OfflineBookVisitView, useOfflineBookConnectivity } from '../books/reader/native-offline';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext } from 'react';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { pageHead } from '../shell/head';
@@ -67,15 +68,24 @@ function BookReaderRoute() {
     visit.state === 'ready' ? visit.admission.viewer.kind : 'session',
   );
   return (
-    <HostedBookVisitView
-      visit={visit}
-      navigation={navigation}
-      location={{ catalogueId: id, search }}
-      locale={locale}
-      navigate={(href) => {
-        void router.navigate({ href });
-      }}
-      reload={reload}
-    />
+    <>
+      {visit.state === 'ready' && visit.printHref ? (
+        <div className="mx-auto max-w-[52rem] px-4 pt-4 sm:px-8">
+          <a href={visit.printHref} className={buttonVariants({ variant: 'outline' })}>
+            {m.book_reader_print_view()}
+          </a>
+        </div>
+      ) : null}
+      <HostedBookVisitView
+        visit={visit}
+        navigation={navigation}
+        location={{ catalogueId: id, search }}
+        locale={locale}
+        navigate={(href) => {
+          void router.navigate({ href });
+        }}
+        reload={reload}
+      />
+    </>
   );
 }
