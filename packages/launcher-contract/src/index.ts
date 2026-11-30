@@ -641,7 +641,10 @@ export interface LauncherApi {
   listReleases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>>;
   reviewOpenSourceRelease(ref: ReleaseRef): Promise<OpenSourceReleaseReview>;
   openOpenSourceCommit(review: ReleaseRef & { revision: string }): Promise<void>;
-  installOpenSourceRelease(review: ReleaseRef & { revision: string }): Promise<Instance>;
+  installOpenSourceRelease(
+    review: ReleaseRef & { revision: string },
+    control?: PackageInstallControl,
+  ): Promise<Instance>;
   repairOpenSourceGame(instanceId: string): Promise<Instance>;
   listInstalled(instanceId?: string): Promise<InstalledPackage[]>;
   installPackage(ref: ReleaseRef, instanceId?: string): Promise<void>;

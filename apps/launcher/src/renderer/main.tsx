@@ -270,7 +270,7 @@ function Launcher() {
             <Failure error={libraryAction.error} />
           </div>
         ) : view.type === 'open-source' ? (
-          <OpenSourceGames api={api} instances={instances.data ?? []} onInstall={created} />
+          <OpenSourceGames api={api} instances={instances.data ?? []} onInstall={openGame} />
         ) : view.type === 'archive' ? (
           <ArchivedInstances api={api} back={openInstalled} openInstance={created} />
         ) : view.type === 'create' ? (

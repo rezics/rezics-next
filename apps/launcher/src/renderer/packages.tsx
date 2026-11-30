@@ -23,7 +23,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pager, Pending, useAction, usePaging, useRemote } from './actions';
 import { MinecraftModFolderPanel } from './minecraft-mod-folder';
-import { OpenSourceReleaseReview, openSourceTarget } from './open-source-release-review';
+import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
 import { CatalogInstallReview, ModrinthInstallReview } from './package-install-review';
 
 export type PackagesApi = Pick<
@@ -505,10 +505,7 @@ function ModStateReview({
 const sourceLabel = { rezics: 'REZICS', modrinth: 'Modrinth', local: 'Local file' } as const;
 const fileIssueLabel = { missing: 'Missing file', damaged: 'Damaged file', unavailable: 'File unavailable' } as const;
 
-type OpenSourceCatalogueApi = Pick<
-  DesktopApi,
-  'listPackages' | 'listReleases' | 'reviewOpenSourceRelease' | 'installOpenSourceRelease' | 'openOpenSourceCommit'
->;
+type OpenSourceCatalogueApi = Pick<DesktopApi, 'listPackages' | 'listReleases'> & OpenSourceReviewApi;
 
 type CatalogBrowserProps =
   | {

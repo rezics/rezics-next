@@ -5,7 +5,7 @@ import {
   type LocalInstanceInput,
 } from '@rezics/launcher-contract';
 import { clipboard, dialog, shell, type BrowserWindow } from 'electron';
-import { packageInstallProgressChannel, type Picker } from '../shared/desktop';
+import { installedChangedChannel, packageInstallProgressChannel, type Picker } from '../shared/desktop';
 import { hostDesktopCommands } from '../shared/desktop-commands';
 import type { LauncherHost } from './host';
 import { createPackageInstallations } from './package-installations';
@@ -169,12 +169,15 @@ export function createDesktopRpc(
         revision: reviewRevision(fields.revision, 'open-source release'),
       });
     },
-    installOpenSourceRelease(review) {
+    async installOpenSourceRelease(review, attempt) {
       const fields = record(review);
-      return core.installOpenSourceRelease({
-        ...releaseReference(fields),
-        revision: reviewRevision(fields.revision, 'open-source release'),
-      });
+      const ref = { ...releaseReference(fields), revision: reviewRevision(fields.revision, 'open-source release') };
+      const instance = await packageInstalls.runWithResult(text(attempt, 64), (control) =>
+        core.installOpenSourceRelease(ref, control),
+      );
+      const contents = getWindow()?.webContents;
+      if (instance && contents && !contents.isDestroyed()) contents.send(installedChangedChannel);
+      return instance;
     },
     repairOpenSourceGame: (id) => core.repairOpenSourceGame(text(id)),
     listInstalled: (id) => core.listInstalled(optionalText(id)),

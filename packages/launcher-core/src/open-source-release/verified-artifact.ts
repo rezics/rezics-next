@@ -1,4 +1,9 @@
-import type { OpenSourceArtifact, OpenSourceReleaseReview, ReleaseRef } from '@rezics/launcher-contract';
+import type {
+  OpenSourceArtifact,
+  OpenSourceReleaseReview,
+  PackageInstallControl,
+  ReleaseRef,
+} from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { chmod, copyFile, mkdir, rename, rm } from 'node:fs/promises';
@@ -7,6 +12,7 @@ import * as v from 'valibot';
 import { downloadArtifact, hashArtifactFile, maxArtifactSize } from '../artifact.ts';
 import { openSourceArtifactSchema, type Catalog } from '../catalog.ts';
 import { instanceFolder } from '../instance-files.ts';
+import { reportPackageInstall } from '../installed.ts';
 import { instanceView, type Instances, type StoredInstance } from '../instances.ts';
 import { fileInfo, isMissing, reclaimLocalTree } from '../storage.ts';
 
@@ -55,8 +61,19 @@ export class OpenSourceGames {
     return review;
   }
 
-  async install(ref: ReleaseRef & { revision: string }, signal?: AbortSignal) {
+  async install(ref: ReleaseRef & { revision: string }, control?: PackageInstallControl) {
+    const signal = control?.signal;
+    reportPackageInstall(control, { phase: 'checking' });
     const { artifact, release, package: pkg } = await this.confirm(ref, signal);
+    const onTransfer = (phase: 'downloading' | 'verifying', bytes: number) =>
+      reportPackageInstall(control, {
+        phase,
+        title: pkg.title,
+        position: 1,
+        total: 1,
+        bytes,
+        totalBytes: artifact.size,
+      });
     return this.instances.installOpenSourceGame(
       instanceId(ref, artifact),
       pkg.title,
@@ -64,11 +81,12 @@ export class OpenSourceGames {
       { packageId: release.packageId, releaseId: release.id, version: release.version, artifact },
       async (file) => {
         const verified = join(dirname(dirname(file)), verifiedGameFile);
-        await this.download(artifact, verified, signal);
-        await this.stageExecutable(verified, file, artifact);
-        signal?.throwIfAborted();
+        onTransfer('downloading', 0);
+        await this.download(artifact, verified, signal, onTransfer);
+        reportPackageInstall(control, { phase: 'staging' });
+        await this.stageExecutable(verified, file, artifact, signal);
       },
-      signal,
+      control,
     );
   }
 
@@ -126,28 +144,35 @@ export class OpenSourceGames {
     }
   }
 
-  private async matches(file: string, artifact: OpenSourceArtifact) {
+  private async matches(file: string, artifact: OpenSourceArtifact, signal?: AbortSignal) {
     if (!(await fileInfo(file))?.isFile()) return false;
     try {
-      return (await hashArtifactFile(file, artifact.size, 'sha256')) === artifact.sha256.toLowerCase();
+      return (await hashArtifactFile(file, artifact.size, 'sha256', signal)) === artifact.sha256.toLowerCase();
     } catch (error) {
       if (isMissing(error)) return false;
       throw error;
     }
   }
 
-  private async stageExecutable(verified: string, pending: string, artifact: OpenSourceArtifact) {
+  private async stageExecutable(verified: string, pending: string, artifact: OpenSourceArtifact, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     await copyFile(verified, pending, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
-    if (!(await this.matches(pending, artifact))) throw new Error('The recovery copy failed verification.');
+    if (!(await this.matches(pending, artifact, signal))) throw new Error('The recovery copy failed verification.');
     if (artifact.platform !== 'win32') await chmod(pending, 0o700);
   }
 
-  private async download(artifact: OpenSourceArtifact, file: string, signal?: AbortSignal) {
+  private async download(
+    artifact: OpenSourceArtifact,
+    file: string,
+    signal?: AbortSignal,
+    onTransfer?: Parameters<typeof downloadArtifact>[4],
+  ) {
     await downloadArtifact(
       this.fetcher,
       { url: artifact.url, size: artifact.size, algorithm: 'sha256', digest: artifact.sha256 },
       file,
       signal,
+      onTransfer,
     );
     signal?.throwIfAborted();
   }
