@@ -14,7 +14,7 @@ export type AchievementReadResult<T> =
 
 type NativeAchievementOptions = {
   headers: { authorization: string };
-  fetch: { signal: AbortSignal; redirect: 'error' };
+  fetch: { signal: AbortSignal; redirect: 'manual' };
 };
 
 export type NativeAchievementCall<T> = (
@@ -38,7 +38,8 @@ export async function nativeAchievement<T>(
     stage = 'kernel-request';
     const result = await call(kernelClient(), {
       headers: { authorization },
-      fetch: { signal: request.signal, redirect: 'error' },
+      // The installed Worker compatibility date supports manual redirects. Only HTTP 200 is accepted below.
+      fetch: { signal: request.signal, redirect: 'manual' },
     });
     if (result.status === 401 || result.status === 403 || result.status === 404) return { state: 'denied', stage };
     if (result.error || result.status !== 200 || result.data === null) return { state: 'unavailable', stage };
