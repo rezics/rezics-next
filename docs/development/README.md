@@ -11,6 +11,8 @@ Start from the assigned outcome and read the owner sections needed for the decis
 [Instructions and documentation](documentation.md) owns instruction layers, owner documents, research records and
 size budgets.
 
+[Direct ownership](ownership.md) covers assignment, handoff and worktree consolidation.
+
 [Goal definitions](../goals/README.md) describe what must be completed.
 [Supermanager](supermanager.md) owns role boundaries, allocation and resident operations.
 [Goal tooling](../../tools/goal/README.md) owns dispatch, task state, routing, integration, promotion and recovery.
