@@ -1,3 +1,4 @@
+import { readKnowledgeBacklinks } from './knowledge-backlinks.ts';
 import { changeKnowledgeLifecycle, readKnowledgeLifecycle } from './knowledge-lifecycle.ts';
 import { copyKnowledgeDocument, exportKnowledgeDocument, serializeKnowledgeExport } from './knowledge-transfer.ts';
 import { KnowledgeExportSchema } from './knowledge-portable.ts';
@@ -44,6 +45,8 @@ import {
   readKnowledgeStructureHistory,
 } from './knowledge-reads.ts';
 import {
+  KnowledgeBacklinksQuerySchema,
+  KnowledgeBacklinksSchema,
   KnowledgeCommandResponseSchema,
   KnowledgeLifecycleCommandSchema,
   KnowledgeLifecycleResultSchema,
@@ -438,6 +441,44 @@ export function knowledgeRoutes(app: ReturnType<typeof hostedChapterRoutes>, dep
               documentId,
               { actor, deadline: job.deadline },
               query.revisionId,
+            ),
+          ),
+        );
+        for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .get(
+      '/v1/accounts/:accountId/knowledge/notebooks/:notebookId/documents/:documentId/backlinks',
+      {
+        params: privateParams(),
+        query: strictContentSchema(KnowledgeBacklinksQuerySchema),
+        response: {
+          200: withHeaders(strictContentSchema(KnowledgeBacklinksSchema), responseHeaders),
+          ...failures(),
+        },
+        detail: {
+          operationId: 'knowledge_document.backlinks',
+          'x-exposure': 'public',
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { accountId, notebookId, documentId }, query, actor, admission, job, session, set }) => {
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            readKnowledgeBacklinks(
+              deps,
+              accountId,
+              notebookId,
+              documentId,
+              {
+                ...knowledgePageInput(query),
+                revisionId: query.revisionId,
+                ...(query.sourceNotebookId === undefined ? {} : { sourceNotebookId: query.sourceNotebookId }),
+              },
+              { actor, deadline: job.deadline },
             ),
           ),
         );

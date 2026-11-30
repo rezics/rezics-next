@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import type { KnowledgePublicReusePreview } from './public-read';
+import { KnowledgeReuseProvenance } from './reference-view';
 import type { KnowledgeTransferBinding, KnowledgeTransferSource } from './transfer';
 import {
   KnowledgeTransferVisit,
@@ -14,6 +16,7 @@ const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start leading-
 export function KnowledgeTransferEntry({
   source,
   title,
+  publicPreview,
   locale,
   operations,
   binding = null,
@@ -25,6 +28,7 @@ export function KnowledgeTransferEntry({
 }: {
   source: KnowledgeTransferSource;
   title: string;
+  publicPreview?: KnowledgePublicReusePreview | undefined;
   locale: string;
   operations: KnowledgeTransferOperations;
   binding?: KnowledgeTransferBinding | null;
@@ -124,13 +128,24 @@ export function KnowledgeTransferEntry({
                 : m.knowledge_transfer_authoring({}, options)}
             </p>
             <h3 className="break-words text-base font-semibold">{title}</h3>
-            <dl className="text-sm">
-              <dt className="font-medium">{m.knowledge_private_revision({}, options)}</dt>
-              <dd>
-                <bdi dir="ltr">{source.revisionId}</bdi>
-              </dd>
+            <dl className="space-y-2 text-sm">
+              <div>
+                <dt className="font-medium">{m.knowledge_private_revision({}, options)}</dt>
+                <dd>
+                  <bdi dir="ltr">{source.revisionId}</bdi>
+                </dd>
+              </div>
+              {publicPreview ? (
+                <div>
+                  <dt className="font-medium">{m.knowledge_licence({}, options)}</dt>
+                  <dd>{publicPreview.licence}</dd>
+                </div>
+              ) : null}
             </dl>
           </div>
+          {publicPreview?.provenance ? (
+            <KnowledgeReuseProvenance provenance={publicPreview.provenance} locale={locale} />
+          ) : null}
           {canExport ? (
             <Button
               type="button"

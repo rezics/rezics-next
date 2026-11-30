@@ -1,5 +1,9 @@
 import { memoizedValue } from '../memoized.ts';
-import { KnowledgeReferencesSchema, KnowledgeProvenanceSchema } from './knowledge-portable.ts';
+import {
+  KnowledgeProvenanceSchema,
+  KnowledgeReferenceSchema,
+  KnowledgeReferencesSchema,
+} from './knowledge-portable.ts';
 import { t } from 'elysia';
 
 const UUID = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
@@ -52,6 +56,46 @@ export const KnowledgePageQuerySchema = t.Object(
   {
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 })),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+  },
+  { additionalProperties: false },
+);
+export const KnowledgeBacklinksQuerySchema = t.Object(
+  { ...KnowledgePageQuerySchema.properties, revisionId: UUID, sourceNotebookId: t.Optional(UUID) },
+  { additionalProperties: false },
+);
+const knowledgeBacklinkDigest = t.String({ pattern: '^[0-9a-f]{64}$' });
+export const KnowledgeBacklinksSchema = t.Object(
+  {
+    target: t.Object(
+      { documentId: UUID, revisionId: UUID, sha256: knowledgeBacklinkDigest },
+      { additionalProperties: false },
+    ),
+    sourceNotebookId: UUID,
+    items: t.Array(
+      t.Object(
+        {
+          documentId: UUID,
+          revisionId: UUID,
+          title: t.String({ minLength: 1, maxLength: 512 }),
+          sha256: knowledgeBacklinkDigest,
+          references: t.Array(
+            t.Object(
+              {
+                referenceId: KnowledgeReferenceSchema.properties.id,
+                role: KnowledgeReferenceSchema.properties.role,
+                sourceBlockId: KnowledgeReferenceSchema.properties.sourceBlockId,
+              },
+              { additionalProperties: false },
+            ),
+            { maxItems: 64 },
+          ),
+          copiedFromTarget: t.Boolean(),
+        },
+        { additionalProperties: false },
+      ),
+      { maxItems: 50 },
+    ),
+    next: t.Union([t.String(), t.Null()]),
   },
   { additionalProperties: false },
 );

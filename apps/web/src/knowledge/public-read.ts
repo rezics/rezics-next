@@ -19,7 +19,19 @@ export type KnowledgeReadRequest = {
   locale: string;
   citation?: KnowledgeExactCitation;
 };
-export type KnowledgeExactCitation = Readonly<{ sha256: string; blockId?: string }>;
+export type KnowledgeExactCitation = Readonly<{ sha256: string; blockId?: string; publicationId?: string }>;
+
+export type KnowledgePublicProvenance = Readonly<{
+  documentId: string;
+  revisionId: string;
+  publicationId: string;
+  sourceSha256: string;
+}>;
+
+export type KnowledgePublicReusePreview = Readonly<{
+  licence: string;
+  provenance: KnowledgePublicProvenance | null;
+}>;
 
 export type KnowledgePublicDocument = {
   documentId: string;
@@ -36,6 +48,7 @@ export type KnowledgePublicDocument = {
   sha256: string;
   /** Immutable raw-source digest used by exact citations, independent of disclosure projection. */
   sourceSha256: string;
+  provenance?: KnowledgePublicProvenance;
   source?: string;
 };
 
@@ -91,6 +104,7 @@ export function knowledgeExactHref(
   if (citation) {
     search.set('sha256', citation.sha256);
     if (citation.blockId !== undefined) search.set('blockId', citation.blockId);
+    if (citation.publicationId !== undefined) search.set('publicationId', citation.publicationId);
   }
   return `${knowledgeLiveHref(locale, documentId)}?${search}`;
 }
@@ -108,14 +122,26 @@ export function sameKnowledgeRequest(left: KnowledgeReadRequest, right: Knowledg
     left.revisionId === right.revisionId &&
     left.locale === right.locale &&
     left.citation?.sha256 === right.citation?.sha256 &&
+    left.citation?.publicationId === right.citation?.publicationId &&
     left.citation?.blockId === right.citation?.blockId
   );
 }
 
-export function parseKnowledgeExactCitation(sha256: unknown, blockId: unknown): KnowledgeExactCitation | null {
+export function parseKnowledgeExactCitation(
+  sha256: unknown,
+  blockId: unknown,
+  publication?: unknown,
+): KnowledgeExactCitation | null {
   if (typeof sha256 !== 'string' || !sha256Pattern.test(sha256)) return null;
-  if (blockId === undefined) return { sha256 };
-  return typeof blockId === 'string' && blockId.length > 0 && blockId.length <= 256 ? { sha256, blockId } : null;
+  if (blockId !== undefined && (typeof blockId !== 'string' || blockId.length === 0 || blockId.length > 256))
+    return null;
+  const publicationId = knowledgeId(publication);
+  if (publication !== undefined && publicationId === null) return null;
+  return {
+    sha256,
+    ...(blockId === undefined ? {} : { blockId }),
+    ...(publicationId === null ? {} : { publicationId }),
+  };
 }
 
 export function parseKnowledgeReadRequest(input: unknown): KnowledgeReadRequest | null {
@@ -127,7 +153,11 @@ export function parseKnowledgeReadRequest(input: unknown): KnowledgeReadRequest 
   if (input.revisionId != null && !revisionId) return null;
   if (input.citation === undefined) return { documentId, revisionId, locale };
   if (!revisionId || !isRecord(input.citation)) return null;
-  const citation = parseKnowledgeExactCitation(input.citation.sha256, input.citation.blockId);
+  const citation = parseKnowledgeExactCitation(
+    input.citation.sha256,
+    input.citation.blockId,
+    input.citation.publicationId,
+  );
   return citation ? { documentId, revisionId, locale, citation } : null;
 }
 
@@ -165,6 +195,25 @@ function decodeCanonicalDocument(canonicalBytes: string): DocumentSnapshot | nul
   } catch {
     return null;
   }
+}
+
+function publicProvenance(value: unknown): KnowledgePublicProvenance | null {
+  if (!isRecord(value) || value.representation !== 'public') return null;
+  const documentId = knowledgeId(value.documentId);
+  const revisionId = knowledgeId(value.revisionId);
+  const publicationId = knowledgeId(value.publicationId);
+  const { sourceSha256, sha256 } = value;
+  if (
+    !documentId ||
+    !revisionId ||
+    !publicationId ||
+    typeof sourceSha256 !== 'string' ||
+    !sha256Pattern.test(sourceSha256) ||
+    typeof sha256 !== 'string' ||
+    !sha256Pattern.test(sha256)
+  )
+    return null;
+  return { documentId, revisionId, publicationId, sourceSha256 };
 }
 
 function publishedAt(value: unknown): string | null {
@@ -233,9 +282,11 @@ export function admitKnowledgePublicResponse(
   if (
     request.citation &&
     (sourceSha256 !== request.citation.sha256 ||
+      (request.citation.publicationId !== undefined && publicationId !== request.citation.publicationId) ||
       (request.citation.blockId !== undefined && !referenceBlock(parsed, request.citation.blockId)))
   )
     return { state: 'not-found', status: 404 };
+  const provenance = publicProvenance(document.provenance);
   return {
     state: 'ready',
     document: {
@@ -251,6 +302,7 @@ export function admitKnowledgePublicResponse(
       references,
       sha256,
       sourceSha256,
+      ...(provenance === null ? {} : { provenance }),
       source: new TextDecoder().decode(Uint8Array.from(atob(document.canonicalBytes), (code) => code.charCodeAt(0))),
     },
   };
