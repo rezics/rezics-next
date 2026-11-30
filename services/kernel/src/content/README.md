@@ -1265,6 +1265,14 @@ retain their independently authorized moderator DTO with required partition and 
 otherwise private report reads return 404. The report GET advertises `account:read` and describes the moderator
 alternative.
 
+The current account can withdraw its own pending report with `POST /v1/reports/{id}:withdraw` and an idempotency
+key. The command requires native `account:update` on that account and locks the one exact report owned by it
+before checking for a replay. Withdrawal, moderator dismissal and action projection update the same report
+outcome from null. The first terminal write wins. Withdrawal commits the `withdrawn` outcome, timestamp,
+command receipt and `com.rezics.content.report.withdrawn.v1` audit event together. The submission and evidence
+remain available under the existing retention and erasure rules. Exact receipt reads and My reports show the
+current outcome. The report leaves pending queues and self-withdrawal emits no moderator decision notice.
+
 When the effect runs, reply precedence excludes the reply recipient before preferences. Each optional candidate
 passes the current Access post read, including the thread, ancestors, independently anchored board and Realm.
 Every source and Access checkout is released before recipient finalization. Mention source selection reads the

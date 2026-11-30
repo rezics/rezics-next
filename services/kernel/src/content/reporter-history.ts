@@ -28,7 +28,7 @@ export type ReporterHistoryEntry = Readonly<{
   reason: string;
   evidence: string | null;
   createdAt: string;
-  outcome: 'actioned' | 'dismissed' | null;
+  outcome: ReportView['outcome'];
   resolvedAt: string | null;
   targetSummary: ReporterTargetSummary;
   viewer: Readonly<{ ownsReport: true }>;

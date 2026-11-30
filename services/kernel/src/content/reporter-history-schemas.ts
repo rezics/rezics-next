@@ -1,6 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
-import { ReportInputSchema } from './schemas.ts';
+import { ReportInputSchema, ReportOutcomeSchema } from './schemas.ts';
 
 const closed = { additionalProperties: false } as const;
 const nullable = <T extends ReturnType<typeof t.String>>(schema: T) => t.Union([schema, t.Null()]);
@@ -26,7 +26,7 @@ export function ReporterHistoryPageSchema() {
               reason: t.String(),
               evidence: nullable(t.String()),
               createdAt: t.String(),
-              outcome: t.Union([t.Literal('actioned'), t.Literal('dismissed'), t.Null()]),
+              outcome: ReportOutcomeSchema,
               resolvedAt: nullable(t.String()),
               targetSummary: t.Union([
                 t.Object({ state: t.Literal('available'), label: nullable(t.String()), href: t.String() }, closed),

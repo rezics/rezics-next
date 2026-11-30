@@ -202,6 +202,11 @@ inspectable references as plain sections. It retains the submitted target refere
 response marks the target unavailable; availability never
 creates target navigation. Only history's supplied public target destination is an independent target link.
 
+While the current exact report is pending, its status page offers a confirmed withdrawal. Web sends the one
+report ID through the same-session CSRF-protected server action. An uncertain delivery retains the command key
+for retry within the visit. A command receipt or conflict triggers a fresh exact report read. The status and
+history show the withdrawn outcome and keep the original submission available.
+
 Loading drops private rows and controls. Preparation, unavailable selection, sparse continuation, failed same-cursor
 retry and expiry keep their distinct notices and explicit recovery. Exact status loading, failure, closed platform
 and concealed report retain the history return without old submission fields. Journey, coordinates, private-reader,

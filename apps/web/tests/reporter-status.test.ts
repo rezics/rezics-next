@@ -43,9 +43,11 @@ test('reporter presentation retains submission and reference after removal, with
     [null, 'Pending review'],
     ['actioned', 'Actioned'],
     ['dismissed', 'Dismissed'],
+    ['withdrawn', 'Withdrawn'],
   ] as const) {
     const report = { ...submission, outcome, resolvedAt: outcome ? '2026-10-31T10:00:00.000Z' : null };
-    const html = renderToStaticMarkup(createElement(ReporterStatusView, { report }));
+    const html = renderToStaticMarkup(createElement(ReporterStatusView, { report, onWithdraw: async () => 'retry' }));
+    expect(html.includes('Withdraw report')).toBe(outcome === null);
     for (const value of [
       label,
       submission.evidence!,
@@ -71,6 +73,9 @@ test('only the own-submission DTO is accepted and private additions cannot cross
     reporterStatusResponse({ report: { ...moderator, partition: 1, transactionId: 'transaction' } }),
   ).toThrow();
   expect(() => reporterStatusResponse({ report: { ...submission, reporterId: null } })).toThrow();
+  const withdrawn = { ...submission, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
+  expect(reporterStatusResponse({ report: withdrawn })).toEqual(withdrawn);
+  expect(() => reporterStatusResponse({ report: { ...withdrawn, resolvedAt: null } })).toThrow();
 });
 
 test('successful receipt is retained and the served status route uses the private owning reader', async () => {
