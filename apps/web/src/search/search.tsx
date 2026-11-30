@@ -1,6 +1,7 @@
 import { SearchTextMeaning } from './search-text-meaning';
 import { usesQueryTextOperators } from './query-text-operators';
 import { QueryTextRecovery, queryTextDiagnosis } from './query-text-recovery';
+import { RealmAuthorSearchEntry } from './realm-author-search';
 
 export {
   correctSearchInput,
@@ -1191,6 +1192,11 @@ export function SearchPage({
             {filterCopy.scope}
           </p>
         )}
+        {draftResourceScope?.kind === 'realm' ? (
+          <RealmAuthorSearchEntry locale={locale} realmId={draftResourceScope.id} />
+        ) : !draftScope.kind && !draft.type && !embedded ? (
+          <RealmAuthorSearchEntry locale={locale} />
+        ) : null}
       </section>
       {resourceLanguage?.applicability === 'not-applicable' && (type || resourceLanguage.selected.length > 0) && (
         <p role="status" className="text-sm text-muted-foreground">
