@@ -17,7 +17,8 @@ export function LiteraryOverviewDestinations({
   context,
   realm,
   anchor = false,
-  readingType,
+  hostedReader = false,
+  shelfType,
   source,
 }: {
   subject: string;
@@ -26,7 +27,8 @@ export function LiteraryOverviewDestinations({
   context?: SelectedContext | null | undefined;
   realm?: string | undefined;
   anchor?: boolean;
-  readingType?: string | undefined;
+  hostedReader?: boolean;
+  shelfType?: string | undefined;
   source?: object;
 }) {
   const visit = useLiteraryVisitLocation();
@@ -50,7 +52,7 @@ export function LiteraryOverviewDestinations({
     { view: 'editions', label: m.subject_editions({}, o) },
     { view: 'relations', label: m.subject_relations({}, o) },
   ].filter(({ view }) => views.includes(view));
-  if (!destinations.length && !requestedFocus && !readingType) return null;
+  if (!destinations.length && !requestedFocus && !hostedReader && !shelfType) return null;
   return (
     <nav
       id={anchor ? 'literary-reader' : undefined}
@@ -72,10 +74,10 @@ export function LiteraryOverviewDestinations({
         </p>
       )}
       <ul className="divide-y divide-border">
-        {readingType && (
+        {(hostedReader || shelfType) && (
           <li className="flex flex-wrap gap-x-6">
-            <HostedBookSubjectReaderLink subjectId={subject} locale={locale} />
-            <BookShelfLink locale={locale} type={readingType} />
+            {hostedReader && <HostedBookSubjectReaderLink subjectId={subject} locale={locale} />}
+            {shelfType && <BookShelfLink locale={locale} type={shelfType} />}
           </li>
         )}
         {destinations.map(({ view, label }) => (
@@ -99,28 +101,31 @@ export function LiteraryOverviewDestinations({
 
 import type { Subject, Related } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
-import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
-import { literarySelected, type LiteraryDefinitions } from './model';
+import type { SubjectPageData } from '../../pages/page-model';
+import { literarySelected } from './model';
 import { LiteraryFacts } from './facts';
+import { LiteraryStatus } from './sections';
 
-/** The generic About renders supplied facts; these two absent values still have literary meaning. */
+/** The generic About renders admitted facts while this region reports release-dependent gaps. */
 export function LiteraryOverviewGaps({
   work,
   related,
-  definitions,
-  directions,
-  digest,
+  catalogue,
   reader,
   locale,
 }: {
   work: Subject;
   related: Related;
-  definitions: LiteraryDefinitions;
-  directions: ReleasedRelationDirectionResult[] | undefined;
-  digest: string | undefined;
+  catalogue: SubjectPageData['catalogue'];
   reader: Reader;
   locale: string;
 }) {
+  if (!catalogue) return null;
+  if (catalogue.type !== work.type || catalogue.state === 'unavailable')
+    return <LiteraryStatus state="unavailable" locale={locale} />;
+  if (catalogue.state === 'unsupported') return <LiteraryStatus state="unsupported" locale={locale} />;
+  const { definitions, directions, digest } = catalogue;
+  if (!definitions) return <LiteraryStatus state="unavailable" locale={locale} />;
   const properties = ['schema:wordCount', 'schema:exampleOfWork'].filter(
     (property) => !literarySelected(work, property, reader).length,
   );
