@@ -45,6 +45,11 @@ reads.
 
 Decision: The expanded reader stays in page flow on phones and uses a bounded side panel beside writing on desktop.
 
+On an editable published discussion Board, the author can explicitly check one anonymous Board opening page for
+related discussions with public replies. The browser matches the current draft title and selected Subjects locally
+and shows up to four published threads with readable public openings. The check sends only the Board ID. Following
+a result opens a separate tab, and Continue writing returns focus to the title in the original composer.
+
 ## Browser reader integration
 
 Decision: Threads and moderation reporter history/status use the session-owned
