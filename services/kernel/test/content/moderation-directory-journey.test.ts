@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { advanceCurrentResourceRoles } from '../../src/access/current-resource-roles-work.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import type { AccountActor } from '../../src/request/access.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { testTokens } from '../support/test-kernel.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
@@ -13,7 +13,11 @@ import {
   readModerationDirectoryReferences,
 } from '../../src/content/moderation-directory-projection.ts';
 import { readNativeModerationDirectory } from '../../src/content/moderation-directory.ts';
-import type { ModerationDirectoryAuthorityReader } from '../../src/content/moderation-directory-authority.ts';
+import type {
+  ModerationDirectoryAuthority,
+  ModerationDirectoryAuthorityReader,
+  ModerationDirectoryCandidateReader,
+} from '../../src/content/moderation-directory-authority.ts';
 
 let w: Awaited<ReturnType<typeof realmBoardWorld>>;
 let boardId: string;
@@ -142,6 +146,51 @@ test('a composed frontier permits native scopes, binds private continuation and 
     deadline: deadline(),
   });
   expect(sparse).toMatchObject({ state: 'ready', items: [] });
+});
+
+test('grant keyset pages keep their raw position and exact Realm disclosure through an empty page', async () => {
+  await finishInstallation();
+  const deadlineAt = deadline();
+  const references = [
+    { route: 0, resourceId: GLOBAL_CONTEXT },
+    { route: routeOf(boardId)!, resourceId: boardId },
+  ];
+  let authority: ModerationDirectoryAuthority = {
+    epoch: 'privately-admitted-grants',
+    source: 'grants',
+    validUntil: deadlineAt,
+  };
+  const readModerationCandidates: ModerationDirectoryCandidateReader = async ({ after, limit }) => {
+    const offset = after ? references.findIndex((item) => item.resourceId === after[1]) + 1 : 0;
+    const items = references.slice(offset, offset + limit);
+    const last = items.at(-1);
+    return {
+      ...authority,
+      items,
+      next: last && offset + limit < references.length ? [last.route, last.resourceId] : null,
+    };
+  };
+  const native = { ...deps(), readModerationAuthority: async () => authority, readModerationCandidates };
+  const person = await actor();
+  const query = { limit: 1, realmId: w.realm.realmId };
+  const context = { deadline: deadlineAt, credential: moderator.bearer };
+  const first = await readNativeModerationDirectory(person, query, native, context);
+  expect(first).toMatchObject({ state: 'ready', items: [] });
+  if (first.state !== 'ready' || !first.next) throw new Error('Expected continuation after a non-Board source');
+  expect(await readNativeModerationDirectory(person, { ...query, cursor: first.next }, native, context)).toMatchObject({
+    state: 'ready',
+    items: [{ scope: scope(), parent: { id: w.realm.realmId } }],
+    next: null,
+  });
+  expect(
+    await readNativeModerationDirectory(person, { ...query, realmId: newId(1), cursor: first.next }, native, context),
+  ).toEqual({ state: 'stale', items: [], next: null });
+  authority = { ...authority, epoch: 'replacement-access-source' };
+  expect(await readNativeModerationDirectory(person, { ...query, cursor: first.next }, native, context)).toEqual({
+    state: 'stale',
+    items: [],
+    next: null,
+  });
 });
 
 test('native assembly remains unavailable without admitted authority currentness even after complete inventory', async () => {
