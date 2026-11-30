@@ -4,6 +4,7 @@ import {
   anyCurrentMatch,
   compileCurrentFilter,
   currentClauseKey,
+  currentRelationProperties,
   type CurrentFilterPlan,
 } from '../../src/search/current-filter-plan.ts';
 import type { FactClause } from '../../src/search/disclosure/check.ts';
@@ -232,4 +233,30 @@ test('evaluation rejects wrong lengths and invalid runtime results before Boolea
       expect(() => plan.evaluate(malformed as unknown as readonly RelationFacetMatch[])).toThrow();
     }
   }
+});
+
+test('disclosure reads only distinct statement properties of the specialized predicate', () => {
+  const reads: PropertyKey[] = [];
+  const properties = new Proxy(
+    {
+      'item:author': { datatype: 'wikibase-item', relation: { group: 'credit' } },
+      'item:year': { datatype: 'quantity' },
+    },
+    {
+      ownKeys() {
+        throw new Error('Disclosure enumerated the complete release');
+      },
+      getOwnPropertyDescriptor(target, key) {
+        reads.push(key);
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    },
+  );
+  const release = { types: {}, properties };
+  expect(currentRelationProperties(true, release)).toEqual([]);
+  expect(currentRelationProperties(a, release)).toEqual([]);
+  expect(reads).toEqual([]);
+  const qualified = { statement: { property: 'item:author', in: ['person:bob'], inverse: true as const } };
+  expect(currentRelationProperties({ or: [{ not: qualified }, { and: [b, c] }] }, release)).toEqual(['item:author']);
+  expect(reads).toEqual(['item:author', 'item:year']);
 });

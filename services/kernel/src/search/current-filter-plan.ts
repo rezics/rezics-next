@@ -1,6 +1,23 @@
-import type { DiscoveryFilterDocument, FilterDocument, FilterQualifier, OwnerLeaf } from '@rezics/filter';
+import {
+  relationFacetProperty,
+  walkFilter,
+  type DiscoveryFilterDocument,
+  type FilterDocument,
+  type FilterQualifier,
+  type FilterRelease,
+  type OwnerLeaf,
+} from '@rezics/filter';
 import type { FactClause } from './disclosure/check.ts';
 import type { RelationFacetMatch } from './source.ts';
+
+export function currentRelationProperties(filter: FilterDocument | true, release: FilterRelease): string[] {
+  if (filter === true) return [];
+  const properties = new Set<string>();
+  for (const node of walkFilter(filter)) {
+    if ('statement' in node) properties.add(node.statement.property);
+  }
+  return [...properties].filter((property) => relationFacetProperty(release, property));
+}
 
 /** The current Boolean expression over deduplicated, first-occurrence-ordered leaves. */
 type CurrentPlan<Leaf> = {

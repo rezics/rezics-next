@@ -1,9 +1,5 @@
-import {
-  relationFacetProperty,
-  type DiscoveryFilterDocument,
-  type FilterDocument,
-  type FilterRelease,
-} from '@rezics/filter';
+import type { DiscoveryFilterDocument, FilterDocument, FilterRelease } from '@rezics/filter';
+import { currentRelationProperties } from './current-filter-plan.ts';
 import type { DiscoveryEngineHit, DiscoveryRegistry } from './discovery.ts';
 import { currentDiscoveryFilter } from './discovery-filter.ts';
 import { checkHits, type Hit } from './disclosure/check.ts';
@@ -98,9 +94,6 @@ async function preparedDiscoveryOutputPositions(
     grouped.set(hit.key.kind, group);
   }
 
-  const relationProperties = Object.keys(release.properties).filter((property) =>
-    relationFacetProperty(release, property),
-  );
   for (const [kind, group] of grouped) {
     const entry = registry.get(kind);
     if (entry.owner !== 'semantic') continue;
@@ -150,7 +143,7 @@ async function preparedDiscoveryOutputPositions(
     });
     const checked = await checkHits(source, candidates, new Map(), {
       filter: group.predicate,
-      relationProperties,
+      relationProperties: currentRelationProperties(group.predicate, release),
       includeOutcomes: true,
     });
     // The ordinary serving check treats any sensitive rejection as a stale-window signal. Preparation

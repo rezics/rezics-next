@@ -1,4 +1,4 @@
-import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
+import type { DiscoveryFilterDocument, FilterRelease } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
 import {
@@ -19,6 +19,7 @@ import {
 import type { DiscoveryCandidate } from './discovery-query.ts';
 import { ownerDisclosurePorts, type DiscoveryOwnerCandidate } from './discovery-hydration.ts';
 import { discloseOwnerHits, type SearchDisclosureApplication } from './disclosure-application.ts';
+import { currentRelationProperties } from './current-filter-plan.ts';
 import { currentDiscoveryFilter } from './discovery-filter.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { checkHits } from './disclosure/check.ts';
@@ -533,9 +534,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
             : {
                 currentText: (subject: IndexedSubject) => context.currentTextMatches!(subject, context.textQuery!),
               }),
-        relationProperties: Object.keys(release.properties).filter((property) =>
-          relationFacetProperty(release, property),
-        ),
+        relationProperties: currentRelationProperties(currentFilter, release),
         ...(context.spoilerThreshold === undefined ? {} : { spoilerThreshold: context.spoilerThreshold }),
         ...(context.observeRelationRelease === undefined
           ? {}
