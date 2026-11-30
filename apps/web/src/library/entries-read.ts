@@ -38,6 +38,7 @@ import { scoreOrderReadState } from './personal-score';
 import type { LibraryScoreQuestion, LibraryViewerFacts } from './score';
 
 export type LibraryEntryStateRead = string;
+export const PERSONAL_SHELF_PAGE_LIMIT = 20;
 
 export function libraryEntryStateLabel(state: LibraryEntryStateRead, locale?: string): string {
   return locale === undefined ? m.library_other() : m.library_other({}, { locale: locale as Locale });
@@ -367,11 +368,11 @@ export async function loadPersonalLibrary(
   let page: Awaited<ReturnType<typeof readEntryPage>>;
   try {
     try {
-      page = await readEntryPage(client, authorization, input.cursor, state, 20, sort, type);
+      page = await readEntryPage(client, authorization, input.cursor, state, PERSONAL_SHELF_PAGE_LIMIT, sort, type);
     } catch (error) {
       if (!(error instanceof StaleCursorError) || !input.cursor) throw error;
       cursorReset = true;
-      page = await readEntryPage(client, authorization, undefined, state, 20, sort, type);
+      page = await readEntryPage(client, authorization, undefined, state, PERSONAL_SHELF_PAGE_LIMIT, sort, type);
     }
   } catch (error) {
     const readState = isPlatformClosedError(error)

@@ -111,6 +111,27 @@ async function submit(canvasElement: HTMLElement) {
 }
 
 export const Ready: Story = {};
+async function openTypeDirectory(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_search_action() }));
+  return canvas.findByRole('list', { name: m.catalogue_create_type_results() });
+}
+
+export const SparseTypeDirectory: Story = {
+  name: 'Type directory, one result per page',
+  play: async ({ canvasElement }) => {
+    const list = await openTypeDirectory(canvasElement);
+    await expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+  },
+};
+export const LargeTypeDirectory: Story = {
+  name: 'Type directory with 240 results',
+  args: { scenario: 'large-directory' },
+  play: async ({ canvasElement }) => {
+    const list = await openTypeDirectory(canvasElement);
+    await expect(within(list).getAllByRole('listitem')).toHaveLength(20);
+  },
+};
 export const CreateMultilingualSubject: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await fill(canvasElement);
@@ -140,8 +161,11 @@ export const PagedTypeSelectionRetainsDraft: Story = {
     await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!, '新しい映画');
 
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_type_search_action() }));
-    const movie = (await canvas.findByText('schema:Movie')).closest('li')!;
+    await canvas.findByText('schema:Movie');
     await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_next() }));
+    await waitFor(() => expect(canvas.queryByText('schema:Movie')).toBeNull());
+    await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_previous() }));
+    const movie = (await canvas.findByText('schema:Movie')).closest('li')!;
     await userEvent.click(within(movie).getByText(m.catalogue_create_type_select()));
     await waitFor(() => expect(canvas.getByRole('button', { name: m.catalogue_create_submit() })).toBeEnabled());
 

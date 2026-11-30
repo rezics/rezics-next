@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { readSettingsPage } from '../settings/actions';
 import type { SettingsPage } from '../settings/preferences';
 import { SettingsPageView } from '../settings/settings-page';
@@ -11,7 +11,15 @@ import { getLocale } from '../paraglide/runtime.js';
 import { AppShell } from '../shell/shell';
 import { PatternStory } from './page';
 
-type View = 'populated' | 'inaccessible' | 'failed' | 'uncertain' | 'returned' | 'keyboard-returned' | 'continuation';
+type View =
+  | 'populated'
+  | 'inaccessible'
+  | 'failed'
+  | 'uncertain'
+  | 'returned'
+  | 'keyboard-returned'
+  | 'continuation'
+  | 'large';
 const meta = {
   title: 'Account/Preferences/Settings Watches',
   id: 'pages-account-settings-watches',
@@ -19,11 +27,6 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const envelope = {
-  viewer: { state: 'current' as const, accountId: 'alice' },
-  actions: { remove: 'available' as const },
-};
 
 function previewWatch(
   kind: WatchKind,
@@ -37,6 +40,15 @@ function previewWatch(
     ...row,
   };
 }
+
+const largeWatchCount = 243;
+const watchTitles = [
+  'Reader notes from the harbour',
+  'Collected recommendations for a very long weekend under increasingly difficult weather conditions',
+  '短篇小說讀書會',
+  'この春に読んだ本',
+];
+const watchTitle = (index: number) => `${watchTitles[index % watchTitles.length]} · ${index + 1}`;
 
 /** Connected fixtures illustrate Settings watch states without claiming native or rendered acceptance. */
 function Preview({ view, attempts }: { view: View; attempts: StopWatch[] }) {
@@ -69,10 +81,32 @@ function Preview({ view, attempts }: { view: View; attempts: StopWatch[] }) {
     );
   });
   const [io] = useState<WatchManagementIO>(() => ({
-    read: async ({ kind, cursor }) => {
+    read: async ({ accountId, kind, cursor, limit }) => {
+      const envelope = { viewer: { state: 'current', accountId }, actions: { remove: 'available' } } as const;
       if (view === 'failed') throw new Error('Illustrative read failure');
       if ((view === 'returned' || view === 'keyboard-returned') && cursor !== 'returned-window')
         return { kind: 'unavailable', problem: { status: null, code: 'return_window_not_selected' } };
+      if (view === 'large') {
+        const offset = cursor === null ? 0 : Number(/^watches:(\d+)$/u.exec(cursor)?.[1]);
+        if (!Number.isSafeInteger(offset) || offset >= largeWatchCount)
+          return { kind: 'unavailable', problem: { status: 400, code: 'invalid_cursor' } };
+        const end = Math.min(offset + limit, kind === 'thread' ? largeWatchCount : 0);
+        const watches = Array.from({ length: end - offset }, (_, position) => {
+          const index = offset + position;
+          return previewWatch(kind, {
+            subscriptionId: `large-watch-${index + 1}`,
+            revision: 1 + (index % 7),
+            target:
+              index % 17 === 13
+                ? null
+                : { title: watchTitle(index), href: `/${getLocale()}/threads/example-${index + 1}` },
+          });
+        }).filter((row) => !removed.current.has(row.subscriptionId));
+        return {
+          kind: 'page',
+          page: { ...envelope, next: kind === 'thread' && end < largeWatchCount ? `watches:${end}` : null, watches },
+        };
+      }
       if (view === 'continuation') {
         const rows = [
           previewWatch('thread', {
@@ -122,7 +156,7 @@ function Preview({ view, attempts }: { view: View; attempts: StopWatch[] }) {
     },
     stop: async (attempt) => {
       attempts.push(attempt);
-      if (view === 'continuation') {
+      if (view === 'continuation' || view === 'large') {
         removed.current.add(attempt.watchId);
         return { kind: 'removed' };
       }
@@ -192,6 +226,10 @@ function story(view: View): Story {
         await expect(canvas.getByRole('link', { name: 'Books and reading' })).toBeVisible();
         await expect(canvas.getByRole('button', { name: m.settings_watches_previous() })).toBeEnabled();
         if (view === 'keyboard-returned') await expect(stop).toHaveFocus();
+      } else if (view === 'large') {
+        await canvas.findByRole('link', { name: watchTitle(0) });
+        await expect(canvas.getAllByRole('button', { name: m.settings_watches_stop() })).toHaveLength(20);
+        await expect(canvas.getByRole('button', { name: m.settings_watches_next() })).toBeEnabled();
       } else {
         await canvas.findByRole('link', { name: 'Reading together: autumn discoveries' });
       }
@@ -200,6 +238,26 @@ function story(view: View): Story {
 }
 
 export const Populated = story('populated');
+
+export const LargeInventory: Story = { ...story('large'), name: `${largeWatchCount} watched threads` };
+
+export const LargeInventoryPaging: Story = {
+  ...LargeInventory,
+  name: 'Large watch inventory paging',
+  tags: ['!dev'],
+  play: async (context) => {
+    await LargeInventory.play!(context);
+    const canvas = within(context.canvasElement);
+    canvas.getByRole('button', { name: m.settings_watches_next() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('link', { name: watchTitle(20) })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: watchTitle(0) })).toBeNull();
+    await expect(canvas.getAllByRole('button', { name: m.settings_watches_stop() })).toHaveLength(20);
+    await waitFor(() => expect(canvas.getAllByRole('button', { name: m.settings_watches_stop() })[0]).toHaveFocus());
+    await userEvent.click(canvas.getByRole('button', { name: m.settings_watches_previous() }));
+    await expect(await canvas.findByRole('link', { name: watchTitle(0) })).toBeVisible();
+  },
+};
 
 export const InaccessibleTarget = story('inaccessible');
 

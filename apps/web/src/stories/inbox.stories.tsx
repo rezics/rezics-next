@@ -9,7 +9,13 @@ import { m } from '../paraglide/messages.js';
 import { sessionQuery } from '../session/query';
 import { AppShell } from '../shell/shell';
 import { PageStory, PatternStory } from './page';
-import { inboxReadRecoveryStory, inboxSeenAccessStory, inboxSeenRecoveryStory } from '../kernel/fake/notifications';
+import {
+  inboxReadRecoveryStory,
+  inboxSeenAccessStory,
+  inboxSeenRecoveryStory,
+  largeInboxNoticeCount,
+} from '../kernel/fake/notifications';
+import { INBOX_PAGE_SIZE } from '../inbox/inbox-work';
 import { env } from '../../.storybook/cloudflare-workers';
 import { setStoryRequestContext } from '../../.storybook/react-start';
 import { getLocale } from '../paraglide/runtime.js';
@@ -145,6 +151,47 @@ export const MoreThanNinetyNine: Story = {
   render: () => <InboxStory fixture="many" />,
   play: rowsReady,
 };
+const largeInboxDescription = {
+  docs: {
+    description: {
+      story: `Synthetic inbox with ${largeInboxNoticeCount} notices, mixed read states, varied titles and independent cursor pages for All and Unread.`,
+    },
+  },
+};
+
+export const LargeInbox: Story = {
+  name: '247 notices',
+  parameters: largeInboxDescription,
+  render: () => <InboxStory fixture="large-inbox" />,
+  play: async ({ canvasElement }) => {
+    const list = await inboxNoticeList(canvasElement);
+    await expect(list.querySelectorAll('[data-notice-id]')).toHaveLength(INBOX_PAGE_SIZE);
+  },
+};
+
+export const LargeInboxPagination: Story = {
+  tags: ['!dev'],
+  parameters: largeInboxDescription,
+  render: () => <InboxStory fixture="large-inbox" />,
+  play: async ({ canvasElement }) => {
+    const main = within(await inboxMain(canvasElement));
+    const readRows = async () =>
+      Array.from((await inboxNoticeList(canvasElement)).querySelectorAll('[data-notice-id]'), (row) =>
+        row.getAttribute('data-notice-id'),
+      );
+    const first = await readRows();
+    await expect(first).toHaveLength(INBOX_PAGE_SIZE);
+    await userEvent.click(main.getByRole('button', { name: m.inbox_load_more() }));
+    await waitFor(async () => {
+      const rows = await readRows();
+      await expect(rows).toHaveLength(INBOX_PAGE_SIZE);
+      await expect(rows.some((id) => first.includes(id))).toBe(false);
+    });
+    await userEvent.click(main.getByRole('button', { name: m.inbox_previous_page(), exact: true }));
+    await waitFor(async () => expect(await readRows()).toEqual(first));
+  },
+};
+
 export const RowOverlay: Story = {
   name: 'Row overlay',
   render: () => <InboxStory fixture="row-overlay" />,

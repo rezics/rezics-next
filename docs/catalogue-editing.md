@@ -26,6 +26,12 @@ private related-work handoff keep their existing routes and writers.
 Decision: after unavailable discovery, direct generic creation may continue only with an explicit unverified-search acknowledgement; the failure never counts as no matches or as creation authority.
 Decision: catalogue identity creation eligibility is the current Global Context `subject.create` viewer-action observation, independent of suggestion status; guest is session-derived.
 
+The generic and related-work Type picker renders one directory page of up to 20 results. Next, Previous and First
+read the admitted query with an exact cursor, keeping up to eight predecessor addresses and one page of result
+records. A failed read leaves the current page usable and retries the same cursor. Sparse pages keep navigation.
+Directory traversal preserves the selected current descriptor and the contributor's draft. The Create Subject
+Storybook includes one-result pages and an illustrative directory of 240 results.
+
 ## Browser flow: original licensed catalogue text
 
 The authenticated Subject authored visit reads the current public selected document independently from native

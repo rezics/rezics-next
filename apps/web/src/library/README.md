@@ -138,6 +138,11 @@ amount text, identifies unavailable unit meaning and omits the visual share. Mai
 `/library` route with a coherent member population, first use and source-local recovery. Focused acceptance is authored for the deferred verifier;
 the source attempt runs only the final workspace typecheck under the closing verification instruction.
 
+Table mode mounts one row tree for the current 20-entry window. It serves the table in the initial HTML and uses
+the list below the `sm` breakpoint once interactive. The installed cursor, sort and selection belong to the shelf
+and survive that presentation change. The Library Entries stories exercise three entries and 257 entries, with
+separate interaction coverage for replacement pages, the final partial page and keyboard focus after paging.
+
 Library presentation resolves explicit valid URL choices first, then the current account's native shelf defaults, then
 the existing application defaults. Layouts use an exact absolute-IRI type scope when the address type is an IRI and
 otherwise use `all`. Settings edits `all` and individual admitted types. Grid sizes map `small`/`medium`/`large` to the current `s`/`m`/`l`

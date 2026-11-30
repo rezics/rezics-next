@@ -57,6 +57,13 @@ amount bounds before committing. Lock affected keys in a consistent order. Provi
 after the local transaction. Statements paginate by stable account position and translate internal references into an
 authorized view. Visibility may lag in derived views, while spend checks read current ledger positions.
 
+The private Web wallet requests at most 12 asset balances and 12 statement entries per page. The asset directory's
+`after` and the selected statement's `before` remain independent when either advances or returns to its first page.
+Choosing a different asset starts its statement at the beginning. Pagination stays in each section header and
+places keyboard focus on the updated section. Storybook's Wallet, Wallet Sparse, Wallet Empty and Wallet Last
+Pages use the private route with synthetic responses. The large population contains 241 assets and 257 statement
+entries for the selected asset, including varied denominations, long references and a partial final page.
+
 A hold moves value from available to held. Partial capture transfers the captured amount and keeps the remainder
 occupied. Final capture releases unused value. Release or expiry frees eligible outstanding value. A durable fill
 allocation remains protected until settlement or a fenced abort. Capture, release, expiry and funds checks serialize

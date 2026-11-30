@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import {
   holdZoneDirectoryStoryRead,
+  prepareLargeZoneDirectoryStory,
   prepareZoneDirectoryStory,
   sparseZoneDirectoryPath,
 } from '../kernel/fake/zone-directory';
@@ -28,6 +29,11 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const LargeDirectory: Story = {
+  name: 'Directory with 240 Zones',
+  render: () => <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareLargeZoneDirectoryStory} />,
+};
 
 export const Directory: Story = {
   play: async ({ canvasElement }) => {

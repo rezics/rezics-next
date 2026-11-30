@@ -77,6 +77,8 @@ tests, typing, builds, browser checks and captures to the dev verifier; the exis
 Search, Subject and Library consumers. Canonical `pages-books-catalogue--complete-book-list` opens the supplied Book
 list directly; the existing `--anonymous-browse` and `--member-shelf-handoff` retain the public entry and signed-in
 shelf handoff. `--empty`, `--sparse` and `--unavailable-recovery` provide the named recovery states (same prefix).
+`--large-book-list` supplies 240 Book results through the same exact-type Search route, including long labels and
+mixed availability of descriptions, creator facts and covers. Each native cursor replaces up to 20 results.
 Main entries stay at rest. The preview follows the entry's separate-tab links and GET forms in its mounted router.
 
 The isolated `a-collection-review.ts` fake transport supplies eight invented Books, separate Series and Edition

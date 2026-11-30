@@ -381,6 +381,10 @@ export const ExactChapter: Story = {
 export const SavedContinue: Story = { args: { checkpoint: 'saved' } };
 export const IndependentCheckpointFailure: Story = { args: { chapter: true, checkpoint: 'unavailable' } };
 export const SparseContinuation: Story = { args: { state: 'sparse' } };
+export const LongContents: Story = {
+  name: 'Contents with 243 chapters',
+  args: { state: 'long-contents' },
+};
 export const FailedPageRecovery: Story = { args: { state: 'failed-page' }, play: failedPage };
 export const MovedOccurrence: Story = { args: { state: 'moved', chapter: true } };
 export const UnavailableNavigation: Story = { args: { state: 'unavailable-navigation', chapter: true } };

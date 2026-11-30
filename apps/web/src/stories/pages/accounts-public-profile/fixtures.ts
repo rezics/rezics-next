@@ -119,3 +119,35 @@ export function clippedContributionPage(): SubjectPageData {
   }
   return page;
 }
+
+export const largeCollectionPageSize = 24;
+export const largeProfileCollectionCount = 257;
+const collectionTitles = [
+  'Essays on translated literature',
+  'Books I return to when the weather turns',
+  'Illustrated editions for a group reading',
+  'Library notes and parallel texts for comparing three translations of the same work',
+];
+
+export function largeProfileCollections(cursor: string | null) {
+  const match = cursor === null ? null : /^collections\/([1-9][0-9]*)[+]==$/.exec(cursor);
+  const offset = match ? Number(match[1]) : 0;
+  if (cursor !== null && (!match || offset >= largeProfileCollectionCount || offset % largeCollectionPageSize !== 0))
+    return null;
+  const end = Math.min(offset + largeCollectionPageSize, largeProfileCollectionCount);
+  const base = readerRecording.reads.r13.body.collections[0]!;
+  return {
+    collections: Array.from({ length: end - offset }, (_, i) => {
+      const index = offset + i;
+      return {
+        ...base,
+        id: '0192f3a0-6c1e-7b2a-8001-' + String(index).padStart(12, '0'),
+        title: collectionTitles[index % collectionTitles.length] + ' · ' + (index + 1),
+        description: index % 3 === 0 ? null : base.description,
+        memberCount: index % 23 === 0 ? 0 : 2 + (index % 13),
+        updatedAt: new Date(Date.UTC(2026, 10, 27, 9) - index * 54 * 60_000).toISOString(),
+      };
+    }),
+    next: end < largeProfileCollectionCount ? 'collections/' + end + '+==' : null,
+  };
+}

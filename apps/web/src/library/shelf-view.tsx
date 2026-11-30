@@ -25,7 +25,7 @@ import {
 import { SelectionBar as SharedSelectionBar } from '@rezics/ui/selection-bar';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { EllipsisIcon } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
@@ -78,6 +78,14 @@ function failureText(reason: ShelfFailure): string {
   return m.error_message();
 }
 const densities: Record<ShelfSize, CoverDensity> = { s: 'small', m: 'medium', l: 'large' };
+const compactTableQuery = '(width < 40rem)';
+function subscribeToCompactTable(onChange: () => void) {
+  const query = window.matchMedia?.(compactTableQuery);
+  query?.addEventListener('change', onChange);
+  return () => query?.removeEventListener('change', onChange);
+}
+const isCompactTable = () => window.matchMedia?.(compactTableQuery)?.matches ?? false;
+const serverTable = () => false;
 function suppliedProgress(progress: PersonalLibraryEntry['activeProgressSession'], locale: string) {
   const view = progressView(progress ?? null, locale);
   if (!view) return undefined;
@@ -729,6 +737,11 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
     />
   );
 }
+
+function ResponsiveTableView({ controls, state }: { controls: Controls; state?: string }) {
+  const compact = useSyncExternalStore(subscribeToCompactTable, isCompactTable, serverTable);
+  return compact ? <ListView controls={controls} /> : <TableView controls={controls} {...(state ? { state } : {})} />;
+}
 type ShelfEntriesProps = {
   mutationLease?: ShelfMutationLease;
   isCurrent?: () => boolean;
@@ -997,16 +1010,7 @@ function ShelfEntriesPage({
           <legend className="sr-only">{m.library_heading()}</legend>
           {layout === 'grid' ? <GridView controls={controls} size={size} /> : null}
           {layout === 'list' ? <ListView controls={controls} /> : null}
-          {layout === 'table' ? (
-            <>
-              <div className="hidden sm:block">
-                <TableView controls={controls} {...(state ? { state } : {})} />
-              </div>
-              <div className="sm:hidden">
-                <ListView controls={controls} />
-              </div>
-            </>
-          ) : null}
+          {layout === 'table' ? <ResponsiveTableView controls={controls} {...(state ? { state } : {})} /> : null}
         </fieldset>
       </div>
       {reading.surface}

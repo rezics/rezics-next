@@ -209,7 +209,25 @@ export const reviewLiterary: ReviewItem[] = [
   ),
 ];
 export const reviewItems = [...reviewBooks, ...reviewMedia, ...reviewLiterary];
-export const reviewItemMap = new Map(reviewItems.map((entry) => [entry.id, entry]));
+const archiveTitles = [
+  'The Weather Ledger',
+  '港口、犀牛與藏在觀測站裡的日記',
+  'A History of the Harbour in the Years When the Eastern Breakwater Was Still Under Construction',
+  'Les Carnets du large',
+  '海峡をわたる風の記録',
+  'The Mariner’s Almanac',
+];
+export const reviewArchiveBooks: ReviewItem[] = Array.from({ length: 240 - reviewBooks.length }, (_, index) => {
+  const example = reviewBooks[index % reviewBooks.length]!;
+  return {
+    ...example,
+    id: reviewId(1000 + index),
+    labels: { en: `${archiveTitles[index % archiveTitles.length]} — ${index + 1}` },
+    description: index % 5 === 0 ? '' : example.description,
+    year: 1900 + ((index * 13) % 126),
+  };
+});
+export const reviewItemMap = new Map([...reviewItems, ...reviewArchiveBooks].map((entry) => [entry.id, entry]));
 
 const coverThumbhashes: Record<number, string> = {
   '101': 'DrcBDQAH2Ih2SbdYqIqWaAeHg3A4',

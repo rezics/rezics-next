@@ -317,19 +317,19 @@ private reading positions enter the descriptor or history. One discovery request
 no prefetch, refill, point reads or catalogue scan. Keyboard traversal focuses the admitted chooser heading; return
 focuses the selected publication when present, otherwise the heading. Pointer traversal does not move focus.
 
-Decision: keep occurrence-keyed branch expansion and explicitly revealed pages independently of the center
-chapter. Opening a sibling preserves every other branch; collapse hides descendants without discarding their rows,
-continuation or failure, and reopening a loaded branch makes no request. More appends in supplied order, suppressing
-occurrences already revealed in that branch; empty and duplicate-only pages retain the supplied continuation without
-refill. Each explicit expansion/More/Retry makes exactly one existing bounded source read. There is no subtree
-prefetch, hidden refill, scan or per-node fetch. Each branch keeps its latest native continuation and exact failed
-request, so Retry cannot substitute a new cursor, selection or locale. A branch failure keeps its revealed rows,
-unrelated branches and the current chapter/checkpoint useful. Branch requests never replace center state or its
-checkpoint intent. Keyboard More/Retry focuses newly appended content or recovery in the requesting branch only
-while the requester still owns focus; pointer actions never transfer focus.
+The outline retains occurrence-keyed branch expansion independently of the center chapter. Each visible expanded
+branch mounts up to 20 immediate occurrences. Previous and More traverse already loaded windows locally. More at
+the retained frontier performs one native continuation read and preserves source order and first-reveal
+deduplication. Empty and duplicate-only pages advance the supplied continuation without refill or discarding
+visible rows. Collapse retains the branch's records, window, continuation and failure. Each initial expansion or
+frontier Retry makes one bounded source read. Retry retains the exact cursor, selection and locale. A failed branch
+keeps its visible rows and the chapter and checkpoint active. Keyboard pagination focuses the first new row or the
+requesting branch's recovery control while the requester still owns focus. Pointer pagination scrolls a replacement
+window into view while preserving focus.
 
 The route-owned contents visit retains revealed rows, branch expansion, first-reveal occurrence origins and cursor
-operands, using O(revealed rows + explicitly opened branches) memory. It keeps one center chapter, not a body cache.
+operands, using O(revealed rows + explicitly opened branches) memory. Mounted outline rows scale with the visible
+expanded branches, at most 20 per branch. The visit keeps one center chapter in memory.
 Each chapter's canonical link and originating contents position use the page which actually revealed that occurrence;
 reused body bytes never merge distinct placements. Selected state compares publication/occurrence/exact body, never
 Post alone. A direct chapter entry shows only its admitted current chapter and bounded ancestors until an explicit
@@ -357,6 +357,9 @@ and stories. It is never a production source. Story IDs remain `interfaces-hoste
 and exact failed-page recovery; `saved-continue` and `independent-checkpoint-failure` cover checkpoint
 presentation independently of the body. Review at 390px/1280px in light/dark and all eight locale globals.
 The reading column keeps the shared reading measure, wrapping controls, focus rings and safe area spacing.
+`long-contents` supplies 243 chapter occurrences through the same mapper, including multilingual labels, long
+titles and unavailable entries. The mounted regression traverses all pages, returns locally and follows the final
+chapter back to its exact native cursor.
 
 Review stories opt into two parts and distinct multilingual chapters, including long titles, prose, a table and a
 code block through the actual mapper and shared renderer. Regression fixtures retain their original small default.

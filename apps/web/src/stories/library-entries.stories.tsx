@@ -17,6 +17,8 @@ import definitions from '../kernel/recorded/definitions-release.json';
 import { libraryStateLabel } from '../library/profiles';
 import { setContinueStorySize } from '../kernel/fake/library-continue';
 import { setLibraryNavigationStoryState } from '../kernel/fake/library-pins';
+import { largeShelfCount, shelfVolumeTitle } from '../kernel/fake/library-member-fixture';
+import { PERSONAL_SHELF_PAGE_LIMIT } from '../library/entries-read';
 
 const meta = {
   title: 'Library/Entries/Entries',
@@ -297,6 +299,80 @@ function memberShelf(state: Parameters<typeof setLibraryMemberStoryState>[0]) {
   setContinueStorySize(0);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
 }
+
+function mountedShelfRows(canvasElement: HTMLElement) {
+  return canvasElement.querySelectorAll('[data-personal-library-shelf-focus] :is(tbody > tr, [data-slot="list-row"])');
+}
+
+export const MemberSparse: Story = {
+  name: 'Owner, 3 entries',
+  beforeEach: () => memberShelf('sparse'),
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/library?layout=table" />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(mountedShelfRows(canvasElement)).toHaveLength(3));
+    await expect(within(canvasElement).queryByRole('link', { name: m.library_next_page() })).toBeNull();
+  },
+};
+
+export const MemberLarge: Story = {
+  name: `Owner, ${largeShelfCount} entries`,
+  beforeEach: () => memberShelf('large'),
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/library?layout=table" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(1) })).toBeVisible();
+    await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
+    await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
+    await expect(canvas.getByRole('link', { name: m.library_next_page() })).toBeVisible();
+  },
+};
+
+export const MemberLargePaging: Story = {
+  ...MemberLarge,
+  name: 'Owner, large shelf paging',
+  tags: ['!dev'],
+  play: async (context) => {
+    await MemberLarge.play!(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    const heading = canvas.getByRole('heading', { name: m.library_tracked_entries() });
+    const move = async (name: string) => {
+      await waitFor(() => expect(canvas.getByRole('link', { name })).toHaveAttribute('aria-disabled', 'false'));
+      canvas.getByRole('link', { name }).focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    await move(m.library_next_page());
+    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(15) })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(1) })).toBeNull();
+    await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
+    await waitFor(() => expect(heading).toHaveFocus());
+    await move(m.library_window_previous());
+    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(1) })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
+  },
+};
+
+export const MemberLargeFinalPage: Story = {
+  name: 'Owner, large shelf final page',
+  tags: ['!dev'],
+  beforeEach: () => memberShelf('large'),
+  render: () => {
+    const offset = Math.floor((largeShelfCount - 1) / PERSONAL_SHELF_PAGE_LIMIT) * PERSONAL_SHELF_PAGE_LIMIT;
+    return (
+      <PageStory
+        visitor="Signed In"
+        credentialMode="session"
+        path={`/library?layout=table&cursor=member-shelf%3A${offset}`}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(240) })).toBeVisible();
+    await expect(mountedShelfRows(canvasElement)).toHaveLength(largeShelfCount % PERSONAL_SHELF_PAGE_LIMIT);
+    await expect(canvas.queryByRole('link', { name: m.library_next_page() })).toBeNull();
+  },
+};
 
 export const MemberFiltered: Story = {
   name: 'Owner, status and type selected',

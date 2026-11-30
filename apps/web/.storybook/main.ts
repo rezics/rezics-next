@@ -56,6 +56,7 @@ const config: StorybookConfig = {
       : [
           '../src/stories/**/*.stories.tsx',
           '../src/stories/**/*.mdx',
+          '../src/library/episode-checklist.stories.tsx',
           '../src/discovery/**/*.stories.tsx',
           '../src/discovery/**/*.mdx',
           '../src/shell/**/*.stories.tsx',

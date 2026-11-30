@@ -1,9 +1,11 @@
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
+import { LIBRARY_PAGE_LIMIT } from '../../library/reads';
 import entriesRecording from '../recorded/library-entries.json';
 import sessionsRecording from '../recorded/library-progress-sessions.json';
 
-export type MemberShelfState = 'populated' | 'first-use' | 'preparing' | 'unavailable';
+export type MemberShelfState = 'populated' | 'sparse' | 'large' | 'first-use' | 'preparing' | 'unavailable';
+export const largeShelfCount = 257;
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const labelId = id(801);
 const labels = [
@@ -125,14 +127,50 @@ function memberEntries() {
 }
 type MemberEntry = ReturnType<typeof memberEntries>[number];
 
+const shelfSeries = ['Atlas of Water', 'Night Railway', 'Kitchen Almanac', '雨の図書館', '城市之間'];
+export function shelfVolumeTitle(number: number) {
+  if (number % 19 === 3) return `Walking the Long River from the Old Ferry to the Northern Hills, volume ${number}`;
+  return `${shelfSeries[(number - 1) % shelfSeries.length]} · ${number}`;
+}
+
+function largeEntries(originals: MemberEntry[]): MemberEntry[] {
+  return [
+    ...originals,
+    ...Array.from({ length: largeShelfCount - originals.length }, (_, index) => {
+      const number = index + 1;
+      const source = originals[index % originals.length]!;
+      const date = new Date(Date.UTC(2025, 11, 31 - index)).toISOString();
+      return {
+        ...source,
+        subjectId: id(10000 + number),
+        incarnationId: id(11000 + number),
+        createdAt: date,
+        updatedAt: date,
+        lastActivityAt: date,
+        finishedAt: source.state === 'completed' ? date : null,
+        subject: {
+          ...source.subject,
+          id: id(10000 + number),
+          label: {
+            value: shelfVolumeTitle(number),
+            language:
+              number % 19 !== 3 && number % 5 === 4 ? 'ja' : number % 19 !== 3 && number % 5 === 0 ? 'zh-Hant' : 'en',
+          },
+        },
+        activeProgressSession: null,
+      };
+    }),
+  ];
+}
+
 /** An explicit opt-in leaves recordings and private lifetime regression fixtures unchanged. */
 export function createMemberShelfFixture() {
   let state: MemberShelfState | null = null;
   let titlePrepared = false;
-  const population = () => (state === 'first-use' ? [] : memberEntries());
+  let population: MemberEntry[] = [];
   const current = (request: Request) => {
     const query = new URL(request.url).searchParams;
-    return population().filter(
+    return population.filter(
       (row) =>
         (!query.get('type') || row.subject.type === query.get('type')) &&
         (!query.get('state') || row.state === query.get('state')),
@@ -157,11 +195,27 @@ export function createMemberShelfFixture() {
     if (!state) return undefined;
     if (state === 'unavailable') return unavailable;
     if (state === 'preparing' && !titlePrepared) return preparing;
-    return { status: 200, libraryEntries: page(request), next: null };
+    const query = new URL(request.url).searchParams;
+    const requestedLimit = Number(query.get('limit'));
+    const limit =
+      requestedLimit > 0 && requestedLimit <= LIBRARY_PAGE_LIMIT && Number.isInteger(requestedLimit)
+        ? requestedLimit
+        : LIBRARY_PAGE_LIMIT;
+    const cursor = query.get('cursor');
+    const offset = cursor === null ? 0 : Number(/^member-shelf:(\d+)$/u.exec(cursor)?.[1]);
+    const ordered = page(request);
+    if (!Number.isSafeInteger(offset) || (cursor !== null && (offset < 1 || offset >= ordered.length)))
+      return { status: 400, code: 'invalid_cursor', type: 'https://rezics.com/problems/invalid-cursor' };
+    const end = offset + limit;
+    return {
+      status: 200,
+      libraryEntries: ordered.slice(offset, end),
+      next: end < ordered.length ? `member-shelf:${end}` : null,
+    };
   };
   const summary = (request: Request): KernelRecording | undefined => {
     if (!state) return undefined;
-    const all = population();
+    const all = population;
     const selected = current(request);
     return {
       status: 200,
@@ -181,7 +235,7 @@ export function createMemberShelfFixture() {
     if (!state) return undefined;
     const query = new URL(request.url).searchParams;
     const target = query.get('labelId');
-    const rows = population().filter((_, index) =>
+    const rows = population.filter((_, index) =>
       target === id(803) ? index === 3 || index === 6 : target === id(802) ? index === 4 : index < 3,
     );
     if (!target) {
@@ -227,7 +281,7 @@ export function createMemberShelfFixture() {
       path: /^\/v1\/libraryEntries\/[^/:]+$/,
       story: ({ request }) => {
         if (!state) return undefined;
-        const entry = population().find((row) => new URL(request.url).pathname.endsWith(row.subjectId));
+        const entry = population.find((row) => new URL(request.url).pathname.endsWith(row.subjectId));
         return entry ? { status: 200, libraryEntry: entry } : undefined;
       },
     },
@@ -240,9 +294,9 @@ export function createMemberShelfFixture() {
         state
           ? {
               status: 200,
-              types: [...new Set(population().map((row) => row.subject.type))].map((type) => ({
+              types: [...new Set(population.map((row) => row.subject.type))].map((type) => ({
                 type,
-                count: population().filter((row) => row.subject.type === type).length,
+                count: population.filter((row) => row.subject.type === type).length,
               })),
               next: null,
             }
@@ -278,7 +332,7 @@ export function createMemberShelfFixture() {
       story: () => {
         if (!state) return undefined;
         titlePrepared = true;
-        return { status: 200, installation: 'installed', prepared: population().length };
+        return { status: 200, installation: 'installed', prepared: population.length };
       },
     },
     {
@@ -286,7 +340,7 @@ export function createMemberShelfFixture() {
       path: /^\/v1\/subjects\/[^/:]+$/,
       story: ({ request, recordings }) => {
         if (!state) return undefined;
-        const row = population().find((entry) => new URL(request.url).pathname.endsWith(entry.subjectId));
+        const row = population.find((entry) => new URL(request.url).pathname.endsWith(entry.subjectId));
         if (!row) return undefined;
         const recorded = recordings.subject;
         const source = recorded?.subject as Record<string, unknown> | undefined;
@@ -318,6 +372,8 @@ export function createMemberShelfFixture() {
     select(next: MemberShelfState | null) {
       state = next;
       titlePrepared = false;
+      const original = next === null || next === 'first-use' ? [] : memberEntries();
+      population = next === 'large' ? largeEntries(original) : next === 'sparse' ? original.slice(0, 3) : original;
     },
   };
 }

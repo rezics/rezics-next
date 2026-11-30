@@ -7,9 +7,12 @@ import {
   conversationDiscussion,
   conversationDiscussionReplies,
   conversationFailure,
+  conversationPageSize,
   conversationQuestionId,
   conversationReview,
   conversationSparseCursor,
+  largeConversationBoardId,
+  largeConversationThread,
   resetConversationExamples,
 } from '../kernel/fake/board-conversation';
 import { m } from '../paraglide/messages.js';
@@ -149,4 +152,28 @@ export const FollowSparseBoardContinuation: Story = {
     await view.findByRole('link', { name: conversationDiscussion.title! });
     await expect(canvasElement.querySelectorAll('[data-thread-id]')).toHaveLength(1);
   },
+};
+
+async function assertReplacingPage(canvas: HTMLElement, selector: string) {
+  const rows = () => Array.from(canvas.querySelectorAll(selector), (row) => row.textContent);
+  await waitFor(() => expect(rows()).toHaveLength(conversationPageSize));
+  const first = rows();
+  await userEvent.click(within(canvas).getByRole('link', { name: m.threads_next_page() }));
+  await waitFor(async () => {
+    const second = rows();
+    await expect(second).toHaveLength(conversationPageSize);
+    await expect(second.some((row) => first.includes(row))).toBe(false);
+  });
+}
+
+export const PageThroughLargeBoard: Story = {
+  tags: ['!dev'],
+  args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: '/boards/' + largeConversationBoardId },
+  play: ({ canvasElement }) => assertReplacingPage(canvasElement, '[data-board-occurrence^="ordinary-"]'),
+};
+
+export const PageThroughLargeConversation: Story = {
+  tags: ['!dev'],
+  args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: threadHref(largeConversationThread) },
+  play: ({ canvasElement }) => assertReplacingPage(canvasElement, '[data-conversation-part="reply"]'),
 };

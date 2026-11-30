@@ -1,8 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
 import { PageStory, boardReady, pagePaths } from './page';
 import {
   conversationBoardId,
   conversationSparseCursor,
+  conversationPageSize,
+  largeBoardThreadCount,
+  largeConversationBoardId,
   resetConversationExamples,
 } from '../kernel/fake/board-conversation';
 
@@ -48,4 +52,20 @@ export const SparseConversationPage: Story = {
 export const SignedOutConversations: Story = {
   beforeEach: resetConversationExamples,
   render: () => <PageStory visitor="Signed Out" path={`/boards/${conversationBoardId}`} />,
+};
+
+export const LargeBoard: Story = {
+  name: '246 discussions',
+  beforeEach: resetConversationExamples,
+  parameters: {
+    docs: {
+      description: { story: `Synthetic board with ${largeBoardThreadCount} discussions and cursor pagination.` },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path={`/boards/${largeConversationBoardId}`} />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-board-occurrence^="ordinary-"]')).toHaveLength(conversationPageSize),
+    );
+  },
 };
