@@ -446,12 +446,13 @@ For an older allocated cancellation with verified remote cleanup and no recorded
 
 The owner-private decision has `schema: 1`, `invocationId`, `nonce`, `physical`, `bindingSha256`, `sourceSha256`, `executor` with `threadId`, `turnId`, `itemId` and `exitCode`, and `sourceCoverage` with `kind`, full `commit` and a nonempty `evidence` description. Use `exact-history` for a clean committed snapshot. Use `reviewed-staged` only after accounting for the full staged change against the pinned covering commit in `origin/dev` history. The operator verifies the cited executor evidence and source disposition. The command checks the original fence, physical cleanup, empty returns, exact local Git registration, bound bytes and absence of publication journals. It pins the disposition in `historicalSnapshotRetirement` and records removal independently of the original failure, native and final fields.
 
-For a historical workspace-upload watchdog failure, review the original executor item with exit 75 and
-its original transcript. Run `bun scripts/check-run-settlement.ts retire-upload-failed-snapshot --decision
+For a historical workspace-upload watchdog or base lookup transport failure, review the original
+executor item with exit 75 and its transcript. Run `bun scripts/check-run-settlement.ts retire-upload-failed-snapshot --decision
 <absolute-private-json> --transcript <absolute-private-file>`. Add `uploadTranscriptSha256` to the
 decision. The transcript must match the frozen path and digest in the invocation record and its exact
-producer-recorded upload failure confirming rsync was reaped. The same verified remote cleanup and exact
-local source checks apply. Upload recovery requires a clean committed snapshot and no publication journal.
+producer-recorded failure. The watchdog must confirm that rsync was reaped. For base lookup, the frozen
+source notice and failure must be the final two lines, and the transcript must show no command launch.
+The same verified remote cleanup and exact local source checks apply. Upload recovery requires a clean committed snapshot and no publication journal.
 Use `exact-history` when the original revision is published. Use `exact-cherry-pick` for a published
 single-parent replay with byte-identical raw Git changes and ancestry covering the original parent.
 Snapshot retirement preserves the original unknown result and local SSH identity.

@@ -1426,7 +1426,12 @@ test.each(['exact-history', 'reviewed-staged'] as const)(
   },
 );
 
-test('historical upload retirement requires the exact reaped watchdog transcript and published cherry-pick', async () => {
+test.each(['watchdog', 'base lookup'] as const)(
+  'historical upload retirement requires the exact %s transcript and published cherry-pick',
+  testHistoricalUploadRetirement,
+);
+
+async function testHistoricalUploadRetirement(step: 'watchdog' | 'base lookup') {
   const root = fixtureRoot();
   const { candidate, sourceRevision: base } = gitCandidate(root);
   const stateDirectory = privateDirectory(root, 'state');
@@ -1451,8 +1456,11 @@ test('historical upload retirement requires the exact reaped watchdog transcript
   );
   const physical = { host: 'a', run: 'original-run-1' };
   const failure =
-    'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)';
-  const transcript = `\r      3,599,248B   1%\r\ncheck-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n`;
+    step === 'base lookup'
+      ? 'remote-check: connection to a failed during base lookup before a result'
+      : 'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)';
+  const prefix = step === 'base lookup' ? 'remote-check: connection 0.823 s on a\n' : '\r      3,599,248B   1%\r\n';
+  const transcript = `${prefix}check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n`;
   await markCheckRunQueued(invocationId, nonce, options);
   await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
   const before = await setCheckRunUnknown(invocationId, nonce, failure, options);
@@ -1468,7 +1476,11 @@ test('historical upload retirement requires the exact reaped watchdog transcript
     sourceSha256: frozen.sourceHash,
     uploadTranscriptSha256: digest(transcript),
     executor: { threadId: randomUUID(), turnId: randomUUID(), itemId: `exec-${randomUUID()}`, exitCode: 75 },
-    sourceCoverage: { kind: 'exact-cherry-pick', commit, evidence: 'Published raw old/new objects match the source.' },
+    sourceCoverage: {
+      kind: 'exact-cherry-pick',
+      commit,
+      evidence: 'Published raw old/new objects match the source.',
+    },
   };
   const decisionFile = join(stateDirectory, 'upload-decision.json');
   const transcriptFile = join(stateDirectory, 'original-upload.log');
@@ -1492,7 +1504,13 @@ test('historical upload retirement requires the exact reaped watchdog transcript
   };
   const changedOutput = transcript.replace(frozen.sourceHash, '9'.repeat(64));
   expect(retire({ ...decision, uploadTranscriptSha256: digest(changedOutput) }, changedOutput).status).not.toBe(0);
-  expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: unrelated } }).status).not.toBe(0);
+  expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: unrelated } }).status).not.toBe(
+    0,
+  );
+  if (step === 'base lookup') {
+    const afterLaunch = `remote-check: running on a\n${transcript}`;
+    expect(retire({ ...decision, uploadTranscriptSha256: digest(afterLaunch) }, afterLaunch).status).not.toBe(0);
+  }
   expect(existsSync(frozen.workspace)).toBe(true);
   expect((await getCheckRunStatus(invocationId, options)).historicalSnapshotRetirement).toBeUndefined();
   const accepted = retire(decision);
@@ -1510,7 +1528,7 @@ test('historical upload retirement requires the exact reaped watchdog transcript
     historicalSnapshotRetirement: decision,
   });
   expect(retire(decision).status).toBe(0);
-});
+}
 
 test.each(['gone-or-replaced', 'unknown'] as const)(
   'pre-PID slot-take failure retains verified physical cleanup separately from native outcome (original transport: %s)',
