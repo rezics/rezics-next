@@ -30,7 +30,7 @@ function ComparisonResult({ value: { from, to } }: { value: AchievementVersionCo
   ] as const;
   return (
     <div className="mt-4 min-w-0">
-      <p className="text-sm font-medium break-all" role="status">
+      <p className="text-sm font-medium [overflow-wrap:anywhere]" role="status">
         {from.key} · Comparing version {from.version} with version {to.version}
       </p>
       <div
