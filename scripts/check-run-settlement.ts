@@ -20,6 +20,7 @@ import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { CHECK_HOST_NAME_PATTERN } from './check-placement.ts';
 import { withCheckFence } from './check-custody.ts';
+import { REMOTE_TRANSPORT_FAILURE } from './check-source.ts';
 import {
   executionCancellation,
   parseRemotePhysicalRunReceipt,
@@ -280,8 +281,9 @@ export type CheckRunHistoricalSnapshotRetirement = {
   physical: CheckRunPhysicalIdentity;
   bindingSha256: string;
   sourceSha256: string;
-  executor: { threadId: string; turnId: string; itemId: string; exitCode: 129 | 130 | 143 };
-  sourceCoverage: { kind: 'exact-history' | 'reviewed-staged'; commit: string; evidence: string };
+  executor: { threadId: string; turnId: string; itemId: string; exitCode: 75 | 129 | 130 | 143 };
+  sourceCoverage: { kind: 'exact-history' | 'exact-cherry-pick' | 'reviewed-staged'; commit: string; evidence: string };
+  uploadTranscriptSha256?: string;
   unpublishedGit?: { ref: string; commit: string };
 };
 
@@ -512,7 +514,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
   const item = closedObjectWithOptional(
     value,
     ['schema', 'invocationId', 'nonce', 'physical', 'bindingSha256', 'sourceSha256', 'executor', 'sourceCoverage'],
-    ['unpublishedGit'],
+    ['unpublishedGit', 'uploadTranscriptSha256'],
     'historical snapshot retirement',
   );
   const executor = closedObject(item.executor, ['threadId', 'turnId', 'itemId', 'exitCode'], 'executor observation');
@@ -520,6 +522,10 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
   const { threadId, turnId, itemId, exitCode } = executor;
   const { kind, commit } = source;
   const evidence = boundedText(source.evidence, 'published source evidence', 1024);
+  const uploadTranscriptSha256 =
+    item.uploadTranscriptSha256 === undefined
+      ? undefined
+      : boundedHash(item.uploadTranscriptSha256, 'historical upload transcript hash');
   if (
     item.schema !== 1 ||
     typeof item.invocationId !== 'string' ||
@@ -531,8 +537,10 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     typeof itemId !== 'string' ||
     !itemId.startsWith('exec-') ||
     !UUID.test(itemId.slice(5)) ||
-    (exitCode !== 129 && exitCode !== 130 && exitCode !== 143) ||
-    (kind !== 'exact-history' && kind !== 'reviewed-staged') ||
+    (uploadTranscriptSha256
+      ? exitCode !== REMOTE_TRANSPORT_FAILURE || (kind !== 'exact-history' && kind !== 'exact-cherry-pick')
+      : (exitCode !== 129 && exitCode !== 130 && exitCode !== 143) ||
+        (kind !== 'exact-history' && kind !== 'reviewed-staged')) ||
     typeof commit !== 'string' ||
     !REVISION.test(commit) ||
     !evidence.trim()
@@ -540,6 +548,8 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     throw new Error('check-run-settlement: invalid historical snapshot retirement');
   let unpublishedGit: CheckRunHistoricalSnapshotRetirement['unpublishedGit'];
   if (item.unpublishedGit !== undefined) {
+    if (uploadTranscriptSha256)
+      throw new Error('check-run-settlement: historical upload retirement cannot abandon Git publication custody');
     const publication = closedObject(item.unpublishedGit, ['ref', 'commit'], 'historical unpublished Git journal');
     const { ref, commit } = publication;
     if (
@@ -561,6 +571,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     sourceSha256: boundedHash(item.sourceSha256, 'historical retirement frozen source hash'),
     executor: { threadId, turnId, itemId, exitCode },
     sourceCoverage: { kind, commit, evidence },
+    ...(uploadTranscriptSha256 ? { uploadTranscriptSha256 } : {}),
     ...(unpublishedGit ? { unpublishedGit } : {}),
   };
 }
@@ -3175,7 +3186,7 @@ export async function retireHistoricalCheckRunSnapshot(
     approved: CheckRunHistoricalSnapshotRetirement,
     pin: () => Promise<void>,
   ) => Promise<void>,
-  options: CheckRunStateOptions = {},
+  options: CheckRunStateOptions & { uploadTranscript?: Buffer } = {},
 ): Promise<CheckRunInvocationRecord> {
   const decision = validateHistoricalSnapshotRetirement(value);
   return mutateRecord(decision.invocationId, options, async (directory, record) => {
@@ -3193,14 +3204,21 @@ export async function retireHistoricalCheckRunSnapshot(
       throw new Error(
         'check-run-settlement: historical retirement differs from the exact invocation or prior decision',
       );
+    const upload = decision.uploadTranscriptSha256 !== undefined;
+    if (upload && !historicalUploadWatchdogMatches(record, decision, options.uploadTranscript))
+      throw new Error(
+        'check-run-settlement: historical upload retirement needs the original reaped watchdog transcript',
+      );
     if (prior && record.snapshotCustody === 'removed') return record;
     if (
       record.phase !== 'unknown' ||
       record.snapshotCustody !== 'owned' ||
       !record.candidateWorkspace ||
-      !record.cancellation.requested ||
-      record.cancellation.signal === null ||
-      decision.executor.exitCode !== 128 + record.cancellation.signal ||
+      (upload
+        ? record.cancellation.requested || record.cancellation.signal !== null
+        : !record.cancellation.requested ||
+          record.cancellation.signal === null ||
+          decision.executor.exitCode !== 128 + record.cancellation.signal) ||
       !record.physicalCleanup?.reconciliationTransportChildReaped ||
       record.transportChild ||
       record.cancelledBeforeCommand ||
@@ -3212,7 +3230,7 @@ export async function retireHistoricalCheckRunSnapshot(
       record.binding.returnsSha256 !== jsonSha256([])
     )
       throw new Error(
-        'check-run-settlement: historical retirement needs the original cancelled, artifact-free run and verified remote cleanup',
+        'check-run-settlement: historical retirement needs the original artifact-free pre-command failure and verified remote cleanup',
       );
     await remove(record, decision, async () => {
       if (!record.historicalSnapshotRetirement)
@@ -3223,6 +3241,25 @@ export async function retireHistoricalCheckRunSnapshot(
     const updated = await updateRecord(directory, record, { snapshotCustody: 'removed' });
     return (await cleanupPrivateReferencesUnderLock(directory, updated, options)).record;
   });
+}
+
+function historicalUploadWatchdogMatches(
+  record: CheckRunInvocationRecord,
+  decision: CheckRunHistoricalSnapshotRetirement,
+  transcript?: Buffer,
+): boolean {
+  if (!transcript || transcript.length > CHECK_RUN_SETTLEMENT_MAX_BYTES || !record.snapshot || !record.failure)
+    return false;
+  const reaped =
+    /^remote-check: connection to ([^ ]+) failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after [1-9][0-9]* ms without increasing transfer bytes \(last observed byte count: (?:none|[0-9]+)\)$/.exec(
+      record.failure,
+    );
+  if (reaped?.[1] !== decision.physical.host) return false;
+  if (createHash('sha256').update(transcript).digest('hex') !== decision.uploadTranscriptSha256) return false;
+  const output = transcript.toString('utf8').split(/\r\n|\r|\n/);
+  const frozen = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${record.snapshot.workspace} source-sha256=${decision.sourceSha256}`;
+  const retained = output.indexOf(frozen);
+  return retained >= 0 && output.indexOf(record.failure, retained + 1) >= 0;
 }
 
 export async function discardCheckRunPreparedExecution(
@@ -3353,6 +3390,7 @@ function usage(): string {
     '  bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--limit 1-64] [--apply] [--max-removals 0-2] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts retire-cancelled-snapshot --decision <absolute-private-json> [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts retire-upload-failed-snapshot --decision <absolute-private-json> --transcript <absolute-private-file> [--state-dir <absolute-dir>]',
   ].join('\n');
 }
 
@@ -3408,26 +3446,40 @@ async function main(): Promise<void> {
             ...(cleanupOnly ? { cleanupOnly: true } : {}),
           });
       process.stdout.write(`${JSON.stringify(reconciled)}\n`);
-    } else if (operation === 'retire-cancelled-snapshot') {
+    } else if (operation === 'retire-cancelled-snapshot' || operation === 'retire-upload-failed-snapshot') {
       const selected = stateAt < 0 ? args : [...args.slice(0, stateAt), ...args.slice(stateAt + 2)];
       const decisionFile = selected[1];
+      const upload = operation === 'retire-upload-failed-snapshot';
+      const transcriptFile = upload ? selected[3] : undefined;
       if (
-        selected.length !== 2 ||
+        selected.length !== (upload ? 4 : 2) ||
         selected[0] !== '--decision' ||
         !decisionFile ||
         !isAbsolute(decisionFile) ||
+        (upload && (selected[2] !== '--transcript' || !transcriptFile || !isAbsolute(transcriptFile))) ||
         (stateAt >= 0 && (!stateDirectory || !isAbsolute(stateDirectory)))
       )
-        throw new Error('retire-cancelled-snapshot requires an absolute private --decision file');
+        throw new Error(`${operation} requires absolute private evidence files`);
       const bytes = readPrivateFile(
         decisionFile,
         CHECK_RUN_SETTLEMENT_MAX_BYTES,
         'historical snapshot retirement decision',
       );
       const decision = validateHistoricalSnapshotRetirement(parseUniqueJson(bytes.toString('utf8')));
+      if (upload !== (decision.uploadTranscriptSha256 !== undefined))
+        throw new Error('check-run-settlement: historical retirement evidence does not match the selected operation');
+      const uploadTranscript = transcriptFile
+        ? readPrivateFile(transcriptFile, CHECK_RUN_SETTLEMENT_MAX_BYTES, 'historical upload transcript')
+        : undefined;
       const checkRun = await import('./check-run.ts');
-      const retired = await checkRun.retireRegisteredHistoricalCheckRunSnapshot(decision, stateOptions);
-      process.stdout.write(`${JSON.stringify(retired)}\n`);
+      const retired = await checkRun.retireRegisteredHistoricalCheckRunSnapshot(decision, {
+        ...stateOptions,
+        uploadTranscript,
+      });
+      const result = upload
+        ? { invocationId: retired.invocationId, snapshotCustody: retired.snapshotCustody }
+        : retired;
+      process.stdout.write(`${JSON.stringify(result)}\n`);
     } else if (operation === 'discard-failed-snapshot') {
       const selected = stateAt < 0 ? args : [...args.slice(0, stateAt), ...args.slice(stateAt + 2)];
       if (

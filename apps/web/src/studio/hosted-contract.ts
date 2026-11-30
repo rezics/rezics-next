@@ -38,7 +38,7 @@ export const hostedBindLanguage = v.strictObject({
     v.check((value) => canonicalLanguageKey(value) === value),
   ),
   title,
-  target,
+  target: v.nullable(target),
   makeDefault: v.optional(v.boolean()),
 });
 export type HostedBindLanguage = v.InferOutput<typeof hostedBindLanguage>;

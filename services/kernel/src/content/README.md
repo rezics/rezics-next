@@ -1113,9 +1113,21 @@ fresh deadline before applying any newly admitted effect.
 The read examines only the selected outbox command position, bounded by the Core event limit,
 and the routed Thread, Post, revision and write-basis points. It repeats the original check with
 retained current Content admission, without loading document bytes. The private Incentive owner
-selects trial recipients and action policy. A null observation supplies no terminal mutation
-evidence. Linked compensation requires its own exact native withdrawal or moderation evidence
-and the original Progression grant.
+selects trial recipients and action policy. Linked compensation requires exact committed moderation
+evidence and the original Progression grant.
+
+`readOpeningPublicationTakedown` accepts the retained publication locator and a later whole-Post
+takedown locator. One released read-only snapshot authenticates both originals and their write
+bases, the exact native opening and its published revision, and the same-transaction moderation
+decision by target and security revision. It returns the verified author, original publication
+locator, correction event ID and `source_withdrawn` reason. The proof remains historical when a
+native appeal restores the Post. Current eligibility still uses the anonymous publication reader.
+Progression checks its original grant and owns compensation and deduplication.
+
+The historical read has one active-home point, at most two bounded outbox command positions and
+their write-basis points, the exact opening chain, and one indexed decision point. It reads no
+body, moderation statement, moderator identity or history range. Minimized originals and
+revision-only, thread-only and reply decisions supply no opening-post correction evidence.
 
 ## Notifications
 

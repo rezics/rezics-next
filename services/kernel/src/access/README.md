@@ -1789,6 +1789,11 @@ Access unavailability (503 at the edge), with no partial result. Every decide pr
 denial and delegation keys in that snapshot; preparation never captures resource grants. Global
 governance reach is included without writing use records. Commands keep `resourceAuthorizationPage`.
 
+Grant expiry and new denial intervals can change a read at authoritative T while the home epoch,
+partition position, and resource security revision stay fixed. A retained proof needs a complete time
+bound or a fresh decision over the exact grant and denial candidates at the final snapshot's T.
+[Native interval contract](../../test/access/subject-read-interval-currentness.test.ts).
+
 ### Read decisions: prepare
 
 - Touches: actor/principal inverse entries (at most 1,000 per identity), at most one principal assignment,

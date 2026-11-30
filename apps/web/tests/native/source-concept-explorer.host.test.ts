@@ -173,15 +173,13 @@ nativeTest(
 );
 
 async function openAdvancedSearch() {
-  for (const group of ['search', 'search_advanced']) {
-    const response = await fixture.stack.kernel(
-      `/v1/platform/exposure/${group}:open`,
-      { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
-      'governor',
-    );
-    expect(response.status, `open ${group}`).toBe(200);
-    await response.body?.cancel();
-  }
+  const response = await fixture.stack.kernel(
+    '/v1/platform/exposure/search_advanced:open',
+    { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
+    'governor',
+  );
+  expect(response.status, 'open advanced Search').toBe(200);
+  await response.body?.cancel();
 }
 
 async function walkTaggedWorks() {

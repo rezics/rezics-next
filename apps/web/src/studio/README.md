@@ -914,6 +914,10 @@ Post editing keep their existing owners. Authors enter the published language/ti
 and explicitly attach. The canonical default can declare a language only with its unchanged exact target; other
 bodies remain alternatives. No Post ID entry, new picker, body copy or Post write is added.
 
+To remove a language alternative from the draft, enter its canonical language code and review the removal in the
+same form. Confirmation sends the exact draft head and chapter occurrence through the existing language command.
+The action applies to alternatives. The next prepared release uses the updated draft associations.
+
 The Book organizer sends the association through its existing CAS, idempotency and uncertain-command pipeline.
 Unknown recovery retains the original version, language, title, default choice and key; native failure preserves
 saved Posts. The form also composes the existing exact source-permission control as a separate explicit action.

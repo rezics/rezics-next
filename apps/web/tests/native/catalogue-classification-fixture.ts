@@ -67,15 +67,19 @@ async function createSubject(stack: NativeWebStack, type: string, label: string)
 async function waitForSuggestion(stack: NativeWebStack, subject: NativeClassificationSubject): Promise<void> {
   const until = Date.now() + 60_000;
   const query = `/v1/subjects:suggest?q=${encodeURIComponent(subject.label)}&limit=10&languages=en`;
+  let lastStatus: number | undefined;
   while (Date.now() < until) {
     const response = await stack.kernel(query);
-    if (response.status === 200) {
+    lastStatus = response.status;
+    if (lastStatus === 200) {
       const body = (await response.json()) as { subjects?: { id: string }[] };
       if (body.subjects?.some((item) => item.id === subject.id)) return;
-    }
+    } else await response.body?.cancel();
     await Bun.sleep(250);
   }
-  throw new Error(`Native suggestions did not include ${subject.type} ${subject.id} for ${subject.label}`);
+  throw new Error(
+    `Native suggestions did not include ${subject.type} ${subject.id} for ${subject.label}; last HTTP ${lastStatus ?? 'none'}`,
+  );
 }
 
 export async function startCatalogueClassificationFixture(): Promise<NativeClassificationFixture> {
@@ -89,6 +93,17 @@ export async function startCatalogueClassificationFixture(): Promise<NativeClass
     );
     if (active.digest !== bundledDigest)
       throw new Error(`Native stack activated ${active.digest}; expected bundled release ${bundledDigest}`);
+
+    // Suggestions use ordinary Search admission before any classification journey can start.
+    await json<unknown>(
+      await stack.kernel(
+        '/v1/platform/exposure/search:open',
+        { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
+        'governor',
+      ),
+      200,
+      'Open native Search for classification suggestions',
+    );
 
     const aliceIdentity = await stack.authPersona('alice');
     const grant = await stack.kernel(

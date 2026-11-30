@@ -3,7 +3,7 @@ import type { Page } from 'playwright';
 import { knowledgeMediaSource, parseKnowledgeMediaSource } from '@rezics/definitions/knowledge-media';
 import { lanternFerryCoverPng } from './hosted-book-journey-fixture';
 import { expect } from 'playwright/test';
-import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import {
   isKnowledgeJourneyId,
   knowledgeJourneyClick,
@@ -91,8 +91,41 @@ nativeTest(
     await expect(page).toHaveURL(new URL(fixture.createHref, fixture.stack.web).href);
     await expect(page.getByLabel(copy.notebookTitle, { exact: true })).toBeVisible();
     await fixture.fillTitle(page, copy.notebookTitle, text.notebook);
-    await knowledgeJourneyClick(page, copy.createNotebook);
-    await fixture.waitStatus(page, copy.notebookAcknowledged);
+    try {
+      await knowledgeJourneyClick(page, copy.createNotebook);
+      await fixture.waitStatus(page, copy.notebookAcknowledged);
+    } catch (cause) {
+      const [form] = await Promise.all([
+        settledWithin(
+          page.getByLabel(copy.notebookTitle, { exact: true }).evaluate(
+            (element, title) => {
+              const field = element as HTMLInputElement;
+              return {
+                titleMatches: field.value === title,
+                titleDisabled: field.disabled,
+                submitDisabled: field.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled,
+              };
+            },
+            text.notebook,
+            { timeout: 1_000 },
+          ),
+          1_200,
+        ).catch(() => undefined),
+        settledWithin(fixture.stack.refreshKernelRequests(), 1_200).catch(() => undefined),
+      ]);
+      const requests = fixture.stack.kernelRequests().flatMap((request) => {
+        const path = new URL(request.url, fixture.stack.kernelOrigin).pathname;
+        if (request.fixtureRequest) return [];
+        if (
+          (request.method === 'GET' && path === '/v1/platform/exposure') ||
+          (request.method === 'POST' && path === '/v1/knowledge/notebooks')
+        )
+          return [{ path, method: request.method, status: request.responseStatus, authenticated: !!request.authorization }];
+        return [];
+      });
+      console.info('Knowledge notebook admission', JSON.stringify({ form: form ?? null, requests: requests.slice(-8) }));
+      throw cause;
+    }
     const sourceNotebookId = await fixture.readNotebookId(page);
     expect(isKnowledgeJourneyId(sourceNotebookId)).toBe(true);
     fixture.evidence.sourceNotebookId = sourceNotebookId;
@@ -282,7 +315,7 @@ nativeTest(
     let publicPage = await newPublicPage();
     await fixture.open(publicPage, fixture.liveHref(firstHead.documentId));
     await expect(publicPage.getByText(copy.liveKind)).toBeVisible();
-    await expect(publicPage.getByRole('heading', { name: text.selectedTitle })).toBeVisible();
+    await expect(publicPage.getByRole('heading', { name: text.selectedTitle, level: 1, exact: true })).toBeVisible();
     await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
     const publicImage = publicPage.getByRole('img', { name: imageAlt, exact: true });
     await expect(publicImage).toBeVisible();
@@ -303,6 +336,7 @@ nativeTest(
     await expectPrivateTextsAbsent(publicPage, [text.firstTitle, text.parentTitle, text.laterTitle]);
     await fixture.open(publicPage, fixture.exactHref(firstHead.documentId, selectedHead.revisionId));
     await expect(publicPage.getByText(copy.exactKind)).toBeVisible();
+    await expect(publicPage.getByRole('heading', { name: text.selectedTitle, level: 1, exact: true })).toBeVisible();
     await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
     await expectPrivateTextsAbsent(publicPage, [text.firstTitle, text.laterTitle]);
     await publicPage.close();
@@ -416,6 +450,8 @@ nativeTest(
     );
 
     fixture.evidence.stage = 'reuse';
+    await page.close();
+    page = await newAuthorPage();
     await fixture.open(page, fixture.createHref);
     await fixture.fillTitle(page, copy.notebookTitle, text.reuseNotebook);
     await knowledgeJourneyClick(page, copy.createNotebook);

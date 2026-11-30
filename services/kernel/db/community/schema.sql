@@ -248,6 +248,26 @@ $$;
 
 
 --
+-- Name: guard_publication_subject_handoff_home(); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.guard_publication_subject_handoff_home() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF ROW(NEW.node, NEW.write_state, NEW.moved_to, NEW.epoch)
+       IS DISTINCT FROM ROW(OLD.node, OLD.write_state, OLD.moved_to, OLD.epoch)
+     AND EXISTS (SELECT 1 FROM community.publication_subject_handoff h
+       WHERE h.route BETWEEN OLD.partition_no * 16 AND OLD.partition_no * 16 + 15
+         AND h.abort_transaction_id IS NULL LIMIT 1) THEN
+    RAISE EXCEPTION 'Community publication handoff is outstanding' USING ERRCODE='55P03';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_realm(); Type: FUNCTION; Schema: community; Owner: -
 --
 
@@ -677,6 +697,23 @@ BEGIN
     ON CONFLICT DO NOTHING;
   END IF;
   RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: record_publication_subject_handoff(); Type: FUNCTION; Schema: community; Owner: -
+--
+
+CREATE FUNCTION community.record_publication_subject_handoff() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='INSERT' OR OLD.dispatched_transaction_id IS NULL THEN
+    INSERT INTO community.publication_subject_handoff (route, subject_id, intent_id)
+    VALUES (NEW.route, NEW.subject_id, NEW.intent_id);
+  END IF;
+  RETURN NULL;
 END;
 $$;
 
@@ -1163,6 +1200,21 @@ CREATE TABLE community.publication_subject_candidate (
     seek_key uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT publication_subject_candidate_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT publication_subject_candidate_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: publication_subject_handoff; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.publication_subject_handoff (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    intent_id uuid NOT NULL,
+    abort_transaction_id uuid,
+    abort_position bigint,
+    abort_event_id uuid,
+    CONSTRAINT publication_subject_handoff_check CHECK ((((abort_transaction_id IS NULL) AND (abort_position IS NULL) AND (abort_event_id IS NULL)) OR ((abort_transaction_id IS NOT NULL) AND (abort_position IS NOT NULL) AND (abort_position > 0) AND (abort_event_id IS NOT NULL))))
 );
 
 
@@ -2109,6 +2161,14 @@ ALTER TABLE ONLY community.publication_subject_candidate
 
 
 --
+-- Name: publication_subject_handoff publication_subject_handoff_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_subject_handoff
+    ADD CONSTRAINT publication_subject_handoff_pkey PRIMARY KEY (route, subject_id, intent_id);
+
+
+--
 -- Name: publication_subject_reservation publication_subject_reservation_pkey; Type: CONSTRAINT; Schema: community; Owner: -
 --
 
@@ -2463,6 +2523,13 @@ CREATE INDEX publication_head_subject_home ON community.publication_head USING b
 
 
 --
+-- Name: publication_subject_handoff_pending_home; Type: INDEX; Schema: community; Owner: -
+--
+
+CREATE INDEX publication_subject_handoff_pending_home ON community.publication_subject_handoff USING btree (route) WHERE (abort_transaction_id IS NULL);
+
+
+--
 -- Name: realm_ban_current; Type: INDEX; Schema: community; Owner: -
 --
 
@@ -2670,6 +2737,13 @@ CREATE TRIGGER publication_immutable BEFORE DELETE OR UPDATE ON community.public
 --
 
 CREATE TRIGGER publication_population AFTER INSERT OR DELETE OR UPDATE ON community.publication_head FOR EACH ROW EXECUTE FUNCTION community.advance_publication_population();
+
+
+--
+-- Name: publication_subject_reservation publication_subject_handoff_dispatch; Type: TRIGGER; Schema: community; Owner: -
+--
+
+CREATE TRIGGER publication_subject_handoff_dispatch AFTER INSERT OR UPDATE OF dispatched_transaction_id ON community.publication_subject_reservation FOR EACH ROW WHEN ((new.dispatched_transaction_id IS NOT NULL)) EXECUTE FUNCTION community.record_publication_subject_handoff();
 
 
 --
@@ -2976,6 +3050,14 @@ ALTER TABLE ONLY community.publication
 
 ALTER TABLE ONLY community.publication
     ADD CONSTRAINT publication_route_realm_id_predecessor_fkey FOREIGN KEY (route, realm_id, predecessor) REFERENCES community.publication(route, realm_id, publication_id);
+
+
+--
+-- Name: publication_subject_handoff publication_subject_handoff_route_subject_id_intent_id_fkey; Type: FK CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_subject_handoff
+    ADD CONSTRAINT publication_subject_handoff_route_subject_id_intent_id_fkey FOREIGN KEY (route, subject_id, intent_id) REFERENCES community.publication_subject_reservation(route, subject_id, intent_id);
 
 
 --

@@ -1002,6 +1002,7 @@ if (script.includes('/proc/loadavg')) {
   console.log('STOPPED');
 } else if (script.includes('REMOTE_CHECK_RECONCILE_STATUS')) {
   log({ kind: 'reconciliation-status' });
+  if (config.receiptWarning) console.error(config.receiptWarning);
   if (config.retainedPreparationAbort) {
     const host = address.slice(address.indexOf('@') + 1).replace(/\\.test$/, '');
     const run = readFileSync(dir + '/' + hostKey + '.run-id', 'utf8');
@@ -1058,6 +1059,7 @@ if (script.includes('/proc/loadavg')) {
   // These transport scenarios have no cgroup fixture; observation is explicitly unavailable.
 } else if (script.includes('REMOTE_CHECK_PREPARED_INPUTS')) {
   if (!config.preparedInputs) process.exit(4);
+  if (config.receiptWarning) console.error(config.receiptWarning);
   console.log(JSON.stringify(config.preparedInputs));
 } else if (script.includes('REMOTE_CHECK_RETURNS')) {
   const paths = [...script.matchAll(/^# PATH (.*)$/gm)].map((match) => match[1]);
@@ -1332,6 +1334,7 @@ ${javascript}
 type Event = { kind: string; address?: string; [key: string]: unknown };
 type HostConfig = {
   reconciliationStatus?: Record<string, unknown>;
+  receiptWarning?: string;
   retainedPreparationAbort?: boolean;
   stallHeartbeats?: boolean;
   slotReleaseExit?: number;
@@ -2216,6 +2219,7 @@ test('reconciliation binds a no-command abort census before verified remote clea
   const fixture = scenario({
     a: {
       available: 8e9,
+      receiptWarning: 'ControlPath stale; disabling multiplexing',
       reconciliationStatus: {
         native: null,
         preparedInputs: null,
@@ -10321,6 +10325,7 @@ test.each(['complete', 'wrong-source', 'wrong-run', 'corrupt', 'missing', 'faile
           treeWrongRun: mode === 'wrong-run',
           treeCorrupt: mode === 'corrupt',
           exit: mode === 'failed' || mode === 'consumer-failed' ? 23 : 0,
+          ...(mode === 'consumer-failed' ? { receiptWarning: 'ControlPath stale; disabling multiplexing' } : {}),
           present: mode === 'missing' ? [] : [PROFILE.transport],
         },
       });

@@ -164,6 +164,8 @@ nativeTest(
   async () => {
     const discussionThread = new StageJournal();
     const control = await createPrepublishedReaderControl(stack);
+    const directPost = await control.member.posts({ id: control.chapter.postId }).get();
+    expect(directPost.status, 'The member can read this chapter only through its Book').toBe(404);
     const unrelated = await control.author.subjects.post(
       { type: 'schema:Book', labels: { en: 'No associated published Book' } },
       { headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
@@ -235,6 +237,7 @@ nativeTest(
       await page.goForward();
       await page.waitForURL((url) => url.pathname === discussionPath);
       await openingLink.waitFor({ state: 'visible' });
+      const subjectUrl = page.url();
       const threadPath = `/${locale}/threads/${control.opening.threadId}`;
       const threadDocuments: { path: string; status: number }[] = [];
       const observeThreadDocument = (response: PlaywrightResponse) => {
@@ -245,7 +248,7 @@ nativeTest(
       };
       page.on('response', observeThreadDocument);
       await discussionThread.run(
-        'read the exact original discussion thread after its mounted Subject link',
+        'read the original discussion thread and return to the exact chapter through browser history',
         async () => {
           await openingLink.click();
           await page.waitForURL((url) => url.pathname === threadPath || url.pathname.startsWith(`${threadPath}/`), {
@@ -255,7 +258,13 @@ nativeTest(
           await page
             .getByText(documentText(control.opening.body), { exact: true })
             .waitFor({ state: 'visible', timeout: 15_000 });
-          return { value: true, observation: `thread=${control.opening.threadId}` };
+          await page.goBack({ waitUntil: 'domcontentloaded' });
+          await page.waitForURL(subjectUrl);
+          await openingLink.waitFor({ state: 'visible' });
+          await page.goBack({ waitUntil: 'domcontentloaded' });
+          await page.waitForURL(chapterUrl.href);
+          await exactBody.waitFor({ state: 'visible' });
+          return { value: true, observation: `thread=${control.opening.threadId} chapter-return=${chapterUrl.href}` };
         },
         async () => `documents=${JSON.stringify(threadDocuments)} ${await pageObservation(page)}`,
       );
