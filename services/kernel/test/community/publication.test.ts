@@ -1,4 +1,5 @@
 import { createKernel } from '../../src/http/kernel.ts';
+import { ensureCommunityApplication } from '../../src/community/adapters/runtime.ts';
 import { readPublicationBookHome } from '../../src/community/publication-book-home.ts';
 import {
   abortCrossHomePublicationIntent,
@@ -196,7 +197,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await admin.query(
-    'TRUNCATE community.publication_head, community.publication, community.publication_intent, community.realm, community.realm_revision, community.space, community.space_revision, access.resource_initialization, access.resource_role_grant, access.resource_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
+    'TRUNCATE community.publication_head, community.publication, community.publication_intent, community.publication_subject_candidate, community.publication_subject_reservation, community.realm, community.realm_revision, community.space, community.space_revision, access.resource_initialization, access.resource_role_grant, access.resource_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
   );
   await f.restoreAccounts();
   await f.grant(f.actor.accountId);
@@ -334,6 +335,71 @@ test('an exact cross-home Realm abort records terminal custody while leaving the
       )
     ).rows,
   ).toEqual([{ aborted_transaction_id: null }]);
+  expect(await slot(realmId, subjectId)).toBeUndefined();
+}, 120_000);
+
+test('the staged cross-home Work command retains atomic dispatch custody after the exact Realm abort', async () => {
+  const { realmId, route, revisionId } = await createRealm();
+  const workRoute = partitionOf(route) === partitionOf(0x4321) ? 0x4332 : 0x4321;
+  const subjectId = await insertSubject(workRoute);
+  const input = { realmId, subjectId, expectedRealmRevision: revisionId };
+  const application = ensureCommunityApplication();
+  const stage = (request: ReturnType<typeof context>) =>
+    application.stageCrossHomePublication({
+      dependencies: deps(),
+      actor: f.actor,
+      intent: input,
+      context: request,
+    });
+
+  const refusedRequest = context();
+  await openCrossHomePublicationIntent(deps(), f.actor, input, refusedRequest);
+  expect((await abortCrossHomePublicationIntent(deps(), f.actor, input, refusedRequest)).kind).toBe('aborted');
+  expect(await stage(refusedRequest)).toEqual({ kind: 'preparing' });
+
+  const request = context();
+  const intent = await openCrossHomePublicationIntent(deps(), f.actor, input, request);
+  if (!intent) throw new Error('Expected an exact cross-home Realm receipt');
+  const dispatched = await stage(request);
+  if (dispatched.kind !== 'recorded') throw new Error(`Expected Work dispatch, received ${dispatched.kind}`);
+  expect(dispatched.receipt).toMatchObject({
+    value: { intentId: intent.value.intentId, realmId, subjectId },
+    partition: partitionOf(workRoute),
+    replayed: false,
+  });
+
+  const custody = async () =>
+    (
+      await admin.query(
+        `SELECT r.intent_id,r.source_transaction_id,r.recorded_transaction_id,r.dispatched_transaction_id,
+                c.seek_key,e.type,e.subject,e.data,
+                r.xmin=c.xmin AND c.xmin=b.xmin AND b.xmin=e.xmin AS same_transaction
+         FROM community.publication_subject_reservation r
+         JOIN community.publication_subject_candidate c ON (c.route,c.subject_id,c.realm_id)=(r.route,r.subject_id,r.realm_id)
+         JOIN editorial.write_basis b ON b.partition_no=$3 AND b.transaction_id=r.dispatched_transaction_id
+         JOIN core.outbox e ON (e.partition_no,e.epoch,e.position,e.event_seq)=(b.partition_no,b.epoch,b.position,0)
+         WHERE (r.route,r.subject_id)=($1,$2)`,
+        [workRoute, subjectId, partitionOf(workRoute)],
+      )
+    ).rows;
+  const retained = await custody();
+  expect(retained).toEqual([
+    {
+      intent_id: intent.value.intentId,
+      source_transaction_id: intent.transactionId,
+      recorded_transaction_id: expect.any(String),
+      dispatched_transaction_id: dispatched.receipt.transactionId,
+      seek_key: expect.any(String),
+      type: 'com.rezics.community.publication-subject-reservation.dispatched.v1',
+      subject: subjectId,
+      data: { intentId: intent.value.intentId, realmId, subjectId },
+      same_transaction: true,
+    },
+  ]);
+  expect(retained[0]!.recorded_transaction_id).not.toBe(dispatched.receipt.transactionId);
+  expect((await abortCrossHomePublicationIntent(deps(), f.actor, input, request)).kind).toBe('aborted');
+  expect(await stage(request)).toEqual({ kind: 'recorded', receipt: { ...dispatched.receipt, replayed: true } });
+  expect(await custody()).toEqual(retained);
   expect(await slot(realmId, subjectId)).toBeUndefined();
 }, 120_000);
 

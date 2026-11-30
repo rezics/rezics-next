@@ -2391,6 +2391,18 @@ precedes any publication, inverse candidate or Work reservation.
 The original actor can reauthorize and record a terminal abort under the same Realm lock and
 current native generation. The abort transaction stores the terminal marker with its own Command
 receipt and outbox event. Repeating the same command returns that historical receipt. Recording a
-new abort receipt requires the intent's original topology generation. Work dispatch and custody
-release require a transferable source binding and an exact terminal acknowledgement receiver.
-Community exposes these commands through its internal API.
+new abort receipt requires the intent's original topology generation.
+
+The internal Community application stage reauthorizes the original request and observes its exact
+committed Realm receipt, source generation, slot, write basis and opened event. It releases the Realm
+connection before reserving the original Subject at the Work home. The reservation binds both native
+generations, the Realm source position and transaction, and the original intent's expiry.
+
+The Work stage repeats the Realm and Subject observations before dispatch. One current Work
+transaction records the dispatch, inserts the private original Subject and Realm candidate, and emits
+its command receipt and outbox event. The candidate identifies a slot and carries no verdict. A
+recorded response identifies the committed Work receipt and may be replayed under current account
+authorization. Unknown commits remain uncertain. An abort or elapsed expiry leaves existing dispatch
+custody outstanding. The stage is available on the bound internal application. Cross-home publication
+and custody release still require a Core movement guard or acknowledged transfer of outstanding
+custody, serialization against the Realm terminal decision, and an exact receiving settlement.

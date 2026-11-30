@@ -22,7 +22,7 @@ import {
 } from './publication.ts';
 
 export type PublicationIntentInput = PublicationInput & Readonly<{ expectedRealmRevision: string }>;
-type PublicationIntent = Readonly<{
+export type PublicationIntent = Readonly<{
   intentId: string;
   realmId: string;
   realmRevisionId: string;
@@ -135,6 +135,35 @@ export async function openCrossHomePublicationIntent(
   });
 }
 
+async function matchingIntentReceipt(
+  deps: PublicationDependencies,
+  { expected, route, command }: NonNullable<ReturnType<typeof intentOperands>>,
+) {
+  const source = await preflightCommandReceipt<PublicationIntent>(deps.pool, command);
+  if (
+    !source ||
+    source.partition !== command.partition ||
+    routeOf(source.value.intentId) !== route ||
+    source.value.realmId !== expected.realmId ||
+    source.value.realmRevisionId !== expected.realmRevisionId ||
+    source.value.subjectId !== expected.subjectId ||
+    source.value.expectedHead !== expected.expectedHead
+  )
+    return null;
+  return source;
+}
+
+/** Read the original Realm receipt after fresh authorization. The caller retains the original intent. */
+export async function readOwnCrossHomePublicationIntentReceipt(
+  deps: PublicationDependencies,
+  actor: Actor,
+  input: PublicationIntentInput,
+  context: PublicationContext,
+) {
+  const operands = intentOperands(deps, actor, input, context);
+  return operands ? matchingIntentReceipt(deps, operands) : null;
+}
+
 /** Commit the exact Realm terminal receipt. A historical replay cannot discharge Work custody. */
 export async function abortCrossHomePublicationIntent(
   deps: PublicationDependencies,
@@ -146,17 +175,8 @@ export async function abortCrossHomePublicationIntent(
   if (!operands) return PREPARING;
   const { expected, route, command } = operands;
   try {
-    const source = await preflightCommandReceipt<PublicationIntent>(deps.pool, command);
-    if (
-      !source ||
-      source.partition !== command.partition ||
-      routeOf(source.value.intentId) !== route ||
-      source.value.realmId !== expected.realmId ||
-      source.value.realmRevisionId !== expected.realmRevisionId ||
-      source.value.subjectId !== expected.subjectId ||
-      source.value.expectedHead !== expected.expectedHead
-    )
-      return PREPARING;
+    const source = await matchingIntentReceipt(deps, operands);
+    if (!source) return PREPARING;
     const { intentId } = source.value;
     const receipt = await runCommand(
       deps.pool,

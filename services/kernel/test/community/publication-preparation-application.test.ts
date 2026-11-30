@@ -19,6 +19,7 @@ test('Community application executes one selected preparation port and returns i
         return expected;
       },
     },
+    publicationCustody: { stage: async () => ({ kind: 'preparing' }) },
     ambient: { deadlineNow: () => 1 },
   });
   const input = {

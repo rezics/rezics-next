@@ -190,6 +190,14 @@ export function COMMUNITY_EVENTS() {
           { intentId: id },
           { additionalProperties: false },
         ),
+        'com.rezics.community.publication-subject-reservation.recorded.v1': Type.Object(
+          { subjectId: id },
+          { additionalProperties: false },
+        ),
+        'com.rezics.community.publication-subject-reservation.dispatched.v1': Type.Object(
+          { intentId: id, subjectId: id, realmId: id },
+          { additionalProperties: false },
+        ),
         'com.rezics.community.realm-discovery.applied.v1': Type.Object(
           { realmId: id, generation: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }) },
           { additionalProperties: false },

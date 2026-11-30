@@ -52,10 +52,35 @@ export type CommunityPublicationPreparationPort = Readonly<{
   read(input: CommunityPublicationPreparationInput): Promise<CommunityPublicationPreparationObservation | null>;
 }>;
 
+export type CommunityPublicationCustodyInput = Readonly<{
+  dependencies: object;
+  actor: object;
+  intent: Readonly<{ realmId: string; subjectId: string; expectedRealmRevision: string; expectedHead?: string }>;
+  context: Readonly<{ deadline: number; idempotencyKey: string }>;
+}>;
+export type CommunityPublicationCustodyResult =
+  | Readonly<{ kind: 'preparing' }>
+  | Readonly<{ kind: 'uncertain' }>
+  | Readonly<{
+      kind: 'recorded';
+      receipt: Readonly<{
+        value: Readonly<{ intentId: string; subjectId: string; realmId: string }>;
+        partition: number;
+        epoch: number;
+        position: bigint;
+        transactionId: string;
+        replayed: boolean;
+      }>;
+    }>;
+export type CommunityPublicationCustodyPort = Readonly<{
+  stage(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationCustodyResult>;
+}>;
+
 export type CommunityApplicationPorts = {
   readonly access: CommunityAccessPort;
   readonly effects: CommunityEffectPort;
   readonly publicationPreparation: CommunityPublicationPreparationPort;
+  readonly publicationCustody: CommunityPublicationCustodyPort;
   readonly ambient: CommunityAmbient;
 };
 
@@ -86,6 +111,7 @@ export type CommunityApplication = {
   readPublicationPreparation(
     input: CommunityPublicationPreparationInput,
   ): Promise<CommunityPublicationPreparationObservation | null>;
+  stageCrossHomePublication(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationCustodyResult>;
   createMembership(dependencies: CommunityMembershipDependencies): unknown;
   createParticipation(
     input: Readonly<{ pool: CommunityPool; access: CommunityAccess; [key: string]: unknown }>,

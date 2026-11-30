@@ -1153,6 +1153,61 @@ CREATE TABLE community.publication_intent (
 
 
 --
+-- Name: publication_subject_candidate; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.publication_subject_candidate (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    seek_key uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT publication_subject_candidate_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT publication_subject_candidate_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: publication_subject_reservation; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.publication_subject_reservation (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    intent_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_revision_id uuid NOT NULL,
+    expected_head uuid,
+    source_partition integer NOT NULL,
+    source_epoch integer NOT NULL,
+    source_node text NOT NULL,
+    source_generation uuid NOT NULL,
+    source_position bigint NOT NULL,
+    source_transaction_id uuid NOT NULL,
+    owner_epoch integer NOT NULL,
+    owner_node text NOT NULL,
+    owner_generation uuid NOT NULL,
+    recorded_transaction_id uuid CONSTRAINT publication_subject_reservatio_recorded_transaction_id_not_null NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    dispatched_transaction_id uuid,
+    dispatched_at timestamp with time zone,
+    CONSTRAINT publication_subject_reservation_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT publication_subject_reservation_check1 CHECK ((source_partition = (((get_byte(uuid_send(intent_id), 10) * 256) + get_byte(uuid_send(intent_id), 11)) / 16))),
+    CONSTRAINT publication_subject_reservation_check2 CHECK (((route >> 4) <> source_partition)),
+    CONSTRAINT publication_subject_reservation_check3 CHECK (("substring"(uuid_send(intent_id), 11, 2) = "substring"(uuid_send(realm_id), 11, 2))),
+    CONSTRAINT publication_subject_reservation_check4 CHECK (("substring"(uuid_send(realm_revision_id), 11, 2) = "substring"(uuid_send(realm_id), 11, 2))),
+    CONSTRAINT publication_subject_reservation_check5 CHECK (("substring"(uuid_send(expected_head), 11, 2) = "substring"(uuid_send(realm_id), 11, 2))),
+    CONSTRAINT publication_subject_reservation_check6 CHECK ((created_at < expires_at)),
+    CONSTRAINT publication_subject_reservation_check7 CHECK ((((dispatched_transaction_id IS NULL) = (dispatched_at IS NULL)) AND ((dispatched_at IS NULL) OR ((created_at <= dispatched_at) AND (dispatched_at < expires_at))))),
+    CONSTRAINT publication_subject_reservation_owner_epoch_check CHECK ((owner_epoch > 0)),
+    CONSTRAINT publication_subject_reservation_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT publication_subject_reservation_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT publication_subject_reservation_source_partition_check CHECK (((source_partition >= 0) AND (source_partition <= 4095))),
+    CONSTRAINT publication_subject_reservation_source_position_check CHECK ((source_position > 0))
+);
+
+
+--
 -- Name: realm; Type: TABLE; Schema: community; Owner: -
 --
 
@@ -2035,6 +2090,30 @@ ALTER TABLE ONLY community.publication
 
 ALTER TABLE ONLY community.publication
     ADD CONSTRAINT publication_route_realm_id_publication_id_key UNIQUE (route, realm_id, publication_id);
+
+
+--
+-- Name: publication_subject_candidate publication_subject_candidate_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_subject_candidate
+    ADD CONSTRAINT publication_subject_candidate_pkey PRIMARY KEY (route, subject_id, realm_id);
+
+
+--
+-- Name: publication_subject_candidate publication_subject_candidate_route_subject_id_seek_key_key; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_subject_candidate
+    ADD CONSTRAINT publication_subject_candidate_route_subject_id_seek_key_key UNIQUE (route, subject_id, seek_key);
+
+
+--
+-- Name: publication_subject_reservation publication_subject_reservation_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.publication_subject_reservation
+    ADD CONSTRAINT publication_subject_reservation_pkey PRIMARY KEY (route, subject_id, intent_id);
 
 
 --
