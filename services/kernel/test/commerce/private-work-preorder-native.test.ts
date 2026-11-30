@@ -339,6 +339,18 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     expect(await admission(first, 'en')).toBe(true);
     expectChapter(await read(first, 'en'), first, 'en');
 
+    const translation = {
+      ...(await chapter('French translation of the serial opening')),
+      publicationRevisionId: first.publicationRevisionId,
+      occurrenceId: first.occurrenceId,
+    };
+    await provisionAssignment(translation, 'fr');
+    expect(await admission(translation, 'fr')).toBe(true);
+    expect(await read(translation, 'fr')).toBeNull();
+    const translationConsentId = await publishProtected(translation, 'fr');
+    expectChapter(await read(first, 'fr'), translation, 'fr');
+    expectChapter(await read(translation, 'en'), first, 'en');
+
     const later = await chapter('Later serial chapter');
     expect(await read(later, 'ja')).toBeNull();
     expect(await admission(later, 'ja')).toBe(false);
@@ -376,20 +388,20 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       404,
     );
 
-    const changeConsent = (state: 'issued' | 'revoked') =>
+    const changeConsent = (consentId: string, state: 'issued' | 'revoked') =>
       pool.query(
         `UPDATE content.protected_work_release_source_consent SET state=$3,consent_revision=consent_revision+1
          WHERE (route,consent_id)=($1,$2)`,
         [routeOf(consentId), consentId, state],
       );
-    expect((await changeConsent('revoked')).rowCount).toBe(1);
+    expect((await changeConsent(consentId, 'revoked')).rowCount).toBe(1);
     expect(await prepareConsent()).toBeNull();
     expect(await originalConsent.recheck()).toBe(false);
     expect(await withConnection(pool, originalConsent.check)).toBe(false);
     expect(await admission(later, 'ja')).toBe(true);
     expect(await read(later, 'ja')).toBeNull();
     expectChapter(await read(first, 'en'), first, 'en');
-    expect((await changeConsent('issued')).rowCount).toBe(1);
+    expect((await changeConsent(consentId, 'issued')).rowCount).toBe(1);
     expect(await originalConsent.recheck()).toBe(false);
     expect(await withConnection(pool, originalConsent.check)).toBe(false);
     expectChapter(await read(later, 'ja'), later, 'ja');
@@ -398,6 +410,14 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     expect(await read(later, 'ja', ordinary)).toBeNull();
     expect(await readOrderEntitlement(pool, route, order.id)).toEqual(entitlement);
     expect((await native.call('GET', `/v1/posts/${later.targetPostId}`, undefined, { other: true })).status).toBe(404);
+
+    expect((await changeConsent(translationConsentId, 'revoked')).rowCount).toBe(1);
+    expect(await admission(translation, 'fr')).toBe(true);
+    expect(await read(translation, 'fr')).toBeNull();
+    expectChapter(await read(first, 'en'), first, 'en');
+    expectChapter(await read(later, 'ja'), later, 'ja');
+    expect((await changeConsent(translationConsentId, 'issued')).rowCount).toBe(1);
+    expectChapter(await read(translation, 'fr'), translation, 'fr');
 
     const complete = (
       await write(() =>
@@ -435,8 +455,10 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       revokeReason: 'refund',
     });
     expect(await admission(first, 'en')).toBe(false);
+    expect(await admission(translation, 'fr')).toBe(false);
     expect(await admission(later, 'ja')).toBe(false);
     expect(await read(first, 'en')).toBeNull();
+    expect(await read(translation, 'fr')).toBeNull();
     expect(await read(later, 'ja')).toBeNull();
   } finally {
     fake.stop();
