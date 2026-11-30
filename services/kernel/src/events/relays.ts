@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { NestedPoolCheckoutError, withConnection } from '../database/pool.ts';
 import { createRelayDiscovery } from './relay-discovery.ts';
 import type { BatchResult } from './log.ts';
+import { withScheduledRelay } from './scheduled-checkpoints.ts';
 
 type RelayHome = { partition_no: number; position: string | bigint };
 type RelayScan = { homes: readonly RelayHome[]; next: number };
@@ -75,7 +76,7 @@ export function startRelays(
     try {
       for (;;) {
         if (stopped || paused) return;
-        const result = await relay.run(partition);
+        const result = await withScheduledRelay(pool, () => relay.run(partition));
         if (result.status === 'stopped') {
           if (stopPositions.get(identity) !== String(result.position)) {
             stopPositions.set(identity, String(result.position));

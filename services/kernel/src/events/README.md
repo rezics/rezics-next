@@ -29,6 +29,13 @@ without exposing a new pending envelope. A checkpoint deletion, truncation, move
 revision in the same transaction and forces a complete scan. Each polled consumer records its oldest pending time, or NULL
 when caught up. Equal lag observations refresh the heartbeat after 60 seconds.
 
+Scheduled projections share a checkpoint commit for up to 32 independently applied consumers of one partition.
+An idle partition collects its first batch for up to one millisecond. While that commit is in flight, later
+attempts for the same partition queue in the worker and other partitions can commit independently. Repeated
+attempts by one consumer run in successive batches. Each consumer advances only from its expected epoch and
+position. A stale or locked checkpoint reports busy and can retry while the other consumers commit. An apply
+failure never enters the checkpoint batch.
+
 `readConsumerLag(client, consumer)` returns the consumer's `{ oldestPendingAt, observedAt }` with one primary-key
 read, or `null` if no tick has recorded the consumer. `consumerReady(lag, { maxLagMs, now })` is true only when the
 row was observed within the maximum age and either no envelope is pending or its oldest pending time is within that
