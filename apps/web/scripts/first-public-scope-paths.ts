@@ -15,6 +15,7 @@ export const FIRST_PUBLIC_SCOPE_PATHS = [
     id: 'W12',
     job: 'Signed-in Home → Following or Continue item → act → return after session replacement',
     auth: 'signed-in',
+    nativeHost: 'tests/native/first-public-home-account-actions.host.test.ts',
   },
   {
     id: 'W13',
