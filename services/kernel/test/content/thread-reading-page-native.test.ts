@@ -176,6 +176,42 @@ test('mounted withheld and erased replies disclose no protected body, identity o
   expect(JSON.stringify(page.value)).not.toContain('Erased reply bytes');
 });
 
+// Given: a reply on a continuation page whose parent is only on the previous page.
+// When: read the exact parent, then a moderator takes it down and the reader reopens the point location.
+// Then: the current point endpoint no longer discloses the parent while the child remains readable.
+test('an off-page parent point read loses disclosure after takedown without hiding its child', async () => {
+  const thread = await f.thread();
+  const parent = await f.post(thread.id, 'Earlier parent writing');
+  for (let i = 0; i < 19; i++) await f.post(thread.id, `Unrelated reply ${i}`);
+  const child = await f.post(thread.id, 'Later child writing', parent.id);
+  const first = await f.page(thread.id);
+  expect(first.response.status, first.text).toBe(200);
+  const cursor = first.value.replies.next;
+  expect(cursor).toEqual(expect.any(String));
+  const continuation = await f.page(thread.id, undefined, cursor);
+  expect(continuation.response.status, continuation.text).toBe(200);
+  expect(continuation.value.replies.items).toMatchObject([{ id: child.id, parentId: parent.id }]);
+  const path = `/v1/posts/${parent.id}`;
+  const disclosed = await f.call('GET', path);
+  expect(disclosed.response.status, disclosed.text).toBe(200);
+  expect(disclosed.value.post).toMatchObject({ id: parent.id, threadId: thread.id, revisionId: parent.revisionId });
+  expect(disclosed.text).toContain('Earlier parent writing');
+
+  const moderator = f.system.actors.moderator;
+  await f.grant(parent.id, moderator.actor.accountId, ['moderation:takedown']);
+  await f.checked(
+    'POST',
+    `${path}:takeDown`,
+    { bearer: moderator.bearer, body: { reason: 'Withdraw parent disclosure' } },
+    200,
+  );
+  const hidden = await f.call('GET', path);
+  expect(hidden.response.status).toBe(404);
+  expect(hidden.value.code).toBe('not_found');
+  expect(hidden.text).not.toContain('Earlier parent writing');
+  await f.checked('GET', `/v1/posts/${child.id}`, {}, 200);
+}, 240_000);
+
 test('a raw invisible candidate inserted during hydration cannot certify a different original frontier', async () => {
   const now = Date.now() + 10 * 60_000;
   await f.setTime(now + 30_000);
