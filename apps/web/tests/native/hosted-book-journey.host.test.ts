@@ -24,7 +24,7 @@ let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
-  stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+  stack = await startNativeWebStack({ localShowcaseBoardCreation: true, observePersonalAccess: true });
   const progress = await stack.kernel(
     '/v1/platform/exposure/reading_progress:open',
     { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
@@ -434,24 +434,27 @@ async function saveChapterDraft(
           .waitFor({ state: 'visible' });
       } catch (cause) {
         const selected = [upload, ...polls];
-        const states = await settledWithin(
-          Promise.all(
-            selected.map(async (response) => {
-              const body = (await response.json().catch(() => null)) as { media?: { state?: unknown } } | null;
-              const state = body?.media?.state;
-              const knownState =
-                state === 'reserved' || state === 'uploaded' || state === 'available' || state === 'rejected';
-              return {
-                method: response.request().method(),
-                status: response.status(),
-                state: knownState ? state : null,
-              };
-            }),
-          ),
-          1_000,
-        ).catch(() => undefined);
+        const [work, states] = await Promise.all([
+          observeCoverWork(mediaId),
+          settledWithin(
+            Promise.all(
+              selected.map(async (response) => {
+                const body = (await response.json().catch(() => null)) as { media?: { state?: unknown } } | null;
+                const state = body?.media?.state;
+                const knownState =
+                  state === 'reserved' || state === 'uploaded' || state === 'available' || state === 'rejected';
+                return {
+                  method: response.request().method(),
+                  status: response.status(),
+                  state: knownState ? state : null,
+                };
+              }),
+            ),
+            1_000,
+          ).catch(() => undefined),
+        ]);
         throw new Error(
-          `${errorText(cause)}; exact cover responses=${JSON.stringify(states ?? selected.map((response) => ({ method: response.request().method(), status: response.status() })))}; preview response=${JSON.stringify(preview ?? null)}`,
+          `${errorText(cause)}; exact cover responses=${JSON.stringify(states ?? selected.map((response) => ({ method: response.request().method(), status: response.status() })))}; preview response=${JSON.stringify(preview ?? null)}; exact image work=${work}`,
           { cause },
         );
       }
@@ -588,6 +591,36 @@ async function observeContentFailure(statement: string, parameters: (number | st
   } finally {
     await settledWithin(pool.end(), 1_000);
   }
+}
+
+async function observeCoverWork(mediaId: string): Promise<string> {
+  const route = routeOf(mediaId);
+  if (route === null) return 'unavailable';
+  return observeContentFailure(
+    `SELECT m.state,b.transaction_id IS NOT NULL AS upload_basis,
+       o.event_seq IS NOT NULL AS upload_event,
+       CASE WHEN o.event_seq IS NULL OR c.epoch IS NULL THEN NULL
+            WHEN c.epoch<>o.epoch THEN 'other-epoch'
+            WHEN c.position>=o.position THEN 'reached'
+            ELSE 'behind' END AS effects_checkpoint,
+       relay.status AS image_effect,s.status AS image_work,
+       (SELECT count(*)::int FROM (
+          SELECT 1 FROM content.media_variant v WHERE (v.route,v.media_id)=(m.route,m.media_id) LIMIT 13
+        ) variants) AS variant_count
+     FROM content.media m
+     LEFT JOIN editorial.write_basis b ON (b.partition_no,b.transaction_id)=($3,m.transaction_id)
+     LEFT JOIN core.outbox o ON (o.partition_no,o.position,o.epoch)=(b.partition_no,b.position,b.epoch)
+       AND o.type='com.rezics.content.media.uploaded.v1' AND o.subject=m.media_id::text
+     LEFT JOIN core.consumer_checkpoint c ON c.partition_no=o.partition_no AND c.consumer='effects'
+     LEFT JOIN dbos.workflow_status relay
+       ON relay.workflow_uuid=concat('fx:',o.epoch,':',o.partition_no,':',o.position,':',o.event_seq,':content_media_image')
+       AND o.event_seq IS NOT NULL
+     LEFT JOIN dbos.workflow_status s
+       ON s.workflow_uuid=concat('fx:',o.epoch,':',o.partition_no,':',o.position,':',o.event_seq,':content_image')
+       AND o.event_seq IS NOT NULL
+     WHERE (m.route,m.media_id)=($1,$2) LIMIT 1`,
+    [route, mediaId, partitionOf(route)],
+  ).catch(() => 'unavailable');
 }
 
 async function observeSavedDraft(authorId: string, postId: string, revisionId: string): Promise<string> {
@@ -834,11 +867,16 @@ async function assertPublishedLanguage(
     throw new Error(`Exact ${language} body returned HTTP ${result.status}`);
   const value = result.data as {
     selectedLanguage: string | null;
-    occurrence: { availability: string; target?: { postId: string; revisionId: string; sha256: string } };
+    occurrence: {
+      availability: string;
+      title?: string;
+      target?: { postId: string; revisionId: string; sha256: string };
+    };
     document: { canonicalBytes: string; sha256: string; licence: string } | null;
   };
   expect(value.selectedLanguage).toBe(language);
   expect(value.occurrence.availability).toBe('available');
+  expect(value.occurrence.title).toBe(expected.title);
   expect(value.occurrence.target).toMatchObject({
     postId: expected.postId,
     revisionId: expected.revisionId,
@@ -1571,6 +1609,8 @@ nativeTest(
               page,
               'Publish the catalogue opening as an article in Studio, then reopen this sealed candidate.',
             );
+            const beforeOpening = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
+            expect(beforeOpening.item.publicationId).toBeNull();
             expect((await seed!.anonymous.posts({ id: catalogueId! }).get()).status).toBe(404);
             await reopenAuthorPage();
             await publishCatalogueOpening(page, seed!.opening);
@@ -1717,12 +1757,14 @@ nativeTest(
               expect(laterFrench.post.revisionId).not.toBe(chapterFrench!.revisionId);
               const frozenEnglish = {
                 ...seed!.chapterOne,
+                title: chapterOneTitle!,
                 revisionId: chapterOne!.revisionId,
                 sha256: chapterOne!.sha256,
                 body: chapterOne!.body,
               };
               const frozenFrench = {
                 ...seed!.chapterFrench,
+                title: frenchTitle,
                 revisionId: chapterFrench!.revisionId,
                 sha256: chapterFrench!.sha256,
                 body: chapterFrench!.body,
