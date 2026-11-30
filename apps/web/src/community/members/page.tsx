@@ -8,6 +8,7 @@ import type { MemberAddress } from './source';
 import { RealmMembersVisit } from './visit';
 import { boundedRealmMemberPage, type MemberIdentity, type RealmMembersSource } from './source';
 import { MemberAddition } from './addition';
+import { MemberRemoval } from './removal';
 import { SelectedRealmMemberContext } from './selected-account';
 import { RealmBansPanel } from '../realm-bans-panel';
 import {
@@ -58,6 +59,7 @@ export function RealmMembersPage({
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const inspection = useRef<HTMLHeadingElement>(null);
+  const removalNotice = useRef<HTMLDivElement>(null);
   const [accountIdDraft, setAccountIdDraft] = useState('');
   const [accountIdInvalid, setAccountIdInvalid] = useState(false);
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -118,7 +120,11 @@ export function RealmMembersPage({
     void move();
   }
 
-  const { read, selection } = snapshot;
+  const { read, selection, removal } = snapshot;
+  const removalResult = removal?.kind === 'accepted' ? removal.receipt.workflowId : removal?.kind;
+  useLayoutEffect(() => {
+    if (removalResult && document.activeElement === document.body && visit.isCurrent()) removalNotice.current?.focus();
+  }, [removalResult, visit]);
   const selected = selection?.read;
   const actionableSelected = selected?.kind === 'ready' ? selected : selection?.previous;
   const selectedMember = useMemo(() => {
@@ -189,6 +195,40 @@ export function RealmMembersPage({
           </div>
         ) : null}
       </header>
+      {removal?.kind === 'accepted' ? (
+        <ManagementNotice ref={removalNotice} tabIndex={-1}>
+          <p>
+            {removal.status === 'ended'
+              ? m.realm_members_remove_ended()
+              : removal.status === 'unavailable'
+                ? m.realm_members_remove_status_unavailable()
+                : removal.status === 'checking'
+                  ? m.realm_members_loading()
+                  : m.realm_members_remove_pending()}
+          </p>
+          <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <ManagementField label={m.realm_bans_details_account()}>
+              <ManagementReference>{removal.receipt.accountId}</ManagementReference>
+            </ManagementField>
+            <ManagementField label={m.realm_members_remove_workflow()}>
+              <ManagementReference>{removal.receipt.workflowId}</ManagementReference>
+            </ManagementField>
+          </dl>
+          {removal.status !== 'ended' && !selection && read.kind === 'ready' ? (
+            <Button
+              variant="outline"
+              disabled={removal.status === 'checking'}
+              onClick={() => void visit.checkRemoval()}
+            >
+              {m.realm_members_check_status()}
+            </Button>
+          ) : null}
+        </ManagementNotice>
+      ) : removal?.kind === 'changed' ? (
+        <ManagementNotice ref={removalNotice} tabIndex={-1}>
+          {m.realm_members_changed()}
+        </ManagementNotice>
+      ) : null}
       {read.kind === 'ready' && !selection ? (
         <form
           className="flex max-w-2xl flex-wrap items-end gap-3 rounded-xl border bg-muted/20 p-4"
@@ -227,7 +267,7 @@ export function RealmMembersPage({
           aria-labelledby={`${id}-inspection`}
           className="space-y-5 rounded-xl border p-4"
           onKeyDown={(event) => {
-            if (event.key === 'Escape') {
+            if (event.key === 'Escape' && !snapshot.removing) {
               event.preventDefault();
               close();
             }
@@ -266,6 +306,7 @@ export function RealmMembersPage({
               <Button
                 variant="outline"
                 className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                disabled={snapshot.removing}
                 onClick={close}
               >
                 {m.realm_members_back()}
@@ -324,6 +365,17 @@ export function RealmMembersPage({
                 {read.kind === 'ready' && selected.kind === 'ready' ? (
                   <SelectedRealmMemberContext.Provider value={selectedMember}>
                     <div className="min-w-0 space-y-4">
+                      {source.removeMember &&
+                      selected.membership === 'current' &&
+                      selected.advice.remove === 'available' ? (
+                        <MemberRemoval
+                          key={JSON.stringify([selection.address, selected.membershipEpisode])}
+                          address={selection.address}
+                          selected={selected}
+                          realmLabel={read.page.realm.label}
+                          submit={visit.submitRemoval}
+                        />
+                      ) : null}
                       {selected.advice.ban === 'available' || selected.advice.unban === 'available' ? (
                         <RealmBansPanel realmId={realmId} />
                       ) : selected.advice.ban === 'unknown' || selected.advice.unban === 'unknown' ? (

@@ -3,6 +3,9 @@ import type {
   MemberAdditionIntent,
   MemberPage,
   MemberPageRead,
+  MemberRemovalIntent,
+  MemberRemovalReceipt,
+  MemberRemovalResult,
   MemberRow,
   MemberSelectionAddress,
   MemberSelectionRead,
@@ -32,6 +35,14 @@ export type MembersSnapshot = {
   read: MemberPageRead | { kind: 'loading' | 'retired' };
   address: MemberAddress;
   selection: Selection | null;
+  removing?: true;
+  removal?:
+    | { kind: 'changed' }
+    | {
+        kind: 'accepted';
+        receipt: MemberRemovalReceipt;
+        status: 'pending' | 'checking' | 'ended' | 'unavailable';
+      };
 };
 
 /** One current page, bounded coordinate history, one exact selection, no cached command authority. */
@@ -45,6 +56,7 @@ export class RealmMembersVisit {
   private pageOperation = 0;
   private selectedOperation = 0;
   private pageBusy = false;
+  private removalInFlight: object | undefined;
   private navigation: WindowNavigation = emptyWindowNavigation();
   private stop: (() => void) | undefined;
   private observation: ReturnType<NonNullable<RealmMembersSource['observe']>> | undefined;
@@ -93,6 +105,7 @@ export class RealmMembersVisit {
     this.observation = undefined;
     this.rows.clear();
     this.pageBusy = false;
+    this.removalInFlight = undefined;
     this.navigation = emptyWindowNavigation();
     this.value = {
       read: { kind: 'retired' },
@@ -134,6 +147,7 @@ export class RealmMembersVisit {
       this.pageOperation++;
       this.selectedOperation++;
       this.pageBusy = false;
+      this.removalInFlight = undefined;
       this.stop?.();
       this.stop = undefined;
       this.rows.clear();
@@ -187,7 +201,12 @@ export class RealmMembersVisit {
     this.selectedOperation++;
     this.rows.clear();
     // Retire the old observation before calling the next address, including on failed continuation.
-    this.value = { read: { kind: 'loading' }, address, selection: null };
+    this.value = {
+      read: { kind: 'loading' },
+      address,
+      selection: null,
+      ...(this.value.removal ? { removal: this.value.removal } : {}),
+    };
     this.emit();
     let read: MemberPageRead;
     try {
@@ -218,6 +237,7 @@ export class RealmMembersVisit {
       read,
       address: read.kind === 'denied' ? { realmId: this.realmId, cursor: null } : address,
       selection: null,
+      ...(this.value.removal && read.kind !== 'denied' ? { removal: this.value.removal } : {}),
     };
     this.emit();
     return read.kind === 'ready' && sameCoordinate(this.navigation.current, address);
@@ -313,7 +333,7 @@ export class RealmMembersVisit {
     address: MemberSelectionAddress,
     options: { allowEpisodeChange?: boolean; statusIntent?: MemberAdditionIntent } = {},
   ): Promise<MemberSelectionRead | null> {
-    if (!this.admitted() || this.value.read.kind !== 'ready') return null;
+    if (!this.admitted() || this.removalInFlight || this.value.read.kind !== 'ready') return null;
     const connection = this.connection;
     const operation = ++this.selectedOperation;
     const pageOperation = this.pageOperation;
@@ -426,8 +446,134 @@ export class RealmMembersVisit {
     return this.readSelected(selection.address, intent ? { statusIntent: intent } : { allowEpisodeChange: true });
   };
 
+  /** Send only the current review's membership episode. Keep its receipt through fresh roster reads. */
+  submitRemoval = async (intent: MemberRemovalIntent): Promise<MemberRemovalResult | null> => {
+    const { read, selection } = this.value;
+    if (
+      !this.admitted() ||
+      this.removalInFlight ||
+      !this.source.removeMember ||
+      read.kind !== 'ready' ||
+      read.page.authority !== intent.authority ||
+      selection?.read.kind !== 'ready' ||
+      selection.address.realmId !== intent.realmId ||
+      selection.address.accountId !== intent.accountId ||
+      selection.address.authority !== intent.authority ||
+      selection.read.membership !== 'current' ||
+      selection.read.membershipInterval !== intent.episode ||
+      selection.read.membershipEpisode !== intent.episode ||
+      selection.read.advice.remove !== 'available'
+    )
+      return null;
+
+    const attempt = {};
+    this.removalInFlight = attempt;
+    this.value = { ...this.value, removing: true };
+    this.emit();
+    if (!this.admitted() || this.removalInFlight !== attempt) return null;
+    let result: MemberRemovalResult;
+    try {
+      result = await this.source.removeMember(intent);
+    } catch {
+      result = { kind: 'unknown' };
+    }
+    if (!this.admitted() || this.removalInFlight !== attempt) return null;
+    this.removalInFlight = undefined;
+    const { removing: _, ...settled } = this.value;
+    this.value = settled;
+    if (
+      result.kind === 'accepted' &&
+      (result.receipt.realmId !== intent.realmId ||
+        result.receipt.accountId !== intent.accountId ||
+        result.receipt.episode !== intent.episode ||
+        !result.receipt.workflowId)
+    )
+      result = { kind: 'unknown' };
+
+    if (result.kind === 'denied') {
+      this.denyRoster();
+    } else if (result.kind === 'accepted' || result.kind === 'changed') {
+      this.value = {
+        ...this.value,
+        removal: result.kind === 'accepted' ? { ...result, status: 'pending' } : { kind: 'changed' },
+      };
+      await this.refreshAfterRemoval();
+    } else {
+      this.emit();
+    }
+    return result;
+  };
+
+  /** Only an admitted exact Account read can show that the reviewed episode ended. */
+  checkRemoval = async () => {
+    const { read, removal, selection } = this.value;
+    if (
+      !this.admitted() ||
+      selection ||
+      read.kind !== 'ready' ||
+      removal?.kind !== 'accepted' ||
+      removal.status === 'checking' ||
+      removal.status === 'ended'
+    )
+      return;
+    const address = {
+      realmId: removal.receipt.realmId,
+      accountId: removal.receipt.accountId,
+      authority: read.page.authority,
+    };
+    const checking = { ...removal, status: 'checking' } as const;
+    this.value = { ...this.value, removal: checking };
+    this.emit();
+    if (!this.admitted() || this.value.removal !== checking) return;
+
+    let statusRead: MemberSelectionRead;
+    try {
+      statusRead = await this.source.readSelected(address);
+    } catch {
+      statusRead = { kind: 'failed' };
+    }
+    if (!this.admitted() || this.value.removal !== checking) return;
+    if (this.value.read !== read || this.value.selection) {
+      this.value = { ...this.value, removal };
+      this.emit();
+      return;
+    }
+    if (statusRead.kind === 'denied') {
+      this.denyRoster();
+      return;
+    }
+    let status: 'unavailable' | 'pending' | 'ended' = 'unavailable';
+    if (
+      statusRead.kind === 'ready' &&
+      statusRead.realmId === address.realmId &&
+      statusRead.identity.accountId === address.accountId &&
+      statusRead.authority === address.authority &&
+      !!statusRead.membershipEpisode &&
+      ((statusRead.membership === 'current' && statusRead.membershipInterval === statusRead.membershipEpisode) ||
+        (statusRead.membership === 'none' && statusRead.membershipInterval === null))
+    )
+      status =
+        statusRead.membership === 'current' && statusRead.membershipEpisode === removal.receipt.episode
+          ? 'pending'
+          : 'ended';
+    this.value = { ...this.value, removal: { ...removal, status } };
+    if (status === 'ended') await this.refreshAfterRemoval();
+    else this.emit();
+  };
+
+  private refreshAfterRemoval() {
+    return this.readPage(stageWindowMove(this.navigation, 'initial', { realmId: this.realmId, cursor: null }, null));
+  }
+
+  private denyRoster() {
+    this.rows.clear();
+    this.navigation = emptyWindowNavigation();
+    this.value = { read: { kind: 'denied' }, address: { realmId: this.realmId, cursor: null }, selection: null };
+    this.emit();
+  }
+
   closeSelection = () => {
-    if (!this.admitted()) return;
+    if (!this.admitted() || this.removalInFlight) return;
     this.selectedOperation++;
     this.value = { ...this.value, selection: null };
     this.emit();

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { boundedRealmMemberPage } from '../src/community/members/source';
+import type { MemberRemovalIntent, MemberSelectionRead } from '../src/community/members/source';
 import { RealmMembersVisit } from '../src/community/members/visit';
 import { requestRealmMemberAddition } from '../src/community/space';
 
@@ -137,4 +138,79 @@ test('selected addition uses the native POST owner and treats only proven non-ap
   outcome = 'lost';
   expect(await issue()).toEqual({ kind: 'unknown' });
   expect(requests).toHaveLength(4);
+});
+
+test('removal replays the reviewed episode and keeps its receipt through exact status readback', async () => {
+  const intent: MemberRemovalIntent = Object.freeze({
+    realmId: 'realm',
+    accountId: 'member',
+    episode: 'exact-membership-episode',
+    authority: 'manager-grant',
+    idempotencyKey: 'command-key',
+  });
+  const { realmId, accountId, authority } = intent;
+  const identity = { accountId, reference: 'member', label: 'Realm Member' };
+  const selected = (episode: string): MemberSelectionRead => ({
+    kind: 'ready',
+    realmId,
+    authority,
+    identity,
+    membership: 'current',
+    membershipInterval: episode,
+    membershipEpisode: episode,
+    advice: { add: 'unavailable', ban: 'unavailable', unban: 'unavailable', remove: 'available' },
+  });
+  let pages = 0;
+  let observation = selected(intent.episode);
+  const selections: unknown[] = [];
+  const commands: MemberRemovalIntent[] = [];
+  const receipt = { realmId, accountId, episode: intent.episode, workflowId: 'stable-native-workflow' };
+  const visit = new RealmMembersVisit(realmId, {
+    pageBound: 20,
+    readPage: async () => ({
+      kind: 'ready',
+      page: {
+        realm: { id: realmId, label: 'Realm' },
+        authority,
+        rows:
+          pages++ === 0
+            ? [{ kind: 'disclosed', identity, membershipInterval: intent.episode, membership: 'current' }]
+            : [],
+        next: null,
+      },
+    }),
+    readSelected: async (address) => {
+      selections.push(address);
+      return observation;
+    },
+    removeMember: async (command) => {
+      commands.push(command);
+      return commands.length === 1 ? { kind: 'unknown' } : { kind: 'accepted', receipt };
+    },
+  });
+  const stop = visit.connect();
+  await Promise.resolve();
+  await visit.select(accountId);
+  expect(await visit.submitRemoval({ ...intent, episode: 'wrong-episode' })).toBeNull();
+  expect(await visit.submitRemoval(intent)).toEqual({ kind: 'unknown' });
+  expect(await visit.submitRemoval(intent)).toEqual({ kind: 'accepted', receipt });
+  expect(commands).toHaveLength(2);
+  expect(commands[0]).toBe(commands[1]);
+  expect(pages).toBe(2);
+  expect(visit.snapshot()).toMatchObject({ selection: null, removal: { receipt, status: 'pending' } });
+
+  await visit.checkRemoval();
+  expect(visit.snapshot().removal).toMatchObject({ receipt, status: 'pending' });
+  observation = { kind: 'failed' };
+  await visit.checkRemoval();
+  expect(visit.snapshot().removal).toMatchObject({ receipt, status: 'unavailable' });
+  observation = selected('membership-after-rejoin');
+  await visit.checkRemoval();
+  expect(visit.snapshot().removal).toMatchObject({ receipt, status: 'ended' });
+  expect(pages).toBe(3);
+  expect(selections).toEqual([
+    { realmId, accountId, authority, membershipInterval: intent.episode },
+    ...Array.from({ length: 3 }, () => ({ realmId, accountId, authority })),
+  ]);
+  stop();
 });
