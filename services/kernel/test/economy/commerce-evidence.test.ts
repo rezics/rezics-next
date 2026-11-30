@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
+import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createCommerceCommands } from '../../src/commerce/commands.ts';
 import { readCreatorFinancialSource } from '../../src/commerce/financial-evidence.ts';
@@ -6,7 +7,10 @@ import type { CheckoutSnapshot, Order, StripeTransaction } from '../../src/comme
 import { createPayouts } from '../../src/commerce/payouts.ts';
 import { MovementIntegrityError } from '../../src/commerce/settlement.ts';
 import { insertOrder, readOrder } from '../../src/commerce/store.ts';
-import { createNativeEconomyCommerceEvidence } from '../../src/composition/economy-commerce-evidence.ts';
+import {
+  createNativeEconomyCommerceEvidence,
+  createNativeEconomyCreatorAccrual,
+} from '../../src/composition/economy-commerce-evidence.ts';
 import { createNativeEconomyDatabase } from '../../src/composition/economy.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createEconomyLedger } from '../../src/economy/ledger.ts';
@@ -105,8 +109,8 @@ function snapshot(order: Order, transactions: StripeTransaction[]): CheckoutSnap
   };
 }
 
-test('native Commerce evidence registration links scoped signed movements once without posting or reserving funds', async () => {
-  const bookId = `commerce-evidence:${crypto.randomUUID()}`;
+test('native Commerce evidence stays nonmonetary until a separately approved test charge accrues once', async () => {
+  const bookId = `test:commerce-evidence:${crypto.randomUUID()}`;
   const namespace = `test_${crypto.randomUUID()}`;
   initializeEventTypes();
   for (const id of [buyer, creator]) {
@@ -347,4 +351,72 @@ test('native Commerce evidence registration links scoped signed movements once w
     ]),
   ).rejects.toMatchObject({ code: '23514' });
   expect(await economyState()).toEqual(before);
+
+  const approval = {
+    orderId: sale.id,
+    movementId: charge.id,
+    creatorId: creator,
+    economicDigest: source.value.economicDigest,
+    units: '70',
+    expenseReference: 'approved-test-charge',
+  };
+  const accrualConfig = { ...config, node: 'b', assetId, approval };
+  const accrue = (binding = accrualConfig) =>
+    createNativeEconomyCreatorAccrual(pool, binding).accrue({ deadline: Date.now() + 10_000 });
+
+  expect(await accrue()).toEqual({ kind: 'not_admitted' });
+  await pool.query(
+    `INSERT INTO access.resource_grant (route, resource_id, subject_id, subject_kind, action, valid, transaction_id)
+     VALUES (0, $1, $2, 'identity', 'gate:economy', '(,)', $2)`,
+    [GLOBAL_CONTEXT.id, creator],
+  );
+  const [accrued, duplicate] = await Promise.all([accrue(), accrue()]);
+  if (accrued.kind !== 'ok') throw new Error(`Expected approved accrual receipt, received ${accrued.kind}`);
+  expect(duplicate).toEqual(accrued);
+  expect(accrued.value).toMatchObject({
+    bookId,
+    assetId,
+    creatorId: creator,
+    units: approval.units,
+    orderId: sale.id,
+    movementId: charge.id,
+    commerceStatementId: source.value.statementId,
+    operationId: expect.stringMatching(/^creator\/evidence\/[a-f0-9]{64}$/),
+  });
+  expect(await accrue({ ...accrualConfig, approval: { ...approval, units: '71' } })).toEqual({
+    kind: 'operation_conflict',
+  });
+  const refundSource = await readCreatorFinancialSource(pool, config, input(sale.id, refund.id));
+  if (refundSource.kind !== 'ok') throw new Error('Expected the retained refund source');
+  expect(
+    await accrue({
+      ...accrualConfig,
+      approval: { ...approval, movementId: refund.id, economicDigest: refundSource.value.economicDigest },
+    }),
+  ).toEqual({ kind: 'operation_conflict' });
+
+  const posting = await pool.query(
+    `SELECT count(*)::text AS legs, sum(entry.posted_delta)::text AS net
+       FROM economy.journal AS journal
+       JOIN economy.entry AS entry USING (book_id, asset_id, transaction_id)
+       WHERE journal.book_id = $1 AND journal.asset_id = $2 AND journal.transaction_id = $3
+         AND journal.operation_id = $4 AND journal.kind = 'creator_accrual'`,
+    [bookId, assetId, accrued.value.transactionId, accrued.value.operationId],
+  );
+  expect(posting.rows).toEqual([{ legs: '2', net: '0' }]);
+  await pool.query(
+    `DELETE FROM access.resource_grant WHERE route = 0 AND resource_id = $1 AND subject_id = $2 AND action = 'gate:economy'`,
+    [GLOBAL_CONTEXT.id, creator],
+  );
+  expect(await accrue()).toEqual({ kind: 'not_admitted' });
+  const afterAccrual = await economyState();
+  expect(afterAccrual.wallet).toEqual(before.wallet);
+  expect(afterAccrual.payout).toEqual(before.payout);
+  expect(afterAccrual.payable).toEqual({ kind: 'ok', value: { posted: '150', reserved: '25', available: '125' } });
+  expect(afterAccrual.counts).toEqual({
+    ...before.counts,
+    journal: (BigInt(before.counts.journal) + 1n).toString(),
+    entries: (BigInt(before.counts.entries) + 2n).toString(),
+    creator: (BigInt(before.counts.creator) + 1n).toString(),
+  });
 }, 90_000);

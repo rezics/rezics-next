@@ -13,7 +13,11 @@ import { readZonePageRequest } from '../../zones/zone-read';
 export const Route = createFileRoute('/zones/$id')({
   staticData: { sessionReread: true },
   validateSearch: directoryZoneSearch,
-  loaderDeps: ({ search: { cursor, directoryCursor } }) => ({ cursor, directoryCursor }),
+  loaderDeps: ({ search: { cursor, directoryCursor, primaryLanguage } }) => ({
+    cursor,
+    directoryCursor,
+    primaryLanguage,
+  }),
   // A directory window is current public disclosure. Keep its loader blocking after splitting.
   codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   preload: false,
@@ -29,6 +33,7 @@ export const Route = createFileRoute('/zones/$id')({
           ...(context.credentialMode === undefined ? {} : { credentialMode: context.credentialMode }),
           ...(deps.cursor ? { cursor: deps.cursor } : {}),
           ...(deps.directoryCursor ? { directoryCursor: deps.directoryCursor } : {}),
+          ...(deps.primaryLanguage ? { directoryPrimaryLanguage: deps.primaryLanguage } : {}),
         },
       }),
   },
@@ -45,7 +50,7 @@ export const Route = createFileRoute('/zones/$id')({
 
 function ZoneHomeRoute() {
   const { id } = Route.useParams();
-  const { cursor, directoryCursor, sort = 'all' } = Route.useSearch();
+  const { cursor, directoryCursor, primaryLanguage, sort = 'all' } = Route.useSearch();
   const navigate = Route.useNavigate();
   const initial = Route.useLoaderData();
   const { credentialMode } = Route.useRouteContext();
@@ -61,6 +66,7 @@ function ZoneHomeRoute() {
         ...(credentialMode === undefined ? {} : { credentialMode }),
         ...(cursor ? { cursor } : {}),
         ...(directoryCursor ? { directoryCursor } : {}),
+        ...(primaryLanguage ? { directoryPrimaryLanguage: primaryLanguage } : {}),
       }}
     >
       {({ page, directory }) => {
@@ -100,13 +106,25 @@ function ZoneHomeRoute() {
                       zoneId={id}
                       heading={heading}
                       {...(directoryCursor ? { cursor: directoryCursor } : {})}
+                      {...(primaryLanguage ? { primaryLanguage } : {})}
+                      onLanguageChange={(next) =>
+                        void navigate({
+                          search: { ...(cursor ? { cursor } : {}), ...(next ? { primaryLanguage: next } : {}) },
+                        })
+                      }
                     />
                   );
                 const { code, status, retryAfter } = directory.listing.failure;
                 return (
                   <>
                     <ClosedErrorPage error={new PageReadError(code, status, retryAfter)} />
-                    {directoryCursor ? <ZoneDirectoryFirstPage locale={locale} zoneId={id} /> : null}
+                    {directoryCursor ? (
+                      <ZoneDirectoryFirstPage
+                        locale={locale}
+                        zoneId={id}
+                        {...(primaryLanguage ? { primaryLanguage } : {})}
+                      />
+                    ) : null}
                   </>
                 );
               }}

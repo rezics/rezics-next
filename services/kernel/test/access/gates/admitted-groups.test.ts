@@ -242,6 +242,7 @@ test('Knowledge controls receive only the mounted operations for the current Acc
   const readOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'account:read']);
   const writeOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'account:update']);
   await read(readOnly, [
+    'knowledge_document.backlinks',
     'knowledge_document.compare',
     'knowledge_document.history',
     'knowledge_document.lifecycle',

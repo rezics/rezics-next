@@ -20,10 +20,11 @@ type DocumentImageProps = {
 
 /** Render only delivered derivative facts. The existing Worker route independently authorizes the bytes. */
 export function NativeDocumentImage(props: DocumentImageProps) {
-  const { image } = props;
-  // Replacing any supplied presentation fact or its alt text retires image and inspector callbacks together.
-  const identity = image?.variants.length ? JSON.stringify([image, props.alt]) : 'unavailable';
-  return <DocumentImageDisclosure key={identity} {...props} />;
+  const { image, occurrence } = props;
+  const alt = occurrence?.alt ?? props.alt;
+  // Replacing any supplied presentation fact or its alternative retires the image and inspector callbacks.
+  const identity = JSON.stringify([image, alt, occurrence?.decorative]);
+  return <DocumentImageDisclosure key={identity} {...props} alt={alt} />;
 }
 
 function DocumentImageDisclosure({
@@ -41,6 +42,8 @@ function DocumentImageDisclosure({
   const failureFocus = useRef<HTMLElement | null>(null);
   const options = { locale: locale as never };
   const unavailable = m.content_edition_image_unavailable({}, options);
+  const decorative = occurrence?.decorative === true;
+  const imageAlt = occurrence && !decorative && !alt ? m.thread_attachment_image({}, options) : alt;
   const settle = useCallback((element: HTMLImageElement, result: 'ready' | 'failed') => {
     // Detached attempts cannot reveal credit or fail a later attempt. Failure is terminal until Retry.
     if (current.current !== element) return;
@@ -110,7 +113,8 @@ function DocumentImageDisclosure({
             ...(occurrence?.width ? { width: occurrence.width } : {}),
             ...(occurrence?.height ? { height: occurrence.height } : {}),
           }}
-          alt={alt}
+          alt={imageAlt}
+          aria-hidden={decorative || undefined}
           loading={recovering ? 'eager' : 'lazy'}
           decoding="async"
           className={feedHref ? 'block size-full object-contain' : 'block h-auto max-w-full rounded-xl'}
@@ -126,7 +130,7 @@ function DocumentImageDisclosure({
       data-media-id={admitted ? image.id : mediaId}
       data-state={available ? 'ready' : 'unavailable'}
       aria-busy={recovering || undefined}
-      aria-label={alt || (available ? undefined : unavailable)}
+      aria-label={!available && !decorative ? unavailable : undefined}
       tabIndex={-1}
       className={
         feedHref
@@ -152,6 +156,7 @@ function DocumentImageDisclosure({
           <div
             role="img"
             aria-label={alt ? `${unavailable}: ${alt}` : unavailable}
+            aria-hidden={decorative || undefined}
             className="max-w-full rounded-xl bg-muted p-5 text-sm text-muted-foreground [overflow-wrap:anywhere]"
           >
             <span className="block font-medium">{unavailable}</span>

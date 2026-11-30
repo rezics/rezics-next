@@ -11,6 +11,7 @@ import { ArchiveRecoveryDestinations } from './destinations';
 import { ExportDeparture } from './departure';
 import { exportFailureLabel, exportTerminalLabel } from './meaning';
 import { useLibraryExportPort } from './port';
+import type { ExportNoteSelection } from './preview';
 import { ExportProgress } from './progress';
 import { ExportReady } from './ready';
 import { ExportSignedOut, ExportTerminal, ExportUnavailable, LibraryReturnLink } from './states';
@@ -150,6 +151,7 @@ function ExportSession({ visit, ...runtime }: { visit: ExportVisit } & ExportRun
     <ExportVisitView
       snapshot={snap}
       previewRecord={journey.current.previewRecord}
+      noteSelection={{ owner: visit.subject, download: journey.current.downloadNotes }}
       headingRef={focus.heading}
       onAction={(event, action) => void act(event, (current) => current[action]())}
       onLeave={() => journey.current?.retire()}
@@ -164,12 +166,14 @@ export function ExportVisitView({
   snapshot: snap,
   headingRef,
   previewRecord,
+  noteSelection,
   onAction,
   onLeave,
 }: {
   snapshot: ExportJourneySnapshot;
   headingRef?: Ref<HTMLHeadingElement>;
   previewRecord?: ExportJourney['previewRecord'] | undefined;
+  noteSelection?: ExportNoteSelection | undefined;
   onAction: (event: MouseEvent<HTMLButtonElement>, action: ExportVisitAction) => void;
   onLeave: () => void;
 }) {
@@ -241,6 +245,7 @@ export function ExportVisitView({
               saved={snap.notice?.kind === 'saved'}
               manifest={snap.manifest}
               previewRecord={snap.hasArtifact ? previewRecord : undefined}
+              noteSelection={noteSelection}
               busy={snap.busy}
               onDownload={(event) => onAction(event, 'download')}
               onReplay={(event) => onAction(event, 'replay')}
