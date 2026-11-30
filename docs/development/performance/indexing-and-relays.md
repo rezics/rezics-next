@@ -187,6 +187,18 @@ Each singleton cell completed 32 successful serializable writer commands for eig
 
 The direct writer comparison admits ordinary database commands touching the same revision lane one at a time **before** they acquire their serializable snapshot. Release that turn after the command settles and before any external request. Keep the native triggers, isolation, original retry behavior, per-home receipt CAS and checkpoint intact. Price the resulting queue alongside retries, held grants, leases, engine visibility and oldest unacknowledged Book. A lower retry count alone does not establish more settled Books per second.
 
+A local live-writer comparison ran the stock and lane-queued versions in stock/candidate/candidate/stock order. Each arm published the same eight distinct-home Books twice, with five homes in lane zero and one in each other lane. Each of the 32 effects across all four cells had its exact expected document and external version and reached its independent checkpoint. The source input was ready before the worker was enabled. Timings below cover publication of that prepared input. [Native comparison, timing scope and cleanup](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/writer-lanes/result.md)
+
+| Paired local outcome | Stock | Whole-command lane queue |
+| --- | ---: | ---: |
+| Revision-trigger errors in native conflict contexts, both replays | 15 | 0 |
+| All native serialization errors, both replays | 18 | 5 |
+| Occupied relay grant-ms / Book | 245.32 | 220.67 |
+| Worker database connection-ms / Book | 158.97 | 126.82 |
+| Mean local worker window through checkpoint observation and scheduler stop, ms | 703.59 | 649.61 |
+
+The hot lane spent **61.47 and 61.89 ms per Book** executing the four protected commands. Its 5/8 arrival share allows **less than 16 ms** per hot Book at 100/s. At these measured prices even eliminating the two most expensive phases completely leaves **28.55 ms**. The four-stage policy would need to remove more than **45.68 ms** per hot Book, while preserving the separate durable dispatch and the genuine external response before retention. Keep the scheduling change out of serving. A new design must shorten work across at least three existing phases or change which shared resource orders those phases. The registered 218.8/s mixed A reference also recorded this writer function in 38 worker conflict stacks. That count supplies no per-error time or candidate throughput on A. [Local stage prices and bounds](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/writer-lanes/hot-bound.json) · [Registered A stack attribution](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/writer-lanes/a-stack-summary.json)
+
 ## Large reverse dependencies
 
 [Discovery reverse credit lookup](../../../services/kernel/src/search/account-discovery.ts) paginates in 500s
