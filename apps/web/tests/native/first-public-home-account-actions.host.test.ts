@@ -189,7 +189,7 @@ nativeTest(
     await saveRating.click();
     await check(saveRating).toHaveAttribute('aria-disabled', 'true');
     await check(rating.locator('[data-slot="rating-control-reserved"]')).toHaveAttribute('aria-busy', 'false');
-    await check(ownRating).toHaveText('15 / 20');
+    await check(ownRating).toHaveText('7.5 / 10');
     const saved = await stack.kernel(votePath, {}, 'alice');
     expect(saved.status).toBe(200);
     expect(await saved.json()).toMatchObject({ units: 15 });
@@ -211,7 +211,7 @@ nativeTest(
     ).toBe(true);
     await openHomeBook(page, aliceBook);
     await openRating();
-    await check(ownRating).toHaveText('15 / 20');
+    await check(ownRating).toHaveText('7.5 / 10');
 
     await signOutOnPage(page);
     await signInOnPage(page, 'bob');
@@ -233,7 +233,7 @@ nativeTest(
     await openHomeBook(page, aliceBook);
     await check(entryControl(page)).toContainText('In progress');
     await openRating();
-    await check(ownRating).toHaveText('15 / 20');
+    await check(ownRating).toHaveText('7.5 / 10');
 
     await signOutOnPage(page);
     await check(page.locator(continueCards)).toHaveCount(0);
