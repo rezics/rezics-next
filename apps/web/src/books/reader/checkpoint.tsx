@@ -128,6 +128,7 @@ export function HostedBookCheckpoint({
   }
   const { owner, observation, outcome } = reading;
   const value = observation?.state === 'ready' ? observation.value : null;
+  const withheldResume = value?.state === 'saved' && value.resume.availability === 'unavailable' ? value.resume : null;
   const busy = outcome?.state === 'sending' || observation === null;
   const needsRecovery = outcome?.state === 'conflict' || outcome?.state === 'changed';
   const blocked = busy || !observation?.csrfToken || owner.intent !== null || needsRecovery;
@@ -302,8 +303,9 @@ export function HostedBookCheckpoint({
       chapter={page.kind === 'chapter'}
       message={message}
       saved={value?.state === 'saved'}
-      withheld={value?.state === 'saved' && value.resume.availability === 'unavailable'}
+      withheld={withheldResume !== null}
       resume={resume}
+      publicContentsHref={withheldResume?.publicContentsHref}
       busy={busy}
       blocked={blocked}
       isCurrent={current}

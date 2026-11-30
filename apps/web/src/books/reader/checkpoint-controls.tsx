@@ -12,6 +12,7 @@ export type HostedBookCheckpointControlsProps = {
   saved: boolean;
   withheld: boolean;
   resume: { href: string; title: string } | null;
+  publicContentsHref?: string | undefined;
   busy: boolean;
   blocked: boolean;
   isCurrent: () => boolean;
@@ -36,6 +37,7 @@ export function HostedBookCheckpointControls({
   saved,
   withheld,
   resume,
+  publicContentsHref,
   busy,
   blocked,
   isCurrent,
@@ -102,6 +104,17 @@ export function HostedBookCheckpointControls({
             }}
           >
             {m.book_reader_checkpoint_resume({}, options)}
+          </a>
+        ) : null}
+        {withheld && publicContentsHref ? (
+          <a
+            href={publicContentsHref}
+            className={buttonVariants({ variant: 'outline', className: control })}
+            onClick={(event) => {
+              if (!isCurrent()) event.preventDefault();
+            }}
+          >
+            {m.book_reader_root({}, options)}
           </a>
         ) : null}
         {save ? (
