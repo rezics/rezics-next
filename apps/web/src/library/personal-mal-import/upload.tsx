@@ -1,4 +1,4 @@
-import { ImportDetails, ImportFileInput } from '../personal-list-import/presentation';
+import { ImportDetails, ImportFileInput, ImportUploadPanel } from '../personal-list-import/presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -35,26 +35,30 @@ export function MalUploadForm({
         void submit();
       }}
     >
-      <p>{m.library_mal_intro()}</p>
-      <p id={helpId} className="text-sm text-muted-foreground">
-        {m.library_mal_guidance({ size: MAL_UPLOAD_BYTES / (1024 * 1024), rows: MAL_ROWS, uploads: MAL_UPLOADS })}
-      </p>
-      <Field>
-        <FieldLabel htmlFor={inputId} className="items-center">
-          {m.library_mal_file_label()}
-        </FieldLabel>
-        <ImportFileInput
-          ref={input}
-          id={inputId}
-
-          accept=".xml,text/xml,application/xml"
-          aria-describedby={helpId}
-          disabled={busy || disabled}
-        />
-      </Field>
-      <MalAction type="submit" disabled={busy || disabled} aria-busy={busy}>
-        {busy ? m.library_mal_uploading() : m.library_mal_upload()}
-      </MalAction>
+      <p className="max-w-prose">{m.library_mal_intro()}</p>
+      <ImportUploadPanel
+        action={
+          <MalAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
+            {busy ? m.library_mal_uploading() : m.library_mal_upload()}
+          </MalAction>
+        }
+      >
+        <Field>
+          <FieldLabel htmlFor={inputId} className="items-center">
+            {m.library_mal_file_label()}
+          </FieldLabel>
+          <ImportFileInput
+            ref={input}
+            id={inputId}
+            accept=".xml,text/xml,application/xml"
+            aria-describedby={helpId}
+            disabled={busy || disabled}
+          />
+          <p id={helpId} className="text-sm text-muted-foreground">
+            {m.library_mal_guidance({ size: MAL_UPLOAD_BYTES / (1024 * 1024), rows: MAL_ROWS, uploads: MAL_UPLOADS })}
+          </p>
+        </Field>
+      </ImportUploadPanel>
     </form>
   );
 }

@@ -19,6 +19,16 @@ export async function waitForSecurityAction(
   dispatch: (signal: AbortSignal) => Promise<SecurityActionResult>,
   caller?: AbortSignal,
 ): Promise<SecurityActionResult> {
+  return waitForSecurityReply(dispatch, acknowledgement, caller);
+}
+
+type UnconfirmedSecurityReply = { kind: 'unknown' | 'failure' };
+
+export async function waitForSecurityReply<T>(
+  dispatch: (signal: AbortSignal) => Promise<T>,
+  receive: (value: unknown) => T | UnconfirmedSecurityReply,
+  caller?: AbortSignal,
+): Promise<T | UnconfirmedSecurityReply> {
   if (caller?.aborted) return { kind: 'failure' };
   const controller = new AbortController();
   const cancel = () => controller.abort(caller?.reason);
@@ -26,7 +36,7 @@ export async function waitForSecurityAction(
   const timer = setTimeout(() => controller.abort(), SECURITY_ACTION_WAIT_MS);
   let onAbort = () => {};
   try {
-    const abandoned = new Promise<SecurityActionResult>((resolve) => {
+    const abandoned = new Promise<UnconfirmedSecurityReply>((resolve) => {
       onAbort = () => resolve({ kind: 'unknown' });
       controller.signal.addEventListener('abort', onAbort, { once: true });
     });
@@ -34,11 +44,10 @@ export async function waitForSecurityAction(
     return await Promise.race([
       abandoned,
       Promise.resolve()
-        .then(() => {
-          if (controller.signal.aborted) return { kind: 'unknown' as const };
-          return dispatch(controller.signal);
-        })
-        .then(acknowledgement, () => ({ kind: 'unknown' as const })),
+        .then<T | UnconfirmedSecurityReply>(() =>
+          controller.signal.aborted ? { kind: 'unknown' } : dispatch(controller.signal),
+        )
+        .then(receive, () => ({ kind: 'unknown' as const })),
     ]);
   } finally {
     clearTimeout(timer);

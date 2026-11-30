@@ -4063,6 +4063,7 @@ CREATE TABLE content.knowledge_notebook (
     created_at timestamp with time zone NOT NULL,
     structure_revision_number bigint DEFAULT 1 NOT NULL,
     account_erased boolean DEFAULT false NOT NULL,
+    metadata_revision_id uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT knowledge_notebook_check CHECK ((route = ((get_byte(uuid_send(notebook_id), 10) * 256) + get_byte(uuid_send(notebook_id), 11)))),
     CONSTRAINT knowledge_notebook_check1 CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
     CONSTRAINT knowledge_notebook_created_at_check CHECK (isfinite(created_at)),
@@ -7712,6 +7713,13 @@ CREATE INDEX hosted_version_revision_generation_kind ON content.hosted_version_r
 --
 
 CREATE INDEX knowledge_document_hold ON content.knowledge_document USING btree (route, notebook_id, document_id) WHERE legal_hold;
+
+
+--
+-- Name: knowledge_document_trash_page; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_document_trash_page ON content.knowledge_document USING btree (route, notebook_id, deleted_at DESC, document_id DESC) WHERE ((deleted_at IS NOT NULL) AND (purge_started_at IS NULL) AND (NOT purge_completed) AND (NOT account_erased));
 
 
 --

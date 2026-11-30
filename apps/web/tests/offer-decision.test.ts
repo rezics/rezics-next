@@ -60,7 +60,17 @@ test('Offer places the actionable purchase decision with its price', async () =>
   }
   const price = decision.querySelector('p > span')!.textContent;
   expect(price).toBe('$12.99');
+  expect(
+    [...decision.querySelectorAll('dl > div')].map((row) => [
+      row.querySelector('dt')?.textContent,
+      row.querySelector('dd')?.textContent,
+    ]),
+  ).toEqual([
+    [m.order_currency(), 'USD'],
+    [m.subject_choice_tax_label(), m.commerce_before_tax()],
+  ]);
   const evidence = decision.querySelector('details')!;
+  expect(evidence.hasAttribute('open')).toBe(false);
   expect(evidence.textContent).toContain(offer.price);
   const benefit = [...document.querySelectorAll('section')].find(
     (section) => section.querySelector('h2')?.textContent === m.benefit_heading(),

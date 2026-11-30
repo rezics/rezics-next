@@ -1,4 +1,5 @@
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRef, useState } from 'react';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-origin';
@@ -12,6 +13,7 @@ import { isMoneyUnit } from './money-schema';
 import { formatMinorAmount } from './money';
 import { createOfferRequest, type AcquisitionProblem } from './offer-recovery';
 import { OfferPurchaseWorkspace } from './offer-purchase-workspace';
+import { PurchaseAmountRow } from './purchase-summary';
 
 type Phase = 'ready' | 'submitting' | 'retry' | 'terms-changed' | 'unavailable' | 'closed' | 'existing';
 type Authority = ReturnType<typeof useBuyerCurrentOrigin>;
@@ -155,27 +157,27 @@ function OfferPurchase({
         </header>
       }
       priceDecision={
-        <div className="space-y-5" data-slot="offer-decision">
-          <p className="space-y-2">
+        <div className="min-w-0 space-y-4" data-slot="offer-decision">
+          <p>
             <span
-              className={`block break-words font-serif text-foreground tabular-nums ${price.length > 24 ? 'text-lg' : 'text-4xl'}`}
+              className={`block font-serif leading-tight text-foreground tabular-nums [overflow-wrap:anywhere] ${price.length > 24 ? 'text-xl' : 'text-4xl'}`}
             >
               {price}
             </span>
-            <span className="block text-sm text-muted-foreground">
-              {offer.currency.toUpperCase()} ·{' '}
-              {offer.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
-            </span>
           </p>
+          <dl className="divide-y divide-border border-y border-border text-sm">
+            <PurchaseAmountRow label={m.order_currency()} value={offer.currency.toUpperCase()} />
+            <PurchaseAmountRow
+              label={m.subject_choice_tax_label()}
+              value={offer.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
+            />
+          </dl>
           {price !== offer.price && (
-            <details className="text-sm text-muted-foreground">
-              <summary className="cursor-pointer rounded-sm py-1 focus-visible:outline-2 focus-visible:outline-ring">
-                {m.subject_choice_money_references()}
-              </summary>
-              <p className="break-words py-2">{offer.price}</p>
-            </details>
+            <NativeDisclosure label={m.subject_choice_money_references()}>
+              <p className="text-muted-foreground">{offer.price}</p>
+            </NativeDisclosure>
           )}
-          <div className="space-y-4 border-t pt-4">
+          <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
               {m.offer_terms_revision({ revision: String(offer.revision) })}
             </p>
@@ -187,7 +189,7 @@ function OfferPurchase({
             {currentExisting ? (
               <Button
                 variant="outline"
-                className="w-full"
+                className="h-auto min-h-9 w-full py-2 text-center whitespace-normal"
                 nativeButton={false}
                 render={
                   <a
@@ -210,7 +212,7 @@ function OfferPurchase({
               <Button
                 type="button"
                 variant="outline"
-                className="w-full"
+                className="h-auto min-h-9 w-full py-2 text-center whitespace-normal"
                 onClick={() => {
                   if (origin.isCurrent()) window.location.reload();
                 }}
@@ -221,7 +223,7 @@ function OfferPurchase({
               <Button
                 type="button"
                 variant="outline"
-                className="w-full"
+                className="h-auto min-h-9 w-full py-2 text-center whitespace-normal"
                 disabled={!canStart || !termsKnown}
                 onClick={() => void start()}
               >
@@ -231,7 +233,7 @@ function OfferPurchase({
               <Button
                 type="button"
                 variant={buyDisabled ? 'outline' : 'default'}
-                className="w-full"
+                className="h-auto min-h-9 w-full py-2 text-center whitespace-normal"
                 disabled={buyDisabled}
                 onClick={() => void start()}
               >

@@ -195,7 +195,10 @@ export function parseSecurityPage(body: unknown): SecurityPageEnvelope | null {
     !text(body.viewer.client_id) ||
     !record(body.actions) ||
     !advice(body.actions.change_password) ||
-    !advice(body.actions.register_passkey)
+    !advice(body.actions.register_passkey) ||
+    (body.actions.revoke_other_sessions !== 'allowed' &&
+      body.actions.revoke_other_sessions !== 'step-up-required' &&
+      body.actions.revoke_other_sessions !== 'unavailable')
   )
     return null;
   const viewer = {
@@ -243,7 +246,11 @@ export function parseSecurityPage(body: unknown): SecurityPageEnvelope | null {
   const source = body as SecurityPageEnvelope;
   return {
     viewer,
-    actions: { change_password: source.actions.change_password, register_passkey: source.actions.register_passkey },
+    actions: {
+      change_password: source.actions.change_password,
+      register_passkey: source.actions.register_passkey,
+      revoke_other_sessions: source.actions.revoke_other_sessions,
+    },
     sessions:
       source.sessions.kind === 'unavailable'
         ? { kind: 'unavailable' }

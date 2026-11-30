@@ -46,14 +46,15 @@ function packRequest(fields: Record<string, unknown>) {
 
 async function withPack<T>(
   core: Launcher,
-  source: PackSource,
+  { source, target }: Pick<ReturnType<typeof packRequest>, 'source' | 'target'>,
   signal: AbortSignal | undefined,
   work: (pack: InspectedPack) => Promise<T>,
 ): Promise<T> {
+  const instanceId = target.kind === 'existing' ? target.instanceId : undefined;
   if (source.kind === 'file') {
-    return work({ source: source.file, ...(await core.inspectModrinthPack(source.file, signal)) });
+    return work({ source: source.file, ...(await core.inspectModrinthPack(source.file, signal, instanceId)) });
   }
-  const staged = await core.stageOnlineModrinthPack(source.projectId, source.versionId, signal);
+  const staged = await core.stageOnlineModrinthPack(source.projectId, source.versionId, signal, instanceId);
   try {
     return await work(staged);
   } finally {
@@ -61,10 +62,9 @@ async function withPack<T>(
   }
 }
 
-function revisionFor(digest: string, request: ReturnType<typeof packRequest>) {
-  return createHash('sha256')
-    .update(JSON.stringify([digest, request]))
-    .digest('hex');
+function revisionFor(digest: string, request: ReturnType<typeof packRequest>, updateRevision?: string) {
+  const reviewed = updateRevision === undefined ? [digest, request] : [digest, request, updateRevision];
+  return createHash('sha256').update(JSON.stringify(reviewed)).digest('hex');
 }
 
 export const minecraftPackCommands = {
@@ -84,7 +84,7 @@ export const minecraftPackCommands = {
     async run(core, argument, signal) {
       const request = packRequest(record(argument));
       const { source, target, java } = request;
-      return withPack(core, source, signal, async ({ digest, preview }) => {
+      return withPack(core, request, signal, async ({ digest, preview }) => {
         if (target.kind === 'existing') {
           const game = (await core.listInstances()).find(({ id }) => id === target.instanceId)?.minecraft;
           if (!game || !sameMinecraftSelection(game, preview.selection)) {
@@ -99,7 +99,7 @@ export const minecraftPackCommands = {
           value: {
             preview,
             digest,
-            revision: revisionFor(digest, request),
+            revision: revisionFor(digest, request, preview.update?.revision),
             source,
             target,
             ...(warning && { worldVersionRisk: warning }),
@@ -117,11 +117,11 @@ export const minecraftPackCommands = {
       if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/u.test(revision)) {
         throw new Error('Review this modpack before installing.');
       }
-      const { source, target, java } = request;
+      const { target, java } = request;
       const confirmation = worldVersionConfirmation(fields.worldVersionConfirmation);
-      return withPack(core, source, signal, async (pack) => {
-        if (revisionFor(pack.digest, request) !== revision) {
-          throw new Error('The archive or its installation choices changed. Preview the pack again.');
+      return withPack(core, request, signal, async (pack) => {
+        if (revisionFor(pack.digest, request, pack.preview.update?.revision) !== revision) {
+          throw new Error('The archive, installed pack or installation choices changed. Preview the pack again.');
         }
         const control = signal && { signal };
         if (target.kind === 'copy-worlds') {
@@ -151,6 +151,24 @@ export const minecraftPackCommands = {
       const instanceId = text(id);
       const repaired = await core.repairModrinthPack(instanceId, signal && { signal });
       return { value: { repaired }, modFolderChanged: instanceId };
+    },
+  },
+  'preview-minecraft-pack-rollback': {
+    async run(core, id) {
+      const instanceId = text(id);
+      const preview = await core.previewModrinthPackRollback(instanceId);
+      return { value: preview && { instanceId, ...preview } };
+    },
+  },
+  'rollback-minecraft-pack': {
+    async run(core, argument, signal) {
+      const { instanceId: id, revision } = record(argument);
+      if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/u.test(revision)) {
+        throw new Error('Preview the previous Modrinth pack before restoring it.');
+      }
+      const instanceId = text(id);
+      const value = await core.rollbackModrinthPack(instanceId, revision, signal && { signal });
+      return { value, modFolderChanged: instanceId };
     },
   },
   'export-minecraft-pack': {

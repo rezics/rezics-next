@@ -10,7 +10,13 @@ export type ViewerQuestion = Readonly<{
 }>;
 
 export type ViewerEntryFact =
-  | Readonly<{ state: 'present'; incarnationId: string | null; entryState: string | null; revision: number }>
+  | Readonly<{
+      state: 'present';
+      incarnationId: string | null;
+      entryState: string | null;
+      revision: number;
+      bookCompleted?: true;
+    }>
   | Readonly<{ state: 'absent' }>
   | Readonly<{ state: 'unavailable'; reason: 'scope' }>;
 

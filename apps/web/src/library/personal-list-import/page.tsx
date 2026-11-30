@@ -1,5 +1,6 @@
 import { ImportCleanupRecovery, ImportCleanupReceipts } from './cleanup';
 import { ImportDetails, ImportJourney, ImportReturn } from './presentation';
+import { useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLibraryWorkspaceAdmission } from '../library-workspace-admission';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -10,6 +11,7 @@ import { VndbConfirmPage } from './confirm';
 import { VndbAction } from './controls';
 import { VndbDeparture } from './departure';
 import { useVndbImportPort } from './port';
+import { sameVndbResultRows, vndbResultJson, vndbResultRows, type VndbResultRow } from './result-export';
 import { VndbResultPage } from './results';
 import { VndbReviewPage } from './review';
 import { VndbApplying, VndbRemoved, VndbSignedOut, VndbUnavailable } from './states';
@@ -35,12 +37,12 @@ function noticeText(notice: VndbNotice): string | null {
   return m.library_bangumi_unavailable();
 }
 
-function download(xml: string) {
-  const url = URL.createObjectURL(new Blob([xml], { type: 'application/xml' }));
+function download(content: string, filename: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement('a');
   try {
     anchor.href = url;
-    anchor.download = 'vndb-export.xml';
+    anchor.download = filename;
     document.body.appendChild(anchor);
     anchor.click();
   } finally {
@@ -75,7 +77,7 @@ export function PersonalVndbImportPage({
   );
 }
 
-const importOperations = ['library_entry.put'] as const;
+const importOperations = ['library_entry.put', 'library_vndb.preview'] as const;
 
 type VndbSessionProps = {
   visit: VndbVisit;
@@ -112,13 +114,24 @@ function VndbImportAccess({ visit, libraryReturn, address, onAddressChange }: Vn
       key={identity}
       visit={scoped}
       libraryReturn={libraryReturn}
+      canDownloadResults={() =>
+        store.allowed('library_vndb.preview') && store.dispatchVersion('library_vndb.preview') === value.dispatch[1]
+      }
       {...(address ? { address } : {})}
       {...(onAddressChange ? { onAddressChange } : {})}
     />
   );
 }
 
-function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: VndbSessionProps) {
+function VndbImportSession({
+  visit,
+  libraryReturn,
+  address,
+  onAddressChange,
+  canDownloadResults,
+}: VndbSessionProps & { canDownloadResults: () => boolean }) {
+  const router = useRouter();
+  const currentAddress = useLocation({ select: (location) => location.publicHref.split('#', 1)[0] });
   const port = useVndbImportPort(visit);
   const journey = useRef<VndbJourney | null>(null);
   const main = useRef<HTMLElement>(null);
@@ -173,6 +186,29 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
     if (focus) setFocusRequest({ kind: focus, stage: next.stage, trigger });
   }
 
+  function downloadResults(rows: readonly VndbResultRow[]): boolean {
+    const current = () =>
+      visit.current() && canDownloadResults() && router.history.location.href.split('#', 1)[0] === currentAddress;
+    if (!current() || snap.stage !== 'results' || !snap.uploadId || rows.length === 0) return false;
+    const latest = journey.current?.snapshot();
+    if (
+      latest?.stage !== 'results' ||
+      latest.uploadId !== snap.uploadId ||
+      latest.offset !== snap.offset ||
+      latest.stopped !== snap.stopped ||
+      !sameVndbResultRows(rows, vndbResultRows(latest))
+    )
+      return false;
+    try {
+      const json = vndbResultJson(rows, snap.stopped);
+      if (!current()) return false;
+      download(json, 'vndb-import-results.json', 'application/json');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   const locked = snap.busy || !!snap.retryCommand || snap.cleanupPending;
   const showSourceRetry = snap.notice?.kind === 'unknown' && snap.notice.command.kind === 'source';
   const notice = noticeText(snap.notice);
@@ -223,7 +259,11 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
       footer={
         <>
           {snap.sourceVisible && snap.sourceXML !== null ? (
-            <VndbAction type="button" variant="outline" onClick={() => download(snap.sourceXML!)}>
+            <VndbAction
+              type="button"
+              variant="outline"
+              onClick={() => download(snap.sourceXML!, 'vndb-export.xml', 'application/xml')}
+            >
               {m.library_vndb_download_source()}
             </VndbAction>
           ) : null}
@@ -349,6 +389,7 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
             onResume={() => void act((current) => current.resume(), 'stage')}
             onReview={() => void act((current) => current.backToReview(), 'window')}
             onDiscard={() => void act((current) => current.discard(), 'stage')}
+            onDownload={downloadResults}
           />
           <CurrentImportLibrary
             key={`${snap.uploadId}:${snap.outcomes.map((row) => `${typeof row.scoreReviewId === 'string' ? 'score' : 'entry-state'}:${typeof row.scoreReviewId === 'string' ? row.scoreReviewId : row.reviewId}:${row.status}`).join(',')}`}

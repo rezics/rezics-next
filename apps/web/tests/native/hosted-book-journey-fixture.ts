@@ -116,11 +116,11 @@ async function createPost(
   boardId: string,
   subjectId: string,
   title: string,
-  text: string,
+  content: string | DocumentSnapshot,
   visibility: 'draft' | 'published' = 'draft',
   licence = 'LicenseRef-rezics-terms',
 ): Promise<JourneyPost> {
-  const body = fromPlainText(text);
+  const body = typeof content === 'string' ? fromPlainText(content) : content;
   const result = await author.threads.post(
     {
       boardId,
@@ -218,7 +218,7 @@ export async function readNativePost(client: KernelClient, postId: string) {
 
 export async function createPrepublishedReaderControl(
   stack: NativeWebStack,
-  chapterText = 'A separate reader control keeps its own lantern beside the harbor steps.',
+  chapterBody: string | DocumentSnapshot = 'A separate reader control keeps its own lantern beside the harbor steps.',
   options: { publicationTitle?: string; chapterTitle?: string; chapterLicence?: string } = {},
 ): Promise<HostedReaderControl> {
   const publicationTitle = options.publicationTitle ?? 'Prepublished reader control';
@@ -237,7 +237,7 @@ export async function createPrepublishedReaderControl(
     base.board.boardId,
     base.subjectId,
     `${publicationTitle} · Chapter draft`,
-    chapterText,
+    chapterBody,
     'draft',
     options.chapterLicence,
   );
