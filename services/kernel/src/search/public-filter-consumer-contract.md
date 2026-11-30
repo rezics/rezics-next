@@ -84,6 +84,31 @@ repair while it waits. Only the matching snapshot kind can take the observation 
 Source and current disclosure checks. A subsequent capture can release the exact registration
 pointer once the observation closes or expires. Custody remains responsible for its prior executions.
 
+## Terminal lexical Subject reads
+
+An intrinsic first-page relevance query can finish without creating a registration, observation, PIT or cursor.
+Search uses the physical text field's analyzers and native term frequencies to nominate a mandatory posting.
+One complete shard search then applies the original relevance clauses, filter, boosts and match evidence. A
+lookahead verifies exhaustion. Search checks that the physical reader still matches and binds all examined rows,
+including rejects, to a private one-use Source START.
+
+Source checks the active publication, release, original baseline, receiver ranges and pending inputs. It verifies the
+original and canonical identities before hydration and again in a fresh FINAL snapshot. An empty response requires
+the same population proof. Queries outside the finite bound and signed hit continuations use retained custody.
+
+## Terminal lexical Discovery reads
+
+An ordinary mixed relevance query can use terminal execution when its mandatory posting is bounded and every
+examined native row belongs to Semantic. Search checks the sole alias target and its physical identity before and
+after the engine read. Account or metadata candidates, property or credit dependencies, and hit continuations use
+retained custody. The kind directory uses the full registered kind set.
+
+Source certifies the active physical allocation, release, dependency closure and original mixed enrollment. FINAL
+reopens the exact registration observed at START, checks every examined Subject identity, and compares the
+native Account census against the START snapshot. A signed kind-directory continuation pins the original parent
+and certified directory scope. Each use rechecks current disclosure, while existing retained directory cursors
+still reopen their original consumer.
+
 ## Native identity and immutable execution
 
 The exact consumer identity is the existing Source `PublicFilterConsumer`: actual `physicalTarget`, actual
