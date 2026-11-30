@@ -1018,7 +1018,9 @@ nativeTest(
               state: 'visible',
             });
             await versions.getByText(oneText, { exact: true }).waitFor({ state: 'visible' });
-            expect(await original.innerText()).toContain(seed!.chapterOne.revisionId);
+            for (const revision of [seed!.chapterOne, chapterOne!]) {
+              await revealExactVersion(versions.locator('li').filter({ hasText: revision.revisionId }), revision);
+            }
             return {
               value: true,
               observation:
@@ -1345,7 +1347,9 @@ nativeTest(
               revisionId: chapterOne!.revisionId,
               sha256: chapterOne!.sha256,
             });
-            const prepareLink = page.getByRole('link', { name: 'Prepare the whole Book', exact: true });
+            const preparation = page.getByRole('region', { name: 'Prepare and publish', exact: true });
+            await preparation.getByRole('button', { name: 'Prepare and publish', exact: true }).click();
+            const prepareLink = preparation.getByRole('link', { name: 'Prepare the whole Book', exact: true });
             const prepareHref = await prepareLink.getAttribute('href');
             if (!prepareHref) throw new Error('Book Studio did not expose the mounted preparation route');
             await prepareLink.click();
@@ -1384,12 +1388,12 @@ nativeTest(
             if (await excluded.count()) expect(await excluded.isChecked()).toBe(false);
             if (await excludedPart.count()) expect(await excludedPart.isChecked()).toBe(false);
             await selection.getByRole('button', { name: 'Add checked placements from this page', exact: true }).click();
-            await selection.getByRole('button', { name: 'Freeze stored selection', exact: true }).waitFor({
-              state: 'visible',
-            });
-            const count = selection.locator('dd').nth(0);
-            await count.waitFor({ state: 'visible' });
-            expect(await count.innerText()).toBe('1');
+            const acknowledged = selection
+              .locator('dt')
+              .filter({ hasText: /^Acknowledged inputs$/u })
+              .locator('xpath=following-sibling::dd[1]')
+              .filter({ hasText: /^1$/u });
+            await acknowledged.waitFor({ state: 'visible' });
             await selection.getByRole('button', { name: 'Freeze stored selection', exact: true }).click();
             await page.getByRole('button', { name: 'Resume preparation', exact: true }).waitFor({
               state: 'visible',
@@ -1429,13 +1433,10 @@ nativeTest(
               ` unselectedOccurrence=${chapterTwoOccurrence ?? 'unavailable'}` +
               ` unselectedRevision=${chapterTwo?.revisionId ?? 'unavailable'}`;
             await page.getByRole('button', { name: 'Seal private candidate', exact: true }).click();
-            await page
-              .getByText('Private candidate sealed. It has not been published. The existing release stays current.', {
-                exact: true,
-              })
-              .waitFor({ state: 'visible', timeout: 90_000 });
             const activation = preparedActivation(page);
-            await activation.getByText(stageId, { exact: true }).waitFor({ state: 'visible' });
+            await activation
+              .getByRole('button', { name: 'Check this sealed candidate', exact: true })
+              .waitFor({ state: 'visible', timeout: 90_000 });
             const sealed = await seed!.author
               .hostedCatalogues({ id: catalogueId! })
               .publicationPreparations({ stageId })
@@ -1453,7 +1454,7 @@ nativeTest(
             expect(afterSeal.item.publicationId).toBeNull();
             const omittedDraft = await seed!.member.posts({ id: chapterTwo!.id }).get();
             expect(omittedDraft.status).toBe(404);
-            const view = await page.locator('main').innerText();
+            const view = await activation.innerText();
             expect(view).toMatch(/Candidate chapters\s+1/u);
             candidateSealed = true;
             return {
@@ -1833,9 +1834,10 @@ nativeTest(
                 await reader
                   .getByRole('heading', { name: chapterOneTitle!, exact: true })
                   .waitFor({ state: 'visible' });
-                await reader
-                  .getByRole('link', { name: 'Resume saved chapter', exact: true })
-                  .waitFor({ state: 'visible' });
+                const resume = reader
+                  .getByRole('region', { name: 'Reading checkpoint', exact: true })
+                  .getByRole('link', { name: 'Continue reading', exact: true });
+                await resume.waitFor({ state: 'visible' });
                 expect(
                   await reader.evaluate(
                     () => (window as Window & { __bookLanguageScrollCalls?: unknown[] }).__bookLanguageScrollCalls,
@@ -1851,7 +1853,7 @@ nativeTest(
                     documentPosition: { blockId, offset: 0 },
                   },
                 });
-                await reader.getByRole('link', { name: 'Resume saved chapter', exact: true }).click();
+                await resume.click();
                 await reader.waitForURL((url) => url.searchParams.get('bodyLanguage') === 'fr');
                 await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
                 await reader.goto(`${stack.web}/en/library/continue`, { waitUntil: 'domcontentloaded' });
@@ -2273,9 +2275,9 @@ nativeTest(
           await memberPage.reload({ waitUntil: 'domcontentloaded' });
           await hydrate(memberPage);
           await memberPage
-            .getByRole('link', { name: 'Resume saved chapter', exact: true })
-            .waitFor({ state: 'visible' });
-          await memberPage.getByRole('link', { name: 'Resume saved chapter', exact: true }).click();
+            .getByRole('region', { name: 'Reading checkpoint', exact: true })
+            .getByRole('link', { name: 'Continue reading', exact: true })
+            .click();
           await memberPage.waitForURL((url) => url.searchParams.get('occurrence') === control!.occurrenceId);
           await memberPage
             .getByRole('heading', { name: 'Control chapter · Beside the harbor steps', exact: true })
