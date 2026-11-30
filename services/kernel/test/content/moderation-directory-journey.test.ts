@@ -199,6 +199,57 @@ test('native assembly remains unavailable without admitted authority currentness
   expect(result).toEqual({ state: 'unavailable', items: [], next: null });
 });
 
+test('mounted directory retires a Board cursor after Realm concealment or an exact grant revocation', async () => {
+  await finishInstallation();
+  await finishAccessInstallation();
+
+  const reviewer = await w.person();
+  await grant(boardId, reviewer);
+  await grant(w.realm.realmId, reviewer);
+  const base = `/v1/me/moderation-directory?realmId=${w.realm.realmId}`;
+  const read = (suffix: string) => w.call('GET', base + suffix, undefined, { bearer: reviewer.bearer });
+  const visible = await read('&limit=20');
+  expect(visible.response.status).toBe(200);
+  expect(visible.response.headers.get('cache-control')).toBe('private, no-store');
+  expect(visible.value).toMatchObject({ state: 'ready', items: [{ scope: scope() }] });
+
+  const first = await read('&limit=1');
+  expect(first.value).toMatchObject({ state: 'ready', next: expect.any(String) });
+  const continuation = `&limit=1&cursor=${encodeURIComponent(first.value.next)}`;
+  const changeVisibility = async (visibility: 'public' | 'protected') => {
+    const { realm } = await w.checked('PATCH', `/v1/realms/${w.realm.realmId}`, { visibility }, 200, {
+      headers: { 'if-match': JSON.stringify(w.realm.headRevisionId) },
+    });
+    w.realm.headRevisionId = realm.headRevisionId;
+  };
+  await changeVisibility('protected');
+  try {
+    expect((await read(continuation)).value).toMatchObject({ state: 'stale', items: [], next: null });
+    expect((await read('&limit=20')).value).toMatchObject({ state: 'ready', items: [], next: null });
+  } finally {
+    await changeVisibility('public');
+  }
+  const beforeRevoke = await read('&limit=1');
+  expect(beforeRevoke.value).toMatchObject({ state: 'ready', next: expect.any(String) });
+  await w.checked(
+    'POST',
+    '/v1/grants:revoke',
+    {
+      resource: { route: routeOf(boardId), id: boardId },
+      subject: { kind: 'account', id: reviewer.accountId },
+      actions: ['moderation:read_reports'],
+      valid: '(,)',
+    },
+    200,
+  );
+  expect((await read(`&limit=1&cursor=${encodeURIComponent(beforeRevoke.value.next)}`)).value).toEqual({
+    state: 'stale',
+    items: [],
+    next: null,
+  });
+  expect((await read('&limit=20')).value).toMatchObject({ state: 'ready', items: [], next: null });
+});
+
 test('bootstrap resumes a committed cursor, live registration supersedes baseline and duplicate delivery is safe', async () => {
   const original = (await w.db.admin.query('SELECT * FROM content.moderation_directory_install')).rows[0];
   await w.db.admin.query(
