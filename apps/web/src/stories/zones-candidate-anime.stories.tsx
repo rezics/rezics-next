@@ -87,7 +87,7 @@ export const CurrentSeasonCompleted: Story = {
 };
 
 export const NavigationInteraction: Story = {
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await followZoneMenu(canvasElement, 'Catalogue');

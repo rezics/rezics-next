@@ -83,25 +83,42 @@ export const PublicHome: Story = {
   },
 };
 
-export const Catalogue: Story = {
-  name: 'Continue Catalogue',
-  render: () => (
+function continuedCatalogue() {
+  return (
     <PageStory
       visitor="Signed Out"
       path={`/zones?cursor=${nextCursor}#directory`}
       prepareFixture={prepareDirectory}
       onReady={capture}
     />
-  ),
+  );
+}
+
+async function laterPage(context: { canvasElement: HTMLElement }) {
+  const { canvas, locale } = await directory(context);
+  const anime = pickZoneName({ labels: editions.anime.name, primaryLanguage: 'en' }, locale).text;
+  await expect(await canvas.findByRole('article', { name: anime })).toBeVisible();
+  await expect(current?.router.state.location.publicHref).toBe(
+    `/${locale}${path}?directoryCursor=${nextCursor}#directory`,
+  );
+  const first = await canvas.findByRole('link', { name: m.zone_directory_first_page() });
+  await expect(first).toHaveAttribute('href', `/${locale}${path}`);
+  return { canvas, locale, anime, first };
+}
+
+export const Catalogue: Story = {
+  name: 'Catalogue · next page',
+  render: continuedCatalogue,
   play: async (context) => {
-    const { canvas, locale } = await directory(context);
-    const anime = pickZoneName({ labels: editions.anime.name, primaryLanguage: 'en' }, locale).text;
-    await expect(await canvas.findByRole('article', { name: anime })).toBeVisible();
-    await expect(current?.router.state.location.publicHref).toBe(
-      `/${locale}${path}?directoryCursor=${nextCursor}#directory`,
-    );
-    const first = await canvas.findByRole('link', { name: m.zone_directory_first_page() });
-    await expect(first).toHaveAttribute('href', `/${locale}${path}`);
+    await laterPage(context);
+  },
+};
+
+export const CatalogueJourney: Story = {
+  tags: ['!dev', 'interaction'],
+  render: continuedCatalogue,
+  play: async (context) => {
+    const { canvas, locale, anime, first } = await laterPage(context);
     await userEvent.click(first);
     const next = await canvas.findByRole('link', { name: m.zone_directory_next_page() });
     await expect(next).toHaveAttribute('href', `/${locale}${path}?directoryCursor=${nextCursor}`);
