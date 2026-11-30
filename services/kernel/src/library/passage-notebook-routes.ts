@@ -16,10 +16,10 @@ import {
   PASSAGE_NOTEBOOK_MAX_ROWS,
   passageNotebookSchema,
 } from './passage-notebook-format.ts';
-import { createPassageNotebook } from './passage-notebook.ts';
+import { PASSAGE_NOTEBOOK_MAX_SELECTION, createPassageNotebook } from './passage-notebook.ts';
 
 const closed = { additionalProperties: false } as const;
-const batchLimit = 20;
+const batchLimit = PASSAGE_NOTEBOOK_MAX_SELECTION;
 const ordinal = t.Integer({ minimum: 0, maximum: PASSAGE_NOTEBOOK_MAX_ROWS - 1 });
 const batch = t.Object(
   { notebook: passageNotebookSchema, ordinals: t.Array(ordinal, { minItems: 1, maxItems: batchLimit }) },
@@ -48,6 +48,7 @@ const failures = {
   401: problemSchema('authentication_required'),
   403: problemSchema('forbidden'),
   409: problemSchema('conflict'),
+  413: problemSchema('content_too_large'),
   503: problemSchema(
     'overloaded',
     'partition_unavailable',
