@@ -106,11 +106,8 @@ async function projectRevision(post: NativeDocument, title: string): Promise<Stu
   };
 }
 
-type DocumentPost = NativeDocument &
-  Pick<PostDocumentHead['post'], 'authorId' | 'boardId' | 'licence' | 'subjectIds' | 'threadId' | 'visibility'>;
-
 export async function projectPostDocumentHead(
-  { post, title, viewerId }: Omit<PostDocumentHead, 'post'> & { post: DocumentPost },
+  { post, title, viewerId }: PostDocumentHead,
   canWrite: boolean,
 ): Promise<StudioSelection | null> {
   const revision = await projectRevision(post, title);

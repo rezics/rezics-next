@@ -1,11 +1,11 @@
-import { checkDocument, type DocumentSnapshot } from '@rezics/document';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
-import { configuredKernelOrigin } from '../kernel/client';
+import { hasKernelOrigin, kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import type { CurrentPost } from '../threads/studio-document';
 import type { StudioFailure, StudioResult } from './contract';
 import { workspaceFailureMessage } from './workspace-language';
 
@@ -18,25 +18,7 @@ const command = v.strictObject({
   blockId: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
   idempotencyKey: address,
 });
-const receipt = v.object({
-  post: v.object({
-    id: address,
-    threadId: address,
-    authorId: address,
-    visibility: v.literal('draft'),
-    availability: v.literal('available'),
-    revisionId: address,
-    sha256: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/)),
-    body: v.custom<DocumentSnapshot>(checkDocument),
-    createdAt: v.string(),
-    revisedAt: v.nullable(v.string()),
-    boardId: address,
-    licence: v.string(),
-    subjectIds: v.array(address),
-    mediaIds: v.array(address),
-  }),
-});
-type ReappliedPost = v.InferOutput<typeof receipt>['post'];
+type ReappliedPost = Extract<CurrentPost, { availability: 'available' }>;
 
 function refusal(kind: StudioFailure['kind']): StudioResult<never> {
   return { ok: false, error: { kind, message: workspaceFailureMessage(kind) } };
@@ -48,35 +30,38 @@ export const commandPostBlockReapply = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<StudioResult<ReappliedPost>> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    const origin = configuredKernelOrigin();
-    if (!origin) return refusal('unavailable');
+    if (!hasKernelOrigin()) return refusal('unavailable');
     await prepareSession(request, env as Partial<SessionEnv>);
     const authorization = viewerCredential(request);
     if (!authorization || sessionSubject(request) !== data.accountId) return refusal('denied');
 
     const { postId, baseRevisionId, sourceRevisionId, blockId, idempotencyKey } = data;
     try {
-      const response = await fetch(new URL(`/v1/posts/${postId}:reapplyBlock`, origin), {
-        method: 'POST',
-        cache: 'no-store',
-        redirect: 'error',
-        signal: request.signal,
-        headers: {
-          authorization,
-          'content-type': 'application/json',
-          'idempotency-key': JSON.stringify(idempotencyKey),
-        },
-        body: JSON.stringify({ baseRevisionId, sourceRevisionId, blockId }),
-      });
-      if (response.status === 412) return refusal('block-stale');
-      if (response.status === 401 || response.status === 403) return refusal('denied');
-      if (response.status === 404 || response.status === 429) return refusal('unavailable');
-      if (response.status >= 400 && response.status < 500) return refusal('invalid');
-      if (response.status !== 200) return refusal('uncertain');
-      const parsed = v.safeParse(receipt, await response.json());
-      if (!parsed.success || parsed.output.post.id !== postId || parsed.output.post.authorId !== data.accountId)
+      const result = await kernelClient(undefined, authorization)
+        .posts({ id: postId })
+        .$reapplyBlock.post(
+          { baseRevisionId, sourceRevisionId, blockId },
+          {
+            headers: { 'idempotency-key': JSON.stringify(idempotencyKey) },
+            fetch: { cache: 'no-store', redirect: 'error', signal: request.signal },
+          },
+        );
+      if (result.error) {
+        const { status } = result;
+        if (status === 412) return refusal('block-stale');
+        if (status === 401 || status === 403) return refusal('denied');
+        if (status === 404 || status === 429) return refusal('unavailable');
+        return refusal(status >= 400 && status < 500 ? 'invalid' : 'uncertain');
+      }
+      const post = result.data.post;
+      if (
+        post.availability !== 'available' ||
+        post.visibility !== 'draft' ||
+        post.id !== postId ||
+        post.authorId !== data.accountId
+      )
         return refusal('uncertain');
-      return { ok: true, value: parsed.output.post };
+      return { ok: true, value: post };
     } catch {
       return refusal('uncertain');
     }
