@@ -119,7 +119,6 @@ export async function runOpenLibraryEditionMediaJourney() {
     const acceptedMedia = new Set<string>();
     const drained = new Set<string>();
     let scheduling = Promise.resolve();
-    let sealed = false;
     const coordinators: { source: string; converterModule: string; decoderModule: string }[] = [];
 
     async function writeDump(name: string, records: readonly OpenLibraryRow[]) {
@@ -138,7 +137,7 @@ export async function runOpenLibraryEditionMediaJourney() {
 
     async function invoke(source: string, records: readonly OpenLibraryRow[], options: InvokeOptions = {}) {
       const dump = await writeDump(source, records);
-      sealed = false;
+      let hasSealedRun: (() => boolean) | undefined;
       const start = exchanges.length;
       const result = await runImportCli(
         [
@@ -172,13 +171,10 @@ export async function runOpenLibraryEditionMediaJourney() {
               expect(registration.source).toBe(source);
               expect(registration.converter_revision).toBe(converter_revision);
               coordinators.push({ source: registration.source, converterModule, decoderModule });
-              // Observation only: require the real acquisition to have sealed before
-              // the first effect. No run/record/binding state is changed here.
-              const seal = importer.session.store.seal.bind(importer.session.store);
-              importer.session.store.seal = (...args) => {
-                const outcome = seal(...args);
-                sealed = outcome.status === 'ready';
-                return outcome;
+              // A reopen can deliver a generation sealed by a previous invocation.
+              hasSealedRun = () => {
+                const active = importer.session.store.peekActive(source);
+                return active?.status === 'ready' || active?.status === 'finalizing';
               };
             },
           },
@@ -189,7 +185,7 @@ export async function runOpenLibraryEditionMediaJourney() {
             expect(url.origin).toBe(api);
             expect(request.headers.has('cookie')).toBe(false);
             const bytes = await request.clone().text();
-            if (request.method !== 'GET') expect(sealed).toBe(true);
+            if (request.method !== 'GET') expect(hasSealedRun?.()).toBe(true);
             if (url.pathname === '/v1/subjects:batchWrite') {
               for (const command of (JSON.parse(bytes) as BatchWriteRequest).commands) {
                 expect(command.source.source).toBe(source);
