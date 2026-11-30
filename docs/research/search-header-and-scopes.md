@@ -303,7 +303,7 @@ On logout/account change, private caches and history buckets must not bleed acro
 
 ## What the existing stories and tests actually cover
 
-[`stories/header-search/README.md`](../../apps/web/src/stories/header-search/README.md) is unusually explicit: its visual matrix is pending, its fixtures are illustrative/recording-based, native authority is not represented, and only local typing was recorded for that delivery. This report does not convert that note into a test pass.
+[`stories/header-search/README.md`](../../apps/web/src/stories/discover/search/header-search/README.md) is unusually explicit: its visual matrix is pending, its fixtures are illustrative/recording-based, native authority is not represented, and only local typing was recorded for that delivery. This report does not convert that note into a test pass.
 
 | Evidence                                                                                                       | Actual protected boundary                                                                                     | Escape relevant to this incident                                                                                                                                           |
 | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

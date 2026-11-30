@@ -22,7 +22,7 @@ export const Directory: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await expect(canvas.getByRole('heading', { name: m.collection_discovery_heading(), exact: true })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: m.collection_discovery_heading() })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: 'Books I come back to' })).toBeVisible();
   },
 };

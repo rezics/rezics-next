@@ -1315,7 +1315,7 @@ Each server render and browser session has its own query cache. Public reads sta
 - A removable scope chip needs an existing localized scoped search action before it can submit. Unsupported scope
   labels stay unavailable, including suggestions; empty-input Backspace and the remove button explicitly return
   to global search. The global suggestion operation never receives scoped text. The named `slots.ask` slot is empty.
-- [Header Search states](src/stories/header-search/README.md) lists the canonical stories and review matrix for
+- [Header Search states](src/stories/discover/search/header-search/README.md) lists the canonical stories and review matrix for
   phone390/desktop1280, en/zh-Hans and light/dark. The stack-free presenter/request regressions live in
   `tests/header-search-panel.test.ts`.
 - **Touches:** A nonce-bearing inline head script applies theme and navigation cookies before first paint. The

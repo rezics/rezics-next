@@ -3,7 +3,7 @@
 The reusable region lives in `search/header-search/`. AppShell mounts it once. The same native input stays in the
 pill, expanded panel and phone sheet. Route query and facet data enter through the ordinary GET form. ScopeChip
 and ShellSearch remain re-exports for existing callers.
-The [search interface contract](../../search/README.md) owns desktop centring, the compact transition, coherent
+The [search interface contract](../../../../search/README.md) owns desktop centring, the compact transition, coherent
 surface paint and control focus. Filters remains on the left of the second row.
 
 A scope label never grants authority. A caller must supply its existing localized scoped search route; without

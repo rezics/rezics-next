@@ -395,7 +395,7 @@ The pure personal-recovery entry owns read settlement; the mounted host supplies
 
 ## Canonical stories and verification limits
 
-The [canonical stories](../stories/header-search/README.md) cover resting, focused discovery, suggestions,
+The [canonical stories](../stories/discover/search/header-search/README.md) cover resting, focused discovery, suggestions,
 filter entry and phone interaction. Header story suggestion loaders project recorded search subjects onto the
 admitted suggestion page. The connected Archive Search story exercises the live header and existing filter form
 using synthetic catalogue results. Native rollout admission remains owned by Search and the current reader.
