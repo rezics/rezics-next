@@ -3,8 +3,10 @@ import type { SubjectDocument } from '../../src/search/document.ts';
 import { OpenSearchError, type OpenSearch } from '../../src/search/opensearch.ts';
 import {
   decodeRejectedSubjectRelay,
+  decodeSubjectRelayRetry,
   findSubjectRelayReplayCandidate,
   proveSubjectRelayDispatch,
+  retainSubjectRelayRetry,
   submitSubjectRelay,
   subjectRelayIntent,
 } from '../../src/search/subject-relay-recovery.ts';
@@ -291,6 +293,20 @@ test('a pre-send breaker rejection leaves an earlier uncertain Subject dispatch 
   });
   expect(outcome.kind).toBe('response');
   expect(JSON.parse(outcome.items[0]!).bulk.items).toEqual([responseItem]);
+});
+
+test('a retained Subject retry keeps the exact action and cannot decode as a known rejection', () => {
+  const stored = retainSubjectRelayRetry(action);
+  expect(decodeSubjectRelayRetry(stored)).toEqual(action);
+  expect(() => decodeRejectedSubjectRelay(stored)).toThrow('Invalid retained Subject relay rejection');
+  expect(() =>
+    decodeSubjectRelayRetry(
+      JSON.stringify({
+        ...JSON.parse(stored),
+        action: { op: 'delete', id: action.id, version: String(action.version) },
+      }),
+    ),
+  ).toThrow('Invalid retained Subject relay retry');
 });
 
 test('ambiguous transport errors propagate with no rejected-action receipt', async () => {
