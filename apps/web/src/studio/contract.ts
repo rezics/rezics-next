@@ -209,6 +209,8 @@ export type StudioInput = Readonly<{
  */
 export interface StudioPort {
   isCurrent(): boolean;
+  /** The account of the current native visit for device-local draft preferences. */
+  draftDeviceAccount?(): string | null;
   documents(
     input: { projectId: string; cursor: string },
     signal: AbortSignal,

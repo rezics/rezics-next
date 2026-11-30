@@ -441,6 +441,7 @@ export function createStudioAccountPort(
 
   return {
     isCurrent,
+    draftDeviceAccount: () => (isCurrent() ? accountId : null),
     resume,
     async documents(request, signal) {
       if (!isCurrent() || request.projectId !== projectId)

@@ -6,32 +6,59 @@ import type { Node as DocumentNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import { ChevronDown, X } from 'lucide-react';
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import { useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react';
 import { editorLabel, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
 import { unspacedScript, wordSegmenter } from './editor-text-segmentation.ts';
 
 const headingLimit = 256;
 
-type Heading = { id: string; text: string; level: number; position: number };
+type Heading = { id: string; stable: boolean; text: string; level: number; position: number };
 type HeadingBranch = Heading & { children: HeadingBranch[] };
+type HeadingIssue = { heading: Heading; number: number } & (
+  | { kind: 'empty' }
+  | { kind: 'skipped'; previousLevel: number | null }
+);
+export type EditorOutlineWordTarget = {
+  words: number | null;
+  progressLabel: string;
+  settings: ReactNode;
+};
 
 /** Collect outline and counts in one deferred pass over text blocks. */
 export function editorOutline(doc: DocumentNode, locale?: string) {
   const headings: Heading[] = [];
+  const issues: HeadingIssue[] = [];
   let totalHeadings = 0;
+  let totalIssues = 0;
+  let previousLevel: number | null = null;
   let words = 0;
   let characters = 0;
   const segmenter = wordSegmenter(locale);
   doc.descendants((node, position) => {
     if (node.type.name === 'heading') {
       totalHeadings += 1;
-      if (headings.length < headingLimit)
-        headings.push({
-          id: String(node.attrs.id ?? position),
-          text: node.textContent,
-          level: Number(node.attrs.level),
+      const level = Number(node.attrs.level);
+      const precedingLevel = previousLevel;
+      const skipped = precedingLevel === null ? level > 2 : level > precedingLevel + 1;
+      previousLevel = level;
+      const text = node.textContent;
+      const empty = !text.trim() && !node.children.some((child) => !child.isText && child.type.name !== 'hardBreak');
+      totalIssues += Number(empty) + Number(skipped);
+      if (headings.length < headingLimit || ((empty || skipped) && issues.length < headingLimit)) {
+        const id = node.attrs.id;
+        const stable = typeof id === 'string' && id.length > 0;
+        const heading = {
+          id: stable ? id : String(position),
+          stable,
+          text,
+          level,
           position,
-        });
+        };
+        if (headings.length < headingLimit) headings.push(heading);
+        if (empty && issues.length < headingLimit) issues.push({ kind: 'empty', heading, number: totalHeadings });
+        if (skipped && issues.length < headingLimit)
+          issues.push({ kind: 'skipped', heading, number: totalHeadings, previousLevel: precedingLevel });
+      }
     }
     if (!node.isTextblock) return;
     const text = node.textBetween(0, node.content.size, '', ' ');
@@ -46,7 +73,7 @@ export function editorOutline(doc: DocumentNode, locale?: string) {
     }
     return false;
   });
-  return { headings, totalHeadings, words, characters, minutes: Math.ceil(words / 220) };
+  return { headings, totalHeadings, issues, totalIssues, words, characters, minutes: Math.ceil(words / 220) };
 }
 
 function groupHeadings(headings: readonly Heading[]): HeadingBranch[] {
@@ -65,10 +92,12 @@ function LocalOutline({
   editor,
   labels,
   isCurrent,
+  wordTarget,
 }: {
   editor: Editor;
   labels: EditorWorkbenchLabels;
   isCurrent: () => boolean;
+  wordTarget?: EditorOutlineWordTarget | undefined;
 }) {
   const doc = useEditorState({ editor, selector: ({ editor: current }) => current.state.doc });
   const caret = useEditorState({ editor, selector: ({ editor: current }) => current.state.selection.head });
@@ -77,24 +106,34 @@ function LocalOutline({
   const outline = useMemo(() => editorOutline(deferred, locale), [deferred, locale]);
   const tree = useMemo(() => groupHeadings(outline.headings), [outline.headings]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const progressId = useId();
+  const target = wordTarget?.words;
+  const progressLabel =
+    wordTarget && target ? editorLabel(wordTarget.progressLabel, { count: outline.words, target }) : null;
   const currentId = outline.headings.findLast((heading) => heading.position < caret)?.id;
   function jump(heading: Heading) {
     if (!isCurrent() || editor.view.composing) return;
     const live = editor.state.doc;
     let position = live === deferred ? heading.position : undefined;
-    if (position === undefined)
+    if (position === undefined && heading.stable)
       live.descendants((node, at) => {
-        if (node.type.name === 'heading' && String(node.attrs.id ?? at) === heading.id) position = at;
+        if (node.type.name === 'heading' && node.attrs.id === heading.id) position = at;
       });
     if (position === undefined) return;
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(live.resolve(position + 1))).scrollIntoView());
     if (editor.isEditable) editor.view.focus();
   }
+  function issueLabel(issue: HeadingIssue) {
+    const values = { number: issue.number, level: issue.heading.level };
+    if (issue.kind === 'empty') return editorLabel(labels.outlineEmptyHeading, values);
+    if (issue.previousLevel === null) return editorLabel(labels.outlineSkippedOpeningHeading, values);
+    return editorLabel(labels.outlineSkippedHeading, { ...values, previousLevel: issue.previousLevel });
+  }
   function renderTree(branches: readonly HeadingBranch[], nested = false): ReactNode {
     return (
       <ul className={nested ? 'ms-3 border-s ps-1' : undefined}>
         {branches.map((heading) => {
-          const name = heading.text || `H${heading.level}`;
+          const name = heading.text.trim() ? heading.text : `H${heading.level}`;
           const open = !collapsed.has(heading.id);
           return (
             <li key={heading.id}>
@@ -139,10 +178,48 @@ function LocalOutline({
   return (
     <>
       <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span>{editorLabel(labels.wordCount, { count: outline.words })}</span>
+        {progressLabel ? (
+          <label htmlFor={progressId}>{progressLabel}</label>
+        ) : (
+          <span>{editorLabel(labels.wordCount, { count: outline.words })}</span>
+        )}
         <span>{editorLabel(labels.characterCount, { count: outline.characters })}</span>
         <span>{editorLabel(labels.readingTime, { count: outline.minutes })}</span>
       </p>
+      {progressLabel && target ? (
+        <progress
+          id={progressId}
+          max={target}
+          value={Math.min(outline.words, target)}
+          aria-valuetext={progressLabel}
+          className="h-2 w-full accent-primary"
+        />
+      ) : null}
+      {wordTarget?.settings}
+      {outline.issues.length ? (
+        <div className="min-w-0 rounded-md border p-2">
+          <h3 className="text-sm font-medium">{labels.outlineIssues}</h3>
+          <ul>
+            {outline.issues.map((issue) => (
+              <li key={`${issue.heading.id}:${issue.kind}`}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-auto min-h-7 w-full min-w-0 justify-start whitespace-normal wrap-break-word text-start"
+                  onClick={() => jump(issue.heading)}
+                >
+                  {issueLabel(issue)}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {outline.totalIssues > outline.issues.length ? (
+            <p className="text-xs text-muted-foreground">
+              {outline.issues.length} / {outline.totalIssues}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {tree.length ? (
         <nav aria-label={labels.outline} className="min-w-0">
           {renderTree(tree)}
@@ -165,12 +242,14 @@ export function EditorOutline({
   isCurrent,
   onClose,
   children,
+  wordTarget,
 }: {
   editor: Editor;
   labels: EditorWorkbenchLabels;
   isCurrent: () => boolean;
   onClose?: () => void;
   children?: ReactNode;
+  wordTarget?: EditorOutlineWordTarget | undefined;
 }) {
   const close = () => {
     if (!isCurrent() || !onClose) return;
@@ -196,7 +275,7 @@ export function EditorOutline({
           </Button>
         ) : null}
       </div>
-      {children ?? <LocalOutline editor={editor} labels={labels} isCurrent={isCurrent} />}
+      {children ?? <LocalOutline editor={editor} labels={labels} isCurrent={isCurrent} wordTarget={wordTarget} />}
     </section>
   );
 }
