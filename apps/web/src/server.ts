@@ -273,7 +273,7 @@ const fetchHandler = createStartHandler((options) => {
     else if (matches.some((match) => match.status === 'error')) recordPublicPageFailure(options.request, 500);
     else if (matches.some((match) => match.status === 'pending')) recordPublicPageFailure(options.request, 503);
     else if (matches.some((match) => match.status === 'notFound')) recordPublicPageFailure(options.request, 404);
-    recordDehydratedPageData(options.request, dehydratedPageDataFromRouter(options.router));
+    recordDehydratedPageData(options.request, () => dehydratedPageDataFromRouter(options.router));
   }
   return defaultStreamHandler(options);
 });
