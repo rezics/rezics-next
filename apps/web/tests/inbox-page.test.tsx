@@ -1,4 +1,5 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
+import { getByRole, getByText } from '@testing-library/dom';
 import { dirname } from 'node:path';
 import { act, createElement, Fragment, type MouseEvent } from 'react';
 import * as start from '../.storybook/react-start';
@@ -551,17 +552,18 @@ test('a failed unread summary stays unavailable on a usable page, and Retry-Afte
     await tick();
     expect(countReads).toBe(2);
     expect(pageReads).toBe(1);
-    expect(view.host.textContent).toContain(m.inbox_unread_count({ count: '4' }));
-    expect(
-      [...view.host.querySelectorAll('[aria-label]')].some(
-        (node) => node.getAttribute('aria-label') === m.inbox_unread_count({ count: '4' }),
-      ),
-    ).toBe(true);
+    const countText = m.inbox_unread_count({ count: '4' });
+    const summary = getByRole(view.host, 'status', { name: m.inbox_unread_summary() });
+    expect(summary.textContent).toContain(countText);
+    const badgeText = getByText(view.host, countText, { selector: '.sr-only' });
+    expect(badgeText.closest('[aria-hidden="true"]')).toBeNull();
     expect(seenCommands).toHaveLength(0);
-    view.client.setQueryData(sessionQuery.queryKey, {
-      state: 'signed-in',
-      subject: 'bob',
-      csrfToken: 'original-token',
+    await act(async () => {
+      view.client.setQueryData(sessionQuery.queryKey, {
+        state: 'signed-in',
+        subject: 'bob',
+        csrfToken: 'original-token',
+      });
     });
     await expect(fetchInboxUnreadCount(viewer, inboxAmbient.now)).rejects.toThrow('Inbox viewer changed');
   } finally {

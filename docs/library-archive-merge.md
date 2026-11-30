@@ -24,6 +24,12 @@ selection; Web never repairs missing totals or converts an external file into an
 Decision: retain one seven-day archive per account; cap preview/result pages and review/apply batches at 100/20;
 replay uncertain effects with journaled native request keys and prune expired evidence in 100-row pages.
 
+`POST /v1/libraryArchiveMerges/:id/preflight` reads up to 20 original ordinals and optional explicit targets under
+the current owner scopes. Its private response identifies each row as unbound, unsupported, conflicting, an
+exact match, or new. A Session comparison retains the archived and current timestamps at native precision and
+discloses Edition identity only when current access admits it. Preflight creates no saved review. Review and apply
+remain explicit commands with their established authorization and rollback boundaries.
+
 Validation requires the producer's final manifest, all declared sections in producer order, the
 global `rows` count and the sum of compact UTF-8 `JSON.stringify(record)` bytes in `recordBytes`. Per-section totals
 are verified against the records. A missing final manifest, missing section declaration or absent assignment label

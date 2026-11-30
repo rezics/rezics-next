@@ -310,6 +310,16 @@ test('published catalogue and both normal recordings share the new immutable rel
   // recovered by removing only the new inert bytes.
   expect(withoutHints(bundledRelease)).toEqual(await compileCatalogue(unhinted));
   expect(bundledRelease.types['wd:Q20631656']?.listPresentation).toEqual({ imageAspect: 'portrait', keyFacts: [] });
+  expect(bundledRelease.types['bf:Instance']?.listPresentation?.keyFacts).toEqual([
+    'schema:author',
+    'schema:datePublished',
+    'schema:numberOfPages',
+    'schema:exampleOfWork',
+  ]);
+  expect(bundledRelease.properties['schema:exampleOfWork']).toMatchObject({
+    datatype: 'wikibase-item',
+    targets: ['schema:CreativeWork'],
+  });
   for (const type of Object.values(bundledRelease.types)) expect(type.listPresentation!.imageAspect).toBe('portrait');
   const active = await Bun.file(
     new URL('../../../apps/web/src/kernel/recorded/definitions-active.json', import.meta.url),
