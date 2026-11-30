@@ -54,3 +54,13 @@ one possible daily award. Account, scope, Subject and candidate preserve once-on
 retry. `check_in_xp_total` serves each scope by exact Account and scope. The entry and its aggregate increment
 commit together. Reads probe only that aggregate and the current-day entry. Account erasure removes both by
 bounded indexed pages.
+
+A trusted Space correction holds the existing Space XP admission and records one negative entry for the exact
+account, Space and original award. It reverses the balance once while keeping the award and its daily and candidate
+identities. An exact retry returns the retained receipt. The correction has the same account and scope as its
+original award through a composite foreign key, which removes the correction during the existing bounded erasure.
+
+Recent activity returns at most 12 newest events in one exact account and scope. An award uses its recorded UTC
+day. A correction uses its own UTC recording date, so a recent correction to an old award can appear on its own.
+The query seeks at most 12 rows from each of the indexed award and correction sources before merging them. The
+recipient view carries the date, signed XP and a closed correction reason.

@@ -61,6 +61,11 @@ its native publication. Self readback returns the amount, level and completion s
 cited contribution's identity and text are excluded from readback. Achievement, Economy, ordinary publication and
 the earlier private first-post trial keep their own authority.
 
+On Check-in the contributor can open recent XP for Global or the selected Space. The optional history read uses
+the same current self, scope and exact platform-grant checks as progress. One history is displayed at a time.
+Rows contain the UTC date, signed XP, event kind and, for a correction, its reason. Award, action and contribution
+identities stay private to their owners.
+
 Attendance retains one row per Account and scope. Reads use keyed lookups for the requested scope. A claim scans
 the latest 64 revisions of the exact Subject and considers only sourced candidates still selected in the chosen
 Context. It returns at most 32 qualifying sources internally and checks one current publication head for a Space.

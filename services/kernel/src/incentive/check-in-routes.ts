@@ -29,12 +29,13 @@ import type { createApp } from '../http/app.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
 import { requiresNativeAdmission, type Admission, type AdmissionYield, type JobContext } from '../http/request.ts';
+import { CHECK_IN_XP_HISTORY_LIMIT, readCheckInXpHistory } from '../progression/check-in-history.ts';
 import { awardCheckInXp, readAwardedCheckInCandidates, readCheckInXp } from '../progression/check-in-xp.ts';
 import type { Access, AccessCheck, Actor, Resource } from '../request/access.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from '../semantic/contract/subject-values.ts';
-import { currentCheckInKey, readCheckIn, recordCheckIn } from './check-in-attendance.ts';
+import { checkInScopeId, currentCheckInKey, readCheckIn, recordCheckIn } from './check-in-attendance.ts';
 import { readCheckInSubjectEvidence } from './check-in-evidence.ts';
 
 const globalScope = { kind: 'global' } as const;
@@ -59,6 +60,26 @@ const xpState = t.Object(
     task: t.Object(
       { id: t.Union([t.Literal('catalogue_adoption'), t.Literal('space_publication')]), completed: t.Boolean() },
       closed,
+    ),
+  },
+  closed,
+);
+const xpHistory = t.Object(
+  {
+    rows: t.Array(
+      t.Union([
+        t.Object({ day: t.String({ format: 'date' }), kind: t.Literal('award'), xpDelta: positive }, closed),
+        t.Object(
+          {
+            day: t.String({ format: 'date' }),
+            kind: t.Literal('correction'),
+            xpDelta: t.Integer({ maximum: -1 }),
+            reason: t.Union([t.Literal('source_withdrawn'), t.Literal('eligibility_corrected')]),
+          },
+          closed,
+        ),
+      ]),
+      { maxItems: CHECK_IN_XP_HISTORY_LIMIT },
     ),
   },
   closed,
@@ -104,6 +125,7 @@ type Action =
   | { kind: 'read-attendance' }
   | { kind: 'attend' }
   | { kind: 'read-xp' }
+  | { kind: 'read-xp-history' }
   | { kind: 'claim'; subjectId: string };
 
 function representedXp(scope: CheckInXpScope, value: Awaited<ReturnType<typeof readCheckInXp>>) {
@@ -131,7 +153,7 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
     const accountId = actor.accountId;
     const account = routedResource(accountId);
     const space = scope.kind === 'space' ? routedResource(scope.spaceId) : null;
-    const xp = action.kind === 'read-xp' || action.kind === 'claim';
+    const xp = action.kind === 'read-xp' || action.kind === 'read-xp-history' || action.kind === 'claim';
     const write = action.kind === 'attend' || action.kind === 'claim';
     try {
       const accountCheck = await authorize(account, permit);
@@ -189,6 +211,9 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
           const [current] = await readNativeAccountStates(client, [accountId]);
           if (current?.state !== 'active' || current.kind !== 'actor' || current.fenced)
             throw new ProblemError('forbidden');
+        }
+        if (action.kind === 'read-xp-history') {
+          return readCheckInXpHistory(client, { accountId, scopeId: checkInScopeId(scope) });
         }
         const key = await currentCheckInKey(client, accountId, scope);
         if (action.kind === 'attend') return recordCheckIn(client, key);
@@ -270,14 +295,19 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
   }
   mountGlobalCheckIn(app, handler);
   mountSpaceCheckIn(app, handler);
+  mountCheckInXpHistory(app, handler);
   return app as unknown as CheckInRoutes;
 }
 
 type CheckInApp = ReturnType<typeof createApp>;
-type CheckInRoutes = ReturnType<typeof mountGlobalCheckIn> & ReturnType<typeof mountSpaceCheckIn>;
-type CheckInRepresentation<T extends Action> = T['kind'] extends 'read-xp' | 'claim'
-  ? Static<typeof xpState>
-  : Static<typeof attendance>;
+type CheckInRoutes = ReturnType<typeof mountGlobalCheckIn> &
+  ReturnType<typeof mountSpaceCheckIn> &
+  ReturnType<typeof mountCheckInXpHistory>;
+type CheckInRepresentation<T extends Action> = T['kind'] extends 'read-xp-history'
+  ? Static<typeof xpHistory>
+  : T['kind'] extends 'read-xp' | 'claim'
+    ? Static<typeof xpState>
+    : Static<typeof attendance>;
 type CheckInHandler = <T extends Action>(
   scope: CheckInXpScope,
   request: Request,
@@ -286,6 +316,7 @@ type CheckInHandler = <T extends Action>(
 
 const attendanceResponse = { 200: attendance, ...failure };
 const xpResponse = { 200: xpState, ...failure };
+const historyResponse = { 200: xpHistory, ...failure };
 const claimResponse = { ...xpResponse, 422: problemSchema('check_in_ineligible') };
 
 function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler) {
@@ -373,6 +404,30 @@ function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler) {
           kind: 'claim',
           subjectId: request.body.subjectId,
         });
+      },
+    );
+}
+
+function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler) {
+  return app
+    .get(
+      '/v1/checkIn/global/xp/history',
+      { response: historyResponse, detail: detail('check_in.global_xp_history', 'global', true) },
+      (request) => {
+        request.set.headers['cache-control'] = 'private, no-store';
+        return handler(globalScope, request, { kind: 'read-xp-history' });
+      },
+    )
+    .get(
+      '/v1/checkIn/spaces/:spaceId/xp/history',
+      {
+        params: spaceParams,
+        response: historyResponse,
+        detail: detail('check_in.space_xp_history', 'space', true),
+      },
+      (request) => {
+        request.set.headers['cache-control'] = 'private, no-store';
+        return handler(spaceScope(request.params.spaceId), request, { kind: 'read-xp-history' });
       },
     );
 }

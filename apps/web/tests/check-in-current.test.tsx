@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
-import type { CheckInAction, CheckInRead, CheckInScope } from '../src/features/check-in/server';
+import type { CheckInAction, CheckInRead, CheckInScope, CheckInXpHistory } from '../src/features/check-in/server';
 
 test('the mounted Check-in keeps attendance available when XP is closed and retires private scope results', async () => {
   const window = new Window({ url: 'https://site.test/en/check-in' });
@@ -23,10 +23,17 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
   }
 
   const account = 'check-in-recipient';
+  const otherAccount = 'another-recipient';
   const token = 'check-in-csrf';
   const day = '2026-11-30';
   const space = '12800000-0000-7000-8000-000000000001';
   const pending = Promise.withResolvers<CheckInRead>();
+  const pendingHistory = Promise.withResolvers<CheckInXpHistory>();
+  const historyReads: { scope: CheckInScope; subject: string }[] = [];
+  const history: CheckInXpHistory = {
+    kind: 'ready',
+    rows: [{ kind: 'correction', day, xpDelta: -25, reason: 'source_withdrawn' }],
+  };
   const attended = new Set<string>();
   const writes: { scope: CheckInScope; action: CheckInAction; subject: string; token: string | null }[] = [];
   const server = { ...(await import('../src/features/check-in/server')) };
@@ -37,9 +44,19 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
         kind: 'ready',
         day,
         checkedIn: attended.has(data.subject),
-        xp: null,
+        xp:
+          data.subject === otherAccount
+            ? {
+                progress: { version: 1, totalXp: 25, level: 1, nextLevelXp: 100 },
+                task: { id: 'catalogue_adoption', completed: true },
+              }
+            : null,
         xpUnavailable: false,
       });
+    },
+    readCheckInXpHistory({ data }: { data: { scope: CheckInScope; subject: string } }): Promise<CheckInXpHistory> {
+      historyReads.push(data);
+      return historyReads.length === 1 ? Promise.resolve(history) : pendingHistory.promise;
     },
     readCheckInSpaces({ data }: { data: { subject: string } }) {
       return Promise.resolve({
@@ -99,7 +116,7 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
       picker.dispatchEvent(new window.Event('change', { bubbles: true }));
     });
     await until(() => host.querySelectorAll('h2')[2]?.textContent === 'Reading club');
-    await act(async () => setViewer('another-recipient'));
+    await act(async () => setViewer(otherAccount));
     await until(() => host.textContent.includes('You have no Spaces available'));
     await act(async () => {
       pending.resolve({
@@ -116,6 +133,26 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
     expect(host.textContent).not.toContain('Reading club');
     expect(host.textContent).not.toContain('75 XP');
     expect(button('Check in')?.disabled).toBe(false);
+    expect(historyReads).toEqual([]);
+
+    // A signed-in viewer can open authorized Global activity without an available Space.
+    await until(() => !!button('Recent XP activity'));
+    await act(async () => button('Recent XP activity')!.click());
+    await until(() => host.textContent.includes('Source withdrawn'));
+    expect(host.textContent).toContain('XP corrected');
+    expect(host.textContent).toContain('-25 XP');
+    expect(host.querySelector('li time[datetime]')?.getAttribute('datetime')).toBe(day);
+    expect(historyReads).toEqual([{ scope: { kind: 'global' }, subject: otherAccount }]);
+
+    // A response that arrives after the account changes cannot restore private activity.
+    await act(async () => button('Recent XP activity')!.click());
+    await act(async () => button('Recent XP activity')!.click());
+    await until(() => historyReads.length === 2);
+    await act(async () => setViewer('unadmitted-recipient'));
+    await until(() => !!button('Check in') && !button('Recent XP activity'));
+    await act(async () => pendingHistory.resolve(history));
+    expect(host.textContent).not.toContain('Source withdrawn');
+    expect(host.textContent).not.toContain('-25 XP');
   } finally {
     await act(async () => {
       root.unmount();

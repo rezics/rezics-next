@@ -4,6 +4,10 @@ import type { AccessClient } from '../request/access.ts';
 
 const globalScopeId = '00000000-0000-0000-0000-000000000000';
 
+export function checkInScopeId(scope: CheckInXpScope): string {
+  return scope.kind === 'global' ? globalScopeId : scope.spaceId;
+}
+
 export async function currentCheckInKey(
   client: AccessClient,
   accountId: string,
@@ -12,7 +16,7 @@ export async function currentCheckInKey(
   const { rows } = await client.query<{ day: string }>(
     "SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day",
   );
-  return { accountId, scopeId: scope.kind === 'global' ? globalScopeId : scope.spaceId, day: rows[0]!.day };
+  return { accountId, scopeId: checkInScopeId(scope), day: rows[0]!.day };
 }
 
 export async function readCheckIn(client: AccessClient, { accountId, scopeId, day }: CheckInTrackKey) {

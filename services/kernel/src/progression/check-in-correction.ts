@@ -24,8 +24,8 @@ export async function applySpaceCheckInXpCorrection(
   const parameters = [accountId, spaceId, grantEntryId, actionId, reason];
   const applied = await client.query<SpaceCheckInXpCorrectionReceipt>(
     `WITH reversed AS (
-       INSERT INTO progression.check_in_xp_correction (grant_entry_id, action_id, reason, xp_delta)
-       SELECT award.entry_id, $4, $5, -award.xp_delta
+       INSERT INTO progression.check_in_xp_correction (account_id, scope_id, grant_entry_id, action_id, reason, xp_delta)
+       SELECT award.account_id, award.scope_id, award.entry_id, $4, $5, -award.xp_delta
        FROM progression.check_in_xp_entry AS award
        JOIN progression.check_in_xp_total AS total USING (account_id, scope_id)
        WHERE award.account_id = $1 AND award.scope_id = $2 AND award.entry_id = $3
@@ -45,8 +45,7 @@ export async function applySpaceCheckInXpCorrection(
   const existing = await client.query<SpaceCheckInXpCorrectionReceipt>(
     `SELECT correction.grant_entry_id::text AS "grantEntryId", correction.action_id::text AS "actionId"
      FROM progression.check_in_xp_correction AS correction
-     JOIN progression.check_in_xp_entry AS award ON award.entry_id = correction.grant_entry_id
-     WHERE award.account_id = $1 AND award.scope_id = $2 AND award.entry_id = $3
+     WHERE correction.account_id = $1 AND correction.scope_id = $2 AND correction.grant_entry_id = $3
        AND correction.action_id = $4 AND correction.reason = $5`,
     parameters,
   );

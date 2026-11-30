@@ -17,6 +17,7 @@ import { startNativeWebStack, type NativeWebStack } from './stack';
 const lifecycle = new NativeTestLifecycle('signed-in Global and Space check-in');
 const browserExpect = playwrightExpect.configure({ timeout: 30_000 });
 const globalCheckIn = '/v1/checkIn/global';
+const historyLabel = 'Recent XP activity';
 const names = ['Reading club', 'Translation club'] as const;
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
@@ -98,6 +99,20 @@ async function openFromAccountMenu(page: Page, menu: 'desktop' | 'phone') {
   await browserExpect(page.getByRole('heading', { level: 1, name: 'Check-in' })).toBeVisible({ timeout: 60_000 });
 }
 
+async function xpHistoryRequests(after: number) {
+  await stack.syncKernelRequests();
+  return (await stack.sampleKernelRequests())
+    .slice(after)
+    .filter(
+      (request) =>
+        request.method === 'GET' &&
+        request.url.startsWith('/v1/checkIn/') &&
+        request.url.endsWith('/xp/history') &&
+        !request.fixtureRequest,
+    )
+    .map((request) => [request.url, request.responseStatus, request.access?.actorId]);
+}
+
 nativeTest(
   'Desktop and phone enter Check-in through the account menu and keep attendance and XP in scope',
   420_000,
@@ -112,8 +127,8 @@ nativeTest(
     const page = (await auth.signIn('alice', { sessionOnly: true })).continueOnPage();
     await auth.settlePageApp();
     await page.setViewportSize({ width: 1280, height: 860 });
-    await openFromAccountMenu(page, 'desktop');
     const firstRequests = (await stack.sampleKernelRequests()).length;
+    await openFromAccountMenu(page, 'desktop');
     const global = page.getByRole('region', { name: 'Global check-in' });
     await browserExpect(global.getByText(/Level \d+ · 0 XP/)).toBeVisible();
     await global.getByRole('button', { name: 'Check in', exact: true }).click();
@@ -122,6 +137,14 @@ nativeTest(
     await global.getByRole('button', { name: 'Claim XP', exact: true }).click();
     await browserExpect(global.getByText(/Level \d+ · 25 XP/)).toBeVisible();
     await browserExpect(global.getByText('XP claimed for today', { exact: true })).toBeVisible();
+    expect(await xpHistoryRequests(firstRequests)).toEqual([]);
+    await global.getByRole('button', { name: historyLabel }).click();
+    const globalHistory = global.getByRole('region', { name: historyLabel });
+    await browserExpect(globalHistory.getByRole('listitem')).toHaveCount(1);
+    await browserExpect(globalHistory.getByText('XP awarded', { exact: true })).toBeVisible();
+    await browserExpect(globalHistory.getByText('+25 XP', { exact: true })).toBeVisible();
+    await browserExpect(globalHistory.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
+    expect(await xpHistoryRequests(firstRequests)).toEqual([[`${globalCheckIn}/xp/history`, 200, accountId]]);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await openFromAccountMenu(page, 'phone');
@@ -171,7 +194,8 @@ nativeTest(
   'The phone earns Space XP after that Realm independently publishes the adopted subject',
   420_000,
   async () => {
-    const first = spaces[0]!;
+    const [first, second] = spaces;
+    if (!first || !second) throw new Error('Two independently admitted Spaces are required');
     const publication = await requestNativeCommunity(stack, 'bob', 'POST', `/v1/realms/${first.realmId}/publications`, {
       subjectId: globalSubject.id,
     });
@@ -182,7 +206,8 @@ nativeTest(
     await auth.settlePageApp();
     await page.setViewportSize({ width: 390, height: 844 });
     await openFromAccountMenu(page, 'phone');
-    await page.getByRole('combobox', { name: 'Space' }).selectOption(first.id);
+    const picker = page.getByRole('combobox', { name: 'Space' });
+    await picker.selectOption(first.id);
     const chosen = page.getByRole('region', { name: first.name, exact: true });
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
     const checkIn = chosen.getByRole('button', { name: 'Check in', exact: true });
@@ -193,6 +218,38 @@ nativeTest(
     await chosen.getByRole('button', { name: 'Claim XP', exact: true }).click();
     await browserExpect(chosen.getByText(/Level \d+ · 25 XP/)).toBeVisible();
     await browserExpect(chosen.getByText('XP claimed for today', { exact: true })).toBeVisible();
+
+    const historyRequests = (await stack.sampleKernelRequests()).length;
+    const global = page.getByRole('region', { name: 'Global check-in' });
+    const globalControl = global.getByRole('button', { name: historyLabel });
+    await globalControl.click();
+    const globalHistory = global.getByRole('region', { name: historyLabel });
+    await browserExpect(
+      globalHistory
+        .getByText('+25 XP', { exact: true })
+        .or(globalHistory.getByText('No recent XP activity in this scope.')),
+    ).toBeVisible();
+    await chosen.getByRole('button', { name: historyLabel }).click();
+    const spaceHistory = chosen.getByRole('region', { name: historyLabel });
+    await browserExpect(spaceHistory.getByRole('listitem')).toHaveCount(1);
+    await browserExpect(spaceHistory.getByText('+25 XP', { exact: true })).toBeVisible();
+    await browserExpect(globalControl).toHaveAttribute('aria-expanded', 'false');
+    await browserExpect(globalHistory).toHaveCount(0);
+    await browserExpect(page.getByRole('region', { name: historyLabel })).toHaveCount(1);
+
+    await picker.selectOption(second.id);
+    const other = page.getByRole('region', { name: second.name, exact: true });
+    await browserExpect(page.getByRole('region', { name: historyLabel })).toHaveCount(0);
+    await other.getByRole('button', { name: historyLabel }).click();
+    const otherHistory = other.getByRole('region', { name: historyLabel });
+    await browserExpect(otherHistory.getByText('No recent XP activity in this scope.')).toBeVisible();
+    await browserExpect(otherHistory.getByRole('listitem')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await xpHistoryRequests(historyRequests)).toEqual([
+      [`${globalCheckIn}/xp/history`, 200, accountId],
+      [`/v1/checkIn/spaces/${first.id}/xp/history`, 200, accountId],
+      [`/v1/checkIn/spaces/${second.id}/xp/history`, 200, accountId],
+    ]);
 
     await stack.syncKernelRequests();
     const path = `/v1/checkIn/spaces/${first.id}/xp`;
