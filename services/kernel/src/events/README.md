@@ -29,6 +29,10 @@ without exposing a new pending envelope. A checkpoint deletion, truncation, move
 revision in the same transaction and forces a complete scan. Each polled consumer records its oldest pending time, or NULL
 when caught up. Equal lag observations refresh the heartbeat after 60 seconds.
 
+Relay schedulers on the same worker pool share a limit of one fewer active home batches than pool connections.
+A one-connection pool runs at most one batch. A waiting scheduler receives the next available slot, including
+between batches on a long home. Each scheduler also enforces its own configured concurrency and scan order.
+
 Scheduled projections share a checkpoint commit for up to 32 independently applied consumers of one partition.
 An idle partition collects its first batch for up to one millisecond. While that commit is in flight, later
 attempts for the same partition queue in the worker and other partitions can commit independently. Repeated

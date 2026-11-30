@@ -448,3 +448,56 @@ test('a max-one pool shares its only connection and does not queue behind a held
     await one.end();
   }
 });
+
+test('independently installed relays share the worker pool limit and serve waiting consumers', async () => {
+  const worker = createPool(databaseUrl, { max: 3 });
+  const partitions = [freshPartition(), freshPartition(), freshPartition(), freshPartition()];
+  for (const partition of partitions) await append(partition);
+  const gate = Promise.withResolvers<void>();
+  const consumers = [freshConsumer(), freshConsumer()];
+  const seen = new Map<string, Set<number>>(consumers.map((consumer) => [consumer, new Set()]));
+  let active = 0;
+  let peak = 0;
+  const groups = consumers.map((consumer) => {
+    const relay: Relay = {
+      consumer,
+      run: (partition) =>
+        projectBatch(worker, {
+          consumer,
+          partition,
+          async apply() {
+            active++;
+            peak = Math.max(peak, active);
+            try {
+              await gate.promise;
+              seen.get(consumer)!.add(partition);
+            } finally {
+              active--;
+            }
+          },
+        }),
+    };
+    return startRelays(worker, [relay], { concurrency: 2, intervalMs: 10, paused: true });
+  });
+  try {
+    groups[0]!.resume();
+    await until(() => active === 2);
+    groups[1]!.resume();
+    await until(
+      async () =>
+        (await admin.query('SELECT 1 FROM core.consumer_lag WHERE consumer=$1', [consumers[1]])).rowCount === 1,
+    );
+    expect(active).toBe(2);
+    await groups[1]!.pause();
+    groups[1]!.resume();
+    gate.resolve();
+    await until(() =>
+      consumers.every((consumer) => partitions.every((partition) => seen.get(consumer)!.has(partition))),
+    );
+    expect(peak).toBe(2);
+  } finally {
+    gate.resolve();
+    await Promise.all(groups.map((group) => group.stop()));
+    await worker.end();
+  }
+});
