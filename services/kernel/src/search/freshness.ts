@@ -52,13 +52,34 @@ function beforeDeadline<T>(operation: Promise<T>, deadline: number): Promise<T> 
 type ObservationCut = { snapshot: string; revision: string; pending: Map<number, number | null> };
 type ObservationState = { dense: boolean; clients: WeakMap<PoolClient, ObservationCut> };
 
-// At sparse cuts the one-shot aggregate avoids transporting individual points.
+// A cold read may seed at most this many minus one complete first-envelope timestamps.
 const DENSE_BACKLOG = 128;
 
 export function freshnessAt(at: Date, behind: number, oldest: Date | null): Freshness {
   if (!behind) return { asOf: at, behind, catchingUp: false };
   if (!oldest) throw new Error('Freshness query found partitions behind without an envelope');
   return { asOf: oldest, behind, catchingUp: at.getTime() - oldest.getTime() > 60_000 };
+}
+
+function completeSparseCut(value: unknown, behind: number, oldest: Date | null): ObservationCut | undefined {
+  if (!Array.isArray(value) || value.length !== 3 || behind >= DENSE_BACKLOG) return;
+  const [snapshot, revision, homes] = value;
+  if (typeof snapshot !== 'string' || !snapshot || typeof revision !== 'string' || !revision ||
+      !Array.isArray(homes) || homes.length !== behind) return;
+  const pending = new Map<number, number | null>();
+  let minimum = Infinity;
+  for (const point of homes) {
+    if (!Array.isArray(point) || point.length !== 2) return;
+    const [home, stamp] = point;
+    if (!Number.isInteger(home) || home < 0 || home >= PARTITIONS || pending.has(home) ||
+        typeof stamp !== 'string') return;
+    const time = Date.parse(stamp);
+    if (!Number.isFinite(time)) return;
+    pending.set(home, time);
+    minimum = Math.min(minimum, time);
+  }
+  if (minimum !== (oldest === null ? Infinity : oldest.getTime())) return;
+  return { snapshot, revision, pending };
 }
 
 async function observeChangedHomes(client: PoolClient, consumer: string, previous?: ObservationCut) {
@@ -126,20 +147,27 @@ async function physicalFreshness(
       discardConnection,
       deadline,
       async (client) => {
-        if (state?.dense && physical) {
+        const previous = physical && state?.clients.get(physical);
+        if (physical && state && (previous || state.dense)) {
           // The next observation must use the same PostgreSQL instance and transaction history.
           // Replacing a physical connection starts a fresh cut.
-          const observed = await observeChangedHomes(client, consumer, state.clients.get(physical));
+          const observed = await observeChangedHomes(client, consumer, previous);
           state.dense = observed.freshness.behind >= DENSE_BACKLOG;
-          if (state.dense && observed.cut) state.clients.set(physical, observed.cut);
+          if (observed.cut) state.clients.set(physical, observed.cut);
           else state.clients.delete(physical);
           return observed.freshness;
         }
-        const row = await read.run(client, { consumer });
+        const row = await read.run(client, { consumer, sparse_limit: state && physical ? DENSE_BACKLOG : 0 });
         if (!row) throw new Error('Freshness query returned no row');
 
-        if (state) state.dense = row.behind >= DENSE_BACKLOG;
-        return freshnessAt(new Date(row.now), row.behind, row.oldest === null ? null : new Date(row.oldest));
+        const oldest = row.oldest === null ? null : new Date(row.oldest);
+        const freshness = freshnessAt(new Date(row.now), row.behind, oldest);
+        if (state && physical) {
+          state.dense = row.behind >= DENSE_BACKLOG;
+          const cut = completeSparseCut(row.sparse_cut, row.behind, oldest);
+          if (cut) state.clients.set(physical, cut);
+        }
+        return freshness;
       },
       {
         // A driver timeout can reject its promise before the server has stopped the statement.
