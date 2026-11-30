@@ -82,7 +82,7 @@ function fixtureContracts(): void {
         };
         readonly access: Access;
         readonly createFreshAccess: (observeJwks?: (request: Request, response: Response) => Promise<void>) => Access;
-        readonly createKernelForPool: (pool: Pool, access: Access) => Kernel;
+        readonly createKernelForPool: (pool: Pool, access?: Access) => Kernel;
         readonly actions: ActionCatalogue;
         readonly clock: {
           setCommandTime(instant: string): Promise<void>;
