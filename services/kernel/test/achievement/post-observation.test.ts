@@ -61,7 +61,8 @@ function fixture(
     async () => options.recorded ?? committed,
   );
   const ports = { findEvidence, readPublicPostPublication, readFirstPostClaim, recordEvidence };
-  return { ...ports, observe: createAchievementPostObservation(ports).run };
+  const observation = createAchievementPostObservation(ports);
+  return { ...ports, observe: observation.run, observeLocator: observation.runPublication };
 }
 
 test('a current public reply records Achievement evidence without reading or making a first claim', async () => {
@@ -91,7 +92,7 @@ test('an opening outside policy or later than the account claim records only in 
   for (const claim of [{ kind: 'outside-policy' }, { kind: 'claimed', sourceEventId: newId(32) }] as const) {
     const trial = fixture({ claim });
     expect(await trial.observe(event)).toEqual({ kind: 'recorded', result: committed });
-    expect(trial.readFirstPostClaim).toHaveBeenCalledWith(accountId);
+    expect(trial.readFirstPostClaim).toHaveBeenCalledWith({ accountId, occurredAt });
     expect(trial.recordEvidence).toHaveBeenCalledWith(evidence);
   }
 });
@@ -148,4 +149,24 @@ test('an owner refusing current admission does not report a recorded observation
   const trial = fixture({ recorded: { receipt: null, unlocks: [] } });
   expect(await trial.observe(event)).toEqual({ kind: 'ignored' });
   expect(trial.recordEvidence).toHaveBeenCalledTimes(1);
+});
+
+test('durable work reopens only the exact Content locator and never writes for a hidden or mismatched source', async () => {
+  const valid = fixture();
+  expect(await valid.observeLocator(locator)).toEqual({ kind: 'recorded', result: committed });
+  expect(valid.readPublicPostPublication).toHaveBeenCalledWith(locator);
+  expect(valid.readFirstPostClaim).toHaveBeenCalledWith({ accountId, occurredAt });
+  expect(valid.recordEvidence).toHaveBeenCalledWith(evidence);
+
+  const replay = fixture({ existing: committed });
+  expect(await replay.observeLocator(locator)).toEqual({ kind: 'replayed', result: committed });
+  expect(replay.recordEvidence).not.toHaveBeenCalled();
+  expect(replay.readFirstPostClaim).not.toHaveBeenCalled();
+
+  const hidden = fixture({ publication: null });
+  expect(await hidden.observeLocator(locator)).toEqual({ kind: 'ignored' });
+  expect(hidden.recordEvidence).not.toHaveBeenCalled();
+  const wrong = fixture({ publication: { ...opening, sourceEventId: newId(32) } });
+  await expect(wrong.observeLocator(locator)).rejects.toThrow('witness does not match the locator');
+  expect(wrong.recordEvidence).not.toHaveBeenCalled();
 });

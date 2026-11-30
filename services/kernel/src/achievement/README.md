@@ -22,6 +22,12 @@ Content publication for the same author, post, original event and time before re
 or reply. An eligible opening with no first claim waits. Exact committed results are readable for recovery
 even when the original no longer qualifies under current Content disclosure.
 
+The private work adapter checks the Achievement grant at the publication time before enqueueing an exact
+Content locator. The worker reopens current anonymous disclosure before attempting a new evidence write.
+It passes the occurrence time to the claim reader and delegates an existing first claim regardless of current
+Incentive grant. Later observations use a separate workflow from the first-opening reward and its other owner
+actions. The work arguments contain only the event address.
+
 The native admission transaction serializes one account at a time and holds a shared definition policy lock.
 Evidence and all awards resulting from it commit together, ahead of relay acknowledgement. A replay after
 commit reads the existing award IDs for the triggering evidence. Evidence references stay with the awarded

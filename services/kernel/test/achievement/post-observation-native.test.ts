@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAchievementDraft, publishAchievementDefinition } from '../../src/achievement/definitions.ts';
 import { createNativeAchievementPostObservation } from '../../src/achievement/post-observation-native.ts';
+import { achievementPostSource, type AchievementFirstPostClaimInput } from '../../src/achievement/post-observation.ts';
 import { readAchievementProfile } from '../../src/achievement/read.ts';
 import { readUnaffectingProjectionSuffixes, type CloudEvent } from '../../src/events/log.ts';
 import { realmAwareContentAccess } from '../../src/http/kernel.ts';
@@ -60,7 +61,7 @@ test('a public opening followed by a public reply earns one cumulative achieveme
     await publishAchievementDefinition(pool, version);
 
     // The trial account is outside the independently owned first-post Incentive policy.
-    const claimLookups: string[] = [];
+    const claimLookups: AchievementFirstPostClaimInput[] = [];
     const observation = createNativeAchievementPostObservation(
       {
         pool,
@@ -80,7 +81,8 @@ test('a public opening followed by a public reply earns one cumulative achieveme
       return response.value;
     };
     const source = 'approved-post';
-    const receipt = (sourceId: string, event: CloudEvent) => ({ accountId, source, sourceId, eventId: event.id });
+    const receipt = (sourceId: string, event: CloudEvent) =>
+      ({ accountId, source, sourceId, eventId: event.id }) as const;
 
     // Publishing the draft creates the first native contribution and leaves the award pending.
     const thread = await fixture.thread('draft');
@@ -88,8 +90,8 @@ test('a public opening followed by a public reply earns one cumulative achieveme
     const published = await fixture.revise(opening, { visibility: 'published' });
     expect(published.status, JSON.stringify(published.value)).toBe(200);
     const openingEvent = await publication(pool, opening.id);
-    const first = await observe(openingEvent);
-    expect(first).toEqual({ kind: 'recorded', result: { receipt: receipt(opening.id, openingEvent), unlocks: [] } });
+    const first = { receipt: receipt(opening.id, openingEvent), unlocks: [] };
+    expect(await observe(openingEvent)).toEqual({ kind: 'recorded', result: first });
     expect(await member()).toMatchObject({
       rows: [{ ...version, state: 'in-progress', requirements: [{ source, count: 1, required: 2 }] }],
       next: null,
@@ -99,10 +101,12 @@ test('a public opening followed by a public reply earns one cumulative achieveme
     const reply = await fixture.reply(thread.id, 'published');
     const replyEvent = await publication(pool, reply.id);
     expect(replyEvent.id).not.toBe(openingEvent.id);
-    const second = await observe(replyEvent);
-    expect(second).toEqual({
+    const replySource = achievementPostSource(replyEvent);
+    if (!replySource) throw new Error('The original reply has no Achievement locator');
+    const second = { receipt: receipt(reply.id, replyEvent), unlocks: [version] };
+    expect(await observation.runPublication(replySource.locator, { deadline: Date.now() + 30_000 })).toEqual({
       kind: 'recorded',
-      result: { receipt: receipt(reply.id, replyEvent), unlocks: [version] },
+      result: second,
     });
     const earned = await member();
     expect(earned).toMatchObject({
@@ -127,10 +131,10 @@ test('a public opening followed by a public reply earns one cumulative achieveme
     expect(JSON.stringify(stranger.value)).not.toContain(reply.id);
 
     // Reopening both actual events returns their original receipts and preserves the private award.
-    expect(await observe(openingEvent)).toEqual({ ...first, kind: 'replayed' });
-    expect(await observe(replyEvent)).toEqual({ ...second, kind: 'replayed' });
+    expect(await observe(openingEvent)).toEqual({ kind: 'replayed', result: first });
+    expect(await observe(replyEvent)).toEqual({ kind: 'replayed', result: second });
     expect(await member()).toEqual(earned);
-    expect(claimLookups).toEqual([accountId]);
+    expect(claimLookups).toEqual([{ accountId, occurredAt: openingEvent.time }]);
   } finally {
     await fixture.close();
   }
