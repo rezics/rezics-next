@@ -241,7 +241,7 @@ test('retry rechecks the same page and drops earlier actionable metadata when cu
 
 test('A creator recognizes a bounded edition list item by authorized document or subject title revision date and state selects its recognizable target and confirms that same exact edition revision before publication while hidden metadata and uncertain original command custody remain protected', async () => {
   const { publicationFixture, subjectId, editionId, creatorId, postId, revisionId } =
-    await import('../src/stories/patterns/edition-publication/edition-publication-fixtures');
+    await import('../src/stories/content/editions/edition-publication-fixtures');
   const { EditionPublicationController } = await import('../src/content-editions/edition-create');
   const { EditionPublication } = await import('../src/content-editions/edition-create-view');
   const { editionRevisionDate } = await import('../src/content-editions/edition-identity');

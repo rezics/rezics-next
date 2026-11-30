@@ -20,7 +20,7 @@ import {
   knowledgeRevisionId,
   knowledgeSubjectId,
   knowledgeTitle,
-} from '../src/stories/knowledge-document-fixtures';
+} from '../src/stories/content/knowledge/knowledge-document-fixtures';
 
 const cursor = 'opaque +/= token';
 const visitHref = `/en/subjects/${knowledgeSubjectId}/selected-public-knowledge`;

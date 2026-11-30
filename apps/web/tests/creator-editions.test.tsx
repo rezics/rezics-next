@@ -45,7 +45,7 @@ const {
   readCreatorEditionOrigin,
   bindCreatorEditionOriginEdition,
 } = await import('../src/content-editions/creator-edition-origin');
-const { publicationFixture } = await import('../src/stories/patterns/edition-publication/edition-publication-fixtures');
+const { publicationFixture } = await import('../src/stories/content/editions/edition-publication-fixtures');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const previousLocale = getLocale();

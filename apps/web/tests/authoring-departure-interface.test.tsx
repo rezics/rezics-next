@@ -448,7 +448,7 @@ test('real authoring departure preserves drafts and focus, confirms only the cho
 
     // Publication has its own scenario scope beside the conversation writing scenarios.
     {
-      const story = await import('../src/stories/patterns/edition-publication/edition-publication-fixtures');
+      const story = await import('../src/stories/content/editions/edition-publication-fixtures');
       const fixture = await story.publicationFixture('draft');
       const events: string[] = [];
       const retire = fixture.controller.retire;

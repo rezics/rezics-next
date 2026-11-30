@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import { StudioWorkbenchReview } from '../../studio-workbench-review';
+import { StudioWorkbenchReview } from '../../content/studio/studio-workbench-review';
 import bookMeta from '../../hosted-book-reader.stories';
-import knowledgeMeta, { NestedOutline } from '../../knowledge-workspace.stories';
+import knowledgeMeta, { NestedOutline } from '../../content/knowledge/knowledge-workspace.stories';
 
 const Book = bookMeta.component;
 const Knowledge = knowledgeMeta.component;

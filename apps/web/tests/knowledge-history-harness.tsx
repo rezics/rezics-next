@@ -2,7 +2,7 @@ import { expect, mock } from 'bun:test';
 import { useState } from 'react';
 import { dirname } from 'node:path';
 import * as start from '../.storybook/react-start';
-import { knowledgeSubjectId } from '../src/stories/knowledge-document-fixtures';
+import { knowledgeSubjectId } from '../src/stories/content/knowledge/knowledge-document-fixtures';
 import type {
   KnowledgePrivateOperations,
   KnowledgePrivatePageAccess,
