@@ -1,0 +1,156 @@
+import { expect, test } from 'bun:test';
+import { once } from 'node:events';
+import { createServer, request } from 'node:http';
+import { searchProxy } from './support/outcome-proxy.ts';
+
+const bulkPath = '/_bulk?require_alias=true&wait_for_active_shards=all&refresh=wait_for';
+const alias = 'test-subjects-write';
+const id = '7a1d6fc8-f361-4646-8855-9b19bbc63ecd';
+const otherId = '016839c8-f361-4646-8855-9b19bbc63ecd';
+
+async function withProxy(run: (proxy: Awaited<ReturnType<typeof searchProxy>>, seen: string[]) => Promise<void>) {
+  const seen: string[] = [];
+  const origin = createServer(async (incoming, outgoing) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of incoming) chunks.push(Buffer.from(chunk));
+    const body = Buffer.concat(chunks).toString();
+    seen.push(body);
+    outgoing.end(body);
+  });
+  origin.listen({ host: '127.0.0.1', port: 0 });
+  try {
+    await once(origin, 'listening');
+    const address = origin.address();
+    if (!address || typeof address === 'string') throw new Error('Loopback endpoint did not bind');
+    const proxy = await searchProxy('http://127.0.0.1:' + address.port);
+    try {
+      await run(proxy, seen);
+    } finally {
+      await proxy.close();
+    }
+  } finally {
+    const closed = new Promise<void>((resolve) => origin.close(() => resolve()));
+    origin.closeAllConnections();
+    await closed;
+  }
+}
+
+async function reached(gate: { reached: Promise<void> }) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      gate.reached,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Loopback gate was not reached')), 2000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const action = (operation: 'index' | 'delete', index: string, subject: string) =>
+  JSON.stringify({ [operation]: { _index: index, _id: subject } });
+
+function send(url: string, body: string, timeout = 2000) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-ndjson' },
+    body,
+    signal: AbortSignal.timeout(timeout),
+  }).then((reply) => reply.text());
+}
+
+test.each(['index', 'delete'] as const)('bulk %s gates match the exact action in both phases', async (operation) => {
+  await withProxy(async (proxy, seen) => {
+    const gate = { method: 'POST', path: bulkPath, bulkItem: { index: alias, id } } as const;
+    const beforeSend = proxy.barrier({ ...gate, phase: 'request' });
+    const afterSend = proxy.barrier({ ...gate, phase: 'response' });
+    const endpoint = proxy.url + bulkPath;
+    const unrelated = action('index', alias, otherId) + '\n' + action('index', alias, id) + '\n';
+    const differentAlias = action('delete', 'different-write-alias', id) + '\n';
+    const target = [
+      action('index', alias, otherId),
+      '{ "name": "é" }',
+      action(operation, alias, id),
+      ...(operation === 'index' ? ['{ "name": "別" }'] : []),
+      '',
+    ].join('\n');
+    let received = false;
+    const delivery = send(endpoint, target).then((body) => {
+      received = true;
+      return body;
+    });
+    void delivery.catch(() => {});
+    await reached(beforeSend);
+    expect(await send(endpoint, unrelated)).toBe(unrelated);
+    expect(seen).toEqual([unrelated]);
+
+    beforeSend.release();
+    await reached(afterSend);
+    expect(await send(endpoint, differentAlias)).toBe(differentAlias);
+    expect(seen).toEqual([unrelated, target, differentAlias]);
+    expect(received).toBe(false);
+
+    afterSend.release();
+    expect(await delivery).toBe(target);
+  });
+});
+
+test('repeating path gate holds a retried request until released', async () => {
+  await withProxy(async (proxy, seen) => {
+    const path = '/physical-index/_search?allow_partial_search_results=false';
+    const gate = proxy.barrier({ method: 'POST', path, phase: 'request', repeat: true });
+    const endpoint = proxy.url + path;
+    const first = send(endpoint, 'first');
+    void first.catch(() => {});
+    await reached(gate);
+
+    await expect(send(endpoint, 'retry', 100)).rejects.toThrow();
+    expect(seen).toEqual([]);
+    gate.release();
+    expect(await first).toBe('first');
+    expect(await send(endpoint, 'resumed')).toBe('resumed');
+    expect(seen).toEqual(['first', 'resumed']);
+  });
+});
+
+test('a gated alias request can still lose only the selected successful response', async () => {
+  await withProxy(async (proxy, seen) => {
+    const path = '/_aliases';
+    const body = JSON.stringify({ actions: [{ add: { alias } }] });
+    proxy.loseAliasResponse(alias);
+    const gate = proxy.barrier({ method: 'POST', path, phase: 'request', repeat: true });
+    const first = send(proxy.url + path, body);
+    void first.catch(() => {});
+    await reached(gate);
+    gate.release();
+    await expect(first).rejects.toThrow();
+    expect(proxy.lostAliasResponses()).toBe(1);
+    expect(await send(proxy.url + path, body)).toBe(body);
+    expect(seen).toEqual([body, body]);
+  });
+});
+
+test('a large chunked request still forwards while an exact gate is armed', async () => {
+  await withProxy(async (proxy, seen) => {
+    proxy.barrier({ method: 'POST', path: bulkPath, phase: 'request', bulkItem: { index: alias, id } });
+    const content = action('index', alias, otherId) + '\n' + JSON.stringify({ large: 'x'.repeat(1024 * 1024) }) + '\n';
+    const bytes = await new Promise<number>((resolve, reject) => {
+      const outgoing = request(proxy.url + bulkPath, { method: 'POST' }, (reply) => {
+        let size = 0;
+        reply.on('data', (chunk: Buffer) => (size += chunk.length));
+        reply.once('error', reject);
+        reply.once('end', () => resolve(size));
+      });
+      outgoing.once('error', reject);
+      outgoing.setTimeout(2000, () => outgoing.destroy(new Error('Chunked loopback request timed out')));
+      for (let offset = 0; offset < content.length; offset += 65_536) {
+        outgoing.write(content.slice(offset, offset + 65_536));
+      }
+      outgoing.end();
+    });
+    expect(bytes).toBe(content.length);
+    expect(seen).toEqual([content]);
+  });
+});

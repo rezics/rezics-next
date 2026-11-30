@@ -1,8 +1,5 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { createServer, request as httpRequest } from 'node:http';
-import { request as httpsRequest } from 'node:https';
 import type { Persona } from '../../../../../specs/semantic-driver.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { STANDARD_QUESTION_ID } from '../../../src/rating/votes.ts';
@@ -33,7 +30,9 @@ import { createReleasedBookImport } from './released-imports.ts';
 import { assertNativeGenerationCoverage } from './native-generation.ts';
 import { createSubjectSourceKeyPages } from '../../../src/semantic/subject-source-key-pages.ts';
 import { subjectGenerations, subjectIndexName } from '../../../src/search/indices.ts';
-import type { ReleasedTransportBarrier, ReleasedTransportBoundary } from './released-discovery-runtime.ts';
+import { searchProxy } from './outcome-proxy.ts';
+
+export { searchProxy };
 
 export type OwnedResource =
   | OwnedSemanticResource
@@ -70,152 +69,6 @@ function exact(value: unknown, keys: string[]): asserts value is Record<string, 
 }
 function empty(params: unknown) {
   if (params !== undefined) throw new Error('This control takes no parameters');
-}
-
-/** The proxy retains a stable port across a genuine connectivity outage. */
-export async function searchProxy(endpoint: string) {
-  const target = new URL(endpoint);
-  const forward = target.protocol === 'https:' ? httpsRequest : httpRequest;
-  const upstreams = new Set<ReturnType<typeof httpRequest>>();
-  type Gate = ReleasedTransportBoundary & {
-    hit(): void;
-    wait: Promise<void>;
-    release(): void;
-    claimed: boolean;
-  };
-  const gates = new Set<Gate>();
-  let closed = false;
-  let lostAlias: string | undefined;
-  let lostAliasResponses = 0;
-  async function boundary(phase: Gate['phase'], method: string | undefined, path: string | undefined) {
-    const gate = [...gates].find(
-      (gate) => !gate.claimed && gate.phase === phase && gate.method === method && gate.path === path,
-    );
-    if (!gate) return;
-    gate.claimed = true;
-    gate.hit();
-    await gate.wait;
-  }
-  const server = createServer((incoming, outgoing) => {
-    void (async () => {
-      await boundary('request', incoming.method, incoming.url);
-      if (incoming.destroyed || outgoing.destroyed) return;
-      const alias = incoming.method === 'POST' && incoming.url === '/_aliases' ? lostAlias : undefined;
-      const losesAlias =
-        alias === undefined
-          ? Promise.resolve(false)
-          : new Promise<boolean>((resolve, reject) => {
-              const chunks: Buffer[] = [];
-              incoming.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-              incoming.once('error', reject);
-              incoming.once('end', () => {
-                try {
-                  const body = JSON.parse(Buffer.concat(chunks).toString()) as {
-                    actions: { add?: { alias: string } }[];
-                  };
-                  resolve(body.actions.some((action) => action.add?.alias === alias));
-                } catch (error) {
-                  reject(error);
-                }
-              });
-            });
-      void losesAlias.catch(() => outgoing.destroy());
-      const upstream = forward(
-        {
-          protocol: target.protocol,
-          hostname: target.hostname,
-          port: target.port,
-          method: incoming.method,
-          path: incoming.url,
-          headers: incoming.rawHeaders,
-        },
-        (response) => {
-          // Retain the native stream under Node's backpressure while delivery is paused.
-          void boundary('response', incoming.method, incoming.url)
-            .then(async () => {
-              // The actual node has applied this request. Drop only its response to the fixture's read alias.
-              if ((await losesAlias) && lostAlias === alias && response.statusCode === 200) {
-                lostAlias = undefined;
-                lostAliasResponses++;
-                outgoing.destroy();
-                response.destroy();
-                return;
-              }
-              if (outgoing.destroyed) return response.destroy();
-              outgoing.writeHead(response.statusCode!, response.statusMessage, response.rawHeaders);
-              response.pipe(outgoing);
-            })
-            .catch(() => outgoing.destroy());
-        },
-      );
-      upstreams.add(upstream);
-      upstream.once('close', () => upstreams.delete(upstream));
-      upstream.on('error', () => {
-        if (!outgoing.headersSent) outgoing.writeHead(502);
-        outgoing.end();
-      });
-      incoming.pipe(upstream);
-      outgoing.once('close', () => upstream.destroy());
-    })().catch(() => outgoing.destroy());
-  });
-  let port = 0;
-  async function up() {
-    if (server.listening) return;
-    server.listen({ host: '127.0.0.1', port });
-    await once(server, 'listening');
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Search proxy did not bind');
-    port = address.port;
-  }
-  async function down() {
-    for (const upstream of upstreams) upstream.destroy();
-    if (!server.listening) return;
-    const stopped = new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
-    server.closeAllConnections();
-    await stopped;
-  }
-  await up();
-  return {
-    url: `http://127.0.0.1:${port}`,
-    loseAliasResponse(alias: string) {
-      lostAlias = alias;
-    },
-    lostAliasResponses: () => lostAliasResponses,
-    up,
-    down,
-    barrier(input: ReleasedTransportBoundary): ReleasedTransportBarrier {
-      if (closed) throw new Error('Search proxy is closed');
-      if (!['request', 'response'].includes(input.phase) || !input.path.startsWith('/'))
-        throw new Error('Search transport barriers require a phase and an exact absolute HTTP path');
-      if (gates.size >= 16) throw new Error('Search proxy permits at most 16 retained transport barriers');
-      let hit!: () => void;
-      let release!: () => void;
-      const reached = new Promise<void>((resolve) => (hit = resolve));
-      const wait = new Promise<void>((resolve) => (release = resolve));
-      const gate: Gate = {
-        ...input,
-        hit,
-        wait,
-        claimed: false,
-        release() {
-          gates.delete(gate);
-          release();
-        },
-      };
-      gates.add(gate);
-      return { reached, release: gate.release };
-    },
-    releaseBarriers() {
-      for (const gate of gates) gate.release();
-    },
-    async close() {
-      closed = true;
-      for (const gate of gates) gate.release();
-      await down();
-    },
-  };
 }
 
 function supervise(parent: OutcomeRpc) {

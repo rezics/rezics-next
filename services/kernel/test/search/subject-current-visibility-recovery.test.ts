@@ -6,12 +6,13 @@ import type { SearchDriver } from '../../../../specs/search-driver.ts';
 import { assertCompleteSearch } from '../../src/search/complete-search.ts';
 import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import type { SubjectDocument } from '../../src/search/document.ts';
+import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-participant-physical.ts';
 import { readSubjectIndexUuid, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { subjectRelayIntent } from '../../src/search/subject-relay-recovery.ts';
 import { createDriverClient } from './support/driver-client.ts';
-import { searchProxy } from './support/outcome-supervisor.ts';
+import { searchProxy } from './support/outcome-proxy.ts';
 import type { ReleasedTransportBarrier } from './support/released-discovery-runtime.ts';
 
 type Point = { epoch: number | null; position: string };
@@ -73,6 +74,14 @@ async function publishBook(driver: SearchDriver) {
   return { id, title, started, home: subjectPartition(id) };
 }
 
+async function publishInAnotherHome(driver: SearchDriver, blockedHome: number) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const book = await publishBook(driver);
+    if (book.home !== blockedHome) return book;
+  }
+  throw new Error('Could not publish a Book on an independent home');
+}
+
 async function publiclyVisible(driver: SearchDriver, book: Awaited<ReturnType<typeof publishBook>>, deadline: number) {
   const { id, title, started } = book;
   const responses = await eventually(
@@ -96,7 +105,7 @@ async function publiclyVisible(driver: SearchDriver, book: Awaited<ReturnType<ty
   }
 }
 
-test('installed Subject publication settles an original visible Book after its worker loses the bulk ACK', async () => {
+test('installed Subject publication recovers a lost bulk ACK while an independent home completes', async () => {
   const endpoint = process.env.OPENSEARCH_URL;
   const databaseUrl = process.env.DATABASE_URL;
   if (!endpoint || !databaseUrl) throw new Error('Requires the native Search test node and kernel database');
@@ -130,7 +139,7 @@ test('installed Subject publication settles an original visible Book after its w
     );
     if (generation === null) throw new Error('Missing current Subject generation');
     const index = subjectIndexName(prefix, generation);
-    const incarnation = await readSubjectIndexUuid(search, prefix, generation);
+    const { incarnation, writeAlias } = await readSearchWriterPhysicalTarget(search, index);
     const consumer = subjectConsumer(prefix, generation);
     const checkpoint = async (home: number) =>
       (
@@ -166,7 +175,7 @@ test('installed Subject publication settles an original visible Book after its w
     const published = await birth(book);
     const before = await checkpoint(book.home);
     expect(covers(before, published)).toBe(false);
-    const writer = async () =>
+    const writer = async (book: { home: number; id: string }) =>
       (
         await native.query<Writer>(
           `SELECT incarnation,owner_epoch,writer_token,writer_transaction_id,writer_position::text,dispatch_state,
@@ -176,39 +185,44 @@ test('installed Subject publication settles an original visible Book after its w
           [book.home, index, book.id],
         )
       ).rows[0];
-    const visible = async () => {
+    const visible = async ({ id }: { id: string }) => {
       type Hit = { _id: string; _index: string; _version: number; _source: SubjectDocument };
       const { body } = await search.request<{ hits: { hits: Hit[] } }>(
         'POST',
         `/${index}/_search`,
-        { version: true, query: { ids: { values: [book.id] } } },
+        { version: true, query: { ids: { values: [id] } } },
         { query: { allow_partial_search_results: false } },
       );
       assertCompleteSearch(body);
       return body.hits.hits;
     };
-    expect(await writer()).toBeUndefined();
-    expect(await visible()).toEqual([]);
+    expect(await writer(book)).toBeUndefined();
+    expect(await visible(book)).toEqual([]);
 
-    const bulkPath = '/_bulk?require_alias=true&wait_for_active_shards=all&refresh=wait_for';
-    // An expired transport on the old worker must not prove its own dispatch before it is killed.
+    const bulk = {
+      method: 'POST',
+      path: '/_bulk?require_alias=true&wait_for_active_shards=all&refresh=wait_for',
+      bulkItem: { index: writeAlias, id: book.id },
+    } as const;
+    // Repeated attempts to prove the old dispatch stay gated while the other home runs.
     proof = proxy.barrier({
       phase: 'request',
       method: 'POST',
       path: `/${index}/_search?allow_partial_search_results=false`,
+      repeat: true,
     });
-    lostAck = proxy.barrier({ phase: 'response', method: 'POST', path: bulkPath });
+    lostAck = proxy.barrier({ ...bulk, phase: 'response' });
     await driver.indexing('running');
     await reached(lostAck, 'Original Subject bulk did not return from OpenSearch');
-    nextSend = proxy.barrier({ phase: 'request', method: 'POST', path: bulkPath });
+    nextSend = proxy.barrier({ ...bulk, phase: 'request' });
     const replacement = await client.restartWorker({ interrupt: true });
     expect(replacement.interruptedWorker).toEqual({ pid, signal: 'SIGKILL' });
     const nextPid = replacement.resources.filter((item) => item.kind === 'worker_process').at(-1)?.pid;
     expect(nextPid).toBeNumber();
     expect(nextPid).not.toBe(pid);
 
-    const original = await writer();
-    const hits = await visible();
+    const original = await writer(book);
+    const hits = await visible(book);
     expect(hits).toHaveLength(1);
     const hit = hits[0]!;
     expect(hit).toMatchObject({ _index: index, _id: book.id, _source: { id: book.id, names: [book.title] } });
@@ -231,9 +245,39 @@ test('installed Subject publication settles an original visible Book after its w
     });
     expect(await checkpoint(book.home)).toEqual(before);
 
+    await reached(proof, 'Subject worker did not reach the proof boundary for the lost ACK');
+    const independent = await publishInAnotherHome(driver, book.home);
+    const independentBirth = await birth(independent);
+    await eventually(
+      Date.now() + 60_000,
+      'The independent Subject home did not complete while original dispatch proof was held',
+      () => checkpoint(independent.home),
+      (point) => covers(point, independentBirth),
+    );
+    const independentWriter = await writer(independent);
+    expect(independentWriter).toMatchObject({
+      incarnation,
+      owner_epoch: independentBirth.epoch,
+      dispatch_state: 'settled',
+      writer_token: null,
+      visible_transaction_id: expect.any(String),
+    });
+    expect(independentWriter!.visible_transaction_id).toBe(independentWriter!.settled_transaction_id);
+    expect(await visible(independent)).toEqual([
+      expect.objectContaining({
+        _index: index,
+        _id: independent.id,
+        _version: Number(independentWriter!.source_position),
+        _source: expect.objectContaining({ id: independent.id, names: [independent.title] }),
+      }),
+    ]);
+    expect(await writer(book)).toEqual(original);
+    expect(await checkpoint(book.home)).toEqual(before);
+    expect(await visible(book)).toEqual([hit]);
+
     proof.release();
     await reached(nextSend, 'Replacement Subject worker did not resume the current Source batch');
-    const recovered = await writer();
+    const recovered = await writer(book);
     expect(recovered).toMatchObject({
       incarnation,
       owner_epoch: published.epoch,
@@ -249,7 +293,7 @@ test('installed Subject publication settles an original visible Book after its w
     expect(recovered!.writer_transaction_id).not.toBe(original!.writer_transaction_id);
     expect(BigInt(recovered!.writer_position!)).toBeGreaterThan(BigInt(original!.writer_position!));
     expect(await checkpoint(book.home)).toEqual(before);
-    expect(await visible()).toEqual([hit]);
+    expect(await visible(book)).toEqual([hit]);
 
     lostAck.release();
     nextSend.release();
@@ -260,7 +304,7 @@ test('installed Subject publication settles an original visible Book after its w
       () => checkpoint(book.home),
       (current) => covers(current, published),
     );
-    const settled = await writer();
+    const settled = await writer(book);
     expect(settled).toMatchObject({
       incarnation,
       writer_token: null,
@@ -273,7 +317,7 @@ test('installed Subject publication settles an original visible Book after its w
     expect(settled!.visible_position).toBe(settled!.settled_position);
     expect(BigInt(settled!.visible_position!)).toBeGreaterThan(BigInt(settled!.source_position!));
     expect(BigInt(settled!.source_position!)).toBeGreaterThanOrEqual(BigInt(settled!.writer_position!));
-    const current = await visible();
+    const current = await visible(book);
     expect(current).toHaveLength(1);
     expect(current[0]!._version).toBe(Number(settled!.source_position));
     expect(current[0]!._version).toBeGreaterThan(hit._version);
@@ -287,6 +331,7 @@ test('installed Subject publication settles an original visible Book after its w
       }),
     );
     await publiclyVisible(driver, book, deadline);
+    await publiclyVisible(driver, independent, deadline);
     expect((await driver.request('anonymous', 'GET', '/v1/definitions/active')).body).toEqual(release.body);
     expect((await subjectGenerations(search, prefix)).active).toBe(generation);
     expect(await readSubjectIndexUuid(search, prefix, generation)).toBe(incarnation);
