@@ -26,5 +26,7 @@ test('closed, voided, undated, and invalid dates produce no calendar event', () 
   expect(loanCalendarEvent({ ...loan, state: 'returned' }, 'Loan due')).toBeNull();
   expect(loanCalendarEvent({ ...loan, state: 'voided' }, 'Loan due')).toBeNull();
   expect(loanCalendarEvent({ ...loan, state: 'undated', dueOn: null }, 'Loan due')).toBeNull();
+  expect(loanCalendarEvent({ ...loan, state: 'undated' }, 'Loan due')).toBeNull();
+  expect(loanCalendarEvent({ ...loan, returnedOn: '2028-02-27' }, 'Loan due')).toBeNull();
   expect(loanCalendarEvent({ ...loan, dueOn: '2029-02-29' }, 'Loan due')).toBeNull();
 });

@@ -3,7 +3,7 @@ import type { Loan } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { CalendarDayField } from './calendar-day-field';
-import { downloadLoanCalendar } from './loan-calendar-export';
+import { downloadLoanCalendar, loanCalendarDate } from './loan-calendar-export';
 import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -191,12 +191,7 @@ export function LoanControls({
             </p>
           ) : null}
         </div>
-        {loan &&
-        loan.state !== 'returned' &&
-        loan.state !== 'voided' &&
-        loan.returnedOn === null &&
-        loan.dueOn !== null &&
-        originating.isCurrent('copy.list') ? (
+        {loan && loanCalendarDate(loan) && originating.isCurrent('copy.list') ? (
           <form
             key={loan.id}
             data-slot="loan-calendar-form"

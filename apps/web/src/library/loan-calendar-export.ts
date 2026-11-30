@@ -25,20 +25,19 @@ function summaryLine(title: string) {
   return line;
 }
 
-export function loanCalendarEvent(loan: CalendarLoan, title: string, createdAt = new Date()): string | null {
-  if (
-    loan.state === 'returned' ||
-    loan.state === 'voided' ||
-    loan.returnedOn !== null ||
-    loan.dueOn?.length !== 10 ||
-    !title.trim()
-  )
+export function loanCalendarDate(loan: CalendarLoan): string | null {
+  if ((loan.state !== 'due' && loan.state !== 'overdue') || loan.returnedOn !== null || loan.dueOn?.length !== 10)
     return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(loan.dueOn);
   if (!match) return null;
   const year = Number(match[1]);
   if (year === 0 || !isCalendarDate({ year, month: Number(match[2]), day: Number(match[3]) })) return null;
+  return `${match[1]}${match[2]}${match[3]}`;
+}
 
+export function loanCalendarEvent(loan: CalendarLoan, title: string, createdAt = new Date()): string | null {
+  const date = loanCalendarDate(loan);
+  if (!date || !title.trim()) return null;
   const stamp = createdAt
     .toISOString()
     .replace(/[-:]/g, '')
@@ -50,7 +49,7 @@ export function loanCalendarEvent(loan: CalendarLoan, title: string, createdAt =
     'BEGIN:VEVENT',
     `UID:loan-${encodeURIComponent(loan.id)}@rezics.com`,
     `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${match[1]}${match[2]}${match[3]}`,
+    `DTSTART;VALUE=DATE:${date}`,
     summaryLine(title.trim()),
     'CLASS:PRIVATE',
     'TRANSP:TRANSPARENT',
