@@ -102,6 +102,9 @@ Integrate and run the smallest relevant check locally before publishing the targ
 checkout from the current published target if concurrent edits prevent the primary checkout from advancing.
 Record the overlap and fast-forward the primary checkout when the affected work has been integrated.
 
+For a consolidation batch, finish the source changes and resolve their overlaps before checking the combined
+candidate. Repeat a check only when a fix or a changed input makes its earlier result inapplicable.
+
 Before consolidating a worktree, read the assignment and inspect its commits, staged and unstaged changes,
 relevant untracked files, and handoff evidence. Use Git comparisons to locate differences. The responsible
 owner reads the changes in context, resolves overlaps in the owning modules, and integrates coherent
