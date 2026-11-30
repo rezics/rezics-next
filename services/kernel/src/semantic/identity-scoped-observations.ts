@@ -1312,6 +1312,7 @@ export function createIdentityScopedObservations(
             if (
               captured.status === 'pending' &&
               locked.capture_id === captured.frontier.captureId &&
+              locked.frontier !== null &&
               same(locked.frontier, captured.frontier)
             )
               return noEffect(false);
