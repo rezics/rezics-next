@@ -13478,5 +13478,12 @@
   "work_rating_rate": "この作品を評価",
   "work_rating_rate_audience": "自分の評価をつける",
   "work_rating_source": "評価の出典",
-  "work_ratings_title": "評価とレビュー"
+  "work_ratings_title": "評価とレビュー",
+  "moderation_scope_realm_reports": "このコミュニティに関する通報",
+  "moderation_scope_space_reports": "このスペースに関する通報",
+  "report_board_title": "この掲示板を通報",
+  "report_realm_actions": "コミュニティの操作",
+  "report_realm_title": "このコミュニティを通報",
+  "report_space_actions": "スペースの操作",
+  "report_space_title": "このスペースを通報"
 }

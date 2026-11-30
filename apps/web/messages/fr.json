@@ -13478,5 +13478,12 @@
   "work_rating_rate": "Noter cette œuvre",
   "work_rating_rate_audience": "Donner ma note du public",
   "work_rating_source": "Source de la note",
-  "work_ratings_title": "Notes et critiques"
+  "work_ratings_title": "Notes et critiques",
+  "moderation_scope_realm_reports": "Signalements concernant cette communauté",
+  "moderation_scope_space_reports": "Signalements concernant cet espace",
+  "report_board_title": "Signaler ce forum",
+  "report_realm_actions": "Actions de la communauté",
+  "report_realm_title": "Signaler cette communauté",
+  "report_space_actions": "Actions de l’espace",
+  "report_space_title": "Signaler cet espace"
 }

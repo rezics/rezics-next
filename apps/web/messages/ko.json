@@ -13478,5 +13478,12 @@
   "work_rating_rate": "이 작품 평가하기",
   "work_rating_rate_audience": "이용자로서 평가하기",
   "work_rating_source": "평가 출처",
-  "work_ratings_title": "평점과 리뷰"
+  "work_ratings_title": "평점과 리뷰",
+  "moderation_scope_realm_reports": "이 커뮤니티에 대한 신고",
+  "moderation_scope_space_reports": "이 공간에 대한 신고",
+  "report_board_title": "이 게시판 신고",
+  "report_realm_actions": "커뮤니티 작업",
+  "report_realm_title": "이 커뮤니티 신고",
+  "report_space_actions": "공간 작업",
+  "report_space_title": "이 공간 신고"
 }

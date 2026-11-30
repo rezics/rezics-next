@@ -13532,5 +13532,12 @@
   "work_rating_rate": "Rate this work",
   "work_rating_rate_audience": "Rate as an audience member",
   "work_rating_source": "Rating source",
-  "work_ratings_title": "Ratings & reviews"
+  "work_ratings_title": "Ratings & reviews",
+  "moderation_scope_realm_reports": "Reports about this Realm",
+  "moderation_scope_space_reports": "Reports about this Space",
+  "report_board_title": "Report this board",
+  "report_realm_actions": "Realm actions",
+  "report_realm_title": "Report this Realm",
+  "report_space_actions": "Space actions",
+  "report_space_title": "Report this Space"
 }

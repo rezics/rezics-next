@@ -85,6 +85,7 @@ export type SpacePageData = {
   realm: RealmHome | null;
   /** Keeps an absent carrier distinct from a concealed or unavailable one without exposing its identity. */
   realmCarrier?: 'absent' | 'concealed' | 'available' | 'unavailable';
+  reportVerification?: import('../report/contract/contribution-actions').VerificationConfig;
 };
 
 /** Attach localized names for the first semantic type shown beneath each published subject. */

@@ -105,13 +105,23 @@ test('Space and Realm reports retain receipts and dismissed outcomes through the
     const queue = await call(moderator, 'GET', `/v1/${kind}s/${id}/reports?limit=1`);
     expect(queue.status).toBe(200);
     expect(queue.body.reports.map((row: { id: string }) => row.id)).toEqual([reportId]);
+    if (kind === 'space') {
+      expect((await call(moderator, 'GET', '/v1/catalogue/reports?targetKind=space')).status).toBe(404);
+      await seedGovernanceAuthority(system.database.pool, 0, GLOBAL_CONTEXT, moderator.actor.accountId, [
+        'moderation:read_reports',
+      ]);
+    }
     const catalogue = await call(moderator, 'GET', `/v1/catalogue/reports?targetKind=${kind}`);
     expect(catalogue.status).toBe(200);
     expect(catalogue.body.reports.map((row: { id: string }) => row.id)).toContain(reportId);
+    expect((await call(moderator, 'GET', path)).body).toMatchObject({
+      report: { target: resource },
+      inspection: { viewer: { canDismiss: true, canTakeDown: false } },
+    });
     expect((await call(system.actors.other, 'GET', path)).status).toBe(404);
     const dismissKey = crypto.randomUUID();
-    expect((await call(moderator, 'POST', `${path}/$dismiss`, undefined, dismissKey)).status).toBe(200);
-    expect((await call(moderator, 'POST', `${path}/$dismiss`, undefined, dismissKey)).status).toBe(200);
+    expect((await call(moderator, 'POST', `${path}:dismiss`, undefined, dismissKey)).status).toBe(200);
+    expect((await call(moderator, 'POST', `${path}:dismiss`, undefined, dismissKey)).status).toBe(200);
     expect((await call(reporter, 'GET', path)).body.report).toMatchObject({
       target: resource,
       evidence: input.evidence,
@@ -120,7 +130,7 @@ test('Space and Realm reports retain receipts and dismissed outcomes through the
     await seedResourceDenial(system.database.pool, routeOf(id)!, id, moderator.actor.accountId, [
       'moderation:takedown',
     ]);
-    expect((await call(moderator, 'POST', `${path}/$dismiss`, undefined, dismissKey)).status).toBe(404);
+    expect((await call(moderator, 'POST', `${path}:dismiss`, undefined, dismissKey)).status).toBe(404);
     await seedResourceDenial(system.database.pool, routeOf(id)!, id, reporter.actor.accountId, [`${kind}:read`]);
     const retained = await call(reporter, 'GET', path);
     expect(retained.status).toBe(200);

@@ -9,12 +9,15 @@ import {
 } from './board-pins/contract';
 import type { BoardPinAdviceSelection, BoardPinAdviceReference } from './board-pins/advice';
 import type { PageAuthors } from '../identity/read';
+import type { VerificationConfig } from '../report/contract/contribution-actions';
 
 type LoadedCommunityBoardPage = Awaited<ReturnType<typeof loadBoardPageWithAuthors>>;
 export type CommunityBoardPage = Omit<LoadedCommunityBoardPage, 'openingCards' | 'openingRows' | 'authors'> & {
   openingCards?: LoadedCommunityBoardPage['openingCards'];
   openingRows?: LoadedCommunityBoardPage['openingRows'];
   authors: BoardFeedAuthors;
+  reportVerification?: VerificationConfig;
+  canReviewReports?: boolean;
 };
 export type BoardFeedThread = CommunityBoardPage['threads']['threads'][number];
 export type BoardThreadPage = CommunityBoardPage['threads'];

@@ -13478,5 +13478,12 @@
   "work_rating_rate": "Valorar esta obra",
   "work_rating_rate_audience": "Valorar como público",
   "work_rating_source": "Fuente de la valoración",
-  "work_ratings_title": "Valoraciones y reseñas"
+  "work_ratings_title": "Valoraciones y reseñas",
+  "moderation_scope_realm_reports": "Denuncias sobre esta comunidad",
+  "moderation_scope_space_reports": "Denuncias sobre este espacio",
+  "report_board_title": "Denunciar este foro",
+  "report_realm_actions": "Acciones de la comunidad",
+  "report_realm_title": "Denunciar esta comunidad",
+  "report_space_actions": "Acciones del espacio",
+  "report_space_title": "Denunciar este espacio"
 }

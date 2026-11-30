@@ -13478,5 +13478,12 @@
   "work_rating_rate": "Werk bewerten",
   "work_rating_rate_audience": "Als Zuschauer bewerten",
   "work_rating_source": "Quelle der Bewertung",
-  "work_ratings_title": "Bewertungen und Rezensionen"
+  "work_ratings_title": "Bewertungen und Rezensionen",
+  "moderation_scope_realm_reports": "Meldungen zu diesem Realm",
+  "moderation_scope_space_reports": "Meldungen zu diesem Space",
+  "report_board_title": "Dieses Forum melden",
+  "report_realm_actions": "Realm-Aktionen",
+  "report_realm_title": "Diesen Realm melden",
+  "report_space_actions": "Space-Aktionen",
+  "report_space_title": "Diesen Space melden"
 }

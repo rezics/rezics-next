@@ -34,14 +34,35 @@ export function reportSelection(input: Record<string, unknown>): ReportSelection
     order: input.order === 'oldest' ? 'oldest' : 'newest',
   };
 }
-export type ReportReadInput = Partial<ReportSelection> & {
+export type CommunityReportTarget = { kind: 'space' | 'realm'; id: string };
+export type BoardReportReadInput = Partial<ReportSelection> & {
   boardId: string;
+  container?: never;
   threadId?: string;
   postId?: string;
   cursor?: string;
   reportId?: string;
 };
-export function moderationReportInput(boardId: string, search: Record<string, unknown>): ReportReadInput {
+type CommunityReportReadInput = Partial<ReportSelection> & {
+  container: CommunityReportTarget;
+  boardId?: never;
+  threadId?: never;
+  postId?: never;
+  cursor?: string;
+  reportId: string;
+};
+export type ReportReadInput = BoardReportReadInput | CommunityReportReadInput;
+export function communityReportTarget(value: unknown): CommunityReportTarget | null {
+  const target = record(value);
+  return target &&
+    (target.kind === 'space' || target.kind === 'realm') &&
+    typeof target.id === 'string' &&
+    target.id.length > 0 &&
+    target.id.length <= 128
+    ? { kind: target.kind, id: target.id }
+    : null;
+}
+export function moderationReportInput(boardId: string, search: Record<string, unknown>): BoardReportReadInput {
   return {
     boardId,
     ...reportSelection(search),
@@ -58,7 +79,12 @@ export function reportPageIsCurrent(page: { readKey: string }, input: ReportRead
 }
 /** The route uses the same normalized identity as the read, including empty/sparse pages. */
 export function reportReadKey(input: ReportReadInput): string {
-  if (input.reportId) return JSON.stringify(['report-inspection', input.reportId]);
+  if (input.reportId)
+    return JSON.stringify([
+      'report-inspection',
+      input.reportId,
+      ...(input.container ? [input.container.kind, input.container.id] : []),
+    ]);
   const selection = reportSelection(input);
   return JSON.stringify([
     input.boardId,
@@ -98,7 +124,7 @@ function reportResult(result: {
 }
 export type Report = {
   id: string;
-  target: { kind: 'board' | 'thread' | 'post'; id: string };
+  target: { kind: 'board' | 'thread' | 'post' | 'space' | 'realm'; id: string };
   revisionId: string | null;
   reason: string;
   evidence: string | null;
@@ -120,6 +146,10 @@ export type ReportTargetReads = {
   thread: (id: string) => Promise<ReportTargetValue | null>;
   board: (id: string) => Promise<ReportTargetValue | null>;
 };
+
+export function reportTargetsContainer(report: ReportRecord, target: CommunityReportTarget): boolean {
+  return report.target.kind === target.kind && report.target.id === target.id;
+}
 export type ReportTargetValue =
   | null
   | string
@@ -170,7 +200,10 @@ export async function resolveReportTargets(
     [...unique].map(async ([key, target]) => ({
       key,
       kind: target.kind,
-      value: await reads[target.kind](target.id).catch(() => null),
+      value:
+        target.kind === 'space' || target.kind === 'realm'
+          ? null
+          : await reads[target.kind](target.id).catch(() => null),
     })),
   );
 }
@@ -200,14 +233,13 @@ export async function resolveReportedRevisions(
 const auth = (authorization: string) => ({ headers: { authorization }, fetch: { cache: 'no-store' as const } });
 
 export const loadModerationReports = createServerFn({ method: 'GET' })
-  .validator((input: unknown) => {
+  .validator((input: unknown): ReportReadInput => {
     if (!input || typeof input !== 'object') throw notFound();
     const value = input as Record<string, unknown>;
     const reportId =
       typeof value.reportId === 'string' && value.reportId.length > 0 && value.reportId.length <= 128
         ? value.reportId
         : undefined;
-    if (typeof value.boardId !== 'string' || value.boardId.length > 128) throw notFound();
     if (value.threadId !== undefined && (typeof value.threadId !== 'string' || value.threadId.length > 128))
       throw notFound();
     if (value.postId !== undefined && (typeof value.postId !== 'string' || value.postId.length > 128)) throw notFound();
@@ -216,6 +248,24 @@ export const loadModerationReports = createServerFn({ method: 'GET' })
     const selection = reportSelection(value);
     for (const key of ['status', 'targetKind', 'order'] as const)
       if (value[key] !== undefined && value[key] !== selection[key]) throw notFound();
+    if (value.container !== undefined) {
+      const container = communityReportTarget(value.container);
+      if (
+        !container ||
+        !reportId ||
+        value.boardId !== undefined ||
+        value.threadId !== undefined ||
+        value.postId !== undefined
+      )
+        throw notFound();
+      return {
+        ...selection,
+        container,
+        reportId,
+        ...(typeof value.cursor === 'string' && value.cursor ? { cursor: value.cursor } : {}),
+      };
+    }
+    if (typeof value.boardId !== 'string' || value.boardId.length > 128) throw notFound();
     return {
       ...selection,
       boardId: value.boardId,
@@ -281,7 +331,12 @@ export async function readModerationReportPage(
         };
       }
       const inspected = reportInspectionEnvelope(result.data, data.reportId);
-      if (!inspected) {
+      if (
+        !inspected ||
+        (data.container
+          ? !reportTargetsContainer(inspected.report, data.container)
+          : inspected.report.target.kind === 'space' || inspected.report.target.kind === 'realm')
+      ) {
         return {
           reports: [],
           next: null,
@@ -399,7 +454,11 @@ function reportInspectionEnvelope(
     !viewer ||
     rawReport.id !== requestedId ||
     typeof rawTarget.id !== 'string' ||
-    (rawTarget.kind !== 'board' && rawTarget.kind !== 'thread' && rawTarget.kind !== 'post') ||
+    (rawTarget.kind !== 'board' &&
+      rawTarget.kind !== 'thread' &&
+      rawTarget.kind !== 'post' &&
+      rawTarget.kind !== 'space' &&
+      rawTarget.kind !== 'realm') ||
     typeof rawReport.reason !== 'string' ||
     !['actioned', 'dismissed', null].includes(rawReport.outcome as string | null) ||
     typeof rawReport.createdAt !== 'string' ||
@@ -419,6 +478,8 @@ function reportInspectionEnvelope(
     outcome: rawReport.outcome as Report['outcome'],
     resolvedAt: typeof rawReport.resolvedAt === 'string' ? rawReport.resolvedAt : null,
   };
+  const isContainer = report.target.kind === 'space' || report.target.kind === 'realm';
+  if (isContainer && report.revisionId) return null;
   const currentState = current.state as ReportInspectionRead['currentState'];
   if (!['available', 'taken-down', 'erased', 'withheld', 'unavailable'].includes(currentState)) return null;
   const reportedState = revision.state as ReportInspectionRead['currentState'];
@@ -440,9 +501,12 @@ function reportInspectionEnvelope(
     inspection: {
       currentState,
       reportedRevisionState: report.revisionId ? reportedState : null,
-      destination: record(current.destination) as ReportInspectionRead['destination'],
-      canDismiss: viewer.canDismiss,
-      canTakeDown: viewer.canTakeDown,
+      destination:
+        !isContainer && currentState === 'available'
+          ? (record(current.destination) as ReportInspectionRead['destination'])
+          : null,
+      canDismiss: currentState === 'available' && viewer.canDismiss,
+      canTakeDown: !isContainer && currentState === 'available' && viewer.canTakeDown,
     },
   };
 }

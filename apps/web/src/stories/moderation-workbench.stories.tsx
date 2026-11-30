@@ -184,3 +184,57 @@ export const SelectedAppeal: Story = {
     await expect(canvasElement.innerHTML).not.toContain('private-illustrative-appeal-session');
   },
 };
+
+const communityReportId = '0192f3a0-6c1e-7b2a-9d4e-000000000921';
+
+export const SpaceReports: Story = {
+  args: {
+    page: {
+      ...emptyPage,
+      search: workbenchSearch({ scope: 'space', container: 'selected-space', cursor: 'space-report-window' }),
+      cases: [
+        {
+          kind: 'report',
+          id: communityReportId,
+          createdAt: '2026-11-01T10:00:00.000Z',
+          outcome: null,
+          reason: 'spam',
+          evidence: 'The Space introduction links to unrelated advertisements.',
+          statement: null,
+          decisionId: null,
+          target: { kind: 'space', id: 'selected-space' },
+        },
+      ],
+    },
+    queueWindow: { previous: true, refresh: true, first: true },
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(view.getByText(m.moderation_scope_space_reports())).toBeVisible();
+    await expect(view.getByText('The Space introduction links to unrelated advertisements.')).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.moderation_workbench_queue_appeals() })).not.toBeInTheDocument();
+    const link = view.getByRole('link', { name: m.moderation_workbench_open_case({ id: communityReportId }) });
+    const href = new URL(link.getAttribute('href')!, window.location.origin);
+    await expect(href.searchParams.get('scope')).toBe('space');
+    await expect(href.searchParams.get('container')).toBe('selected-space');
+    await expect(href.searchParams.get('cursor')).toBe('space-report-window');
+  },
+};
+
+export const RealmReportsDenied: Story = {
+  args: {
+    page: {
+      ...emptyPage,
+      state: 'denied',
+      search: workbenchSearch({ scope: 'realm', container: 'selected-realm' }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(view.getByText(m.moderation_scope_realm_reports())).toBeVisible();
+    await expect(view.getByRole('status')).toHaveTextContent(m.moderation_workbench_denied());
+    await expect(
+      view.queryByRole('link', { name: m.moderation_workbench_open_case({ id: communityReportId }) }),
+    ).not.toBeInTheDocument();
+  },
+};

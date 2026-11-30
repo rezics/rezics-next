@@ -826,13 +826,7 @@ async function moderationReportParentAllowed(
 ): Promise<boolean> {
   if (context.actor.kind !== 'account') return false;
   if (target.kind === 'subject') return (await inspectCatalogue(dependencies, context)).value;
-  if (target.kind === 'space' || target.kind === 'realm') {
-    const check = await communityReportReadCheck(dependencies, target, context);
-    return snapshot(dependencies, target.id, context.deadline, async (client) => {
-      const facts = await communityReportTargetFacts(client, target);
-      return !!facts && (await check(client));
-    }).then(({ value }) => value);
-  }
+  if (target.kind === 'space' || target.kind === 'realm') return (await inspect(dependencies, target, context)).value;
   const check = await accessCheck(
     dependencies.access,
     context.actor,

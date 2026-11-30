@@ -206,6 +206,7 @@ export function ModerationReportsPage(props: {
     );
   const { page } = current;
   const input = page.input;
+  if (!input.boardId) return null;
   return (
     <div
       onClickCapture={(event) => {

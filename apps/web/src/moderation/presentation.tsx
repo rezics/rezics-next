@@ -45,18 +45,22 @@ export function ModerationScope({
   label,
   admitted,
 }: {
-  kind: 'board' | 'catalogue';
+  kind: 'board' | 'catalogue' | 'space' | 'realm';
   id?: string;
   label?: string | null | undefined;
   admitted: boolean;
 }) {
+  const scopeLabel = {
+    board: m.moderation_queue_board,
+    catalogue: m.moderation_scope_catalogue,
+    space: m.moderation_scope_space_reports,
+    realm: m.moderation_scope_realm_reports,
+  }[kind];
   return (
     <div className="min-w-0 space-y-2 border-l-2 border-primary pl-4">
       <p className="text-xs font-medium text-muted-foreground">{m.moderation_scope_label()}</p>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <p className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
-          {label || (kind === 'board' ? m.moderation_queue_board() : m.moderation_scope_catalogue())}
-        </p>
+        <p className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{label || scopeLabel()}</p>
         {admitted ? <Badge variant="secondary">{m.moderation_admission_current()}</Badge> : null}
       </div>
       {id ? (

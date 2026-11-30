@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 
 import { chromium, type Browser, type Page, type Request as BrowserRequest } from 'playwright';
-import type { KernelClient } from '@rezics/client';
+import type { BoardPageResponse, KernelClient } from '@rezics/client';
+import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import { threadHref } from '../src/threads/thread-href';
 
 const app = join(import.meta.dir, '..');
@@ -39,6 +40,7 @@ const assertions = new Set<string>();
 const tokenRequests: string[] = [];
 const grantResources: string[] = [];
 const accessTokens: string[] = [];
+const accessSubjects = new Map<string, string>();
 const idTokens: string[] = [];
 const revoked: string[] = [];
 let counter = 0;
@@ -113,6 +115,8 @@ const calls: Call[] = [];
 let refusal: 403 | 422 | 429 | 503 | undefined;
 let closed = false;
 let scriptLoads = 0;
+let admitBoardReader: Promise<void> | undefined;
+let onBoardReaderRequest: (() => void) | undefined;
 function problem(status: 403 | 422 | 429 | 503 | 404): Problem {
   const code = (
     {
@@ -211,6 +215,7 @@ const fake = Bun.serve({
       family.current = refresh;
       families.set(refresh, family);
       accessTokens.push(access);
+      accessSubjects.set(access, family.sub);
       const body: Record<string, unknown> = {
         access_token: access,
         token_type: 'Bearer',
@@ -297,12 +302,71 @@ const fake = Bun.serve({
     });
     if (request.method === 'GET') {
       if (url.pathname === `/v1/boards/${id(1)}`) return json(board);
+      if (url.pathname === `/v1/boards/${id(1)}/page`) {
+        const signedIn = request.headers.has('authorization');
+        if (signedIn) {
+          onBoardReaderRequest?.();
+          await admitBoardReader;
+        }
+        const page = {
+          ...board,
+          pinRevision: '0',
+          pinnedThreads: [],
+          threads: [],
+          next: null,
+          rankRefreshedAt: null,
+          reactionsAsOf: null,
+          viewer: { participation: signedIn ? 'allowed' : 'sign-in' },
+          actions: { createThread: signedIn ? 'allowed' : 'sign-in' },
+        } satisfies BoardPageResponse;
+        return json(page);
+      }
       if (url.pathname === `/v1/boards/${id(1)}/threads`) {
         const page: Threads = { threads: [current.thread], next: null };
         return json(page);
       }
       if (url.pathname === `/v1/threads/${current.thread.id}`) return json(current);
       if (url.pathname === `/v1/threads/${current.thread.id}/posts`) return json(posts);
+      if (url.pathname === `/v1/threads/${current.thread.id}/reading-page`) {
+        const page = authoredReadingPage(current.thread, posts.posts);
+        const viewer = accessSubjects.get(request.headers.get('authorization')?.slice('Bearer '.length) ?? '');
+        if (viewer) page.viewer = { kind: 'account', id: viewer };
+        return json(page);
+      }
+      if (url.pathname === `/v1/reports/${id(500)}`) {
+        const reporterId = accessSubjects.get(request.headers.get('authorization')?.slice('Bearer '.length) ?? '');
+        if (reporterId !== id(90)) return json(problem(403), 403);
+        return Response.json(
+          {
+            report: {
+              id: id(500),
+              target: { kind: 'board', id: id(1) },
+              revisionId: null,
+              reason: 'spam',
+              evidence: null,
+              reporterId,
+              createdAt: metadata.createdAt,
+              resolvedAt: null,
+              outcome: null,
+              targetAvailability: 'available',
+            },
+          },
+          { headers: { 'cache-control': 'no-store', 'rezics-session-token': 'report-test-session' } },
+        );
+      }
+    }
+    if (request.method === 'POST' && url.pathname === '/v1/viewerActions') {
+      const subject = accessSubjects.get(request.headers.get('authorization')?.slice('Bearer '.length) ?? '');
+      const { resources } = body as { resources: { type: string; id: string }[] };
+      return json({
+        resources: resources.map((resource) => ({
+          ...resource,
+          viewerActions:
+            subject === 'board-moderator' && resource.type === 'content.board' && resource.id === id(1)
+              ? [{ action: 'moderation:read_reports', operations: ['board.reports'] }]
+              : [],
+        })),
+      });
     }
     if (request.method === 'POST' && url.pathname === '/v1/reports') {
       if (refusal)
@@ -385,8 +449,12 @@ async function signIn(
 
 let browser: Browser | undefined;
 // Browser context and hydration steps copied from the existing browser tests.
-async function open(path: string, signedIn = true): Promise<{ page: Page; access: string | undefined }> {
-  const auth = signedIn ? await signIn(path) : undefined;
+async function open(
+  path: string,
+  signedIn = true,
+  options: { waitUntil?: 'domcontentloaded' | 'networkidle'; subject?: string; locale?: string } = {},
+): Promise<{ page: Page; access: string | undefined }> {
+  const auth = signedIn ? await signIn(path, options.subject ? { sub: options.subject } : {}) : undefined;
   if (auth) {
     expect([302, 303], 'OpenID callback setup').toContain(auth.answer.status);
     expect(auth.session, 'signed-in session setup').toBeTruthy();
@@ -397,6 +465,7 @@ async function open(path: string, signedIn = true): Promise<{ page: Page; access
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
     javaScriptEnabled: true,
+    ...(options.locale ? { locale: options.locale } : {}),
   });
   if (auth?.session)
     await context.addCookies([
@@ -411,7 +480,7 @@ async function open(path: string, signedIn = true): Promise<{ page: Page; access
       },
     ]);
   const page = await context.newPage();
-  await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
+  await page.goto(`${origin}${path}`, { waitUntil: options.waitUntil ?? 'networkidle' });
   await hydrated(page);
   return { page, access: auth ? accessTokens.at(-1) : undefined };
 }
@@ -423,7 +492,7 @@ afterAll(async () => {
   fake.stop(true);
   await server?.stop();
 });
-const writes = () => calls.filter((call) => call.method === 'POST');
+const writes = () => calls.filter((call) => call.method === 'POST' && call.path === '/v1/reports');
 const submit = (page: Page) => page.getByRole('button', { name: 'Submit report', exact: true });
 const details = (page: Page) => page.getByRole('textbox', { name: 'Additional details' });
 async function report(page: Page, index = 1) {
@@ -439,6 +508,123 @@ async function eventually(check: () => boolean) {
   while (!check() && Date.now() < deadline) await Bun.sleep(50);
   expect(check()).toBe(true);
 }
+
+test(
+  'Board reporting waits for the current signed-in page and opens its private receipt after document hydration',
+  async () => {
+    reset();
+    const reader = Promise.withResolvers<void>();
+    const reading = Promise.withResolvers<void>();
+    admitBoardReader = reader.promise;
+    onBoardReaderRequest = reading.resolve;
+    let boardPage: Page | undefined;
+    const opening = open(`/en/boards/${id(1)}`, true, {
+      subject: id(90),
+      waitUntil: 'domcontentloaded',
+    });
+    try {
+      await Promise.race([
+        reading.promise,
+        opening.then(() => {
+          throw new Error('Board opened without the current signed-in native read');
+        }),
+      ]);
+      expect(writes()).toHaveLength(0);
+      reader.resolve();
+      const { page, access } = await opening;
+      boardPage = page;
+      const actions = page.getByRole('button', { name: 'Board actions', exact: true });
+      const ready = actions.and(page.locator(':enabled'));
+      await ready.waitFor();
+      await ready.press('Enter');
+      expect(await page.getByRole('menuitem', { name: 'Discussions', exact: true }).getAttribute('href')).toBe(
+        `/en/boards/${id(1)}`,
+      );
+      expect(await page.getByRole('menuitem', { name: 'Moderator workbench', exact: true }).count()).toBe(0);
+      await page.getByRole('menuitem', { name: 'Report this board', exact: true }).press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'Report this board', exact: true });
+      await dialog.getByRole('radio', { name: 'Spam', exact: true }).check();
+      await verify(page);
+      await submit(page).click();
+      await dialog.getByRole('status', { name: 'Thank you for your report.', exact: true }).waitFor();
+      expect(writes()).toHaveLength(1);
+      expect(writes()[0]).toMatchObject({
+        path: '/v1/reports',
+        authorization: `Bearer ${access}`,
+        body: { target: { kind: 'board', id: id(1) }, reason: 'spam', botToken: expect.stringMatching(/^token-/) },
+      });
+      expect(writes()[0]?.body).not.toHaveProperty('revisionId');
+
+      const statusLink = page.getByRole('link', { name: 'View report status', exact: true });
+      await page.keyboard.press('Escape');
+      const receiptPath = `/en/moderation/reports/${id(500)}`;
+      await Promise.all([
+        page.waitForURL((url) => url.pathname === receiptPath, { waitUntil: 'domcontentloaded', timeout: 120_000 }),
+        statusLink.click(),
+      ]);
+      await hydrated(page);
+      await page.getByRole('article', { name: 'Your report', exact: true }).waitFor();
+      expect(calls.filter((call) => call.method === 'GET' && call.path === `/v1/reports/${id(500)}`)).toEqual([
+        expect.objectContaining({ authorization: `Bearer ${access}` }),
+      ]);
+    } finally {
+      reader.resolve();
+      admitBoardReader = undefined;
+      onBoardReaderRequest = undefined;
+      const page = boardPage ?? (await opening.catch(() => undefined))?.page;
+      await page?.context().close();
+    }
+  },
+  timeout,
+);
+
+test(
+  'a Board moderator sees the queue for the exact admitted Board',
+  async () => {
+    reset();
+    const { page, access } = await open(`/en/boards/${id(1)}`, true, {
+      subject: 'board-moderator',
+      waitUntil: 'domcontentloaded',
+    });
+    try {
+      const actions = page.getByRole('button', { name: 'Board actions', exact: true }).and(page.locator(':enabled'));
+      await actions.click();
+      const href = await page.getByRole('menuitem', { name: 'Moderator workbench', exact: true }).getAttribute('href');
+      expect(href).toBeTruthy();
+      const queue = new URL(href!, page.url());
+      expect(queue.pathname).toBe('/en/moderation/workbench');
+      expect(queue.searchParams.get('queue')).toBe('reports');
+      expect(queue.searchParams.get('board')).toBe(id(1));
+      const advice = calls.filter((call) => call.path === '/v1/viewerActions');
+      expect(advice).toHaveLength(1);
+      expect(advice[0]).toMatchObject({
+        body: { resources: [{ type: 'content.board', id: id(1) }] },
+        authorization: `Bearer ${access}`,
+      });
+    } finally {
+      await page.context().close();
+    }
+  },
+  timeout,
+);
+
+test(
+  'a public Board menu keeps its localized discussion and report entry points',
+  async () => {
+    const { page } = await open(`/fr/boards/${id(1)}`, false, { locale: 'fr' });
+    try {
+      await page.getByRole('button', { name: 'Actions du forum', exact: true }).click();
+      expect(await page.getByRole('menuitem', { name: 'Discussions', exact: true }).getAttribute('href')).toBe(
+        `/fr/boards/${id(1)}`,
+      );
+      await page.getByRole('menuitem', { name: 'Signaler ce forum', exact: true }).waitFor();
+      expect(await page.getByRole('menuitem', { name: 'Signalements de modération', exact: true }).count()).toBe(0);
+    } finally {
+      await page.context().close();
+    }
+  },
+  timeout,
+);
 
 test(
   'a reader reports a post from the more-actions menu with a reason, verification and details',

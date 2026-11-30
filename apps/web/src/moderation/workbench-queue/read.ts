@@ -15,7 +15,13 @@ import {
   type PrivateReaderRead,
 } from '../private-reader-lifetime';
 import { readModerationAppealPage, type Appeal, type AppealPage, type AppealProvenance } from '../appeals-read';
-import { readModerationReports, type Report, type ResolvedReportTarget } from '../reports-read';
+import {
+  readModerationReports,
+  reportTargetsContainer,
+  type CommunityReportTarget,
+  type Report,
+  type ResolvedReportTarget,
+} from '../reports-read';
 import { historySource, readWorkbenchHistory, type HistoryRead, type HistorySource } from '../workbench-history/read';
 import { nativeModerationDirectory } from './native-directory';
 import {
@@ -44,7 +50,7 @@ export type WorkbenchCase = {
   evidence: string | null;
   statement: string | null;
   decisionId: string | null;
-  target: { kind: 'board' | 'thread' | 'post' | 'subject'; id: string };
+  target: Report['target'] | { kind: 'subject'; id: string };
 };
 export type WorkbenchDirectoryItem = { id: string; title: string | null };
 export type WorkbenchReadState = 'ready' | 'denied' | 'unavailable' | 'stale';
@@ -91,6 +97,11 @@ export type WorkbenchNativeSource = {
     },
   ) => Promise<{ reports: Report[]; next: string | null }>;
   boardAppeals: (boardId: string, cursor?: string, inspect?: string) => Promise<AppealPage>;
+  containerReports?: (
+    target: CommunityReportTarget,
+    cursor: string | undefined,
+    selection: { status: 'pending' | 'resolved'; order: WorkbenchSearch['order'] },
+  ) => Promise<{ reports: Report[]; next: string | null }>;
   catalogueReports: (
     cursor: string | undefined,
     selection: { status: 'pending' | 'resolved'; order: WorkbenchSearch['order'] },
@@ -235,6 +246,24 @@ export async function readWorkbench(
     });
     return { ...identity, state: 'ready', ...idle, cases: bounded(page.reports).map(reportCase), next: page.next };
   }
+  if (scope.kind === 'container') {
+    if (!source.containerReports || search.queue === 'appeals') return { ...identity, state: 'unavailable', ...idle };
+    const page = await source.containerReports(scope.target, search.cursor, {
+      status: search.queue === 'resolved' ? 'resolved' : 'pending',
+      order: search.order,
+    });
+    signal?.throwIfAborted();
+    const reports = bounded(page.reports);
+    if (reports.some((report) => !reportTargetsContainer(report, scope.target)))
+      throw new WorkbenchReadFailure('unavailable');
+    return {
+      ...identity,
+      state: 'ready',
+      ...idle,
+      cases: reports.map(reportCase),
+      next: boundedQueueContinuation(page.next),
+    };
+  }
   if (search.queue === 'appeals') {
     const page = await source.boardAppeals(scope.boardId, search.cursor, search.case);
     const listed = bounded(page.appeals).flatMap((appeal) => {
@@ -300,6 +329,31 @@ function nativeSource(
         { boardId, status: selection.status, targetKind: selection.targetKind, order: selection.order },
       );
       return { ...page, next: boundedQueueContinuation(page.next) };
+    },
+    async containerReports(target, cursor, selection) {
+      const options = {
+        ...headers,
+        query: {
+          ...selection,
+          targetKind: target.kind,
+          limit: WORKBENCH_PAGE_SIZE,
+          ...(cursor ? { cursor } : {}),
+        },
+      };
+      const result =
+        target.kind === 'space'
+          ? await client.spaces({ spaceId: target.id }).reports.get(options)
+          : await client.realms({ realmId: target.id }).reports.get(options);
+      if (result.error) throw new WorkbenchReadFailure(listFailure(result.status, result.error.value));
+      if (!result.data) throw new WorkbenchReadFailure('unavailable');
+      return {
+        reports: result.data.reports.map((row) => {
+          if (!reportTargetsContainer(row, target)) throw new WorkbenchReadFailure('unavailable');
+          const { id, revisionId, reason, evidence, createdAt, outcome, resolvedAt } = row;
+          return { id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt };
+        }),
+        next: result.data.next,
+      };
     },
     async boardAppeals(boardId, cursor, inspect) {
       const page = await readModerationAppealPage(
@@ -434,7 +488,7 @@ export async function prepareWorkbenchRead(
 
 export function workbenchQueueScope(
   search: WorkbenchSearch,
-): Extract<WorkbenchScope, { kind: 'board' | 'catalogue' }> | null {
+): Extract<WorkbenchScope, { kind: 'board' | 'catalogue' | 'container' }> | null {
   const scope = workbenchScope(search);
-  return scope.kind === 'board' || scope.kind === 'catalogue' ? scope : null;
+  return scope.kind === 'none' || scope.kind === 'realm' ? null : scope;
 }

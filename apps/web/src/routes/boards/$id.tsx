@@ -103,11 +103,13 @@ function BoardPage() {
   const search = Route.useSearch();
   const sort = boardSortFromSearch(search.sort);
   const credentialMode = page.caller.credentialMode;
+  const signedIn = session.state === 'signed-in' && !!session.subject;
+  const refreshForSession = credentialMode === 'anonymous' && signedIn;
   const returnTo = boardRequestHref(getLocale(), id, boardSearch(search));
   return (
     <BoardPageCallerHost
       result={page}
-      refreshForSession={credentialMode === 'anonymous' && session.state === 'signed-in' && !!session.subject}
+      refreshForSession={refreshForSession}
       input={{
         id,
         ...(search.cursor === undefined ? {} : { cursor: search.cursor }),
@@ -143,7 +145,15 @@ function BoardPage() {
                 {...(search.returnTo ? { preparedReturnTo: search.returnTo } : {})}
               />
             )}
-            overflow={<BoardCommunityMenu boardId={id} signedIn={session.state === 'signed-in'} />}
+            overflow={
+              <BoardCommunityMenu
+                boardId={currentPage.board.id}
+                canReviewReports={currentPage.canReviewReports === true}
+                waitingForReader={session.state === 'unknown' || refreshForSession}
+                sourceIsCurrent={slowModeSource.current}
+                {...(currentPage.reportVerification ? { verification: currentPage.reportVerification } : {})}
+              />
+            }
             postingInterval={
               session.state === 'signed-in' ? (
                 <SlowModeSetting

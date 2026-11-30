@@ -1,11 +1,19 @@
 import { fromPlainText } from '@rezics/document';
 import { routeOf } from '../../../../services/kernel/src/route/route.ts';
-import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { currentNativeLifecycle } from './lifecycle.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 const globalContext = '00000000-0000-8000-8000-000000000000';
-const personas = ['moderation-alice', 'moderation-author', 'moderator', 'appeal-moderator', 'outsider'] as const;
+export const nativeReportTurnstileSiteKey = '1x00000000000000000000AA';
+const personas = [
+  'moderation-alice',
+  'moderation-author',
+  'moderator',
+  'appeal-moderator',
+  'outsider',
+  'editor',
+] as const;
 type Persona = (typeof personas)[number];
 type Identity = { accountId: string; email: string; authorization: string };
 
@@ -13,6 +21,8 @@ export type NativeModerationFixture = {
   stack: NativeWebStack;
   auth: NativeAuthStack;
   identities: Record<Persona | 'governor', Identity>;
+  spaceId: string;
+  realmId: string;
   boardId: string;
   unrelatedBoardId: string;
   threadId: string;
@@ -50,11 +60,6 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
     close: () => turnstile.stop(true),
     force: () => turnstile.stop(true),
   });
-  const originalSiteKey = process.env.TURNSTILE_SITE_KEY;
-  const originalScriptUrl = process.env.TURNSTILE_SCRIPT_URL;
-  process.env.TURNSTILE_SITE_KEY = '1x00000000000000000000AA';
-  process.env.TURNSTILE_SCRIPT_URL = `${turnstile.url.origin}/api.js`;
-
   let stack: NativeWebStack | undefined;
   let auth: NativeAuthStack | undefined;
   let stopped = false;
@@ -71,24 +76,11 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
       }
     }
   };
-  const restoreEnvironment = () => {
-    if (originalSiteKey === undefined) delete process.env.TURNSTILE_SITE_KEY;
-    else process.env.TURNSTILE_SITE_KEY = originalSiteKey;
-    if (originalScriptUrl === undefined) delete process.env.TURNSTILE_SCRIPT_URL;
-    else process.env.TURNSTILE_SCRIPT_URL = originalScriptUrl;
-  };
-
   try {
-    stack = await startNativeWebStack();
-  } catch (error) {
-    await stop().catch(() => {});
-    throw error;
-  } finally {
-    // The Worker process captured these bindings at startup; the test process no longer needs them.
-    restoreEnvironment();
-  }
-
-  try {
+    await prepareNativeAuthMessages();
+    stack = await startNativeWebStack({
+      reportVerification: { siteKey: nativeReportTurnstileSiteKey, scriptUrl: `${turnstile.url.origin}/api.js` },
+    });
     const identities = Object.fromEntries(
       await Promise.all(
         [...personas, 'governor' as const].map(
@@ -103,6 +95,7 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
       body: unknown,
       persona: string,
       extraHeaders: Record<string, string> = {},
+      operation = `${method} ${path} as ${persona}`,
     ): Promise<T> {
       const response = await stack!.kernel(
         path,
@@ -117,7 +110,7 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
         },
         persona,
       );
-      return responseValue<T>(response, `${method} ${path} as ${persona}`);
+      return responseValue<T>(response, operation);
     }
 
     async function grant(accountId: string, actions: string[], resource = { route: 0, id: globalContext }) {
@@ -131,10 +124,13 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
           valid: '(,)',
         },
         'governor',
+        {},
+        `Grant ${actions.join(', ')} on ${resource.id} as governor`,
       );
     }
 
     await grant(identities['moderation-author'].accountId, ['space:create', 'realm:create', 'subject:create']);
+    await grant(identities.editor.accountId, ['moderation:read_reports']);
 
     const { space } = await command<{ space: { spaceId: string } }>(
       '/v1/spaces',
@@ -229,19 +225,34 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
 
     const boardResource = { route: routeOf(boardId)!, id: boardId };
     const postResource = { route: routeOf(postId)!, id: postId };
-    await grant(identities['moderation-alice'].accountId, ['report:create'], postResource);
+    for (const id of [space.spaceId, realm.realmId]) {
+      await grant(identities.moderator.accountId, ['moderation:read_reports', 'moderation:takedown'], {
+        route: routeOf(id)!,
+        id,
+      });
+    }
     await grant(identities.moderator.accountId, ['moderation:read_reports'], postResource);
-    await grant(identities['appeal-moderator'].accountId, ['moderation:read_reports'], boardResource);
+    await grant(
+      identities['appeal-moderator'].accountId,
+      ['moderation:read_reports', 'moderation:takedown'],
+      boardResource,
+    );
     await grant(identities['appeal-moderator'].accountId, ['moderation:read_reports'], postResource);
     for (const persona of ['moderator', 'appeal-moderator'] as const) {
       await grant(identities[persona].accountId, ['moderation:takedown'], postResource);
     }
 
-    auth = await startAuthStack(stack);
+    auth = await startAuthStack(stack, {
+      preparedMessages: true,
+      useHeadlessShell: true,
+      webTurnstileOrigin: turnstile.url.origin,
+    });
     return {
       stack,
       auth,
       identities,
+      spaceId: space.spaceId,
+      realmId: realm.realmId,
       boardId,
       unrelatedBoardId,
       threadId: thread.id,

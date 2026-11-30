@@ -1,13 +1,18 @@
-import { createFileRoute, useNavigate, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
+import { createFileRoute, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { m } from '../../paraglide/messages.js';
+import { localizeHref } from '../../paraglide/runtime.js';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { ClosedErrorPage } from '../../shell/closed';
 import { createWorkbenchLoader } from '../../moderation/workbench-queue/route-loader';
 import { WorkbenchRoutePage } from '../../moderation/workbench-queue/route-page';
-import { workbenchSearch } from '../../moderation/workbench-queue/scope';
+import {
+  workbenchQueueHref,
+  workbenchQueueSearchParams,
+  workbenchSearch,
+} from '../../moderation/workbench-queue/scope';
 import { WorkbenchPreparing, WorkbenchView } from '../../moderation/workbench-queue/view';
 
 export const Route = createFileRoute('/moderation/workbench')({
@@ -16,8 +21,8 @@ export const Route = createFileRoute('/moderation/workbench')({
   pendingMinMs: 0,
   staleTime: 0,
   gcTime: 0,
-  validateSearch: workbenchSearch,
-  loaderDeps: ({ search }) => search,
+  validateSearch: (search) => Object.fromEntries(workbenchQueueSearchParams(workbenchSearch(search))),
+  loaderDeps: ({ search }) => workbenchSearch(search),
   loader: createWorkbenchLoader(),
   head: ({ match }) =>
     pageHead({ title: m.moderation_workbench_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
@@ -27,12 +32,11 @@ export const Route = createFileRoute('/moderation/workbench')({
 });
 
 function WorkbenchRoute() {
-  return <WorkbenchRoutePage page={Route.useLoaderData()} search={Route.useSearch()} />;
+  return <WorkbenchRoutePage page={Route.useLoaderData()} search={Route.useLoaderDeps()} />;
 }
 
 function WorkbenchError({ error, reset }: ErrorComponentProps) {
-  const search = Route.useSearch();
-  const navigate = useNavigate({ from: '/moderation/workbench' });
+  const search = Route.useLoaderDeps();
   const router = useRouter();
   if (isPlatformClosedError(error)) return <ClosedErrorPage error={error} />;
   return (
@@ -47,7 +51,7 @@ function WorkbenchError({ error, reset }: ErrorComponentProps) {
         cases: [],
         next: null,
       }}
-      onSearch={(next) => void navigate({ search: workbenchSearch(next) })}
+      onSearch={(next) => void router.navigate({ href: localizeHref(workbenchQueueHref(next)) })}
       onRetry={() =>
         void router.invalidate({ sync: true }).then(
           () => reset(),

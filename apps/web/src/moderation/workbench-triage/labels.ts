@@ -29,6 +29,8 @@ export function workbenchTriageTargetKind(kind: WorkbenchCase['target']['kind'])
   if (kind === 'post') return m.reporter_status_post();
   if (kind === 'thread') return m.reporter_status_thread();
   if (kind === 'board') return m.reporter_status_board();
+  if (kind === 'space') return m.reporter_status_space();
+  if (kind === 'realm') return m.reporter_status_realm();
   return m.moderation_workbench_triage_target_subject();
 }
 

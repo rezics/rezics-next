@@ -20,7 +20,8 @@ type WorkbenchAddress = string | null;
 type WorkbenchQueueKindWindow = Extract<WorkbenchQueueKind, 'reports' | 'resolved'>;
 
 type QueueIdentity = {
-  boardId: string;
+  scopeKind: 'board' | 'space' | 'realm';
+  scopeId: string;
   realm?: string;
   queue: WorkbenchQueueKindWindow;
   targetKind: WorkbenchSearch['targetKind'];
@@ -95,10 +96,15 @@ const histories = new WeakMap<QueryClient, WorkbenchQueueWindowHistory>();
 
 function identityOf(search: WorkbenchSearch): QueueIdentity | null {
   const scope = workbenchScope(search);
-  if (scope.kind !== 'board' || (search.queue !== 'reports' && search.queue !== 'resolved')) return null;
+  if (
+    (scope.kind !== 'board' && scope.kind !== 'container') ||
+    (search.queue !== 'reports' && search.queue !== 'resolved')
+  )
+    return null;
   return {
-    boardId: scope.boardId,
-    ...(scope.realmId ? { realm: scope.realmId } : {}),
+    scopeKind: scope.kind === 'board' ? 'board' : scope.target.kind,
+    scopeId: scope.kind === 'board' ? scope.boardId : scope.target.id,
+    ...(scope.kind === 'board' && scope.realmId ? { realm: scope.realmId } : {}),
     queue: search.queue,
     targetKind: search.targetKind,
     order: search.order,
@@ -110,7 +116,8 @@ function identityOf(search: WorkbenchSearch): QueueIdentity | null {
 
 function sameIdentity(a: QueueIdentity, b: QueueIdentity): boolean {
   return (
-    a.boardId === b.boardId &&
+    a.scopeKind === b.scopeKind &&
+    a.scopeId === b.scopeId &&
     a.realm === b.realm &&
     a.queue === b.queue &&
     a.targetKind === b.targetKind &&
@@ -135,21 +142,6 @@ function cursorOf(search: WorkbenchSearch): WorkbenchAddress {
   return search.cursor ?? null;
 }
 
-function queueSearchMatchesCase(identity: QueueIdentity, address: WorkbenchAddress, search: WorkbenchCaseSearch) {
-  return (
-    search.boardId === identity.boardId &&
-    search.realm === identity.realm &&
-    search.queue === identity.queue &&
-    search.status === (identity.queue === 'resolved' ? 'resolved' : 'pending') &&
-    search.targetKind === identity.targetKind &&
-    search.order === identity.order &&
-    (search.cursor ?? null) === address &&
-    search.directory === identity.directory &&
-    search.directoryCursor === identity.directoryCursor &&
-    search.directoryRealm === identity.directoryRealm
-  );
-}
-
 function workbenchTarget(target: WorkbenchNavigationTarget): WorkbenchSearch | null {
   if (!target.pathname.endsWith('/moderation/workbench') && target.pathname !== '/moderation/workbench') return null;
   return workbenchSearch(target.search);
@@ -166,7 +158,9 @@ function caseIdFromPath(pathname: string): string | null {
 
 function caseSearchMatchesQueue(identity: QueueIdentity, address: WorkbenchAddress, search: WorkbenchCaseSearch) {
   return (
-    search.boardId === identity.boardId &&
+    (search.container
+      ? search.container.kind === identity.scopeKind && search.container.id === identity.scopeId
+      : identity.scopeKind === 'board' && search.boardId === identity.scopeId) &&
     search.realm === identity.realm &&
     search.queue === identity.queue &&
     search.status === (identity.queue === 'resolved' ? 'resolved' : 'pending') &&
