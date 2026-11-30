@@ -153,6 +153,24 @@ export const minecraftPackCommands = {
       return { value: { repaired }, modFolderChanged: instanceId };
     },
   },
+  'preview-minecraft-pack-rollback': {
+    async run(core, id) {
+      const instanceId = text(id);
+      const preview = await core.previewModrinthPackRollback(instanceId);
+      return { value: preview && { instanceId, ...preview } };
+    },
+  },
+  'rollback-minecraft-pack': {
+    async run(core, argument, signal) {
+      const { instanceId: id, revision } = record(argument);
+      if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/u.test(revision)) {
+        throw new Error('Preview the previous Modrinth pack before restoring it.');
+      }
+      const instanceId = text(id);
+      const value = await core.rollbackModrinthPack(instanceId, revision, signal && { signal });
+      return { value, modFolderChanged: instanceId };
+    },
+  },
   'export-minecraft-pack': {
     async run(core, argument) {
       const { instanceId, file } = record(argument);

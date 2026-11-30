@@ -4,8 +4,16 @@ import { ExternalLink } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction, useRemote } from './actions';
+import { PackageInstallControls } from './package-install-review';
 
-type ReviewApi = Pick<DesktopApi, 'reviewOpenSourceRelease' | 'installOpenSourceRelease' | 'openOpenSourceCommit'>;
+export type OpenSourceReviewApi = Pick<
+  DesktopApi,
+  | 'reviewOpenSourceRelease'
+  | 'installOpenSourceRelease'
+  | 'openOpenSourceCommit'
+  | 'cancelPackageInstall'
+  | 'onPackageInstallProgress'
+>;
 const number = new Intl.NumberFormat();
 
 export function openSourceTarget({ platform, arch }: Pick<OpenSourceArtifact, 'platform' | 'arch'>) {
@@ -28,7 +36,7 @@ export function OpenSourceReleaseReview({
   cancel,
   done,
 }: {
-  api: ReviewApi;
+  api: OpenSourceReviewApi;
   packageId: string;
   releaseId: string;
   cancel: () => void;
@@ -36,17 +44,9 @@ export function OpenSourceReleaseReview({
 }) {
   const heading = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const active = useRef(false);
-  useEffect(() => {
-    active.current = true;
-    headingRef.current?.focus();
-    return () => {
-      active.current = false;
-    };
-  }, []);
+  useEffect(() => headingRef.current?.focus(), []);
   const load = useCallback(() => api.reviewOpenSourceRelease({ packageId, releaseId }), [api, packageId, releaseId]);
   const review = useRemote(load);
-  const install = useAction();
   const source = useAction();
   const reviewed = review.pending || review.error ? undefined : review.data;
 
@@ -88,29 +88,15 @@ export function OpenSourceReleaseReview({
         </dl>
       )}
       <Failure error={source.error} />
-      {install.pending && <Pending>Downloading and verifying the game…</Pending>}
-      <Failure error={install.error} retry={() => void install.run(async () => review.reload())} />
-      <div className="actions">
-        <Button variant="ghost" onClick={cancel} disabled={install.pending}>
-          Cancel
-        </Button>
-        <Button
-          disabled={!reviewed || install.pending || Boolean(install.error)}
-          onClick={() => {
-            if (!reviewed) return;
-            void install.run(async () => {
-              const instance = await api.installOpenSourceRelease({
-                packageId,
-                releaseId,
-                revision: reviewed.revision,
-              });
-              if (active.current) done(instance);
-            });
-          }}
-        >
-          Confirm install
-        </Button>
-      </div>
+      <PackageInstallControls
+        revision={reviewed?.revision}
+        install={(revision, attemptId) => api.installOpenSourceRelease({ packageId, releaseId, revision }, attemptId)}
+        stopInstall={api.cancelPackageInstall}
+        onProgress={api.onPackageInstallProgress}
+        retryReview={review.reload}
+        cancel={cancel}
+        done={done}
+      />
     </section>
   );
 }
