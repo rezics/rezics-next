@@ -126,6 +126,13 @@ current ancestors while an old frozen link retains its original body. Modified a
 link. Normal activation uses the application Router; Back/Forward restores URL coordinates, prepares admission again
 and rereads through the native source. Reader state never stores a previous body or outline rows in browser history.
 
+An admitted chapter carrying a Subject chooser return offers Discussion. Activating it checks the exact catalogue,
+publication and structure in that same bounded discovery window, resolves the original literary Subject, and rechecks
+current native disclosure of the selected chapter body before navigating. If any proof is unavailable, the reader
+stays on the chapter and allows retry. Ordinary chapter loads and chapter navigation never perform these reads.
+The discussion request belongs to the active chapter and viewer. Browser Back restores the exact chapter URL,
+including its language, selected body and chooser coordinates.
+
 ## Source and retirement
 
 `source.ts` defines the typed consumer projection. Each mounted explicit open, More, Retry or return makes one

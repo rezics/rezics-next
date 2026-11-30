@@ -42,7 +42,9 @@ export type HostedReaderControl = Readonly<{
   structureRevisionId: string;
   publicationRevisionId: string;
   occurrenceId: string;
+  opening: JourneyPost;
   chapter: JourneyPost;
+  disclosureId: string;
 }>;
 
 type GeneratedResult<T> = Readonly<{ status: number; error: unknown; data: T | null | undefined }>;
@@ -269,7 +271,7 @@ export async function createPrepublishedReaderControl(
       { catalogueId: structure.catalogueId, target },
       { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
     );
-  admitted(consent, 200, 'Generated exact Book-scoped chapter consent');
+  const { disclosureId } = admitted(consent, 200, 'Generated exact Book-scoped chapter consent');
   const published = await base.author.hostedCatalogues({ id: opening.postId }).$publish.post(
     {
       expectedRevisionId: structure.revisionId,
@@ -296,7 +298,9 @@ export async function createPrepublishedReaderControl(
     structureRevisionId: structure.revisionId,
     publicationRevisionId: release.revisionId,
     occurrenceId,
+    opening,
     chapter,
+    disclosureId,
   };
 }
 

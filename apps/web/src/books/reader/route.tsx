@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
+import { HostedBookDiscussion } from './discussion';
 import { hostedBookAddressHref, hostedBookHref, hostedBookSubjectHref, type HostedBookSearch } from './address';
 import { HostedBookCheckpoint } from './checkpoint';
 import type { NativeHostedBookAdmissionSource } from './native-source';
@@ -537,6 +538,20 @@ export function HostedBookVisitView({
         prepareContentsScope={prepareContentsScope}
         {...(focusOnRead !== undefined ? { focusOnRead } : {})}
         {...(renderProgress !== undefined ? { renderProgress } : {})}
+        {...(catalogueReturn && catalogueReturn.subjectId === subjectId
+          ? {
+              renderDiscussion: (page: Extract<BookPage, { kind: 'chapter' }>, isCurrent: () => boolean) => (
+                <HostedBookDiscussion
+                  address={page.address}
+                  origin={catalogueReturn}
+                  locale={locale}
+                  viewer={viewer}
+                  isCurrent={isCurrent}
+                  navigate={navigate}
+                />
+              ),
+            }
+          : {})}
         {...(subjectId && viewer.kind === 'session'
           ? {
               renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: CheckpointPosition) => (

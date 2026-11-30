@@ -65,6 +65,8 @@ export type HostedBookReaderProps = {
   focusOnRead?: { focus: BookReaderFocus; owner: Element | null };
   /** Native Library checkpoint controls share the admitted page lifetime. */
   renderCheckpoint?: (page: BookPage, isCurrent: () => boolean, position: CheckpointPosition) => ReactNode;
+  /** The installed host can offer discussion navigation for the currently admitted chapter. */
+  renderDiscussion?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
   /** An admitted region rendered by the existing Commerce progress/resume owner. */
   renderProgress?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
 };
@@ -184,7 +186,10 @@ export function HostedBookReader({
   );
 }
 
-type ViewProps = Pick<HostedBookReaderProps, 'hrefForAddress' | 'renderProgress' | 'renderCheckpoint'> & {
+type ViewProps = Pick<
+  HostedBookReaderProps,
+  'hrefForAddress' | 'renderProgress' | 'renderCheckpoint' | 'renderDiscussion'
+> & {
   reader: BookReader;
   locale: string;
   restart: () => void;
@@ -199,6 +204,7 @@ function BookReaderView({
   hrefForAddress,
   renderProgress,
   renderCheckpoint,
+  renderDiscussion,
   focusOwner,
   languageSource,
 }: ViewProps) {
@@ -505,6 +511,7 @@ function BookReaderView({
                 <List aria-hidden="true" className="size-4 shrink-0" />
                 {labels.contents}
               </Button>
+              {renderDiscussion?.(page, isPageCurrent)}
               <Button
                 className={cn(control, readingControl, 'gap-2 px-2 text-muted-foreground')}
                 variant="ghost"

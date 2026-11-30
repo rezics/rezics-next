@@ -2,6 +2,7 @@ import { expect, setDefaultTimeout } from 'bun:test';
 import type { Page, Response as PlaywrightResponse } from 'playwright';
 import { documentText, serializeDocument } from '@rezics/document';
 import type { KernelClient } from '@rezics/client';
+import { subjectViewHref } from '../../src/subject/subject-href.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import {
   createHostedBookJourneySeed,
@@ -137,6 +138,164 @@ function pageFrom(journey: { context: { pages(): Page[] } }): Page {
   page.setDefaultTimeout(30_000);
   return page;
 }
+
+nativeTest(
+  'Reader Discussion resolves only on activation for the exact current published chapter',
+  300_000,
+  async () => {
+    const discussionThread = new StageJournal();
+    const control = await createPrepublishedReaderControl(stack);
+    const unrelated = await control.author.subjects.post(
+      { type: 'schema:Book', labels: { en: 'No associated published Book' } },
+      { headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
+    );
+    if (unrelated.status !== 201 || unrelated.error || !unrelated.data?.subject)
+      throw new Error('The native control needs an unrelated literary Subject');
+    const unrelatedId = unrelated.data.subject.id;
+    const page = pageFrom(await auth.signIn('bob'));
+    const locale = 'zh-Hant';
+    const chapter = 'Control chapter · Beside the harbor steps';
+    const chooser = `${stack.web.replace(/\/$/u, '')}/${locale}/books/${control.subjectId}/read?view=catalogues`;
+    const exactBody = page.getByText(documentText(control.chapter.body), { exact: true });
+    const action = page.getByRole('button', { name: '討論', exact: true });
+    const unavailable = page.getByRole('status').filter({ hasText: '來源目前無法提供此導覽資訊。' });
+    const trace = async () => {
+      await stack.syncKernelRequests();
+      return stack.kernelRequests().filter(({ fixtureRequest, method }) => !fixtureRequest && method === 'GET');
+    };
+    const targetMetadata = `/v1/hostedCatalogues/${control.catalogueId}/occurrences/${control.occurrenceId}/metadata`;
+    const subjectReads = (requests: Awaited<ReturnType<typeof trace>>, id: string) =>
+      requests
+        .map(({ url }) => url.split('?')[0])
+        .filter((path) => path === `/v1/subjects/${id}` || path === `/v1/subjects/${id}/hostedCatalogues`);
+    try {
+      await page.goto(chooser, { waitUntil: 'domcontentloaded' });
+      await hydrate(page);
+      const book = page.getByRole('link', { name: control.opening.title, exact: true });
+      await book.waitFor({ state: 'visible' });
+      const chooserReads = (await trace()).length;
+      await book.click();
+      await page.getByRole('link', { name: `閱讀章節 · ${chapter}`, exact: true }).click();
+      await exactBody.waitFor({ state: 'visible' });
+      await action.waitFor({ state: 'visible' });
+      expect(subjectReads((await trace()).slice(chooserReads), control.subjectId)).toEqual([]);
+      const chapterUrl = new URL(page.url());
+      expect(chapterUrl.pathname).toBe(`/${locale}/books/${control.catalogueId}/read`);
+      expect(chapterUrl.searchParams.get('catalogueReturn')).toBe('1');
+      expect(chapterUrl.searchParams.get('release')).toBe(control.publicationRevisionId);
+      expect(chapterUrl.searchParams.get('occurrence')).toBe(control.occurrenceId);
+      expect(chapterUrl.searchParams.get('bodyRevision')).toBe(control.chapter.revisionId);
+      expect(chapterUrl.searchParams.get('bodySha256')).toBe(control.chapter.sha256);
+
+      const beforeDiscussion = (await trace()).length;
+      const discussionPath = subjectViewHref(
+        { id: control.subjectId, label: control.subjectTitle },
+        locale,
+        'discussion',
+      );
+      await action.click();
+      await page.waitForURL((url) => url.pathname === discussionPath);
+      const openingLink = page.getByRole('link', { name: control.opening.title, exact: true });
+      await openingLink.waitFor({ state: 'visible' });
+      expect(await openingLink.getAttribute('href')).toContain(`/threads/${control.opening.threadId}`);
+      const activated = (await trace()).slice(beforeDiscussion);
+      expect(subjectReads(activated, control.subjectId).slice(0, 2)).toEqual([
+        `/v1/subjects/${control.subjectId}/hostedCatalogues`,
+        `/v1/subjects/${control.subjectId}`,
+      ]);
+      const exactAccess = activated.find(({ url }) => url.split('?')[0] === targetMetadata);
+      expect(exactAccess?.responseStatus).toBe(200);
+      expect(new URLSearchParams(exactAccess?.url.split('?')[1]).get('targetRevisionId')).toBe(
+        control.chapter.revisionId,
+      );
+      await page.goBack();
+      await page.waitForURL(chapterUrl.href);
+      await exactBody.waitFor({ state: 'visible' });
+      console.info('Reader Discussion opens the original Subject and Back restores the exact localized chapter.');
+
+      await page.goForward();
+      await page.waitForURL((url) => url.pathname === discussionPath);
+      await openingLink.waitFor({ state: 'visible' });
+      const threadPath = `/${locale}/threads/${control.opening.threadId}`;
+      const threadDocuments: { path: string; status: number }[] = [];
+      const observeThreadDocument = (response: PlaywrightResponse) => {
+        if (response.request().resourceType() !== 'document') return;
+        const path = new URL(response.url()).pathname;
+        if (path === threadPath || path.startsWith(`${threadPath}/`))
+          threadDocuments.push({ path, status: response.status() });
+      };
+      page.on('response', observeThreadDocument);
+      await discussionThread.run(
+        'read the exact original discussion thread after its mounted Subject link',
+        async () => {
+          await openingLink.click();
+          await page.waitForURL((url) => url.pathname === threadPath || url.pathname.startsWith(`${threadPath}/`), {
+            waitUntil: 'domcontentloaded',
+            timeout: 15_000,
+          });
+          await page
+            .getByText(documentText(control.opening.body), { exact: true })
+            .waitFor({ state: 'visible', timeout: 15_000 });
+          return { value: true, observation: `thread=${control.opening.threadId}` };
+        },
+        async () => `documents=${JSON.stringify(threadDocuments)} ${await pageObservation(page)}`,
+      );
+      page.off('response', observeThreadDocument);
+
+      const direct = new URL(chapterUrl);
+      direct.searchParams.delete('catalogueReturn');
+      direct.searchParams.delete('catalogueCursor');
+      const beforeDirect = (await trace()).length;
+      await page.goto(direct.href, { waitUntil: 'domcontentloaded' });
+      await hydrate(page);
+      await exactBody.waitFor({ state: 'visible' });
+      expect(await action.count()).toBe(0);
+      expect(subjectReads((await trace()).slice(beforeDirect), control.subjectId)).toEqual([]);
+
+      const mismatched = new URL(chapterUrl);
+      mismatched.searchParams.set('subject', unrelatedId);
+      await page.goto(mismatched.href, { waitUntil: 'domcontentloaded' });
+      await hydrate(page);
+      await exactBody.waitFor({ state: 'visible' });
+      const beforeMismatch = (await trace()).length;
+      await action.click();
+      await unavailable.waitFor({ state: 'visible' });
+      expect(page.url()).toBe(mismatched.href);
+      expect(await exactBody.isVisible()).toBe(true);
+      const mismatch = (await trace()).slice(beforeMismatch);
+      expect(subjectReads(mismatch, unrelatedId)).toEqual([`/v1/subjects/${unrelatedId}/hostedCatalogues`]);
+      expect(mismatch.some(({ url }) => url.split('?')[0] === targetMetadata)).toBe(false);
+      console.info('Reader Discussion leaves ordinary chapter loads unchanged and refuses an unrelated Subject.');
+
+      await page.goto(chapterUrl.href, { waitUntil: 'domcontentloaded' });
+      await hydrate(page);
+      await exactBody.waitFor({ state: 'visible' });
+      const revoked = await control.author.posts({ id: control.chapter.postId }).$revokeRevisionDisclosure.post(
+        {
+          disclosureId: control.disclosureId,
+          catalogueId: control.catalogueId,
+          target: {
+            threadId: control.chapter.threadId,
+            postId: control.chapter.postId,
+            revisionId: control.chapter.revisionId,
+            sha256: control.chapter.sha256,
+          },
+        },
+        { headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
+      );
+      expect(revoked.status).toBe(200);
+      expect(revoked.data?.state).toBe('revoked');
+      await action.click();
+      await unavailable.waitFor({ state: 'visible' });
+      expect(page.url()).toBe(chapterUrl.href);
+      console.info('Reader Discussion refuses navigation after revocation of the exact chapter disclosure.');
+      await discussionThread.finish('HOSTED READER ORIGINAL DISCUSSION THREAD');
+    } finally {
+      await page.close();
+    }
+  },
+  lifecycle,
+);
 
 async function saveChapterDraft(
   page: Page,
