@@ -1,0 +1,160 @@
+import { expect, test } from 'bun:test';
+import { prepareBoundedSortKeys } from '../../src/search/bounded-sort-keys.ts';
+import { bulkLines, documentActions } from '../../src/search/document.ts';
+import type { OpenSearch } from '../../src/search/opensearch.ts';
+import { subjectPartition, type IndexedSubject, type SubjectSnapshot } from '../../src/search/source.ts';
+import { prepareSubjectRelayActions } from '../../src/search/subject-relay-actions.ts';
+import { subjectRelayIntent } from '../../src/search/subject-relay-recovery.ts';
+
+const index = 'subjects-test-1';
+const ids = [
+  '00000000-0000-8000-8000-123400000001',
+  '00000000-0000-8000-8000-123400000002',
+  '00000000-0000-8000-8000-123400000003',
+] as const;
+
+function book(id: string, title: string, visibility: IndexedSubject['visibility'] = 'visible'): IndexedSubject {
+  return {
+    id,
+    type: 'schema:Book',
+    visibility,
+    securityRevision: 1,
+    redirect: null,
+    labels: [{ language: 'en', value: title }],
+    aliases: [],
+    descriptions: [],
+    statements: [],
+  };
+}
+
+const snapshot: SubjectSnapshot = {
+  partition: subjectPartition(ids[0]),
+  position: 32n,
+  subjects: [book(ids[0], 'FIRST Book'), book(ids[1], 'SECOND Book'), book(ids[2], 'Hidden Book', 'hidden')],
+};
+
+function search(onAnalyze: () => Promise<void>): OpenSearch {
+  return {
+    async request<T>(...args: Parameters<OpenSearch['request']>) {
+      const [method, path, body] = args;
+      if (method === 'GET' && path === `/${index}/_mapping`)
+        return { status: 200, body: { [index]: { mappings: { properties: {} } } } as T };
+      expect([method, path]).toEqual(['POST', `/${index}/_analyze`]);
+      const { text, normalizer } = body as { text: string[]; normalizer: string };
+      expect(normalizer).toBe('name_key');
+      await onAnalyze();
+      let offset = 0;
+      const tokens = text.map((name, position) => {
+        const token = { token: name.toLowerCase(), position, start_offset: offset, end_offset: offset + name.length };
+        offset += name.length + 1;
+        return token;
+      });
+      return { status: 200, body: { tokens } as T };
+    },
+    async bulk() {
+      throw new Error('Ordinary Subject preparation only reads');
+    },
+  };
+}
+
+async function entered(...signals: Promise<void>[]) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.all(signals),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Independent Subject reads did not both start')), 1000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+test('overlapped ordinary preparation retains serial bulk bytes and exact intent digests', async () => {
+  const counts = new Map([[ids[0], 4]]);
+  const listingStarted = Promise.withResolvers<void>();
+  const analysisStarted = Promise.withResolvers<void>();
+  const listing = Promise.withResolvers<ReadonlyMap<string, number>>();
+  const analysis = Promise.withResolvers<void>();
+  const prepared = prepareSubjectRelayActions(
+    search(() => {
+      analysisStarted.resolve();
+      return analysis.promise;
+    }),
+    index,
+    snapshot,
+    ids,
+    () => {
+      listingStarted.resolve();
+      return listing.promise;
+    },
+  );
+  let finished = false;
+  void prepared.then(
+    () => {
+      finished = true;
+    },
+    () => {
+      finished = true;
+    },
+  );
+  try {
+    await entered(listingStarted.promise, analysisStarted.promise);
+    listing.resolve(counts);
+    await Bun.sleep(0);
+    expect(finished).toBe(false);
+    analysis.resolve();
+    const actual = await prepared;
+    const expected = await prepareBoundedSortKeys(
+      search(async () => {}),
+      index,
+      documentActions(snapshot, ids, counts),
+    );
+    expect(actual).toMatchObject([
+      { op: 'index', id: ids[0], document: { public_collection_count: 4 } },
+      { op: 'index', id: ids[1], document: { public_collection_count: 0 } },
+      { op: 'delete', id: ids[2] },
+    ]);
+    expect(JSON.stringify(bulkLines(index, actual))).toBe(JSON.stringify(bulkLines(index, expected)));
+    expect(actual.map(subjectRelayIntent)).toEqual(expected.map(subjectRelayIntent));
+  } finally {
+    listing.resolve(counts);
+    analysis.resolve();
+    await prepared.catch(() => {});
+  }
+});
+
+test('ordinary preparation drains a failing analysis and preserves listing failure precedence', async () => {
+  const analysisStarted = Promise.withResolvers<void>();
+  const analysis = Promise.withResolvers<void>();
+  const listingFailure = new Error('listing failed');
+  const analysisFailure = new Error('analysis failed');
+  const prepared = prepareSubjectRelayActions(
+    search(async () => {
+      analysisStarted.resolve();
+      await analysis.promise;
+      throw analysisFailure;
+    }),
+    index,
+    snapshot,
+    ids,
+    () => {
+      throw listingFailure;
+    },
+  );
+  let failed = false;
+  void prepared.catch(() => {
+    failed = true;
+  });
+  try {
+    await entered(analysisStarted.promise);
+    await Bun.sleep(0);
+    expect(failed).toBe(false);
+    analysis.resolve();
+    await expect(prepared).rejects.toBe(listingFailure);
+  } finally {
+    analysis.resolve();
+    await prepared.catch(() => {});
+  }
+});

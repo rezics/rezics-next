@@ -311,9 +311,8 @@ export function createSearchIdentityWriterPreparation(
                         original,
                         locator.planId,
                         admission,
-                        canonical?.document,
+                        canonical ?? undefined,
                       );
-                      await canonical?.compare(tx, retained.close);
                       const disposition = redirected ? 'OLD' : retained.firstAbsence ? 'first-apply' : 'NEW';
                       const effectKey = searchIdentityWriterEffectKey(configuration.consumer, original, disposition);
                       const selection: SearchIdentityReceivingSelection = {

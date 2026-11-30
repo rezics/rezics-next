@@ -575,17 +575,18 @@ Each list is a `SubjectList` after the header, with its title in the eight UI lo
 the type's view for those lists is Works (Appearances for a character, Characters for the voice roles of a person).
 `schema:Person` lists
 `schema:author`, `schema:illustrator`, `schema:director`, `schema:musicBy` and `wdt:P725`,
-limit 12. `schema:Organization` lists `schema:publisher`, `schema:productionCompany` and
-`wdt:P178`, limit 12. `skos:Concept` lists `schema:genre`, limit 24. `wd:Q95074` lists
-`schema:character`, limit 24. The `schema:Person` and `schema:Organization` templates are the agent templates: their header
-slot adds `AccountIdentity` beside `SubjectHeader` (each renders nothing when it has no read, and an account page shows the
-account's own presentation in place of the subject's header), and their overview previews the account's
-public activity after the relations: `AccountPosts` (limit 4), `AccountThreads` of reviews (limit 4) and
-`AccountCollections` (limit 3), keeping the Person overview inside its read ceiling with all sections intact. Its bound
-is 16 distinct reads and 128 rows: 1 subject, 55 person links, 48 relations, 11 account previews, 1 account identity,
-6 threads and 6 collections. Both
-define the `posts`, `reviews` and `collections` views with the same components, `paged` and at their largest limit
-(20, 20 and 24). Route `/` is the site home template: its `Heading`, then the `personal`
+with a limit of 11 for each overview list. `schema:Organization` lists `schema:publisher`,
+`schema:productionCompany` and `wdt:P178`, limit 12. `skos:Concept` lists `schema:genre`, limit 24.
+`wd:Q95074` lists `schema:character`, limit 24. The `schema:Person` and `schema:Organization` agent templates add
+`AccountIdentity` beside `SubjectHeader` in the header slot. Each renders when its read is present. An account
+page shows the account's presentation in place of the subject's header. Both overviews preview public activity with
+`AccountPosts` (limit 4), `AccountThreads` of reviews (limit 4) and `AccountCollections` (limit 3).
+The Person overview uses inverse links that can target people. Its plan uses 12 reads and 80 requested-value slots
+for one subject, 55 links, 11 account activity entries, one account identity, six threads and six collections.
+The account and subject probes reuse planned reads. The final subject guard, one selected abstract body and viewer
+actions bring the linked Account overview to 15 reads and 83 slots within the shared 16-read and 128-slot caps.
+Both templates define the `posts`, `reviews` and `collections` views with the same components, `paged` and at
+their largest limits (20, 20 and 24). Route `/` is the site home template: its `Heading`, then the `personal`
 slot, then one `TypeList` per vertical: Books (`schema:Book`), Anime (`schema:TVSeries` and
 `schema:Movie`), Visual novels (`wd:Q689445`) and Recipes (`schema:Recipe`), sorted by
 `collections` with limit 12 and titled with the vertical's name. The home has no `LinkGrid`: a

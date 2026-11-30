@@ -210,24 +210,42 @@ export async function proveSubjectRelayDispatch(
   search: OpenSearch,
   index: string,
   expected: ReadonlyMap<string, string>,
-): Promise<{ actions: Map<string, IndexAction>; missingIds: string[] }> {
+): Promise<{ actions: Map<string, IndexAction>; missingIds: string[]; unconfirmedDeleteIds: string[] }> {
+  const actions = new Map<string, IndexAction>();
+  const indexIntents = new Map<string, string>();
+  const unconfirmedDeleteIds: string[] = [];
+  for (const [id, intent] of expected) {
+    const deletion = /^([1-9]\d{0,15}):delete$/.exec(intent);
+    if (!deletion) {
+      indexIntents.set(id, intent);
+      continue;
+    }
+    if (!Number.isSafeInteger(Number(deletion[1])))
+      throw new SubjectRelayProofPending('Search relay original delete has an invalid version');
+    unconfirmedDeleteIds.push(id);
+  }
+  if (!indexIntents.size) return { actions, missingIds: [], unconfirmedDeleteIds };
   const observed = await search.request<{
     hits?: { hits?: { _id: string; _index: string; _version: number; _source: unknown }[] };
   }>(
     'POST',
     `/${index}/_search`,
-    { size: expected.size, version: true, track_total_hits: false, query: { ids: { values: [...expected.keys()] } } },
+    {
+      size: indexIntents.size,
+      version: true,
+      track_total_hits: false,
+      query: { ids: { values: [...indexIntents.keys()] } },
+    },
     { query: { allow_partial_search_results: false } },
   );
   assertCompleteSearch(observed.body);
   const hits = observed.body.hits?.hits;
-  if (observed.status !== 200 || !Array.isArray(hits) || hits.length > expected.size)
+  if (observed.status !== 200 || !Array.isArray(hits) || hits.length > indexIntents.size)
     throw new SubjectRelayProofPending('Search relay original dispatch is not visible');
-  const actions = new Map<string, IndexAction>();
   const seen = new Set<string>();
   for (const hit of hits) {
     // A retained successful bulk receipt fixes the exact external version even for a writer predating intent hashes.
-    const identity = expected.get(hit?._id);
+    const identity = indexIntents.get(hit?._id);
     const originalVersion = Number(/^([1-9]\d{0,15})(?::[a-f0-9]{64})?$/.exec(identity ?? '')?.[1]);
     if (
       !hit ||
@@ -257,5 +275,5 @@ export async function proveSubjectRelayDispatch(
     });
   }
   // An absent or older item still requires a separate live read before replay.
-  return { actions, missingIds: [...expected.keys()].filter((id) => !actions.has(id)) };
+  return { actions, missingIds: [...indexIntents.keys()].filter((id) => !actions.has(id)), unconfirmedDeleteIds };
 }
