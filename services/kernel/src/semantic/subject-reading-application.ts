@@ -58,7 +58,7 @@ import {
   type ReviewedPersonSource,
 } from './reviewed-person-identity.ts';
 import { privateLinks, readsPrivateStatements, refreshStatementReaderAuthorization } from './statement-disclosure.ts';
-import { currentRelationFacts, currentRelationKey } from './current-relations.ts';
+import { currentRelationFacts, currentRelationKey, type CurrentRelationCandidate } from './current-relations.ts';
 import { readSourceRecords } from './source-records.ts';
 import { linksCaughtUp, subjectLinksCovered, subjectLinkWaitDeadline } from './link-freshness.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
@@ -126,6 +126,7 @@ type SubjectFenceTuple = SubjectReadingFenceTuple & { field_group: ContentImport
 type SubjectFence = SubjectReadingFenceTuple & { field_group: ContentImportedFieldGroup } & SubjectReadingFence;
 
 export type SubjectReadOptions = {
+  anonymousDetail?: boolean;
   reviewIdentity?: ReviewedPersonSource;
   selectedSynopsis?: { input: SelectedSynopsisInput; admit: () => Promise<boolean> };
   languages?: readonly string[];
@@ -1100,6 +1101,84 @@ async function disclosedTargets(
   return supported.filter((row) => targets(row.fact).every((id) => allowed.get(id)));
 }
 
+type RelationPreview = {
+  slot: string;
+  statement: string;
+  target: string | null;
+  external: string | null;
+  value: 'value' | 'somevalue' | 'novalue';
+  order_key: string;
+};
+
+function selectRelationPreview(preview: readonly RelationPreview[]): RelationPreview[] {
+  return [...preview]
+    .sort((a, b) =>
+      a.order_key < b.order_key
+        ? -1
+        : a.order_key > b.order_key
+          ? 1
+          : (a.target ?? NIL_UUID) < (b.target ?? NIL_UUID)
+            ? -1
+            : (a.target ?? NIL_UUID) > (b.target ?? NIL_UUID)
+              ? 1
+              : a.statement.localeCompare(b.statement),
+    )
+    .slice(0, 12);
+}
+
+function relationPreviewCandidates(
+  subjectId: string,
+  property: string,
+  selected: readonly RelationPreview[],
+  context: string,
+  defaults: Readonly<Record<string, 'inherit' | 'suppress'>>,
+  release: Release,
+): CurrentRelationCandidate[] {
+  const filterProperties = release.properties[property]?.relation?.filter;
+  return selected.map((entry) => ({
+    subject: subjectId,
+    property,
+    candidate: entry.statement,
+    target: entry.target,
+    external: entry.external,
+    value: entry.value,
+    context,
+    defaults,
+    slot: entry.slot,
+    ...(filterProperties === undefined
+      ? {}
+      : { filterProperties: Array.isArray(filterProperties) ? filterProperties : [filterProperties] }),
+    requireRelation: true,
+  }));
+}
+
+function groupPublicRelationPreviews(
+  properties: readonly string[],
+  scalarViews: ReadonlyMap<string, unknown>,
+  globalPages: ReadonlyMap<string, readonly RelationPreview[]>,
+  candidatesFor: (property: string, selected: readonly RelationPreview[]) => CurrentRelationCandidate[],
+) {
+  const selected = new Map<string, RelationPreview[]>();
+  const candidates: CurrentRelationCandidate[] = [];
+  // Several native lookups identify a fact by holder and statement, without
+  // its property or slot. Keep those lookups separate on an ambiguous input.
+  const statementIds = new Set<string>();
+  for (const property of properties) {
+    if (scalarViews.has(property)) continue;
+    const page = globalPages.get(property);
+    if (!page?.length) continue;
+    const preview = selectRelationPreview(page);
+    if (candidates.length + preview.length > 500) return undefined;
+    for (const entry of preview) {
+      if (statementIds.has(entry.statement)) return undefined;
+      statementIds.add(entry.statement);
+    }
+    selected.set(property, preview);
+    candidates.push(...candidatesFor(property, preview));
+  }
+  return selected.size > 1 ? { selected, candidates } : undefined;
+}
+
 async function readSubjectNative(
   ports: SubjectReadingPorts,
   readSummaries: SubjectSummaryReader,
@@ -1233,11 +1312,12 @@ async function readSubjectNative(
         if (!component) return null;
         const rows = listed(
           (await readSubjectStatement.run(
-            preparedStatementClient(client, readSubjectStatement['~standard'].query.text, 'semantic_subject_detail_v2'),
+            preparedStatementClient(client, readSubjectStatement['~standard'].query.text, 'semantic_subject_detail_v3'),
             {
               route,
               subject_id: subjectId,
               probe_global_properties: context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements(),
+              public_detail: summaries.anonymousDetail === true && !terminal,
             },
           )) as SubjectReadRow[] | SubjectReadRow | null,
         );
@@ -1286,13 +1366,9 @@ async function readSubjectNative(
               })
             : [];
           const globalPages = Map.groupBy(globalRows, (entry) => entry.property);
-          for (const property of properties) {
-            const view = scalarViews.get(property);
-            if (view) {
-              statementFacts.push(...view.facts);
-              if (view.resolution) resolution[property] = view.resolution;
-              continue;
-            }
+          const candidatesFor = (property: string, selected: readonly RelationPreview[]) =>
+            relationPreviewCandidates(subjectId, property, selected, context, defaults, release);
+          const readProperty = async (property: string) => {
             const globalPreview = globalPages.get(property) ?? [];
             const preview =
               context === GLOBAL_SUBJECT_CONTEXT
@@ -1332,38 +1408,31 @@ async function readSubjectNative(
               value: 'value' as const,
               order_key: row.order_key,
             }));
-            const combined = [...preview, ...privatePreview].sort((a, b) =>
-              a.order_key < b.order_key
-                ? -1
-                : a.order_key > b.order_key
-                  ? 1
-                  : (a.target ?? NIL_UUID) < (b.target ?? NIL_UUID)
-                    ? -1
-                    : (a.target ?? NIL_UUID) > (b.target ?? NIL_UUID)
-                      ? 1
-                      : a.statement.localeCompare(b.statement),
-            );
-            const selected = combined.slice(0, 12);
-            const filterProperties = release.properties[property]?.relation?.filter;
-            const current = await currentRelationFacts(
-              client,
-              routeKey,
-              selected.map((entry) => ({
-                subject: subjectId,
-                property,
-                candidate: entry.statement,
-                target: entry.target,
-                external: entry.external,
-                value: entry.value,
-                context,
-                defaults,
-                slot: entry.slot,
-                ...(filterProperties === undefined
-                  ? {}
-                  : { filterProperties: Array.isArray(filterProperties) ? filterProperties : [filterProperties] }),
-                requireRelation: true,
-              })),
-            );
+            const selected = selectRelationPreview([...preview, ...privatePreview]);
+            const facts = await currentRelationFacts(client, routeKey, candidatesFor(property, selected));
+            return { selected, facts };
+          };
+          const group =
+            summaries.anonymousDetail &&
+            !terminal &&
+            context === GLOBAL_SUBJECT_CONTEXT &&
+            !readsPrivateStatements() &&
+            globalPages.size > 1
+              ? groupPublicRelationPreviews(properties, scalarViews, globalPages, candidatesFor)
+              : undefined;
+          const groupedFacts = group ? await currentRelationFacts(client, routeKey, group.candidates) : undefined;
+          for (const property of properties) {
+            const view = scalarViews.get(property);
+            if (view) {
+              statementFacts.push(...view.facts);
+              if (view.resolution) resolution[property] = view.resolution;
+              continue;
+            }
+            const groupedSelection = group?.selected.get(property);
+            const { selected, facts: current } =
+              groupedSelection && groupedFacts
+                ? { selected: groupedSelection, facts: groupedFacts }
+                : await readProperty(property);
             for (const entry of selected) {
               const fact = current.get(
                 currentRelationKey({ subject: subjectId, property, candidate: entry.statement }),
@@ -1733,6 +1802,7 @@ async function readSubjectPage(
     .runNative((yieldAdmission) =>
       application.readSubject(pool, input.subject, async () => false, input.context, routeKey, {
         languages: input.languages,
+        ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
         ...(input.reviewIdentity ? { reviewIdentity: input.reviewIdentity } : {}),
         ...(input.selectedSynopsis
           ? {

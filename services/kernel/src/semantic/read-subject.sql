@@ -15,11 +15,29 @@ FROM input
 JOIN LATERAL (
   SELECT subject.subject_id, subject.type, subject.security_revision,
          CASE WHEN :probe_global_properties::boolean THEN
-           EXISTS (
+           (CASE WHEN :public_detail::boolean THEN
+             -- An expansion alone creates no public value. An assertion, a Global adoption
+             -- or a current Global rejection can feed the ordinary scalar resolver.
+             EXISTS (
+               SELECT FROM semantic.fact AS asserted
+               WHERE (asserted.route, asserted.subject_id) = (subject.route, subject.subject_id)
+                 AND asserted.kind = 'statement' AND asserted.operation = 'assert'
+                 AND asserted.statement_id IS NOT NULL
+             ) OR EXISTS (
+               SELECT FROM semantic.adoption AS adopted
+               WHERE (adopted.route, adopted.subject_id) = (subject.route, subject.subject_id)
+                 AND adopted.context_id = '00000000-0000-8000-8000-000000000000'::uuid
+             ) OR EXISTS (
+               SELECT FROM semantic.acceptance_current AS rejected
+               WHERE (rejected.route, rejected.subject_id) = (subject.route, subject.subject_id)
+                 AND rejected.context_id = '00000000-0000-8000-8000-000000000000'::uuid
+                 AND rejected.verdict = 'reject'
+             )
+           ELSE EXISTS (
              SELECT FROM semantic.fact AS property_fact
              WHERE (property_fact.route, property_fact.subject_id) = (subject.route, subject.subject_id)
                AND property_fact.kind = 'statement'
-           ) OR EXISTS (
+           ) END) OR EXISTS (
              SELECT FROM semantic.outbound_link AS property_link
              WHERE (property_link.route, property_link.subject_id) = (subject.route, subject.subject_id)
                AND property_link.present AND property_link.relation

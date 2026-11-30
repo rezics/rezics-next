@@ -359,6 +359,26 @@ test('a Global rejection keeps its candidate as deprecated with references and o
   ]);
 });
 
+test('anonymous Global Detail omits proposal-only fields but retains a rejected-only deprecated candidate', async () => {
+  const book = await created({ type: 'schema:Book', labels: { en: 'Editorial-only language witness' } });
+  const candidate = await proposed(book.id, cited('schema:inLanguage', 'ja'));
+
+  // A proposal expands the slot but is not a public current value.
+  const proposalOnly = await view(book.id);
+  expect(proposalOnly.subject.statements['schema:inLanguage'] ?? []).toHaveLength(0);
+
+  // Rejecting this sole candidate creates a Global current rejection, without any adoption.
+  const rejected = await decide(book.id, candidate, 'reject', GLOBAL_CONTEXT, null);
+  expect(rejected.response.status).toBe(200);
+  const rejectedOnly = await view(book.id);
+  expect(
+    (rejectedOnly.subject.statements['schema:inLanguage'] ?? []).map((entry: any) => [entry.id, entry.rank]),
+  ).toEqual([[candidate, 'deprecated']]);
+  expect((await listed(book.id, 'schema:inLanguage')).candidates).toContainEqual(
+    expect.objectContaining({ id: candidate, decision: 'rejected', rank: 'deprecated' }),
+  );
+});
+
 test('decisions and adoptions are validated and authorized before anything is written', async () => {
   const soseki = await person('Natsume Sōseki');
   const book = await created({
