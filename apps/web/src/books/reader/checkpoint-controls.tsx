@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type MouseEvent, type Ref } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Bookmark, ChevronDown } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -18,6 +18,7 @@ export type HostedBookCheckpointControlsProps = {
   isCurrent: () => boolean;
   originalAction?: string | null;
   observed?: string | null;
+  positionReview?: ReactNode;
   save?: () => void;
   clear?: () => void;
   /** Retry only the failed body-free checkpoint observation. */
@@ -43,6 +44,7 @@ export function HostedBookCheckpointControls({
   isCurrent,
   originalAction,
   observed,
+  positionReview,
   save,
   clear,
   retry,
@@ -206,6 +208,7 @@ export function HostedBookCheckpointControls({
         ) : null}
         {withheld ? <p className="py-1">{m.book_reader_checkpoint_withheld({}, options)}</p> : null}
       </div>
+      {positionReview}
     </section>
   );
 }

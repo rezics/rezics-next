@@ -583,6 +583,7 @@ export function HostedBookVisitView({
                   locale={locale}
                   isCurrent={isCurrent}
                   reload={reload}
+                  navigate={navigate}
                 />
               ),
             }
