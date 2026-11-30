@@ -102,7 +102,7 @@ async function openWorkRating(page: Page) {
   return rating;
 }
 
-async function expectMountedRatingCommand(
+async function expectBrowserRatingCommand(
   path: string,
   method: 'PUT' | 'DELETE',
   offset: number,
@@ -157,6 +157,8 @@ async function rateSubjectWithoutScript() {
     const noScriptReturn = noScriptPage.waitForNavigation({ waitUntil: 'domcontentloaded' });
     await noScriptForm.getByRole('button', { name: 'Save rating', exact: true }).click();
     expect((await noScriptReturn)?.status()).toBe(200);
+    expect(new URL(noScriptPage.url()).searchParams.get('ratingResult')).toBe('successful');
+    await expectBrowserRatingCommand(votePath, 'PUT', requestOffset, rating);
   } finally {
     await noScriptContext.close();
     await browserReader.context.close();
@@ -188,7 +190,7 @@ async function rateSubject() {
   await browserExpect(save).toHaveAttribute('aria-disabled', 'true');
   await browserExpect(status).toHaveAttribute('aria-busy', 'false');
   await browserExpect(value).toHaveText('7.5 / 10');
-  await expectMountedRatingCommand(votePath, 'PUT', saveOffset, rating);
+  await expectBrowserRatingCommand(votePath, 'PUT', saveOffset, rating);
 
   const ownVote = await stack.kernel(votePath, undefined, 'alice');
   expect(ownVote.status, await ownVote.clone().text()).toBe(200);
@@ -203,7 +205,7 @@ async function rateSubject() {
   await control.press('Delete');
   await browserExpect(value).toHaveText('Not rated');
   await browserExpect(status).toHaveAttribute('aria-busy', 'false');
-  await expectMountedRatingCommand(votePath, 'DELETE', clearOffset, rating);
+  await expectBrowserRatingCommand(votePath, 'DELETE', clearOffset, rating);
   const cleared = await stack.kernel(votePath, undefined, 'alice');
   expect(cleared.status).toBe(404);
 
