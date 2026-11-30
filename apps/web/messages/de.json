@@ -6243,6 +6243,8 @@
   "library_export_no_partial": "Eine Datei wird erst angeboten, wenn alle unterstützten Abschnitte abgeschlossen sind. Ein Abbruch verwirft unvollständige lokale Daten.",
   "library_export_no_reimport": "Die Wiederherstellung prüft das vollständige kanonische Archiv. Jeder Ablauf übernimmt nur die von ihm unterstützten Angaben. Anbieternachweise und Lesepositionen gehosteter Texte bleiben Nachweise ohne Schreibberechtigung. Heruntergeladene Nachweise setzen keine Bewertungen.",
   "library_export_not_found": "Dieser Export ist nicht mehr verfügbar.",
+  "library_export_note_download": "Ausgewählte Notizen und Quellen herunterladen ({count})",
+  "library_export_note_select": "Diese Notiz auswählen",
   "library_export_omission_commerce": "Bestellungen und Finanzen",
   "library_export_omission_identifiers": "Anbieterkennungen",
   "library_export_omission_imports": "Importbelege",

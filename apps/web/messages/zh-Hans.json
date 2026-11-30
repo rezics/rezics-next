@@ -6243,6 +6243,8 @@
   "library_export_no_partial": "所有受支持的节完成后才会提供文件。取消会丢弃本地尚未完成的数据。",
   "library_export_no_reimport": "恢复会验证完整的规范归档。各恢复流程仅接纳其支持的事实；提供方证据和托管正文阅读位置仍作为证据保留，不授予写入权限。下载的证据不会设置评分。",
   "library_export_not_found": "此次导出已不可用。",
+  "library_export_note_download": "下载所选笔记及来源（{count} 条）",
+  "library_export_note_select": "选择此笔记",
   "library_export_omission_commerce": "订单与财务信息",
   "library_export_omission_identifiers": "提供方标识符",
   "library_export_omission_imports": "导入证据",

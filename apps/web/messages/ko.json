@@ -6243,6 +6243,8 @@
   "library_export_no_partial": "지원하는 모든 섹션이 완료된 후에만 파일을 제공합니다. 취소하면 불완전한 로컬 데이터를 버립니다.",
   "library_export_no_reimport": "복구는 정규 아카이브 전체를 검증합니다. 각 복구 과정은 지원하는 사실만 받아들입니다. 제공자 증거와 호스팅된 본문의 읽기 위치는 쓰기 권한이 없는 증거로 보관됩니다. 다운로드한 증거로 평가를 설정하지 않습니다.",
   "library_export_not_found": "이 내보내기는 더 이상 사용할 수 없습니다.",
+  "library_export_note_download": "선택한 메모와 출처 다운로드({count}개)",
+  "library_export_note_select": "이 메모 선택",
   "library_export_omission_commerce": "주문 및 재무 정보",
   "library_export_omission_identifiers": "제공자 식별자",
   "library_export_omission_imports": "가져오기 근거 자료",

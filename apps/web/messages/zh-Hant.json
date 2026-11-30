@@ -6243,6 +6243,8 @@
   "library_export_no_partial": "所有受支援的節完成後才會提供檔案。取消會捨棄本機尚未完成的資料。",
   "library_export_no_reimport": "復原會驗證完整的規範封存檔。各復原流程僅接納其支援的事實；提供方證據和託管正文閱讀位置仍作為證據保留，不授予寫入權限。下載的證據不會設定評分。",
   "library_export_not_found": "這次匯出已無法使用。",
+  "library_export_note_download": "下載所選筆記及來源（{count} 則）",
+  "library_export_note_select": "選取此筆記",
   "library_export_omission_commerce": "訂單與財務資訊",
   "library_export_omission_identifiers": "提供者識別碼",
   "library_export_omission_imports": "匯入證據",

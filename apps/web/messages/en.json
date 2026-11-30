@@ -6445,6 +6445,8 @@
   "library_export_no_partial": "A file is offered only after every supported section finishes. Cancelling discards incomplete local bytes.",
   "library_export_no_reimport": "Recovery validates the complete canonical archive. Each recovery journey admits only its supported facts; provider evidence and hosted-reading checkpoints remain evidence without write authority. Downloaded evidence does not set votes.",
   "library_export_not_found": "This export is no longer available.",
+  "library_export_note_download": "Download selected notes and sources ({count})",
+  "library_export_note_select": "Select this note",
   "library_export_omission_commerce": "Orders and finances",
   "library_export_omission_identifiers": "Provider identifiers",
   "library_export_omission_imports": "Import evidence",

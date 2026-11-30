@@ -6243,6 +6243,8 @@
   "library_export_no_partial": "Solo se ofrece un archivo cuando terminan todas las secciones compatibles. Cancelar descarta los datos locales incompletos.",
   "library_export_no_reimport": "La recuperación valida el archivo canónico completo. Cada proceso admite solo los datos que puede recuperar; las pruebas de proveedores y los puntos de lectura de textos alojados se conservan sin autoridad de escritura. Las pruebas descargadas no establecen valoraciones.",
   "library_export_not_found": "Esta exportación ya no está disponible.",
+  "library_export_note_download": "Descargar las notas y fuentes seleccionadas ({count})",
+  "library_export_note_select": "Seleccionar esta nota",
   "library_export_omission_commerce": "Pedidos y finanzas",
   "library_export_omission_identifiers": "Identificadores de proveedores",
   "library_export_omission_imports": "Evidencias de importación",
