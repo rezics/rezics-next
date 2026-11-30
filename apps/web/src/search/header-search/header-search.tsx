@@ -59,7 +59,7 @@ import { canEnterHeaderSearch } from './keyboard';
 import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import type { BrowserSession } from '../../session/browser-state';
 import { headerSearchSessionKey } from './session-key';
-import { useSearchRetryWait } from '../search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { searchFormFields } from '../search-params';
 import { parseSearch } from '../../router-search';
 import { isGeneralSearchPath } from '../search-overlay-address';
@@ -319,7 +319,7 @@ export function HeaderSearchView({
     };
   }, [anchored, expanded, retainDetails]);
   const retryable = onRetry !== undefined && retryableSuggestions.includes(suggestions);
-  const retryWaiting = useSearchRetryWait(retryable ? state.retryAt : undefined);
+  const retryWaiting = useRetryWait(retryable ? state.retryAt : undefined);
   const action = headerSearchAction(locale, scope);
   const retained = headerSearchFields(fields, scope, action);
   const operatorExpression =

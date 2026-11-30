@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
-import { FeedActionBar } from '../../../features/feed/action-bar';
-import type { FeedReaction } from '../../../features/feed/vote-control';
-import { getLocale } from '../../../paraglide/runtime.js';
-import { m } from '../../../paraglide/messages.js';
+import { FeedActionBar } from './action-bar';
+import type { FeedReaction } from './vote-control';
+import { getLocale } from '../../paraglide/runtime.js';
+import { m } from '../../paraglide/messages.js';
 
 function PreparedCard({
   signedIn = true,
@@ -97,12 +97,21 @@ const meta = {
   component: PreparedCard,
   parameters: {
     layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'Prepared Home item controls with local outcomes for voting, replies and sharing. Interaction stories exercise the actions with supplied callbacks.',
+      },
+    },
   },
 } satisfies Meta<typeof PreparedCard>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const SignedIn: Story = {
+export const SignedIn: Story = {};
+
+export const VoteAndReplyInteraction: Story = {
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: new RegExp(`^${m.reaction_upvote()}\\s`) }));
@@ -153,6 +162,7 @@ export const ExactCounts: Story = {
 };
 
 export const CopiedLink: Story = {
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const share = Object.getOwnPropertyDescriptor(navigator, 'share');
     const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -172,6 +182,7 @@ export const CopiedLink: Story = {
   },
 };
 export const Refused: Story = {
+  tags: ['interaction'],
   args: { refused: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -185,10 +196,10 @@ export const Refused: Story = {
 };
 
 export const LongStrings: Story = {
-  ...SignedIn,
   args: { long: true },
 };
 export const KeyboardActions: Story = {
+  tags: ['interaction'],
   args: { long: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

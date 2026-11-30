@@ -1,6 +1,6 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { useSearchRetryWait } from '../../search/search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { OverviewContext } from './overview-context';
 import { nativeReactionSummaryPage, plannedReactionRead, subjectReactionKinds } from './reaction-page-admission';
 import { useContext } from 'react';
@@ -19,7 +19,7 @@ export function ReactionSummary(props: Record<string, unknown>) {
   const value = useContext(OverviewContext);
   const id = String(props.id);
   const section = value?.sections.get(id);
-  const retryWaiting = useSearchRetryWait(section && !section.ok ? section.retryAt : undefined);
+  const retryWaiting = useRetryWait(section && !section.ok ? section.retryAt : undefined);
   if (!value) return null;
   if (section && !section.ok && section.status === 204) return null;
   const options = { locale: value.locale as never };

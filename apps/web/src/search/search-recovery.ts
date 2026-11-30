@@ -5,9 +5,7 @@ import { parseDiscoveryPage, parseLegacySearchPage, type DiscoveryState, type Le
 import { facetProblem, type FacetState } from './refinement/request';
 import type { SearchPageData } from './search-query-contract';
 import type { SearchLoaderDeps } from './search-params';
-import { narrowSearchRetryAt, searchRetryAt } from './search-recovery-retry';
-
-export { narrowSearchRetryAt, searchRetryAt } from './search-recovery-retry';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 
 type Request = NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>;
 export type SearchWireResponse = {
@@ -121,8 +119,15 @@ export function searchRecoveryFromResponse(
                 : response.status === 503 && code === 'semantic_not_ready'
                   ? 'source-not-ready'
                   : 'unavailable';
-  const retryAt = searchRetryAt(response.response?.headers.get('retry-after') ?? null, now);
+  const retryAt = parseRetryAfterDeadline(response.response?.headers.get('retry-after') ?? null, now);
   return { status, ...(problem ? { problem } : {}), ...(retryAt !== undefined ? { retryAt } : {}) };
+}
+
+/** Keep the later deadline when Search narrows a read within the same owner. */
+export function narrowSearchRetryAt(existing: number | undefined, incoming: number | undefined): number | undefined {
+  if (existing === undefined) return incoming;
+  if (incoming === undefined) return existing;
+  return Math.max(existing, incoming);
 }
 
 /** A later native Retry-After replaces only a shorter wait on the same recovery owner. */

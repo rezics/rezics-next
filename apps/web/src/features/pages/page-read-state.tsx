@@ -1,7 +1,7 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { useSearchRetryWait } from '../../search/search-recovery-retry';
-import { memberRetryAt } from './member-retry-admission';
+import { useRetryWait } from '../../kernel/use-retry-wait';
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import { useState } from 'react';
 
 export type NativePageFailure = {
@@ -56,8 +56,8 @@ export function PageReadState({
   describedBy?: string;
 }) {
   // This component is keyed by its native reading, so rerenders never extend the deadline.
-  const [retryAt] = useState(() => failure.retryAt ?? memberRetryAt(failure.retryAfter));
-  const waiting = useSearchRetryWait(retryAt);
+  const [retryAt] = useState(() => failure.retryAt ?? parseRetryAfterDeadline(failure.retryAfter ?? null, Date.now()));
+  const waiting = useRetryWait(retryAt);
   const state = nativePageState(failure);
   if (state === 'unrequested') return null;
   return (

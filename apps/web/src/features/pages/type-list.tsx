@@ -1,5 +1,6 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { createContext, useContext } from 'react';
+import { EmptyState } from '@rezics/ui/empty-state';
+import { createContext, useContext, type ComponentProps, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SectionHeading } from '../../library/section-heading';
@@ -8,8 +9,8 @@ import { OverviewContext, type Item } from './overview';
 import { pageText } from './shared';
 import { typeListHref, type TypeListTarget } from './type-list-model';
 import { PageReadState } from './page-read-state';
-import { useSearchRetryWait } from '../../search/search-recovery-retry';
-import { nativeTypeListPage } from './type-list-page-admission';
+import { useRetryWait } from '../../kernel/use-retry-wait';
+import { nativeTypeListPage, type NativeTypeListPage } from './type-list-page-admission';
 import { subjectHref } from '../../subject/subject-href';
 import { admittedCatalogueWorkId } from '../feed/home-work-library/contract';
 import { HomeWorkLibraryAction, useHomeWorkLibraryEnabled } from '../feed/home-work-library/view';
@@ -25,16 +26,22 @@ export const TypeListContext = createContext<{
 const controlClass = `${buttonVariants({ variant: 'link', size: 'sm' })} h-auto min-h-6 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]`;
 
 /** Render the native window and its supplied public comparison context without hydrating its targets. */
-export function TypeList(props: Record<string, unknown>) {
+export function TypeList({
+  focusRef,
+  ...props
+}: Record<string, unknown> & { focusRef?: Ref<HTMLElement> | undefined }) {
   const value = useContext(OverviewContext);
   const { target, full, cursor, listHref, memberHref } = useContext(TypeListContext);
   const homeLibraryEnabled = useHomeWorkLibraryEnabled();
   const id = String(props.id);
+  const isFull = full === id;
+  const headingId = `${id}-title`;
   const section = value?.sections.get(id);
   if (!value) return null;
   if (section && !section.ok && section.status === 204) return null;
   const title = pageText(props.title, value.locale);
   const options = { locale: value.locale as never };
+  const fallbackRegionName = isFull && !title.text ? m.configured_list_recovery_pending({}, options) : undefined;
   const page = section?.ok ? nativeTypeListPage(section.read, section.body, props) : undefined;
   const items: Item[] = (page?.subjects ?? []).map((hit) => {
     const label = pageText(hit.labels, value.locale);
@@ -61,20 +68,27 @@ export function TypeList(props: Record<string, unknown>) {
   });
   const slotHref = listHref ?? value.listHref;
   const href =
-    slotHref?.(id, full === id ? cursor : undefined) ??
-    (target ? typeListHref(value.locale, target, id, full === id ? cursor : undefined) : undefined);
+    slotHref?.(id, isFull ? cursor : undefined) ??
+    (target ? typeListHref(value.locale, target, id, isFull ? cursor : undefined) : undefined);
   const next = page?.next
     ? (slotHref?.(id, page.next) ?? (target ? typeListHref(value.locale, target, id, page.next) : undefined))
     : undefined;
   return (
-    <section data-slot="type-list" aria-labelledby={`${id}-title`} className="min-w-0 space-y-4">
+    <section
+      ref={focusRef}
+      tabIndex={isFull ? -1 : undefined}
+      data-slot="type-list"
+      aria-labelledby={fallbackRegionName ? undefined : headingId}
+      aria-label={fallbackRegionName}
+      className="min-w-0 space-y-4"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
-          <ListHeading full={full === id} id={`${id}-title`} lang={title.lang}>
+          <ListHeading full={isFull} id={headingId} lang={title.lang}>
             {title.text}
           </ListHeading>
         </div>
-        {full !== id && href && href !== value.currentHref && (
+        {!isFull && href && href !== value.currentHref && (
           <a data-slot="see-all" href={href} className={controlClass}>
             {m.home_see_all({}, options)}
           </a>
@@ -88,31 +102,21 @@ export function TypeList(props: Record<string, unknown>) {
           {...(href ? { href } : {})}
         />
       ) : (
-        <>
-          {items.length ? (
-            <CoverList
-              items={items}
-              value={value}
-              label={title.text}
-              preview={full !== id}
-              memberCatalogue={Object.fromEntries((page?.subjects ?? []).map((hit) => [hit.id, hit.catalogue]))}
-              {...(memberHref || value.memberHref
-                ? {
-                    itemVisit: (item) => ({
-                      href: (memberHref ?? value.memberHref)!({ id: item.id, label: item.label.text }),
-                    }),
-                  }
-                : {})}
-            />
-          ) : (
-            <p role="status">{page.next ? m.public_read_sparse({}, options) : m.search_no_results({}, options)}</p>
-          )}
-          {next && (
-            <a data-slot="next-page" href={next} className={controlClass}>
-              {m.library_more({}, options)}
-            </a>
-          )}
-        </>
+        <TypeListWindow
+          page={page}
+          items={items}
+          value={value}
+          label={title.text}
+          preview={!isFull}
+          nextHref={next}
+          {...(memberHref || value.memberHref
+            ? {
+                itemVisit: (item) => ({
+                  href: (memberHref ?? value.memberHref)!({ id: item.id, label: item.label.text }),
+                }),
+              }
+            : {})}
+        />
       )}
     </section>
   );
@@ -154,7 +158,7 @@ export function ZoneTypeList(props: Record<string, unknown>) {
   const homeLibraryEnabled = useHomeWorkLibraryEnabled();
   const id = String(props.id);
   const section = value?.sections.get(id);
-  const retryWaiting = useSearchRetryWait(section && !section.ok ? section.retryAt : undefined);
+  const retryWaiting = useRetryWait(section && !section.ok ? section.retryAt : undefined);
   if (!value || !destinations) return null;
   if (section && !section.ok && section.status === 204) return null;
   const title = pageText(props.title, value.locale);
@@ -221,25 +225,41 @@ export function ZoneTypeList(props: Record<string, unknown>) {
           )}
         </p>
       ) : (
-        <>
-          {items.length ? (
-            <CoverList
-              items={items}
-              value={value}
-              label={title.text}
-              preview={!full}
-              memberCatalogue={Object.fromEntries((page.subjects ?? []).map((hit) => [hit.id, hit.catalogue]))}
-            />
-          ) : (
-            <p role="status">{m.search_no_results({}, options)}</p>
-          )}
-          {next && (
-            <a data-slot="next-page" href={next} className={controlClass}>
-              {m.library_more({}, options)}
-            </a>
-          )}
-        </>
+        <TypeListWindow page={page} items={items} value={value} label={title.text} preview={!full} nextHref={next} />
       )}
     </section>
+  );
+}
+
+function TypeListWindow({
+  page,
+  nextHref,
+  ...presentation
+}: Pick<ComponentProps<typeof CoverList>, 'items' | 'value' | 'label' | 'preview' | 'itemVisit'> & {
+  page: NativeTypeListPage;
+  nextHref: string | undefined;
+}) {
+  const options = { locale: presentation.value.locale as never };
+  return (
+    <>
+      {presentation.items.length ? (
+        <CoverList
+          {...presentation}
+          memberCatalogue={Object.fromEntries(page.subjects.map((hit) => [hit.id, hit.catalogue]))}
+        />
+      ) : (
+        <EmptyState
+          title={page.next ? m.public_read_sparse({}, options) : m.search_no_results({}, options)}
+          headingLevel={presentation.preview ? 3 : 2}
+          density="compact"
+          role="status"
+        />
+      )}
+      {nextHref && (
+        <a data-slot="next-page" href={nextHref} className={controlClass}>
+          {m.library_more({}, options)}
+        </a>
+      )}
+    </>
   );
 }

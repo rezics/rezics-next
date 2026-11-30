@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { voteDisplayNumber } from '../../ratings/question-contract';
 import { locales } from '../../paraglide/runtime.js';
-import { useSearchRetryWait } from '../../search/search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { SubjectRatingControl } from './rating-control';
 import type { SubjectOwnRating } from './subject-ratings';
 import type { SubjectPersonalLease } from './subject-personal-reader';
@@ -93,7 +93,7 @@ export function RatingSourceStatus({
   );
   const retryAfter = outcome.kind === 'failed' ? outcome.retryAfter : undefined;
   const retryAt = outcome.kind === 'failed' ? outcome.retryAt : undefined;
-  const waiting = useSearchRetryWait(retryAt);
+  const waiting = useRetryWait(retryAt);
   if (outcome.kind === 'ready' && children == null) return null;
   return (
     <div

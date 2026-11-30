@@ -114,6 +114,8 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await expect(canvas.getAllByRole('listitem')).toHaveLength(8);
 };
 
-export const ReadingJourney: Story = { play: journey };
+export const MixedCards: Story = {};
 
-export const LongKeyboard: Story = { args: { long: true }, play: journey };
+export const ReadingJourney: Story = { tags: ['interaction'], play: journey };
+
+export const LongKeyboard: Story = { args: { long: true }, tags: ['interaction'], play: journey };

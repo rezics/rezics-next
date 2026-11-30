@@ -6,7 +6,7 @@ import { m } from '../paraglide/messages.js';
 import { AnonymousSessionContext, useSession } from '../session/query';
 import { useTrendingSearches, type TrendingState } from './trending';
 import { headerSearchSessionKey, observeHeaderSearchSession } from './header-search/session-key';
-import { useSearchRetryWait } from './search-recovery-retry';
+import { useRetryWait } from '../kernel/use-retry-wait';
 
 /** Occurrence of delivered query/display; object allocation does not change identity. Native query is the quoted display. */
 export function trendingTermRowKeys(terms: readonly { query: string; display: string }[]): string[] {
@@ -100,7 +100,7 @@ export function TrendingSearchesSection({
   language?: string;
 }) {
   const values = state.status === 'ready' ? state.page.trendingSearches : [];
-  const waiting = useSearchRetryWait(state.status === 'ready' ? undefined : state.retryAt);
+  const waiting = useRetryWait(state.status === 'ready' ? undefined : state.retryAt);
   const rows = trendingTermRowKeys(values).map((key, index) => ({ key, ...values[index]! }));
   const focus = useTrendingRetryFocus(state, isCurrent);
   const options = language === undefined ? undefined : { locale: language as never };

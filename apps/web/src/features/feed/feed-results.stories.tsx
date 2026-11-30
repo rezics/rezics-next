@@ -10,15 +10,15 @@ import {
 } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { FeedResults, type FeedResultsAvailability, type FeedResultsMessages } from '../features/feed/feed-results';
-import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { PageHeading } from '../shell/page-heading';
+import { FeedResults, type FeedResultsAvailability, type FeedResultsMessages } from './feed-results';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { PageHeading } from '../../shell/page-heading';
 import { Button } from '@rezics/ui/shadcn/button';
-import type { MyRealmsPage } from '../community/space';
-import type { MyRealmsCurrentRow, MyRealmsNativePage } from '../community/my-realms-current/contract';
-import { formatMyRealmsCurrent } from '../community/my-realms-native';
-import recording from '../kernel/recorded/my-realms.json';
+import type { MyRealmsPage } from '../../community/space';
+import type { MyRealmsCurrentRow, MyRealmsNativePage } from '../../community/my-realms-current/contract';
+import { formatMyRealmsCurrent } from '../../community/my-realms-native';
+import recording from '../../kernel/recorded/my-realms.json';
 
 type MyRealmSummary = MyRealmsPage['realms'][number];
 

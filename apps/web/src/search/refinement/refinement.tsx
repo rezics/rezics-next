@@ -10,7 +10,7 @@ import { cn } from '@rezics/ui/utils';
 import { XIcon } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { localizedLabel } from '../results';
-import { useSearchRetryWait } from '../search-recovery-retry';
+import { useRetryWait } from '../../kernel/use-retry-wait';
 import { FacetContinuationLedger, MAX_CACHED_FACET_PROPERTIES } from './facet-continuation';
 import { refinementHref, type RefinementConditions, type RefinementData, type RefinementProperty } from './model';
 import { PropertyPicker } from './property-picker';
@@ -178,7 +178,7 @@ function RefinementInstance({
   const loadControls = useRef(new Map<string, HTMLElement>());
   const statusRegion = useRef<HTMLElement | null>(null);
   const recoveryAction = useRef<HTMLElement | null>(null);
-  const waiting = useSearchRetryWait(state && state.status !== 'ready' ? state.retryAt : undefined);
+  const waiting = useRetryWait(state && state.status !== 'ready' ? state.retryAt : undefined);
   useEffect(
     () => () => {
       active.current?.abort();
@@ -1133,7 +1133,7 @@ function PropertyFacetStatus({
   retryRef: (node: HTMLButtonElement | null) => void;
 }) {
   const options = { locale: locale as never };
-  const waiting = useSearchRetryWait(state.retryAt);
+  const waiting = useRetryWait(state.retryAt);
   return (
     <div
       ref={statusRef}

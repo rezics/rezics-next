@@ -505,8 +505,7 @@ test('the actual Work overview transport supplies its ready frame and twelve-edi
   });
   expect((group(loaded.page, 'editions').result.body as { links: unknown[] }).links).toHaveLength(12);
   const html = render(loaded.page, 'work');
-  expect(html).toContain('data-layout="cover-row"');
-  expect(html).toContain('data-layout="cover-grid"');
+  expect(html).toContain('data-slot="cover-preview"');
   expect(html).toContain('Edition 12');
   expect(html).not.toContain('Edition 13');
   expect(html).toContain(`/subjects/${traversalSubjects.work.id}/the-harbour/editions?realm=${traversalRealm}`);

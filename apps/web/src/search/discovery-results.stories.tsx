@@ -1,16 +1,32 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { discoveryExample } from '../../../kernel/fake/search-discovery';
-import { getLocale } from '../../../paraglide/runtime.js';
-import { m } from '../../../paraglide/messages.js';
-import { DiscoveryResults } from '../../../search/discovery-results';
-import type { DiscoveryState } from '../../../search/discovery';
+import { discoveryExample } from '../kernel/fake/search-discovery';
+import { getLocale } from '../paraglide/runtime.js';
+import { m } from '../paraglide/messages.js';
+import { DiscoveryResults } from './discovery-results';
+import type { DiscoveryState } from './discovery';
+
+const catalogueTitle = 'Mira’s Atlas';
 
 const mixedAccountAndCatalogue: DiscoveryState = {
   status: 'ready',
   page: {
     ...discoveryExample,
-    hits: discoveryExample.hits.filter((hit) => hit.summary.kind === 'account' || hit.key.kind === 'schema:Book'),
+    hits: discoveryExample.hits
+      .filter((hit) => hit.summary.kind === 'account' || hit.key.kind === 'schema:Book')
+      .map((hit) =>
+        hit.key.kind === 'schema:Book'
+          ? {
+              ...hit,
+              matchEvidence: {
+                state: 'current',
+                source: { id: hit.key.id, revision: 1 },
+                query: '0'.repeat(64),
+                reasons: [{ field: 'title', language: 'en', text: catalogueTitle, spans: [{ start: 0, end: 4 }] }],
+              },
+            }
+          : hit,
+      ),
   },
 };
 
@@ -28,10 +44,10 @@ const meta = {
   component: Example,
   parameters: {
     layout: 'fullscreen',
-    viewport: {
-      options: {
-        phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },
-        desktop1280: { name: 'Desktop 1280', styles: { width: '1280px', height: '900px' } },
+    docs: {
+      description: {
+        component:
+          'The Search page uses this list to group each admitted hit and its matching evidence. The fixture contains a linked account, a handleless account and a catalogue work.',
       },
     },
   },
@@ -55,15 +71,27 @@ export const MixedAccountAndCatalogue: Story = {
 
     const verifiedLink = within(account).getByRole('link', { name: m.discovery_verified_as({ name: 'Mira' }) });
     await expect(verifiedLink.closest('[data-slot="list-row-control"]')).toHaveClass('z-10');
-    accountLink.focus();
-    await userEvent.tab();
-    await expect(verifiedLink).toHaveFocus();
-
     const handleless = canvasElement.querySelector<HTMLElement>(
       `[data-discovery-account="${discoveryExample.hits[2]!.key.id}"]`,
     )!;
     await expect(within(handleless).getByRole('heading', { name: 'Mira Reading Room', level: 2 })).toBeVisible();
     await expect(within(handleless).queryByRole('link')).toBeNull();
-    await expect(canvas.getByRole('link', { name: 'Mira’s Atlas' })).toBeVisible();
+    const subjectLink = canvas.getByRole('link', { name: catalogueTitle });
+    await expect(subjectLink).toBeVisible();
+    const subjectRow = subjectLink.closest('li')!;
+    await expect(subjectRow.querySelector('[data-slot="search-match-primary"] mark')).toHaveTextContent('Mira');
+    await expect(subjectRow.querySelectorAll('li')).toHaveLength(0);
+  },
+};
+
+export const IndependentAccountLinks: Story = {
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const accountLink = await canvas.findByRole('link', { name: 'Mira', exact: true });
+    const verifiedLink = canvas.getByRole('link', { name: m.discovery_verified_as({ name: 'Mira' }) });
+    accountLink.focus();
+    await userEvent.tab();
+    await expect(verifiedLink).toHaveFocus();
   },
 };
