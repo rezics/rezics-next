@@ -215,6 +215,15 @@ export type MinecraftSettingsPatch = {
 };
 export const minecraftMemoryMiB = { min: 512, max: 32768 } as const;
 
+export type ModrinthPackUpdatePreview = {
+  revision: string;
+  installed: { name: string; versionId: string } | null;
+  added: { path: string; bytes: number }[];
+  changed: { path: string; beforeBytes: number; bytes: number }[];
+  removed: { path: string; bytes: number }[];
+  downloadBytes: number;
+};
+
 export type ModrinthPackPreview = {
   name: string;
   versionId: string;
@@ -222,6 +231,7 @@ export type ModrinthPackPreview = {
   selection: MinecraftSelection;
   files: { path: string; bytes: number; client: 'required' | 'optional' | 'unsupported' }[];
   overrides: { path: string; bytes: number; kind: 'shared' | 'client' }[];
+  update?: ModrinthPackUpdatePreview;
 };
 
 export type Instance = {
@@ -502,13 +512,18 @@ export interface LauncherApi {
   setMinecraftJava(instanceId: string, executable: string): Promise<Instance>;
   checkMinecraftJava(instanceId: string): Promise<MinecraftJavaStatus>;
   instanceFolder(instanceId: string): Promise<string>;
-  inspectModrinthPack(source: string, signal?: AbortSignal): Promise<{ digest: string; preview: ModrinthPackPreview }>;
+  inspectModrinthPack(
+    source: string,
+    signal?: AbortSignal,
+    instanceId?: string,
+  ): Promise<{ digest: string; preview: ModrinthPackPreview }>;
   searchModrinthPacks(query: string, cursor?: string): Promise<Page<ModrinthProject>>;
   listModrinthPackVersions(projectId: string, cursor?: string): Promise<Page<ModrinthPackRelease>>;
   stageOnlineModrinthPack(
     projectId: string,
     versionId: string,
     signal?: AbortSignal,
+    instanceId?: string,
   ): Promise<{
     source: string;
     digest: string;

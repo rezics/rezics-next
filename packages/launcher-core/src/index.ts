@@ -767,6 +767,11 @@ export function createLauncher(options: LauncherOptions): Launcher {
     );
   }
 
+  async function packComparisonTarget(id: string) {
+    const { minecraft } = await requireMinecraft(id);
+    return { instanceDir: instances.directory(id), gameDir: instances.gamePath(id), selection: minecraft };
+  }
+
   async function checkMigrationSourceIdle(id: string) {
     closed(id);
     if (!session) return;
@@ -929,10 +934,14 @@ export function createLauncher(options: LauncherOptions): Launcher {
         return directory;
       });
     },
-    inspectModrinthPack: (source, signal) => modrinthPacks.inspect(source, signal),
+    async inspectModrinthPack(source, signal, id) {
+      return modrinthPacks.inspect(source, signal, id ? await packComparisonTarget(id) : undefined);
+    },
     searchModrinthPacks: (query, cursor) => packProvider.search(query, cursor),
     listModrinthPackVersions: (projectId, cursor) => packProvider.list(projectId, cursor),
-    stageOnlineModrinthPack: (projectId, versionId, signal) => packProvider.stage(projectId, versionId, signal),
+    async stageOnlineModrinthPack(projectId, versionId, signal, id) {
+      return packProvider.stage(projectId, versionId, signal, id ? await packComparisonTarget(id) : undefined);
+    },
     async importModrinthPack(source, digest, preview, id, control, java) {
       if (id) {
         if (java) throw new Error('Choose a separate instance to select Java for this pack.');
@@ -949,6 +958,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
               digest,
               instance.minecraft,
               control,
+              preview.update?.revision,
             );
             return instanceView(instance);
           },

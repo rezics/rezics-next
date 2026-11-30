@@ -20,14 +20,32 @@ import {
   type PackResource,
 } from './modrinth-pack-format.ts';
 import { matchesPackFile, PackStorage, type PackChange, type PackLedger } from './modrinth-pack-storage.ts';
+import { comparePackUpdate, packUpdateRevision } from './modrinth-pack-update.ts';
+
+export type ModrinthPackUpdateTarget = { instanceDir: string; gameDir: string; selection: MinecraftSelection };
 
 export class ModrinthPacks {
   private readonly locks = new Locks();
 
   constructor(private readonly fetcher: typeof fetch = fetch) {}
 
-  inspect(source: string, signal?: AbortSignal) {
-    return inspectPackArchive(source, signal);
+  async inspect(source: string, signal?: AbortSignal, target?: ModrinthPackUpdateTarget) {
+    const { manifest, ...inspected } = await inspectPackArchive(source, signal);
+    if (!target || !matchesSelection(inspected.preview.selection, target.selection)) return inspected;
+
+    const { instanceDir, gameDir } = target;
+    const update = await this.locks.run(
+      resolve(instanceDir),
+      async () => {
+        const store = new PackStorage(instanceDir, gameDir);
+        await store.recover();
+        const current = await store.read();
+        signal?.throwIfAborted();
+        return comparePackUpdate(instanceDir, current, manifest);
+      },
+      signal,
+    );
+    return { ...inspected, preview: { ...inspected.preview, update } };
   }
 
   async current(instanceDir: string, gameDir: string) {
@@ -75,6 +93,7 @@ export class ModrinthPacks {
     expectedDigest: string,
     expectedSelection?: MinecraftSelection,
     control?: ModrinthPackInstallControl,
+    expectedUpdate?: string,
   ) {
     const { signal } = control ?? {};
     return this.locks.run(
@@ -83,6 +102,9 @@ export class ModrinthPacks {
         const store = new PackStorage(instanceDir, gameDir);
         await store.recover();
         const previous = await store.read();
+        if (expectedUpdate !== undefined && packUpdateRevision(instanceDir, previous) !== expectedUpdate) {
+          throw new Error('The installed Modrinth pack changed. Open its preview again.');
+        }
         try {
           signal?.throwIfAborted();
           await store.begin();

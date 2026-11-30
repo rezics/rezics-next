@@ -407,6 +407,11 @@ Import creates a new instance. Applying a different pack release to an existing 
 exact Minecraft and loader versions. A new instance uses managed Java by default. The pack preview also accepts
 a local Java executable through the desktop picker. Before publishing, Launcher checks its major version and
 architecture against the target release. The same preview keeps the choice available after an error or cancellation.
+Before an in-place update, the preview compares required managed downloads from the installed ledger
+with the verified candidate manifest. The review lists added, changed and removed paths and shows the
+published download bytes for additions and changes. Missing or damaged files outside that list can add
+downloads. The Host binds the comparison to the selected instance and installed transaction, then
+rechecks that baseline under the pack lock before staging. A changed baseline requires a fresh review.
 Updating a pack in place uses the instance's configured Java. Staging and recovery apply changes to pack-owned files and protect saves,
 other instances and independent mods from replacement. Required resources are checked against both manifest
 digests. Optional and server-only resources are listed when present and skipped for the desktop client.
