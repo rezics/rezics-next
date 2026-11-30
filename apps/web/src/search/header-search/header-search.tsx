@@ -1,7 +1,7 @@
 import { useRecentSearches } from '../recent';
 import { Cover, coverRatio, type CoverRatio } from '@rezics/ui/cover';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
+import { InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { cn } from '@rezics/ui/utils';
 import { ArrowLeft, ArrowUp, FileText, Search, SlidersHorizontal } from 'lucide-react';
@@ -470,7 +470,10 @@ export function HeaderSearchView({
               data-search-composer
               className={cn(expanded ? 'shrink-0 rounded-t-lg border-b border-border/60' : 'rounded-md')}
             >
-              <div className="flex min-w-0 items-center gap-2 px-2">
+              <div
+                data-search-field
+                className="flex min-w-0 items-center gap-2 rounded-md px-2 -outline-offset-2 outline-ring has-[>input:focus-visible]:outline-2 has-[>input[aria-invalid=true]]:outline-2 has-[>input[aria-invalid=true]]:outline-destructive"
+              >
                 {expanded ? (
                   <Button
                     type="button"
@@ -491,7 +494,7 @@ export function HeaderSearchView({
                   )}
                 />
                 {scope && <ScopeChip scope={scope} locale={locale} onRemove={onRemoveScope} />}
-                <Input
+                <InputGroupInput
                   {...inputProps}
                   ref={inputRef}
                   name={action ? 'q' : undefined}
@@ -527,7 +530,6 @@ export function HeaderSearchView({
                   value={query}
                   autoComplete="off"
                   maxLength={byteLimit ? undefined : 256}
-                  className="min-w-0 flex-1 border-0 bg-transparent shadow-none dark:bg-transparent"
                 />
                 {keyboardShortcut && (
                   <Kbd

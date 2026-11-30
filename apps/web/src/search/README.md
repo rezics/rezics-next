@@ -7,7 +7,8 @@ over the current host page. The query form, the existing filter form and result 
 
 The expanded composer inherits the panel's `background` surface in both themes. Expanded chrome uses the panel's top
 rounding only, so the rest pill does not remain as a second card. Its separator divides entry from discovery.
-Keyboard focus uses the official control ring on the input or action; the composer has no enclosing focus ring.
+Query focus and invalid state are drawn around the full search field, including its leading and trailing controls.
+Buttons keep their own keyboard focus rings.
 Keyboard-activated suggestion Retry
 restores that input when loading removes the action; the intent retires on close,
 unmount, owner change, or a reader who has moved. Official Mira tokens and danger styling retain their existing meaning.
