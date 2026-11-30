@@ -1,4 +1,5 @@
-import { expect, spyOn, test } from 'bun:test';
+import { expect, mock, spyOn, test } from 'bun:test';
+import { act, createElement } from 'react';
 import { fromPlainText } from '@rezics/document';
 import { quotationSha256, type QuotationLocation } from '../src/knowledge/quotation-location';
 import { hostedBookAddressHref } from '../src/books/reader/address';
@@ -129,6 +130,77 @@ test('a repeated quotation reopens only the selected second block and exact text
     expect(selected?.toString()).toBe(quotation);
     expect(selected?.anchorNode).toBe(second.firstChild);
   } finally {
+    await fixture.restore();
+  }
+});
+
+test('previewing a quotation selects its exact occurrence without writing a device bookmark', async () => {
+  const fixture = mountQuotedPassages();
+  const { createRoot } = await import('react-dom/client');
+  const { DevicePassageBookmarks } = await import('../src/books/reader/device-passage-bookmarks-panel');
+  const { passageBookmarkChapterOf } = await import('../src/books/reader/passage-bookmarks');
+  const { m } = await import('../src/paraglide/messages.js');
+  const host = document.body.appendChild(document.createElement('aside'));
+  const root = createRoot(host);
+  const page = chapter();
+  const locale = 'en';
+  const buttons = (label: string) =>
+    [...host.querySelectorAll('button')].filter((button) => button.textContent === label);
+  const priorStorage = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  const openStorage = mock(() => {
+    throw new Error('Device storage is unavailable');
+  });
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open: openStorage } });
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(quotation));
+  const pendingDigest = spyOn(crypto.subtle, 'digest').mockResolvedValueOnce(digest);
+  try {
+    await act(async () =>
+      root.render(
+        createElement(DevicePassageBookmarks, {
+          chapter: passageBookmarkChapterOf(page)!,
+          page,
+          viewer: 'reader',
+          locale,
+          isCurrent: () => true,
+          position: fixture.position,
+          reopen: () => {},
+          takeReopen: () => undefined,
+        }),
+      ),
+    );
+    const details = host.querySelector('details')!;
+    await act(async () => {
+      details.open = true;
+      details.dispatchEvent(new Event('toggle'));
+    });
+    expect(openStorage).toHaveBeenCalled();
+    const [nameInput, quoteInput] = [...host.querySelectorAll('input')];
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;
+      setValue.call(nameInput, 'Evening crossing');
+      nameInput!.dispatchEvent(new Event('input', { bubbles: true }));
+      setValue.call(quoteInput, quotation);
+      quoteInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => buttons(m.book_reader_quotation_find({}, { locale }))[0]!.click());
+    const previews = buttons(m.book_reader_quotation_preview({}, { locale }));
+    expect(previews).toHaveLength(2);
+    const beforePreview = openStorage.mock.calls.length;
+    await act(async () => previews[1]!.click());
+    const second = fixture.article.querySelector('[data-block-id="second"]')!;
+    const selected = window.getSelection();
+    const range = selected?.getRangeAt(0);
+    expect(selected?.toString()).toBe(quotation);
+    expect(range?.startContainer).toBe(second.firstChild);
+    expect(range?.startOffset).toBe(secondPrefix.length);
+    expect(range?.endContainer).toBe(second.lastChild);
+    expect(details.open).toBe(true);
+    expect(openStorage).toHaveBeenCalledTimes(beforePreview);
+  } finally {
+    await act(async () => root.unmount());
+    pendingDigest.mockRestore();
+    if (priorStorage) Object.defineProperty(globalThis, 'indexedDB', priorStorage);
+    else Reflect.deleteProperty(globalThis, 'indexedDB');
     await fixture.restore();
   }
 });

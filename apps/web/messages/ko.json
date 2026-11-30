@@ -629,6 +629,7 @@
   "book_reader_quotation_find": "일치하는 구절 찾기",
   "book_reader_quotation_label": "인용문(선택 사항)",
   "book_reader_quotation_missing": "이 장에 정확히 일치하는 구절이 없습니다.",
+  "book_reader_quotation_preview": "일치하는 구절 미리 보기",
   "book_reader_quotation_retained": "저장한 버전 열기",
   "book_reader_quotation_save": "이 위치 저장",
   "book_reader_quotation_too_many": "일치하는 구절이 너무 많습니다. 더 긴 인용문을 입력하세요.",

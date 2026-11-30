@@ -629,6 +629,7 @@
   "book_reader_quotation_find": "Rechercher les occurrences",
   "book_reader_quotation_label": "Citation (facultatif)",
   "book_reader_quotation_missing": "Aucune correspondance exacte dans ce chapitre.",
+  "book_reader_quotation_preview": "Voir cette occurrence",
   "book_reader_quotation_retained": "Ouvrir la version conservée",
   "book_reader_quotation_save": "Enregistrer cette occurrence",
   "book_reader_quotation_too_many": "Trop de correspondances. Saisissez une citation plus longue.",

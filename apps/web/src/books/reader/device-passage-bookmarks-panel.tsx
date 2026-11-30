@@ -140,21 +140,29 @@ export function DevicePassageBookmarks({
     });
   }
 
-  function saveQuotation({ blockId, offset }: QuotationMatch) {
+  function revealMatch({ blockId, offset }: QuotationMatch, text: string) {
+    return position.revealQuotation(blockId, { offset, length: text.length, text }, controls.current);
+  }
+
+  async function previewQuotation(match: QuotationMatch) {
+    const exact = quotation.trim();
+    if (!exact || !isCurrent() || request.current) return;
+    const result = await revealMatch(match, exact);
+    if (!isCurrent() || result.state === 'retired') return;
+    setFeedback(result.state === 'opened' ? null : 'position');
+  }
+
+  function saveQuotation(match: QuotationMatch) {
     const exact = quotation.trim();
     if (!name.trim() || !exact) return;
     void access(async () => {
-      const result = await position.revealQuotation(
-        blockId,
-        { offset, length: exact.length, text: exact },
-        controls.current,
-      );
+      const result = await revealMatch(match, exact);
       if (result.state === 'retired') return undefined;
       if (result.state !== 'opened') return null;
       return {
         kind: 'save',
         name,
-        address: { ...chapter, documentPosition: { blockId, offset: 0 }, quotation: result.selector },
+        address: { ...chapter, documentPosition: { blockId: match.blockId, offset: 0 }, quotation: result.selector },
       };
     });
   }
@@ -238,15 +246,26 @@ export function DevicePassageBookmarks({
                     <mark>{quotation.trim()}</mark>
                     {match.after}
                   </bdi>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={busy || !name.trim()}
-                    onClick={() => saveQuotation(match)}
-                  >
-                    {m.book_reader_quotation_save({}, options)}
-                  </Button>
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void previewQuotation(match)}
+                    >
+                      {m.book_reader_quotation_preview({}, options)}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy || !name.trim()}
+                      onClick={() => saveQuotation(match)}
+                    >
+                      {m.book_reader_quotation_save({}, options)}
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ol>

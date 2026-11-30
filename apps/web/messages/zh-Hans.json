@@ -629,6 +629,7 @@
   "book_reader_quotation_find": "查找匹配位置",
   "book_reader_quotation_label": "引文（可选）",
   "book_reader_quotation_missing": "本章没有完全匹配的位置。",
+  "book_reader_quotation_preview": "预览匹配位置",
   "book_reader_quotation_retained": "打开保存时的版本",
   "book_reader_quotation_save": "保存此处",
   "book_reader_quotation_too_many": "匹配位置太多。请输入更长的引文。",

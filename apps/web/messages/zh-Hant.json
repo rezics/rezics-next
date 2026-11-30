@@ -629,6 +629,7 @@
   "book_reader_quotation_find": "尋找相符位置",
   "book_reader_quotation_label": "引文（選填）",
   "book_reader_quotation_missing": "本章沒有完全相符的位置。",
+  "book_reader_quotation_preview": "預覽相符位置",
   "book_reader_quotation_retained": "開啟儲存時的版本",
   "book_reader_quotation_save": "儲存此處",
   "book_reader_quotation_too_many": "相符位置過多。請輸入較長的引文。",

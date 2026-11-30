@@ -629,6 +629,7 @@
   "book_reader_quotation_find": "Find matches",
   "book_reader_quotation_label": "Quotation (optional)",
   "book_reader_quotation_missing": "No exact match in this chapter.",
+  "book_reader_quotation_preview": "Preview match",
   "book_reader_quotation_retained": "Open retained version",
   "book_reader_quotation_save": "Save this occurrence",
   "book_reader_quotation_too_many": "Too many matches. Enter a longer quotation.",

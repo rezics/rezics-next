@@ -629,6 +629,7 @@
   "book_reader_quotation_find": "一致箇所を探す",
   "book_reader_quotation_label": "引用（任意）",
   "book_reader_quotation_missing": "この章に完全に一致する箇所はありません。",
+  "book_reader_quotation_preview": "一致箇所を確認",
   "book_reader_quotation_retained": "保存時の版を開く",
   "book_reader_quotation_save": "この箇所を保存",
   "book_reader_quotation_too_many": "一致箇所が多すぎます。引用を長くしてください。",

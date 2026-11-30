@@ -629,6 +629,7 @@
   "book_reader_quotation_find": "Treffer suchen",
   "book_reader_quotation_label": "Zitat (optional)",
   "book_reader_quotation_missing": "Keine genaue Übereinstimmung in diesem Kapitel.",
+  "book_reader_quotation_preview": "Treffer ansehen",
   "book_reader_quotation_retained": "Gespeicherte Version öffnen",
   "book_reader_quotation_save": "Diese Textstelle speichern",
   "book_reader_quotation_too_many": "Zu viele Treffer. Gib ein längeres Zitat ein.",

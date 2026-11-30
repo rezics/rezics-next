@@ -629,6 +629,7 @@
   "book_reader_quotation_find": "Buscar coincidencias",
   "book_reader_quotation_label": "Cita (opcional)",
   "book_reader_quotation_missing": "No hay coincidencias exactas en este capítulo.",
+  "book_reader_quotation_preview": "Ver coincidencia",
   "book_reader_quotation_retained": "Abrir versión guardada",
   "book_reader_quotation_save": "Guardar este pasaje",
   "book_reader_quotation_too_many": "Hay demasiadas coincidencias. Introduce una cita más larga.",
