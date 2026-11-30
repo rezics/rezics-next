@@ -612,6 +612,13 @@ another confirmation. Once Launcher starts writing the transaction journal, it f
 transaction. Prism likewise reports transfer progress and retains the old resource until the replacement
 download succeeds.
 [Prism resource download task](https://github.com/PrismLauncher/PrismLauncher/blob/5a52fca7e8e221a678c375775a19d2b311863aa7/launcher/ResourceDownloadTask.cpp#L92-L127)
+For one new Minecraft mod in a reviewed plan, the Host reports available bytes on the target volume
+and the staging floor for the downloaded JAR, the staged successor and the publication copy. The floor
+rounds each copy up to an allocation block. Confirming the same review measures available bytes again
+immediately before transfer. Insufficient space blocks the download, and players can refresh the measurement
+after freeing space. The transaction publishes by same-volume rename. When the filesystem cannot report
+free space, the review shows that state and the usual filesystem checks apply at install time.
+
 The Host CLI can browse those releases, review and apply the same install and state plans, or import,
 repair and remove managed mods. A command that changes mods refreshes the open desktop Mods panel
 for the affected instance. [Minecraft mod commands](../apps/launcher/README.md#minecraft-mods-without-a-window)

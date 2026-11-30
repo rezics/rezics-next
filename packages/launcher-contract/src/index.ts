@@ -357,8 +357,12 @@ export type PackageInstallControl = {
   report?: (progress: PackageInstallProgress) => void;
 };
 export type CatalogInstallReview = PackageInstallControl & { revision: string };
+export type ModInstallSpace =
+  | { status: 'ready' | 'insufficient'; requiredBytes: string; availableBytes: string }
+  | { status: 'unavailable' | 'different-volume' };
 export type CatalogInstallPreview = ReleaseRef & {
   instanceId?: string;
+  space?: ModInstallSpace;
   revision: string;
   changes: (ReleaseRef & {
     title: string;
@@ -376,6 +380,7 @@ export type ModrinthProject = { id: string; title: string; summary: string };
 export type ModrinthVersion = { id: string; projectId: string; version: string; title: string };
 export type ModrinthInstallPreview = {
   revision: string;
+  space?: ModInstallSpace;
   release: ModrinthVersion;
   changes: (ModrinthVersion & {
     action: 'install' | 'replace' | 'enable' | 'reinstall';

@@ -1,4 +1,4 @@
-import type { CatalogInstallPreview, PackageInstallProgress } from '@rezics/launcher-contract';
+import type { CatalogInstallPreview, ModInstallSpace, PackageInstallProgress } from '@rezics/launcher-contract';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Progress } from '@rezics/ui/shadcn/progress';
@@ -10,7 +10,7 @@ type PackageReviewChange = Pick<
   CatalogInstallPreview['changes'][number],
   'title' | 'version' | 'installedVersion' | 'action' | 'enables'
 > & { key: string; releaseId: string };
-type PackageReview = { revision: string; changes: PackageReviewChange[] };
+type PackageReview = { revision: string; changes: PackageReviewChange[]; space?: ModInstallSpace };
 type ReviewControls = { locked: boolean; cancel: () => void; done: () => void };
 type InstallNotifications = Pick<DesktopApi, 'cancelPackageInstall' | 'onPackageInstallProgress'>;
 
@@ -36,7 +36,11 @@ export function CatalogInstallReview({
 }) {
   const load = useCallback(async (): Promise<PackageReview> => {
     const plan = await api.previewCatalogInstall({ packageId, releaseId }, instanceId);
-    return { revision: plan.revision, changes: plan.changes.map((change) => ({ ...change, key: change.packageId })) };
+    return {
+      revision: plan.revision,
+      changes: plan.changes.map((change) => ({ ...change, key: change.packageId })),
+      ...(plan.space && { space: plan.space }),
+    };
   }, [api, packageId, releaseId, instanceId]);
   return (
     <PackageInstallReview
@@ -68,6 +72,7 @@ export function ModrinthInstallReview({
     const plan = await api.previewModInstall(instanceId, versionId);
     return {
       revision: plan.revision,
+      ...(plan.space && { space: plan.space }),
       changes: plan.changes.map((change) => ({
         ...change,
         key: change.projectId,
@@ -96,6 +101,24 @@ const phaseLabel: Record<PackageInstallProgress['phase'], string> = {
   publishing: 'Finishing installation…',
 };
 const number = new Intl.NumberFormat();
+
+function InstallSpace({ space, refresh }: { space: ModInstallSpace; refresh: () => void }) {
+  if ('requiredBytes' in space) {
+    const required = number.format(BigInt(space.requiredBytes));
+    const available = number.format(BigInt(space.availableBytes));
+    const amounts = `Staging needs ${required} bytes. The target volume has ${available} bytes available.`;
+    return space.status === 'insufficient' ? (
+      <Failure error={`There is not enough space. ${amounts}`} retry={refresh} />
+    ) : (
+      <p className="text-sm text-muted-foreground">{amounts}</p>
+    );
+  }
+  return space.status === 'different-volume' ? (
+    <Failure error="The mod folder and Launcher staging are on different volumes." retry={refresh} />
+  ) : (
+    <p className="text-sm text-muted-foreground">Launcher could not read free space on this volume.</p>
+  );
+}
 
 function InstallProgress({ progress }: { progress: PackageInstallProgress | undefined }) {
   if (progress?.phase !== 'downloading' && progress?.phase !== 'verifying') {
@@ -149,6 +172,8 @@ function PackageInstallReview({
   const [status, setStatus] = useState<'cancelling' | 'finishing' | 'cancelled'>();
   const [progress, setProgress] = useState<PackageInstallProgress>();
   const finishing = status === 'finishing' || progress?.phase === 'publishing';
+  const space = preview.data?.space;
+  const blockedBySpace = space?.status === 'insufficient' || space?.status === 'different-volume';
 
   useEffect(
     () =>
@@ -205,6 +230,9 @@ function PackageInstallReview({
           })}
         </ul>
       )}
+      {space && !preview.pending && !preview.error && !action.pending && (
+        <InstallSpace space={space} refresh={preview.reload} />
+      )}
       {action.pending &&
         (status === 'cancelling' ? (
           <Pending>Cancelling installation…</Pending>
@@ -234,6 +262,7 @@ function PackageInstallReview({
           ref={confirm}
           disabled={
             locked ||
+            blockedBySpace ||
             !preview.data ||
             preview.pending ||
             Boolean(preview.error) ||
