@@ -2169,6 +2169,7 @@
       "paths": ["packages/composition/src/**", "packages/composition/profiles/**", "packages/composition/schema/**"],
       "publicEntries": [
         "@rezics/composition",
+        "@rezics/composition/display",
         "@rezics/composition/profiles/*.json",
         "@rezics/composition/schema/*.json"
       ],
@@ -2209,9 +2210,11 @@
         "@rezics/definitions/contract",
         "@rezics/definitions/schema/release.json",
         "@rezics/definitions/reviewed-vocabulary",
+        "@rezics/definitions/bundled-display",
         "@rezics/definitions/validate",
         "@rezics/definitions/bulk",
         "@rezics/definitions/media-import",
+        "@rezics/definitions/knowledge-media",
         "@rezics/definitions/slug",
         "@rezics/definitions/catalogue",
         "@rezics/definitions/schema/catalogue.json",

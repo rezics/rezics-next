@@ -1994,11 +1994,8 @@ while preserving two-argument Subject calls. Root AST/text/meaning/principal/sou
 every derived batch retains its own execution/start/own rows under the root allowance. The native factory fixes
 its registry at construction and must reject incomplete mixed generations, never fall back to Subjects.
 
-The mixed-public-v1 successor is [discovery-mixed-v1.json](../../db/search/indices/discovery-mixed-v1.json),
-`document_format: 2`. Both owners carry the actual tagged `identity`, shared names/descriptions/name_sort and
-native id/kind/identity comparator ties. Accounts use only eligible displayName and active handle, with empty
-descriptions. Both owners use the existing native ICU normalized512/missing-last preparation. Format-1 documents,
-mapping and helpers keep their meaning; mixed execution requires a complete rebuild into format 2 before activation.
+Mixed-public-v1 uses the canonical Discovery mapping and comparator described in the
+[mixed-kind foundation](#mixed-kind-foundation).
 
 Production provider assembly still requires native implementations behind `semantic/public-filter-source.ts` and
 `search/public-filter-consumer.ts`; their current modules are explicitly provisional unavailable adapters. Kernel's optional `discovery` dependency
