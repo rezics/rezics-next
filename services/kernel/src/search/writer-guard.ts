@@ -62,6 +62,7 @@ import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, validateIndexObservation, type IndexAction, type SubjectDocument } from './document.ts';
 import { searchIdentityWriterChanged as changed } from './identity-epoch-participant-events.ts';
 import { readIdentityIndexIncarnation, readSearchWriterPhysicalTarget } from './identity-epoch-participant-physical.ts';
+import type { PreparedIdentityIndexDocument } from './identity-search-writer-document.ts';
 import enroll from './identity-epoch-participant-enroll.sql';
 import settle from './identity-epoch-participant-settle.sql';
 import fence from './identity-epoch-participant-fence.sql';
@@ -1024,7 +1025,7 @@ export type SearchWriterNativeCustody = SearchWriterGuard &
       original: string,
       planId: string,
       admission: SearchIdentityWriterAdmission,
-      document?: SubjectDocument,
+      canonical?: Pick<PreparedIdentityIndexDocument, 'document' | 'compare'>,
     ): Promise<
       Readonly<{
         close: IdentityNativeReceipt;
@@ -2515,12 +2516,13 @@ export function createSearchWriterGuard(options: {
         close: row?.closed_transaction_id ?? null,
       };
     },
-    async prepareIdentityAction(tx, job, original, planId, admission, document) {
+    async prepareIdentityAction(tx, job, original, planId, admission, canonical) {
       const command = currentCommand(tx);
       if (currentCommandResources(tx).pool !== options.pool || command.partition !== subjectPartition(original))
         throw unavailable('Search writer preparation requires the original home and Pool');
       await identityEpochStore().admitHomeEffect(tx, { kind: 'structural', job, original });
       const close = await native(tx, command.transactionId);
+      if (canonical) await canonical.compare(tx, close);
       // The durable plan and the target witness move together under the exclusive
       // admission lock. A publication waiter with an earlier snapshot must retry.
       await tx.query(lockPublicationFence, [options.index]);
@@ -2610,6 +2612,7 @@ export function createSearchWriterGuard(options: {
         throw unavailable('Search original prior visibility requires retained writer custody');
       if (close.position > BigInt(Number.MAX_SAFE_INTEGER))
         throw unavailable('Search writer close cannot be represented as an external version');
+      const document = canonical?.document;
       if (document && (document.id !== original || document.partition !== close.partition))
         throw unavailable('Canonical Search document does not belong to its original');
       const action: IndexAction = document
