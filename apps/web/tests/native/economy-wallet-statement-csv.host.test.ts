@@ -6,8 +6,9 @@ import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/govern
 import { createEconomyLedger } from '../../../../services/kernel/src/economy/ledger.ts';
 import { bookFixtureDatabase } from '../../../../services/kernel/test/economy/fixtures/book-reconciliation-native.ts';
 import { startAuthStack } from './auth-stack.ts';
-import { nativeTest } from './lifecycle.ts';
-import { startNativeWebStack } from './stack.ts';
+import { nativeTest, settledWithin } from './lifecycle.ts';
+import { bundledWebFixtureTimeoutMs, startNativeWebStack } from './stack.ts';
+import { observeWebDocumentModules } from './web-document-modules.ts';
 
 const assetId = 'statement-csv-credit';
 const rawOperationId = '=SUM(1,2)';
@@ -22,10 +23,10 @@ function value<T>(result: { kind: 'ok'; value: T } | { kind: string }): T {
 
 nativeTest(
   'an admitted tester exports only the current statement page, with a fresh grant check',
-  900_000,
+  bundledWebFixtureTimeoutMs + 180_000,
   async () => {
     const binding = { bookId: `test:web-wallet-csv-${crypto.randomUUID()}`, node: 'b' };
-    const stack = await startNativeWebStack({ economy: binding });
+    const stack = await startNativeWebStack({ economy: binding, bundledClient: true });
     const auth = await startAuthStack(stack);
     const [alice, bob] = await Promise.all([stack.authPersona('alice'), stack.authPersona('bob')]);
     const { accountId } = alice;
@@ -72,11 +73,33 @@ nativeTest(
       const page = session.continueOnPage();
       page.setDefaultTimeout(45_000);
       const url = new URL(walletPath, stack.web);
-      await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120_000 });
-      await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
       const denied = page.getByRole('alert').getByText('Economy is unavailable for this account.');
       const downloadButton = page.getByRole('button', { name: 'Download current page as CSV', exact: true });
-      await expectPage(denied).toBeVisible();
+      const modules = await observeWebDocumentModules(page, url, (target) => {
+        if (target.origin !== url.origin) return 'outside-web';
+        return target.pathname.startsWith('/assets/') ? 'built-asset' : 'other-web';
+      });
+      const runtimeErrors = new Set<string>();
+      const observeError = ({ name }: Error) =>
+        runtimeErrors.add(/^(?:TypeError|ReferenceError|SyntaxError|RangeError)$/u.test(name) ? name : 'other');
+      page.on('pageerror', observeError);
+      let documentStatus: number | undefined;
+      try {
+        const opened = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+        documentStatus = opened?.status();
+        expect(documentStatus).toBe(200);
+        expect(new URL(page.url()).pathname).toBe(url.pathname);
+        await expectPage(denied).toBeVisible({ timeout: 120_000 });
+      } catch (cause) {
+        const bootstrap = await settledWithin(modules.bootstrap(), 500).catch(() => null);
+        throw new Error(
+          `Wallet document startup: ${JSON.stringify({ documentStatus, runtimeErrors: [...runtimeErrors], modules: modules.snapshot(), bootstrap })}`,
+          { cause },
+        );
+      } finally {
+        page.off('pageerror', observeError);
+        await settledWithin(modules.close(), 500).catch(() => {});
+      }
       await expectPage(downloadButton).toHaveCount(0);
 
       await setAdmission('grant');
