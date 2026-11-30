@@ -26,6 +26,11 @@ function queryText(value: unknown): string | null {
   return null;
 }
 
+function summaryReadCount(statements: readonly string[]): number {
+  const compiled = readSummaries['~standard'].query.text;
+  return statements.filter((statement) => statement === compiled || statement === readSummaries.sql).length;
+}
+
 function observePool(connectionString: string, statements: string[]): Pool {
   const pool = new Pool({ connectionString });
   // Observe each physical client once. Native work accounting replaces connect/query in place;
@@ -129,9 +134,7 @@ test('Continue FULL adds current bounded subject summaries while BASIC and view-
     expect(Object.keys(firstSummary).sort()).toEqual(['cover', 'creativeWork', 'id', 'label', 'type', 'types']);
     expect(full.headers.get('cache-control')).toContain('private');
     expect(full.headers.get('cache-control')).toContain('no-store');
-    expect(statements.filter((statement) => statement === readSummaries.sql)).toHaveLength(
-      new Set([partitionOf(routeOf(first.subjectId)!)]).size,
-    );
+    expect(summaryReadCount(statements)).toBe(new Set([partitionOf(routeOf(first.subjectId)!)]).size);
 
     const next = basicPage.next;
     if (typeof next !== 'string') throw new Error('Two active subjects require a next cursor at limit 1');
@@ -144,7 +147,7 @@ test('Continue FULL adds current bounded subject summaries while BASIC and view-
     expect(resumed.subjects[0]!.subjectId).not.toBe(first.subjectId);
 
     const secondHomes = new Set(resumed.subjects.map((row) => partitionOf(routeOf(row.subjectId)!)));
-    expect(statements.filter((statement) => statement === readSummaries.sql)).toHaveLength(secondHomes.size);
+    expect(summaryReadCount(statements)).toBe(secondHomes.size);
 
     for (const suffix of ['&view=COMPACT', '&accountId=anything', '&orderBy=subject']) {
       const invalid = await request(suffix);
