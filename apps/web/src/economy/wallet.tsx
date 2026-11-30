@@ -186,7 +186,8 @@ export function WalletView({
               {statement.entries.map((entry) => {
                 const explain = statementExplanations[entry.kind];
                 const related = entry.relatedOperationId;
-                const relatedBefore = related && !statementOperations.has(related) ? (statement.next ?? before) : before;
+                const relatedBefore =
+                  related && !statementOperations.has(related) ? (statement.next ?? before) : before;
                 const selected = search.operation === entry.operationId;
                 return (
                   <li
@@ -203,7 +204,10 @@ export function WalletView({
                     </div>
                     <EconomyFacts
                       entries={[
-                        [m.economy_posted_change(), formatEconomyAmount(locale, entry.postedDelta, balance.asset.scale)],
+                        [
+                          m.economy_posted_change(),
+                          formatEconomyAmount(locale, entry.postedDelta, balance.asset.scale),
+                        ],
                         [m.economy_held_change(), formatEconomyAmount(locale, entry.heldDelta, balance.asset.scale)],
                         [m.economy_statement_operation(), <code>{entry.operationId}</code>],
                         ...(related

@@ -22,8 +22,7 @@ export async function prepareSpotRestore(source: Pool, bookId: string) {
   const database = bookFixtureDatabase(source);
   const ledger = createEconomyLedger(database, bookId);
   const spot = createSpotStore(database, bookId);
-  for (const id of [baseAssetId, quoteAssetId])
-    ok(await ledger.provisionAsset({ id, scale: 0, transferable: true }));
+  for (const id of [baseAssetId, quoteAssetId]) ok(await ledger.provisionAsset({ id, scale: 0, transferable: true }));
   ok(await ledger.issue({ ...wallet, operationId: 'spot-opening', amount: '1000' }));
   ok(await ledger.issue({ accountId: seller, assetId: baseAssetId, operationId: 'spot-opening', amount: '10' }));
   ok(
@@ -159,13 +158,16 @@ export async function prepareSpotRestore(source: Pool, bookId: string) {
     const fill = fills[0];
     assert.ok(fill?.status === 'settled');
     const statement = ok(await restoredLedger.readStatement({ ...wallet, limit: 10 }));
-    assert.deepEqual(statement.entries.map(({ kind, postedDelta, heldDelta }) => [kind, postedDelta, heldDelta]), [
-      ['capture', '-204', '-204'],
-      ['release', '0', '-369'],
-      ['release', '0', '-42'],
-      ['reserve', '0', '615'],
-      ['issue', '1000', '0'],
-    ]);
+    assert.deepEqual(
+      statement.entries.map(({ kind, postedDelta, heldDelta }) => [kind, postedDelta, heldDelta]),
+      [
+        ['capture', '-204', '-204'],
+        ['release', '0', '-369'],
+        ['release', '0', '-42'],
+        ['reserve', '0', '615'],
+        ['issue', '1000', '0'],
+      ],
+    );
     assert.equal(statement.entries[0]!.operationId, fill.statementOperations.quote);
   };
 }
