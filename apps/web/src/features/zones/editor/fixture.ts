@@ -64,6 +64,8 @@ export function zoneEditorFixture() {
         resource.zone.labels = { ...body.configuration.labels };
         if (body.configuration.primaryLanguage) resource.zone.primaryLanguage = body.configuration.primaryLanguage;
         else delete resource.zone.primaryLanguage;
+        if (body.configuration.headerMode) resource.zone.headerMode = body.configuration.headerMode;
+        else delete resource.zone.headerMode;
         resource.zone.revision = '1';
         return response({ zone: resource.zone }, 201);
       }
@@ -185,6 +187,8 @@ export function zoneEditorFixture() {
           resource.mounts = body.mounts;
           resource.zone.labels = body.configuration.labels;
           if (body.configuration.primaryLanguage) resource.zone.primaryLanguage = body.configuration.primaryLanguage;
+          if (body.configuration.headerMode) resource.zone.headerMode = body.configuration.headerMode;
+          else delete resource.zone.headerMode;
 
           resource.zone.navigation = body.configuration.pages.map((page: { route: string }) => ({ route: page.route }));
         } else resource.zone.visibility = body.visibility;

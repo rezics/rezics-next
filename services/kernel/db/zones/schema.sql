@@ -137,6 +137,13 @@ ALTER TABLE ONLY zones.zone
 
 
 --
+-- Name: zone_directory_keys; Type: INDEX; Schema: zones; Owner: -
+--
+
+CREATE INDEX zone_directory_keys ON zones.zone USING btree (zone_id) WHERE ((state = 'active'::text) AND (visibility = 'public'::text) AND (configuration IS NOT NULL) AND (mounts IS NOT NULL));
+
+
+--
 -- Name: zone_erasure_key; Type: INDEX; Schema: zones; Owner: -
 --
 

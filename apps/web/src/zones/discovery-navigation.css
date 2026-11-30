@@ -1,0 +1,136 @@
+.zone-discovery-navigation {
+  position: sticky;
+  inset-block-start: var(--shell-header-height, 4rem);
+  z-index: 30;
+  border-block-end: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  container-type: inline-size;
+}
+
+.zone-discovery-navigation-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.65rem, 3cqi, 2.5rem);
+  min-height: 3.65rem;
+  padding-block: 0.25rem;
+}
+
+.zone-discovery-home-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 1.18rem;
+  font-weight: 750;
+}
+
+.zone-discovery-home-link svg {
+  width: 1.65rem;
+  height: 1.65rem;
+}
+
+.zone-discovery-navigation-wide {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.zone-discovery-navigation-compact {
+  display: none;
+}
+
+.zone-discovery-navigation button.zone-discovery-navigation-control {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.4rem;
+  color: var(--foreground);
+  font-size: 0.94rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.zone-discovery-navigation-control:hover,
+.zone-discovery-navigation-control[aria-expanded='true'] {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+
+.zone-discovery-navigation-control svg,
+.zone-discovery-navigation-groups summary svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.zone-discovery-navigation-note {
+  margin-inline-start: auto;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.zone-discovery-navigation-groups details {
+  border-block-end: 1px solid var(--border);
+}
+
+.zone-discovery-navigation-groups :is(summary, a) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  border-radius: 0.4rem;
+  padding: 0.45rem 0.65rem;
+  cursor: pointer;
+}
+
+.zone-discovery-navigation-groups summary {
+  list-style: none;
+  font-weight: 700;
+}
+
+.zone-discovery-navigation-groups summary::-webkit-details-marker {
+  display: none;
+}
+
+.zone-discovery-navigation-groups details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.zone-discovery-navigation-groups ul {
+  padding: 0 0 0.45rem 0.75rem;
+  list-style: none;
+}
+
+.zone-discovery-navigation-groups :is(summary, a):hover,
+.zone-discovery-navigation-groups a[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+
+.zone-discovery-navigation-groups :is(summary, a):focus-visible,
+.zone-discovery-navigation :is(a, button):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+@container (max-width: 600px) {
+  .zone-discovery-navigation-row {
+    flex-wrap: wrap;
+    gap: 0.15rem 0.65rem;
+  }
+
+  .zone-discovery-navigation-wide {
+    display: none;
+  }
+
+  .zone-discovery-navigation-compact {
+    display: block;
+    margin-inline-start: auto;
+  }
+
+  .zone-discovery-navigation-note {
+    margin-inline-start: 0;
+  }
+}

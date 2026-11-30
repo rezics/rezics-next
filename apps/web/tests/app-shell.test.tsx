@@ -2,6 +2,7 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import { loadShellCommunities, SHELL_COMMUNITY_LIMIT } from '../src/shell/community-navigation';
@@ -19,29 +20,35 @@ const html = (content: React.ReactNode) =>
   renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{content}</QueryClientProvider>);
 
 test('the top bar keeps search and logo, offers Create and counted notifications, and replaces account controls with sign-in', () => {
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  });
   const render = (session: 'signed-in' | 'signed-out') =>
     html(
-      <TopBar
-        navigation={<button>Navigation</button>}
-        logo={<a href="/en">REZICS</a>}
-        search={<input aria-label="Search" />}
-        actions={
-          <ShellTopActions
-            session={session}
-            pathname="/inbox"
-            returnTo="/en/inbox?q=a"
-            account={<button>Account controls</button>}
-            unread={{
-              signedIn: true,
-              state: 'ready',
-              count: 123,
-              capped: false,
-              basis: 'current-visible-unread',
-              witness: { kind: 'current-disclosure', at: '2026-11-04T00:00:00.000Z' },
-            }}
-          />
-        }
-      />,
+      <RouterContextProvider router={router}>
+        <TopBar
+          navigation={<button>Navigation</button>}
+          logo={<a href="/en">REZICS</a>}
+          search={<input aria-label="Search" />}
+          actions={
+            <ShellTopActions
+              session={session}
+              pathname="/inbox"
+              returnTo="/en/inbox?q=a"
+              account={<button>Account controls</button>}
+              unread={{
+                signedIn: true,
+                state: 'ready',
+                count: 123,
+                capped: false,
+                basis: 'current-visible-unread',
+                witness: { kind: 'current-disclosure', at: '2026-11-04T00:00:00.000Z' },
+              }}
+            />
+          }
+        />
+      </RouterContextProvider>,
     );
 
   const member = render('signed-in');
@@ -79,6 +86,10 @@ test('the default shell rail renders outside the Library boundary with one page 
   }));
   const { AppShell } = await import('../src/shell/app-shell');
   const { createRootRoute, createRouter, createMemoryHistory, RouterProvider } = await import('@tanstack/react-router');
+  const { InboxAmbientProvider } = await import('../src/inbox/adapters/ambient-view');
+  const { SettingsAmbientProvider } = await import('../src/settings/adapters/ambient-view');
+  const { createPerformanceAmbient } = await import('../src/session/performance-ambient');
+  const ambient = createPerformanceAmbient();
   const session = await import('../src/session/query');
   const member = spyOn(session, 'useSession').mockReturnValue({
     state: 'signed-in',
@@ -87,9 +98,13 @@ test('the default shell rail renders outside the Library boundary with one page 
   });
   const root = createRootRoute({
     component: () => (
-      <AppShell search={<input aria-label="Existing header search" />}>
-        <h1>Page content</h1>
-      </AppShell>
+      <SettingsAmbientProvider ambient={ambient.settings}>
+        <InboxAmbientProvider ambient={ambient.inbox}>
+          <AppShell search={<input aria-label="Existing header search" />}>
+            <h1>Page content</h1>
+          </AppShell>
+        </InboxAmbientProvider>
+      </SettingsAmbientProvider>
     ),
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
@@ -105,7 +120,7 @@ test('the default shell rail renders outside the Library boundary with one page 
   }
 });
 
-test('main and phone navigation mark the current page, and followed communities keep icons and locale-safe destinations', () => {
+test('main navigation limits fixed destinations and groups only the supplied Zones and Realms', () => {
   const hydration = spyOn(React, 'useSyncExternalStore').mockImplementation((_, client) => client());
   const operation = spyOn(exposure, 'useOperation').mockReturnValue(true);
   try {
@@ -120,9 +135,18 @@ test('main and phone navigation mark the current page, and followed communities 
         />
       </NavigationProvider>,
     );
-    for (const label of ['Home', 'Book Library', 'Film &amp; TV', 'Games', 'Search', 'Library'])
-      expect(rail).toContain(label);
-    for (const label of ['Collections', 'Orders', 'Drafts', 'Inbox']) expect(rail).not.toContain(label);
+    for (const label of ['Home', 'Library']) expect(rail).toContain(label);
+    for (const label of [
+      'Book Library',
+      'Film &amp; TV',
+      'Games',
+      'Search',
+      'Collections',
+      'Orders',
+      'Drafts',
+      'Inbox',
+    ])
+      expect(rail).not.toContain(label);
     expect(rail).toContain('href="/en/library" aria-current="page"');
     const tools = html(
       <NavigationLinks
@@ -145,8 +169,8 @@ test('main and phone navigation mark the current page, and followed communities 
         />
       </NavigationProvider>,
     );
-    for (const label of ['Book Library', 'Film &amp; TV', 'Games']) expect(visitor).toContain(label);
-    for (const destination of ['/library', '/library/collections'])
+    expect(visitor).toContain('Home');
+    for (const destination of ['/books', '/search', '/zones', '/realms/directory', '/library', '/library/collections'])
       expect(visitor).not.toContain(`href="/en${destination}"`);
     const communities = html(
       <SideNav
@@ -158,16 +182,33 @@ test('main and phone navigation mark the current page, and followed communities 
             title: 'Reading together',
             path: '/realms/reading',
           },
-          { id: 's', kind: 'space', title: 'Quiet space', path: '/spaces/quiet' },
+          { id: 'z', kind: 'zone', title: 'Field Notes', path: '/zones/field-notes' },
+          { id: 'd', kind: 'zone', title: 'Realm directory Zone', path: '/zones/realm-directory' },
         ]}
       />,
     );
     expect(communities).toContain('href="/en/realms/reading" title="Reading together" aria-current="page"');
-    expect(communities.match(/<a\b[^>]*title="[^"]*"[^>]*><svg\b/g)).toHaveLength(3);
-    expect(communities).toContain('Quiet space');
-    expect(communities.match(/<h2\b/g)).toHaveLength(1);
+    expect(communities.match(/data-slot="avatar"/g)).toHaveLength(3);
+    const [zones, realms] = communities.match(/<details[\s\S]*?<\/details>/gu) ?? [];
+    expect(zones).toContain('data-shell-navigation-group="zones"');
+    expect(zones).not.toContain('href="/en/zones"');
+    expect(zones).toContain('href="/en/zones/field-notes"');
+    expect(zones).not.toContain('Reading together');
+    expect(zones).toContain('href="/en/zones/realm-directory"');
+    expect(realms).toContain('data-shell-navigation-group="realms"');
+    expect(realms).not.toContain('href="/en/realms/directory"');
+    expect(realms).toContain('Reading together');
     expect(communities.match(/href="\/en\/library\/following"/g)).toHaveLength(1);
     expect(communities).toContain('focus-visible:ring-ring');
+    const onlyZones = html(
+      <SideNav
+        showFollowing={false}
+        pathname="/en"
+        items={[{ id: 'z', kind: 'zone', title: 'Atlas', path: '/zones/z' }]}
+      />,
+    );
+    expect(onlyZones).not.toContain('data-shell-navigation-group="realms"');
+    expect(onlyZones).not.toContain('href="/en/library/following"');
     const phone = html(
       <PhoneNavigationView
         pathname="/library"
@@ -229,33 +270,41 @@ test('Create gives the same session feedback on phone and desktop and preserves 
   expect(home).toContain('/auth/sign-in?return_to=%2Fen');
 });
 
-test('a native Space-filtered FULL page supplies canonical navigation without point reads', async () => {
+test('separate native FULL pages supply only Zone and Realm navigation without point reads', async () => {
   const paths: string[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
       const request = new Request(input, init);
       const url = new URL(request.url);
-      paths.push(url.pathname);
+      const targetType = url.searchParams.get('targetType');
+      paths.push(`${url.pathname}?${targetType}`);
       expect(url.pathname).toBe('/v1/follows');
-      expect(url.searchParams.get('targetType')).toBe('space');
+      expect(targetType === 'space' || targetType === 'zone').toBe(true);
       expect(url.searchParams.get('view')).toBe('FULL');
       expect(url.searchParams.get('limit')).toBe(String(SHELL_COMMUNITY_LIMIT));
       expect(request.headers.get('authorization')).toBe('Bearer viewer');
       expect(request.cache).toBe('no-store');
-      const row = (targetId: string, label: unknown, destination: unknown, state = 'following') => ({
+      const row = (targetId: string, label: unknown, destination: unknown, state = 'following', type = targetType) => ({
         targetId,
-        targetType: 'space',
+        targetType: type,
         state,
         reason: 'explicit',
-        target: label === null ? null : { id: targetId, type: 'space', label },
+        target: label === null ? null : { id: targetId, type, label },
         destination,
       });
-      // The server returns this Space window even when hundreds of Subject follows precede it.
+      if (targetType === 'zone') {
+        return Response.json({
+          follows: [
+            row('zone', 'Independent Zone', { kind: 'zone', zoneId: 'native-zone' }),
+            row('invalid-zone', 'Space disguised as Zone', { kind: 'space', spaceId: 'space', address: 'space' }),
+          ],
+        });
+      }
       return Response.json({
         follows: [
           row('realm-space', { value: '読書会', language: 'ja' }, { kind: 'realm', realmId: 'native-realm' }),
           row('ordinary', 'Quiet space', { kind: 'space', spaceId: 'ordinary', address: 'quiet room' }),
-          { ...row('zone', 'Independent Zone', { kind: 'zone', zoneId: 'zone' }), targetType: 'zone' },
+          row('misplaced-zone', 'Misplaced Zone', { kind: 'zone', zoneId: 'misplaced-zone' }, 'following', 'zone'),
           row('hidden', null, { kind: 'unavailable' }),
           row('withheld', 'Withheld destination', { kind: 'unavailable' }),
           row('missing-destination', 'No address', undefined),
@@ -266,17 +315,33 @@ test('a native Space-filtered FULL page supplies canonical navigation without po
     },
   });
   const result = await loadShellCommunities(client, 'Bearer viewer');
-  expect(paths).toEqual(['/v1/follows']);
+  expect(paths.toSorted()).toEqual(['/v1/follows?space', '/v1/follows?zone']);
   expect(result).toEqual({
     items: [
       { id: 'realm-space', kind: 'realm', title: '読書会', titleLanguage: 'ja', path: '/realms/native-realm' },
-      { id: 'ordinary', kind: 'space', title: 'Quiet space', path: '/spaces/quiet%20room' },
+      { id: 'zone', kind: 'zone', title: 'Independent Zone', path: '/zones/native-zone' },
     ],
     more: true,
   });
 });
 
-test('a failed native Follow read remains unavailable instead of looking like an empty sidebar', async () => {
+test('a failed native Follow page keeps the other group available and identifies the unavailable type', async () => {
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      const url = new URL(new Request(input, init).url);
+      return url.searchParams.get('targetType') === 'zone'
+        ? Response.json({ code: 'unavailable' }, { status: 503 })
+        : Response.json({ follows: [], next: null });
+    },
+  });
+  expect(await loadShellCommunities(client, 'Bearer viewer')).toEqual({
+    items: [],
+    more: false,
+    unavailable: ['zone'],
+  });
+});
+
+test('failure of both native Follow pages reports unavailable', async () => {
   const client = createKernelClient('https://kernel.test', {
     fetch: async () => Response.json({ code: 'unavailable' }, { status: 503 }),
   });

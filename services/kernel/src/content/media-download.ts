@@ -1,4 +1,5 @@
 import { createResourcePublicEligibility } from './access-port.ts';
+import { isZoneImagePurpose } from '@rezics/composition';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { authoritativeTimeValue, mintReadTime, type AuthoritativeTime } from '../command/command.ts';
 import { readRealm, realmReadEligibility, type RealmView } from '../community/realm.ts';
@@ -191,6 +192,23 @@ async function authorizeDownload(
     )
       return null;
     const original = variant === 'original';
+    if (isZoneImagePurpose(initial.purpose)) {
+      if (original || initial.state !== 'available' || initial.claimed_at === null || !dependencies.zoneImages)
+        return null;
+      const check = await dependencies.zoneImages.prepareRead(
+        { pool: dependencies.pool, access: dependencies.access, deadline: context.deadline },
+        actor,
+        { route: r, id: initial.container_id },
+        mediaId,
+        initial.purpose,
+      );
+      return snapshot(r, async (client) => {
+        const current = await point(client, mediaId, slot);
+        if (!current || !usable(current) || signature(current) !== signature(initial)) return null;
+        if (!(await check(client, await mintReadTime(client)))) return null;
+        return authorizedDecision(current, mediaId, variant, false, context.deadline);
+      });
+    }
     if (initial.purpose === 'realm-icon' || initial.purpose === 'realm-banner') {
       if (original || initial.state !== 'available') return null;
       const authorized = await authorizedRealmMedia(dependencies, initial.container_id, [mediaId], {

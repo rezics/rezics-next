@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { parse } from 'valibot';
 import { PageStory, pageReady } from './page';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { searchLoaderDeps, searchParams } from '../search/search-params';
+import { readSearchOverlay } from '../search/search-overlay-address';
+import { parseSearch } from '../router-search';
+import { interfaceRealmId, type interfaceRealmHome } from '../kernel/fake/realm-home-interface';
 
 const meta = {
   title: 'Community/Realm Presentation/Realm Catalogue Navigation',
@@ -14,11 +17,11 @@ const meta = {
     docs: {
       description: {
         component:
-          'The default routed Space page, with its current Realm identity, participation, catalogue entry, boards and editorial publications. Existing recorded sources supply the page; long-name and unreadable-Realm variants prepare explicit response changes. Plays are authored assertions, not rendered or native evidence. Rating discovery opens ordinary scoped Search because RealmHome supplies no admitted rating populations or readiness. Browser and visual inspection are deferred to integration.',
+          'The shared search bar on the routed Space page uses its current Realm. Browse all works, rating discovery, boards and editorial publications remain available in the page.',
       },
     },
   },
-  render: () => <PageStory visitor="Signed Out" path="/spaces/atlas-member" />,
+  render: () => <PageStory visitor="Signed Out" path="/spaces/readers-realm" />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -28,14 +31,31 @@ async function catalogue(canvasElement: HTMLElement) {
   return within(canvasElement).findByRole('region', { name: m.realm_catalogue_heading() });
 }
 
+function searchRequest(form: HTMLFormElement) {
+  return searchLoaderDeps(parse(searchParams, Object.fromEntries(new FormData(form))));
+}
+
+async function openSharedSearch(canvasElement: HTMLElement) {
+  const owner = canvasElement.querySelector<HTMLElement>('[data-header-search]')!;
+  const form = owner.querySelector('form')!;
+  await waitFor(() => expect(searchRequest(form).resourceScope?.kind).toBe('realm'));
+  const trigger = owner.querySelector<HTMLButtonElement>('.header-search-trigger')!;
+  if (trigger.getClientRects().length) await userEvent.click(trigger);
+  const field = await within(form).findByRole('combobox', { name: m.search_label() });
+  await userEvent.click(field);
+  return { form, field };
+}
+
 async function inspectEntry({ canvasElement }: { canvasElement: HTMLElement }) {
   const region = await catalogue(canvasElement);
   const view = within(region);
-  const browse = view.getByRole('link', { name: m.realm_catalogue_browse() });
+  const browse = await view.findByRole('link', { name: m.realm_catalogue_browse() });
   const ratings = view.getByRole('link', { name: m.realm_catalogue_ratings_entry() });
-  const url = new URL(browse.getAttribute('href')!, location.origin);
-  const deps = searchLoaderDeps(parse(searchParams, Object.fromEntries(url.searchParams)));
-  await expect(url.pathname).toBe(`/${getLocale()}/search`);
+  const url = new URL(browse.getAttribute('href')!, canvasElement.ownerDocument.location.origin);
+  const overlay = readSearchOverlay(url.hash);
+  await expect(overlay).toBeDefined();
+  const deps = searchLoaderDeps(parseSearch(overlay!.search));
+  await expect(url.pathname).toBe(`/${getLocale()}/spaces/readers-realm`);
   await expect(deps.resourceScope?.kind).toBe('realm');
   await expect(deps.ratingPopulation).toBeUndefined();
   await expect(deps.cursor).toBeUndefined();
@@ -43,29 +63,27 @@ async function inspectEntry({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(view.getByText(m.realm_catalogue_ratings_context())).toBeVisible();
   await expect(within(canvasElement).getByText(m.realm_catalogue_publications_context())).toBeVisible();
   await expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth);
-  for (const element of [browse, ratings, view.getByRole('button', { name: m.realm_catalogue_query_entry() })]) {
+  await expect(region.querySelector('form, input, button')).toBeNull();
+  await expect(canvasElement.querySelector('main input[name="q"]:not([type="hidden"])')).toBeNull();
+  for (const element of [browse, ratings]) {
     await expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
   browse.focus();
   await userEvent.tab();
-  const expand = view.getByRole('button', { name: m.realm_catalogue_query_entry() });
-  await expect(expand).toHaveFocus();
-  await userEvent.keyboard('{Enter}');
-  await expect(expand).toHaveAttribute('aria-expanded', 'true');
-  await userEvent.tab();
-  const query = view.getByRole('searchbox', { name: m.realm_catalogue_query_label() });
-  await expect(query).toHaveFocus();
-  await userEvent.type(query, '雪 & slow reading');
-  const form = region.querySelector('form')!;
-  const fields = Object.fromEntries(new FormData(form));
-  const entered = searchLoaderDeps(parse(searchParams, fields));
+  await expect(ratings).toHaveFocus();
+
+  const { form, field } = await openSharedSearch(canvasElement);
+  await expect(field).toHaveFocus();
+  await userEvent.type(field, '雪 & slow reading');
+  const entered = searchRequest(form);
   await expect(entered.query).toBe('雪 & slow reading');
   await expect(entered.resourceScope).toEqual(deps.resourceScope);
   await expect(entered.ratingPopulation).toBeUndefined();
-  await expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth);
-  await userEvent.click(view.getByRole('button', { name: m.realm_catalogue_query_clear() }));
-  await expect(query).toHaveValue('');
-  await expect(query).toHaveFocus();
+  await userEvent.clear(field);
+  await expect(field).toHaveValue('');
+  await expect(field).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  await expect(form.closest('[data-header-search]')).toHaveAttribute('data-expanded', 'false');
 }
 
 export const CompleteVisit: Story = {
@@ -75,33 +93,33 @@ export const CompleteVisit: Story = {
 export const EmptyQuery: Story = {
   name: 'Empty query retains Realm membership',
   play: async ({ canvasElement }) => {
-    const region = await catalogue(canvasElement);
-    const view = within(region);
-    await userEvent.click(view.getByRole('button', { name: m.realm_catalogue_query_entry() }));
-    const form = region.querySelector('form')!;
-    const deps = searchLoaderDeps(parse(searchParams, Object.fromEntries(new FormData(form))));
+    await catalogue(canvasElement);
+    const { form, field } = await openSharedSearch(canvasElement);
+    const deps = searchRequest(form);
     await expect(deps.query).toBe('');
     await expect(deps.resourceScope?.kind).toBe('realm');
-    await expect(view.getByRole('button', { name: m.realm_catalogue_query_submit() })).toBeEnabled();
-    await expect(view.getByRole('searchbox')).toHaveValue('');
+    await expect(form.querySelector('button[type="submit"]')).toBeEnabled();
+    await expect(field).toHaveValue('');
   },
 };
 
 export const OversizedQuery: Story = {
   name: 'Multibyte overflow keeps the previous draft',
   play: async ({ canvasElement }) => {
-    const view = within(await catalogue(canvasElement));
-    await userEvent.click(view.getByRole('button', { name: m.realm_catalogue_query_entry() }));
-    const field = view.getByRole('searchbox');
-    await userEvent.click(field);
+    await catalogue(canvasElement);
+    const { field, form } = await openSharedSearch(canvasElement);
+    await userEvent.type(field, 'accepted draft');
     await userEvent.paste('界'.repeat(171));
-    await expect(field).toHaveValue('');
+    await expect(field).toHaveValue('accepted draft');
     await expect(field).toHaveAttribute('aria-invalid', 'true');
-    await expect(view.getByRole('alert')).toHaveTextContent(m.realm_catalogue_query_overflow());
-    await expect(view.getByRole('button', { name: m.realm_catalogue_query_submit() })).toBeDisabled();
-    await userEvent.click(view.getByRole('button', { name: m.realm_catalogue_query_clear() }));
+    await expect(within(form).getByRole('alert')).toHaveTextContent(m.search_query_limit_error());
+    await userEvent.clear(field);
     await expect(field).toHaveFocus();
-    await expect(view.getByRole('button', { name: m.realm_catalogue_query_submit() })).toBeEnabled();
+    await expect(field).not.toHaveAttribute('aria-invalid', 'true');
+    const boundary = '界'.repeat(170) + 'ab';
+    await userEvent.paste(boundary);
+    await expect(field).toHaveValue(boundary);
+    await expect(searchRequest(form).query).toBe(boundary);
   },
 };
 
@@ -113,14 +131,18 @@ function preparedSource(state: 'long' | 'unreadable') {
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         const url = new URL(request.url);
-        if (url.origin !== 'http://kernel.local' || request.method !== 'GET') return previous(input, init);
-        if (state === 'unreadable' && /^\/v1\/realms\/[^/]+$/.test(url.pathname))
-          return Response.json({ code: 'not_found' }, { status: 404 });
+        if (
+          url.origin !== 'http://kernel.local' ||
+          request.method !== 'GET' ||
+          url.pathname !== `/v1/realms/${interfaceRealmId}/home`
+        )
+          return previous(input, init);
+        if (state === 'unreadable') return Response.json({ code: 'not_found' }, { status: 404 });
         const response = await previous(input, init);
-        if (state !== 'long' || !response.ok || !url.pathname.startsWith('/v1/realms/')) return response;
-        const body = (await response.clone().json()) as { realm?: { title: string }; community?: { name: string } };
-        if (body.realm) body.realm.title = longName;
-        if (body.community) body.community.name = longName;
+        if (!response.ok) return response;
+        const body = (await response.clone().json()) as ReturnType<typeof interfaceRealmHome>;
+        body.realm.title = longName;
+        if (body.presentation) body.presentation.name = longName;
         return Response.json(body, { status: response.status, headers: response.headers });
       },
       { preconnect: previous.preconnect },
@@ -131,9 +153,14 @@ function preparedSource(state: 'long' | 'unreadable') {
   };
 }
 
+const prepareLongLocalizedName = preparedSource('long');
+const prepareUnreadableRealm = preparedSource('unreadable');
+
 export const LongLocalizedName: Story = {
   name: 'Long community name · German',
-  beforeEach: preparedSource('long'),
+  render: () => (
+    <PageStory visitor="Signed Out" path="/spaces/readers-realm" prepareFixture={prepareLongLocalizedName} />
+  ),
   globals: { locale: 'de' },
   play: async (context) => {
     await inspectEntry(context);
@@ -145,11 +172,12 @@ export const LongLocalizedName: Story = {
 
 export const UnreadableRealm: Story = {
   name: 'Space with no readable Realm',
-  beforeEach: preparedSource('unreadable'),
+  render: () => <PageStory visitor="Signed Out" path="/spaces/readers-realm" prepareFixture={prepareUnreadableRealm} />,
   play: async ({ canvasElement }) => {
     const region = await catalogue(canvasElement);
-    await expect(within(region).getByText(m.realm_catalogue_unavailable())).toBeVisible();
+    await expect(await within(region).findByText(m.realm_catalogue_unavailable())).toBeVisible();
     await expect(region.querySelector('a, form, input')).toBeNull();
+    await expect(canvasElement.querySelector('[data-header-search] input[name="filter"]')).toBeNull();
     await expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth);
   },
 };

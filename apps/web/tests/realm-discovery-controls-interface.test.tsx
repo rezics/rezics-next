@@ -14,15 +14,17 @@ import { m } from '../src/paraglide/messages.js';
 test('installed discovery retains rows through an actual page failure and retries exactly once before continuing', async () => {
   const cursor = 'failed signed +/= cursor';
   const failed = Promise.withResolvers<Response>();
+  const failedRequestStarted = Promise.withResolvers<void>();
   const responses = [
     Response.json({ realms: [card], next: cursor }),
     failed.promise,
-    Response.json({ realms: [card, card], next: null }),
+    Response.json({ realms: [card], next: null }),
   ];
   const calls: URL[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
       calls.push(new URL(new Request(input, init).url));
+      if (calls.length === 2) failedRequestStarted.resolve();
       return (await responses.shift()) ?? new Response(null, { status: 500 });
     },
   });
@@ -49,6 +51,7 @@ test('installed discovery retains rows through an actual page failure and retrie
   const request = page.next();
   void page.next();
   void page.retry();
+  await failedRequestStarted.promise;
   expect(calls).toHaveLength(2);
   expect(html()).toContain(card.name);
   expect(html()).toContain('aria-busy="true"');

@@ -31,6 +31,7 @@ import {
 import {
   MediaReservationInputSchema,
   RealmMediaReservationInputSchema,
+  ZoneMediaReservationInputSchema,
   MediaCompletionInputSchema,
   MediaReservationResponseSchema,
   MediaCompletionResponseSchema,
@@ -132,6 +133,49 @@ function metadata(media: NonNullable<Awaited<ReturnType<typeof readReservation>>
 
 export function mediaRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
   return app
+    .post(
+      '/v1/zones/:id/media',
+      {
+        params,
+        body: strictContentSchema(ZoneMediaReservationInputSchema),
+        headers: commandHeaders(),
+        response: {
+          201: withHeaders(strictContentSchema(MediaReservationResponseSchema), {
+            ...sessionHeader(),
+            location: t.String(),
+          }),
+          ...writeFailures(),
+        },
+        detail: {
+          operationId: 'zone_media.create',
+          'x-exposure': 'public',
+          'x-action': 'zone:configure',
+          'x-resource-types': ['content.media'],
+          'x-rate-limit': upload(),
+          security: secured,
+        },
+      },
+      async ({ params: { id }, actor, body, request, admission, job, session, set, status }) =>
+        mutation(() =>
+          admission.run('normal', job, async () => {
+            existing(id);
+            if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+            const result = await reserveMedia(
+              dependencies,
+              actor,
+              { ...body, containerId: id },
+              context(request, job.deadline),
+            );
+            await recordOwnMediaReservation(dependencies.pool, actor, result.value.mediaId);
+            session.record(result);
+            const media = await readReservation(dependencies, result.value.mediaId, { actor, deadline: job.deadline });
+            if (!media) throw new ProblemError('not_found');
+            set.headers.location = `/v1/media/${media.id}`;
+            set.headers['cache-control'] = 'private, no-store';
+            return status(201, { media: metadata(media) });
+          }),
+        ),
+    )
     .get(
       '/v1/media',
       {

@@ -1,0 +1,997 @@
+import type { ZoneHeaderMode } from '@rezics/composition';
+import type { FilterDocument } from '@rezics/filter';
+import { Link, useLocation, type AnyRouter, type LinkComponentProps } from '@tanstack/react-router';
+import { ArrowRight, BookOpen, ChevronRight, Compass, History, MapPin, Users } from 'lucide-react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { StoryPagePresentation } from '../../../.storybook/route-root';
+import { localizeHref } from '../../paraglide/runtime.js';
+import type { DiscoveryPage } from '../../search/discovery';
+import { PageStory, type PageStoryContext } from '../page';
+import type { SecondaryCrumb } from '../../shell/secondary-navigation';
+import { ZoneShell } from '../../zones/zone-shell';
+import {
+  archiveName,
+  archivePath,
+  cataloguePath,
+  categories,
+  categoryIds,
+  categoryPath,
+  characterDebuts,
+  characterSummary,
+  companions,
+  configuredViews,
+  directorySections,
+  directorySummary,
+  directoryTitle,
+  editingGuide,
+  editingPath,
+  entries,
+  entriesIn,
+  entryPath,
+  featuredCharacters,
+  groupCharactersBySurname,
+  groupPath,
+  groups,
+  groupsIn,
+  orderedCharacters,
+  readingPath,
+  seriesPath,
+  seriesSummary,
+  seriesTitle,
+  storyArcs,
+  timeline,
+  timelinePath,
+  volumes,
+  wikiWorkshop,
+  workshopPath,
+  zoneConfiguration,
+  type ArchiveEntry,
+  type Category,
+  type CharacterEntry,
+  type Group,
+  type TimelineEvent,
+} from './siltglass-fixture';
+import { siltglassMenu } from './siltglass-menu';
+import northSill from './north-sill.webp';
+import headerArtwork from './siltglass-header.webp';
+import './siltglass.css';
+
+const categoryIcons = { works: BookOpen, characters: Users, world: Compass };
+const records = [...entries, ...timeline];
+const noOrganization = 'No organization listed';
+const archiveHome = { label: archiveName, href: archivePath };
+const directoryIndex = { label: directoryTitle, href: cataloguePath };
+const referenceLinks = [
+  { label: 'Reading order', href: readingPath },
+  { label: 'Timeline', href: timelinePath },
+  { label: 'Editing guide', href: editingPath },
+  { label: 'Wiki workshop', href: workshopPath },
+];
+const seriesRecord = { label: 'Series record', href: seriesPath };
+const archiveSections = categoryIds.map((id) => ({
+  landing: { label: categories[id].title, href: categoryPath(id) },
+  children: groupsIn(id).map((group) => ({
+    label: groups[group].title,
+    href: groupPath(group),
+  })),
+}));
+const archiveDestinations = [
+  archiveHome,
+  directoryIndex,
+  ...archiveSections.flatMap(({ landing, children }) => [landing, ...children]),
+  ...referenceLinks,
+  seriesRecord,
+];
+type ArchivePresentation = { headerMode: ZoneHeaderMode; catalogueSearch: boolean };
+const ArchivePresentation = createContext<ArchivePresentation>({
+  headerMode: zoneConfiguration.headerMode,
+  catalogueSearch: false,
+});
+
+export const archiveSearchCondition = {
+  or: [{ type: { in: ['schema:Book'] } }, { type: { in: ['schema:BookSeries'] } }],
+} satisfies FilterDocument;
+export const archiveSearchLanguages = ['en', 'zh-Hant'];
+const archiveSearchDefaults = {
+  q: seriesTitle,
+  condition: JSON.stringify(archiveSearchCondition),
+  language: archiveSearchLanguages,
+};
+
+/** Illustrative native Search response for the sample's synthetic catalogue record. */
+function prepareArchiveCatalogueSearch() {
+  const previous = globalThis.fetch;
+  const id = seriesPath.split('/')[2]!;
+  const type = 'schema:BookSeries';
+  const response = {
+    hits: [
+      {
+        key: { owner: 'semantic', kind: type, route: Number.parseInt(id.slice(24, 28), 16), id },
+        summary: {
+          kind: 'subject',
+          value: {
+            id,
+            type,
+            types: [type],
+            label: { value: seriesTitle, language: 'en' },
+            creativeWork: true,
+            cover: null,
+          },
+        },
+        matchEvidence: { state: 'unavailable' },
+        labels: { en: seriesTitle },
+      },
+    ],
+    kinds: { values: [{ id: type, labels: { en: 'Book series' }, icon: 'book' }], next: null },
+    applicability: { type: 'all', statement: 'all' },
+    next: null,
+    as_of: '2026-11-01T00:00:00Z',
+  } satisfies DiscoveryPage;
+  globalThis.fetch = Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      if (request.url === 'http://kernel.local/v1/subjects:search' && request.method === 'POST') {
+        const body = (await request.clone().json()) as { representation?: string; text?: string };
+        if (body.representation === 'discovery-v1' && body.text === seriesTitle) return Response.json(response);
+      }
+      return previous(input, init);
+    },
+    { preconnect: previous.preconnect },
+  ) as typeof fetch;
+  return () => {
+    globalThis.fetch = previous;
+  };
+}
+const archiveZone = {
+  id: archivePath.split('/').at(-1)!,
+  revision: '1',
+  labels: zoneConfiguration.labels,
+  primaryLanguage: zoneConfiguration.primaryLanguage,
+  visibility: 'public' as const,
+  appearance: {},
+  navigation: zoneConfiguration.pages.map(({ route }) => ({ route })),
+};
+
+function ArchiveLink(props: LinkComponentProps<'a', AnyRouter, string, string, string, ''>) {
+  return <Link<AnyRouter, string, string> activeOptions={{ exact: true }} {...props} />;
+}
+
+function EntryLink({ id }: { id: string }) {
+  const entry = records.find((item) => item.id === id);
+  return entry && <ArchiveLink to={entryPath(entry.id)}>{entry.title}</ArchiveLink>;
+}
+
+function entryCategory(entry: ArchiveEntry): Category {
+  return entry.group ? groups[entry.group].category : 'characters';
+}
+
+function archiveTrail(path: string): SecondaryCrumb[] {
+  const record = records.find((entry) => entryPath(entry.id) === path);
+  const parent =
+    record && ('year' in record ? timelinePath : record.group ? groupPath(record.group) : categoryPath('characters'));
+  const address = parent ?? path;
+  const trail = archiveDestinations
+    .filter(({ href }) => address === href || address.startsWith(`${href}/`))
+    .sort((left, right) => left.href.length - right.href.length)
+    .map(({ label, href }): SecondaryCrumb => ({ label, href }));
+  if (record) trail.push({ label: record.title });
+  return trail;
+}
+
+function SiltglassPresentation({ children }: { children: ReactNode }) {
+  const path = useLocation({ select: (location) => location.pathname });
+  const { headerMode, catalogueSearch } = useContext(ArchivePresentation);
+  const menu = useMemo(() => siltglassMenu(path), [path]);
+  const view =
+    path === archivePath || path.startsWith(`${archivePath}/`)
+      ? configuredViews.get(path.slice(archivePath.length + 1))
+      : undefined;
+  const entry = records.find((item) => entryPath(item.id) === path);
+  let page: ReactNode;
+  if (view) page = <ConfiguredPage view={view} />;
+  else if (path === seriesPath) page = <SeriesPage />;
+  else if (entry) page = 'year' in entry ? <EventPage event={entry} /> : <EntryPage entry={entry} />;
+  else return children;
+  return (
+    <div lang="en" className="min-w-0">
+      <ZoneShell
+        zone={{ ...archiveZone, headerMode }}
+        locale="en"
+        menu={menu}
+        branding={{ avatar: northSill, artwork: headerArtwork }}
+        trail={archiveTrail(path)}
+        trailLabel="Archive location"
+        {...(catalogueSearch
+          ? { searchPreset: { action: localizeHref('/search'), params: archiveSearchDefaults } }
+          : {})}
+      >
+        <div className="siltglass py-5">
+          <p className="siltglass-kicker mb-3">Original fiction sample</p>
+          {page}
+        </div>
+      </ZoneShell>
+    </div>
+  );
+}
+
+function ReadingList({ list }: { list: readonly ArchiveEntry[] }) {
+  return (
+    <ol className="siltglass-reading-list">
+      {list.map((entry) => (
+        <li key={entry.id}>
+          <ArchiveLink to={entryPath(entry.id)}>
+            <span className="siltglass-reading-mark" aria-hidden="true">
+              {entry.group === 'main-trilogy' ? String(volumes.indexOf(entry) + 1).padStart(2, '0') : <BookOpen />}
+            </span>
+            <span>
+              <strong>{entry.title}</strong>
+              <small>
+                {entry.kind} · {entry.publication?.year}
+              </small>
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </ArchiveLink>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function TimelineList({
+  events = timeline,
+  layout = 'timeline',
+}: {
+  events?: readonly TimelineEvent[];
+  layout?: 'overview' | 'timeline' | 'related';
+}) {
+  const Heading = layout === 'timeline' ? 'h2' : 'h3';
+  return (
+    <ol className={layout === 'overview' ? 'siltglass-timeline siltglass-timeline-preview' : 'siltglass-timeline'}>
+      {events.map((event) => (
+        <li key={event.id} id={layout === 'timeline' ? `year-${event.year}` : undefined}>
+          <span className="siltglass-year">SR {event.year}</span>
+          <div>
+            <Heading>
+              <ArchiveLink to={entryPath(event.id)}>{event.title}</ArchiveLink>
+            </Heading>
+            <p>{event.summary}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function TopicGrid() {
+  return (
+    <ul className="siltglass-topic-grid">
+      {categoryIds.map((id) => {
+        const Icon = categoryIcons[id];
+        return (
+          <li key={id}>
+            <ArchiveLink to={categoryPath(id)}>
+              <span className="siltglass-topic-icon" data-tone={id}>
+                <Icon aria-hidden="true" />
+              </span>
+              <span>
+                <strong>{categories[id].title}</strong>
+                <small>{categories[id].summary}</small>
+              </span>
+              <ArrowRight aria-hidden="true" />
+            </ArchiveLink>
+          </li>
+        );
+      })}
+      <li>
+        <ArchiveLink to={timelinePath}>
+          <span className="siltglass-topic-icon" data-tone="timeline">
+            <History aria-hidden="true" />
+          </span>
+          <span>
+            <strong>Timeline</strong>
+            <small>Events in the coastal calendar</small>
+          </span>
+          <ArrowRight aria-hidden="true" />
+        </ArchiveLink>
+      </li>
+    </ul>
+  );
+}
+
+function SectionLinks({ label, items }: { label: string; items: readonly { id: string; title: string }[] }) {
+  return (
+    <nav className="siltglass-section-links" aria-label={label}>
+      <ul>
+        {items.map(({ id, title }) => (
+          <li key={id}>
+            <a href={`#${id}`}>{title}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function WikiDirectory() {
+  return (
+    <>
+      <header className="siltglass-page-heading">
+        <div>
+          <h1>{directoryTitle}</h1>
+          <p>{directorySummary}</p>
+        </div>
+      </header>
+      <SectionLinks label="Wiki directory contents" items={directorySections} />
+      <div className="siltglass-index-sections">
+        {directorySections.map(({ id, title, summary, href, links }) => (
+          <section key={id} id={id} aria-labelledby={`${id}-heading`}>
+            <h2 id={`${id}-heading`}>{title}</h2>
+            <p>{summary}</p>
+            {href && (
+              <ArchiveLink className="siltglass-text-link" to={href}>
+                Browse {title.toLowerCase()} <ArrowRight aria-hidden="true" />
+              </ArchiveLink>
+            )}
+            <ul className="siltglass-reference-list">
+              {links.map(({ href, label, summary }) => (
+                <li key={href}>
+                  <ArchiveLink to={href}>{label}</ArchiveLink>
+                  <p>{summary}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function ArchiveOverview() {
+  return (
+    <>
+      <section className="siltglass-hero" aria-labelledby="siltglass-title">
+        <div className="siltglass-hero-copy">
+          <p className="siltglass-kicker">Series encyclopedia</p>
+          <h1 id="siltglass-title">{seriesTitle}</h1>
+          <p>{seriesSummary}</p>
+          <ArchiveLink className="siltglass-button" to={readingPath}>
+            Reading order <ArrowRight aria-hidden="true" />
+          </ArchiveLink>
+        </div>
+        <figure className="siltglass-hero-art">
+          <img src={northSill} alt="A lantern-lit stone tide station over misty tidal flats" />
+          <figcaption>
+            <ArchiveLink to={entryPath('north-sill')}>
+              <MapPin aria-hidden="true" /> North Sill
+            </ArchiveLink>
+          </figcaption>
+        </figure>
+      </section>
+      <div className="siltglass-overview-columns">
+        <section aria-labelledby="siltglass-browse">
+          <h2 id="siltglass-browse">Browse the archive</h2>
+          <TopicGrid />
+          <ArchiveLink className="siltglass-text-link" to={cataloguePath}>
+            Open the wiki directory <ArrowRight aria-hidden="true" />
+          </ArchiveLink>
+        </section>
+        <section aria-labelledby="siltglass-start">
+          <h2 id="siltglass-start">Start reading</h2>
+          <ReadingList list={volumes} />
+          <ArchiveLink className="siltglass-text-link" to={readingPath}>
+            Full reading order <ArrowRight aria-hidden="true" />
+          </ArchiveLink>
+        </section>
+      </div>
+      <section className="siltglass-timeline-section" aria-labelledby="siltglass-chronology">
+        <div className="siltglass-section-header">
+          <h2 id="siltglass-chronology">From the timeline</h2>
+          <ArchiveLink className="siltglass-text-link" to={timelinePath}>
+            Full timeline <ArrowRight aria-hidden="true" />
+          </ArchiveLink>
+        </div>
+        <TimelineList events={timeline.slice(0, 3)} layout="overview" />
+      </section>
+    </>
+  );
+}
+
+function GroupDirectory({ category }: { category: Category }) {
+  return (
+    <ul className="siltglass-directory" aria-label={`${categories[category].title} directories`}>
+      {groupsIn(category).map((id) => (
+        <li key={id}>
+          <ArchiveLink to={groupPath(id)}>
+            <span>
+              <strong>{groups[id].title}</strong>
+              <small>{groups[id].summary}</small>
+            </span>
+            <ArrowRight aria-hidden="true" />
+          </ArchiveLink>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function CharacterLookup({ characters }: { characters: readonly CharacterEntry[] }) {
+  const [query, setQuery] = useState('');
+  const [organization, setOrganization] = useState('all');
+  const terms = query
+    .toLocaleLowerCase('en')
+    .split(/[\s,]+/)
+    .filter(Boolean);
+  const matches = characters.filter((entry) => {
+    const names = `${entry.title} ${entry.indexName}`.toLocaleLowerCase('en');
+    return (
+      (organization === 'all' || (entry.group ?? 'none') === organization) &&
+      terms.every((term) => names.includes(term))
+    );
+  });
+
+  return (
+    <>
+      <div className="siltglass-character-filters">
+        <label>
+          Character name <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <label>
+          Organization
+          <select value={organization} onChange={(event) => setOrganization(event.target.value)}>
+            <option value="all">All organizations</option>
+            {groupsIn('characters').map((group) => (
+              <option key={group} value={group}>
+                {groups[group].title}
+              </option>
+            ))}
+            {characters.some((entry) => !entry.group) && <option value="none">{noOrganization}</option>}
+          </select>
+        </label>
+        {(query || organization !== 'all') && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setOrganization('all');
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+      <p role="status">
+        {matches.length
+          ? `${matches.length} ${matches.length === 1 ? 'character' : 'characters'}`
+          : 'No characters match these filters.'}
+      </p>
+      <div className="siltglass-character-index">
+        {groupCharactersBySurname(matches).map(({ letter, characters }) => (
+          <div key={letter}>
+            <h3>{letter}</h3>
+            <ul>
+              {characters.map((entry) => (
+                <li key={entry.id}>
+                  <div>
+                    <ArchiveLink to={entryPath(entry.id)}>{entry.title}</ArchiveLink>
+                    <p>{entry.summary}</p>
+                  </div>
+                  <small>
+                    {entry.group ? (
+                      <ArchiveLink to={groupPath(entry.group)}>{groups[entry.group].title}</ArchiveLink>
+                    ) : (
+                      noOrganization
+                    )}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function CharacterContents() {
+  return (
+    <>
+      <SectionLinks
+        label="Character page contents"
+        items={[
+          { id: 'character-index', title: 'Find a character' },
+          { id: 'featured', title: 'Featured characters' },
+          { id: 'affiliations', title: 'Subcategories' },
+          { id: 'first-appearances', title: 'First appearances' },
+        ]}
+      />
+      <div className="siltglass-index-sections">
+        <section className="siltglass-index-full" id="character-index" aria-labelledby="character-index-heading">
+          <h2 id="character-index-heading">All character entries</h2>
+          <p>Alphabetical by surname.</p>
+          <CharacterLookup characters={orderedCharacters} />
+        </section>
+        <section id="featured" aria-labelledby="featured-heading">
+          <h2 id="featured-heading">Featured characters</h2>
+          <ul className="siltglass-reference-list">
+            {featuredCharacters.map((entry) => (
+              <li key={entry.id}>
+                <EntryLink id={entry.id} />
+                <p>{entry.summary}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section id="affiliations" aria-labelledby="affiliations-heading">
+          <h2 id="affiliations-heading">Character subcategories</h2>
+          <GroupDirectory category="characters" />
+        </section>
+        <section className="siltglass-index-full" id="first-appearances" aria-labelledby="first-appearances-heading">
+          <h2 id="first-appearances-heading">First appearances by volume</h2>
+          <ol className="siltglass-debuts">
+            {characterDebuts.map(({ volume, characters }) => (
+              <li key={volume.id}>
+                <h3>
+                  <ArchiveLink to={entryPath(volume.id)}>
+                    {volume.kind} · {volume.title}
+                  </ArchiveLink>
+                </h3>
+                <ul>
+                  {characters.map((entry) => (
+                    <li key={entry.id}>
+                      <EntryLink id={entry.id} />
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    </>
+  );
+}
+
+const formats = ['print', 'digital'] as const;
+
+function EditionMatrix() {
+  return (
+    <section className="siltglass-editions" aria-labelledby="edition-formats">
+      <h2 id="edition-formats">Edition formats by work</h2>
+      <table aria-labelledby="edition-formats">
+        <thead>
+          <tr>
+            <th scope="col">Work</th>
+            <th scope="col">Print</th>
+            <th scope="col">Digital</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...volumes, ...companions].map((entry) => (
+            <tr key={entry.id}>
+              <th scope="row">
+                <EntryLink id={entry.id} />
+                <small>{entry.kind}</small>
+              </th>
+              {formats.map((format) => (
+                <td key={format}>
+                  {entry.publication?.editions
+                    .filter((edition) => edition.format === format)
+                    .map(({ label }) => label)
+                    .join(', ') || 'None listed'}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function CategoryPage({ category }: { category: Category }) {
+  const { title, summary } = categories[category];
+  const Icon = categoryIcons[category];
+  return (
+    <>
+      <header className="siltglass-page-heading">
+        <span className="siltglass-topic-icon" data-tone={category}>
+          <Icon aria-hidden="true" />
+        </span>
+        <div>
+          <h1>{title}</h1>
+          <p>{category === 'characters' ? characterSummary : `${summary}.`}</p>
+        </div>
+      </header>
+      {category === 'characters' ? (
+        <CharacterContents />
+      ) : (
+        <>
+          {category === 'works' && <EditionMatrix />}
+          <section className="siltglass-category-directories" aria-labelledby="category-directories-heading">
+            <h2 id="category-directories-heading">{category === 'works' ? 'Work categories' : 'World reference'}</h2>
+            <GroupDirectory category={category} />
+          </section>
+          {category === 'world' && (
+            <section id="story-arcs" className="siltglass-guide" aria-labelledby="story-arcs-heading">
+              <h2 id="story-arcs-heading">Story arcs</h2>
+              {storyArcs.map(({ id, title, summary, records }) => (
+                <section key={id} id={id} className="siltglass-index-full">
+                  <h3>{title}</h3>
+                  <p>{summary}</p>
+                  <ul className="siltglass-reference-list">
+                    {records.map((record) => (
+                      <li key={record}>
+                        <EntryLink id={record} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function GroupPage({ group }: { group: Group }) {
+  const directory = groups[group];
+  const { category, title, summary } = directory;
+  const records = entriesIn(group);
+  return (
+    <>
+      <header className="siltglass-page-heading">
+        <div>
+          <h1>{title}</h1>
+          <p>{summary}</p>
+          {'faction' in directory && (
+            <ArchiveLink className="siltglass-text-link" to={entryPath(directory.faction)}>
+              View faction article <ArrowRight aria-hidden="true" />
+            </ArchiveLink>
+          )}
+        </div>
+      </header>
+      {category === 'works' ? (
+        <ReadingList list={records} />
+      ) : (
+        <ul className="siltglass-directory" aria-label={`${title} entries`}>
+          {records.map((entry) => (
+            <li key={entry.id}>
+              <ArchiveLink to={entryPath(entry.id)}>
+                <span>
+                  <strong>{entry.title}</strong>
+                  <small>{entry.summary}</small>
+                </span>
+                <ArrowRight aria-hidden="true" />
+              </ArchiveLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function ArticleHeading({
+  record,
+  kind,
+  mark,
+}: {
+  record: { title: string; summary: string };
+  kind: string;
+  mark: ReactNode;
+}) {
+  return (
+    <header className="siltglass-article-heading">
+      <span className="siltglass-portrait" aria-hidden="true">
+        {mark}
+      </span>
+      <div>
+        <p className="siltglass-kicker">{kind}</p>
+        <h1>{record.title}</h1>
+        <p className="siltglass-article-intro">{record.summary}</p>
+      </div>
+    </header>
+  );
+}
+
+function RelatedEvents({ entry }: { entry: ArchiveEntry }) {
+  const isPlace = entry.kind === 'Place';
+  const events = timeline.filter((event) =>
+    isPlace ? event.place === entry.id : event.organizations.some(({ id }) => id === entry.id),
+  );
+  if (!events.length) return null;
+
+  return (
+    <>
+      <section aria-labelledby="siltglass-related-events">
+        <h2 id="siltglass-related-events">
+          {isPlace ? 'Events at' : 'Events involving'} {entry.title}
+        </h2>
+        <TimelineList events={events} layout="related" />
+      </section>
+      {isPlace && (
+        <section aria-labelledby="siltglass-place-organizations">
+          <h2 id="siltglass-place-organizations">Organizations in these events</h2>
+          <ul className="siltglass-reference-list">
+            {Array.from(new Set(events.flatMap(({ organizations }) => organizations.map(({ id }) => id))), (id) => (
+              <li key={id}>
+                <EntryLink id={id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function EventPage({ event }: { event: TimelineEvent }) {
+  return (
+    <article>
+      <ArticleHeading record={event} kind="Timeline event" mark={<History />} />
+      <div className="siltglass-article-columns">
+        <aside className="siltglass-facts" aria-labelledby="siltglass-event-details">
+          <h2 id="siltglass-event-details">Event details</h2>
+          <dl>
+            <div>
+              <dt>Year</dt>
+              <dd>SR {event.year}</dd>
+            </div>
+            <div>
+              <dt>Place</dt>
+              <dd>
+                <EntryLink id={event.place} />
+              </dd>
+            </div>
+            {event.reference && (
+              <div>
+                <dt>{event.reference.label}</dt>
+                <dd>
+                  <EntryLink id={event.reference.id} />
+                </dd>
+              </div>
+            )}
+          </dl>
+        </aside>
+        <div className="siltglass-article-body">
+          <section>
+            <h2>What happened</h2>
+            <p>{event.account}</p>
+          </section>
+          <section aria-labelledby="siltglass-event-organizations">
+            <h2 id="siltglass-event-organizations">Organizations and roles</h2>
+            <ul className="siltglass-reference-list">
+              {event.organizations.map(({ id, role }) => (
+                <li key={id}>
+                  <EntryLink id={id} />
+                  <p>{role}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function EntryPage({ entry }: { entry: ArchiveEntry }) {
+  const category = entryCategory(entry);
+  const Icon = categoryIcons[category];
+  return (
+    <article>
+      <ArticleHeading
+        record={entry}
+        kind={entry.kind}
+        mark={
+          entry.kind === 'Character' ? (
+            entry.title
+              .split(' ')
+              .map((name) => name[0])
+              .join('')
+          ) : (
+            <Icon />
+          )
+        }
+      />
+      <div className="siltglass-article-columns">
+        <aside className="siltglass-facts" aria-labelledby="siltglass-facts-heading">
+          <h2 id="siltglass-facts-heading">Entry details</h2>
+          <dl>
+            <div>
+              <dt>Related work</dt>
+              <dd>
+                <ArchiveLink to={seriesPath}>{seriesTitle}</ArchiveLink>
+              </dd>
+            </div>
+            {entry.facts?.map((fact) => (
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>{'entry' in fact ? <EntryLink id={fact.entry} /> : fact.value}</dd>
+              </div>
+            ))}
+            {entry.kind === 'Character' && (
+              <>
+                <div>
+                  <dt>Affiliation</dt>
+                  <dd>{entry.group ? <EntryLink id={groups[entry.group].faction} /> : noOrganization}</dd>
+                </div>
+                <div>
+                  <dt>First appearance</dt>
+                  <dd>
+                    <EntryLink id={entry.firstAppearance} />
+                  </dd>
+                </div>
+              </>
+            )}
+          </dl>
+        </aside>
+        <div className="siltglass-article-body">
+          {entry.sections.map(({ title, text }) => (
+            <section key={title}>
+              <h2>{title}</h2>
+              <p>{text}</p>
+            </section>
+          ))}
+          {entry.publication && (
+            <section>
+              <h2>Editions</h2>
+              <p>First published in {entry.publication.year}.</p>
+              <ul>
+                {entry.publication.editions.map(({ label }) => (
+                  <li key={label}>{label}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {(entry.kind === 'Place' || entry.kind === 'Faction') && <RelatedEvents entry={entry} />}
+          {entry.id === 'north-sill' && (
+            <img className="siltglass-location-art" src={northSill} alt="North Sill station above the tidal cut" />
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function ReadingPage() {
+  return (
+    <>
+      <header className="siltglass-page-heading">
+        <div>
+          <h1>Reading order</h1>
+          <p>Follow the trilogy by volume, then read the companion records.</p>
+        </div>
+      </header>
+      <div className="siltglass-guide">
+        <section>
+          <h2>Main trilogy</h2>
+          <ReadingList list={volumes} />
+        </section>
+        <section>
+          <h2>After the trilogy</h2>
+          <ReadingList list={companions} />
+        </section>
+        <ArchiveLink className="siltglass-text-link" to={categoryPath('works')}>
+          Browse works and editions <ArrowRight aria-hidden="true" />
+        </ArchiveLink>
+      </div>
+    </>
+  );
+}
+
+function TimelinePage() {
+  return (
+    <>
+      <header className="siltglass-page-heading">
+        <div>
+          <h1>Timeline</h1>
+          <p>Dates use Survey Reckoning (SR), the calendar of the coastal stations.</p>
+        </div>
+      </header>
+      <SectionLinks
+        label="Timeline years"
+        items={timeline.map(({ year }) => ({ id: `year-${year}`, title: `SR ${year}` }))}
+      />
+      <TimelineList />
+    </>
+  );
+}
+
+function SeriesPage() {
+  return (
+    <>
+      <header className="siltglass-page-heading">
+        <div>
+          <p className="siltglass-kicker">Book series · Catalogue record</p>
+          <h1>{seriesTitle}</h1>
+          <p>{seriesSummary}</p>
+        </div>
+      </header>
+      <div className="siltglass-guide">
+        <section>
+          <h2>Volumes</h2>
+          <ReadingList list={volumes} />
+        </section>
+        <section>
+          <h2>Related encyclopedia</h2>
+          <ArchiveLink className="siltglass-text-link" to={archivePath}>
+            {archiveName} <ArrowRight aria-hidden="true" />
+          </ArchiveLink>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function ContributorPage({ workshop }: { workshop: boolean }) {
+  const title = workshop ? 'Wiki workshop' : 'Editing guide';
+  const sections = workshop ? wikiWorkshop : editingGuide;
+  return (
+    <>
+      <header className="siltglass-page-heading">
+        <div>
+          <h1>{title}</h1>
+          <p>{workshop ? 'Resources and open work for contributors.' : 'How to record names, editions and dates.'}</p>
+        </div>
+      </header>
+      <div className="siltglass-guide">
+        {sections.map(({ id, title, text }) => (
+          <section id={id} key={id} className="siltglass-index-full">
+            <h2>{title}</h2>
+            <p>{text}</p>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function ConfiguredPage({ view }: { view: NonNullable<ReturnType<typeof configuredViews.get>> }) {
+  switch (view.kind) {
+    case 'overview':
+      return <ArchiveOverview />;
+    case 'catalogue':
+      return <WikiDirectory />;
+    case 'category':
+      return <CategoryPage category={view.category} />;
+    case 'group':
+      return <GroupPage group={view.group} />;
+    case 'reading-order':
+      return <ReadingPage />;
+    case 'timeline':
+      return <TimelinePage />;
+    case 'editing-guide':
+      return <ContributorPage workshop={false} />;
+    case 'wiki-workshop':
+      return <ContributorPage workshop />;
+  }
+}
+
+export function SiltglassEncyclopedia({
+  initialPath = archivePath,
+  headerMode = zoneConfiguration.headerMode,
+  catalogueSearch = false,
+  onReady,
+}: {
+  initialPath?: string;
+  headerMode?: ZoneHeaderMode;
+  catalogueSearch?: boolean;
+  onReady?: (context: PageStoryContext) => void | (() => void);
+}) {
+  return (
+    <StoryPagePresentation value={SiltglassPresentation}>
+      <ArchivePresentation value={{ headerMode, catalogueSearch }}>
+        <PageStory
+          visitor="Signed Out"
+          path={initialPath}
+          {...(onReady ? { onReady } : {})}
+          {...(catalogueSearch ? { prepareFixture: prepareArchiveCatalogueSearch } : {})}
+        />
+      </ArchivePresentation>
+    </StoryPagePresentation>
+  );
+}

@@ -3,11 +3,15 @@ import {
   APPEARANCE,
   MAX_ZONE_PAGES,
   MAX_ZONE_SCOPE,
+  MAX_ZONE_DIRECTORY_SECTIONS,
+  MAX_ZONE_INTRODUCTION_LENGTH,
   PROFILE_ROUTE_MAX_LENGTH,
   PROFILE_ROUTE_PATTERN,
   UI_LOCALES,
   VIEWS,
+  ZONE_HEADER_MODES,
   plainText,
+  localizedText,
   type CompositionDocument,
   type ZoneConfiguration,
 } from '@rezics/composition';
@@ -57,6 +61,17 @@ function publicLabelsSchema() {
     t.Object(optionalLocaleProperties(UI_LOCALES, safeLabelSchema()), closed),
   );
 }
+function introductionsSchema() {
+  return memoizedValue(introductionsSchema, () =>
+    t.Object(
+      optionalLocaleProperties(
+        UI_LOCALES,
+        t.Intersect([plainText({ maxLength: MAX_ZONE_INTRODUCTION_LENGTH }), t.String({ minLength: 1 })]),
+      ),
+      closed,
+    ),
+  );
+}
 
 // Zone paths use the same lowercase relative segments as composition profile routes.
 function zoneRoutePattern() {
@@ -71,6 +86,21 @@ const routedUuidPattern = '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-
 const routedUuidSchema = t.String({ minLength: 36, maxLength: 36, pattern: routedUuidPattern });
 const visibilitySchema = t.Union([t.Literal('private'), t.Literal('unlisted'), t.Literal('public')]);
 const revisionSchema = t.String({ pattern: '^[1-9][0-9]*(?![\\s\\S])' });
+const headerModeSchema = t.Optional(literalUnion(ZONE_HEADER_MODES));
+
+function zoneImageSchema() {
+  return memoizedValue(zoneImageSchema, () =>
+    t.Object(
+      {
+        id: routedUuidSchema,
+        format: t.Union([t.Literal('webp'), t.Literal('avif')]),
+        width: t.Integer({ minimum: 1, maximum: 8192 }),
+        height: t.Integer({ minimum: 1, maximum: 8192 }),
+      },
+      closed,
+    ),
+  );
+}
 
 function appearanceProperties() {
   return memoizedValue(
@@ -105,6 +135,9 @@ export function ZonePublicSchema() {
         primaryLanguage: t.Optional(t.Union([literalUnion(UI_LOCALES), t.Null()])),
         visibility: visibilitySchema,
         appearance: appearanceSchema(),
+        headerMode: headerModeSchema,
+        avatar: t.Optional(zoneImageSchema()),
+        headerArtwork: t.Optional(zoneImageSchema()),
         navigation: t.Array(navigationItemSchema(), { maxItems: MAX_ZONE_PAGES }),
       },
       closed,
@@ -168,6 +201,10 @@ function zoneStarterSchema() {
         {
           labels: configurationLabelsSchema(),
           primaryLanguage: t.Optional(literalUnion(UI_LOCALES)),
+          headerMode: headerModeSchema,
+          avatarMediaId: t.Optional(routedUuidSchema),
+          headerArtworkMediaId: t.Optional(routedUuidSchema),
+          introductions: t.Optional(introductionsSchema()),
           pages: t.Array(t.Object({ route: zoneRouteSchema(), document: compositionDocumentSchema }, closed), {
             minItems: 1,
             maxItems: MAX_ZONE_PAGES,
@@ -238,6 +275,42 @@ export function ZoneListSchema() {
     t.Object({ zones: t.Array(ZoneOwnedSchema(), { maxItems: 100 }), next: t.Union([t.String(), t.Null()]) }, closed),
   );
 }
+function ZoneDirectoryEntrySchema() {
+  return memoizedValue(ZoneDirectoryEntrySchema, () => {
+    const { id, labels, primaryLanguage } = ZonePublicSchema().properties;
+    return t.Object(
+      {
+        id,
+        labels,
+        primaryLanguage,
+        introductions: t.Optional(introductionsSchema()),
+        sections: t.Array(
+          t.Object(
+            {
+              route: zoneRouteSchema(),
+              title: t.Unsafe<string | Record<string, string>>(localizedText({ maxLength: 120 })),
+            },
+            closed,
+          ),
+          { maxItems: MAX_ZONE_DIRECTORY_SECTIONS },
+        ),
+      },
+      closed,
+    );
+  });
+}
+export function ZoneDirectorySchema() {
+  return memoizedValue(ZoneDirectorySchema, () =>
+    t.Object(
+      {
+        zones: t.Array(ZoneDirectoryEntrySchema(), { maxItems: 24 }),
+        next: t.Union([t.String(), t.Null()]),
+      },
+      closed,
+    ),
+  );
+}
+export type ZoneDirectoryPage = Static<ReturnType<typeof ZoneDirectorySchema>>;
 export const ZonePublishInputSchema = t.Object({ visibility: visibilitySchema }, closed);
 /** Takedown and its release name 1-16 exact RFC 6901 pointers into the Zone configuration or its mounts. */
 const takedownPointerSchema = t.String({ maxLength: 512, pattern: '^(?:/(?:[^/~]|~[01])*)+$' });

@@ -1,5 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+export const shellFollowingQueryKey = (subject: string | null) => ['shell-communities', subject] as const;
+
 /** Refresh only the acting viewer's existing private readers after a confirmed write. */
 export function refreshFollowing(client: QueryClient, subject: string, removedRow: boolean) {
   // Following already applies its confirmed removal locally, preserving its current
@@ -13,6 +15,9 @@ export function refreshFollowing(client: QueryClient, subject: string, removedRo
     ...following,
     refetchType: removedRow ? 'none' : 'active',
   });
+  const shell = { queryKey: shellFollowingQueryKey(subject) };
+  void client.cancelQueries(shell);
+  void client.invalidateQueries(shell);
   // Counts remain Accounts-authorized native reads. Never increment/decrement a
   // scalar here: canonical support and delayed maintenance can change its meaning.
   const counts = { queryKey: ['library-private-follow-counts', subject] };

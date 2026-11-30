@@ -35669,6 +35669,156 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
         };
     } & {
         v1: {
+            zones: {
+                ":id": {
+                    media: {
+                        post: {
+                            body: {
+                                mediaType: "image/avif" | "image/gif" | "image/jpeg" | "image/png" | "image/webp";
+                                byteCount: number;
+                                sha256?: string;
+                                purpose: "zone-avatar" | "zone-header-artwork";
+                            };
+                            params: {
+                                id: string;
+                            };
+                            query: unknown;
+                            headers: {
+                                "idempotency-key": string;
+                            };
+                            response: {
+                                201: {
+                                    media: {
+                                        id: string;
+                                        state: "available" | "erased" | "rejected" | "reserved" | "uploaded";
+                                        byteCount: number;
+                                        mediaType: string;
+                                        sha256: string | null;
+                                        containerId: string;
+                                        uploaderId: string;
+                                        key: string;
+                                        reservationRequestId: string;
+                                    } | {
+                                        id: string;
+                                        state: "available" | "erased" | "rejected" | "reserved" | "uploaded";
+                                        byteCount: number;
+                                        mediaType: string;
+                                        sha256: string | null;
+                                        containerId: string;
+                                        uploaderId: string;
+                                        key: string;
+                                        reservationRequestId: string;
+                                        purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
+                                    };
+                                };
+                                400: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                401: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                403: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                404: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                409: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                422: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                429: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                500: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                503: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                            };
+                            error: never;
+                        };
+                    };
+                };
+            };
+        };
+    } & {
+        v1: {
             media: {
                 get: {
                     body: unknown;
@@ -35682,7 +35832,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                             availability: "available";
                             entries: {
                                 id: string;
-                                purpose: "avatar" | "cover" | "knowledge-image" | "post-image" | "realm-banner" | "realm-icon";
+                                purpose: "avatar" | "cover" | "knowledge-image" | "post-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
                                 state: "available" | "erased" | "rejected" | "reserved" | "uploaded";
                                 declaredMediaType: string | null;
                                 actualMediaType: string | null;
@@ -35943,7 +36093,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 uploaderId: string;
                                 key: string;
                                 reservationRequestId: string;
-                                purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon";
+                                purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
                             };
                         };
                         400: Response | {
@@ -36091,7 +36241,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         uploaderId: string;
                                         key: string;
                                         reservationRequestId: string;
-                                        purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon";
+                                        purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
                                     };
                                 };
                                 400: Response | {
@@ -36334,7 +36484,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                     uploaderId: string;
                                     key: string;
                                     reservationRequestId: string;
-                                    purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon";
+                                    purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
                                 };
                             };
                             400: Response | {

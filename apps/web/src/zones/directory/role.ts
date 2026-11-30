@@ -1,0 +1,65 @@
+import type { RealmDiscoverySort } from '../../community/realm-discovery';
+import type { ZonePageRequest } from '../appearance';
+import type { ReceivedZonePage } from '../receive';
+import { isZoneSubjectId } from '../destinations';
+import { validZoneCursor, zonePageSearch, type ZonePageSearch } from '../visit';
+
+export type DirectoryZoneRole = 'zones' | 'realms';
+export type DirectoryZoneEnvironment = {
+  ZONES_DIRECTORY_ZONE_ID?: unknown;
+  REALMS_DIRECTORY_ZONE_ID?: unknown;
+};
+
+function configuredZoneId(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length !== 36) return;
+  const id = value.toLowerCase();
+  return isZoneSubjectId(id) ? id : undefined;
+}
+
+export function configuredDirectoryZoneId(
+  environment: DirectoryZoneEnvironment,
+  role: DirectoryZoneRole,
+): string | undefined {
+  const zones = configuredZoneId(environment.ZONES_DIRECTORY_ZONE_ID);
+  const realms = configuredZoneId(environment.REALMS_DIRECTORY_ZONE_ID);
+  if (zones !== realms) return role === 'zones' ? zones : realms;
+}
+
+/** The deployment binds a role to an exact native identity. The current Zone home read admits its use. */
+export function admittedDirectoryZoneRole(
+  environment: DirectoryZoneEnvironment,
+  input: { id: string; target: ZonePageRequest['target'] },
+  page: ReceivedZonePage,
+): DirectoryZoneRole | undefined {
+  if (
+    !('route' in input.target) ||
+    input.target.route !== '' ||
+    page.zone.id !== input.id ||
+    page.zone.visibility !== 'public' ||
+    page.template.scope !== 'route' ||
+    page.template.key !== '' ||
+    !page.zone.navigation.some(({ route }) => route === '')
+  )
+    return;
+  if (input.id === configuredDirectoryZoneId(environment, 'zones')) return 'zones';
+  if (input.id === configuredDirectoryZoneId(environment, 'realms')) return 'realms';
+}
+
+export function validDirectoryCursor(value: unknown): value is string {
+  return validZoneCursor(value) && value.length <= 4096;
+}
+
+export type DirectoryZoneSearch = ZonePageSearch & {
+  directoryCursor?: string;
+  sort?: Exclude<RealmDiscoverySort, 'all'>;
+};
+
+/** Listing cursors belong to the directory endpoint. The composition read retains its own cursor. */
+export function directoryZoneSearch(search: Record<string, unknown>): DirectoryZoneSearch {
+  const { directoryCursor, sort, ...zoneSearch } = search;
+  return {
+    ...zonePageSearch(zoneSearch),
+    ...(validDirectoryCursor(directoryCursor) ? { directoryCursor } : {}),
+    ...(sort === 'popular' || sort === 'trending' ? { sort } : {}),
+  };
+}

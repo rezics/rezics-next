@@ -141,7 +141,9 @@ test('anonymous readers use native static Zone pages, actual subject links, and 
     height: 860,
   });
   await desktop.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  const guideLink = desktop.getByRole('link', { name: 'Guide', exact: true });
+  const zoneNavigation = desktop.getByRole('navigation', { name: 'Zone navigation' });
+  await zoneNavigation.getByRole('button', { name: 'Zone navigation' }).press('Enter');
+  const guideLink = desktop.getByRole('menuitem', { name: 'Guide', exact: true });
   await guideLink.focus();
   expect(await guideLink.evaluate((node) => node === document.activeElement)).toBe(true);
   await desktop.keyboard.press('Enter');
@@ -352,7 +354,7 @@ test('current Zone takedown removes protected copy from page and metadata for th
   expect(bobResponse?.headers()['cache-control']).toMatch(/private.*no-store|no-store.*private/i);
   expect(await bobResponse?.text()).not.toContain(fixture.protectedSentinel);
   expect(await bobPage.locator('main').innerText()).not.toContain(fixture.protectedSentinel);
-  expect(await bobPage.locator('[data-zone-shell] > header').innerText()).not.toContain('Field Notes');
+  expect(await bobPage.locator('[data-shell-header]').innerText()).not.toContain('Field Notes');
   await bobPage.reload({ waitUntil: 'domcontentloaded' });
   await bobPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   expect(await bobPage.locator('main').innerText()).not.toContain(fixture.protectedSentinel);

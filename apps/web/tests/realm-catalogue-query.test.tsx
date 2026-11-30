@@ -8,7 +8,11 @@ import type { SearchLoaderDeps } from '../src/search/search-params';
 import { realmCatalogueSearchLoaderDeps } from '../src/search/search-params';
 import { realmCatalogueWindow } from '../src/search/realm-catalogue-window';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
-import { searchPageForRecovery, searchUnavailablePage } from '../src/search/search-recovery';
+import {
+  searchPageForRecovery,
+  searchRecoveryFromResponse,
+  searchUnavailablePage,
+} from '../src/search/search-recovery';
 
 const realm = '11111111-1111-4111-8111-111111111111';
 const reads: { data: Record<string, unknown>; finish: () => void }[] = [];
@@ -30,6 +34,7 @@ mock.module('../src/search/search-query-options', () => ({
         const data = {
           query: params.query,
           cursor: params.cursor,
+          resourceScope: params.resourceScope,
           ratingPopulation: params.ratingPopulation,
           facetValues: params.facets,
         };

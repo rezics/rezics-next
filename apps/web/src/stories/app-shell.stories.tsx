@@ -10,6 +10,7 @@ import { SideNav } from '../shell/side-nav';
 import { NotificationsLink } from '../shell/top-bar';
 import type { NavigationSession } from '../shell/navigation';
 import { sessionQuery } from '../session/query';
+import { directoryZoneFixtureIds } from '../kernel/fake/directory-zone-identity';
 import { catalogueNavigation } from '../features/catalogue/navigation';
 import { contextsNavigation } from '../features/contexts/navigation';
 import { UnreadBadgeView } from '../inbox/unread-badge';
@@ -86,7 +87,13 @@ function PreparedShellPreview({
                   : 'Reading together',
                 path: '/realms/reading',
               },
-              { id: 'quiet', kind: 'space', title: 'A quiet space', path: '/spaces/quiet' },
+              { id: 'field-notes', kind: 'zone', title: 'Field Notes', path: '/zones/field-notes' },
+              {
+                id: directoryZoneFixtureIds.zones,
+                kind: 'zone',
+                title: 'Zone directory fixture',
+                path: `/zones/${directoryZoneFixtureIds.zones}`,
+              },
             ]}
           />
         ) : null
@@ -261,17 +268,47 @@ export const NotificationCount: Story = {
   },
 };
 
-// Keep the canonical ID; the adopted Following section is intentionally non-collapsible.
 export const FoldedCommunities: Story = {
-  name: 'Following communities',
+  name: 'Folding Zones and Realms',
   play: async (context) => {
     const { canvas } = await shellReady(context);
     if (compactPhone()) await userEvent.click(canvas.getByRole('button', { name: m.shell_open_navigation() }));
-    const surface = compactPhone()
-      ? within(await within(document.body).findByRole('dialog', { name: m.shell_navigation() }))
-      : canvas;
-    const section = within(surface.getByRole('region', { name: m.library_following_heading() }));
-    await expect(section.getByRole('link', { name: 'Reading together' })).toBeVisible();
+    const navigation = compactPhone()
+      ? await within(document.body).findByRole('navigation', { name: m.shell_navigation() })
+      : await canvas.findByRole('navigation', { name: m.shell_navigation() });
+    const surface = within(navigation);
+    const zones = navigation.querySelector<HTMLElement>('[data-shell-navigation-group="zones"]')!;
+    const realms = navigation.querySelector<HTMLElement>('[data-shell-navigation-group="realms"]')!;
+    const zone = within(zones).getByRole('link', { name: 'Field Notes' });
+    const realm = within(realms).getByRole('link', { name: 'Reading together' });
+    await expect(zone).toBeVisible();
+    await expect(realm).toBeVisible();
+    await expect(within(zones).getByRole('link', { name: 'Zone directory fixture' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/zones/${directoryZoneFixtureIds.zones}`,
+    );
+    await expect(within(realms).queryByRole('link', { name: m.realm_directory_heading() })).toBeNull();
+    await expect(surface.queryByRole('link', { name: m.nav_search() })).toBeNull();
+
+    const toggle = zones.querySelector('summary')!;
+    await userEvent.click(toggle);
+    await expect(zone).not.toBeVisible();
+    await expect(realm).toBeVisible();
+    if (compactPhone()) {
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(canvas.getByRole('button', { name: m.shell_open_navigation() }));
+      const reopened = await within(document.body).findByRole('navigation', {
+        name: m.shell_navigation(),
+      });
+      await expect(reopened.querySelector('[data-shell-navigation-group="zones"]')).not.toHaveAttribute('open');
+    } else {
+      await userEvent.click(toggle);
+      await expect(zone).toBeVisible();
+    }
+    const visible = compactPhone()
+      ? within(await within(document.body).findByRole('navigation', { name: m.shell_navigation() }))
+      : surface;
+    const section = within(visible.getByRole('region', { name: m.library_following_heading() }));
     await expect(section.getByRole('link', { name: m.shell_manage_following() })).toHaveAttribute(
       'href',
       `/${getLocale()}/library/following`,
@@ -368,7 +405,7 @@ export const PhoneNavigationOpen: Story = {
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     const menu = within(await within(document.body).findByRole('dialog', { name: m.shell_navigation() }));
-    await expect(menu.getByRole('link', { name: m.nav_search() })).toHaveAttribute('href', `/${getLocale()}/search`);
+    await expect(menu.getByRole('link', { name: m.nav_home() })).toHaveAttribute('href', `/${getLocale()}`);
     await expect(menu.getByRole('link', { name: m.shell_manage_following() })).toBeVisible();
     await closeToTrigger(trigger);
   },
@@ -377,10 +414,10 @@ export const PhoneNavigationOpen: Story = {
 export const CurrentWorkspaceNavigation: Story = {
   render: () => <ShellPreview workspace />,
   play: async (context) => {
-    const { canvas, header, main } = await shellReady(context);
+    const { canvas, main } = await shellReady(context);
     if (compactPhone()) await userEvent.click(canvas.getByRole('button', { name: m.shell_open_navigation() }));
     else {
-      const expand = header.queryByRole('button', { name: m.shell_expand_navigation() });
+      const expand = canvas.queryByRole('button', { name: m.shell_expand_navigation() });
       if (expand) await userEvent.click(expand);
     }
     const region = await within(document.body).findByRole('region', { name: m.studio_workspace_book_navigation() });
@@ -398,17 +435,24 @@ export const CurrentWorkspaceNavigation: Story = {
 export const CollapsedWorkspaceNavigation: Story = {
   render: () => <ShellPreview workspace />,
   play: async (context) => {
-    const { header, main } = await shellReady(context);
+    const { canvas, main } = await shellReady(context);
     if (compactPhone()) return;
-    const expand = header.queryByRole('button', { name: m.shell_expand_navigation() });
+    const expand = canvas.queryByRole('button', { name: m.shell_expand_navigation() });
     if (expand) await userEvent.click(expand);
     const editor = main.getByRole('textbox', { name: m.studio_workspace_title() });
     await userEvent.clear(editor);
     await userEvent.type(editor, 'Keep this unsaved title');
-    await userEvent.click(header.getByRole('button', { name: m.shell_collapse_navigation() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.shell_collapse_navigation() }));
+    const reopen = canvas.getByRole('button', { name: m.shell_expand_navigation() });
+    await expect(reopen).toHaveFocus();
+    await expect(canvas.queryByRole('navigation', { name: m.shell_navigation() })).toBeNull();
     await waitFor(() => expect(document.querySelector('[data-shell-context-navigation]')).toBeNull());
     await expect(editor).toHaveValue('Keep this unsaved title');
-    await userEvent.click(header.getByRole('button', { name: m.shell_expand_navigation() }));
+    await waitFor(() => {
+      const gap = context.canvasElement.querySelector('[data-slot="sidebar-gap"]')!;
+      expect(gap.getBoundingClientRect().width).toBe(0);
+    });
+    await userEvent.click(reopen);
     const region = await within(document.body).findByRole('region', { name: m.studio_workspace_book_navigation() });
     await expect(region).toBeVisible();
     await expect(editor).toHaveValue('Keep this unsaved title');

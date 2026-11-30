@@ -107,23 +107,26 @@ test('Header search stays centered and forms one coherent surface across desktop
       const paint = await input.evaluate((element) => {
         const composer = element.closest('[data-search-composer]')!;
         const panel = element.closest('form')!;
+        const field = element.parentElement!;
         const background = (node: Element): string => {
           const color = getComputedStyle(node).backgroundColor;
           return color === 'rgba(0, 0, 0, 0)' || color === 'transparent' ? background(node.parentElement!) : color;
         };
-        const focus = getComputedStyle(element);
+        const fieldStyle = getComputedStyle(field);
         return {
           composer: background(composer),
           panel: background(panel),
           shadow: getComputedStyle(composer).boxShadow,
-          outline: focus.outlineStyle,
-          width: parseFloat(focus.outlineWidth),
+          inputOutline: getComputedStyle(element).outlineStyle,
+          fieldOutline: fieldStyle.outlineStyle,
+          fieldShadow: fieldStyle.boxShadow,
         };
       });
       expect(paint.composer).toBe(paint.panel);
       expect(paint.shadow).toBe('none');
-      expect(paint.outline).toBe('solid');
-      expect(paint.width).toBeGreaterThanOrEqual(2);
+      expect(paint.inputOutline).toBe('none');
+      expect(paint.fieldOutline).toBe('none');
+      expect(paint.fieldShadow).toBe('none');
 
       // The second-row Filters action still opens the route-owned editor and transfers focus.
       const filters = owner.locator('[data-search-composer] button', { hasText: locale === 'en' ? 'Filters' : '筛选' });

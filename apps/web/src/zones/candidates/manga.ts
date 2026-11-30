@@ -1,7 +1,11 @@
 import type { CompositionDocument, ZoneConfiguration } from '@rezics/composition';
 import mangaStarter from '@rezics/definitions/presentation/manga/zone.json';
 import type { ZonePublic } from '../appearance';
+import { mangaCatalogueDocument } from './manga-catalogue';
+import { mangaDiscoveryHome } from './manga-discovery';
 import { copyStarterIntro } from './starter-document';
+
+export { mangaCandidateSubjectIds, mangaCandidateSubjects } from './manga-discovery';
 
 /** Choice: Manga stays a synthetic, gated/deferred preview until Web and Semantic approve an official instance mapping. */
 const starter = mangaStarter as unknown as ZoneConfiguration;
@@ -14,16 +18,6 @@ export const mangaCandidateIds = {
   unavailable: '0193c000-0005-7000-8000-000000000004',
   concealed: '0193c000-0005-7000-8000-000000000005',
 } as const;
-
-export const mangaCandidateSubjectIds = {
-  clockworkKites: '0193c100-0005-7000-8000-000000000001',
-  moonlitPostcards: '0193c100-0005-7000-8000-000000000002',
-} as const;
-
-export const mangaCandidateSubjects = [
-  { id: mangaCandidateSubjectIds.clockworkKites, type: 'schema:ComicSeries', label: 'Clockwork Kites' },
-  { id: mangaCandidateSubjectIds.moonlitPostcards, type: 'schema:ComicSeries', label: 'Moonlit Postcards' },
-] as const;
 
 const previewCopy =
   'Fictional examples for a gated development preview. No adopted official Manga site or public dynamic release is claimed.';
@@ -51,12 +45,17 @@ export function mangaCandidateShell(id: string): ZonePublic {
     primaryLanguage: 'en',
     visibility: 'public',
     appearance: {},
-    navigation: mangaCandidateConfiguration.pages.map(({ route }) => ({
-      route,
-    })),
+    navigation: [{ route: '' }, { route: 'catalogue' }, { route: 'volumes' }],
   };
 }
 
-export function mangaCandidateDocument(route: string): CompositionDocument | undefined {
-  return mangaCandidateConfiguration.pages.find((page) => page.route === route)?.document;
+export function mangaCandidateDocument(
+  route: string,
+  state: keyof typeof mangaCandidateIds,
+): CompositionDocument | undefined {
+  if (route === '' && state === 'preview') return mangaDiscoveryHome(mangaCandidateIds.preview);
+  return (
+    mangaCatalogueDocument(mangaCandidateIds[state], route, state === 'preview') ??
+    mangaCandidateConfiguration.pages.find((page) => page.route === route)?.document
+  );
 }

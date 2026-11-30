@@ -11,6 +11,22 @@ import { validateComposition } from './validate.ts';
 export const UI_LOCALES = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 export const MAX_ZONE_PAGES = 16;
 export const MAX_ZONE_SCOPE = 16;
+export const ZONE_HEADER_MODES = ['replace', 'auto-hide'] as const;
+export type ZoneHeaderMode = (typeof ZONE_HEADER_MODES)[number];
+export const DEFAULT_ZONE_HEADER_MODE: ZoneHeaderMode = 'replace';
+export const ZONE_IMAGE_PURPOSES = ['zone-avatar', 'zone-header-artwork'] as const;
+export type ZoneImagePurpose = (typeof ZONE_IMAGE_PURPOSES)[number];
+export type ZoneImage = { id: string; format: 'webp' | 'avif'; width: number; height: number };
+
+export function isZoneImagePurpose(value: unknown): value is ZoneImagePurpose {
+  return ZONE_IMAGE_PURPOSES.some((purpose) => purpose === value);
+}
+
+export function isZoneHeaderMode(value: unknown): value is ZoneHeaderMode {
+  return ZONE_HEADER_MODES.some((mode) => mode === value);
+}
+export const MAX_ZONE_INTRODUCTION_LENGTH = 280;
+export const MAX_ZONE_DIRECTORY_SECTIONS = 3;
 
 export type ZoneStarter = {
   labels: Record<(typeof UI_LOCALES)[number], string>;
@@ -18,11 +34,15 @@ export type ZoneStarter = {
   scope: string[];
 };
 
-/** Saved Zones add naming metadata without changing inert starter or composition labels. */
 export type ZoneLanguage = (typeof UI_LOCALES)[number];
+/** Zone settings and authored pages share one versioned configuration. */
 export type ZoneConfiguration = Omit<ZoneStarter, 'labels'> & {
   labels: Partial<Record<ZoneLanguage, string>>;
   primaryLanguage?: ZoneLanguage;
+  headerMode?: ZoneHeaderMode;
+  avatarMediaId?: string;
+  headerArtworkMediaId?: string;
+  introductions?: Partial<Record<ZoneLanguage, string>>;
 };
 
 /** Legacy order is explicit and independent of object insertion order or interface language. */
@@ -53,7 +73,10 @@ export function validateZoneConfiguration(
 }
 
 const STARTER_KEYS = new Set(['labels', 'pages', 'scope']);
+const zoneImageFields = ['avatarMediaId', 'headerArtworkMediaId'] as const;
+const SAVED_KEYS = new Set([...STARTER_KEYS, 'primaryLanguage', 'headerMode', 'introductions', ...zoneImageFields]);
 const LOCALE_KEYS = new Set<string>(UI_LOCALES);
+const MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\s\S])/u;
 const ROUTE = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?(?![\s\S])/u;
 const PRIORITY: Record<CompositionViolationCode, number> = {
   limit: 4,
@@ -120,8 +143,9 @@ function validateZoneEnvelope(
     const found = new Map<string, CompositionViolationCode>();
     const add: Add = (pointer, code) => addViolation(found, pointer, code);
 
+    const allowed = saved ? SAVED_KEYS : STARTER_KEYS;
     for (const key of Object.keys(value)) {
-      if (!STARTER_KEYS.has(key) && !(saved && key === 'primaryLanguage')) add(join('', key), 'invalid');
+      if (!allowed.has(key)) add(join('', key), 'invalid');
     }
     for (const key of STARTER_KEYS) {
       if (!Object.hasOwn(value, key)) add(join('', key), 'invalid');
@@ -137,6 +161,24 @@ function validateZoneEnvelope(
     const primary = saved ? value.primaryLanguage : undefined;
     if (primary !== undefined && (typeof primary !== 'string' || !LOCALE_KEYS.has(primary)))
       add('/primaryLanguage', 'invalid');
+    if (saved && value.headerMode !== undefined && !isZoneHeaderMode(value.headerMode)) add('/headerMode', 'invalid');
+    if (saved) {
+      for (const field of zoneImageFields) {
+        const id = value[field];
+        if (id !== undefined && (typeof id !== 'string' || !MEDIA_ID.test(id))) add(join('', field), 'invalid');
+      }
+    }
+    if (saved && Object.hasOwn(value, 'introductions')) {
+      const introductions = value.introductions;
+      if (!isPlainObject(introductions)) add('/introductions', 'invalid');
+      else
+        for (const [locale, text] of Object.entries(introductions)) {
+          const pointer = join('/introductions', locale);
+          if (!LOCALE_KEYS.has(locale) || typeof text !== 'string' || !text.trim()) add(pointer, 'invalid');
+          else if (!PLAIN_TEXT.test(text)) add(pointer, 'unsafe');
+          else if (codePointLength(text) > MAX_ZONE_INTRODUCTION_LENGTH) add(pointer, 'limit');
+        }
+    }
     const labels = value.labels;
     if (!isPlainObject(labels)) {
       add('/labels', 'invalid');

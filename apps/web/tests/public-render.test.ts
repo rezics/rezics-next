@@ -102,8 +102,8 @@ test(
       for (let navigation = 0; navigation < 3; navigation += 1) {
         await client.locator('a[aria-label="REZICS"]').click();
         await client.waitForURL(`${origin}/en`);
-        await client.getByRole('navigation').getByRole('link', { name: 'Search', exact: true }).click();
-        await client.waitForURL(`${origin}/en/search`);
+        await client.evaluate(() => history.back());
+        await client.waitForURL(`${origin}/en/no-such-page`);
       }
       await client.waitForLoadState('networkidle');
       // Issuer configuration may have its own GET; only session-store reads are personal session reads.

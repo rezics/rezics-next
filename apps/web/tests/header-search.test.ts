@@ -114,7 +114,7 @@ test('desktop search remains one named search form at rest and while expanded wi
   }
 });
 
-test('expanded composer uses the panel top rounding and outlines the actual input', () => {
+test('the expanded panel provides the visible query focus state', () => {
   const markup = renderToStaticMarkup(
     createElement(HeaderSearchView, {
       id: 'desktop',
@@ -124,11 +124,43 @@ test('expanded composer uses the panel top rounding and outlines the actual inpu
     }),
   );
   const composer = markup.match(/<div data-search-composer="true" class="([^"]*)"/u)?.[1];
-  expect(composer).toContain('rounded-t-3xl');
+  expect(composer).toContain('rounded-t-lg');
   expect(composer).not.toContain('rounded-full');
   const input = markup.match(/<input\b(?=[^>]*role="combobox")[^>]*>/u)?.[0];
-  expect(input).toContain('focus-visible:outline-solid');
-  expect(input).toContain('focus-visible:outline-foreground');
+  expect(input).toContain('outline-none');
+  expect(input).toContain('focus-visible:ring-0');
+  expect(input).toContain('aria-invalid:ring-0');
+});
+
+test('the empty search returns to controls without style transitions', () => {
+  const open = reduceHeaderSearchState(initialHeaderSearchState(), { type: 'focus' });
+  const state = reduceHeaderSearchState(open, { type: 'outside' });
+  const markup = renderToStaticMarkup(
+    createElement(HeaderSearchView, { id: 'empty', state, locale: 'en', region: null }),
+  );
+  const trigger = markup.match(/<button\b[^>]*class="header-search-trigger[^"]*"[^>]*>/u)?.[0];
+  const input = markup.match(/<input\b(?=[^>]*role="combobox")[^>]*>/u)?.[0];
+  expect(markup).toContain('data-expanded="false"');
+  expect(trigger).toContain('transition-none');
+  expect(trigger).not.toContain('transition-all');
+  expect(input).toContain('transition-none');
+  expect(input).not.toContain('transition-colors');
+});
+
+test('closing the search panel keeps an overlong draft and hides its layout-changing feedback', () => {
+  const query = 'x'.repeat(513);
+  const open = reduceHeaderSearchState(initialHeaderSearchState(undefined, query), { type: 'focus' });
+  const render = (state: typeof open) =>
+    renderToStaticMarkup(
+      createElement(HeaderSearchView, { id: 'desktop', state, locale: 'en', region: null, queryLimitError: true }),
+    );
+  const expanded = render(open);
+  const collapsed = render(reduceHeaderSearchState(open, { type: 'escape' }));
+  expect(expanded).toContain(m.search_query_limit_error());
+  expect(expanded).toContain('aria-invalid="true"');
+  expect(collapsed).toContain(`value="${query}"`);
+  expect(collapsed).not.toContain(m.search_query_limit_error());
+  expect(collapsed).not.toContain('aria-invalid="true"');
 });
 
 function renderConnected(node: ReactNode) {

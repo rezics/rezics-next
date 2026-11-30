@@ -1,22 +1,27 @@
 # Search interface
 
-AppShell mounts one ShellSearch. At desktop widths of at least 64rem, equal side tracks reserve 21rem each for
-navigation and the bounded language, theme and account controls; the middle track grows to 40rem. This centres
-global search on the viewport regardless of navigation width or sidebar state. Account labels truncate within
-their existing control. Below 64rem, search rests as a compact trigger and opens the same input in a full-screen
-search surface.
+AppShell mounts one ShellSearch. On desktop its middle track centres the input independently of the sidebar.
+Below 64rem, a compact trigger opens the same input in a full-screen search surface. Scroll-driven Zone header
+replacement keeps the same search mount, draft and focus. Submitting opens the results in the same header panel
+over the current host page. The query form, the existing filter form and result controls occupy sibling regions.
 
 The expanded composer inherits the panel's `background` surface in both themes. Expanded chrome uses the panel's top
 rounding only, so the rest pill does not remain as a second card. Its separator divides entry from discovery.
-Keyboard focus uses the official control ring on the input or action; the composer has no enclosing focus ring.
+The open search panel indicates query focus. Query errors appear in the associated message, and buttons keep
+their own keyboard focus rings.
+The query input and compact entry switch to their resting appearance immediately on dismissal.
 Keyboard-activated suggestion Retry
 restores that input when loading removes the action; the intent retires on close,
 unmount, owner change, or a reader who has moved. Official Mira tokens and danger styling retain their existing meaning.
 
-The phone surface contains focus, returns it on Back/Escape, retains the draft and locks background scrolling.
+The results panel and phone composer contain focus, return it on dismissal and lock background scrolling.
 Safe-area padding and the active visual viewport bound the surface while its discovery/results region scrolls.
+The background scroll lock preserves the page's scrollbar space and releases the viewport sizing before the
+collapsed field is painted. Query feedback lives inside the open panel so the collapsed header keeps its height.
 Viewport listeners exist only for the active search owner, with cleanup on dismissal; no result gains requests
-or listeners. Crossing the compact breakpoint while editing preserves the input and query.
+or listeners. Crossing the compact breakpoint while editing preserves the input and query. The mounted header
+keeps numeric result scroll offsets for the most recent twelve history entries, keyed by entry and reader.
+Returning from a result restores its offset when the panel content can scroll to it.
 
 Result-kind traversal is keyed by the query, locale and initial discovery checkpoint (`as_of`); a changed checkpoint
 starts a fresh traversal. Mixed DiscoveryResults copy (unnamed-account fallback, verified-as text, empty and recovery
@@ -49,11 +54,33 @@ so a repeated query repeats that display, and each delivered `{query, display}` 
 Response admission copies that escaping and the 256 UTF-8-byte label bound on the closed `{trendingSearches, next:null}`
 envelope; it does not reimplement parseText, and a malformed page is unavailable as a whole.
 
+## Page presets
+
+The current admitted page can register a header search preset with its display scope, local Search action and
+the ordinary Search URL parameters. The same contract accepts a text query, nested conditions, exact kinds,
+properties, ranges, languages and sort. Search owns parsing, executing and editing those values. Use the shared
+Avatar for the scope identity. Entering a page seeds its draft. A committed result URL, including browser
+Back and Forward, supplies the committed values. Presentation changes preserve the reader's edits.
+
+Opening Filters carries that draft into the header panel and opens the standard editor there.
+Removing the scope keeps compatible conditions and the query text and retires scope-bound facets and cursors.
+An uncommitted page draft stays in the same composer. Removing scope from a committed result issues a fresh
+query with the remaining values. The current route and its admission own suggestions and actions until navigation
+or withdrawal.
+
+A Zone can supply admitted navigation links as local page suggestions. The shared composer shows up to eight
+matches and uses the same keyboard navigation as subject suggestions. This reads the bounded route menu in
+memory and makes no new request. A page-only scope submits a selected page destination. A catalogue preset
+uses the existing Search action expressly supplied by its caller. A `;zone=<id>` fragment marker preserves its
+display scope through filter edits and history only while the current host registers that same Zone. Clearing the
+chip drops the marker and keeps compatible query fields. Realm catalogue entry uses the native Realm predicate
+and current reader admission.
+
 ## Filters and condition authoring
 
 Decision: SearchPage owns one Filters draft. Apply submits resource scope, exact result kinds, Subject type,
-facets, ranges, condition and ordered display languages together through the existing GET action. Closing Filters
-or changing its desktop/phone surface retains these edits; Revert restores all of them. Committed URL replacement,
+facets, ranges, condition and ordered display languages together through the existing Search grammar. Closing
+Filters retains these edits; Revert restores all of them. Committed URL replacement,
 including Back/Forward, replaces the draft. Results, selected-constraint links, sort and result-kind navigation use
 only the committed search. Native option reads also retain that executed owner. Changing resource scope clears its
 old facet selections visibly and pauses facet choices until Apply; it never reads the draft scope as Global.
@@ -71,12 +98,10 @@ filter parsing and construction live in the Search application entry `condition-
 that need the projection consume that application entry.
 
 Filters stays at the left of the composer's second row. `HeaderSearchFilterProvider` and
-`useRegisterHeaderSearchFilters` connect it to the current route's actual editor and active count. Search owns
-result filters; Collection's dialog remains a separate delivery slice. No new filter state or backend operation
-is introduced here. Opening or closing Filters restores keyboard focus only for the current surface transition,
-to a still-connected captured owner. Reopen, desktop/phone replacement, a new committed search, unmount, and a
-reader who has moved retire the request. Desktop entry and Escape/Close use that rule; the phone sheet keeps
-BottomSheet's own focus lifecycle. The header retains the scoped filter through Search submission. Scoped suggestions
+`useRegisterHeaderSearchFilters` connect it to the current editor and active count. The same editor appears inline
+inside the results panel at all widths. Opening or closing Filters restores keyboard focus for the current surface
+transition to a still-connected captured owner. Reopen, a new committed search, unmount, and a reader who has
+moved retire the request. The header retains the scoped filter through Search submission. Scoped suggestions
 remain unavailable until a native scoped suggestion loader exists; the missing loader never changes the scoped Search
 action into a Global request.
 
@@ -209,10 +234,12 @@ A focused Retry or terminal More recovers onto a still-present current action wi
 discovery region, only for the current owner and only while the reader has not moved; unactivated loads do not take
 focus.
 
-The public Search route is `/{locale}/search`. Realm and Collection scope use the existing `filter` tree as one
-request-only native leaf: `{realm:{id:UUID}}` or `{collection:{id:UUID}}`; for example,
-`/en/search?q=maps&filter=%7B%22realm%22%3A%7B%22id%22%3A%225a522c45-d94f-4d36-8b2a-3af80d988cff%22%7D%7D`.
-Search URLs use the existing filter grammar's
+General Search owns a `#search` or `#search-filters` fragment on the current host. Its query string uses the
+installed, bounded Search grammar and leaves the host's own query and continuation intact. Legacy
+`/{locale}/search` redirects to the same header panel on localized Home with its query preserved. Specialized
+search routes retain their own addresses. Realm and Collection scope use the existing `filter` tree as one
+request-only native leaf, `{realm:{id:UUID}}` or `{collection:{id:UUID}}`.
+Search addresses use the existing filter grammar's
 single resource leaf for scope; display labels never enter native authority. The ID is the only operand sent to
 `POST /v1/subjects:search` with `representation: "discovery-v1"`. Result, kind and facet reads keep the same filter;
 refinement carries that filter through its existing request bridge. Removing scope removes its one leaf, retains
@@ -224,8 +251,8 @@ preparing. Retry keyboard focus binds to the executed request, reader, locale, c
 observation. Realm catalogue More replaces at most 20 rows; failed continuations keep the admitted window; a native
 409 restarts the first page. Decision: focused adapter tests pin this journey through installed Kernel clients;
 named stories stay unchanged; seeded browser cells wait for stack releases.
-The route keeps public Search anonymous and server-prefetched. Resource membership and a selected `ratingPopulation`
-use a browser-owned personal query instead: the route does not prefetch or dehydrate those responses. The browser's
+The panel starts its current read from the committed fragment in the browser. Public Search uses anonymous admission.
+Resource membership and a selected `ratingPopulation` use a browser-owned personal query. The browser's
 reader string is only a cache identity hint. Each protected Search, kind and facet server function calls
 `readScopedSearchReader`, which prepares the current cookie session, compares the current subject with that hint,
 uses its current viewer credential for the Kernel BFF call, and sets `Cache-Control: private, no-store`. Missing,
@@ -363,8 +390,5 @@ The pure personal-recovery entry owns read settlement; the mounted host supplies
 
 The [canonical stories](../stories/header-search/README.md) cover resting, focused discovery, suggestions,
 filter entry and phone interaction. Header story suggestion loaders project recorded search subjects onto the
-admitted suggestion page (identity, type, labels and a nullable summary). `tests/header-search-composition.test.tsx` exercises the existing routed
-Search page and default shell across desktop/phone, English/Simplified Chinese and light/dark. It protects actual
-geometry, surface paint, focused controls, registered filter entry and retained phone drafts. Execution of that
-acceptance and native/browser evidence is deferred under the current delivery policy; workspace typing alone
-does not establish those outcomes.
+admitted suggestion page. The connected Archive Search story exercises the live header and existing filter form
+using synthetic catalogue results. Native rollout admission remains owned by Search and the current reader.

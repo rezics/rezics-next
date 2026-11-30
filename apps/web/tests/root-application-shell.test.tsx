@@ -48,6 +48,13 @@ let currentSession: { state: 'signed-out' | 'signed-in' | 'unavailable'; subject
     csrfToken: null,
   };
 let communityReads = 0;
+let guestZoneReads = 0;
+mock.module('../src/shell/guest-zone-navigation-action', () => ({
+  readShellGuestZones: async () => {
+    guestZoneReads++;
+    return [{ id: 'guest', kind: 'zone', title: 'Guest Zone', path: '/zones/guest' }];
+  },
+}));
 mock.module('../src/shell/community-navigation-actions', () => ({
   readShellCommunities: async () => {
     communityReads++;
@@ -56,7 +63,7 @@ mock.module('../src/shell/community-navigation-actions', () => ({
     return {
       subject,
       locale: 'en',
-      items: [{ id: subject, kind: 'space', title: `${subject} followed space`, path: `/spaces/${subject}` }],
+      items: [{ id: subject, kind: 'realm', title: `${subject} followed Realm`, path: `/realms/${subject}` }],
       more: false,
     };
   },
@@ -168,6 +175,7 @@ test('the installed root shell renders anonymously and follows admitted viewer r
     expect(host.querySelector('h1')?.textContent).toBe('Ordinary root page');
     expect(host.querySelector('[data-session-pending]')).not.toBeNull();
     expect(communityReads).toBe(0);
+    expect(guestZoneReads).toBe(0);
     window.happyDOM.setWindowSize({ width: 390, height: 844 });
     const preparing = await openCreate('phone');
     expect(preparing.panel.querySelector('[role="status"][aria-busy="true"]')).not.toBeNull();
@@ -186,7 +194,7 @@ test('the installed root shell renders anonymously and follows admitted viewer r
       await dismiss(trigger);
     }
     expect(host.querySelector('a[href^="/auth/sign-in?"]')).not.toBeNull();
-    expect(host.querySelector('a[href="/en/spaces/anonymous"]')).toBeNull();
+    expect(guestZoneReads).toBe(1);
     await act(async () => {
       currentSession = { state: 'unavailable', csrfToken: null };
       client.setQueryData(sessionQuery.queryKey, currentSession);
@@ -198,13 +206,15 @@ test('the installed root shell renders anonymously and follows admitted viewer r
     expect(communityReads).toBe(0);
     await dismiss(failed.trigger);
 
+    window.happyDOM.setWindowSize({ width: 1280, height: 900 });
     await act(async () => {
       currentSession = { state: 'signed-in', subject: 'viewer-a', csrfToken: 'csrf-a' };
       client.setQueryData(sessionQuery.queryKey, currentSession);
       admit('viewer-a');
       await settle();
     });
-    expect(host.querySelector('a[href="/en/spaces/viewer-a"]')?.textContent).toContain('viewer-a followed space');
+    expect(host.querySelector('a[href="/en/realms/viewer-a"]')?.textContent).toContain('viewer-a followed Realm');
+    expect(host.querySelector('a[href="/en/zones/guest"]')).toBeNull();
 
     await act(async () => {
       currentSession = { state: 'signed-in', subject: 'viewer-b', csrfToken: 'csrf-b' };
@@ -212,8 +222,10 @@ test('the installed root shell renders anonymously and follows admitted viewer r
       admit('viewer-b');
       await settle();
     });
-    expect(host.querySelector('a[href="/en/spaces/viewer-b"]')?.textContent).toContain('viewer-b followed space');
-    expect(host.querySelector('a[href="/en/spaces/viewer-a"]')).toBeNull();
+    expect(host.querySelector('a[href="/en/realms/viewer-b"]')?.textContent).toContain('viewer-b followed Realm');
+    expect(host.querySelector('a[href="/en/realms/viewer-a"]')).toBeNull();
+    expect(guestZoneReads).toBe(1);
+    window.happyDOM.setWindowSize({ width: 390, height: 844 });
     const focused = createTrigger('phone');
     focused.focus();
     await act(async () => {

@@ -1,4 +1,5 @@
 import { knowledgeMediaSource } from '@rezics/definitions/knowledge-media';
+import type { ZoneImagePurpose } from '@rezics/composition';
 import type { FutureThreadUploadEpisode } from './thread-upload-episode/episode';
 import { sessionCsrfToken } from '../reader/lifetime/index';
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
@@ -35,8 +36,8 @@ const maxReads = 32;
 type ReservedMedia = Pick<Media, 'id' | 'state' | 'mediaType' | 'byteCount' | 'containerId'>;
 type FutureThread = { boardId: string; idempotencyKey: string };
 type PostReserveTarget = string | { containerId: string } | { newThread: FutureThread };
-type ReserveTarget = PostReserveTarget | { realmId: string };
-type ImagePurpose = 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner';
+type ReserveTarget = PostReserveTarget | { realmId: string } | { zoneId: string };
+type ImagePurpose = MediaReservationIntent['body']['purpose'];
 
 /** One attachment's original commands. A disclosed container gets its own immutable reservation command. */
 export type ReplyImageReservation = {
@@ -236,6 +237,7 @@ function reserveBody(target: ReserveTarget, file: File, purpose: ImagePurpose) {
   if (typeof target === 'string') return { containerId: target, ...image };
   if ('containerId' in target) return { containerId: target.containerId, ...image };
   if ('realmId' in target) return { realmId: target.realmId, ...image };
+  if ('zoneId' in target) return { zoneId: target.zoneId, ...image };
   return { newThread: Object.freeze({ ...target.newThread }), ...image };
 }
 
@@ -672,6 +674,26 @@ export async function uploadRealmImage(
   signal: AbortSignal,
   key: string = crypto.randomUUID(),
 ): Promise<{ id: string }> {
+  return uploadPresentationImage({ realmId }, purpose, file, signal, key);
+}
+
+export async function uploadZoneImage(
+  zoneId: string,
+  purpose: ZoneImagePurpose,
+  file: File,
+  signal: AbortSignal,
+  key: string,
+): Promise<{ id: string }> {
+  return uploadPresentationImage({ zoneId }, purpose, file, signal, key);
+}
+
+async function uploadPresentationImage(
+  target: ReserveTarget,
+  purpose: ImagePurpose,
+  file: File,
+  signal: AbortSignal,
+  key: string,
+): Promise<{ id: string }> {
   let mediaId: string | undefined;
   const credential = csrfToken();
   try {
@@ -679,21 +701,11 @@ export async function uploadRealmImage(
     if (!isPostImageType(file.type)) throw new UploadRefusal('type');
     if (!Number.isSafeInteger(file.size) || file.size < 1) throw new UploadRefusal('unavailable');
     if (file.size > postImageByteLimit) throw new UploadRefusal('too-large');
-    const reserved = await reserve(
-      { realmId },
-      file,
-      signal,
-      purpose,
-      undefined,
-      undefined,
-      credential,
-      undefined,
-      key,
-    );
+    const reserved = await reserve(target, file, signal, purpose, undefined, undefined, credential, undefined, key);
     mediaId = reserved.id;
     throwIfAborted(signal);
     await putBytes(reserved, file, signal, credential);
-    return await finishRealmUpload(mediaId, signal, credential);
+    return await finishPresentationUpload(mediaId, signal, credential);
   } catch (error) {
     if (isAbort(error)) throw error;
     const failure = error instanceof UploadRefusal ? error : new UploadRefusal('unavailable');
@@ -702,7 +714,11 @@ export async function uploadRealmImage(
   }
 }
 
-async function finishRealmUpload(mediaId: string, signal: AbortSignal, credential: string): Promise<{ id: string }> {
+async function finishPresentationUpload(
+  mediaId: string,
+  signal: AbortSignal,
+  credential: string,
+): Promise<{ id: string }> {
   const settled = await poll(mediaId, signal, undefined, Date.now(), credential);
   if (settled.state !== 'available') throw new UploadRefusal('rejected');
   return { id: mediaId };
@@ -718,6 +734,24 @@ export async function resumeRealmImageUpload(
   realmId: string,
   signal: AbortSignal,
 ): Promise<{ id: string }> {
+  return resumePresentationImageUpload(mediaId, file, realmId, signal);
+}
+
+export async function resumeZoneImageUpload(
+  mediaId: string,
+  file: File,
+  zoneId: string,
+  signal: AbortSignal,
+): Promise<{ id: string }> {
+  return resumePresentationImageUpload(mediaId, file, zoneId, signal);
+}
+
+async function resumePresentationImageUpload(
+  mediaId: string,
+  file: File,
+  containerId: string,
+  signal: AbortSignal,
+): Promise<{ id: string }> {
   const credential = csrfToken();
   try {
     throwIfAborted(signal);
@@ -726,12 +760,12 @@ export async function resumeRealmImageUpload(
     if (file.size > postImageByteLimit) throw new UploadRefusal('too-large');
     const current = await readReservation(mediaId, signal, credential);
     throwIfAborted(signal);
-    if (current.containerId !== realmId || current.mediaType !== file.type || current.byteCount !== file.size)
+    if (current.containerId !== containerId || current.mediaType !== file.type || current.byteCount !== file.size)
       throw new UploadRefusal('unavailable');
     if (current.state === 'rejected') throw new UploadRefusal('rejected');
     throwIfAborted(signal);
     if (current.state === 'reserved') await putBytes(current, file, signal, credential);
-    return await finishRealmUpload(mediaId, signal, credential);
+    return await finishPresentationUpload(mediaId, signal, credential);
   } catch (error) {
     throwIfAborted(signal);
     if (isAbort(error)) throw error;

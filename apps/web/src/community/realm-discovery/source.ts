@@ -59,7 +59,7 @@ const page = v.strictObject({
   next: v.nullable(cursor),
 });
 const query = v.strictObject({
-  sort: v.picklist(['popular', 'trending']),
+  sort: v.picklist(['all', 'popular', 'trending']),
   cursor: v.optional(cursor),
   limit: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100))),
 });

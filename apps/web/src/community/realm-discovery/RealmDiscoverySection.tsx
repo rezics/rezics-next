@@ -21,7 +21,13 @@ export function RealmDiscoverySection({
 }: RealmDiscoverySectionProps): ReactElement {
   const language = locales.find((value) => value === locale) ?? 'en';
   const options = { locale: language };
-  const title = sort === 'popular' ? m.realm_discovery_popular({}, options) : m.realm_discovery_trending({}, options);
+  const title =
+    sort === 'all'
+      ? m.realm_directory_all({}, options)
+      : sort === 'popular'
+        ? m.realm_discovery_popular({}, options)
+        : m.realm_discovery_trending({}, options);
+  const terminalEmpty = sort === 'all' ? m.realm_directory_empty : m.realm_discovery_empty;
   const retryLabel = restart ? m.discovery_restart_action({}, options) : m.realm_discovery_retry({}, options);
   return (
     <section
@@ -34,11 +40,13 @@ export function RealmDiscoverySection({
     >
       <header className="space-y-1">
         <h2 className="text-base font-semibold">{title}</h2>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {sort === 'popular'
-            ? m.realm_discovery_popular_window({}, options)
-            : m.realm_discovery_trending_window({}, options)}
-        </p>
+        {sort === 'all' ? null : (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {sort === 'popular'
+              ? m.realm_discovery_popular_window({}, options)
+              : m.realm_discovery_trending_window({}, options)}
+          </p>
+        )}
       </header>
       {state.kind === 'ready' ? (
         <>
@@ -92,7 +100,7 @@ export function RealmDiscoverySection({
             </ul>
           ) : (
             <p role="status" className="text-sm text-muted-foreground">
-              {state.next === null ? m.realm_discovery_empty({}, options) : m.realm_discovery_page_empty({}, options)}
+              {state.next === null ? terminalEmpty({}, options) : m.realm_discovery_page_empty({}, options)}
             </p>
           )}
           {state.next !== null && onNext && !retry ? (

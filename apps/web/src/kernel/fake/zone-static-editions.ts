@@ -279,6 +279,16 @@ const directoryName = t('The Zone Reading Room', '專區閱覽室', '专区阅�
 const guideTitle = t('Field note', '觀察筆記', '观察笔记');
 const closer = t('Look closer', '仔細看', '仔细看');
 const experiment = t('Try it yourself', '親自試試', '亲自试试');
+
+const extraSections: Record<string, { route: string; title: Copy; body: Copy }> = {
+  [editions.book.id]: { route: 'reading-notes', title: closer, body: editions.book.observation },
+  [editions.game.id]: { route: 'practice', title: experiment, body: editions.game.exercise },
+};
+
+export function staticEditionSections(edition: Edition): { route: string; title: Copy }[] {
+  const extra = extraSections[edition.id];
+  return [{ route: 'guide', title: edition.guide }, ...(extra ? [{ route: extra.route, title: extra.title }] : [])];
+}
 const plate = t('Specimen', '觀察標本', '观察样本');
 const issue = t('Field study', '觀察專題', '观察专题');
 const directoryLink = t('All eight editions', '瀏覽全部八個專區', '浏览全部八个专区');
@@ -407,6 +417,16 @@ export function readStaticEdition(id: string, route: string): ZonePageResponse |
   if (id === directoryId) return route === '' ? response(id, directoryName, [''], route, directoryDocument) : null;
   const item = Object.values(editions).find((edition) => edition.id === id);
   if (!item) return undefined;
+  const routes = ['', ...staticEditionSections(item).map((section) => section.route)].sort();
+  const extra = extraSections[id];
+  if (extra?.route === route)
+    return response(
+      id,
+      item.name,
+      routes,
+      route,
+      document([heading('extra-title', 1, extra.title), text('extra-copy', extra.body)]),
+    );
   if (route !== '' && route !== 'guide') return null;
-  return response(id, item.name, ['', 'guide'], route, editionDocument(item, route === 'guide'));
+  return response(id, item.name, routes, route, editionDocument(item, route === 'guide'));
 }

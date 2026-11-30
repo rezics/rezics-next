@@ -135,10 +135,7 @@ export const Route = createRootRouteWithContext<{
     const head = failure ? errorPageHead(context) : pageHead({}, context);
     return {
       meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, ...head.meta],
-      links: [
-        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
-        ...pageLinks(origin, locale, safePath, failure || hiddenAgentHandle ? undefined : data?.paths),
-      ],
+      links: pageLinks(origin, locale, safePath, failure || hiddenAgentHandle ? undefined : data?.paths),
     };
   },
   shellComponent: Root,

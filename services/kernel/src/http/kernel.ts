@@ -15,6 +15,7 @@ import {
 } from '../semantic/adapters/index.ts';
 import { bindContextAccess } from '../semantic/context-access-port.ts';
 import { createZoneResourceAccess } from '../zones/adapters/index.ts';
+import { zoneImageAccess } from '../zones/adapters/presentation-media.ts';
 import {
   bindZoneResourceAccess,
   bindZoneResourceApplication,
@@ -864,6 +865,7 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
         deadlineNow: communityAmbient.deadlineNow,
         routeKey: dependencies.routeKey,
         realmParticipation: checkRealmParticipation,
+        zoneImages: zoneImageAccess,
         get access() {
           return resolveAccess({
             actions: actionCatalogue(granted),

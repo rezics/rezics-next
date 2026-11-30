@@ -196,18 +196,13 @@ type FoundLink = Destination & { current: string | null; icon: boolean };
 
 function shellDestinations(own: Messages, locale: string, signed: boolean): Destination[] {
   const entry = (key: string, path: string) => ({ name: own[key]!, href: `/${locale}${path}` });
-  return [
-    entry('nav_home', ''),
-    entry('books_catalogue_title', '/books'),
-    entry('nav_search', '/search'),
-    ...(signed ? [entry('nav_library', '/library')] : []),
-  ];
+  return [entry('nav_home', ''), ...(signed ? [entry('nav_library', '/library')] : [])];
 }
 
 async function navigationLinks(page: Page, name: string, expected: Destination[]): Promise<FoundLink[]> {
   const navigation = page.getByRole('navigation', { name, exact: true });
   await navigation.waitFor();
-  const destinations = isPhone(page) ? navigation : navigation.locator('[data-sidebar="menu"]');
+  const destinations = navigation.locator('[data-shell-primary-links]');
   // Library becomes an anchor once the signed-in viewer's exposure read admits it.
   for (const { name } of expected) await destinations.getByRole('link', { name, exact: true }).waitFor();
   expect(await destinations.getByRole('link').count()).toBe(expected.length);
@@ -248,11 +243,11 @@ async function expectDestinations(
   expect(
     found.map(({ name, href }) => ({ name, href })),
     where,
-  ).toEqual(expected);
+  ).toEqual(expected.map(({ name, href }) => ({ name, href })));
   expect(
-    found.every((item) => item.icon),
+    found.map((item) => item.icon),
     where,
-  ).toBe(true);
+  ).toEqual(expected.map(() => true));
   expect(
     found.map((item) => [item.name, item.current]),
     where,
@@ -314,8 +309,8 @@ test.serial(
     for (const locale of ['en', 'ja'] as const) {
       const own = await messages(locale);
       const home = { name: own.nav_home!, href: `/${locale}` };
-      const books = { name: own.books_catalogue_title!, href: `/${locale}/books` };
-      const search = { name: own.nav_search!, href: `/${locale}/search` };
+      const books = { name: null, href: `/${locale}/books` };
+      const search = { name: null, href: `/${locale}/search` };
       const library = { name: own.nav_library!, href: `/${locale}/library` };
       for (const viewport of [desktop, phone])
         for (const signed of [false, true]) {
@@ -363,20 +358,17 @@ test.serial(
       const collapsed = await open(`/${locale}`, { storageState: session });
       await collapsed.getByRole('button', { name: own.shell_collapse_navigation!, exact: true }).click();
       await collapsed.getByRole('button', { name: own.shell_expand_navigation!, exact: true }).waitFor();
-      await expectDestinations(
-        collapsed,
-        own.shell_navigation!,
-        shellDestinations(own, locale, true),
-        home.name,
-        `${locale} collapsed`,
-      );
+      const rail = collapsed.getByRole('navigation', { name: own.shell_navigation!, exact: true });
+      expect(await rail.count()).toBe(0);
       await visit(collapsed, `/${locale}/library/collections`);
+      expect(await rail.count()).toBe(0);
+      await collapsed.getByRole('button', { name: own.shell_expand_navigation!, exact: true }).click();
       await expectDestinations(
         collapsed,
         own.shell_navigation!,
         shellDestinations(own, locale, true),
         library.name,
-        `${locale} collapsed library`,
+        `${locale} reopened library`,
       );
       await collapsed.context().close();
     }

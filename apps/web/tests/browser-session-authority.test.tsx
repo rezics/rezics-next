@@ -664,7 +664,7 @@ test('mounted phone, following and Subject readers publish query changes after s
     subject: 'reader-one',
     locale: 'en',
     more: false,
-    items: [{ id: 'space', kind: 'space', title: 'Following space', path: '/spaces/space' }],
+    items: [{ id: 'realm', kind: 'realm', title: 'Following Realm', path: '/realms/realm' }],
   });
   const count = spyOn(inbox, 'readUnreadCount').mockResolvedValue({
     signedIn: true,
@@ -719,7 +719,7 @@ test('mounted phone, following and Subject readers publish query changes after s
           }),
         );
         await ui.flush();
-        expect(ui.host.textContent).toContain('Following space');
+        expect(ui.host.textContent).toContain('Following Realm');
         expect(ui.host.querySelector('[data-phone-navigation]')).not.toBeNull();
       };
       await render();

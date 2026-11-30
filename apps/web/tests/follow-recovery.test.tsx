@@ -64,7 +64,7 @@ test('failed edge reads recover through exact retry, retire confirmed keys and r
       button.click();
       await tick();
     });
-  for (const kind of ['mine-following', 'library-private-follow-counts'])
+  for (const kind of ['mine-following', 'library-private-follow-counts', 'shell-communities'])
     for (const viewer of ['owner', 'other']) client.setQueryData([kind, viewer], { count: 17 });
   try {
     await act(async () => {
@@ -90,7 +90,7 @@ test('failed edge reads recover through exact retry, retire confirmed keys and r
     expect(writes[1]).toBe(writes[0]);
     expect(new Set(writes.map((input) => input.idempotencyKey)).size).toBe(3);
     expect(writes.every((input) => input.targetId === 'hidden-original')).toBe(true);
-    for (const kind of ['mine-following', 'library-private-follow-counts']) {
+    for (const kind of ['mine-following', 'library-private-follow-counts', 'shell-communities']) {
       expect(client.getQueryState([kind, 'owner'])?.isInvalidated).toBe(true);
       expect(client.getQueryState([kind, 'other'])?.isInvalidated).toBe(false);
       expect(client.getQueryData([kind, 'owner'])).toEqual({ count: 17 });

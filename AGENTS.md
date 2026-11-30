@@ -12,6 +12,9 @@ The `legacy` branch and tags `legacy-final` and `legacy-main-final` are read-onl
 Keep them out of merges. Port only code required by the new contract, add tests, and cite `legacy-final:<path>`
 in the commit message.
 
+REZICS is pre-production. Update contracts, fixtures, and local data directly. Superseded pre-release contracts
+and data require no compatibility shims or migration paths.
+
 Start from the assignment and the relevant owner sections. Infer the underlying requirement and fix its owning
 module and affected uses within the assigned scope. Raise cross-owner findings with the responsible owner.
 Follow [direct ownership](docs/development/ownership.md) and its

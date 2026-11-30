@@ -1,4 +1,4 @@
-import type { KernelClient } from '@rezics/client';
+import type { KernelClient, ZoneDirectoryPage } from '@rezics/client';
 import { isView, type View } from '@rezics/composition';
 import { notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -8,6 +8,7 @@ import type { ReadCredentialMode } from '../kernel/credential';
 import type { SessionEnv } from '../session/client';
 import { loadSubjectPage } from '../features/pages/subject-page-load';
 import type { SubjectPageData } from '../features/pages/page-model';
+import { capturePageRead, type PageReadFailure } from '../features/pages/page-read-failure';
 import { loadViewPages } from '../features/pages/subject-frame-model';
 import { locales } from '../paraglide/runtime.js';
 import type { ZonePageQuery, ZonePageReadProgress, ZonePageRequest, ZonePageResponse } from './appearance.ts';
@@ -15,6 +16,7 @@ import { isolatePublicZonePage, receiveZonePage, type ReceivedZonePage } from '.
 import { nextKernelSession, zoneKernelHeaders } from './session.ts';
 import { applyZoneTransport, zoneRequestTransport, zoneTransportHeaders } from './transport.ts';
 import { validZoneCursor } from './visit.ts';
+import { admittedDirectoryZoneRole, validDirectoryCursor, type DirectoryZoneEnvironment } from './directory/role';
 
 export { zoneConfiguredRoute, zoneLocationSearch, zonePageSearch } from './visit';
 
@@ -47,6 +49,9 @@ export type ZonePageRouteOutcome =
   | {
       kind: 'page';
       page: ReceivedZonePage;
+      directory?:
+        | { kind: 'realms' }
+        | { kind: 'zones'; listing: { kind: 'ready'; page: ZoneDirectoryPage } | PageReadFailure };
       common?: {
         page: SubjectPageData;
         overview: SubjectPageData;
@@ -68,6 +73,7 @@ export type ZonePageInput = {
   locale: string;
   target: ZonePageRequest['target'];
   cursor?: ZonePageQuery['cursor'];
+  directoryCursor?: string;
   credentialMode?: ReadCredentialMode;
 };
 
@@ -94,7 +100,7 @@ function validTarget(value: unknown): value is ZonePageRequest['target'] {
 }
 
 export function validateZonePageInput(input: unknown): ZonePageInput {
-  const allowedKeys = new Set(['id', 'locale', 'target', 'cursor', 'credentialMode']);
+  const allowedKeys = new Set(['id', 'locale', 'target', 'cursor', 'directoryCursor', 'credentialMode']);
   if (
     !isRecord(input) ||
     Object.keys(input).some((key) => !allowedKeys.has(key)) ||
@@ -104,6 +110,9 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     !locales.includes(input.locale as (typeof locales)[number]) ||
     !validTarget(input.target) ||
     ('cursor' in input && input.cursor !== undefined && !validCursor(input.cursor)) ||
+    ('directoryCursor' in input &&
+      input.directoryCursor !== undefined &&
+      (!('route' in input.target) || input.target.route !== '' || !validDirectoryCursor(input.directoryCursor))) ||
     ('credentialMode' in input &&
       input.credentialMode !== undefined &&
       input.credentialMode !== 'anonymous' &&
@@ -115,6 +124,7 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     locale: input.locale,
     target: input.target,
     ...(typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
+    ...(typeof input.directoryCursor === 'string' ? { directoryCursor: input.directoryCursor } : {}),
     ...(input.credentialMode === 'session' ? { credentialMode: 'session' } : {}),
   };
 }
@@ -251,7 +261,8 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
     await zoneRequestTransport(request, env as Partial<SessionEnv>, input.credentialMode),
   );
   const headers = zoneTransportHeaders(transport);
-  let outcome = await readZonePageForRoute(kernelClient(input.locale), input, {
+  const client = kernelClient(input.locale);
+  let outcome = await readZonePageForRoute(client, input, {
     followContinuations,
     ...(headers?.authorization === undefined ? {} : { authorization: headers.authorization }),
     ...(transport.kernelSession === undefined ? {} : { kernelSession: transport.kernelSession }),
@@ -282,6 +293,18 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
           relations,
         },
       };
+  }
+  if (outcome.kind === 'page') {
+    const role = admittedDirectoryZoneRole(env as DirectoryZoneEnvironment, input, outcome.page);
+    if (role === 'realms') outcome = { ...outcome, directory: { kind: role } };
+    if (role === 'zones') {
+      const { readZoneDirectoryPage } = await import('./directory/server');
+      const listing = await capturePageRead(async () => ({
+        kind: 'ready' as const,
+        page: await readZoneDirectoryPage(input.locale, request.signal, input.directoryCursor),
+      }));
+      outcome = { ...outcome, directory: { kind: role, listing } };
+    }
   }
   setReadResponse(outcome, followContinuations);
   return outcome;

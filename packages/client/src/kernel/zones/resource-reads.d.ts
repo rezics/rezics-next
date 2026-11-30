@@ -47,6 +47,19 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
                 cover?: "landscape" | "portrait" | "square";
                 headingScale?: "lg" | "md";
             };
+            headerMode?: "auto-hide" | "replace";
+            avatar?: {
+                id: string;
+                format: "avif" | "webp";
+                width: number;
+                height: number;
+            };
+            headerArtwork?: {
+                id: string;
+                format: "avif" | "webp";
+                width: number;
+                height: number;
+            };
             navigation: {
                 route: string;
             }[];
@@ -74,6 +87,19 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
                 surface?: "cards" | "flat";
                 cover?: "landscape" | "portrait" | "square";
                 headingScale?: "lg" | "md";
+            };
+            headerMode?: "auto-hide" | "replace";
+            avatar?: {
+                id: string;
+                format: "avif" | "webp";
+                width: number;
+                height: number;
+            };
+            headerArtwork?: {
+                id: string;
+                format: "avif" | "webp";
+                width: number;
+                height: number;
             };
             navigation: {
                 route: string;
@@ -113,6 +139,19 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
                 cover?: "landscape" | "portrait" | "square";
                 headingScale?: "lg" | "md";
             };
+            headerMode?: "auto-hide" | "replace";
+            avatar?: {
+                id: string;
+                format: "avif" | "webp";
+                width: number;
+                height: number;
+            };
+            headerArtwork?: {
+                id: string;
+                format: "avif" | "webp";
+                width: number;
+                height: number;
+            };
             navigation: {
                 route: string;
             }[];
@@ -145,6 +184,9 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
                 cover?: "landscape" | "portrait" | "square";
                 headingScale?: "lg" | "md";
             };
+            headerMode?: "auto-hide" | "replace";
+            avatar?: import("@rezics/composition").ZoneImage;
+            headerArtwork?: import("@rezics/composition").ZoneImage;
             navigation: {
                 route: string;
             }[];

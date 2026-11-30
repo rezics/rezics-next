@@ -5,6 +5,10 @@
 See [sidebar organization](../../apps/web/.storybook/README.md#sidebar-organization) for browsing and display titles
 and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI and Editor.
 
+Keep a Zone's home, catalogue and access states together under its public name, such as `Zones/Game`,
+`Zones/Anime` or `Zones/Software`. List `Home` first. Name a work-specific encyclopedia
+`Zones/Wiki - <work title>`.
+
 Pages still show route level states in the full site shell. Connected compositions show regional states from the
 same recorded or fake data without the shell. Page stories cover populated states when the page frame differs by
 viewer, plus empty, unavailable and error outcomes. Name stories for persona and outcome (`Signed out`,
@@ -64,11 +68,23 @@ do not wait for the complete browser matrix, all fixtures or native activation t
 Unfinished verification remains explicit. Development Storybook publication is not product release approval or
 completion of the Goal's acceptance. Private data and money authorization retain their existing boundaries.
 
+## Preview navigation
+
 For complete-page review, mount the application's actual route tree, shell and providers with fixed, coherent data
-at existing request or provider seams. Tab links, nested destinations, query state and return navigation use the
-application router; do not replace them with decorative tabs or a second story-only routing implementation.
+at existing request or provider seams. `PageStory` keeps product links, queries, fragments and browser Back/Forward
+in the application's memory router. A supported destination such as Rezics Home can load inside the active canvas
+while the browser stays at the Storybook URL. Use this for destinations that belong to the same reader journey.
 Populate each reachable fixture destination, including covers and domain relationships. Contract-shaped synthetic
 fixtures are allowed and labelled; recorded responses and native execution remain different evidence.
+
+For a jump to a separately maintained example, link to its canonical story. A story jump starts the target story's
+fixture and interaction setup. Use `LinkTo` or `linkTo` for a preview control, `withLinks` for elements explicitly
+annotated in a story, or `hrefTo` to supply an anchor URL. Preserve opening in a new tab.
+[Storybook Links addon](https://storybook.js.org/addons/@storybook/addon-links)
+
+A Zone reference example can point to `/?path=/story/pages-discovery-home--signed-out` as a catalogue link. A
+Zone-to-Home navigation test uses the Home route within `PageStory`. Keep story selection in story controls or an
+opt-in preview adapter. Match named destinations explicitly and verify each target in `/index.json`.
 
 Ordinary review entries open in their named state and leave navigation, viewport and theme to the reviewer.
 Keep automated multi-tab, history and viewport walks in separately named interaction stories or the verifier;
@@ -93,10 +109,20 @@ time and retain its terminal result. Smoke, interaction and visual checks run in
 
 ## Agent access
 
-Start an isolated local catalogue from the worktree root with an unused exact loopback port:
+Use the normal local Web development catalogue for review URLs and links between stories. It indexes all configured
+stories and docs. Vite transforms preview modules as requested. Indexing, the first canvas load, component-manifest
+extraction and static builds have separate costs. [Vite dev server](https://vite.dev/guide/why)
+
+Use one integration worktree and one full Web dev process for a joint Zone review. Put the participating stories,
+fixtures and assets in that checkout and share their canonical links from the same catalogue. A scoped dev
+configuration can shorten an isolated check. Reuse the catalogue's preview annotations, assets and request stubs,
+then verify the review links against the integration worktree's full index.
+
+For manual review, `STORYBOOK_REVIEW=1` keeps the full Web index and skips Vite's per-module component prop
+extraction. Use the default launcher for generated component API review.
 
 Both launchers bind only to loopback addresses, defaulting to `127.0.0.1`, and create no tunnel. Web composes the UI
-catalogue from the worktree's `STORYBOOK_UI_URL`.
+catalogue from the worktree's `STORYBOOK_UI_URL`. Start from the worktree root with an unused exact port.
 
 ```sh
 CACHE_DIR="$PWD/.temp/storybook-cache/web" bun run --cwd apps/web storybook --host 127.0.0.1 --port 16497 --exact-port --ci
@@ -143,7 +169,7 @@ logs, endpoint and terminal results under `.temp/`. If a read times out, inspect
 server log before making any further request; an empty response is unknown readiness, not a missing route. A JSON-RPC
 error or tool result with `isError: true` is a tool failure even when HTTP returns 200.
 
-Select different unused ports for another worktree; keep MCP, manifest and source identity on that worktree's server.
+Use a different unused port if a worktree needs a separate check. Keep its MCP, manifest and source identity together.
 Web retains its UI composition ref: when running both catalogues, set `STORYBOOK_UI_URL` to the own-worktree UI
 server's origin before starting Web. The local catalogue remains usable when that ref is unavailable. The addon is
 already configured in both catalogues. Neither a shared dev server nor a public MCP service is required.

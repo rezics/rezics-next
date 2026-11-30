@@ -6,12 +6,15 @@
 @source "./**/*.{ts,tsx}";
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
 
-/* The navigation column's background is painted by the sidebar's gap, which stretches the full height of the page, so a
-   full-page capture shows the column down to the last line; the fixed container above it keeps the links in view. */
+/* The sidebar gap paints the divider for the full page height. */
 [data-slot='sidebar-gap'] {
   height: 100%;
   border-inline-end: 1px solid var(--sidebar-border);
   background-color: var(--sidebar);
+}
+
+[data-slot='sidebar'][data-collapsible='offcanvas'] > [data-slot='sidebar-gap'] {
+  border-inline-end-width: 0;
 }
 
 /* Interface links are plain at rest and underline on hover and focus. Controls drawn as buttons keep their own states,
@@ -120,23 +123,25 @@ a:not([data-slot$='button']):is(:hover, :focus-visible) {
   min-height: calc(8lh + 1.5rem);
 }
 
-/* Apply the saved rail width before React hydrates the expanded, reader-independent document. */
+/* Apply the saved desktop rail before the shared document hydrates. */
 @media (min-width: 768px) {
-  html[data-nav='collapsed']:not([data-hydrated]) [data-slot='sidebar'] {
-    --sidebar-width: var(--sidebar-width-icon);
-  }
-
-  html[data-nav='collapsed']:not([data-hydrated]) :is([data-slot='sidebar-gap'], [data-slot='sidebar-container']) {
+  html[data-nav='collapsed'] [data-shell-desktop-navigation]:not([data-shell-rail-ready]) [data-slot='sidebar-gap'] {
+    width: 0;
+    border-inline-end-width: 0;
     transition: none;
   }
 
-  html[data-nav='collapsed']:not([data-hydrated]) [data-slot='sidebar-menu-button'] {
-    width: 2rem;
-    padding: 0.5rem;
+  html[data-nav='collapsed'] [data-shell-desktop-navigation]:not([data-shell-rail-ready]) [data-shell-rail-panel] {
+    display: none;
   }
 
-  html[data-nav='collapsed']:not([data-hydrated]) [data-slot='sidebar-menu-button'] > span {
-    @apply sr-only;
+  html[data-nav='collapsed'] [data-shell-desktop-navigation]:not([data-shell-rail-ready]) [data-shell-rail-toggle] {
+    inset-inline-start: 0.75rem;
+    transition: none;
+  }
+
+  [data-shell-desktop-navigation] [data-slot='sidebar-gap'] {
+    @apply motion-reduce:transition-none;
   }
 }
 

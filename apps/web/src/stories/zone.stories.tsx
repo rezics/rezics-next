@@ -58,7 +58,8 @@ async function staticHomeReady({ canvasElement }: { canvasElement: HTMLElement }
   const view = within(canvasElement);
   await view.findByRole('heading', { name: staticHome.zone.labels[getLocale()] });
   await view.findByText(recordedText(staticHome, 'zone-copy'));
-  await view.findByRole('navigation', { name: m.zone_navigation() });
+  const navigation = await view.findByRole('navigation', { name: m.zone_navigation() });
+  await within(navigation).findByRole('button', { name: m.zone_navigation() });
   const subjectLabel = staticSubject.subject.labels[getLocale()];
   const subjectLinks = view.getAllByRole('link', { name: subjectLabel });
   expect(subjectLinks.some((link) => link.getAttribute('href')?.includes(`/subjects/${subject}/`))).toBe(true);
@@ -72,11 +73,6 @@ async function staticHomeReady({ canvasElement }: { canvasElement: HTMLElement }
   expect(more.getAttribute('href')).toContain(`/zones/${zone}`);
   expect(more.getAttribute('href')).toContain('list=books');
   expect(more.getAttribute('href')).not.toContain('/search/list');
-  await view.findByRole('link', { name: zoneRouteLabel('guide') });
-}
-
-function zoneRouteLabel(route: string): string {
-  return (route.split('/').at(-1) ?? route).replaceAll('-', ' ').replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
 }
 
 async function configuredPageReady({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -188,10 +184,19 @@ async function preparedToUsefulReady({ canvasElement }: { canvasElement: HTMLEle
 
 async function keyboardNavigationReady({ canvasElement }: { canvasElement: HTMLElement }) {
   await staticHomeReady({ canvasElement });
-  await userEvent.tab();
   const view = within(canvasElement);
   const navigation = view.getByRole('navigation', { name: m.zone_navigation() });
-  expect(navigation.querySelector('a')).toHaveFocus();
+  const trigger = within(navigation).getByRole('button', { name: m.zone_navigation() });
+  trigger.focus();
+  await userEvent.keyboard('{Enter}');
+  const label = await within(canvasElement.ownerDocument.body).findByText('Guide', {
+    selector: '[data-slot="menu-entry-label"]',
+  });
+  const guide = label.closest('a')!;
+  expect(guide).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/guide`);
+  guide.focus();
+  await userEvent.keyboard('{Enter}');
+  await configuredPageReady({ canvasElement });
 }
 
 export const PreparedToUseful: Story = {

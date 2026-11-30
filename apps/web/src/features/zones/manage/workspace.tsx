@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { pickZoneName } from '@rezics/composition';
+import { initials } from '@rezics/ui/avatar-initials';
+import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   AlertDialog,
@@ -16,6 +18,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { cn } from '@rezics/ui/utils';
 import { PageHeading } from '../../../shell/page-heading';
 import { m } from '../../../paraglide/messages.js';
+import { zoneImageSrc } from '../../../zones/appearance';
 import { ZoneFeedback, useSettlementFocus, type KeyboardActivation } from './feedback';
 import { hasValidOwnerCsrfToken, type OwnerCapture, type OwnerLifetime } from '../editor/owner-lifetime';
 import {
@@ -394,6 +397,12 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload }: Works
                   className="p-3 [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=title]]:[overflow-wrap:anywhere] [&_[data-content-item-slot=metadata]]:min-w-0 [&_[data-content-item-slot=metadata]>span]:min-w-0 [&_[data-content-item-slot=metadata]>span]:max-w-full [&_[data-content-item-slot=actions]]:max-w-full [&>div]:sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)]"
                   title={title}
                   {...(name.lang ? { titleLang: name.lang } : {})}
+                  visual={
+                    <Avatar aria-hidden="true">
+                      {zone.avatar && <AvatarImage src={zoneImageSrc(zone.avatar)} alt="" />}
+                      <AvatarFallback className="text-foreground">{initials(title)}</AvatarFallback>
+                    </Avatar>
+                  }
                   metadata={
                     <>
                       <span>{visibility({}, options)}</span>

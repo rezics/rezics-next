@@ -1,4 +1,10 @@
-import { UI_LOCALES, platformRegistry, zonePrimaryLanguage, type CompositionDocument } from '@rezics/composition';
+import {
+  MAX_ZONE_INTRODUCTION_LENGTH,
+  UI_LOCALES,
+  platformRegistry,
+  zonePrimaryLanguage,
+  type CompositionDocument,
+} from '@rezics/composition';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId } from 'react';
@@ -110,6 +116,18 @@ export function fieldGuidance(issue: FieldIssue, draft: ZoneConfigureInput | und
     return result(m.zone_name_language({}, options), m.zone_recovery_names({}, options), {
       id: 'zone-primary-language',
     });
+  if (field === 'headerMode' && parts.length === 1)
+    return result(m.zone_editor_header_mode({}, options), m.zone_editor_header_mode_hint({}, options), {
+      id: 'zone-header-mode',
+    });
+  if (field === 'introductions') {
+    const label = m.zone_editor_introductions({}, options);
+    const help = m.zone_editor_introductions_help({ limit: MAX_ZONE_INTRODUCTION_LENGTH }, options);
+    if (parts.length === 1) return result(label, help, { id: 'zone-introductions' });
+    if (parts.length === 2 && UI_LOCALES.some((language) => language === token))
+      return result(label, help, { id: `zone-introduction-${token}` });
+    return generic;
+  }
   if (field === 'pages') {
     if (parts.length === 1)
       return result(m.zone_editor_pages({}, options), m.zone_recovery_pages({}, options), { id: 'zone-pages-heading' });

@@ -144,7 +144,8 @@ test('configured Explore works at phone and desktop widths, preserving the route
         });
       });
       await page.goto('https://explore.example.test' + home);
-      const nav = page.getByRole('navigation');
+      const masthead = page.locator('[data-zone-masthead]');
+      const nav = masthead.getByRole('navigation');
       const opening = page.getByRole('heading', { level: 1, name: locale === 'en' ? 'Explore' : '探索' });
       expect(await opening.isVisible()).toBe(true);
       expect(await page.locator('[data-zone-page] form').count()).toBe(0);
@@ -154,9 +155,10 @@ test('configured Explore works at phone and desktop widths, preserving the route
         .locator('a[href="' + home + '/works"]')
         .click();
       expect(await page.locator('a[href="/' + locale + '/catalogue/people"]').isVisible()).toBe(true);
+      await nav.locator(':scope > details > summary').click();
       await nav.locator('a[href="' + home + '/communities"]').click();
       expect(await page.locator('a[href="/' + locale + '/realms"]').isVisible()).toBe(true);
-      await nav.locator('a[href="' + home + '"]').click();
+      await masthead.locator('a[href="' + home + '"]').click();
       expect(await opening.isVisible()).toBe(true);
       expect(await page.locator('[data-zone-page] form').count()).toBe(0);
       await page.goto('https://explore.example.test' + home + '?withheld=1');

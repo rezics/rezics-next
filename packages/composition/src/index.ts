@@ -28,14 +28,24 @@ export { curie, href, localeChain, localizedText, pickLanguage, pickText, plainT
 export { compositionSchema } from './schema.ts';
 export { validateComposition } from './validate.ts';
 export {
+  DEFAULT_ZONE_HEADER_MODE,
   MAX_ZONE_PAGES,
   MAX_ZONE_SCOPE,
+  MAX_ZONE_INTRODUCTION_LENGTH,
+  MAX_ZONE_DIRECTORY_SECTIONS,
   UI_LOCALES,
+  ZONE_HEADER_MODES,
+  ZONE_IMAGE_PURPOSES,
+  isZoneHeaderMode,
+  isZoneImagePurpose,
   validateZoneStarter,
   validateZoneConfiguration,
   pickZoneName,
   zonePrimaryLanguage,
   type ZoneConfiguration,
+  type ZoneHeaderMode,
+  type ZoneImage,
+  type ZoneImagePurpose,
   type ZoneLanguage,
   type ZoneStarter,
 } from './zone.ts';

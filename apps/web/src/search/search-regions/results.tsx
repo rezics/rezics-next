@@ -17,6 +17,7 @@ import { SearchWindowControls } from '../search-window';
 import type { SearchWindowNavigation } from '../search-window';
 import { useSearchLibraryActionHost } from '../library-action-port';
 
+import type { MouseEventHandler } from 'react';
 import type { SearchPageData } from '../search-query-contract';
 import type { useSearchRetryFocus } from '../search-retry-focus';
 import type { useDiscoveryPersonalResults } from '../discovery-personal-host';
@@ -54,11 +55,14 @@ export type SearchResultsRegionProps = {
   retryState?: SearchLoaderDeps | undefined;
   recoveryOwnerKey?: string | undefined;
   onNavigate?: ((href: string) => void) | undefined;
+  onResultLink?: MouseEventHandler<HTMLElement> | undefined;
   retryFocus?: Pick<ReturnType<typeof useSearchRetryFocus>, 'regionRef' | 'retryRef' | 'captureRetryFocus'>;
   currentSearchHref?: string | undefined;
   windowNavigation?: SearchWindowNavigation | undefined;
   hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
   formAction?: string | undefined;
+  overlay?: boolean;
+  onEditQuery?: (() => void) | undefined;
   personal?: Pick<ReturnType<typeof useDiscoveryPersonalResults>, 'regionRef' | 'renderPersonal' | 'recoveryView'>;
 };
 const linkClass = cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-7 justify-start p-0');
@@ -79,12 +83,15 @@ export function SearchResultsRegion({
   retryState = data?.queryState,
   recoveryOwnerKey,
   onNavigate,
+  onResultLink,
   retryFocus,
   currentSearchHref,
   personal,
   windowNavigation,
   hrefForState,
   formAction,
+  overlay = false,
+  onEditQuery,
 }: SearchResultsRegionProps) {
   const { SaveQuery, selectionFromExecuted } = useSearchLibraryActionHost();
   if (!result && !data?.discovery && !data?.recovery) return null;
@@ -125,6 +132,7 @@ export function SearchResultsRegion({
               ratingReadiness={data?.ratingReadiness}
               disabled={invalid}
               formAction={formAction}
+              {...(overlay ? { hrefForState: hrefFor, onNavigate } : {})}
             />
           </div>
         </div>
@@ -134,6 +142,7 @@ export function SearchResultsRegion({
             state={data.queryState}
             locale={locale}
             disabled={invalid}
+            {...(overlay ? { hrefForState: hrefFor, onNavigate } : {})}
           />
         )}
       </div>
@@ -186,7 +195,7 @@ export function SearchResultsRegion({
         />
       )}
       <section
-        id="search-results"
+        id={overlay ? 'header-search-results' : 'search-results'}
         ref={(element) => {
           if (retryFocus) retryFocus.regionRef.current = element;
           if (personal) personal.regionRef.current = element;
@@ -195,6 +204,7 @@ export function SearchResultsRegion({
         tabIndex={-1}
         aria-label={m.search_results({}, options)}
         data-search-results
+        onClick={onResultLink}
       >
         {personal?.recoveryView}
         {data?.recovery &&
@@ -255,6 +265,7 @@ export function SearchResultsRegion({
                   groups: data.groups,
                 }}
                 onNavigate={onNavigate}
+                {...(overlay ? { hrefForState: hrefFor, onEditQuery } : {})}
                 onRetry={onRetry}
                 {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
               />
@@ -286,6 +297,7 @@ export function SearchResultsRegion({
                   groups: data?.groups ?? [],
                 }}
                 onNavigate={onNavigate}
+                {...(overlay ? { hrefForState: hrefFor, onEditQuery } : {})}
                 onRetry={onRetry}
                 {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
               />

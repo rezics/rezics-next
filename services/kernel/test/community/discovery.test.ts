@@ -11,6 +11,7 @@ import { discoveryDescription } from '../../src/community/contract/index.ts';
 import { discoveryQuerySchema, discoveryResponseSchema } from '../../src/community/schemas.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import { newId } from '../../src/route/route.ts';
+import { encodeCursor } from '../../src/tokens/cursor.ts';
 
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(51)]]) };
 const now = Date.parse('2026-10-31T12:00:00.000Z');
@@ -52,32 +53,46 @@ test('discovery accepts standard limits while bounding examined candidates to tw
   expect(query.Check({ sort: 'popular', accountId: newId(1) })).toBe(false);
 });
 
-test('signed continuation retains the last examined rank and rejects changed query or stale generations', () => {
+test('encrypted Realm continuation protects suppressed positions and accepts unexpired legacy cursors', async () => {
   const position = { count: '9007199254740993', realmId: newId(0x1234) };
-  const cursor = encodeDiscoveryCursor(tokens, context, position, now);
+  const cursor = await encodeDiscoveryCursor(tokens, context, position, now);
+  const bytes = Buffer.from(cursor, 'base64url');
+  expect(bytes.includes(position.realmId)).toBe(false);
+  expect(bytes.includes(position.count)).toBe(false);
   // This same continuation is usable for a sparse or empty page: visible output is not its position.
-  expect(decodeDiscoveryCursor(tokens, { ...context, limit: 20 }, cursor, now)).toEqual(position);
+  expect(await decodeDiscoveryCursor(tokens, { ...context, limit: 20 }, cursor, now)).toEqual(position);
+  const legacy = encodeCursor(
+    tokens,
+    { operation: 'community.realms.discovery', parameters: { sort: 'popular', limit: 20, definition: 1 } },
+    {
+      epoch: context.partitionEpoch,
+      after: [context.cutoff, context.publicationEpoch, position.count, position.realmId],
+    },
+    now,
+  );
+  expect(await decodeDiscoveryCursor(tokens, context, legacy, now)).toEqual(position);
+  for (const token of [legacy, cursor]) {
+    await expect(decodeDiscoveryCursor(tokens, context, token, now + 901_000)).rejects.toMatchObject({
+      code: 'invalid_cursor',
+    });
+  }
   for (const current of [
     { ...context, cutoff: '2026-11-01' },
     { ...context, partitionEpoch: 3 },
     { ...context, publicationEpoch: 'next-publication-generation' },
   ]) {
-    expect(() => decodeDiscoveryCursor(tokens, current, cursor, now)).toThrow(
-      expect.objectContaining({ code: 'stale_cursor' }),
-    );
+    await expect(decodeDiscoveryCursor(tokens, current, cursor, now)).rejects.toMatchObject({ code: 'stale_cursor' });
   }
   for (const current of [
     { ...context, sort: 'trending' as const },
     { ...context, limit: 100 },
   ]) {
-    expect(() => decodeDiscoveryCursor(tokens, current, cursor, now)).toThrow(
-      expect.objectContaining({ code: 'invalid_cursor' }),
-    );
+    await expect(decodeDiscoveryCursor(tokens, current, cursor, now)).rejects.toMatchObject({ code: 'invalid_cursor' });
   }
   for (const invalid of [position.realmId, `${cursor.slice(0, -1)}!`]) {
-    expect(() => decodeDiscoveryCursor(tokens, context, invalid, now)).toThrow(
-      expect.objectContaining({ code: 'invalid_cursor' }),
-    );
+    await expect(decodeDiscoveryCursor(tokens, context, invalid, now)).rejects.toMatchObject({
+      code: 'invalid_cursor',
+    });
   }
   expect(() => encodeDiscoveryCursor(tokens, context, { ...position, count: '0' }, now)).toThrow(TypeError);
 });

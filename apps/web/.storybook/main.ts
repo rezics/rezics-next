@@ -9,6 +9,7 @@ import { storyKernelOrigin } from './kernel-origin.ts';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
 const testBuild = process.argv.includes('--test');
+const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 const componentRefs =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
@@ -27,17 +28,25 @@ const config: StorybookConfig = {
   // Keep builder docgen while the workspace uses the TypeScript 7 beta.
   features: {
     viewportStoryGlobals: true,
-    componentsManifest: !testBuild,
+    componentsManifest: !testBuild && !zonesReview,
     docgenServer: false,
   } as NonNullable<StorybookConfig['features']> & {
     viewportStoryGlobals: true;
   },
-  stories: [
-    '../src/stories/**/*.stories.tsx',
-    '../src/stories/**/*.mdx',
-    '../src/shell/**/*.stories.tsx',
-    '../../auth/src/stories/**/*.stories.tsx',
-  ],
+  ...(zonesReview ? { typescript: { reactDocgen: false } } : {}),
+  stories: zonesReview
+    ? [
+        '../src/stories/zones*.stories.tsx',
+        '../src/stories/zones/**/*.stories.tsx',
+        '../src/stories/zone-directory.stories.tsx',
+        '../src/stories/realm-directory.stories.tsx',
+      ]
+    : [
+        '../src/stories/**/*.stories.tsx',
+        '../src/stories/**/*.mdx',
+        '../src/shell/**/*.stories.tsx',
+        '../../auth/src/stories/**/*.stories.tsx',
+      ],
   storySorts: [
     {
       method: 'alphabetical',
@@ -78,6 +87,7 @@ const config: StorybookConfig = {
       'import.meta.env.REZICS_STORYBOOK_KERNEL_ORIGIN': JSON.stringify(storyKernelOrigin),
     };
     const staticOutput = configType === 'PRODUCTION' ? outputDir : undefined;
+    const review = configType === 'DEVELOPMENT' && (zonesReview || process.env.STORYBOOK_REVIEW === '1');
     const storyPlugins = (plugins: typeof config.plugins): typeof config.plugins =>
       plugins?.flatMap((plugin) =>
         Array.isArray(plugin)
@@ -86,7 +96,7 @@ const config: StorybookConfig = {
               typeof plugin === 'object' &&
               'name' in plugin &&
               (/cloudflare|tanstack/.test(String(plugin.name)) ||
-                (staticOutput && plugin.name === 'storybook:react-docgen-plugin'))
+                ((staticOutput || review) && plugin.name === 'storybook:react-docgen-plugin'))
             ? []
             : [plugin],
       ) ?? [];
@@ -97,6 +107,18 @@ const config: StorybookConfig = {
     config.plugins.unshift(await browserRoutes(app));
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];
+    if (zonesReview && configType === 'DEVELOPMENT' && config.server.watch !== null) {
+      const previous = config.server.watch?.ignored;
+      config.server.watch = {
+        ...config.server.watch,
+        ignored: [
+          ...(Array.isArray(previous) ? previous : previous ? [previous] : []),
+          // The translation catalogs and generated entry points remain watched.
+          '**/src/paraglide/messages',
+          '**/src/paraglide/messages/**',
+        ],
+      };
+    }
     config.resolve ??= {};
     config.resolve.alias = {
       ...(config.resolve.alias ?? {}),
@@ -116,6 +138,8 @@ const config: StorybookConfig = {
       }),
     );
     config.optimizeDeps ??= {};
+    // Discover dependencies as scoped stories load, without scanning the generated route tree at startup.
+    if (zonesReview) config.optimizeDeps.entries = [];
     // These packages install dependencies in their own node_modules, so a bare id does not resolve from web.
     const throughWorkspace = (id: string): string =>
       id === 'canonicalize' || id === 'typebox' || id.startsWith('@noble/hashes/') ? `@rezics/composition > ${id}` : id;

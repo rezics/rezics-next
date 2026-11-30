@@ -368,9 +368,7 @@ test.serial(
       expect(state.covered, colorScheme).toEqual([true, true, true]);
       expect(state.home.top, colorScheme).toBeGreaterThanOrEqual(0);
       expect(state.home.bottom, colorScheme).toBeLessThanOrEqual(state.inner);
-      const toggle = page
-        .getByRole('banner')
-        .getByRole('button', { name: own.shell_collapse_navigation!, exact: true });
+      const toggle = page.getByRole('button', { name: own.shell_collapse_navigation!, exact: true });
       expect(await toggle.isVisible(), colorScheme).toBe(true);
       await page.context().close();
     }
@@ -399,13 +397,9 @@ test.serial(
         expect(await navigation.count(), `${where} navigation`).toBe(1);
         expect(await sheet.getByRole('navigation').count(), `${where} inside`).toBe(1);
         const names = await navigation
-          .locator('a')
+          .locator('[data-shell-primary-links] a')
           .evaluateAll((anchors) => anchors.map((a) => (a.textContent ?? '').trim()));
-        expect(names, where).toEqual(
-          signed
-            ? [own.nav_home, own.nav_search, own.nav_library, own.library_nav_collections]
-            : [own.nav_home, own.nav_search],
-        );
+        expect(names, where).toEqual([own.nav_home, ...(signed ? [own.nav_library] : [])]);
         expect(await sheet.getByRole('button', { name: own.shell_close_navigation!, exact: true }).count(), where).toBe(
           1,
         );
@@ -414,8 +408,8 @@ test.serial(
         expect(await open_.evaluate((button) => document.activeElement === button), `${where} focus`).toBe(true);
         await open_.click();
         await sheet.waitFor({ state: 'visible' });
-        await navigation.getByRole('link', { name: own.nav_search!, exact: true }).click();
-        await page.waitForURL(`**/${locale}/search`);
+        await navigation.getByRole('link', { name: own.nav_home!, exact: true }).click();
+        await page.waitForURL(`**/${locale}`);
         await sheet.waitFor({ state: 'hidden' });
         expect(await page.getByRole('main').count(), `${where} after`).toBe(1);
         await page.context().close();
@@ -434,7 +428,7 @@ test.serial(
     const navigation = page.getByRole('navigation', { name: own.shell_navigation!, exact: true });
     expect(await navigation.count()).toBe(1);
     expect(await navigation.getByRole('link', { name: own.nav_home!, exact: true }).isVisible()).toBe(true);
-    expect(await navigation.getByRole('link', { name: own.nav_search!, exact: true }).isVisible()).toBe(true);
+    expect(await navigation.getByRole('link', { name: own.nav_search!, exact: true }).count()).toBe(0);
     await page.context().close();
   },
   timeout,

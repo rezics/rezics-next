@@ -49,7 +49,7 @@ function localizedZonePath(id: string, route = ''): string {
 
 async function linkForHref(view: BoundFunctions<typeof queries>, href: string): Promise<HTMLElement> {
   const links = await view.findAllByRole('link');
-  const link = links.find((candidate) => candidate.getAttribute('href') === href);
+  const link = links.find((candidate: HTMLElement) => candidate.getAttribute('href') === href);
   if (!link) throw new Error(`The configured Zone navigation omitted ${href}.`);
   expect(link).toHaveAccessibleName();
   return link;
@@ -115,6 +115,22 @@ export const HomeGuideReturn: Story = {
   name: 'Configured home → guide → home',
   play: staticJourneyReady,
   render: () => <PageStory visitor="Signed Out" path={`/zones/${siteHome.zone.id}`} />,
+};
+
+export const ConfiguredHeaderMode: Story = {
+  name: 'Tideglass Atlas with its saved header mode',
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${siteGuide.zone.id}/guide`} />,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const view = within(canvasElement);
+    await view.findByRole('navigation', { name: m.zone_navigation() });
+    const header = canvasElement.querySelector('[data-shell-header]');
+    await expect(header).toHaveAttribute('data-zone-header-mode', 'auto-hide');
+    await expect(canvasElement.ownerDocument.head.querySelector('link[rel="icon"]')).toHaveAttribute(
+      'href',
+      '/favicon.svg',
+    );
+  },
 };
 
 export const EmptyDocument: Story = {

@@ -167,7 +167,14 @@ instants RFC 3339 UTC with milliseconds. `View`, `CompositionDocument`, `ZoneCon
 are imported from `@rezics/composition`. No alternative composition format is admitted.
 
 ```ts
-import type { CompositionDocument, View, ZoneConfiguration, ZoneLanguage } from '@rezics/composition';
+import type {
+  CompositionDocument,
+  View,
+  ZoneConfiguration,
+  ZoneHeaderMode,
+  ZoneImage,
+  ZoneLanguage,
+} from '@rezics/composition';
 import { APPEARANCE } from '@rezics/composition';
 type UUID = string;
 type Revision = string;
@@ -183,6 +190,9 @@ type ZonePublic = {
   primaryLanguage?: ZoneLanguage | null;
   visibility: Visibility;
   appearance: Appearance;
+  headerMode?: ZoneHeaderMode;
+  avatar?: ZoneImage;
+  headerArtwork?: ZoneImage;
   navigation: Navigation;
 };
 type ZoneOwned = ZonePublic & { ownerId: UUID; deletedAt: Instant | null; restoreUntil: Instant | null };
@@ -374,6 +384,39 @@ request gives 422 `idempotency_conflict`. Revoked or suspended replay is denied 
 resource/page changes, owner grants, receipt, write basis and outbox in ONE command partition; no source
 owner's rows are mutated. Error paths leave no new revision, receipt or event.
 
+## Public directory
+
+`GET /v1/zones/directory?limit=&cursor=` supplies the public `/zones` Web index. It applies the
+anonymous `zone:read` decision, requires current public visibility and a readable name, and lists
+Zones whose current home document can be opened without a source read. Deleted, unlisted, private
+and withheld homes are excluded. The closed response is
+`{ zones: [{ id, labels, primaryLanguage?, introductions?, sections }], next }`.
+Label redaction and primary-language omission or withholding follow the native Zone shell. Web uses
+the existing Zone name selection and links directly to the native Zone home.
+
+Owners can save optional `configuration.introductions` in the native create and configure commands.
+In Web, open My Zones, choose Edit, and use Directory introduction and its translation fields.
+Saving uses the usual configuration revision. Clearing a field removes that translation.
+It is a sparse map of UI locale keys to nonblank plain text, capped at 280 Unicode code points per
+locale. The directory projects only disclosed values. A takedown of the map or one translation
+removes the covered text. Older configurations remain readable without this field.
+
+The directory can include up to three section links in home-document order. Each comes from a
+top-level `Section` with a readable title and an explicit `moreRoute`. Its destination must appear in
+the public navigation and open without source reads. Only the route and the disclosed localized
+title are returned. A section link adds no source access.
+
+The owner seeks a partial public index in ascending Zone ID order. A page examines at most the
+requested limit of candidates (default 12, maximum 24) plus one lookahead. It may return an empty
+batch with a continuation. The sealed cursor binds the operation, limit and ordering version.
+It advances past the last examined ID, including a candidate that no longer qualifies. Replays over
+unchanged data are stable. Continuations read current authority, so a withdrawal applies immediately
+and a newly discoverable ID behind the cursor appears on a new walk. Malformed or rebound tokens
+return `400 invalid_cursor`; incompatible ordering versions return `409 stale_cursor`.
+Directory reads are read-only and non-cacheable. The seek is logarithmic in indexed Zones, with
+bounded current head, owner Access and home-plan work per candidate. The directory never executes
+the planned reads or grants access to a Zone or its sources.
+
 ## Shared page response and no-leak reads
 
 ### Web configuration interface
@@ -444,11 +487,28 @@ is a write precondition, never a reason to skip current Access checks.
 
 `ZonePublic` is also the shell in page results. Navigation is only the sorted configured `{route}` entries
 that remain visible. Its labels come from the Zone's authored safe name map, not mounted Collection titles.
+An owner can save `headerMode` through the ordinary configuration command. The value applies across that Zone's
+pages and is disclosed with the public shell. `replace` is the default. `auto-hide` reveals the header on upward scroll.
+The same command chooses or clears `avatarMediaId` and `headerArtworkMediaId` independently. A selected image
+belongs to the Zone and its declared slot. The Web shell uses the artwork alongside the title and menu, and the
+avatar as the browser tab icon and the shared search scope identity. Admitted route labels feed page
+suggestions in the [shared search composer](../apps/web/src/search/README.md#page-presets). A catalogue
+surface with an existing Search destination can also provide complete defaults for that destination.
+Each public optional image describes one available derivative.
+The media download rechecks the current selection and Zone reader access. [Media owner](../services/kernel/src/content/README.md#zone-presentation-media)
 It has no owner ID, mounts, scope IDs, source names, private configured counts, total source counts,
 configuration, deletion evidence or history. Readable Collection summaries appear only through the separate
 Collection mount route, which omits unreadable entries entirely. Configuration response is authenticated
 and contains the exact mounted IDs and documents for authorized maintenance. Public metadata has exactly
 `ZonePublic` even for an owner; owner fields appear only in configuration, owned listing and mutation responses.
+
+The public Zones and Realms directory experiences are ordinary public Zone homes. The Web deployment
+binds each directory to its native Zone ID through `ZONES_DIRECTORY_ZONE_ID` and
+`REALMS_DIRECTORY_ZONE_ID`. The bound Zone supplies the current name, avatar, URL and access
+admission. Its home supplies the corresponding live public directory. A directory Zone can appear
+in the configured guest sidebar and in an account's native Zone follows in the same way as other Zones.
+Existing public directory URLs lead to the configured public Zone and keep their listing cursor or sort.
+Catalogue Zones use ordinary authored Zone pages and their admitted sources.
 
 Appearance is the EXISTING root `props.appearance` vocabulary: density `compact|comfortable`, radius
 `sm|md|lg`, surface `flat|cards`, cover `portrait|square|landscape`, headingScale `md|lg`. The shell's effective

@@ -139,7 +139,7 @@ test(
 );
 
 test(
-  'the desktop navigation collapses to icons that keep their names, and the first paint remembers it',
+  'the desktop rail hides its links and releases its width, and the first paint remembers it',
   async () => {
     for (const locale of locales) {
       const text = await messages(locale);
@@ -153,33 +153,41 @@ test(
       .getByRole('navigation', { name: nav, exact: true })
       .getByRole('link', { name: en.nav_home!, exact: true });
     expect(await navigationWidth(page, nav)).toBeGreaterThanOrEqual(160);
+    const expandedMain = await page.getByRole('main').boundingBox();
     const before = await page.context().cookies();
 
-    await page.getByRole('button', { name: en.shell_collapse_navigation!, exact: true }).click();
-    await page.getByRole('button', { name: en.shell_expand_navigation!, exact: true }).waitFor();
-    await until(async () => (await navigationWidth(page, nav)) <= 96, 'the navigation collapses');
-    expect(await home.count()).toBe(1);
-    expect(await home.isVisible()).toBe(true);
-    expect(await home.getAttribute('aria-current')).toBe('page');
+    await home.focus();
+    await page.keyboard.press('Control+b');
+    const expand = page.getByRole('button', { name: en.shell_expand_navigation!, exact: true });
+    await expand.waitFor();
+    await until(
+      async () => (await page.locator('[data-slot="sidebar-gap"]').boundingBox())?.width === 0,
+      'the navigation releases its width',
+    );
+    expect(await page.getByRole('navigation', { name: nav, exact: true }).count()).toBe(0);
+    expect(await home.count()).toBe(0);
+    expect(await expand.evaluate((element) => element === document.activeElement)).toBe(true);
+    const collapsedMain = await page.getByRole('main').boundingBox();
+    expect(collapsedMain!.width - expandedMain!.width).toBeGreaterThan(160);
 
     // One preference is kept in one cookie; the inline script restores it before hydration.
     const cookies = await page.context().cookies();
     expect(cookies.filter((cookie) => !before.some((old) => old.name === cookie.name)).length).toBe(1);
     const again = await open('/en', { storageState: { cookies, origins: [] } }, true);
-    expect(await navigationWidth(again, nav)).toBeLessThanOrEqual(96);
+    expect(await navigationWidth(again, nav)).toBe(0);
     const compactHome = again
       .getByRole('navigation', { name: nav })
       .getByRole('link', { name: en.nav_home!, exact: true });
-    expect(await compactHome.isVisible()).toBe(true);
-    expect(await compactHome.getAttribute('aria-current')).toBe('page');
+    expect(await compactHome.count()).toBe(0);
     expect(await again.locator('html[data-hydrated]').count()).toBe(0);
     await again.context().close();
     const hydrated = await open('/en', { storageState: { cookies, origins: [] } });
     expect(await hydrated.getByRole('button', { name: en.shell_expand_navigation!, exact: true }).count()).toBe(1);
     await hydrated.context().close();
 
-    await page.getByRole('button', { name: en.shell_expand_navigation!, exact: true }).click();
+    await expand.click();
     await until(async () => (await navigationWidth(page, nav)) >= 160, 'the navigation expands');
+    expect(await home.getAttribute('aria-current')).toBe('page');
     await page.context().close();
   },
   timeout,

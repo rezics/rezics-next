@@ -125,6 +125,21 @@ function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
 
 export const Configuration: Story = { render: () => <EditorStory /> };
 
+export const ConfigureHeaderMode: Story = {
+  name: 'Choose and save the Zone header mode',
+  render: () => <EditorStory />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const mode = await view.findByRole('combobox', { name: m.zone_editor_header_mode() });
+    await expect(mode).toHaveValue('replace');
+    await userEvent.selectOptions(mode, 'auto-hide');
+    await userEvent.click(view.getByRole('button', { name: m.zone_editor_save() }));
+    await view.findByText(m.zone_editor_saved());
+    await userEvent.click(view.getByRole('button', { name: m.zone_editor_refresh() }));
+    await expect(mode).toHaveValue('auto-hide');
+  },
+};
+
 export const Dirty: Story = {
   render: () => <EditorStory mode="dirty" />,
   play: async ({ canvasElement }) => {

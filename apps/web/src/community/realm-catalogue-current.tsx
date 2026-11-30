@@ -1,9 +1,14 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { getLocale } from '../paraglide/runtime.js';
+import { coverSrc } from '../media/cover-src';
+import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
+import type { HeaderSearchPreset } from '../search/header-search/types';
 import { useSession } from '../session/query';
+import { communityAvatarVariant } from './community-presentation-parts';
 import type { SpacePageData } from './space';
 import { useSpacePageLifetime } from './space-page-lifetime';
+import { realmCatalogueEntry } from './realm-catalogue-entry';
 import { RealmCatalogueNavigation } from './realm-catalogue-navigation';
 import { RealmCatalogueSearch } from '../search/search';
 
@@ -16,12 +21,14 @@ export function RealmCatalogueCurrent({
   page,
   available,
   sourceRevision = 0,
-  isCurrentSource = () => true,
+  isCurrentSource,
+  searchDefaults,
 }: {
   page: SpacePageData;
   available: boolean;
   sourceRevision?: number;
   isCurrentSource?: () => boolean;
+  searchDefaults?: HeaderSearchPreset['params'];
 }) {
   const lifetime = useSpacePageLifetime();
   const session = useSession();
@@ -29,9 +36,11 @@ export function RealmCatalogueCurrent({
   const locale = getLocale();
   const serial = useRef(0);
   const realm = page.realm;
+  const entry = useMemo(() => realmCatalogueEntry(realm?.id, locale), [realm?.id, locale]);
   const admitted = Boolean(
     available &&
     realm &&
+    entry &&
     realm.presentation?.state !== 'hidden' &&
     realm.continuity?.ownershipState !== 'orphaned' &&
     (realm.credentialMode !== 'session' || (session.state === 'signed-in' && session.subject)) &&
@@ -62,26 +71,47 @@ export function RealmCatalogueCurrent({
       source.connected = false;
     };
   }, [source]);
-  const isCurrent = () =>
-    source.active &&
-    source.connected &&
-    current.current === source &&
-    isCurrentSource() &&
-    admitted &&
-    (!lifetime || lifetime.current());
+  const isCurrent = useCallback(
+    () =>
+      source.active &&
+      source.connected &&
+      current.current === source &&
+      isCurrentSource?.() !== false &&
+      admitted &&
+      (!lifetime || lifetime.current()),
+    [source, isCurrentSource, admitted, lifetime],
+  );
   const community = realm?.presentation?.state === 'available' ? realm.presentation.value : null;
+  const preset = useMemo((): HeaderSearchPreset | null => {
+    if (!admitted || !entry || !realm) return null;
+    const avatar = community?.avatar.state === 'available' ? community.avatar.value : null;
+    const variant = communityAvatarVariant(avatar);
+    return {
+      scope: {
+        kind: 'Realm',
+        id: entry.realmId,
+        name: community?.name ?? realm.title,
+        searchAction: entry.searchAction,
+        ...(avatar && variant ? { image: coverSrc(avatar.id, variant.format, variant.width) } : {}),
+      },
+      ...(searchDefaults ? { params: searchDefaults } : {}),
+      isCurrent,
+    };
+  }, [admitted, community, entry, isCurrent, realm, searchDefaults]);
+  useRegisterHeaderSearchPreset(preset);
   return (
     <>
       <RealmCatalogueNavigation
         key={`navigation-${source.serial}`}
         realm={admitted && realm ? { id: realm.id, name: community?.name ?? realm.title } : null}
         locale={locale}
+        hostHref={location.publicHref}
         isCurrent={isCurrent}
       />
-      {admitted && realm ? (
+      {admitted && entry ? (
         <RealmCatalogueSearch
           key={`catalogue-${source.serial}`}
-          realmId={realm.id}
+          realmId={entry.realmId}
           locale={locale}
           isCurrent={isCurrent}
         />

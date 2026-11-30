@@ -1,6 +1,7 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { cn } from '@rezics/ui/utils';
-import { recentHistoryDestination } from './recent-replay';
+import { recentBrowserHref, recentHistoryDestination } from './recent-replay';
 import { locales } from '../paraglide/runtime.js';
 import { CurrentTrendingSearches } from './trending-section';
 import { ChevronRight, Clock, UserRound, X } from 'lucide-react';
@@ -106,7 +107,7 @@ export function RecentPanel({
                 const destination = recentHistoryDestination(entry, locales);
                 const scoped = Boolean(entry.scope);
                 const Tag = scoped && destination ? 'a' : 'button';
-                const href = scoped && destination ? `/${language}${destination}` : undefined;
+                const href = scoped && destination ? recentBrowserHref(language, destination) : undefined;
                 return (
                   <li key={entry.id} className="flex items-center gap-1">
                     <Tag
@@ -119,20 +120,31 @@ export function RecentPanel({
                           event.preventDefault();
                           return;
                         }
-                        if (scoped && destination)
+                        if (
+                          entry.scope &&
+                          destination &&
+                          entry.query &&
+                          onSelect &&
+                          event.button === 0 &&
+                          !event.ctrlKey &&
+                          !event.metaKey &&
+                          !event.shiftKey &&
+                          !event.altKey
+                        ) {
+                          event.preventDefault();
+                          onSelect({ ...entry, scope: { ...entry.scope, searchAction: `/${language}${destination}` } });
+                        } else if (scoped && destination)
                           history?.remember(entry.query, entry.scope, entry.languages, entry.syntax);
                         else if (!scoped) onSelect?.(entry);
                       }}
                     >
-                      {entry.scope?.image ? (
-                        <img alt="" src={entry.scope.image} className="size-9 rounded-full object-cover" />
-                      ) : entry.scope ? (
-                        <span
-                          aria-hidden="true"
-                          className="grid size-9 shrink-0 place-items-center rounded-full bg-muted"
-                        >
-                          <UserRound className="size-4" />
-                        </span>
+                      {entry.scope ? (
+                        <Avatar aria-hidden="true" className="size-9">
+                          {entry.scope.image && <AvatarImage alt="" src={entry.scope.image} />}
+                          <AvatarFallback>
+                            <UserRound className="size-4" />
+                          </AvatarFallback>
+                        </Avatar>
                       ) : (
                         <Clock aria-hidden="true" className="mx-2 shrink-0 text-muted-foreground" />
                       )}

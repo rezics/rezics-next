@@ -67,6 +67,10 @@ function CommunityBannerImage({ banner }: { banner: RealmPresentationImage }) {
   );
 }
 
+export function communityAvatarVariant(avatar: RealmPresentationImage | null) {
+  return avatar?.variants.find((variant) => variant.format === 'webp' && variant.width >= 96) ?? avatar?.variants[0];
+}
+
 export function CommunityAvatar({
   avatar,
   name,
@@ -76,8 +80,7 @@ export function CommunityAvatar({
   name: string;
   realmId: string | null;
 }) {
-  const avatarVariant =
-    avatar?.variants.find((variant) => variant.format === 'webp' && variant.width >= 96) ?? avatar?.variants[0];
+  const avatarVariant = communityAvatarVariant(avatar);
   return (
     <CommunityAvatarImage
       key={imageAttemptIdentity('avatar', realmId, avatar)}

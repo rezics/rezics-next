@@ -1,10 +1,13 @@
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
-import { act, createContext, useContext, useMemo, type ReactNode } from 'react';
+import { act, createContext, useContext, useMemo } from 'react';
 import type { Root } from 'react-dom/client';
 import * as start from '../.storybook/react-start';
 import type { SpacePageData } from '../src/community/space';
-import { searchLoaderDeps, searchParams } from '../src/search/search-params';
+import { searchLoaderDeps } from '../src/search/search-params';
+import { searchOverlayAt } from '../src/search/search-overlay-address';
+import { parseSearch, stringifySearch } from '../src/router-search';
+import type { HeaderSearchPreset } from '../src/search/header-search/types';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -15,6 +18,9 @@ const globals = {
   document: window.document,
   navigator: window.navigator,
   location: window.location,
+  scrollTo: window.scrollTo.bind(window),
+  FormData: window.FormData,
+  CustomEvent: window.CustomEvent,
   HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
@@ -70,12 +76,15 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
+const { RecentSearchBinding } = await import('../src/session/recent-search-binding');
 const { SpacePage } = await import('../src/session/community-application');
 const { RealmCatalogueCurrent } = await import('../src/community/realm-catalogue-current');
+const { HeaderSearchPresetProvider, useHeaderSearchPreset } = await import('../src/search/header-search/preset');
+const { ShellSearch } = await import('../src/search/header-search/shell-search');
 const { SpacePageLifetimeHost, captureSpacePageAdmission, bindSpacePageResult } =
   await import('../src/community/space-page-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
-const { setLocale } = await import('../src/paraglide/runtime.js');
+const { getLocale: originalGetLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const actor = { state: 'signed-in' as const, subject: id(8), csrfToken: 'credential-one' };
@@ -136,39 +145,54 @@ function Community() {
     </SpacePageLifetimeHost>
   );
 }
-const rootRoute = createRootRoute({ component: Outlet });
+let currentPreset: HeaderSearchPreset | undefined;
+function BrowserSearch() {
+  currentPreset = useHeaderSearchPreset();
+  return <ShellSearch />;
+}
+const rootRoute = createRootRoute({
+  component: () => (
+    <HeaderSearchPresetProvider>
+      <header data-test-shared-search>
+        <BrowserSearch />
+      </header>
+      <Outlet />
+    </HeaderSearchPresetProvider>
+  ),
+});
 const communityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/en/spaces/$address',
   component: Community,
 });
-const searchRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/en/search',
-  validateSearch: searchParams,
-  component: () => <output data-search-admission>{JSON.stringify(searchLoaderDeps(searchRoute.useSearch()))}</output>,
-});
-const routeTree = rootRoute.addChildren([communityRoute, searchRoute]);
+const routeTree = rootRoute.addChildren([communityRoute]);
 let router: ReturnType<typeof makeRouter>;
 function makeRouter() {
   return createRouter({
     routeTree,
+    parseSearch,
+    stringifySearch,
     history: createMemoryHistory({ initialEntries: ['/en/spaces/reading'] }),
     defaultPendingMinMs: 0,
   });
 }
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+function setBrowserLocale(locale: 'en' | 'de') {
+  overwriteGetLocale(() => locale);
+}
 function render() {
   root!.render(
     <Context.Provider value={current}>
       <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
+        <RecentSearchBinding>
+          <RouterProvider router={router} />
+        </RecentSearchBinding>
       </QueryClientProvider>
     </Context.Provider>,
   );
 }
 async function mount(value = page(), signedIn = false) {
-  setLocale('en', { reload: false });
+  setBrowserLocale('en');
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(
     sessionQuery.queryKey,
@@ -186,7 +210,7 @@ async function mount(value = page(), signedIn = false) {
   });
 }
 async function replace(value: SpacePageData, locale: 'en' | 'de' = 'en') {
-  setLocale(locale, { reload: false });
+  setBrowserLocale(locale);
   current = { page: value, locale, epoch: current.epoch + 1 };
   await act(async () => {
     render();
@@ -194,15 +218,9 @@ async function replace(value: SpacePageData, locale: 'en' | 'de' = 'en') {
   });
 }
 const region = () => host.querySelector<HTMLElement>('[data-slot="realm-catalogue-navigation"]')!;
-const field = () => region().querySelector<HTMLInputElement>('input[name="q"]')!;
-const form = () => region().querySelector<HTMLFormElement>('form')!;
+const field = () => host.querySelector<HTMLInputElement>('[data-test-shared-search] input[name="q"]')!;
+const form = () => host.querySelector<HTMLFormElement>('[data-test-shared-search] form')!;
 const browse = () => region().querySelector<HTMLAnchorElement>('a')!;
-async function click(element: Element) {
-  await act(async () => {
-    element.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }) as unknown as MouseEvent);
-    await tick();
-  });
-}
 async function query(value: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(field(), value);
@@ -210,13 +228,9 @@ async function query(value: string) {
     await tick();
   });
 }
-async function expand() {
-  await click(region().querySelector('button[aria-expanded]')!);
-}
-function formHref() {
-  const values = new window.FormData(form() as never);
-  const params = new URLSearchParams(Array.from(values.entries(), ([key, value]) => [key, String(value)]));
-  return `${form().getAttribute('action')}?${params}`;
+function formRequest() {
+  const search = Object.fromEntries(new window.FormData(form() as never));
+  return searchLoaderDeps(search);
 }
 function cancelled(element: Element, type = 'click') {
   return !element.dispatchEvent(new window.Event(type, { bubbles: true, cancelable: true }) as unknown as Event);
@@ -228,9 +242,12 @@ afterEach(async () => {
   host?.remove();
   restrictions.clear();
   claimRead = undefined;
-  setLocale('en', { reload: false });
+  currentPreset = undefined;
+  window.localStorage.clear();
+  setBrowserLocale('en');
 });
 afterAll(() => {
+  overwriteGetLocale(originalGetLocale);
   mock.restore();
   window.happyDOM.abort();
   for (const [key, descriptor] of descriptors) {
@@ -239,45 +256,51 @@ afterAll(() => {
   }
 });
 
-test('production composition distinguishes the full population, shelf and rating meaning, and submits through actual Search admission and history', async () => {
+test('production composition keeps the shelves and rating link distinct and hands the Realm query to shared Search', async () => {
   await mount();
   expect(host.querySelectorAll('h1')).toHaveLength(1);
   expect(host.textContent).toContain(m.realm_catalogue_publications_context());
   expect(region().textContent).toContain(m.realm_catalogue_ratings_context());
+  expect(region().querySelector('form, input, button')).toBeNull();
+  expect(
+    host.querySelector('[data-slot="community-public-discovery"] input[name="q"]:not([type="hidden"])'),
+  ).toBeNull();
   expect(region().querySelectorAll('a')).toHaveLength(2);
   expect(region().querySelectorAll('a')[1]!.href).toBe(browse().href);
-  expect(new URL(browse().href).searchParams.has('ratingPopulation')).toBe(false);
-  expect(region().querySelector('[hidden]')).not.toBeNull();
-  await expand();
+  const browseAddress = new URL(browse().href);
+  expect(browseAddress.pathname).toBe('/en/spaces/reading');
+  const browseState = searchLoaderDeps(parseSearch(searchOverlayAt(browseAddress.href)!.search));
+  expect(browseState.resourceScope).toEqual({ kind: 'realm', id: id(2) });
+  expect(browseState.ratingPopulation).toBeUndefined();
+  expect(host.querySelectorAll('[data-header-search]')).toHaveLength(1);
+  expect(currentPreset?.scope).toMatchObject({ kind: 'Realm', id: id(2), name: 'Reading community' });
+  expect(currentPreset?.isCurrent?.()).toBe(true);
   await query('  雪 & + ?  ');
-  expect(region().textContent).toContain('  雪 & + ?  ');
-  expect(form().getAttribute('method')).toBe('get');
-  expect(form().querySelectorAll('input[type="hidden"]')).toHaveLength(1);
-  const href = formHref();
+  const submitted = formRequest();
+  expect(submitted).toMatchObject({ query: '  雪 & + ?  ', resourceScope: { kind: 'realm', id: id(2) } });
+  expect(submitted.ratingPopulation).toBeUndefined();
+  expect(submitted.cursor).toBeUndefined();
   await act(async () => {
-    await router.navigate({ href });
+    expect(cancelled(form(), 'submit')).toBe(true);
     await tick();
   });
-  const deps = JSON.parse(host.querySelector('[data-search-admission]')!.textContent!);
-  expect(deps).toMatchObject({ query: '  雪 & + ?  ', resourceScope: { kind: 'realm', id: id(2) } });
-  expect(deps.ratingPopulation).toBeUndefined();
-  expect(deps.cursor).toBeUndefined();
+  expect(router.state.location.pathname).toBe('/en/spaces/reading');
+  const overlay = searchOverlayAt(router.state.location.publicHref);
+  expect(overlay).toBeDefined();
+  expect(searchLoaderDeps(parseSearch(overlay!.search))).toMatchObject({
+    query: submitted.query,
+    resourceScope: submitted.resourceScope,
+  });
   await act(async () => {
     router.history.back();
     await tick();
   });
   expect(browse().href).toContain(encodeURIComponent(id(2)));
-  expect(field().value).toBe('');
-  await expand();
-  await query('deliberate replacement');
-  await act(async () => {
-    form().dispatchEvent(new window.Event('reset', { bubbles: true, cancelable: true }) as unknown as Event);
-  });
-  expect(field().value).toBe('');
-  expect(window.document.activeElement).toBe(field() as never);
+  expect(currentPreset?.scope?.id).toBe(id(2));
+  expect(searchOverlayAt(router.state.location.publicHref)).toBeUndefined();
 });
 
-test('bounded navigation is independent of 1/6/12 supplied publications and admits 1/128/512 query bytes without any new reads', async () => {
+test('bounded navigation is independent of 1/6/12 supplied publications and does not start a read', async () => {
   const previousFetch = globalThis.fetch;
   const reads = mock(async () => {
     throw new Error('Catalogue navigation must not request data');
@@ -291,12 +314,8 @@ test('bounded navigation is independent of 1/6/12 supplied publications and admi
       expect(host.querySelectorAll('a[href*="/subjects/"]')).toHaveLength(size);
       expect(browse().href).toBe(href);
       expect(host.textContent).toContain(m.realm_publications_more());
-      await expand();
-      for (const bytes of [1, 128, 512]) {
-        await query('x'.repeat(bytes));
-        expect(new URL(formHref(), 'https://site.test').searchParams.get('q')).toBe('x'.repeat(bytes));
-        expect(region().querySelectorAll('a')).toHaveLength(2);
-      }
+      expect(region().querySelectorAll('a')).toHaveLength(2);
+      expect(formRequest()).toMatchObject({ query: '', resourceScope: { kind: 'realm', id: id(2) } });
     }
     expect(reads).not.toHaveBeenCalled();
   } finally {
@@ -304,61 +323,40 @@ test('bounded navigation is independent of 1/6/12 supplied publications and admi
   }
 });
 
-test('multibyte overflow refuses the whole edit and submit; clear restores an empty scoped query', async () => {
-  await mount();
-  await expand();
-  await query('accepted');
-  await query('界'.repeat(171));
-  expect(field().value).toBe('accepted');
-  expect(field().getAttribute('aria-invalid')).toBe('true');
-  expect(region().querySelector('[role="alert"]')!.textContent).toContain('512');
-  expect(region().querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
-  expect(cancelled(form(), 'submit')).toBe(true);
-  await act(async () => {
-    form().dispatchEvent(new window.Event('reset', { bubbles: true, cancelable: true }) as unknown as Event);
-  });
-  expect(field().getAttribute('aria-invalid')).toBe('false');
-  expect(field().value).toBe('');
-  expect(new URL(formHref(), 'https://site.test').searchParams.get('filter')).toContain(id(2));
-  await query('界'.repeat(170) + 'ab');
-  expect(field().getAttribute('aria-invalid')).toBe('false');
-});
-
-test('read, Realm, route and locale replacement retire detached targets, drafts and expansion synchronously', async () => {
+test('read, Realm, route and locale replacements retire the old scoped entry and preserve only the current destinations', async () => {
   await mount();
   for (const replacement of ['read', 'realm', 'route', 'locale'] as const) {
-    await expand();
-    await query('private local draft');
-    const oldLink = browse(),
-      oldForm = form();
+    const previous = currentPreset!;
+    const oldLink = browse();
+    expect(previous.isCurrent?.()).toBe(true);
     if (replacement === 'route')
       await act(async () => {
         await router.navigate({ to: '/en/spaces/$address', params: { address: 'different' } });
         await tick();
       });
     else await replace(page(1, replacement === 'realm' ? id(3) : id(2)), replacement === 'locale' ? 'de' : 'en');
-    expect(cancelled(oldLink)).toBe(true);
-    expect(cancelled(oldLink, 'auxclick')).toBe(true);
-    expect(cancelled(oldForm, 'submit')).toBe(true);
-    expect(cancelled(oldForm, 'reset')).toBe(true);
-    expect(field().value).toBe('');
-    expect(region().querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('false');
+    expect(oldLink.isConnected).toBe(false);
+    expect(previous.isCurrent?.()).toBe(false);
+    expect(currentPreset?.isCurrent?.()).toBe(true);
+    expect(formRequest().resourceScope).toEqual({ kind: 'realm', id: current.page.realm!.id });
   }
-  expect(browse().getAttribute('href')).toStartWith('/de/search?');
+  expect(new URL(browse().href).pathname).toBe('/en/spaces/different');
+  expect(new URL(form().action).pathname).toBe('/de/search');
 });
 
 test('null or malformed Realm never uses a Space id; removed, orphaned and denied current reads expose honest absence', async () => {
   await mount();
   for (const state of ['space', 'realm', 'orphaned', 'denied', 'null', 'malformed'] as const) {
     await replace(page());
-    await expand();
-    await query('retired');
     const oldLink = browse();
+    const previous = currentPreset!;
     await act(async () => {
       if (state === 'space' || state === 'realm') restrictions.get(state)!('removed');
       if (state === 'orphaned') restrictions.get('realm')!('orphaned');
       if (state === 'denied') claimRead!({ kind: 'denied' });
-      if (state !== 'null' && state !== 'malformed') expect(cancelled(oldLink)).toBe(true);
+      if (state !== 'null' && state !== 'malformed') {
+        for (const event of ['click', 'auxclick', 'contextmenu']) expect(cancelled(oldLink, event)).toBe(true);
+      }
       if (state === 'null') await replace({ ...page(), realm: null });
       if (state === 'malformed') await replace(page(1, 'space-address'));
       await tick();
@@ -366,7 +364,10 @@ test('null or malformed Realm never uses a Space id; removed, orphaned and denie
     expect(region().querySelector('a, form, input')).toBeNull();
     expect(region().textContent).toContain(m.realm_catalogue_unavailable());
     expect(region().textContent).not.toContain('Reading community');
-    expect(cancelled(oldLink)).toBe(true);
+    expect(oldLink.isConnected).toBe(false);
+    expect(previous.isCurrent?.()).toBe(false);
+    expect(currentPreset).toBeUndefined();
+    expect(formRequest().resourceScope).toBeUndefined();
   }
 });
 
@@ -390,19 +391,21 @@ test('observed account, same-account credential, readiness and equal session rep
       });
       await replace(privatePage());
     }
-    await expand();
-    await query('protected draft');
-    const oldLink = browse(),
-      oldForm = form();
+    const previous = currentPreset!;
+    const oldLink = browse();
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, observation);
       expect(cancelled(oldLink)).toBe(true);
-      expect(cancelled(oldForm, 'submit')).toBe(true);
+      expect(previous.isCurrent?.()).toBe(false);
+      expect(cancelled(form(), 'submit')).toBe(true);
       await tick();
     });
     expect(host.querySelector('[data-slot="realm-catalogue-navigation"]')).toBeNull();
-    expect(cancelled(oldLink)).toBe(true);
-    expect(cancelled(oldForm, 'submit')).toBe(true);
+    expect(oldLink.isConnected).toBe(false);
+    expect(previous.isCurrent?.()).toBe(false);
+    expect(currentPreset).toBeUndefined();
+    expect(formRequest().resourceScope).toBeUndefined();
+    expect(router.state.location.pathname).toBe('/en/spaces/reading');
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, actor);
     });
@@ -415,16 +418,13 @@ test('long localized community names stay in wrapping context with labelled cont
   value.realm!.title = 'LongUnbrokenCommunityName'.repeat(40);
   await mount(value);
   await replace(value, 'de');
-  await expand();
   expect(region().textContent).toContain(value.realm!.title);
   expect(region().className).toContain('[overflow-wrap:anywhere]');
-  expect(region().querySelector('label')!.htmlFor).toBe(field().id);
-  expect(region().querySelector('ul, [role="list"], [role="listbox"]')).toBeNull();
-  for (const element of region().querySelectorAll('a, button, input[type="search"]'))
-    expect(element.className).toContain('min-h-11');
-  expect(region().querySelector('button[aria-expanded]')!.getAttribute('aria-controls')).toBe(
-    region().querySelector('[inert]')?.id ?? region().querySelector('form')!.parentElement!.id,
-  );
+  expect(region().querySelector('ul, [role="list"], [role="listbox"], form')).toBeNull();
+  for (const link of region().querySelectorAll('a')) {
+    expect(link.className).toContain('min-h-11');
+    expect(link.getAttribute('aria-describedby')).toBeTruthy();
+  }
 });
 
 test('a cached signed-in reader cannot put a protected community destination into server presentation', async () => {
@@ -433,7 +433,7 @@ test('a cached signed-in reader cannot put a protected community destination int
   protectedPage.realm!.credentialMode = 'session';
   protectedPage.realm!.visibility = 'protected';
   protectedPage.realm!.title = 'Previous reader protected community';
-  client.setQueryData(sessionQuery.queryKey, actor);
+  await act(async () => client.setQueryData(sessionQuery.queryKey, actor));
   const serverRoute = createRootRoute({ component: () => <RealmCatalogueCurrent page={protectedPage} available /> });
   const serverRouter = createRouter({
     routeTree: serverRoute,
@@ -448,5 +448,5 @@ test('a cached signed-in reader cannot put a protected community destination int
   expect(html).toContain(m.realm_catalogue_unavailable());
   expect(html).not.toContain(protectedPage.realm!.title);
   expect(html).not.toContain(protectedPage.realm!.id);
-  expect(html).not.toContain('/search?');
+  expect(html).not.toContain('#search?');
 });

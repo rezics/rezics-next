@@ -21,6 +21,7 @@ import type { SESSION_HEADER as KernelSessionHeader } from './kernel/http/reques
 import type { ClientKernel as KernelType } from './kernel/http/kernel.ts';
 import type { subjectRoutes } from './kernel/semantic/http/subjects.ts';
 import type { ZoneSubjectListRoutes } from './kernel/zones/subjects.ts';
+import type { ZoneDirectoryRoutes } from './kernel/zones/directory.ts';
 import type {
   PublicCollectionDiscoverySummary as LibraryCollectionDiscoveryCard,
   ViewerPersonalActionsPage,
@@ -34,6 +35,7 @@ export type {
 
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';
+export type { ZoneDirectoryEntry, ZoneDirectoryPage } from './kernel/zones/directory.ts';
 export type {
   ZoneCollectionsCall,
   ZoneCollectionsClient,
@@ -177,7 +179,7 @@ type SharedRoutes<Mounted, Original> = Original extends { body: unknown; respons
 
 // Many modules inherit subjectRoutes. Intersecting their repeated anonymous 422 unions grows exponentially.
 type SubjectRoutes = SharedRoutes<Routes['subjects'], ReturnType<typeof subjectRoutes>['~Routes']['v1']['subjects']>;
-type InstalledZoneRoutes = SharedRoutes<Routes['zones'] & ZoneSubjectListRoutes, Routes['zones']>;
+type InstalledZoneRoutes = SharedRoutes<Routes['zones'] & ZoneSubjectListRoutes & ZoneDirectoryRoutes, Routes['zones']>;
 // Fill only missing hosted methods from the emitted owner factory; mounted declarations always take precedence.
 type HostedActivationRoutes = ReturnType<typeof hostedPublicationActivationRoutes>['~Routes']['v1']['hostedCatalogues'];
 type InstalledHostedCatalogueRoutes = SharedRoutes<

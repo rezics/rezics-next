@@ -26,3 +26,4 @@
 | Minecraft launcher maturity  | smol-toml 1.9.1           | `launcher/smol-toml`       | `69aa050fef018b71799519bb2cbb54f158a0c5f9` | BSD-3-Clause (`LICENSE`) | TOML parsing for Forge and NeoForge mod manifests. |
 | Minecraft launcher maturity  | Mercury                   | `launcher/mercury`         | `2fc3f1e1e2fa0ee3f0ba8ccfda173fa5aa471711` | MIT (`LICENSE.md`) | Public Forge archive used to qualify preview, import and export. |
 | Minecraft launcher maturity  | Fabulously Optimized 6.5.0 | `launcher/fabulously-optimized` | `ee7a6a366a7cb2d58eb2e094f77312051e64147c` | BSD-3-Clause (`LICENSE`) | Public Fabric archive and checked input manifests for preview, import and export. |
+| Zone discovery | [Flathub website](https://github.com/flathub-infra/website) | `zones/flathub-website` | `65ebc3f5914fe2154bd146c1e791aff1cf56722d` | Apache-2.0 (`LICENSE`) | AppStream preview gallery ordering, light and dark branding, and homepage curation. Pinned 2026-11-30. |

@@ -27,8 +27,8 @@ import { m } from '../paraglide/messages.js';
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { PageHeading } from './page-heading';
 import { RouteState } from './route-state';
-import { ShellSearch } from '../search/header-search/shell-search';
 import { HeaderSearchFilterProvider } from '../search/header-search/filter-region';
+import { HeaderSearchPresetProvider } from '../search/header-search/preset';
 import { createInboxShellPort, InboxShellProvider } from '../inbox/adapters/shell';
 import { hasArrivedInboxReturn } from '../inbox/inbox-return';
 import { createSettingsShellPort, SettingsShellProvider } from '../settings/adapters/shell';
@@ -46,7 +46,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { SessionEnv } from '../session/client.ts';
-import { NavigationEntries, NavigationLinks, NavigationProvider, shellNavigationLinkClass } from './navigation-view';
+import { NavigationEntries, NavigationLink, NavigationLinks, NavigationProvider } from './navigation-view';
 import {
   navigationPathMatches,
   navigationPathname,
@@ -60,6 +60,7 @@ import { useSession } from '../session/query';
 import manropeFontUrl from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 import { resolveAccountSecurity } from './account-menu-security';
 import { PhoneNavigationClearance } from './phone-navigation-clearance';
+import { ShellZoneHeaderProvider } from './zone-header';
 import { ShellStyleNonceProvider, useShellStyleNonce } from './csp-rendering/style-nonce';
 import {
   ShellContextNavigationOutlet,
@@ -94,71 +95,93 @@ function useHydrated(): boolean {
 
 function Logo() {
   return (
-    <Link to="/" aria-label="REZICS" className="flex shrink-0 items-center gap-2 px-1.5">
+    <Link to="/" aria-label="REZICS" className="hidden shrink-0 items-center gap-2 px-1.5 md:flex">
       <RezicsMark />
-      <span className="hidden font-extrabold text-[15px] text-foreground tracking-[0.28em] sm:inline">REZICS</span>
+      <span className="font-extrabold text-[15px] text-foreground tracking-[0.28em] [[data-zone-header-state=replaced]_&]:hidden">
+        REZICS
+      </span>
     </Link>
   );
 }
-function Navigation({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
-  const communities = useSideNavCommunities();
-  const { open } = useSidebar();
-  return (
-    <nav
-      aria-label={m.shell_navigation()}
-      className="fixed top-(--shell-header-height) start-0 z-10 w-(--sidebar-width) group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
-    >
-      <SidebarContent className="max-h-[calc(100svh-var(--shell-header-height))] overflow-y-auto!">
-        <SidebarGroup>
-          <SidebarMenu>
-            <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop>
-              {(item) => {
-                const Icon = item.icon;
-                return (
-                  <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton
-                      className="h-auto min-h-10 text-sm whitespace-normal data-active:font-semibold group-data-[collapsible=icon]:min-h-8 [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:text-clip"
-                      isActive={item.current}
-                      aria-current={item.current ? 'page' : undefined}
-                      aria-disabled={item.unavailable || undefined}
-                      tooltip={item.unavailable ? `${item.label}: ${m.library_subject_unavailable()}` : item.label}
-                      render={
-                        item.unavailable ? (
-                          <span role="link" />
-                        ) : /[?#]/.test(item.path) ? (
-                          <a href={item.href} />
-                        ) : (
-                          <Link<AnyRouter> to={item.path} activeOptions={{ exact: item.match !== 'prefix' }} />
-                        )
-                      }
-                    >
-                      {Icon && <Icon aria-hidden="true" />}
-                      <span className="min-w-0 flex-1 wrap-anywhere group-data-[collapsible=icon]:sr-only">
-                        {item.label}
-                      </span>
-                      {item.unavailable && <span className="sr-only">{`: ${m.library_subject_unavailable()}`}</span>}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              }}
-            </NavigationEntries>
-          </SidebarMenu>
-          {open && <ShellContextNavigationOutlet />}
-          <div className="group-data-[collapsible=icon]:[&_h2]:sr-only group-data-[collapsible=icon]:[&_[data-community-label]]:sr-only group-data-[collapsible=icon]:[&_[data-community-footer]]:sr-only">
-            {communities}
-          </div>
-        </SidebarGroup>
-      </SidebarContent>
-    </nav>
-  );
-}
 function NavigationColumn({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
-  const { isMobile } = useSidebar();
+  const communities = useSideNavCommunities();
+  const { open, toggleSidebar, isMobile } = useSidebar();
+  const hydrated = useHydrated();
   if (isMobile) return null;
   return (
-    <Sidebar collapsible="icon" className="static! top-auto! h-full! min-h-[calc(100svh-var(--shell-header-height))]!">
-      <Navigation visit={visit} session={session} />
-    </Sidebar>
+    <div
+      data-shell-desktop-navigation
+      data-shell-rail-ready={hydrated || undefined}
+      className="hidden min-w-8 shrink-0 md:block"
+    >
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="fixed start-[calc(var(--sidebar-width)-1.125rem)] top-[calc(var(--shell-rail-top)+.75rem)] z-20 bg-background shadow-xs transition-[inset-inline-start,top] duration-200 ease-out aria-[expanded=false]:start-3 motion-reduce:transition-none dark:bg-background"
+        data-shell-rail-toggle
+        disabled={!hydrated}
+        aria-expanded={open}
+        aria-controls="shell-navigation"
+        aria-label={open ? m.shell_collapse_navigation() : m.shell_expand_navigation()}
+        onClick={toggleSidebar}
+      >
+        <MenuIcon aria-hidden="true" />
+      </Button>
+      <Sidebar
+        collapsible="offcanvas"
+        className="top-(--shell-rail-top)! h-[calc(100svh-var(--shell-rail-top))]! transition-[left,right,top] duration-200 ease-out motion-reduce:transition-none"
+        data-shell-rail-panel
+      >
+        <nav
+          id="shell-navigation"
+          aria-label={m.shell_navigation()}
+          aria-hidden={!open || undefined}
+          inert={!open}
+          className="flex h-full min-h-0 flex-col"
+        >
+          <SidebarContent className="overflow-y-auto!">
+            <SidebarGroup>
+              <SidebarMenu data-shell-primary-links>
+                <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop>
+                  {(item) => {
+                    const Icon = item.icon;
+                    return (
+                      <SidebarMenuItem key={item.id}>
+                        <SidebarMenuButton
+                          className="h-auto min-h-10 text-sm whitespace-normal data-active:font-semibold [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:text-clip"
+                          isActive={item.current}
+                          aria-current={item.current ? 'page' : undefined}
+                          aria-disabled={item.unavailable || undefined}
+                          tooltip={item.unavailable ? `${item.label}: ${m.library_subject_unavailable()}` : item.label}
+                          render={
+                            item.unavailable ? (
+                              <span role="link" />
+                            ) : /[?#]/.test(item.path) ? (
+                              <a href={item.href} />
+                            ) : (
+                              <Link<AnyRouter> to={item.path} activeOptions={{ exact: item.match !== 'prefix' }} />
+                            )
+                          }
+                        >
+                          {Icon && <Icon aria-hidden="true" />}
+                          <span className="min-w-0 flex-1 wrap-anywhere">{item.label}</span>
+                          {item.unavailable && (
+                            <span className="sr-only">{`: ${m.library_subject_unavailable()}`}</span>
+                          )}
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  }}
+                </NavigationEntries>
+              </SidebarMenu>
+              {open && <ShellContextNavigationOutlet />}
+              {communities}
+            </SidebarGroup>
+          </SidebarContent>
+        </nav>
+      </Sidebar>
+    </div>
   );
 }
 function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
@@ -166,35 +189,13 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
   return (
     <noscript>
       <nav aria-label={m.shell_navigation()} className="border-b border-border/60 px-3 py-2 md:hidden">
-        <ul className="flex flex-wrap gap-1">
+        <ul className="flex flex-wrap gap-1" data-shell-primary-links>
           <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop>
-            {(item) => {
-              const Icon = item.icon;
-              if (item.unavailable)
-                return (
-                  <li key={item.id}>
-                    <span
-                      role="link"
-                      aria-disabled="true"
-                      className={`${shellNavigationLinkClass} text-muted-foreground`}
-                    >
-                      {item.label}
-                    </span>
-                  </li>
-                );
-              return (
-                <li key={item.id}>
-                  <a
-                    href={item.href}
-                    aria-current={item.current ? 'page' : undefined}
-                    className={shellNavigationLinkClass}
-                  >
-                    {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
-                    {item.label}
-                  </a>
-                </li>
-              );
-            }}
+            {(item) => (
+              <li>
+                <NavigationLink entry={item} locale={visit.locale} />
+              </li>
+            )}
           </NavigationEntries>
         </ul>
       </nav>
@@ -202,62 +203,43 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
     </noscript>
   );
 }
-export function NavigationToggle({
-  collapsed,
-  onToggle,
-  visit,
-  session,
-}: {
-  collapsed: boolean;
-  onToggle: () => void;
-  visit: NavigationVisit;
-  session: ShellSession;
-}) {
+export function NavigationToggle({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
   const hydrated = useHydrated();
   const navigationScope = useShellContextNavigationMenuScope();
   const { isMobile } = useSidebar();
   const communities = useSideNavCommunities();
+  if (!isMobile) return null;
   const navigation = (
-    <div className="grid gap-3">
-      <NavigationLinks context={visit} session={session} placement="global-sidebar" label={m.shell_navigation()} />
+    <nav aria-label={m.shell_navigation()} className="grid gap-3">
+      <div data-shell-primary-links className="grid min-w-0 gap-1">
+        <NavigationEntries context={visit} session={session} placement="global-sidebar">
+          {(item) => <NavigationLink entry={item} locale={visit.locale} />}
+        </NavigationEntries>
+      </div>
       <ShellContextNavigationOutlet />
       {communities}
-    </div>
+    </nav>
   );
   return (
-    <>
-      {isMobile && (
-        <Menu
-          title={m.shell_navigation()}
-          closeOnNavigation
-          navigationScope={navigationScope}
-          content={navigation}
-          trigger={
-            <Button
-              className="relative md:hidden"
-              variant="ghost"
-              size="icon"
-              data-open-navigation
-              disabled={!hydrated}
-              aria-label={m.shell_open_navigation()}
-            >
-              <MenuIcon aria-hidden="true" />
-              <PhoneUnreadDot session={session} />
-            </Button>
-          }
-        />
-      )}
-      <Button
-        className="hidden md:inline-flex"
-        variant="ghost"
-        size="icon"
-        disabled={!hydrated}
-        aria-label={collapsed ? m.shell_expand_navigation() : m.shell_collapse_navigation()}
-        onClick={onToggle}
-      >
-        <MenuIcon aria-hidden="true" />
-      </Button>
-    </>
+    <Menu
+      title={m.shell_navigation()}
+      closeOnNavigation
+      navigationScope={navigationScope}
+      content={navigation}
+      trigger={
+        <Button
+          className="relative size-11 md:hidden"
+          variant="ghost"
+          size="icon"
+          data-open-navigation
+          disabled={!hydrated}
+          aria-label={m.shell_open_navigation()}
+        >
+          <MenuIcon aria-hidden="true" className="size-5" />
+          <PhoneUnreadDot session={session} />
+        </Button>
+      }
+    />
   );
 }
 // The account slot is reserved while the browser reads its private session.
@@ -507,9 +489,13 @@ export function AppShell({ children, navigation, subjectPurchase, search, commun
               <AppearancePreferenceSync />
               <SideNavProvider communities={communities}>
                 <ShellContextNavigationProvider>
-                  <ShellContent search={search} notifications={notifications}>
-                    {children}
-                  </ShellContent>
+                  <HeaderSearchPresetProvider>
+                    <ShellZoneHeaderProvider>
+                      <ShellContent search={search} notifications={notifications}>
+                        {children}
+                      </ShellContent>
+                    </ShellZoneHeaderProvider>
+                  </HeaderSearchPresetProvider>
                 </ShellContextNavigationProvider>
               </SideNavProvider>
             </Toaster>
@@ -546,6 +532,9 @@ function ShellContent({
     return unsub;
   }, [router]);
   const setCollapsed = (value: boolean) => {
+    if (value && document.getElementById('shell-navigation')?.contains(document.activeElement)) {
+      document.querySelector<HTMLButtonElement>('[data-shell-rail-toggle]')?.focus({ preventScroll: true });
+    }
     setRailCollapsed(value);
     if (value) document.documentElement.dataset.nav = 'collapsed';
     else delete document.documentElement.dataset.nav;
@@ -557,7 +546,7 @@ function ShellContent({
         <PhoneCreationProvider>
           <HeaderSearchFilterProvider>
             <SidebarProvider
-              className="flex-col"
+              className="flex-col [--shell-rail-top:var(--shell-header-height)] [--sidebar:var(--background)] [--sidebar-foreground:var(--foreground)] [--sidebar-accent:var(--accent)] [--sidebar-accent-foreground:var(--accent-foreground)] has-[>[data-zone-header-state=hidden]]:[--shell-rail-top:0px]"
               open={!railCollapsed}
               onOpenChange={(open) => {
                 setCollapsed(!open);
@@ -567,21 +556,16 @@ function ShellContent({
                 });
               }}
             >
-              <a href="#main-content" className={skipLink}>
-                {m.shell_skip_to_content()}
-              </a>
               <link rel="preload" href={manropeFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" />
               <TopBar
-                navigation={
-                  <NavigationToggle
-                    collapsed={railCollapsed}
-                    onToggle={() => setCollapsed(!railCollapsed)}
-                    visit={visit}
-                    session={session}
-                  />
+                skipNavigation={
+                  <a href="#main-content" className={skipLink}>
+                    {m.shell_skip_to_content()}
+                  </a>
                 }
+                navigation={<NavigationToggle visit={visit} session={session} />}
                 logo={<Logo />}
-                search={search ?? <ShellSearch />}
+                search={search}
                 actions={
                   <ShellTopActions
                     notifications={notifications}

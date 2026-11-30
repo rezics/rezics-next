@@ -17,6 +17,19 @@ export declare function ZonePublicSchema(): import("typebox").TObject<{
         cover: TOptional<TUnion<[TLiteral<"portrait">, TLiteral<"square">, TLiteral<"landscape">]>>;
         headingScale: TOptional<TUnion<[TLiteral<"md">, TLiteral<"lg">]>>;
     }>;
+    headerMode: TOptional<TUnion<[TLiteral<"replace">, TLiteral<"auto-hide">]>>;
+    avatar: TOptional<import("typebox").TObject<{
+        id: import("typebox").TString;
+        format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+        width: import("typebox").TInteger;
+        height: import("typebox").TInteger;
+    }>>;
+    headerArtwork: TOptional<import("typebox").TObject<{
+        id: import("typebox").TString;
+        format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+        width: import("typebox").TInteger;
+        height: import("typebox").TInteger;
+    }>>;
     navigation: import("typebox").TArray<import("typebox").TObject<{
         route: import("typebox").TString;
     }>>;
@@ -149,6 +162,19 @@ export declare function ZonePageResponseSchema(): import("typebox").TObject<{
             cover: TOptional<TUnion<[TLiteral<"portrait">, TLiteral<"square">, TLiteral<"landscape">]>>;
             headingScale: TOptional<TUnion<[TLiteral<"md">, TLiteral<"lg">]>>;
         }>;
+        headerMode: TOptional<TUnion<[TLiteral<"replace">, TLiteral<"auto-hide">]>>;
+        avatar: TOptional<import("typebox").TObject<{
+            id: import("typebox").TString;
+            format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+            width: import("typebox").TInteger;
+            height: import("typebox").TInteger;
+        }>>;
+        headerArtwork: TOptional<import("typebox").TObject<{
+            id: import("typebox").TString;
+            format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+            width: import("typebox").TInteger;
+            height: import("typebox").TInteger;
+        }>>;
         navigation: import("typebox").TArray<import("typebox").TObject<{
             route: import("typebox").TString;
         }>>;
@@ -183,6 +209,19 @@ export declare function ZoneOwnedSchema(): import("typebox").TObject<{
         cover: TOptional<TUnion<[TLiteral<"portrait">, TLiteral<"square">, TLiteral<"landscape">]>>;
         headingScale: TOptional<TUnion<[TLiteral<"md">, TLiteral<"lg">]>>;
     }>;
+    headerMode: TOptional<TUnion<[TLiteral<"replace">, TLiteral<"auto-hide">]>>;
+    avatar: TOptional<import("typebox").TObject<{
+        id: import("typebox").TString;
+        format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+        width: import("typebox").TInteger;
+        height: import("typebox").TInteger;
+    }>>;
+    headerArtwork: TOptional<import("typebox").TObject<{
+        id: import("typebox").TString;
+        format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+        width: import("typebox").TInteger;
+        height: import("typebox").TInteger;
+    }>>;
     navigation: import("typebox").TArray<import("typebox").TObject<{
         route: import("typebox").TString;
     }>>;
@@ -204,6 +243,19 @@ export declare function ZoneResponseSchema(): import("typebox").TObject<{
             cover: TOptional<TUnion<[TLiteral<"portrait">, TLiteral<"square">, TLiteral<"landscape">]>>;
             headingScale: TOptional<TUnion<[TLiteral<"md">, TLiteral<"lg">]>>;
         }>;
+        headerMode: TOptional<TUnion<[TLiteral<"replace">, TLiteral<"auto-hide">]>>;
+        avatar: TOptional<import("typebox").TObject<{
+            id: import("typebox").TString;
+            format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+            width: import("typebox").TInteger;
+            height: import("typebox").TInteger;
+        }>>;
+        headerArtwork: TOptional<import("typebox").TObject<{
+            id: import("typebox").TString;
+            format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+            width: import("typebox").TInteger;
+            height: import("typebox").TInteger;
+        }>>;
         navigation: import("typebox").TArray<import("typebox").TObject<{
             route: import("typebox").TString;
         }>>;
@@ -226,6 +278,19 @@ export declare function ZoneMetadataResponseSchema(): import("typebox").TObject<
             cover: TOptional<TUnion<[TLiteral<"portrait">, TLiteral<"square">, TLiteral<"landscape">]>>;
             headingScale: TOptional<TUnion<[TLiteral<"md">, TLiteral<"lg">]>>;
         }>;
+        headerMode: TOptional<TUnion<[TLiteral<"replace">, TLiteral<"auto-hide">]>>;
+        avatar: TOptional<import("typebox").TObject<{
+            id: import("typebox").TString;
+            format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+            width: import("typebox").TInteger;
+            height: import("typebox").TInteger;
+        }>>;
+        headerArtwork: TOptional<import("typebox").TObject<{
+            id: import("typebox").TString;
+            format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+            width: import("typebox").TInteger;
+            height: import("typebox").TInteger;
+        }>>;
         navigation: import("typebox").TArray<import("typebox").TObject<{
             route: import("typebox").TString;
         }>>;
@@ -245,6 +310,19 @@ export declare function ZoneConfigurationResponseSchema(): import("typebox").TOb
             cover: TOptional<TUnion<[TLiteral<"portrait">, TLiteral<"square">, TLiteral<"landscape">]>>;
             headingScale: TOptional<TUnion<[TLiteral<"md">, TLiteral<"lg">]>>;
         }>;
+        headerMode: TOptional<TUnion<[TLiteral<"replace">, TLiteral<"auto-hide">]>>;
+        avatar: TOptional<import("typebox").TObject<{
+            id: import("typebox").TString;
+            format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+            width: import("typebox").TInteger;
+            height: import("typebox").TInteger;
+        }>>;
+        headerArtwork: TOptional<import("typebox").TObject<{
+            id: import("typebox").TString;
+            format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+            width: import("typebox").TInteger;
+            height: import("typebox").TInteger;
+        }>>;
         navigation: import("typebox").TArray<import("typebox").TObject<{
             route: import("typebox").TString;
         }>>;
@@ -269,6 +347,19 @@ export declare function ZoneListSchema(): import("typebox").TObject<{
             cover: TOptional<TUnion<[TLiteral<"portrait">, TLiteral<"square">, TLiteral<"landscape">]>>;
             headingScale: TOptional<TUnion<[TLiteral<"md">, TLiteral<"lg">]>>;
         }>;
+        headerMode: TOptional<TUnion<[TLiteral<"replace">, TLiteral<"auto-hide">]>>;
+        avatar: TOptional<import("typebox").TObject<{
+            id: import("typebox").TString;
+            format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+            width: import("typebox").TInteger;
+            height: import("typebox").TInteger;
+        }>>;
+        headerArtwork: TOptional<import("typebox").TObject<{
+            id: import("typebox").TString;
+            format: TUnion<[TLiteral<"webp">, TLiteral<"avif">]>;
+            width: import("typebox").TInteger;
+            height: import("typebox").TInteger;
+        }>>;
         navigation: import("typebox").TArray<import("typebox").TObject<{
             route: import("typebox").TString;
         }>>;

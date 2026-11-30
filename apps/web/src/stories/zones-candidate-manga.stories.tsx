@@ -1,15 +1,26 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { PageStory, pageReady } from './page';
+import { followZoneHome, followZoneMenu } from './zone-navigation';
 import { mangaCandidateIds } from '../zones/candidates/manga';
+import { mangaOngoingCatalogueRoute } from '../zones/candidates/manga-discovery';
 
 const meta = {
-  title: 'Zones/Candidates/Manga',
+  title: 'Zones/Manga',
+  id: 'zones-candidates-manga',
+  decorators: [
+    (Story) => (
+      <div className="[&_[data-zone-page]_[data-slot=type-list]_[data-slot=see-all]]:hidden">
+        <Story />
+      </div>
+    ),
+  ],
   parameters: {
+    layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'Gated, deferred development preview built from the inert Manga starter. All series are fictional; no official instance or public dynamic-release claim is adopted. The Volumes route stays static and performs no catalogue read.',
+          'A gated Manga candidate with illustrated local samples. The discovery home highlights short reads, fantasy and ongoing series. The Catalogue route lists works, and Volumes is a static guide.',
       },
     },
   },
@@ -18,31 +29,59 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function zonePath(id: string) {
-  return `/zones/${id}`;
+function zonePath(id: string, route = '') {
+  return `/zones/${id}${route ? `/${route}` : ''}`;
+}
+
+function MangaPreview({ route }: { route?: string }) {
+  return <PageStory visitor="Signed Out" path={zonePath(mangaCandidateIds.preview, route)} previewNewTabs />;
 }
 
 export const AdmittedPreview = {
-  name: 'Gated preview · deferred',
-  render: () => <PageStory visitor="Signed Out" path={zonePath(mangaCandidateIds.preview)} />,
+  name: 'Home',
+  render: () => <MangaPreview />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const view = within(canvasElement);
-    await view.findByText(/Fictional examples for a gated development preview/);
-    const volumes = await view.findByRole('link', { name: 'Volumes' });
-    await userEvent.click(volumes);
-    await view.findByRole('heading', { name: 'Volumes' });
+    await view.findByRole('heading', { name: 'Discover manga' });
+    for (const name of ['Short reads', 'Fantasy', 'Ongoing series']) await view.findByRole('heading', { name });
+  },
+} satisfies Story;
+
+export const OngoingCatalogue = {
+  render: () => <MangaPreview route={mangaOngoingCatalogueRoute} />,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const view = within(canvasElement);
+    await view.findByRole('heading', { name: 'Ongoing' });
+    await view.findByRole('link', { name: /^Paper Lantern Derby/ });
+  },
+} satisfies Story;
+
+export const NavigationInteraction = {
+  tags: ['interaction'],
+  render: () => <MangaPreview />,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('link', { name: 'Browse ongoing manga' }));
+    await view.findByRole('heading', { name: 'Ongoing' });
+    await userEvent.click(await view.findByRole('link', { name: /^Paper Lantern Derby/ }));
+    await view.findByRole('heading', { name: 'Paper Lantern Derby' });
+    await followZoneMenu(canvasElement, 'Catalogue');
+    await view.findByRole('heading', { name: 'Manga catalogue' });
+    await view.findByRole('link', { name: /^Clockwork Kites/ });
+    await followZoneMenu(canvasElement, 'Volumes');
+    await view.findByRole('heading', { name: 'Volumes', level: 2 });
     await view.findByText(/This is a static guide route/);
-    await userEvent.click(await view.findByRole('link', { name: 'Manga' }));
-    await view.findByRole('heading', { name: 'Manga' });
-    for (const subject of ['Clockwork Kites', 'Moonlit Postcards']) {
-      await userEvent.click(await view.findByRole('link', { name: subject }));
-      await view.findByRole('heading', { name: subject });
-      await userEvent.click(await view.findByRole('link', { name: 'Manga' }));
-      await view.findByRole('heading', { name: 'Manga' });
+    await followZoneHome(canvasElement);
+    await view.findByRole('heading', { name: 'Discover manga' });
+    for (const title of ['Clockwork Kites', 'Moonlit Postcards']) {
+      await userEvent.click(await view.findByRole('link', { name: new RegExp(`^${title}`) }));
+      await view.findByRole('heading', { name: title });
+      await followZoneHome(canvasElement);
+      await view.findByRole('heading', { name: 'Discover manga' });
     }
-    await view.findByRole('link', { name: 'Clockwork Kites' });
-    await view.findByRole('link', { name: 'Moonlit Postcards' });
   },
 } satisfies Story;
 
@@ -61,8 +100,8 @@ export const ReadyEmpty = {
     const view = within(canvasElement);
     await view.findByRole('heading', { name: 'Manga' });
     await view.findByText(/Fictional examples for a gated development preview/);
-    await expect(view.queryByRole('link', { name: 'Clockwork Kites' })).not.toBeInTheDocument();
-    await expect(view.queryByRole('link', { name: 'Moonlit Postcards' })).not.toBeInTheDocument();
+    await expect(view.queryByRole('link', { name: /^Clockwork Kites/ })).not.toBeInTheDocument();
+    await expect(view.queryByRole('link', { name: /^Moonlit Postcards/ })).not.toBeInTheDocument();
   },
 } satisfies Story;
 
@@ -71,7 +110,7 @@ export const Sparse = {
   parameters: {
     docs: {
       description: {
-        story: 'A ready ComicSeries read with one fictional subject and no cover art.',
+        story: 'A ready ComicSeries read with one illustrated local work.',
       },
     },
   },
@@ -79,8 +118,8 @@ export const Sparse = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const view = within(canvasElement);
-    await view.findByRole('link', { name: 'Clockwork Kites' });
-    await expect(view.queryByRole('link', { name: 'Moonlit Postcards' })).not.toBeInTheDocument();
+    await view.findByRole('link', { name: /^Clockwork Kites/ });
+    await expect(view.queryByRole('link', { name: /^Moonlit Postcards/ })).not.toBeInTheDocument();
   },
 } satisfies Story;
 

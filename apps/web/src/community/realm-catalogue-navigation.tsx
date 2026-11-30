@@ -1,43 +1,53 @@
-import { useId, useRef, useState, type SyntheticEvent } from 'react';
-import { ArrowRight, Search } from 'lucide-react';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
+import { useId, type MouseEvent, type SyntheticEvent } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { ArrowRight } from 'lucide-react';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import { realmCatalogueEntry, realmCatalogueQueryAdmitted, realmCatalogueQueryHref } from './realm-catalogue-entry';
+import { searchOverlayHref } from '../search/search-overlay-address';
+import { realmCatalogueEntry } from './realm-catalogue-entry';
 
-const actionClass = 'h-auto min-h-7 max-w-full whitespace-normal sm:justify-start';
+const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:justify-start';
 
 /** Entry only: Search owns results, supported populations, preparation, facets and ranking. */
 export function RealmCatalogueNavigation({
   realm,
   locale,
+  hostHref,
   isCurrent,
 }: {
   realm: { id: string; name: string } | null;
   locale: Locale;
+  hostHref: string;
   isCurrent: () => boolean;
 }) {
   const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [draft, setDraft] = useState({ query: '', overflow: false });
+  const navigate = useNavigate();
   const entry = realmCatalogueEntry(realm?.id, locale);
+  const browseHref = entry ? searchOverlayHref(hostHref, new URLSearchParams({ filter: entry.filter })) : undefined;
   const options = { locale };
   const heading = `${id}-heading`;
   const context = `${id}-context`;
-  const panel = `${id}-panel`;
-  const field = `${id}-query`;
-  const hint = `${id}-hint`;
-  const error = `${id}-error`;
-  const destination = `${id}-destination`;
   const ratings = `${id}-ratings`;
   const guard = (event: SyntheticEvent) => {
-    if (isCurrent()) return true;
-    event.preventDefault();
-    return false;
+    if (!isCurrent()) event.preventDefault();
   };
-  const queryHref = entry && !draft.overflow ? realmCatalogueQueryHref(entry, draft.query) : null;
+  const openCatalogue = (event: MouseEvent<HTMLAnchorElement>) => {
+    guard(event);
+    if (
+      event.defaultPrevented ||
+      !browseHref ||
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey
+    )
+      return;
+    event.preventDefault();
+    void navigate({ href: browseHref, resetScroll: false, hashScrollIntoView: false });
+  };
   return (
     <section
       aria-labelledby={heading}
@@ -55,148 +65,35 @@ export function RealmCatalogueNavigation({
             : m.realm_catalogue_unavailable({}, options)}
         </p>
       </header>
-      {entry && realm ? (
+      {browseHref && realm ? (
         <>
-          <div className="flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-start">
-            <Button
-              className={actionClass}
-              nativeButton={false}
-              render={
-                <a
-                  href={entry.browseHref}
-                  onClick={guard}
-                  onAuxClick={guard}
-                  onContextMenu={guard}
-                  aria-describedby={context}
-                />
-              }
-            >
-              <span>{m.realm_catalogue_browse({}, options)}</span>
-              <ArrowRight aria-hidden="true" className="shrink-0" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              aria-expanded={expanded}
-              aria-controls={panel}
-              className={actionClass}
-              onClick={(event) => {
-                if (guard(event)) setExpanded((value) => !value);
-              }}
-            >
-              <Search aria-hidden="true" className="shrink-0" />
-              <span>{m.realm_catalogue_query_entry({}, options)}</span>
-            </Button>
-          </div>
-          <div id={panel} hidden={!expanded} inert={!expanded} className="min-w-0 space-y-4 border-t pt-5">
-            <form
-              action={entry.action}
-              method="get"
-              aria-labelledby={`${id}-query-heading`}
-              aria-describedby={destination}
-              className="min-w-0 space-y-3"
-              onSubmit={(event) => {
-                if (!guard(event)) return;
-                // Revalidate the actual successful form value, including browser-restored/autofilled input.
-                const query = input.current?.value ?? '';
-                if (!queryHref || !realmCatalogueQueryAdmitted(query)) {
-                  event.preventDefault();
-                  setDraft((previous) => ({ ...previous, overflow: true }));
-                  input.current?.focus();
-                }
-              }}
-              onReset={(event) => {
-                event.preventDefault();
-                if (!guard(event)) return;
-                setDraft({ query: '', overflow: false });
-                if (input.current) input.current.value = '';
-                input.current?.focus();
-              }}
-            >
-              <h3 id={`${id}-query-heading`} className="font-semibold">
-                {m.realm_catalogue_query_heading({}, options)}
-              </h3>
-              <input type="hidden" name="filter" value={entry.filter} />
-              <div className="min-w-0 space-y-2">
-                <label htmlFor={field} className="block text-sm font-medium">
-                  {m.realm_catalogue_query_label({}, options)}
-                </label>
-                <Input
-                  ref={input}
-                  id={field}
-                  name="q"
-                  type="search"
-                  value={draft.query}
-                  maxLength={512}
-                  autoComplete="off"
-                  aria-invalid={draft.overflow}
-                  aria-describedby={`${hint}${draft.overflow ? ` ${error}` : ''}`}
-                  onChange={(event) => {
-                    if (!guard(event)) return;
-                    const query = event.currentTarget.value;
-                    if (realmCatalogueQueryAdmitted(query)) setDraft({ query, overflow: false });
-                    else {
-                      // Reject the whole edit rather than silently clipping bytes or retaining an oversized draft.
-                      event.currentTarget.value = draft.query;
-                      setDraft((previous) => ({ ...previous, overflow: true }));
-                    }
-                  }}
-                />
-                <p id={hint} className="max-w-prose text-xs leading-relaxed text-muted-foreground">
-                  {m.realm_catalogue_query_hint({}, options)}
-                </p>
-                {draft.overflow ? (
-                  <p id={error} role="alert" className="text-sm text-destructive">
-                    {m.realm_catalogue_query_overflow({}, options)}
-                  </p>
-                ) : null}
-              </div>
-              <p
-                id={destination}
-                className="max-w-prose text-sm leading-relaxed text-muted-foreground"
-                aria-live="polite"
-              >
-                {draft.overflow
-                  ? m.realm_catalogue_query_fix({}, options)
-                  : draft.query
-                    ? m.realm_catalogue_query_destination({ realm: realm.name, query: draft.query }, options)
-                    : m.realm_catalogue_empty_destination({ realm: realm.name }, options)}
-              </p>
-              <div className="flex min-w-0 flex-wrap gap-3">
-                <Button type="submit" disabled={!queryHref} className={actionClass}>
-                  {m.realm_catalogue_query_submit({}, options)}
-                </Button>
-                <Button type="reset" variant="outline" className={actionClass}>
-                  {m.realm_catalogue_query_clear({}, options)}
-                </Button>
-              </div>
-              <p className="max-w-prose text-xs leading-relaxed text-muted-foreground">
-                {m.realm_catalogue_return({}, options)}
-              </p>
-            </form>
-          </div>
+          <a
+            href={browseHref}
+            aria-describedby={context}
+            className={cn(buttonVariants(), actionClass, 'w-full sm:w-auto')}
+            onClick={openCatalogue}
+            onAuxClick={guard}
+            onContextMenu={guard}
+          >
+            <span>{m.realm_catalogue_browse({}, options)}</span>
+            <ArrowRight aria-hidden="true" className="shrink-0" />
+          </a>
           <div className="min-w-0 space-y-2 border-s border-border ps-4">
             <h3 className="font-semibold">{m.realm_catalogue_ratings_heading({}, options)}</h3>
             <p id={ratings} className="max-w-prose text-sm leading-relaxed text-muted-foreground">
               {m.realm_catalogue_ratings_context({}, options)}
             </p>
-            <Button
-              variant="link"
-              className={actionClass}
-              nativeButton={false}
-              render={
-                <a
-                  href={entry.browseHref}
-                  aria-describedby={ratings}
-                  onClick={guard}
-                  onAuxClick={guard}
-                  onContextMenu={guard}
-                />
-              }
+            <a
+              href={browseHref}
+              aria-describedby={ratings}
+              className={cn(buttonVariants({ variant: 'link' }), actionClass)}
+              onClick={openCatalogue}
+              onAuxClick={guard}
+              onContextMenu={guard}
             >
               {m.realm_catalogue_ratings_entry({}, options)}
               <ArrowRight aria-hidden="true" className="shrink-0" />
-            </Button>
+            </a>
           </div>
         </>
       ) : null}

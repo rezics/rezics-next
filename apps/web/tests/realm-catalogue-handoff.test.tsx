@@ -8,6 +8,7 @@ import { ResultRow } from '../src/search/results';
 import { realmCatalogueSearchLoaderDeps } from '../src/search/search-params';
 import { realmSearchRequest } from '../src/search/search-request';
 import { parseLegacySearchPage } from '../src/search/discovery';
+import { searchOverlayHref } from '../src/search/search-overlay-address';
 
 const realm = '11111111-1111-4111-8111-111111111111';
 const subject = '22222222-2222-4222-8222-222222222222';
@@ -47,6 +48,29 @@ test('Realm page work links retain separate shelf and Search cursors and reject 
   expect(realmCatalogueReturnHref(visit, 'en')).toBe(expected);
   expect(realmCatalogueReturnHref(differentRealm, 'en')).toBeUndefined();
   expect(realmCatalogueReturnHref(`/en/realms/${realm}?q=Mira`, 'en')).toBeUndefined();
+});
+
+test('Connections returns to the current Realm overlay and keeps the two independent cursors', () => {
+  const filters = new URLSearchParams({
+    q: 'Mira + 海',
+    filter: JSON.stringify({ realm: { id: realm } }),
+    cursor: 'works/next+opaque',
+  });
+  const host = `/en/realms/${realm}?node=boards&cursor=shelf%2Fnext%2Bopaque`;
+  const expected = searchOverlayHref(host, filters);
+  const href = realmCatalogueSubjectHref({ id: subject, label: 'Mira' }, 'en', searchOverlayHref(host, filters, true));
+  const via = new URL(href, 'https://rezics.invalid').searchParams.get('via');
+
+  expect(via).toBe(expected);
+  expect(subjectVisitReturn(via, 'en')).toBe(expected);
+  expect(realmCatalogueReturnHref(searchOverlayHref('/en', filters), 'en')).toBe(searchOverlayHref('/en', filters));
+  expect(realmCatalogueReturnHref(searchOverlayHref(`/en/realms/${otherRealm}`, filters), 'en')).toBeUndefined();
+  expect(realmCatalogueReturnHref(searchOverlayHref(`/en/spaces/anime?token=private`, filters), 'en')).toBeUndefined();
+  expect(
+    realmCatalogueReturnHref(searchOverlayHref(`/en/spaces/anime?node=boards&node=publications`, filters), 'en'),
+  ).toBeUndefined();
+  expect(realmCatalogueReturnHref(searchOverlayHref('/ja/spaces/anime', filters), 'en')).toBeUndefined();
+  expect(realmCatalogueReturnHref(`${expected}&node=boards`, 'en')).toBeUndefined();
 });
 
 test('Realm route preserves Search query state beside its independent shelf cursor', () => {
@@ -111,10 +135,10 @@ test('native Realm Search kind metadata is retained for the shared kind selector
     kinds: {
       values: [
         {
-          id: 'schema:Book',
-          labels: { en: 'Book' },
+          value: 'schema:Book',
+          label: { language: 'en', value: 'Book' },
           icon: 'book',
-          count: { kind: 'schema:Book', value: 3, exact: true },
+          count: { value: 3, exact: true },
         },
       ],
       next: null,

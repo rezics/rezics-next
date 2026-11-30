@@ -8,30 +8,31 @@ import {
   resolveView,
   type CompositionDocument,
   type PageRead,
+  type PageReadPlan,
   type PresentationProfile,
   type SelectedContext,
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
 import type { Release } from '@rezics/definitions';
+import type { CatalogueContext } from '../../features/pages/catalogue-list-context/model';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { KernelRecording } from '../fake';
 import definitions from '../recorded/definitions-release.json';
 import type { FakeRoute } from '../fake-modules';
+import { discoveryArtwork } from '../fixtures/manga-anime-discovery-artwork';
 import {
   animeCandidateIds,
   animeCandidatePage,
-  animeCandidateReads,
   animeCandidateRows,
   animeCandidateSubject,
   animeCandidateZone,
   type AnimeCandidateSubject,
-  type AnimeRoute,
 } from '../../zones/candidates/anime';
+import { animeSeriesStatusLabels } from '../../zones/candidates/anime-discovery';
 import type { ZonePageRequest, ZonePageResponse } from '../../zones/appearance';
 
 const zoneIds = new Set<string>(Object.values(animeCandidateIds));
-const routeNames = new Set<AnimeRoute>(['', 'films', 'releases', 'series']);
 const profile = profileJson as PresentationProfile;
 const profileId = profileDigest(profile);
 const release = definitions.release as Release;
@@ -45,7 +46,7 @@ const freshness = {
   target_seconds: 10,
   caught_up: true,
 };
-const fixtureTime = '2026-10-26T00:00:00.000Z';
+const fixtureTime = '2026-11-29T00:00:00.000Z';
 
 function problem(
   status: number,
@@ -87,7 +88,7 @@ function subjectSummary(item: AnimeCandidateSubject, languages: string[] = []): 
       language,
     },
     creativeWork: types.includes('schema:CreativeWork'),
-    cover: null,
+    cover: item.type === 'rezics:AnimeRelease' ? null : discoveryArtwork(item.id, '#2e405c'),
   };
 }
 
@@ -119,29 +120,51 @@ function subjectRead(
 }
 
 function searchHit(item: AnimeCandidateSubject) {
-  return {
-    id: item.id,
-    type: item.type,
-    labels: item.labels,
-    summary: subjectSummary(item),
-  };
-}
+  const hit = { id: item.id, type: item.type, labels: item.labels, summary: subjectSummary(item) };
+  if (item.type === 'rezics:AnimeRelease') return hit;
 
-function rowsForRead(zoneId: string, route: AnimeRoute, node: string) {
-  if (route === '' && node === 'works') {
-    if (zoneId === animeCandidateIds.readyEmpty) return animeCandidateReads.readyEmpty;
-    if (zoneId === animeCandidateIds.sparse) return animeCandidateReads.sparse;
-    return animeCandidateReads.admittedPreview;
+  const observation = 'anime-candidate-preview';
+  const source = { label: { en: 'Preview' }, observation };
+  const facts: Extract<CatalogueContext, { state: 'ready' }>['facts'] = [];
+  if (item.type === 'schema:Movie') {
+    facts.push({
+      property: 'schema:duration',
+      label: { en: 'Runtime' },
+      value: { kind: 'quantity', amount: item.minutes, unit: 'min' },
+      source,
+    });
+  } else if (item.state !== 'upcoming') {
+    facts.push({
+      property: 'schema:numberOfEpisodes',
+      label: { en: item.state === 'airing' ? 'Aired' : 'Episodes' },
+      value: { kind: 'quantity', amount: item.episodes, unit: 'episodes' },
+      source,
+    });
+    if (item.state === 'airing' && item.scheduledEpisodes !== undefined) {
+      facts.push({
+        property: 'schema:numberOfEpisodes',
+        label: { en: 'Scheduled' },
+        value: { kind: 'quantity', amount: item.scheduledEpisodes, unit: 'episodes' },
+        source,
+      });
+    }
   }
-  if (route === 'releases' && node === 'releases') return animeCandidateReads.releases;
-  return [];
+  const catalogueContext: CatalogueContext = {
+    version: 1,
+    subject: item.id,
+    target: { id: item.id },
+    state: 'ready',
+    observation,
+    medium: { en: item.type === 'schema:Movie' ? 'Film' : `TV series · ${animeSeriesStatusLabels[item.state]}` },
+    creators: [],
+    facts,
+    statistic: null,
+    more: false,
+  };
+  return { ...hit, catalogueContext };
 }
 
-function plannedZoneReads(zoneId: string, route: AnimeRoute) {
-  const page = animeCandidatePage(zoneId, route, profileId, {});
-  const plan = planReads(platformRegistry, page.document as CompositionDocument, {
-    subject: null,
-  });
+function routeReads(zoneId: string, route: string, plan: PageReadPlan) {
   const reads: Record<string, unknown> = {};
   for (const [node, key] of Object.entries(plan.nodes)) {
     const descriptor = plan.reads[key];
@@ -149,7 +172,9 @@ function plannedZoneReads(zoneId: string, route: AnimeRoute) {
     reads[key] = {
       status: 200,
       body: {
-        subjects: rowsForRead(zoneId, route, node).map(searchHit),
+        subjects: animeCandidateRows(zoneId, route, node)
+          .toSorted((left, right) => left.labels.en.localeCompare(right.labels.en, 'en'))
+          .map(searchHit),
         next: null,
         as_of: fixtureTime,
       },
@@ -267,12 +292,14 @@ async function zoneReadPage(request: Request, match: RegExpExecArray | null): Pr
   } catch {
     return problem(400, 'invalid_request');
   }
-  const target = input.target;
+  const target = input?.target;
+  if (!target || typeof target !== 'object') return problem(400, 'invalid_request');
   if ('subject' in target) {
-    const item = animeCandidateSubject(target.subject);
-    if (!item || !isDisplayedSubject(id, item.id)) return problem(404, 'not_found');
+    if (typeof target.subject !== 'string' || 'route' in target) return problem(400, 'invalid_request');
     const denied = problemForState(id);
     if (denied) return denied;
+    const item = animeCandidateSubject(target.subject);
+    if (!item || !isDisplayedSubject(id, item.id)) return problem(404, 'not_found');
     const view = target.view ?? 'overview';
     if (view !== 'overview' && view !== 'details') return problem(404, 'not_found');
     const page = zoneSubjectPage(id, item, view, input.languages ?? []);
@@ -280,14 +307,15 @@ async function zoneReadPage(request: Request, match: RegExpExecArray | null): Pr
   }
 
   const route = target.route;
-  if (!routeNames.has(route as AnimeRoute)) return problem(404, 'not_found');
-  const selectedRoute = route as AnimeRoute;
-  if (selectedRoute === '' || selectedRoute === 'releases') {
+  if (typeof route !== 'string') return problem(400, 'invalid_request');
+  const page = animeCandidatePage(id, route, profileId, {});
+  if (!page) return problem(404, 'not_found');
+  const plan = planReads(platformRegistry, page.document as CompositionDocument, { subject: null });
+  if (Object.keys(plan.reads).length > 0) {
     const denied = problemForState(id);
     if (denied) return denied;
   }
-  const page = animeCandidatePage(id, selectedRoute, profileId, plannedZoneReads(id, selectedRoute));
-  return { status: 200, ...page };
+  return { status: 200, ...page, reads: routeReads(id, route, plan) };
 }
 
 type PageInput = {

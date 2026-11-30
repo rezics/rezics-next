@@ -1,15 +1,16 @@
 import type { Pool } from 'pg';
-import type { CompositionDocument } from '@rezics/composition';
 import { createHash } from 'node:crypto';
 import { authoritativeTimeValue, mintReadTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
-import type { ZoneConfigurationResponse, ZoneMetadataResponse, ZoneOwned, ZonePublic } from './contract.ts';
-import { zoneReadable, zoneReadEligibility, zoneWithheld } from './eligibility.ts';
+import type { ZoneConfigurationResponse, ZoneMetadataResponse, ZoneOwned } from './contract.ts';
+import { zoneReadEligibility } from './eligibility.ts';
+import { publicDocument, zonePublic, zoneReadable, zoneWithheld } from './resource-projection.ts';
 import { hasWithholding } from './takedown.ts';
 import { hasZoneOwnerRole, ownerZoneKeys, readZoneHead, type ZoneHead, zoneOwnerIsActive } from './resource-store.ts';
+import { zoneImages } from './adapters/presentation-media.ts';
 import {
   zoneResourceAccess,
   type ZoneAccessHandle,
@@ -20,6 +21,8 @@ import {
   type ZoneResourceRuntimeDependencies,
 } from './resource-access-port.ts';
 
+export { zonePublic } from './resource-projection.ts';
+
 export function requireZoneAccount(actor: ZoneActor): asserts actor is ZoneAccountActor {
   if (actor.kind !== 'account') throw zoneResourceAccess().authenticationRequired();
 }
@@ -27,40 +30,6 @@ export function zoneIdentity(id: string) {
   const route = routeOf(id);
   if (route === null) throw new ProblemError('not_found');
   return { route, id };
-}
-/** Only the explicitly closed shell crosses the metadata boundary. */
-export function zonePublic(row: ZoneHead): ZonePublic {
-  const configuration = row.configuration;
-  if (!configuration) throw new ProblemError('not_found');
-  const labels: ZonePublic['labels'] = { ...configuration.labels };
-  for (const key of Object.keys(labels) as (keyof typeof labels)[]) {
-    if (zoneWithheld(row, `/labels/${key}`)) delete labels[key];
-  }
-  const homeIndex = configuration.pages.findIndex((page) => page.route === '');
-  const home = configuration.pages[homeIndex];
-  const appearance: ZonePublic['appearance'] = {
-    ...(!zoneWithheld(row, `/pages/${homeIndex}/document`)
-      ? ((home?.document.root.props.appearance as ZonePublic['appearance'] | undefined) ?? {})
-      : {}),
-  };
-  for (const key of Object.keys(appearance) as (keyof typeof appearance)[]) {
-    if (zoneWithheld(row, `/pages/${homeIndex}/document/root/props/appearance/${key}`)) delete appearance[key];
-  }
-  return {
-    id: row.id,
-    revision: row.revision,
-    labels,
-    ...(configuration.primaryLanguage
-      ? { primaryLanguage: zoneWithheld(row, '/primaryLanguage') ? null : configuration.primaryLanguage }
-      : {}),
-    visibility: row.visibility,
-    appearance,
-    navigation: configuration.pages
-      .filter(
-        (_, index) => !zoneWithheld(row, `/pages/${index}/route`) && !zoneWithheld(row, `/pages/${index}/document`),
-      )
-      .map((page) => ({ route: page.route })),
-  };
 }
 export function zoneOwned(row: ZoneHead): ZoneOwned {
   if (!row.ownerId) throw new ProblemError('not_found');
@@ -89,26 +58,6 @@ export async function zoneReadTransaction<T>(
   return ports.withReadTransaction(pool, work, deadline);
 }
 
-/** Copy the admitted document, never the retained original. Appearance tokens are omitted;
- * covered text is empty safe text. Unexpected covered subtrees conceal the page. */
-function publicDocument(row: ZoneHead, index: number): CompositionDocument {
-  const document = structuredClone(row.configuration!.pages[index]!.document);
-  const base = `/pages/${index}/document`;
-  const appearance = `${base}/root/props/appearance`;
-  function redact(value: object, pointer: string) {
-    for (const [key, child] of Object.entries(value)) {
-      const path = `${pointer}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
-      if (zoneWithheld(row, path)) {
-        if (path === appearance || path.startsWith(`${appearance}/`)) Reflect.deleteProperty(value, key);
-        else if (typeof child === 'string') Reflect.set(value, key, '');
-        else throw new ProblemError('not_found');
-      } else if (child !== null && typeof child === 'object') redact(child, path);
-    }
-  }
-  redact(document, base);
-  return document;
-}
-
 export type ZoneReadDependencies = ZoneResourceRuntimeDependencies & {
   ports?: ZoneResourceAccessPort;
 };
@@ -117,7 +66,12 @@ export type ZoneReadDependencies = ZoneResourceRuntimeDependencies & {
 export function createZoneReads(dependencies: ZoneReadDependencies) {
   const { pool, access, tokens, clock } = dependencies;
   const ports = dependencies.ports ?? zoneResourceAccess();
-  async function publicRow(actor: ZoneActor, id: string, deadline: number): Promise<ZoneHead> {
+  async function withPublicZone<T>(
+    actor: ZoneActor,
+    id: string,
+    deadline: number,
+    project: (client: ZoneQueryClient, row: ZoneHead) => T | Promise<T>,
+  ): Promise<T> {
     const identity = zoneIdentity(id);
     const resource = { ...identity, eligibility: zoneReadEligibility(identity) };
     const readCheck = await ports.checkAction(access, actor, 'zone:read', resource, { pool, deadline });
@@ -136,7 +90,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
           }
           throw new ProblemError('not_found');
         }
-        return row;
+        return project(client, row);
       },
       undefined,
       ports,
@@ -151,7 +105,10 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
   ): Promise<ZoneConfigurationResponse>;
   async function read(actor: ZoneActor, id: string, configuration: boolean, deadline: number) {
     if (configuration) requireZoneAccount(actor);
-    if (!configuration) return { zone: zonePublic(await publicRow(actor, id, deadline)) };
+    if (!configuration)
+      return withPublicZone(actor, id, deadline, async (client, row) => ({
+        zone: { ...zonePublic(row), ...(await zoneImages(client, row)) },
+      }));
     const identity = zoneIdentity(id);
     const resource = { ...identity, eligibility: zoneReadEligibility(identity) };
     const context = { pool, deadline };
@@ -177,7 +134,11 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
         } else if (!editable && !(owner && allowed)) throw new ProblemError('forbidden');
         // Stored configuration carries the retained originals of any takedown; only the owner reads it then.
         if (!owner && hasWithholding(row)) throw new ProblemError('forbidden');
-        return { zone: zoneOwned(row), configuration: row.configuration, mounts: row.mounts };
+        return {
+          zone: { ...zoneOwned(row), ...(await zoneImages(client, row)) },
+          configuration: row.configuration,
+          mounts: row.mounts,
+        };
       },
       undefined,
       ports,
@@ -277,7 +238,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
             !(await hasZoneOwnerRole(client, route, key.id, actor.accountId, at))
           )
             continue;
-          zones.push(zoneOwned(row));
+          zones.push({ ...zoneOwned(row), ...(await zoneImages(client, row)) });
         }
         const last = considered.at(-1);
         return {
@@ -328,7 +289,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
         )
           throw new ProblemError('not_found');
         const document = route === null ? null : publicDocument(row, index);
-        const zone = zonePublic(row);
+        const zone = { ...zonePublic(row), ...(await zoneImages(client, row)) };
         zone.appearance = {
           ...zone.appearance,
           ...(document?.root.props.appearance as ZonePublic['appearance'] | undefined),
@@ -356,15 +317,14 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
   return {
     metadata: (actor: ZoneActor, id: string, deadline: number) => read(actor, id, false, deadline),
     configuration: (actor: ZoneActor, id: string, deadline: number) => read(actor, id, true, deadline),
-    async collectionBasis(actor: ZoneActor, id: string, deadline: number): Promise<ZoneCollectionBasis> {
-      const row = await publicRow(actor, id, deadline);
-      return {
+    collectionBasis(actor: ZoneActor, id: string, deadline: number): Promise<ZoneCollectionBasis> {
+      return withPublicZone(actor, id, deadline, (_client, row) => ({
         mounts: row.mounts!.filter((_, index) => !zoneWithheld(row, `/mounts/${index}`)),
         revision: row.revision,
         lifecycleRevision: row.lifecycleRevision,
         visibility: row.visibility,
         ownerId: row.ownerId,
-      };
+      }));
     },
     list,
     page,

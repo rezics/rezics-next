@@ -69,8 +69,9 @@ export const Route = createFileRoute('/realms/$id')({
             if (!spacePageQueryResultIsCurrent(original, context.queryClient, query.queryKey, result))
               throw new ObsoleteSpacePageReadError();
             releaseSpacePageRead(original);
+            const fragment = new URL(location.publicHref, 'https://rezics.invalid').hash;
             throw redirect({
-              href: `/${locale}/spaces/${encodeURIComponent(located.address)}${location.searchStr}${location.hash ? `#${location.hash}` : ''}`,
+              href: `/${locale}/spaces/${encodeURIComponent(located.address)}${location.searchStr}${fragment}`,
               statusCode: 307,
               ...(credentialMode === 'session' ? { headers: { 'Cache-Control': 'private, no-store' } } : {}),
             });

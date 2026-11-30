@@ -2833,6 +2833,12 @@ export declare const RealmMediaReservationInputSchema: import("typebox").TObject
     sha256: import("typebox").TOptional<import("typebox").TString>;
     purpose: import("typebox").TUnion<[import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">]>;
 }>;
+export declare const ZoneMediaReservationInputSchema: import("typebox").TObject<{
+    mediaType: import("typebox").TUnion<[import("typebox").TLiteral<"image/avif">, import("typebox").TLiteral<"image/gif">, import("typebox").TLiteral<"image/jpeg">, import("typebox").TLiteral<"image/png">, import("typebox").TLiteral<"image/webp">]>;
+    byteCount: import("typebox").TInteger;
+    sha256: import("typebox").TOptional<import("typebox").TString>;
+    purpose: import("typebox").TUnion<[import("typebox").TLiteral<"zone-avatar">, import("typebox").TLiteral<"zone-header-artwork">]>;
+}>;
 export declare const MediaCompletionInputSchema: import("typebox").TObject<{
     containerId: import("typebox").TString;
     reservationRequestId: import("typebox").TString;
@@ -2860,7 +2866,7 @@ export declare const MediaReservationResponseSchema: import("typebox").TObject<{
         uploaderId: import("typebox").TString;
         key: import("typebox").TString;
         reservationRequestId: import("typebox").TString;
-        purpose: import("typebox").TUnion<[import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">]>;
+        purpose: import("typebox").TUnion<[import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"zone-avatar">, import("typebox").TLiteral<"zone-header-artwork">]>;
     }>]>;
 }>;
 export declare const MediaCompletionResponseSchema: import("typebox").TObject<{
@@ -2908,7 +2914,7 @@ export declare const OwnMediaInventoryQuerySchema: import("typebox").TObject<{
 }>;
 export declare const OwnMediaInventoryEntrySchema: import("typebox").TObject<{
     id: import("typebox").TString;
-    purpose: import("typebox").TUnion<[import("typebox").TLiteral<"post-image">, import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"cover">]>;
+    purpose: import("typebox").TUnion<[import("typebox").TLiteral<"post-image">, import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"zone-avatar">, import("typebox").TLiteral<"zone-header-artwork">, import("typebox").TLiteral<"cover">]>;
     state: import("typebox").TUnion<[import("typebox").TLiteral<"reserved">, import("typebox").TLiteral<"uploaded">, import("typebox").TLiteral<"available">, import("typebox").TLiteral<"rejected">, import("typebox").TLiteral<"erased">]>;
     declaredMediaType: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     actualMediaType: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
@@ -2946,7 +2952,7 @@ export declare const OwnMediaInventoryPageSchema: import("typebox").TObject<{
     availability: import("typebox").TLiteral<"available">;
     entries: import("typebox").TArray<import("typebox").TObject<{
         id: import("typebox").TString;
-        purpose: import("typebox").TUnion<[import("typebox").TLiteral<"post-image">, import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"cover">]>;
+        purpose: import("typebox").TUnion<[import("typebox").TLiteral<"post-image">, import("typebox").TLiteral<"knowledge-image">, import("typebox").TLiteral<"avatar">, import("typebox").TLiteral<"realm-icon">, import("typebox").TLiteral<"realm-banner">, import("typebox").TLiteral<"zone-avatar">, import("typebox").TLiteral<"zone-header-artwork">, import("typebox").TLiteral<"cover">]>;
         state: import("typebox").TUnion<[import("typebox").TLiteral<"reserved">, import("typebox").TLiteral<"uploaded">, import("typebox").TLiteral<"available">, import("typebox").TLiteral<"rejected">, import("typebox").TLiteral<"erased">]>;
         declaredMediaType: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         actualMediaType: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;

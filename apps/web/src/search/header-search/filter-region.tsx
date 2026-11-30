@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 
 export type HeaderSearchFilterRegion = {
   activeCount: number;
+  expanded?: boolean;
+  controls?: string;
   open(): void;
 };
 
@@ -12,53 +14,62 @@ type Registration = {
 
 type HeaderSearchFilterContextValue = {
   region: HeaderSearchFilterRegion | null;
-  register(owner: object, region: HeaderSearchFilterRegion | null): () => void;
+  overlayRegion: HeaderSearchFilterRegion | null;
+  register(owner: object, region: HeaderSearchFilterRegion | null, overlay: boolean): () => void;
 };
 
 const HeaderSearchFilterContext = createContext<HeaderSearchFilterContextValue | null>(null);
 
 /** Connect the single header Filters action to the route's existing filter controls. */
 export function HeaderSearchFilterProvider({ children }: { children: ReactNode }) {
-  const [registration, setRegistration] = useState<Registration | null>(null);
-  const current = useRef<Registration | null>(null);
-  const register = useCallback((owner: object, region: HeaderSearchFilterRegion | null) => {
+  const [registrations, setRegistrations] = useState<{ page?: Registration; overlay?: Registration }>({});
+  const current = useRef(registrations);
+  const register = useCallback((owner: object, region: HeaderSearchFilterRegion | null, overlay: boolean) => {
+    const slot = overlay ? 'overlay' : 'page';
+    const retire = (registration: Registration) => {
+      if (current.current[slot] !== registration) return;
+      const next = { ...current.current };
+      delete next[slot];
+      current.current = next;
+      setRegistrations(next);
+    };
     if (!region) {
-      if (current.current?.owner === owner) {
-        current.current = null;
-        setRegistration(null);
-      }
+      const bound = current.current[slot];
+      if (bound?.owner === owner) retire(bound);
       return () => undefined;
     }
 
     const next = { owner, region };
-    current.current = next;
-    setRegistration(next);
-    return () => {
-      if (current.current?.owner === owner) {
-        current.current = null;
-        setRegistration(null);
-      }
-    };
+    current.current = { ...current.current, [slot]: next };
+    setRegistrations(current.current);
+    return () => retire(next);
   }, []);
 
   return (
-    <HeaderSearchFilterContext.Provider value={{ region: registration?.region ?? null, register }}>
+    <HeaderSearchFilterContext.Provider
+      value={{
+        region: registrations.page?.region ?? null,
+        overlayRegion: registrations.overlay?.region ?? null,
+        register,
+      }}
+    >
       {children}
     </HeaderSearchFilterContext.Provider>
   );
 }
 
 /** Register the route's actual current filter surface with the shared header owner. */
-export function useRegisterHeaderSearchFilters(available: boolean, region: HeaderSearchFilterRegion) {
+export function useRegisterHeaderSearchFilters(available: boolean, region: HeaderSearchFilterRegion, overlay = false) {
   const context = useContext(HeaderSearchFilterContext);
   const register = context?.register;
   const owner = useRef<object>({});
   useEffect(() => {
     if (!register) return;
-    return register(owner.current, available ? region : null);
-  }, [available, register, region]);
+    return register(owner.current, available ? region : null, overlay);
+  }, [available, register, region, overlay]);
 }
 
-export function useHeaderSearchFilterRegion(): HeaderSearchFilterRegion | null {
-  return useContext(HeaderSearchFilterContext)?.region ?? null;
+export function useHeaderSearchFilterRegion(overlay = false): HeaderSearchFilterRegion | null {
+  const context = useContext(HeaderSearchFilterContext);
+  return (overlay ? context?.overlayRegion : context?.region) ?? null;
 }

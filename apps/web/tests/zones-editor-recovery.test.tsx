@@ -10,7 +10,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { UI_LOCALES } from '@rezics/composition';
 import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
 import { ZoneEditorSession, type Failure, type Transport } from '../src/features/zones/editor/model';
@@ -43,7 +43,7 @@ const globals = {
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-const { createRoot } = await import('react-dom/client');
+const { createRoot, hydrateRoot } = await import('react-dom/client');
 setLocale('en', { reload: false });
 afterAll(async () => {
   await window.happyDOM.close();
@@ -77,6 +77,42 @@ function withoutDiagnostics(host: HTMLElement) {
   copy.querySelectorAll('details').forEach((details) => details.remove());
   return copy.textContent;
 }
+
+test('Zone introductions stay disabled until the rendered editor can keep an edit', async () => {
+  const fixture = zoneEditorFixture();
+  const session = new ZoneEditorSession(fixture.transport, fixture.initial);
+  const editor = <ZoneConfigurationEditor session={session} locale="en" />;
+  const host = document.createElement('div');
+  document.body.append(host);
+  host.innerHTML = renderToString(editor);
+  const fieldset = host.querySelector<HTMLFieldSetElement>('#zone-introductions fieldset')!;
+  const introduction = host.querySelector<HTMLTextAreaElement>('#zone-introduction-en')!;
+  let root: ReturnType<typeof hydrateRoot> | undefined;
+  try {
+    expect(fieldset.disabled).toBe(true);
+    expect(host.querySelector('article')?.getAttribute('aria-busy')).toBe('true');
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.zone_editor_loading());
+
+    await act(async () => {
+      root = hydrateRoot(host, editor);
+    });
+    expect(fieldset.disabled).toBe(false);
+    expect(host.querySelector('article')?.getAttribute('aria-busy')).toBe('false');
+    expect(button(host, m.zone_editor_save()).disabled).toBe(true);
+
+    const text = 'Notes on close reading.';
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(introduction, text);
+      introduction.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    expect(session.snapshot().draft?.configuration.introductions).toEqual({ en: text });
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.zone_editor_dirty());
+    expect(button(host, m.zone_editor_save()).disabled).toBe(false);
+  } finally {
+    await act(async () => root?.unmount());
+    host.remove();
+  }
+});
 
 test('Zone draft navigation stays with the exact edits, allows a deliberate leave once, and is clear after save', async () => {
   const fixture = zoneEditorFixture();

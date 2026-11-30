@@ -6,7 +6,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { PageStory, pageReady } from './page';
 
 const meta = {
-  title: 'Community/Realms/Realm Directory',
+  title: 'Community/Realms/Your Realms',
   id: 'pages-community-realms',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;

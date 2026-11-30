@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 import {
   MAX_ZONE_PAGES,
+  MAX_ZONE_INTRODUCTION_LENGTH,
   MAX_ZONE_SCOPE,
   UI_LOCALES,
+  ZONE_HEADER_MODES,
   platformRegistry,
   validateZoneConfiguration,
   validateZoneStarter,
@@ -21,8 +23,27 @@ const starter = (overrides: Record<string, unknown> = {}) => ({
 const filters = new Set(['books/fiction', 'books/poetry']);
 const check = (value: unknown) => validateZoneStarter(platformRegistry, value, { filters });
 
+test('saved Zone introductions admit only bounded, nonblank UI-locale plain text', () => {
+  const read = (introductions: unknown) =>
+    validateZoneConfiguration(platformRegistry, starter({ introductions }), { filters });
+  expect(read({ en: 'A reading room.', 'zh-Hant': '一起細讀。' })).toEqual([]);
+  expect(read({ en: '字'.repeat(MAX_ZONE_INTRODUCTION_LENGTH) })).toEqual([]);
+  expect(read({ en: '字'.repeat(MAX_ZONE_INTRODUCTION_LENGTH + 1) })).toEqual([
+    { pointer: '/introductions/en', code: 'limit' },
+  ]);
+  expect(read({ en: '<b>Excerpt</b>', de: ' ', xx: 'A description' })).toEqual([
+    { pointer: '/introductions/de', code: 'invalid' },
+    { pointer: '/introductions/en', code: 'unsafe' },
+    { pointer: '/introductions/xx', code: 'invalid' },
+  ]);
+  expect(check(starter({ introductions: { en: 'A reading room' } }))).toEqual([
+    { pointer: '/introductions', code: 'invalid' },
+  ]);
+});
+
 test('a saved Zone accepts released nested blocks but does not select the official code preview path', () => {
-  const section = (children: ReturnType<typeof node>[]) => node('Section', 'books', { title: { en: 'Books' }, children });
+  const section = (children: ReturnType<typeof node>[]) =>
+    node('Section', 'books', { title: { en: 'Books' }, children });
   const text = node('Text', 'intro', { text: { en: 'New releases', ja: '新刊' } });
   const configured = (block: ReturnType<typeof node>, extra: Record<string, unknown> = {}) => ({
     ...starter({ pages: [{ route: '', document: page(block) }] }),
@@ -41,6 +62,27 @@ test('a saved Zone accepts released nested blocks but does not select the offici
   expect(
     validate(configured(section([node('Text', 'intro', { text: 'New releases', importPath: './official-preview' })]))),
   ).toEqual([{ pointer: '/pages/0/document/content/0/props/children/0/props/importPath', code: 'invalid' }]);
+});
+
+test('saved Zone configuration admits the two header modes', () => {
+  for (const headerMode of ZONE_HEADER_MODES)
+    expect(validateZoneConfiguration(platformRegistry, starter({ headerMode }), { filters })).toEqual([]);
+  expect(validateZoneConfiguration(platformRegistry, starter({ headerMode: 'unknown' }), { filters })).toContainEqual({
+    pointer: '/headerMode',
+    code: 'invalid',
+  });
+  expect(check(starter({ headerMode: 'auto-hide' }))).toContainEqual({ pointer: '/headerMode', code: 'invalid' });
+});
+
+test('saved Zone image selections are optional native media references', () => {
+  const id = '0193e826-9f20-7000-8000-000000000001';
+  const validate = (value: unknown) => validateZoneConfiguration(platformRegistry, value, { filters });
+  expect(validate(starter({ avatarMediaId: id }))).toEqual([]);
+  expect(validate(starter({ headerArtworkMediaId: id }))).toEqual([]);
+  expect(validate(starter({ avatarMediaId: '/media/example' }))).toContainEqual({
+    pointer: '/avatarMediaId',
+    code: 'invalid',
+  });
 });
 
 test('a zone starter is labels, at most sixteen pages and a saved-filter scope', () => {
