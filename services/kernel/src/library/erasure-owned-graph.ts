@@ -87,6 +87,7 @@ export const OWNED_PHASES = [
   'copy_loan_generation',
   'hosted_reading',
   'collection_listing_history',
+  'passage_bookmark_set',
 ] as const;
 function childQueries(): {
   units: typeof units;
