@@ -9,8 +9,10 @@ Launcher can export completed process periods for [REZICS Footprints](footprint.
 
 ## Desktop ownership
 
-[Launcher](../apps/launcher) owns Electron Main, preload actions and the React desktop interface.
-[Launcher core](../packages/launcher-core) owns local files, session identity and game adapters. Minecraft
+[Launcher](../apps/launcher/README.md) owns Electron Main, preload actions and the React desktop interface.
+[Launcher contract](../packages/launcher-contract/README.md) defines the shared command, instance, plugin
+and Overlay vocabulary. [Overlay](../apps/overlay/README.md) owns the native sidecar and its bundled panel.
+[Launcher core](../packages/launcher-core/README.md) owns local files, session identity and game adapters. Minecraft
 downloads official game and runtime assets through XMCL and signs in through the REZICS Microsoft public
 application. Minecraft entitlement and profile checks precede launch. The instance owns its worlds and mods.
 Electron and the [headless command](../apps/launcher/README.md#headless-launcher-host) compose the same
