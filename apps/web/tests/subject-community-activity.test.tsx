@@ -17,6 +17,7 @@ function render(comments: CommunityNativeCard['comments']) {
       summary="A current discussion preview."
       locale="en"
       now="2026-11-04T00:05:00.000Z"
+      href="/en/threads/one"
       retryHref="/en/subjects/book/discussion"
     />,
   );

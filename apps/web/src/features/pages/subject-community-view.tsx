@@ -378,6 +378,7 @@ export function SubjectCommunityRegion({
                       summary={thread.summary}
                       locale={locale}
                       now={now}
+                      href={threadHref}
                       retryHref={retryHref}
                     />
                   ) : (
@@ -390,7 +391,9 @@ export function SubjectCommunityRegion({
                       </p>
                     )
                   )}
-                  {thread.card ? <CommunityCardPresentation card={thread.card} locale={locale} now={now} /> : null}
+                  {thread.card ? (
+                    <CommunityCardPresentation card={thread.card} locale={locale} now={now} href={threadHref} />
+                  ) : null}
                   <SubjectCommunityPreview
                     kind={kind}
                     thread={thread}

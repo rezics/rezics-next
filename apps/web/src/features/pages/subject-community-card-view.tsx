@@ -2,7 +2,7 @@ import { m } from '../../paraglide/messages.js';
 import { RevisionProvenance } from '../../threads/revision-provenance-view';
 import { conversationActivity, formatConversationReplyCount, threadActivity } from '../../threads/activity';
 import { fullDateTime, timeText } from '../../threads/byline';
-import { NativeDocumentImage } from '../../threads/document-media';
+import { PostImageGallery } from '../../threads/post-image-gallery';
 import type { PageAuthor } from '../../identity/read-contract';
 import type { CommunityCard, CommunityNativeCard } from './subject-community-card';
 import { Byline } from '../../threads/byline';
@@ -33,12 +33,14 @@ export function CommunityNativePresentation({
   locale,
   now,
   retryHref,
+  href,
 }: {
   card: CommunityNativeCard;
   summary: string;
   locale: string;
   now: string;
   retryHref?: string;
+  href: string;
 }) {
   const options = { locale: locale as never };
   const content = card.presentation ? (
@@ -48,9 +50,7 @@ export function CommunityNativePresentation({
           {summary}
         </p>
       ) : null}
-      {card.media.map(({ image, alt }) => (
-        <NativeDocumentImage key={image.id} image={image} alt={alt} locale={locale} />
-      ))}
+      <PostImageGallery images={card.media} href={href} locale={locale} />
     </div>
   ) : null;
   const activity = conversationActivity(card.comments ?? undefined);
@@ -166,7 +166,17 @@ export function CommunityRecordedCitation({
 }
 
 /** Native media and activity owners receive only the same exact, already disclosed card observation. */
-export function CommunityCardPresentation({ card, locale, now }: { card: CommunityCard; locale: string; now: string }) {
+export function CommunityCardPresentation({
+  card,
+  locale,
+  now,
+  href,
+}: {
+  card: CommunityCard;
+  locale: string;
+  now: string;
+  href: string;
+}) {
   const activity = card.activity ? threadActivity(card.activity) : null;
   const options = { locale: locale as never };
   return (
@@ -181,9 +191,7 @@ export function CommunityCardPresentation({ card, locale, now }: { card: Communi
           </time>
         </p>
       ) : null}
-      {card.media.map(({ image, alt }) => (
-        <NativeDocumentImage key={image.id} image={image} alt={alt} locale={locale} />
-      ))}
+      <PostImageGallery images={card.media} href={href} locale={locale} />
     </div>
   );
 }
