@@ -178,3 +178,28 @@ public-filter tables. The check removes its observation schema and stores the
 counts, HTTP outcomes and Book IDs in `CAPACITY_STATE/full-page.json`. The query
 has no aggregate count. Run count confidence and its final currentness checks on
 their own admitted shapes.
+
+## Search worker capacity receipts
+
+Inspect the registered host's route-level capture offline (not the k6 aggregate report):
+
+```sh
+node scripts/performance/search-worker-receipts.mjs <capture.json> ordinary/create-100 rebuild/create-100
+```
+
+Foreground successful responses, distinct durable commits, active-generation native settlements and non-serving
+generation progress are different measurements. The summary labels a generation active only at the observed edges;
+it does not claim uninterrupted ownership, an acknowledged client read, or empty backlog. In particular, compare
+the interior sampled rates and their interval separately from whole-window counters that include startup transients.
+A routing-authority/certificate mismatch makes an absent visible result unsuitable for attributing relay lag.
+The diagnostic does not accept freshness: the route-level aggregate lacks individual exact subject IDs, complete
+route observations, and the serving authority's qualification.
+
+To evaluate a worker change, first restore the same verified publication under the serving routing authority.
+Compare ordinary and ordinary-plus-rebuild windows on that input, then compare candidate and unchanged control
+within each mode. Keep foreground dispatch, ordinary workers, offered mix and durability fixed. Measure live
+obligation age and settlements by generation, separately track bounded rebuild progress, and correlate WAL waits
+with each lane. Do not credit ready/shadow settlements as serving progress. Count an exact newly committed title
+visible only when the real scoped Search and Discovery APIs each return the expected ID. Preserve the native
+Search publication and ACK tests, including restart, partial sink response and visibility-fenced ACK. Do not
+promote a scheduling change if it improves foreground throughput by starving live delivery or rebuild.
