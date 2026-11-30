@@ -136,6 +136,14 @@ test('the author earns one achievement for a published draft even when relay ack
     expect((await readMemberAchievements(pool, system.actors.other.actor.accountId)).rows).toMatchObject([
       { key: definition.key, state: 'in-progress' },
     ]);
+    const member = await fixture.call('GET', '/v1/achievements');
+    expect(member.status).toBe(200);
+    expect(member.value).toEqual(afterAdmission);
+    for (const options of [{ anonymous: true }, { other: true }]) {
+      const foreign = await fixture.call('GET', '/v1/achievements', undefined, options);
+      expect(foreign.status).toBe(403);
+      expect(JSON.stringify(foreign.value)).not.toContain(post.id);
+    }
   } finally {
     await fixture.close();
   }
