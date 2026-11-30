@@ -213,7 +213,9 @@ test('native Achievement routes require exact trial and operator authority and p
 
     // Checking an account's qualifying evidence still requires the preview authority.
     const draftSample = { key: nextVersion.key, version: nextVersion.version, accountId };
-    expect(await request(`${operatorPath}/preview`, reader, 403, draftSample)).toMatchObject({ code: 'forbidden' });
+    expect(await request(`${operatorPath}/preview`, reader, 403, draftSample)).toMatchObject({
+      code: 'platform_closed',
+    });
     expect(await request(`${operatorPath}/preview`, operator, 200, draftSample)).toEqual([
       { source: 'approved-post', count: 1, required: 1 },
       { source: 'adopted-catalogue-correction', count: 1, required: 2 },
