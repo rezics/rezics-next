@@ -54,25 +54,26 @@ export function validateRealmMembersRead(input: unknown): RealmMembersReadInput 
 export type RealmMemberRemoveInput = MemberRemovalIntent & ExpectedReader;
 
 export function validateRealmMemberRemove(input: unknown): RealmMemberRemoveInput {
+  if (!record(input)) throw new Error('Invalid Realm member removal');
+  const { realmId, accountId, episode, authority, idempotencyKey } = input;
   if (
-    !record(input) ||
     !validExpectedReader(input) ||
     !id(input.expectedReader) ||
-    !id(input.realmId) ||
-    !id(input.accountId) ||
-    !id(input.idempotencyKey) ||
-    !text(input.episode, 64) ||
-    !input.episode ||
-    !text(input.authority, 64) ||
-    !input.authority
+    !id(realmId) ||
+    !id(accountId) ||
+    !id(idempotencyKey) ||
+    !text(episode, 64) ||
+    !episode ||
+    !text(authority, 64) ||
+    !authority
   )
     throw new Error('Invalid Realm member removal');
   return {
-    realmId: input.realmId,
-    accountId: input.accountId,
-    episode: input.episode,
-    authority: input.authority,
-    idempotencyKey: input.idempotencyKey,
+    realmId,
+    accountId,
+    episode,
+    authority,
+    idempotencyKey,
     expectedReader: input.expectedReader,
     expectedCredential: input.expectedCredential,
   };
@@ -84,14 +85,9 @@ export async function removeNativeRealmMember(
   authorization: string,
 ): Promise<MemberRemovalResult> {
   const { realmId, accountId, episode, authority, idempotencyKey } = intent;
+  const headers = { authorization, 'idempotency-key': JSON.stringify(idempotencyKey) };
   try {
-    const result = await client
-      .realms({ realmId })
-      .members({ accountId })
-      .delete(
-        { episode, authority },
-        { headers: { authorization, 'idempotency-key': JSON.stringify(idempotencyKey) } },
-      );
+    const result = await client.realms({ realmId }).members({ accountId }).delete({ episode, authority }, { headers });
     const receipt: unknown = result.data;
     if (
       result.status === 202 &&
