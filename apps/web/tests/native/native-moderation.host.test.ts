@@ -383,7 +383,7 @@ nativeTest(
         const document = await visitReportRoute(page, current.stack.web + path, actions);
         const reportAction = await openReportTargetMenu(page, name, label, document);
         if (kind === 'board') {
-          bunExpect(await page.getByRole('menuitem', { name: 'Moderation reports', exact: true }).count()).toBe(0);
+          bunExpect(await page.getByRole('menuitem', { name: 'Moderator workbench', exact: true }).count()).toBe(0);
         }
         await reportAction.press('Enter');
         const dialog = page.getByRole('dialog', { name: label });
@@ -425,16 +425,33 @@ nativeTest(
           .and(boardModerator.locator(':enabled'));
         await visitReportRoute(boardModerator, `${current.stack.web}/en/boards/${current.boardId}`, actions);
         await actions.click();
-        const queue = boardModerator.getByRole('region', { name: 'Reports', exact: true });
-        const report = queue.getByRole('article').filter({ hasText: boardReportId });
-        await visitReportRoute(boardModerator, `${current.stack.web}/en/boards/${current.boardId}/moderation`, report, {
-          link: boardModerator.getByRole('menuitem', { name: 'Moderation reports', exact: true }),
+        const queuePath = '/en/moderation/workbench';
+        const matchesBoard = (url: URL, key: 'board' | 'boardId') =>
+          url.searchParams.get(key) === current.boardId &&
+          !url.searchParams.has('scope') &&
+          !url.searchParams.has('container');
+        const queue = boardModerator.locator('[data-workbench-frame]').filter({
+          hasText: current.boardId,
+          has: boardModerator.getByText('Queue access checked', { exact: true }),
         });
-        await openReportReview(boardModerator, report);
-        await report.getByRole('button', { name: 'Dismiss', exact: true }).click();
-        await expect(report).toContainText('Dismissed');
+        const report = queue.getByRole('link', { name: `Open case ${boardReportId}`, exact: true });
+        await visitReportRoute(boardModerator, current.stack.web + queuePath, report, {
+          link: boardModerator.getByRole('menuitem', { name: 'Moderator workbench', exact: true }),
+          matches: (url) => url.pathname === queuePath && matchesBoard(url, 'board'),
+        });
         for (const other of [receipts.get('space')!, receipts.get('realm')!])
-          bunExpect(await queue.getByRole('article').filter({ hasText: other }).count()).toBe(0);
+          bunExpect(await queue.getByRole('link', { name: `Open case ${other}`, exact: true }).count()).toBe(0);
+        const casePath = `/en/moderation/cases/${boardReportId}`;
+        const review = boardModerator.getByRole('article').filter({ hasText: boardReportId });
+        await visitReportRoute(
+          boardModerator,
+          current.stack.web + casePath,
+          review.getByRole('button', { name: 'Review report', exact: true }),
+          { link: report, matches: (url) => url.pathname === casePath && matchesBoard(url, 'boardId') },
+        );
+        await openReportReview(boardModerator, review);
+        await review.getByRole('button', { name: 'Dismiss', exact: true }).click();
+        await expect(review).toContainText('Dismissed');
       } finally {
         await boardJourney.context.close();
       }
