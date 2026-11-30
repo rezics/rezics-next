@@ -130,7 +130,8 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       };
     }
     async function provisionAssignment(binding: WorkReleaseBinding, language: string) {
-      const authority = newId(workRoute);
+      const publisherAuthorityId = newId(workRoute);
+      const assignmentId = newId(workRoute);
       const operands = [
         workRoute,
         workId,
@@ -149,7 +150,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
           (route,work_id,programme_id,catalogue_id,publication_revision_id,occurrence_id,body_language,
            target_post_id,target_revision_id,target_sha256,authority_id,state,revision)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'authorized',1)`,
-        [...operands, authority],
+        [...operands, publisherAuthorityId],
       );
       await pool.query(
         `INSERT INTO commerce.work_programme_assignment
@@ -157,8 +158,9 @@ test('an admitted private serial checkout settles once, reads protected chapter 
            target_post_id,target_revision_id,target_sha256,assignment_id,state,revision,
            publisher_authority_id,publisher_authority_revision)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'eligible',1,$12,1)`,
-        [...operands, newId(workRoute), authority],
+        [...operands, assignmentId, publisherAuthorityId],
       );
+      return { assignmentId, publisherAuthorityId };
     }
     async function publishProtected(chapter: WorkReleaseBinding & { threadId: string }, language: string) {
       const { targetPostId: postId, targetRevisionId: revisionId, targetSha256: sha256, threadId } = chapter;
@@ -344,7 +346,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       publicationRevisionId: first.publicationRevisionId,
       occurrenceId: first.occurrenceId,
     };
-    await provisionAssignment(translation, 'fr');
+    const translationAssignment = await provisionAssignment(translation, 'fr');
     expect(await admission(translation, 'fr')).toBe(true);
     expect(await read(translation, 'fr')).toBeNull();
     const translationConsentId = await publishProtected(translation, 'fr');
@@ -418,6 +420,47 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     expectChapter(await read(later, 'ja'), later, 'ja');
     expect((await changeConsent(translationConsentId, 'issued')).rowCount).toBe(1);
     expectChapter(await read(translation, 'fr'), translation, 'fr');
+
+    const changePublisherAuthority = (revision: number, state: 'authorized' | 'revoked') =>
+      pool.query(
+        `UPDATE commerce.work_programme_publisher_authority SET state=$3,revision=revision+1
+         WHERE (route,authority_id,revision)=($1,$2,$4)`,
+        [workRoute, translationAssignment.publisherAuthorityId, state, revision],
+      );
+    const changeAssignment = (revision: number, state: 'eligible' | 'revoked', publisherRevision: number) =>
+      pool.query(
+        `UPDATE commerce.work_programme_assignment
+         SET state=$3,revision=revision+1,publisher_authority_revision=$5
+         WHERE (route,assignment_id,revision)=($1,$2,$4)`,
+        [workRoute, translationAssignment.assignmentId, state, revision, publisherRevision],
+      );
+    const translationContext = { pool, deadline: deadlineFor(30_000) };
+    const translationTime = await readNativeAccessTime(translationContext);
+    try {
+      const delivery = await prepareDelivery(
+        buyer,
+        { binding: translation, bodyLanguage: 'fr' },
+        { ...translationContext, time: translationTime },
+      );
+      if (!delivery) throw new Error('Expected the original translation delivery guard');
+      expect(await delivery.recheck()).toBe(true);
+      expect((await changePublisherAuthority(1, 'revoked')).rowCount).toBe(1);
+      expect(await delivery.recheck()).toBe(false);
+      expect(await read(translation, 'fr')).toBeNull();
+      expectChapter(await read(first, 'en'), first, 'en');
+      expectChapter(await read(later, 'ja'), later, 'ja');
+
+      expect((await changePublisherAuthority(2, 'authorized')).rowCount).toBe(1);
+      expect(await read(translation, 'fr')).toBeNull();
+      expect((await changeAssignment(1, 'revoked', 1)).rowCount).toBe(1);
+      await expect(changeAssignment(2, 'eligible', 1)).rejects.toMatchObject({ code: '23514' });
+      expect((await changeAssignment(2, 'eligible', 3)).rowCount).toBe(1);
+      expect(await delivery.recheck()).toBe(false);
+      expectChapter(await read(translation, 'fr'), translation, 'fr');
+      expect(await readOrderEntitlement(pool, route, order.id)).toEqual(entitlement);
+    } finally {
+      releaseOperationalTime(translationTime);
+    }
 
     const complete = (
       await write(() =>
