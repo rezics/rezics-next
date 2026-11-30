@@ -66,6 +66,7 @@ export type TrainQueueOptions<TConfiguration> = {
     drainDev: () => Promise<void>,
   ) => Promise<GateOutcome | DevResolutionHandoff | DevLandingTranspileHandoff | undefined>;
   resolveDevLanding: (pending: DevResolutionHandoff) => Promise<void>;
+  onAcknowledged: (entry: LandingEntry, lane: 'main' | 'dev') => void;
 };
 
 /** Resolve task metadata used by queue lane selection and candidate lifecycle decisions. */
@@ -211,6 +212,7 @@ export class TrainQueue<TConfiguration> {
               if (entry.outcome) {
                 o.sink.onGateOutcome(entry.outcome);
                 o.queue.acknowledge(entry.id);
+                o.onAcknowledged(entry, lane);
                 retryDeferred.delete(entry.id);
                 continue;
               }
@@ -328,6 +330,7 @@ export class TrainQueue<TConfiguration> {
                 // Sink delivery is at least once; obsolete entries must never block the current attempt.
                 o.sink.onGateOutcome(outcome);
                 o.queue.acknowledge(entry.id);
+                o.onAcknowledged(entry, lane);
                 retryDeferred.delete(entry.id);
               }
             } catch (error) {

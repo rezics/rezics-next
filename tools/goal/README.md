@@ -1937,6 +1937,11 @@ acceptance, native, import, or page-story validation runs before the dev ref adv
 may retry the same compiler or boot command once; product errors leave dev unchanged and go to their owner. Promotion
 continues to run the full gate.
 
+A resolved dev landing keeps its resolution ref through queue continuation. After the successful outcome is
+acknowledged, the background push sends one exact dev tip to Origin. A successful push retires the specific
+resolution ref using its expected old commit if both the resolution and the recorded landing are ancestors of
+that tip. Failed pushes and unresolved or superseded attempts keep their source refs.
+
 `bootSmoke.tests` lists repository boot tests the verifier runs on each newest `dev` head before those queued checks;
 absent files are skipped. `verifierChecks` is the canonical `{ paths: string[], command: string[] }` selection for checks that run after dev
 integration. The defaults cover kernel affected mode, workspace imports, the Personal Library page, Web remote-browser
