@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { type CommandOutcome } from '../command/command.ts';
-import type { Access, Actor } from '../request/access.ts';
+import type { Access, AccessClient, Actor } from '../request/access.ts';
 import type { TurnstileVerifier } from './turnstile.ts';
 import type { Anchored, BoardId, Page, PostId, ReportId, RequestContext, RevisionId, ThreadId } from './model.ts';
 export type ReportTarget = Readonly<{
@@ -36,6 +36,7 @@ export type ReportInput = Readonly<{
     reason: string;
     evidence?: string;
 }>;
+export type ReportOutcome = 'actioned' | 'dismissed' | 'withdrawn';
 export type ReportView = Readonly<{
     id: ReportId;
     partition: number;
@@ -44,7 +45,7 @@ export type ReportView = Readonly<{
     reason: string;
     evidence: string | null;
     createdAt: string;
-    outcome: 'actioned' | 'dismissed' | null;
+    outcome: ReportOutcome | null;
     resolvedAt: string | null;
     transactionId: string;
     reporterId: string | null;
@@ -86,6 +87,9 @@ export declare function createReport(dependencies: ReportDependencies, actor: Ac
 /** Reporter retention uses the native current account policy independently of
  * target readership and inspection. This is also the own-inventory admission. */
 export declare function reporterHistoryAuthority(dependencies: ReportDependencies, context: ReadContext): Promise<Anchored<boolean>>;
+export declare function reporterAccountIsCurrent(client: AccessClient, actor: Extract<Actor, {
+    kind: 'account';
+}>): Promise<boolean>;
 /** Private submitted fields come from the original cases, grouped by native
  * home, only after current recipient authorization on every fill/recheck. */
 export declare function readReporterHistoryCases(dependencies: ReportDependencies, ids: readonly string[], context: ReadContext): Promise<ReadonlyMap<string, ReportView>>;
@@ -130,7 +134,7 @@ export declare function readReporterNoticeOutcome(dependencies: ReportDependenci
             id: string;
         };
         threadId: string | null;
-        outcome: "actioned" | "dismissed" | null;
+        outcome: "actioned" | "dismissed";
         resolvedAt: string | null;
         reporterId: string | null;
     };
@@ -149,7 +153,7 @@ export declare function listCatalogueReports(dependencies: ReportDependencies, c
         reason: string;
         evidence: string | null;
         createdAt: string;
-        outcome: 'actioned' | 'dismissed' | null;
+        outcome: ReportOutcome | null;
         resolvedAt: string | null;
         transactionId: string;
         reporterId: string | null;

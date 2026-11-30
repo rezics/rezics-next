@@ -103,7 +103,7 @@ function changed(owner: Owner): CommandResult<{ state: 'ready' }> {
   };
 }
 
-async function requireReleasedBlock(content: HostedReadingPort, owner: Owner, address: Address, deadline: number) {
+export async function requireReleasedBlock(content: HostedReadingPort, owner: Owner, address: Address, deadline: number) {
   const exact = await content.resolveExact(owner, address, deadline);
   if (
     exact.availability !== 'available' ||
