@@ -271,6 +271,79 @@ test('enqueue brackets are retained only within the window and never supply a du
   }
 });
 
+test('qualified negative and positive reads give independent interval-censored ages', () => {
+  const original = book(firstId, 7);
+  const point = (previousNegativeReadStartedAtMs) => ({ timing: 'first-observed', previousNegativeReadStartedAtMs });
+  const settlement = settle(original, 157, point(140));
+  const covering = checkpoint(original, 147, point(125));
+  const [observed] = summarizeSubjectQueue(
+    sample({
+      books: [{ ...original, enqueueBracketMs: [120, 130], durableAtMs: 125, settlement, checkpoint: covering }],
+    }),
+  ).books;
+  assert.deepEqual(observed.settlement, settlement);
+  assert.deepEqual(observed.checkpoint, covering);
+  assert.deepEqual(observed.durableToSettlementBoundsMs, [10, 37]);
+  assert.deepEqual(observed.durableToCheckpointBoundsMs, [0, 27]);
+  assert.equal(observed.durableToSettlementMs, null);
+  assert.equal(observed.durableToCheckpointMs, null);
+  assert.deepEqual(observed.phasesMs, { ready: null, backoff: null, processing: null, unobserved: null });
+});
+
+test('unverified or invalid frontier brackets are omitted without losing the other frontier', () => {
+  const original = book(firstId, 7);
+  const observedPoint = { timing: 'first-observed', previousNegativeReadStartedAtMs: 130 };
+  const settlement = settle(original, 150, observedPoint);
+  const covering = checkpoint(original, 160, observedPoint);
+  const report = (overrides) =>
+    summarizeSubjectQueue(
+      sample({
+        books: [{ ...original, enqueueBracketMs: [110, 120], settlement, checkpoint: covering, ...overrides }],
+      }),
+    ).books[0];
+
+  for (const point of [
+    checkpoint(original, 160, { timing: 'first-observed' }),
+    checkpoint(original, 160, { ...observedPoint, previousNegativeReadStartedAtMs: '130' }),
+    checkpoint(original, 160, { ...observedPoint, previousNegativeReadStartedAtMs: Infinity }),
+    checkpoint(original, 160, { ...observedPoint, previousNegativeReadStartedAtMs: 95 }),
+    checkpoint(original, 160, { ...observedPoint, previousNegativeReadStartedAtMs: 161 }),
+    checkpoint(original, 210, observedPoint),
+    checkpoint(original, 105, { ...observedPoint, previousNegativeReadStartedAtMs: 100 }),
+    checkpoint(original, 160, { ...observedPoint, epoch: 4 }),
+    checkpoint(original, 160, { previousNegativeReadStartedAtMs: 130 }),
+  ]) {
+    const observed = report({ checkpoint: point });
+    assert.equal(Object.hasOwn(observed, 'durableToCheckpointBoundsMs'), false);
+    assert.deepEqual(observed.durableToSettlementBoundsMs, [10, 40]);
+  }
+
+  const foreignSettlement = settle(original, 150, { ...observedPoint, physicalVersion: '46' });
+  const observed = report({ settlement: foreignSettlement });
+  assert.equal(observed.settlement, null);
+  assert.equal(Object.hasOwn(observed, 'durableToSettlementBoundsMs'), false);
+  assert.deepEqual(observed.durableToCheckpointBoundsMs, [10, 50]);
+
+  for (const invalid of [
+    { enqueueBracketMs: undefined },
+    { enqueueBracketMs: [120, 110] },
+    { enqueueBracketMs: [95, 120] },
+    { enqueueBracketMs: [110, 205] },
+    { durableAtMs: 109 },
+    { durableAtMs: 121 },
+  ]) {
+    const censored = report(invalid);
+    assert.equal(Object.hasOwn(censored, 'durableToSettlementBoundsMs'), false);
+    assert.equal(Object.hasOwn(censored, 'durableToCheckpointBoundsMs'), false);
+  }
+  const beforeEnqueue = report({
+    durableAtMs: 118,
+    checkpoint: checkpoint(original, 115, { ...observedPoint, previousNegativeReadStartedAtMs: 114 }),
+  });
+  assert.equal(Object.hasOwn(beforeEnqueue, 'durableToCheckpointBoundsMs'), false);
+  assert.deepEqual(beforeEnqueue.durableToSettlementBoundsMs, [10, 40]);
+});
+
 test('overlapping intervals cannot double count clipped readiness or phases', () => {
   assert.throws(() =>
     summarizeSubjectQueue(

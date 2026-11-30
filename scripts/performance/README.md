@@ -209,6 +209,12 @@ the field as `null`.
   `home`, `epoch`, and decimal-string `position`. Use `timing: 'first-observed'` for an `atMs` captured after a
   positive read. The readout preserves that frontier and leaves exact age unknown. The two frontier observations
   can arrive in either order.
+  An authoritative negative read on the same clock can supply `previousNegativeReadStartedAtMs` for that frontier.
+  With an in-window enqueue bracket, `durableToSettlementBoundsMs` and `durableToCheckpointBoundsMs` independently
+  report an age range. The lower bound subtracts the enqueue bracket's end from the negative read's start and floors
+  at zero. The upper bound subtracts the enqueue bracket's start from the positive observation's end.
+  The installed fixture observes checkpoint ownership, epoch and reset revision in one query. It omits the lower
+  timing bound across a lineage change, disappearance or rewind.
 - A Book's `phases` can include `{ state, intervalMs }` spans for `ready` (eligible and unclaimed), `backoff`
   (an observed off-grant wait with a definite retry boundary), and `processing` (after actual grant). Leave gaps
   when polling or clock alignment prevents classification. Overlapping recorded spans fail validation. A censored

@@ -56,6 +56,20 @@ function age(durableAt, frontier, interval) {
     : null;
 }
 
+function ageBounds(enqueueBracket, durableAt, frontier, interval) {
+  if (!enqueueBracket || frontier?.timing !== 'first-observed') return;
+  const [enqueueLower, enqueueUpper] = enqueueBracket;
+  const { atMs, previousNegativeReadStartedAtMs: negativeStart } = frontier;
+  if (
+    !inWindow(negativeStart, interval) ||
+    negativeStart > atMs ||
+    atMs < enqueueLower ||
+    (isTime(durableAt) && (durableAt < enqueueLower || durableAt > Math.min(enqueueUpper, atMs)))
+  )
+    return;
+  return [Math.max(0, negativeStart - enqueueUpper), atMs - enqueueLower];
+}
+
 function exactSettlement(point, book, incarnation, interval) {
   if (
     !point ||
@@ -108,8 +122,11 @@ export function summarizeSubjectQueue(capture) {
     ids.add(id);
     const settlement = exactSettlement(book.settlement, book, incarnation, interval);
     const checkpoint = coveringCheckpoint(book.checkpoint, book, consumer, interval);
+    const enqueueBracket = observedEnqueueBracket(enqueueBracketMs, interval) ? enqueueBracketMs : undefined;
     const durableToSettlementMs = age(durableAtMs, settlement, interval);
     const durableToCheckpointMs = age(durableAtMs, checkpoint, interval);
+    const durableToSettlementBoundsMs = ageBounds(enqueueBracket, durableAtMs, settlement, interval);
+    const durableToCheckpointBoundsMs = ageBounds(enqueueBracket, durableAtMs, checkpoint, interval);
     const phasesMs = { ready: 0, backoff: 0, processing: 0 };
     const lower = isTime(durableAtMs) ? Math.max(start, durableAtMs) : start;
     const upper = checkpoint?.atMs ?? end;
@@ -127,11 +144,13 @@ export function summarizeSubjectQueue(capture) {
       id,
       home,
       birth,
-      ...(observedEnqueueBracket(enqueueBracketMs, interval) && { enqueueBracketMs }),
+      ...(enqueueBracket && { enqueueBracketMs: enqueueBracket }),
       settlement,
       checkpoint,
       durableToSettlementMs,
       durableToCheckpointMs,
+      ...(durableToSettlementBoundsMs && { durableToSettlementBoundsMs }),
+      ...(durableToCheckpointBoundsMs && { durableToCheckpointBoundsMs }),
       phasesMs: { ...phasesMs, unobserved },
     };
   });

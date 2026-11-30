@@ -19,6 +19,13 @@ import { retainSubjectPublicationReceipt } from './support/subject-publication-r
 
 type Point = { epoch: number | null; position: string };
 type Birth = { epoch: number; position: string };
+type CheckpointLineage = {
+  ownerEpoch: number | null;
+  ownerState: string | null;
+  resetRevision: string;
+  present: boolean;
+};
+type CheckpointObservation = CheckpointLineage & { point: Point; startedAtMs: number };
 type Claim = Extract<RelayScheduleObservation, { kind: 'claim' }>;
 type SearchProxyBarrier = ReturnType<Awaited<ReturnType<typeof searchProxy>>['barrier']>;
 type Interruption = 'lost bulk ACK' | 'claimed retry';
@@ -148,7 +155,12 @@ async function reviseBookTitle(driver: SearchDriver, book: Awaited<ReturnType<ty
   return { id: book.id, title, started, revision, requestBracketMs: [sentAtMs, acknowledgedAtMs] as const };
 }
 
-function settlementEvidence(book: { id: string; home: number }, row: Writer, version: number) {
+function settlementEvidence(
+  book: { id: string; home: number },
+  row: Writer,
+  version: number,
+  previousNegativeReadStartedAtMs?: number,
+) {
   return {
     atMs: performance.now(),
     timing: 'first-observed',
@@ -160,7 +172,23 @@ function settlementEvidence(book: { id: string; home: number }, row: Writer, ver
     physicalVersion: String(version),
     visibleTransactionId: row.visible_transaction_id,
     settledTransactionId: row.settled_transaction_id,
+    ...(previousNegativeReadStartedAtMs !== undefined && { previousNegativeReadStartedAtMs }),
   };
+}
+
+function followsCheckpoint(before: CheckpointObservation, after: CheckpointObservation, epoch: number) {
+  const currentOwner = ({ point, ownerEpoch, ownerState }: CheckpointObservation) =>
+    ownerEpoch === epoch &&
+    ownerState === 'active' &&
+    (point.epoch === epoch || (point.epoch === null && point.position === '0'));
+  return (
+    currentOwner(before) &&
+    currentOwner(after) &&
+    before.resetRevision === after.resetRevision &&
+    (!before.present || after.present) &&
+    (before.point.epoch === null || after.point.epoch === before.point.epoch) &&
+    BigInt(after.point.position) >= BigInt(before.point.position)
+  );
 }
 
 async function publishInAnotherHome(driver: SearchDriver, blockedHome: number) {
@@ -244,13 +272,23 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     const index = subjectIndexName(prefix, generation);
     const { incarnation, writeAlias } = await readSearchWriterPhysicalTarget(search, index);
     const consumer = subjectConsumer(prefix, generation);
-    const checkpoint = async (home: number) =>
-      (
-        await native.query<Point>(
-          `SELECT epoch,position::text FROM core.consumer_checkpoint WHERE (partition_no,consumer)=($1,$2)`,
-          [home, consumer],
-        )
-      ).rows[0] ?? { epoch: null, position: '0' };
+    const readCheckpoint = async (home: number): Promise<CheckpointObservation> => {
+      const startedAtMs = performance.now();
+      const { rows } = await native.query<Point & CheckpointLineage>(
+        `SELECT c.epoch,COALESCE(c.position,0)::text AS position,
+                p.epoch AS "ownerEpoch",p.write_state AS "ownerState",
+                r.revision::text AS "resetRevision",c.partition_no IS NOT NULL AS present
+         FROM core.relay_checkpoint_reset AS r
+         LEFT JOIN core.partition AS p ON p.partition_no=$1
+         LEFT JOIN core.consumer_checkpoint AS c ON (c.partition_no,c.consumer)=($1,$2)
+         WHERE r.singleton`,
+        [home, consumer],
+      );
+      if (!rows[0]) throw new Error('The native Subject checkpoint reset identity is missing');
+      const { epoch, position, ...lineage } = rows[0];
+      return { point: { epoch, position }, startedAtMs, ...lineage };
+    };
+    const checkpoint = async (home: number) => (await readCheckpoint(home)).point;
     const birth = async (book: Awaited<ReturnType<typeof publishBook>>) => {
       const { rows } = await native.query<Birth>(
         `SELECT epoch,position::text FROM core.outbox WHERE partition_no=$1 AND subject=$2
@@ -262,14 +300,42 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     };
     const covers = (current: Point, published: Point) =>
       current.epoch === published.epoch && BigInt(current.position) >= BigInt(published.position);
-    const observeCheckpoint = async (home: number, published: Birth, deadline: number, detail: string) => {
-      const point = await eventually(
+    const observeCheckpoint = async (
+      home: number,
+      published: Birth,
+      deadline: number,
+      detail: string,
+      pending?: { anchor: CheckpointObservation; latest: CheckpointObservation },
+    ) => {
+      let previous = pending?.latest;
+      let negative =
+        pending &&
+        followsCheckpoint(pending.anchor, pending.latest, published.epoch) &&
+        !covers(pending.latest.point, published)
+          ? pending.latest
+          : undefined;
+      const observed = await eventually(
         deadline,
         detail,
-        () => checkpoint(home),
-        (current) => covers(current, published),
+        async () => {
+          const current = await readCheckpoint(home);
+          if (negative && previous) {
+            if (!followsCheckpoint(previous, current, published.epoch)) negative = undefined;
+            else if (!covers(current.point, published)) negative = current;
+          }
+          previous = current;
+          return current;
+        },
+        ({ point }) => covers(point, published),
       );
-      return { ...point, atMs: performance.now(), timing: 'first-observed', consumer, home };
+      return {
+        ...observed.point,
+        atMs: performance.now(),
+        timing: 'first-observed',
+        consumer,
+        home,
+        ...(negative && { previousNegativeReadStartedAtMs: negative.startedAtMs }),
+      };
     };
     const writer = async (book: { home: number; id: string }) =>
       (
@@ -330,7 +396,8 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     await driver.indexing('paused');
     const book = await publishBook(driver);
     const published = await birth(book);
-    const before = await checkpoint(book.home);
+    const checkpointAnchor = await readCheckpoint(book.home);
+    const before = checkpointAnchor.point;
     expect(covers(before, published)).toBe(false);
     expect(await writer(book)).toBeUndefined();
     expect(await visible(book)).toEqual([]);
@@ -455,6 +522,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       'The independent Subject home did not complete while original dispatch proof was held',
     );
     const independentSettlement = await observeSettled(independent, independentBirth);
+    let originalNegativeReadStartedAtMs = performance.now();
     expect(await writer(book)).toEqual(original);
     expect(await checkpoint(book.home)).toEqual(before);
     expect(await visible(book)).toEqual(hitsAtCut);
@@ -485,6 +553,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
         _version: Number(originalAction.version),
       });
       expect(hit?._source).toEqual(originalAction.document);
+      originalNegativeReadStartedAtMs = performance.now();
       expect(await writer(book)).toEqual(original);
       expect(await checkpoint(book.home)).toEqual(before);
       replayResponse.release();
@@ -511,13 +580,15 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
     expect(recovered!.writer_transaction_id).not.toBe(original!.writer_transaction_id);
     expect(BigInt(recovered!.writer_position!)).toBeGreaterThan(BigInt(original!.writer_position!));
     if (successor) expect(BigInt(recovered!.writer_position!)).toBeGreaterThan(BigInt(successor.event.position));
-    expect(await checkpoint(book.home)).toEqual(before);
+    let latestPendingCheckpoint = await readCheckpoint(book.home);
+    expect(latestPendingCheckpoint.point).toEqual(before);
     expect(await visible(book)).toEqual([hit]);
-    const originalSettlement = settlementEvidence(book, recovered!, hit._version);
+    const originalSettlement = settlementEvidence(book, recovered!, hit._version, originalNegativeReadStartedAtMs);
 
     interruptedWire.release();
     nextSend.release();
     let firstSuccessor: { timing: 'first-observed'; atMs: number; physicalVersion: string; intent: string } | undefined;
+    let successorNegativeReadStartedAtMs: number | undefined;
     if (successorResponse && successor) {
       await reached(successorResponse, 'The revised Subject bulk did not produce its first physical effect');
       const hits = await visible(book);
@@ -536,8 +607,10 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
         document: first._source,
       });
       expect(intent).toBe(recovered!.relay_intent);
+      successorNegativeReadStartedAtMs = performance.now();
       expect(await writer(book)).toEqual(recovered);
-      expect(await checkpoint(book.home)).toEqual(before);
+      latestPendingCheckpoint = await readCheckpoint(book.home);
+      expect(latestPendingCheckpoint.point).toEqual(before);
       firstSuccessor = {
         timing: 'first-observed',
         atMs: performance.now(),
@@ -547,11 +620,13 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
       successorResponse.release();
     }
     const deadline = Date.now() + 60_000;
+    const pendingCheckpoint = { anchor: checkpointAnchor, latest: latestPendingCheckpoint };
     const recoveredCheckpoint = await observeCheckpoint(
       book.home,
       published,
       deadline,
       'Recovered Subject checkpoint did not cover the Book birth',
+      pendingCheckpoint,
     );
     const successorCheckpoint = successor
       ? await observeCheckpoint(
@@ -559,6 +634,7 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
           successor.event,
           deadline,
           'The Subject checkpoint did not cover the terms revision',
+          pendingCheckpoint,
         )
       : undefined;
     const settled = await writer(book);
@@ -600,7 +676,9 @@ async function verifyInstalledSubjectRecovery(interruption: Interruption) {
         }),
       );
     }
-    const successorSettlement = successor ? settlementEvidence(book, settled!, current[0]!._version) : undefined;
+    const successorSettlement = successor
+      ? settlementEvidence(book, settled!, current[0]!._version, successorNegativeReadStartedAtMs)
+      : undefined;
     await publiclyVisible(driver, currentBook, deadline);
     const publicVisibility = { timing: 'first-observed', atMs: performance.now() };
     await publiclyVisible(driver, independent, deadline);
