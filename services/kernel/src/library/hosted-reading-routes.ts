@@ -27,6 +27,11 @@ import {
   validateHostedReadingSave,
 } from './hosted-reading.ts';
 import { requireHostedReadingPort } from './hosted-reading-bind.ts';
+import {
+  createPassageBookmarks,
+  PASSAGE_BOOKMARK_LIMIT,
+  PASSAGE_BOOKMARK_NAME_LIMIT,
+} from './passage-bookmarks.ts';
 
 const closed = { additionalProperties: false } as const;
 const id = t.String({
@@ -53,6 +58,21 @@ const address = {
   targetSha256: digest,
   documentPosition: t.Union([position, t.Null()]),
 };
+const passageEdition = { catalogueId: id, publicationRevisionId: id };
+const passageAddress = t.Object(
+  {
+    ...address,
+    documentPosition: t.Object(
+      {
+        blockId: t.String({ minLength: 1, maxLength: HOSTED_READING_POSITION_BLOCK_MAX }),
+        offset: t.Literal(0),
+      },
+      closed,
+    ),
+  },
+  closed,
+);
+const passageName = t.String({ minLength: 1, maxLength: PASSAGE_BOOKMARK_NAME_LIMIT });
 const target = t.Object({ threadId: id, postId: id, revisionId: id, sha256: digest }, closed);
 const document = t.Object(
   {
@@ -269,7 +289,102 @@ export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedR
       ...(dependencies.clock === undefined ? {} : { clock: dependencies.clock }),
       content: content(),
     });
+  const bookmarks = () =>
+    createPassageBookmarks({
+      pool: dependencies.pool,
+      access: dependencies.access(),
+      ...(dependencies.clock === undefined ? {} : { clock: dependencies.clock }),
+      content: content(),
+    });
   return app
+    .get(
+      '/v1/libraryPassageBookmarks',
+      {
+        query: t.Object(passageEdition, closed),
+        transform: ({ request, set }) => {
+          set.headers['cache-control'] = 'private, no-store';
+          const query = new URL(request.url).searchParams;
+          const keys = Object.keys(passageEdition);
+          if ([...query.keys()].some((key) => !keys.includes(key)) || keys.some((key) => query.getAll(key).length !== 1))
+            throw new ProblemError('invalid_request');
+        },
+        response: {
+          200: t.Object(
+            {
+              state: t.Literal('ready'),
+              rows: t.Array(t.Object({ id, name: passageName, address: passageAddress }, closed), {
+                maxItems: PASSAGE_BOOKMARK_LIMIT,
+              }),
+            },
+            closed,
+          ),
+          400: invalid(),
+          401: unauthorized(),
+          403: forbidden(),
+          503: unavailable(),
+        },
+        detail: detail('passage_bookmarks.list', 'progress_session:list'),
+      },
+      ({ actor, admission, job, query, request }) =>
+        admission.run('normal', job, () => bookmarks().list(actor, query, job.deadline, request.signal)),
+    )
+    .post(
+      '/v1/libraryPassageBookmarks',
+      {
+        headers: idempotencyHeaders(),
+        transform: ({ set }) => {
+          set.headers['cache-control'] = 'private, no-store';
+        },
+        body: t.Object({ name: passageName, address: passageAddress }, closed),
+        response: {
+          200: t.Object({ state: t.Union([t.Literal('ready'), t.Literal('limit')]) }, closed),
+          400: invalid(),
+          401: unauthorized(),
+          403: forbidden(),
+          404: notFound(),
+          410: problemSchema('command_result_erased'),
+          422: problemSchema('idempotency_conflict'),
+          503: unavailable(),
+        },
+        detail: detail('passage_bookmarks.save', 'progress_session:update', true),
+      },
+      ({ actor, admission, job, body, headers }) =>
+        admission.run('normal', job, async () => {
+          try {
+            return await bookmarks().save(actor, body, idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), job.deadline);
+          } catch (error) {
+            mapCommandError(error);
+          }
+        }),
+    )
+    .post(
+      customMethod('/v1/libraryPassageBookmarks', 'remove'),
+      {
+        headers: idempotencyHeaders(),
+        transform: ({ set }) => {
+          set.headers['cache-control'] = 'private, no-store';
+        },
+        body: t.Object({ ...passageEdition, id }, closed),
+        response: {
+          200: t.Object({ state: t.Literal('ready') }, closed),
+          400: invalid(),
+          401: unauthorized(),
+          403: forbidden(),
+          410: problemSchema('command_result_erased'),
+          422: problemSchema('idempotency_conflict'),
+          503: unavailable(),
+        },
+        detail: detail('passage_bookmarks.remove', 'progress_session:update', true),
+      },
+      ({ actor, admission, job, body, headers }) =>
+        admission.run('normal', job, async () => {
+          try {
+            return await bookmarks().remove(actor, body, idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), job.deadline);
+          } catch (error) {
+            mapCommandError(error);
+          }
+        }),
+    )
     .get(
       '/v1/libraryHostedReading/checkpoints',
       {
