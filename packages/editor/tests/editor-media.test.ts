@@ -21,9 +21,23 @@ import {
   clearEditorImagePreviews,
 } from '../src/components/editor-media-runtime.ts';
 import { DocumentBody } from '../src/components/document-body.tsx';
+import { documentImageOccurrence, imageOccurrenceKey } from '../src/components/document-media.tsx';
 import { richTextEditorLabels } from '../src/components/editor-labels.ts';
 import { editorSnapshot } from '../src/components/rich-text-editor-snapshot.ts';
 import { editorStateFixture } from './helpers/editor-state.ts';
+
+test('image alternatives distinguish missing text, explicit decoration and the exact author description', () => {
+  const attrs = { id: 'image-block', src: 'admitted-media' };
+  const missing = documentImageOccurrence({ attrs: { ...attrs, alt: null } });
+  const decorative = documentImageOccurrence({ attrs: { ...attrs, alt: '' } });
+  const described = documentImageOccurrence({ attrs: { ...attrs, alt: '  Rain on a window  ' } });
+
+  expect(missing.decorative).toBeUndefined();
+  expect(decorative).toMatchObject({ alt: '', decorative: true });
+  expect(described.alt).toBe('  Rain on a window  ');
+  expect(described.decorative).toBeUndefined();
+  expect(new Set([missing, decorative, described].map(imageOccurrenceKey)).size).toBe(3);
+});
 
 function element(attributes: Record<string, string>): HTMLElement {
   return {
