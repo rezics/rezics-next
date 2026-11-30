@@ -75,7 +75,7 @@ export function useBookDisplay() {
 }
 
 type DisplayOwner = ReturnType<typeof useBookDisplay>;
-const control = 'h-auto min-h-11 whitespace-normal sm:min-h-8';
+const control = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal text-start wrap-anywhere sm:min-h-8';
 const sizeControl = 'min-h-11 min-w-11 sm:min-h-8 sm:min-w-8';
 
 export function BookDisplaySettings({ display, change, storageAvailable, locale }: DisplayOwner & { locale: string }) {
@@ -107,14 +107,14 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
   );
   return (
     <details data-slot="book-display-settings" className="group/display min-w-0 border-b pb-3">
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium sm:min-h-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium wrap-anywhere sm:min-h-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
         {m.book_reader_display_settings({}, options)}
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/display:rotate-180" />
       </summary>
       <div className="grid min-w-0 gap-5 pt-4 sm:grid-cols-2">
         <fieldset className="min-w-0 space-y-2">
           <legend className="text-sm font-medium">{m.book_reader_display_size({}, options)}</legend>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               type="button"
               variant="outline"

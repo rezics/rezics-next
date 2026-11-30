@@ -1,4 +1,9 @@
 /* Book-local display overrides preserve the admitted document and its shared renderer. */
+
+[data-slot='hosted-book-reader'] {
+  container: book-reader / inline-size;
+}
+
 .book-reading-display[data-size='12'] {
   --book-reading-size: 0.75rem;
 }
@@ -66,7 +71,7 @@
   --book-cjk-measure: 44em;
 }
 .book-reading-display .post-reading-document > :is(p, ul, ol, blockquote):is(:lang(zh), :lang(ja), :lang(ko)) {
-  max-width: var(--book-cjk-measure);
+  max-inline-size: min(100%, var(--book-cjk-measure, 36em));
 }
 .book-reading-display[data-indent='true'] .post-reading-document > p {
   text-indent: 2em;
@@ -78,4 +83,58 @@
 .book-reading-display[data-punctuation='strict'] .post-reading-document,
 .book-reading-display[data-punctuation='strict'] .post-reading-document * {
   line-break: strict;
+}
+
+/* Mixed-language lines need room for annotations even inside headings or Latin prose. */
+.book-reading-display .post-reading-document :is(p, li, h1, h2, h3, h4, h5, h6):has(ruby) {
+  line-height: 1.95;
+}
+
+/* The authored anchor wraps the image occurrence, so the anchor spans the media track. */
+.book-reading-display .post-reading-document > :has(> [data-slot='document-image-occurrence']) {
+  grid-column: 1 / -1;
+}
+
+.book-reading-display .post-reading-document [data-slot='document-image-occurrence'] {
+  margin-inline: auto;
+}
+
+/* Tables that use the plain renderer, including marked cells, also need room for each column. */
+.book-reading-display .document-table-scroll:not(.wide-document-table-scroll) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.book-reading-display .document-table-scroll:not(.wide-document-table-scroll) > table {
+  inline-size: max-content;
+  min-inline-size: 100%;
+  table-layout: auto;
+}
+
+.book-reading-display .document-table-scroll :is(th, td) {
+  min-inline-size: min(8ch, 100cqi);
+  max-inline-size: min(32ch, 100cqi);
+}
+
+@container book-reader (max-width: 24rem) {
+  /* Keep chapter actions in reading order and give each translated label the full measure. */
+  [data-slot='reading-content'] > .book-reading-display ~ nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-slot='reading-content'] > .book-reading-display ~ nav > :is(a, button) {
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+}
+
+@media (max-height: 28rem) {
+  /* At high zoom, the pinned panels can otherwise occupy the remaining reading area. */
+  [data-slot='hosted-book-reader'] [data-slot='reading-position'],
+  .book-reading-display [data-slot='post-reading-controls'],
+  [data-slot='reading-content'] > .book-reading-display ~ nav {
+    position: static;
+  }
 }
