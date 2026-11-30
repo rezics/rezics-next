@@ -7,7 +7,7 @@ import { approveRealmClaim } from '../../src/access/realm-claim.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { readOwnRealmClaim, type RealmClaimStatus } from '../../src/community/realm-claim-status.ts';
 import { requestRealmClaim } from '../../src/community/realm-continuity.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority } from '../content/support/disclosure-fixtures.ts';
 import {
@@ -342,15 +342,39 @@ test('simultaneous approval and withdrawal cannot both end the same exact claim'
     await system.database.pool.query('SELECT access.advance_current_resource_roles($1)', [at]);
     const pending = await requestRealmClaim(deps(), claimant().actor, realmId, context());
     const { requestId } = pending.value;
-    return { realmId, requestId, exact: `${base(realmId)}/${requestId}` };
+    return {
+      realmId,
+      requestId,
+      orphanedAt: pending.value.orphanedAt,
+      exact: `${base(realmId)}/${requestId}`,
+    };
   }
 
   const control = await prepareClaim();
   const allowed = await request('POST', `${control.exact}:approve`, approver.bearer);
   expect(allowed.status, await allowed.clone().text()).toBe(200);
-  expect(await allowed.json()).toMatchObject({
-    claim: { realmId: control.realmId, requestId: control.requestId, state: 'owned' },
+  const approval = {
+    realmId: control.realmId,
+    requestId: control.requestId,
+    claimantAccountId: claimant().actor.accountId,
+    state: 'owned',
+  };
+  expect(await allowed.json()).toEqual({
+    claim: {
+      ...approval,
+      orphanedAt: new Date(control.orphanedAt).toISOString(),
+      approvedAt: at,
+    },
   });
+  const events = await system.database.pool.query(
+    `SELECT data FROM core.outbox WHERE partition_no=$1 AND subject=$2
+      AND type='com.rezics.access.realm.claim.approve.v1'`,
+    [partitionOf(routeOf(control.realmId)!), control.realmId],
+  );
+  expect(events.rows).toEqual([
+    { data: { ...approval, orphanedAt: control.orphanedAt, approvedAt: expect.any(String) } },
+  ]);
+  expect(new Date(events.rows[0]!.data.approvedAt).toISOString()).toBe(at);
 
   const { exact } = await prepareClaim();
   const [withdraw, approve] = await Promise.all([
