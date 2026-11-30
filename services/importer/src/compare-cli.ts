@@ -27,7 +27,7 @@ const USAGE = [
   '       rezics-import compare --bangumi-person <source/generation/person:N> --vndb-person <source/generation/sN>',
   '       --state <sqlite-path> --api <https-origin> [--json]',
   '       rezics-import compare --help',
-  'Pages default to 20 rows. Preview comparison is offline by default. Public review modes leave catalogue and importer state unchanged.',
+  'Pages default to 20 rows. Preview comparison is local and offline by default. Public review uses read-only requests, never imports, and never writes import state.',
 ].join('\n');
 
 export type CompareCliResult = Readonly<{ code: number; stdout: string; stderr: string; openHandles: number }>;
