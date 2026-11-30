@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import type { KernelClient } from '@rezics/client';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,6 +8,7 @@ import {
   readingOverviewExample,
   type ReadingExampleDomain,
   type ReadingExampleState,
+  type ReadingOverviewExample,
 } from '../src/kernel/fake/reading-overview';
 import { ratingsFixtures } from '../src/kernel/fake/ratings';
 import { BookShelfLink } from '../src/books/catalogue/shelf-link';
@@ -14,6 +16,7 @@ import { hostedBookSubjectHref } from '../src/books/reader/address';
 import { LiteraryReader } from '../src/features/catalogue/literary-reader/view';
 import { LiteraryOverviewDestinations } from '../src/features/catalogue/literary-reader/overview';
 import { literaryWorkIdentity } from '../src/features/catalogue/literary-reader/model';
+import { literaryAddress } from '../src/features/catalogue/literary-reader/navigation';
 import { subjectTabs } from '../src/features/pages/views';
 import { threadLocation } from '../src/threads/thread-href';
 import { ReadingCommunity } from '../src/features/pages/reading-community';
@@ -45,8 +48,13 @@ const [
   import('../src/features/pages/subject-reactions-view'),
 ]);
 
-async function renderPage(domain: ReadingExampleDomain, state: ReadingExampleState = 'rich') {
+async function renderPage(
+  domain: ReadingExampleDomain,
+  state: ReadingExampleState = 'rich',
+  prepare?: (fixture: ReadingOverviewExample) => Promise<void>,
+) {
   const fixture = readingOverviewExample(domain, state);
+  await prepare?.(fixture);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], { state: 'signed-out' });
   client.setQueryData(['exposure', 'anonymous'], ['personal_library']);
@@ -168,6 +176,59 @@ for (const domain of ['book', 'game', 'anime'] as const) {
   });
 }
 
+test('Book Overview keeps admitted bibliography and reading destinations after catalogue metadata times out', async () => {
+  const { includeReleasedWorkCatalogue } = await import('../src/features/pages/subject-page-composition');
+  const retiredLabel = 'Old catalogue word count label';
+  const { html, fixture } = await renderPage('book', 'rich', async (fixture) => {
+    const { catalogue, ...current } = fixture.page;
+    const { subject } = fixture.publicRead;
+    const signal = new AbortController().signal;
+    const client = {
+      definitions: {
+        releases: ({ digest }: { digest: string }) => ({
+          async get(options: { fetch: { signal: AbortSignal } }) {
+            expect(digest).toBe(subject.release);
+            expect(options.fetch.signal).toBe(signal);
+            throw new DOMException('Catalogue read timed out', 'TimeoutError');
+          },
+        }),
+      },
+    } as unknown as KernelClient;
+    const page = await includeReleasedWorkCatalogue(client, current, subject, undefined, signal);
+    expect(page.catalogue).toEqual({ state: 'unavailable', type: subject.type });
+    expect(page.reads).toBe(current.reads);
+
+    const definitions = catalogue!.definitions!;
+    fixture.page = {
+      ...page,
+      catalogue: {
+        ...page.catalogue!,
+        definitions: {
+          ...definitions,
+          properties: {
+            ...definitions.properties,
+            'schema:wordCount': { ...definitions.properties['schema:wordCount']!, labels: { en: retiredLabel } },
+          },
+        },
+      },
+    };
+  });
+  const editions = literaryAddress({
+    id: fixture.identity.id,
+    label: '',
+    locale: 'en',
+    view: 'editions',
+    context: fixture.page.context,
+  });
+  expect(html).toContain(fixture.identity.title);
+  expect(html).toContain('Mira Chen');
+  expect(html).toContain(`href="${hostedBookSubjectHref(fixture.identity.id, 'en')}"`);
+  expect(html).toContain(`href="${editions}"`);
+  expect(html).toContain(m.literary_grain_unavailable());
+  expect(html).not.toContain(retiredLabel);
+  expect(html).not.toContain('href="/en/library?type=schema%3ABook"');
+});
+
 test('community destinations retain population and return, distinguish supplied counts and omit closed views', () => {
   const base = '/en/subjects/00000000-0000-4000-8000-000000007803/the-last-observatory';
   const realm = '00000000-0000-4000-8000-000000000001';
@@ -255,7 +316,8 @@ test('shelf links preserve admitted names and languages while both literary cons
     <LiteraryOverviewDestinations
       locale="en"
       subject={fixture.identity.id}
-      readingType="schema:Book"
+      hostedReader
+      shelfType="schema:Book"
       views={['contents', 'editions', 'relations']}
     />,
   );

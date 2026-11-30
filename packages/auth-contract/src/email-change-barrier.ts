@@ -14,9 +14,19 @@ export type EmailChangeBarrierReceipt = Readonly<{
 
 export type EmailChangeCompletionRequest = EmailChangeBarrierRequest & EmailChangeBarrierReceipt;
 
+/** Exact native Security principal admitted with the immutable applying claim. */
+export type EmailChangePrincipal = Readonly<{
+  accountId: string;
+  clientId: string;
+  scopes: readonly string[];
+  requestedBy: null;
+  authnEpoch: number;
+}>;
+
 export type EmailChangeBarrierProof = EmailChangeBarrierRequest &
   Readonly<{
     purpose: 'email-change';
+    principal: EmailChangePrincipal;
     digest: string;
     /** Original admission expiry. Exact committed continuation never renews it. */
     expiresAt: string;

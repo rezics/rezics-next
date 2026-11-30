@@ -1,11 +1,16 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { AUTH_MANAGEMENT_SCOPES, securityResponseLimits, securityScopeLimit } from '@rezics/auth-contract';
 import type { Pool, PoolClient } from 'pg';
 import type { EmailChangeDeliveryKey, EmailChangeDeliveryKind } from './email-change-delivery.ts';
+import { securityScopes } from './security-response-bounds.ts';
 
 const challengeLifetime = '15 minutes';
 const tokenPattern = /^[a-zA-Z0-9_-]{43}$/;
 const operationPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// These are the addresses accepted by the pinned Better Auth email sign-in
+// endpoint. An address usable only for receiving mail cannot replace a login.
+const nativeSignInEmailPattern = /^(?:[a-z0-9_'+-]+\.)*[a-z0-9_'+-]*[a-z0-9_+-]@(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}$/;
 
 export type EmailChangePurpose = 'current' | 'new';
 type AttemptIdentity = {
@@ -16,6 +21,7 @@ type AttemptIdentity = {
   currentConfirmed: boolean;
   newConfirmed: boolean;
   expiresAt: Date;
+  admissionExpiresAt: Date | null;
   sourceSessionId: string | null;
   appliedEpoch: number | null;
   receiptId: string | null;
@@ -38,8 +44,16 @@ export type EmailChangeChallenge = EmailChangeDeliveryKey & {
   token: string;
   expiresAt: Date;
 };
+export type EmailChangePrincipal = {
+  accountId: string;
+  clientId: string;
+  scopes: string[];
+  requestedBy: null;
+  authnEpoch: number;
+};
 export type EmailChangeProof = {
   attempt: EmailChangeAttempt;
+  principal: EmailChangePrincipal | null;
   claimDigest: string;
   nativeApplied: boolean;
   currentTokenHash: string | null;
@@ -49,16 +63,18 @@ type Key = { accountId: string; operationId: string };
 type OwnerKey = { accountId: string; operationId?: string };
 type ActiveKey = Key & { fromEpoch: number };
 type ApplyKey = ActiveKey & { sourceSessionId: string };
+type PrincipalInput = Omit<EmailChangePrincipal, 'scopes'> & { scopes: readonly string[] };
+type PrepareApplyKey = ApplyKey & { principal: PrincipalInput; admissionExpiresAt: Date };
 type ResultKey = Key & { appliedEpoch: number; receiptId: string };
-type ActiveAttemptRow = ActiveAttempt & {
-  currentTokenHash: Buffer | null;
-  newTokenHash: Buffer;
-  claimDigest: string;
+type ClaimRow = {
+  addressClaimDigest: string;
+  sourceClientId: string | null;
+  sourceScopes: string[] | null;
+  boundClaimDigest: string | null;
   live: boolean;
 };
-type AttemptRow =
-  | ActiveAttemptRow
-  | (TerminalAttempt & { currentTokenHash: null; newTokenHash: null; claimDigest: string; live: boolean });
+type ActiveAttemptRow = ActiveAttempt & ClaimRow & { currentTokenHash: Buffer | null; newTokenHash: Buffer };
+type AttemptRow = ActiveAttemptRow | (TerminalAttempt & ClaimRow & { currentTokenHash: null; newTokenHash: null });
 type Owner = {
   accountId: string;
   email: string | null;
@@ -69,19 +85,24 @@ type Owner = {
 const projection = `account_id AS "accountId",operation_id AS "operationId",from_epoch AS "fromEpoch",
   current_email AS "currentEmail",new_email AS "newEmail",from_verified AS "fromVerified",
   current_confirmed AS "currentConfirmed",new_confirmed AS "newConfirmed",expires_at AS "expiresAt",state,
-  source_session_id AS "sourceSessionId",applied_epoch AS "appliedEpoch",receipt_id AS "receiptId",
+  admission_expires_at AS "admissionExpiresAt",source_session_id AS "sourceSessionId",
+  applied_epoch AS "appliedEpoch",receipt_id AS "receiptId",
   notice_status AS "noticeStatus",current_token_hash AS "currentTokenHash",new_token_hash AS "newTokenHash",
-  claim_digest AS "claimDigest",expires_at>statement_timestamp() AS live`;
+  claim_digest AS "addressClaimDigest",source_client_id AS "sourceClientId",source_scopes AS "sourceScopes",
+  bound_claim_digest AS "boundClaimDigest",expires_at>statement_timestamp() AS live`;
 
 export function normalizeEmailChangeAddress(value: string): string | null {
   const email = value.toLowerCase();
-  return email.length <= 254 && emailPattern.test(email) ? email : null;
+  return email.length <= 254 && nativeSignInEmailPattern.test(email) ? email : null;
 }
 
 function snapshot({
   currentTokenHash: _current,
   newTokenHash: _new,
-  claimDigest: _digest,
+  addressClaimDigest: _addressDigest,
+  sourceClientId: _clientId,
+  sourceScopes: _scopes,
+  boundClaimDigest: _boundDigest,
   live: _live,
   ...attempt
 }: AttemptRow) {
@@ -91,6 +112,24 @@ function snapshot({
 const hash = (token: string) => createHash('sha256').update(token).digest();
 const sameOwnerAddress = (owner: Owner, attempt: AttemptRow) =>
   owner.email === attempt.currentEmail && owner.emailVerified === attempt.fromVerified;
+
+function capturePrincipal({ principal, accountId, fromEpoch }: PrepareApplyKey): EmailChangePrincipal | null {
+  const { clientId, scopes, requestedBy, authnEpoch } = principal;
+  if (
+    principal.accountId !== accountId ||
+    authnEpoch !== fromEpoch ||
+    requestedBy !== null ||
+    typeof clientId !== 'string' ||
+    !clientId ||
+    clientId.length > securityResponseLimits.id ||
+    clientId.includes('\0') ||
+    !securityScopes(scopes, securityScopeLimit()) ||
+    new Set(scopes).size !== scopes.length ||
+    !scopes.includes(AUTH_MANAGEMENT_SCOPES.security[0])
+  )
+    return null;
+  return { accountId, clientId, scopes: [...scopes], requestedBy, authnEpoch };
+}
 
 export function emailChangeDeliveryKey<Kind extends EmailChangeDeliveryKind>(
   key: Key,
@@ -234,7 +273,12 @@ export function createEmailChangeStore(database: Pool, issuerSecret: string) {
 
       return transaction(database, connection, async (active) => {
         const owner = await lockEmailChangeOwner(active, input.accountId);
-        if (!owner?.email || !normalizeEmailChangeAddress(owner.email) || owner.email.toLowerCase() === newEmail)
+        if (
+          !owner?.email ||
+          owner.email.length > 254 ||
+          !emailPattern.test(owner.email) ||
+          owner.email.toLowerCase() === newEmail
+        )
           return null;
 
         const existing = await readRow(active, { accountId: input.accountId }, true);
@@ -321,7 +365,17 @@ export function createEmailChangeStore(database: Pool, issuerSecret: string) {
       const { nativeApplied, ...attempt } = row;
       return {
         attempt: snapshot(attempt),
-        claimDigest: row.claimDigest,
+        principal:
+          row.sourceClientId === null || row.sourceScopes === null
+            ? null
+            : {
+                accountId: row.accountId,
+                clientId: row.sourceClientId,
+                scopes: row.sourceScopes,
+                requestedBy: null,
+                authnEpoch: row.fromEpoch,
+              },
+        claimDigest: row.boundClaimDigest ?? row.addressClaimDigest,
         nativeApplied,
         currentTokenHash: row.currentTokenHash?.toString('hex') ?? null,
         newTokenHash: row.newTokenHash?.toString('hex') ?? null,
@@ -360,21 +414,53 @@ export function createEmailChangeStore(database: Pool, issuerSecret: string) {
       });
     },
 
-    async prepareApply(input: ApplyKey, connection?: PoolClient): Promise<EmailChangeAttempt | null> {
+    async prepareApply(input: PrepareApplyKey, connection?: PoolClient): Promise<EmailChangeAttempt | null> {
+      const principal = capturePrincipal(input);
+      const reviewedDeadline = new Date(input.admissionExpiresAt.getTime());
+      if (!principal || !Number.isFinite(reviewedDeadline.getTime())) return null;
+      const { accountId, operationId, fromEpoch, sourceSessionId } = input;
       return transaction(database, connection, async (active) => {
-        const owner = await lockEmailChangeOwner(active, input.accountId);
-        const row = owner && (await readRow(active, input, true));
-        if (!owner || !row || row.fromEpoch !== input.fromEpoch || !sameOwnerAddress(owner, row)) return null;
-        if (row.state === 'applying') return row.sourceSessionId === input.sourceSessionId ? snapshot(row) : null;
+        const owner = await lockEmailChangeOwner(active, accountId);
+        const row = owner && (await readRow(active, { accountId, operationId }, true));
+        if (!owner || !row || row.fromEpoch !== fromEpoch || !sameOwnerAddress(owner, row)) return null;
+        const admissionExpiresAt =
+          row.admissionExpiresAt ?? new Date(Math.min(row.expiresAt.getTime(), reviewedDeadline.getTime()));
+        const boundDigest = createHmac('sha256', issuerSecret)
+          .update(
+            JSON.stringify([
+              'auth-email-change-principal-v1',
+              row.addressClaimDigest,
+              sourceSessionId,
+              principal.accountId,
+              principal.clientId,
+              principal.scopes,
+              principal.requestedBy,
+              principal.authnEpoch,
+              admissionExpiresAt.toISOString(),
+            ]),
+          )
+          .digest('hex');
+        if (row.state === 'applying')
+          return row.sourceSessionId === sourceSessionId && row.boundClaimDigest === boundDigest ? snapshot(row) : null;
         if (row.state !== 'pending' || !row.live || !row.currentConfirmed || !row.newConfirmed) return null;
-        await active.query('SELECT auth_assert_session_capacity($1,true)', [input.accountId]);
+        await active.query('SELECT auth_assert_session_capacity($1,true)', [accountId]);
         if (!(await addressAvailable(active, row.newEmail))) return null;
 
         const updated = (
           await active.query<AttemptRow>(
-            `UPDATE auth_email_change SET state='applying',source_session_id=$3
-             WHERE account_id=$1 AND operation_id=$2 AND expires_at>statement_timestamp() RETURNING ${projection}`,
-            [input.accountId, input.operationId, input.sourceSessionId],
+            `UPDATE auth_email_change SET state='applying',source_session_id=$3,
+             source_client_id=$4,source_scopes=$5,bound_claim_digest=$6,admission_expires_at=LEAST(expires_at,$7::timestamptz)
+             WHERE account_id=$1 AND operation_id=$2 AND LEAST(expires_at,$7::timestamptz)>clock_timestamp()
+             RETURNING ${projection}`,
+            [
+              accountId,
+              operationId,
+              sourceSessionId,
+              principal.clientId,
+              principal.scopes,
+              boundDigest,
+              reviewedDeadline,
+            ],
           )
         ).rows[0];
         return updated ? snapshot(updated) : null;

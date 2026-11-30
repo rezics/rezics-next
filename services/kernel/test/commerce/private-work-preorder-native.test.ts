@@ -11,6 +11,7 @@ import {
   readOrder,
   readOrderEntitlement,
   readOrderFirstPaid,
+  readOrderPaidDisposition,
   readOrderTransactions,
 } from '../../src/commerce/store.ts';
 import { readCurrentWorkBuyout } from '../../src/commerce/work-buyout-buyer.ts';
@@ -283,6 +284,7 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       offerRevision: quote.revision,
     };
     const readFirstPaid = () => readOrderFirstPaid(pool, firstPaidBinding);
+    const readPaidDisposition = () => readOrderPaidDisposition(pool, firstPaidBinding);
     expect(order).toMatchObject({
       settlement: 'pending',
       offerId: quote.id,
@@ -310,7 +312,18 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     if (!settlement.changed) throw new Error('Expected the original paid settlement command receipt');
     const firstPaid = { firstPaidAt: paid.observedAt, transactionId: settlement.transactionId };
     expect(await readFirstPaid()).toEqual(firstPaid);
+    const confirmed = { ...firstPaid, disposition: { state: 'confirmed', observedAt: paid.observedAt } };
+    expect(await readPaidDisposition()).toEqual(confirmed);
     expect(await commands.applyCheckoutSnapshot(paid, paymentKey)).toMatchObject({ changed: true, replayed: true });
+    expect(await commands.applyCheckoutSnapshot(paid, key())).toEqual({ changed: false });
+    // A paid order from before the disposition migration already has its immutable first-paid witness.
+    await pool.query(
+      'UPDATE commerce.purchase_order SET paid_disposition=NULL, paid_disposition_at=NULL WHERE (route,order_id)=($1,$2)',
+      [route, order.id],
+    );
+    expect(await readPaidDisposition()).toEqual({ ...firstPaid, disposition: null });
+    expect(await commands.applyCheckoutSnapshot(paid, key())).toMatchObject({ changed: true });
+    expect(await readPaidDisposition()).toEqual(confirmed);
     expect(await commands.applyCheckoutSnapshot(paid, key())).toEqual({ changed: false });
     const replay = await purchase();
     expect(replay).toMatchObject({ id: order.id, settlement: 'paid', checkoutSessionId: session });
@@ -523,7 +536,8 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       code: 'benefit_already_owned',
     });
     fake.refundRemaining(session, 'remaining');
-    expect(await commands.applyCheckoutSnapshot(await stripe.readCheckout(session), key())).toMatchObject({
+    const refunded = await stripe.readCheckout(session);
+    expect(await commands.applyCheckoutSnapshot(refunded, key())).toMatchObject({
       changed: true,
     });
     expect(await readOrder(pool, route, order.id)).toMatchObject({
@@ -532,6 +546,10 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       workBuyout: terms,
     });
     expect(await readFirstPaid()).toEqual(firstPaid);
+    expect(await readPaidDisposition()).toEqual({
+      ...firstPaid,
+      disposition: { state: 'refund', observedAt: refunded.observedAt },
+    });
     expect(await readOrderEntitlement(pool, route, order.id)).toMatchObject({
       id: entitlement.id,
       revision: 2,
