@@ -94,31 +94,36 @@ dependent item; no idle manager or approval relay is required.
 
 ## Worktree lifecycle
 
-Use the primary checkout for target integration. Before starting independent work, give its owner a named
-branch and linked worktree for source, tracked documentation and acceptance fixtures. Reuse that worktree
-for the same outcome. Run checks that need source isolation in a separate checkout.
+The primary checkout integrates and publishes `dev`. Start each independent assignment from the current
+`origin/dev` in one named branch and linked worktree. Write source, tracked documentation and acceptance
+fixtures in that checkout. Reuse it until the outcome lands. Run checks that need source isolation in a
+separate checkout.
 
-Integrate and run the smallest relevant check locally before publishing the target branch. Use an isolated
-checkout from the current published target if concurrent edits prevent the primary checkout from advancing.
-Record the overlap and fast-forward the primary checkout when the affected work has been integrated.
+1. Read the assigned outcome, commits, staged and unstaged changes, relevant untracked files and handoff.
+   Read the actual changes in their owning modules. Resolve overlaps against the current contract and bring
+   every intended change into a coherent increment on `dev`. For outcomes already delivered, identify the
+   covering commit and the affected entry point. Keep separate unfinished assignments in their owning
+   worktree and branch, with a specific next action.
+2. Integrate the whole batch locally and run the smallest relevant check before publishing `dev`. Reuse
+   matching evidence. Repeat a check only when a change invalidates its result. If concurrent edits keep
+   the primary checkout occupied, use an isolated integration checkout from the current `origin/dev`
+   and fast-forward the primary after those edits have been integrated. Confirm the published target
+   against the live Origin head.
+3. Record the source, covered outcomes, published commit and focused check. Confirm that the worktree is
+   clean, its evidence is still available and its owners and check processes have released it. Remove the
+   worktree, its local branch and any published task branch. Retire the completed task's temporary tags,
+   stashes, snapshots and recovery refs using their recorded identities. Use the expected old tip when
+   deleting a ref that another writer could advance. Verify the checkout and refs are gone.
 
-For a consolidation batch, finish the source changes and resolve their overlaps before checking the combined
-candidate. Repeat a check only when a fix or a changed input makes its earlier result inapplicable.
+The completed outcome and its required history live on `dev`. Closure removes temporary history pointers,
+including duplicate local and remote task names. Do not create a backup branch, stash, bundle, or archival
+ref as a substitute for merging. Use existing archives solely to recover unfinished source and remove them
+once their outcomes are published. List any work still open with its owner and next action. Preserve the
+maintained release and legacy reference names.
 
-Before consolidating a worktree, read the assignment and inspect its commits, staged and unstaged changes,
-relevant untracked files, and handoff evidence. Use Git comparisons to locate differences. The responsible
-owner reads the changes in context, resolves overlaps in the owning modules, and integrates coherent
-increments into their targets. For an outcome the target already delivers, identify the corresponding
-implementation and check the affected entry point.
-
-Record the source, target revision, and smallest check that confirms each outcome on the target. Keep unfinished
-work available in its worktree with its owner and next runnable step. Use existing stashes and archive
-references as recovery inputs and retain them while they contain unfinished work.
-
-Remove a worktree once all its assigned work is integrated, minimally verified, and published. Immediately before
-ordinary removal, confirm the recorded integration, a clean worktree, and continued access to evidence and
-scripts. Confirm that no active task still needs the checkout. Retire its temporary branches and recovery references
-once the recorded target covers each source and their owners have finished using them.
+Check transports and frozen check workspaces follow the [check custody protocol](../../scripts/README.md#trusted-check-run-settlement).
+Keep check results and source disposition distinct. A source retirement record does not establish that a check ran
+or passed.
 
 ## Local Codex launch permissions
 

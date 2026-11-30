@@ -867,22 +867,29 @@ remain separate questions for the existing compiler/health chain; this cohort su
    links; the overlay does not broaden to every tracked file.
    Decision: fetched Git overlays include only frozen regular candidates whose permissions differ from the frozen index
    tree's checkout mode; exact source verification remains authoritative.
-   A check publishes only after a live origin branch advertisement proves that the selected HEAD, dev commit and
-   staged tree are already reachable from public branches. Private inputs or unavailable proof select the same
-   native pack and rsync transfer directly to the check host, without creating a publication journal.
+   Native checks default to a Git pack and rsync transfer directly to the check host. The standard command and
+   disposable worktrees create no Origin check refs or publication journals. An explicit compatibility publisher
+   still requires a durable journal and a live Origin branch advertisement proving that the selected HEAD,
+   dev commit and staged tree are already reachable from public branches. Private inputs or unavailable proof
+   select direct transfer.
    GitHub publication retries the same candidate/ref once after 250 ms within one absolute preparation deadline
    (the configured 900-second default). Each failed push reports its exit/signal status and credential-redacted stderr;
    final failure retains full snapshot upload. Local authentication never enters a manifest or host checkout.
    An owner-only journal under `.temp/check-git-publications` records intent before pushing, including a lost response
    or failed manifest write. Ordinary terminal runs release only their exact candidate with a compare-and-delete lease;
-   cleanup runs after result delivery and cannot change the result. Disposable check-run worktrees transfer a native
-   Git pack directly to the check host. Their removal preserves any existing publication journal until its exact
-   owner releases it. Explicitly retained refs require controller settlement through
+   cleanup runs after result delivery and cannot change the result. Worktree removal preserves any existing
+   publication journal until its exact owner releases it. Explicitly retained refs require controller settlement through
    `releaseCheckGit(workspace, manifestOrJournalPath, { settled: true })`.
-   For archived publishers, recover the original journal from the owning checkout or its private backup. Verify its
-   origin, ref and candidate against the live advertisement, confirm terminal ownership, then use the same release
-   path. A receiver cache identifies its fetched commit by physical run. Archival retirement still requires the
-   publisher's binding to the exact origin ref, including its retention state.
+   Recover any existing publisher journal from its owning checkout and use the same release path. A receiver
+   cache identifies a fetched commit by physical run. It does not supply the publisher's original ref or journal.
+   For an abandoned historical publication without a journal, the maintainer may retire the Git ref as source
+   maintenance after the publisher epoch is closed. Pin the live Origin advertisement and the published `dev`
+   head. For each exact ref and candidate, require its full tree and every parent history on `dev`. Confirm
+   terminal receiver custody if available. For an unjoined historical candidate, establish that its publisher
+   epoch is closed, the maximum check lifetime has elapsed, and registered active readers and retained
+   publications do not claim that ref. Use the advertised candidate as the expected old value on deletion
+   and verify the live advertisement afterward. Record the covered source and retirement evidence without
+   retaining a new ref or claiming an original journal, native result, or check settlement.
    Ref release keeps its two-second foreground bound. Explicit deadline cancellation records the absolute deadline,
    elapsed time and actual Git exit/signal separately from genuine Git rejection; the owned transport group is stopped
    and reaped. Deferred custody retains its first and latest failure and becomes eligible after 60 seconds; eligibility

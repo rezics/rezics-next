@@ -4065,7 +4065,22 @@ test.each([
       );
       chmodSync(hook, 0o755);
     }
-    const result = await remote(fixture.env, directory);
+    const command = `
+      import { remoteCheck, readHosts } from ${JSON.stringify(remoteCheck)};
+      process.exitCode = await remoteCheck({
+        hosts: readHosts(process.env.KERNEL_CHECK_REMOTE),
+        workspace: ${JSON.stringify(directory)},
+        publishGitSnapshot: true,
+        command: ['bun', 'test'],
+      }, new AbortController().signal);
+    `;
+    const check = Bun.spawn([process.execPath, '--eval', command], {
+      env: fixture.env,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    });
+    const [code, stderr] = await Promise.all([check.exited, new Response(check.stderr).text()]);
+    const result = { code, stderr };
     expect(result.code, result.stderr).toBe(commandExit);
     const fetched = fixture.events().filter((event) => event.kind === 'github-fetch');
     expect(fetched).toHaveLength(gitFetchExit === 0 ? 2 : 1);
@@ -4121,7 +4136,7 @@ test.each(['push', 'fetch', 'pack'])('a disposable worktree remains removable wi
         workspace: ${JSON.stringify(frozen)},
         runtimeProducer: ${JSON.stringify(candidate)},
         reuseGitSnapshotCache: false,
-        publishGitSnapshot: ${mode !== 'pack'},
+        ${mode === 'pack' ? '' : 'publishGitSnapshot: true,'}
         command: ['bun', 'test'],
       }, new AbortController().signal);
     `;
