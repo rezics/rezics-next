@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { createKernelClient } from '../src/index.ts';
 
 test.each(['text', 'envelope'])('generated archive %s upload sends the reviewed revision', async (format) => {
@@ -33,12 +33,18 @@ test.each(['text', 'envelope'])('generated archive %s upload sends the reviewed 
     ),
   });
   const archive = { manifest: { version: 2 }, records: [{ section: 'labels', normalized_name: 'chosen' }] };
+  expectTypeOf<Parameters<typeof client.libraryArchiveMerges.post>[0]>().toEqualTypeOf<
+    string | Blob | { manifest: Record<string, unknown>; records: Record<string, unknown>[] }
+  >();
   const raw = JSON.stringify(archive, null, 2);
   const upload = await client.libraryArchiveMerges.post(format === 'text' ? raw : archive, {
     headers: { 'idempotency-key': 'upload-reviewed-archive' },
   });
   if (!upload.data) throw new Error('upload unavailable');
   const owner = client.libraryArchiveMerges({ id: upload.data.uploadId });
+  expectTypeOf<Parameters<typeof owner.apply.post>[0]>().toEqualTypeOf<{
+    items: { ordinal: number; reviewRevision: number }[];
+  }>();
   const preview = await owner.preview.get({ query: { limit: 1 } });
   const row = preview.data?.records[0];
   if (!row) throw new Error('preview unavailable');
