@@ -253,13 +253,13 @@ export async function mediaRealmDownloadFixture() {
       valid: '(,)',
     });
   }
-  async function allowGrantor(resourceId: string) {
+  async function allowGrantor(resourceId: string, actions: readonly string[] = []) {
     const route = routeOf(resourceId);
     if (route === null) throw new Error(`Invalid grant resource ${resourceId}`);
     await db.admin.query(
       `INSERT INTO access.resource_grant(route,resource_id,subject_id,subject_role,action,valid,transaction_id,subject_kind)
-       VALUES ($1,$2,$3,'','access:grant','(,)'::tstzrange,$4,'identity') ON CONFLICT DO NOTHING`,
-      [route, resourceId, governor.accountId, newId(route)],
+       SELECT $1,$2,$3,'',action,'(,)'::tstzrange,$4,'identity' FROM unnest($5::text[]) AS action ON CONFLICT DO NOTHING`,
+      [route, resourceId, governor.accountId, newId(route), ['access:grant', ...actions]],
     );
   }
   async function revoke(resourceId: string, accountId: string, grantActions: readonly string[]) {
@@ -339,6 +339,43 @@ export async function mediaRealmDownloadFixture() {
   const storage = createMediaStorage();
   const imageJob = createImageJob(db.pool, storage.storage);
 
+  async function reserveImage(uploader: MediaRealmPerson, threadId: string) {
+    const reservationRequestId = receiptKey();
+    const media = (
+      await checked(
+        'POST',
+        '/v1/media',
+        {
+          containerId: threadId,
+          purpose: 'post-image',
+          mediaType: 'image/png',
+          byteCount: bytes.byteLength,
+          sha256,
+        },
+        201,
+        { bearer: uploader.websiteBearer, key: reservationRequestId },
+      )
+    ).media;
+    expect(routeOf(media.id)).toBe(routeOf(threadId));
+    await storage.storage.put(media.key, bytes, { mediaType: 'image/png' });
+    await checked(
+      'POST',
+      `/v1/media/${media.id}:complete`,
+      {
+        containerId: threadId,
+        reservationRequestId,
+        byteCount: bytes.byteLength,
+        sha256,
+      },
+      200,
+      { bearer: uploader.websiteBearer },
+    );
+    const processed = await imageJob.process(media.id);
+    expect(processed.state).toBe('available');
+    expect(processed.variants.length).toBeGreaterThan(0);
+    return { media, reservationRequestId };
+  }
+
   async function uploadImage(uploader: MediaRealmPerson, boardId: string, title: string): Promise<NativeImage> {
     const boardRoute = routeOf(boardId);
     if (boardRoute === null) throw new Error(`Invalid native media fixture board ${boardId}`);
@@ -369,39 +406,7 @@ export async function mediaRealmDownloadFixture() {
     ).thread;
     expect(thread.route).toBe(target.route);
     expect(routeOf(thread.id)).toBe(target.route);
-    const reservationRequestId = receiptKey();
-    const media = (
-      await checked(
-        'POST',
-        '/v1/media',
-        {
-          containerId: thread.id,
-          purpose: 'post-image',
-          mediaType: 'image/png',
-          byteCount: bytes.byteLength,
-          sha256,
-        },
-        201,
-        { bearer: uploader.websiteBearer, key: reservationRequestId },
-      )
-    ).media;
-    expect(routeOf(media.id)).toBe(routeOf(thread.id));
-    await storage.storage.put(media.key, bytes, { mediaType: 'image/png' });
-    await checked(
-      'POST',
-      `/v1/media/${media.id}:complete`,
-      {
-        containerId: thread.id,
-        reservationRequestId,
-        byteCount: bytes.byteLength,
-        sha256,
-      },
-      200,
-      { bearer: uploader.websiteBearer },
-    );
-    const processed = await imageJob.process(media.id);
-    expect(processed.state).toBe('available');
-    expect(processed.variants.length).toBeGreaterThan(0);
+    const { media, reservationRequestId } = await reserveImage(uploader, thread.id);
     const post = await checked(
       'POST',
       `/v1/threads/${thread.id}/posts`,
@@ -444,8 +449,7 @@ export async function mediaRealmDownloadFixture() {
   await grant(alice.accountId, protectedRealm.realmId, ['realm:read', 'realm:participate']);
   await grant(alice.accountId, protectedRealm.boardId, ['board:read', 'thread:create']);
   const privateImage = await uploadImage(alice, protectedRealm.boardId, 'Protected Realm media post');
-  await allowGrantor(privateImage.id);
-  await grant(alice.accountId, protectedRealm.boardId, ['board:read']);
+  await allowGrantor(privateImage.id, ['media:read']);
   await grant(alice.accountId, privateImage.id, ['media:read']);
   await grant(bob.accountId, protectedRealm.realmId, ['realm:read']);
   await grant(bob.accountId, protectedRealm.boardId, ['board:read']);
@@ -457,7 +461,7 @@ export async function mediaRealmDownloadFixture() {
   await grant(alice.accountId, publicRealm.boardId, ['board:read', 'thread:create']);
   await grant(alice.accountId, publicRealm.realmId, ['realm:participate']);
   const publicRealmImage = await uploadImage(alice, publicRealm.boardId, 'Public Realm media post');
-  await allowGrantor(publicRealmImage.id);
+  await allowGrantor(publicRealmImage.id, ['media:read']);
   await grant(bob.accountId, publicRealm.boardId, ['board:read']);
   await grant(bob.accountId, publicRealmImage.id, ['media:read']);
 
@@ -465,9 +469,11 @@ export async function mediaRealmDownloadFixture() {
     await checked('POST', '/v1/boards', {
       conceptId: concept.id,
       title: 'Native global media board',
+      purpose: 'discussion',
       visibility: 'published',
     })
   ).board;
+  await allowGrantor(globalBoard.id, ['thread:create']);
   const globalImage = await uploadImage(governor, globalBoard.id, 'Global board media post');
 
   async function download(
@@ -501,6 +507,8 @@ export async function mediaRealmDownloadFixture() {
     protectedRealm,
     publicRealm,
     globalBoardId: globalBoard.id as string,
+    conceptId: concept.id as string,
+    reserveImage,
     privateImage,
     publicRealmImage,
     globalImage,
@@ -512,7 +520,6 @@ export async function mediaRealmDownloadFixture() {
     readRealm,
     async close() {
       storage.close();
-      await mutationPool.end();
       await auth.close();
       await db.close();
     },

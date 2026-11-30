@@ -229,7 +229,7 @@ function imageProjection(
   const post = availablePost(thread);
   if (!post || post.mediaIds.length === 0) return { state: 'none', images: [] };
   const selected = post.mediaIds.map((id) => images.get(id));
-  if (selected.some((image) => !image || image.containerId !== post.id)) return { state: 'unavailable', images: [] };
+  if (selected.some((image) => !image || image.containerId !== post.threadId)) return { state: 'unavailable', images: [] };
   return { state: 'available', images: selected as DocumentImagePresentation[] };
 }
 
