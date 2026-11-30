@@ -643537,6 +643537,24 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "primaryLanguage",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "zh-Hant",
+                "zh-Hans",
+                "ja",
+                "ko",
+                "de",
+                "fr",
+                "es"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {

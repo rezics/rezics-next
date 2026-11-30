@@ -224,6 +224,30 @@ export const CANONICAL_SOURCE_SQL = Object.freeze({
   publishHead: `INSERT INTO library.canonical_source_head(route,collection_id,generation) VALUES($1,$2,$3)
       ON CONFLICT(route,collection_id) DO UPDATE SET generation=EXCLUDED.generation`,
   retainedScopes: `SELECT source_fence FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 ORDER BY source_fence LIMIT 2`,
+  retireEmptyLogicalScope: `WITH older AS MATERIALIZED (
+    SELECT s.source_fence,
+      CASE WHEN s.identity->>'generation' ~ '^(0|[1-9][0-9]{0,18})$'
+        THEN (s.identity->>'generation')::numeric END AS generation
+    FROM library.canonical_source_scope s
+    WHERE s.route=$1 AND s.collection_id=$2 AND s.source_fence=ANY($3::text[]) AND s.source_fence<>$4
+      AND s.logical_owner_id=$5 AND s.frontier IS NULL AND s.capture_id IS NULL AND s.committed_revision IS NULL
+      AND s.identity->>'incarnation'=s.collection_id::text || ':everything'
+      AND s.identity->>'ownerEpoch'=$7::integer::text AND s.identity->>'receivingEpoch'=$7::integer::text
+      AND s.identity->>'effectKey'='collection-source:' || s.source_fence
+    FOR UPDATE OF s
+  ), unused AS (
+    SELECT p.source_fence FROM older p
+    WHERE p.generation<$6::bigint
+      AND NOT EXISTS (SELECT 1 FROM library.native_source_capture c
+        WHERE c.route=$1 AND c.collection_id=$2 AND c.account_id=$5 AND c.incarnation=$2::uuid::text || ':everything'
+          AND c.generation=CASE WHEN p.generation<$6::bigint THEN p.generation::bigint END
+          AND c.scope='private_builtin' AND c.owner_epoch=$7 AND c.receiving_epoch=$7::integer::bigint
+          AND c.effect_key='collection-source:' || p.source_fence)
+    ORDER BY p.source_fence LIMIT 1
+  )
+  DELETE FROM library.canonical_source_scope s USING unused u
+  WHERE s.route=$1 AND s.collection_id=$2 AND s.source_fence=u.source_fence
+  RETURNING s.source_fence`,
   insertScope: `INSERT INTO library.canonical_source_scope(route,collection_id,source_fence,identity,logical_owner_id) VALUES($1,$2,$3,$4::jsonb,$5) ON CONFLICT DO NOTHING`,
   updateScopeFrontier: `UPDATE library.canonical_source_scope SET frontier=$4::jsonb
         WHERE route=$1 AND collection_id=$2 AND source_fence=$3 AND frontier IS NOT DISTINCT FROM $5::jsonb RETURNING collection_id`,
@@ -270,6 +294,15 @@ const insertGenerationValues = [maxRoute, maxUuid, maxUuid, maxBasisJson, 'membe
 const updateFrontierValues = [maxRoute, maxUuid, maxUuid, 'session', maxUuid, maxUuid, true];
 const updateScopeFrontierValues = [maxRoute, maxUuid, 'f'.repeat(64), maxFrontierString, maxFrontierString];
 const restartScopeCaptureValues = [maxRoute, maxUuid, 'f'.repeat(64), maxFrontierString, maxUuid];
+const retireEmptyLogicalScopeValues = [
+  maxRoute,
+  maxUuid,
+  ['f'.repeat(64), 'f'.repeat(64)],
+  'f'.repeat(64),
+  maxUuid,
+  maxBigintText,
+  maxInt,
+];
 const insertScopeValues = [maxRoute, maxUuid, 'f'.repeat(64), 'a'.repeat(identityJsonCeiling), maxUuid];
 
 export function CANONICAL_SOURCE_STATEMENTS() {
@@ -452,6 +485,14 @@ export function CANONICAL_SOURCE_STATEMENTS() {
           CANONICAL_SOURCE_SCOPE_CAPACITY,
           8,
         ),
+      ),
+      retireEmptyLogicalScope: statement(
+        'canonical-source-retire-empty-logical-scope',
+        CANONICAL_SOURCE_SQL.retireEmptyLogicalScope,
+        retireEmptyLogicalScopeValues,
+        maxScopeFenceRow,
+        1,
+        point(CANONICAL_SOURCE_SQL.retireEmptyLogicalScope, retireEmptyLogicalScopeValues, maxScopeFenceRow, 1, 12, 6),
       ),
       insertScope: statement(
         'canonical-source-insert-scope',
@@ -751,6 +792,7 @@ export function CANONICAL_SOURCE_REPAIR_STEP(
       observation(),
       CANONICAL_SOURCE_STATEMENTS().predecessorScope.bound,
       CANONICAL_SOURCE_STATEMENTS().restartScopeCapture.bound,
+      CANONICAL_SOURCE_STATEMENTS().retireEmptyLogicalScope.bound,
       CANONICAL_SOURCE_TERMS(observations).rawWindow,
       CANONICAL_SOURCE_TERMS(observations).mapping,
       CANONICAL_SOURCE_TERMS(observations).repairWrite,

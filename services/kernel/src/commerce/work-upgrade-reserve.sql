@@ -5,7 +5,8 @@ WITH purchase AS MATERIALIZED (
     AND o.creator_account_id = :creator_account_id::uuid AND o.target_subject_id = :work_id::uuid
     AND o.work_buyout = :work_buyout::text::jsonb AND o.revision = 1
     AND o.offer_id = :offer_id::uuid AND o.offer_revision = :offer_revision::integer
-    AND o.currency = :currency::text AND o.money_unit = :money_unit::text::jsonb AND o.unit_amount_minor = :due_minor::bigint
+    AND o.currency = :currency::text AND o.money_unit = :money_unit::text::jsonb
+    AND o.unit_amount_minor = :order_amount_minor::bigint
     AND o.settlement = 'pending' AND o.checkout_session_id IS NULL AND o.acquisition_release IS NULL
   FOR UPDATE
 ), proposed AS MATERIALIZED (

@@ -17,7 +17,7 @@ type CommerceHistoryKind =
 export async function declareCommerceCommandHistory(
   tx: CommandTransaction,
   kind: CommerceHistoryKind,
-  source: { creatorAccountId: string; buyerAccountId?: string },
+  source: { creatorAccountId: string; buyerAccountId?: string; grantsEntitlement?: boolean },
 ): Promise<void> {
   function reference(accountId: string, roles: number): AccountReference {
     const accountRoute = routeOf(accountId);
@@ -28,8 +28,9 @@ export async function declareCommerceCommandHistory(
   if (source.buyerAccountId !== undefined) accounts.push(reference(source.buyerAccountId, ACCOUNT_ROLE_BITS.buyer));
   // Access supplies this physical attempt's actor/principal/human/delegate evidence.
   // Native seller/buyer associations also cover copies on another account's home.
+  const event = unionHistoryScope('outbox-event/v1', accounts);
   await declareCommandHistory(tx, kind, {
     response: unionHistoryScope('command-receipt/v1', accounts),
-    events: [unionHistoryScope('outbox-event/v1', accounts)],
+    events: source.grantsEntitlement ? [event, event] : [event],
   });
 }

@@ -1,5 +1,6 @@
 import { type ZoneConfiguration } from '@rezics/composition';
 import type { Static, TLiteral, TOptional, TSchema, TUnion } from 'typebox';
+export declare function ZonePrimaryLanguageSchema(): TUnion<[TLiteral<"en">, TLiteral<"zh-Hant">, TLiteral<"zh-Hans">, TLiteral<"ja">, TLiteral<"ko">, TLiteral<"de">, TLiteral<"fr">, TLiteral<"es">]>;
 type OptionalLocaleProperties<Locales extends readonly string[], Value extends TSchema> = {
     [Locale in Locales[number]]: TOptional<Value>;
 };
