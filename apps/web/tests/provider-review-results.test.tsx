@@ -41,6 +41,7 @@ test('Provider results show only attempts that still need attention without chan
   let root: import('react-dom/client').Root | undefined;
   try {
     const { createRoot } = await import('react-dom/client');
+    const { userEvent, waitFor, within } = await import('storybook/test');
     const { ProviderReviewActions } = await import('../src/features/import-review/provider-review-actions-view');
     const { providerReviewFixture } = await import('../src/kernel/fake/provider-review-actions');
     const { m } = await import('../src/paraglide/messages.js');
@@ -80,24 +81,34 @@ test('Provider results show only attempts that still need attention without chan
       },
     };
     const locale = { locale: 'en' as const };
-    const button = (name: string) => {
-      const match = [...window.document.querySelectorAll('button')].find((item) => item.textContent?.trim() === name);
-      expect(match).toBeDefined();
-      return match!;
-    };
+    const body = within(window.document.body as unknown as HTMLElement);
+    const canvas = within(host as unknown as HTMLElement);
+    const user = userEvent.setup({ document: window.document as unknown as Document });
+    const button = (name: string) => canvas.getByRole('button', { name });
     const results = () => host.querySelector(`[aria-label="${m.provider_results({}, locale)}"]`)!;
     const headings = () => [...results().querySelectorAll('article h3')].map((heading) => heading.textContent);
-    const press = (name: string) => act(async () => button(name).click());
+    const press = (name: string) => act(async () => user.click(button(name)));
     const filter = m.provider_attention_only({}, locale);
 
     root = createRoot(host as unknown as HTMLElement);
     await act(async () =>
       root!.render(<ProviderReviewActions page={page} locale="en" transport={transport} onRefresh={() => {}} />),
     );
-    for (const checkbox of host.querySelectorAll('[role="checkbox"]'))
-      await act(async () => (checkbox as unknown as HTMLElement).click());
-    await press(m.candidate_accept({}, locale));
-    await press(m.provider_confirm_accept({}, locale));
+    const checkboxes = canvas.getAllByRole('checkbox');
+    expect(checkboxes).toHaveLength(rows.length);
+    for (const checkbox of checkboxes) {
+      await act(async () => user.click(checkbox));
+      expect(checkbox.getAttribute('aria-checked')).toBe('true');
+    }
+    const accept = button(m.candidate_accept({}, locale));
+    expect((accept as HTMLButtonElement).disabled).toBe(false);
+    await act(async () => user.click(accept));
+    const dialog = await body.findByRole('alertdialog');
+    await waitFor(() => expect(dialog.hasAttribute('data-open')).toBe(true));
+    await act(async () =>
+      user.click(within(dialog).getByRole('button', { name: m.provider_confirm_accept({}, locale) })),
+    );
+    await waitFor(() => expect(results()?.getAttribute('aria-busy')).toBe('false'));
 
     const hidden = m.provider_missing({}, locale);
     expect(headings()).toEqual([completed!.label, hidden, stale!.label, unread!.label]);

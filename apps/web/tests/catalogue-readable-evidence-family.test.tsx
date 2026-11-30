@@ -83,6 +83,8 @@ function readingText(region: Element): string {
 
 test('Changes filters adoption decisions locally and keeps the native continuation when the current page has no matches', async () => {
   await mounted(async ({ host, render }) => {
+    const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
+      await import('@tanstack/react-router');
     const { SubjectChanges } = await import('../src/features/catalogue/subject-changes-page');
     const { catalogueChangesFixture, changesCursor, changesLastCursor } =
       await import('../src/kernel/fake/catalogue-changes');
@@ -116,7 +118,11 @@ test('Changes filters adoption decisions locally and keeps the native continuati
         return { kind: 'ready', detail: { id: fixture.id, revision, summary: { kind: 'limited' } } };
       },
     };
-    await render(h(SubjectChanges, { locale: 'en', transport }));
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: [`${initial.page.href}/changes`] }),
+    });
+    await render(h(RouterContextProvider, { router }, h(SubjectChanges, { locale: 'en', transport })));
     const toggle = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     const revision = (value: number) =>
       [...host.querySelectorAll<HTMLButtonElement>('ol li button')].find((button) =>

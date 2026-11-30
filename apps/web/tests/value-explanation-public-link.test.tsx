@@ -2,7 +2,11 @@ import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { createKernelClient } from '@rezics/client';
 import { valueExplanationFixture } from '../src/kernel/fake/value-explanation';
-import { readValueExplanation, valueExplanationHref } from '../src/features/catalogue/value-explanation';
+import {
+  readAnonymousValueSubject,
+  readValueExplanation,
+  valueExplanationHref,
+} from '../src/features/catalogue/value-explanation';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -24,7 +28,7 @@ test('the copy destination uses exact anonymous Global selection and its public 
     readValueExplanation(
       fixture.client,
       { ...fixture.address, session: 'viewer-read-token' },
-      { authorization: 'Bearer current-viewer', anonymousClient: async () => client },
+      { authorization: 'Bearer current-viewer', readAnonymousSubject: (id) => readAnonymousValueSubject(client, id) },
     );
   const result = await read();
   if (result.kind !== 'ready') throw new Error('Expected current explanation');

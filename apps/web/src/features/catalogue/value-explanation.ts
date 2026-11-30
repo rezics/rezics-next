@@ -122,6 +122,14 @@ function publicFactHref(
   );
 }
 
+/** The caller supplies a fresh credential-stripped client for this single native point read. */
+export async function readAnonymousValueSubject(client: KernelClient, id: string): Promise<SubjectRead | undefined> {
+  const response = await client.subjects({ id }).get({
+    fetch: { credentials: 'omit', cache: 'no-store', redirect: 'manual' },
+  });
+  return response.status === 200 ? (response.data ?? undefined) : undefined;
+}
+
 function failure(status: number): Failure {
   return {
     kind:
@@ -171,7 +179,7 @@ export async function readValueExplanation(
   input: ValueRequest,
   options: {
     authorization?: string;
-    anonymousClient?: () => Promise<KernelClient>;
+    readAnonymousSubject?: (id: string) => Promise<SubjectRead | undefined>;
     reader?: Reader | Promise<Reader>;
     definitions?: (digest: string) => Promise<GuideRelease>;
     detail?: RevisionDetailPort;
@@ -223,12 +231,8 @@ export async function readValueExplanation(
       if (!options.authorization && (!input.session || input.expectedReader === null))
         return publicFactHref(subject, selected, input);
       // Global readings for an authenticated viewer can include statements withheld from other readers.
-      const anonymous = await options.anonymousClient?.();
-      const response = await anonymous?.subjects({ id: input.id }).get({
-        fetch: { credentials: 'omit', cache: 'no-store', redirect: 'manual' },
-      });
-      if (response?.status !== 200 || !response.data) return;
-      return publicFactHref(response.data.subject, selected, input);
+      const anonymous = await options.readAnonymousSubject?.(input.id);
+      return anonymous && publicFactHref(anonymous.subject, selected, input);
     }
     const [definitions, detail, shareHref] = await Promise.all([
       (options.definitions
