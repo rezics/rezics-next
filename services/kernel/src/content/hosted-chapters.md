@@ -710,6 +710,14 @@ the default response and every other reader schema keep their existing shape. Th
 `hostedCatalogues({ id }).get` query and strict `HostedRevision` decoder must opt in and accept `title` before the
 mounted reader uses it. This projection adds no native read and selects no chapter body.
 
+The anonymous author Atom endpoint at `/feeds/authors/{accountId}/releases.atom` considers at most five
+current public discussion openings from the native author window. It requests the ordinary Hosted publication
+read with `includeTitle=1` and the public account ID in `rezics-release-author`. The result carries
+`rezics-release-published-at` only when the final native opening observation matches the author and the exact
+selected release is still the current nonempty publication. The timestamp comes from the committed revision.
+Web rechecks the same anonymous author window before emitting titles and exact reader links. Release IDs
+remain stable across fetches, and the response uses no-store.
+
 `hosted_catalogue.for_subject` lists current public publications associated with an
 existing Subject. Candidates come from indexed `subject_thread` rows and same-route
 published catalogue-post subject references. Each page inspects at most 21 raw
