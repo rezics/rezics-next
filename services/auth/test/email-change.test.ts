@@ -10,6 +10,7 @@ import {
 } from '@rezics/auth-contract';
 import { testDatabase } from '../scripts/database.ts';
 import { createEmailChangeProofVerifier } from '../src/email-change-proof.ts';
+import { nativeErasurePage, startNativeErasure } from '../src/erasure-native.ts';
 import {
   createAuthService,
   type AccessAccount,
@@ -82,6 +83,13 @@ beforeAll(async () => {
       authorizeCalls++;
       const proof = await verifier.verifyBarrier(input);
       if (!proof) throw new Error('Native mailbox claim unavailable');
+      expect(proof.principal).toEqual({
+        accountId: input.accountId,
+        clientId: security.client_id,
+        scopes: security.scope,
+        requestedBy: null,
+        authnEpoch: input.previousEpoch,
+      });
       const existing = admissions.get(input.operationKey);
       if (existing) {
         expect(proof).toEqual(existing.proof);
@@ -223,6 +231,55 @@ function challenge(operationId: string, kind: 'verify-current' | 'verify-new') {
   return message;
 }
 
+async function verifyMailErasure(accountId: string, operationId: string, barrier: number) {
+  const obligationId = await startNativeErasure(pool, accountId, barrier);
+  const kinds = ['changed', 'verify-current', 'verify-new'] as const;
+  const keys = kinds.map((kind) => ({ accountId, kind, deliveryId: `${operationId}:${kind}` }));
+  const copy = deliveries.get(keys[0]!.deliveryId);
+  if (!copy) throw new Error('Previous-address notice unavailable');
+
+  const attempted: EmailChangeDeliveryKey[] = [];
+  const receiver: Pick<EmailChangeDelivery, 'erase'> = {
+    async erase(key) {
+      // A second checkout would stall if this callback still held the max=1 pool.
+      expect((await pool.query('SELECT 1 FROM "user" WHERE id=$1', [accountId])).rowCount).toBe(1);
+      attempted.push(key);
+      if (attempted.length === 1) return { ...key, deliveryId: keys[1]!.deliveryId, state: 'erased' };
+      return delivery.erase(key);
+    },
+  };
+  const step = () => nativeErasurePage(pool, obligationId, undefined, undefined, undefined, receiver);
+  const countLocators = async () =>
+    (await pool.query('SELECT 1 FROM auth_email_change_delivery WHERE account_id=$1', [accountId])).rowCount;
+  const cutoff = async () =>
+    (await pool.query('SELECT user_deleted_at FROM auth_erasure WHERE id=$1', [obligationId])).rows[0]?.user_deleted_at;
+
+  let page = await step();
+  for (let pages = 1; page.state === 'more' && pages < 160; pages++) page = await step();
+  expect(page).toMatchObject({ id: obligationId, state: 'pending', code: 'email-change-delivery' });
+  expect(attempted).toEqual([keys[0]]);
+  expect(await countLocators()).toBe(keys.length);
+  expect(await nativeAddress(accountId)).toBeDefined();
+  expect(await cutoff()).toBeNull();
+  expect(deliveryReceipts.get(copy.deliveryId)?.state).toBe('accepted');
+
+  for (const [index, key] of keys.entries()) {
+    expect(await step()).toEqual({ id: obligationId, state: 'more', code: 'email-change-delivery' });
+    expect(attempted.at(-1)).toEqual(key);
+    expect(deliveryReceipts.get(key.deliveryId)).toEqual({ ...key, state: 'erased' });
+    expect(deliveries.has(key.deliveryId)).toBe(false);
+    expect(await countLocators()).toBe(keys.length - index - 1);
+    expect(await cutoff()).toBeNull();
+  }
+  expect(attempted).toEqual([keys[0], ...keys]);
+  expect(await step()).toEqual({ id: obligationId, state: 'consent', code: 'consent' });
+  expect(await cutoff()).toBeInstanceOf(Date);
+  expect(await nativeAddress(accountId)).toBeUndefined();
+  expect((await pool.query('SELECT 1 FROM auth_email_change WHERE account_id=$1', [accountId])).rowCount).toBe(0);
+  expect(await delivery.deliver(copy)).toEqual({ ...keys[0], state: 'erased' });
+  expect(deliveries.has(copy.deliveryId)).toBe(false);
+}
+
 test('verified email cutover binds the reviewed cookie and both mailboxes, then recovers committed response loss', async () => {
   const currentEmail = 'previous@example.test';
   const newEmail = 'next@example.test';
@@ -263,6 +320,12 @@ test('verified email cutover binds the reviewed cookie and both mailboxes, then 
     (await change('start', accountId, reviewed, { new_email: newEmail }, { authorization: 'Bearer fixture' })).status,
   ).toBe(403);
 
+  const malformed = await change('start', accountId, reviewed, { new_email: 'first..last@example.test' });
+  expect([malformed.status, await malformed.json(), malformed.headers.getSetCookie()]).toEqual([
+    400,
+    { error: 'authentication_denied' },
+    [],
+  ]);
   expect([...deliveries.values()].filter((message) => message.accountId === accountId)).toHaveLength(0);
   expect(await nativeAddress(accountId)).toEqual({ email: currentEmail, emailVerified: false });
   const started = await change('start', accountId, reviewed, { new_email: newEmail.toUpperCase() });
@@ -374,6 +437,8 @@ test('verified email cutover binds the reviewed cookie and both mailboxes, then 
     [],
   ]);
   expect([authorizeCalls, completionCalls, subject.authnEpoch, deliveries.size]).toEqual([2, 2, previousEpoch + 1, 3]);
+  await verifyMailErasure(accountId, operationId, previousEpoch + 2);
+  expect(await nativeAddress(occupied.accountId)).toEqual({ email: occupiedEmail, emailVerified: false });
 }, 30000);
 
 test('destination ownership is concealed until the exact new mailbox proof reaches cutover', async () => {

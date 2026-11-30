@@ -82,7 +82,7 @@ import { createKindConsentParticipant } from './kind-consent.ts';
 import { createBarrierProofVerifier, type BarrierProof } from './barrier-proofs.ts';
 import { createRecoveryEstablishmentVerifier } from './recovery-establishment.ts';
 import { recoveryDelivery } from './recovery-delivery.ts';
-import { createEmailChangeStore, lockEmailChangeOwner } from './email-change.ts';
+import { createEmailChangeStore, lockEmailChangeOwner, normalizeEmailChangeAddress } from './email-change.ts';
 import { emailChangeCommand, emailChangeReply } from './email-change-command.ts';
 import { withCredentialRequestDeadline } from '@rezics/auth-contract';
 import type { PoolClient } from 'pg';
@@ -991,8 +991,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     }
     if (path === '/email-change/start') {
       if (!options.emailChangeDelivery) throw new Denied(503);
-      const newEmail = text(body.new_email).trim().toLowerCase();
-      if (newEmail.length > 254 || !recoveryEmail.test(newEmail)) throw new Denied(400);
+      const newEmail = normalizeEmailChangeAddress(text(body.new_email).trim());
+      if (!newEmail) throw new Denied(400);
       const started = await withEmailChangeReview(headers, reviewed, (human, connection) =>
         emailChanges.start({ ...selectedOperation, fromEpoch: human.authn_epoch, newEmail }, connection),
       );
@@ -1020,7 +1020,19 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         exact?.state === 'complete' && exact.appliedEpoch === human.authn_epoch
           ? Promise.resolve(exact)
           : emailChanges.prepareApply(
-              { accountId, operationId, fromEpoch: human.authn_epoch, sourceSessionId: sessionId },
+              {
+                accountId,
+                operationId,
+                fromEpoch: human.authn_epoch,
+                sourceSessionId: sessionId,
+                principal: {
+                  accountId: human.account_id,
+                  clientId: human.client_id,
+                  scopes: human.scope,
+                  requestedBy: null,
+                  authnEpoch: human.authn_epoch,
+                },
+              },
               connection,
             ),
       ));
