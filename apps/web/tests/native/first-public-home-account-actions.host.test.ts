@@ -1,10 +1,9 @@
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
-import { builtinCollectionId } from '../../../../services/kernel/src/library/builtin-identity.ts';
 import { subjectHref } from '../../scripts/semantic-first-public-native.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
-import { prepareEverythingSource, prepareLibraryDirectory } from './library-directory-readiness.ts';
+import { prepareLibraryContinue } from './library-directory-readiness.ts';
 import { prepareLibraryEntryCreator } from './library-navigation-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { exactCookie, visitLibrarySignIn } from './native-auth-security-fixture.ts';
@@ -182,11 +181,9 @@ nativeTest(
       const { accountId, authorization } = await stack.authPersona(reader);
       const createEntry = await prepareLibraryEntryCreator(stack, reader, authorization);
       const book = { ...(await createEntry(label)), label };
-      const collectionId = builtinCollectionId(accountId, { kind: 'everything' });
-      await prepareLibraryDirectory(stack, accountId, signal);
-      await prepareEverythingSource(stack, accountId, collectionId, signal);
+      await prepareLibraryContinue(stack, accountId, signal);
       await expectNativeContinue(reader, book);
-      return { book, accountId, collectionId };
+      return { book, accountId };
     };
     const alice = await createBook('alice', 'W12 Alice reading the Island Almanac');
     const { book: aliceBook } = alice;
@@ -210,8 +207,8 @@ nativeTest(
       state: 'in_progress',
       revision: paused.revision + 1,
     });
-    await prepareLibraryDirectory(stack, alice.accountId, signal);
-    await prepareEverythingSource(stack, alice.accountId, alice.collectionId, signal);
+    await prepareLibraryContinue(stack, alice.accountId, signal);
+    await expectNativeContinue('alice', aliceBook);
 
     const rating = page.locator('details[data-slot="book-rating-personal"]');
     const openRating = () => rating.locator('summary').click();
