@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: storybook-dev
+  group: ${{ inputs.dry_run == true && 'storybook-dry-run' || 'storybook-dev' }}
   cancel-in-progress: false
 
 jobs:
@@ -26,6 +26,7 @@ jobs:
     environment:
       name: storybook
       url: https://storybook.rezics.com
+      deployment: ${{ inputs.dry_run != true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
