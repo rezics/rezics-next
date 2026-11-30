@@ -71,6 +71,15 @@ async function expectVisible(locator: { waitFor: (options: { state: 'visible'; t
   await locator.waitFor({ state: 'visible', timeout: 30_000 });
 }
 
+function waitForUploadResponse(page: Page) {
+  const pending = page.waitForResponse(
+    (response) => /^\/media\/[^/]+$/.test(new URL(response.url()).pathname) && response.request().method() === 'PUT',
+  );
+  // A failed reservation prevents this upload request. Preserve the reservation failure.
+  void pending.catch(() => {});
+  return pending;
+}
+
 async function editor(page: Page) {
   const node = page.locator('.ProseMirror[contenteditable="true"]').last();
   await expectVisible(node);
@@ -182,7 +191,11 @@ async function publishAttachmentAndReply() {
     (response) => new URL(response.url()).pathname === '/media' && response.request().method() === 'POST',
   );
   await insertImage(authorPage, 'opening.png', 'Opening chart', originalImage, 'image/png');
-  expect((await failedReserve).status()).toBeGreaterThanOrEqual(500);
+  const failedReservation = await failedReserve;
+  expect(failedReservation.status()).toBe(503);
+  const originalReservation = failedReservation.request();
+  const originalReservationKey = await originalReservation.headerValue('idempotency-key');
+  expect(originalReservationKey).toBeTruthy();
   sequence.push('author-reserve-503');
   const failedRow = authorPage.getByRole('group').filter({ hasText: 'Opening chart' });
   await expectVisible(failedRow.getByRole('status'));
@@ -192,12 +205,12 @@ async function publishAttachmentAndReply() {
   const reserved = authorPage.waitForResponse(
     (response) => new URL(response.url()).pathname === '/media' && response.request().method() === 'POST',
   );
-  const uploaded = authorPage.waitForResponse(
-    (response) => /^\/media\/[^/]+$/.test(new URL(response.url()).pathname) && response.request().method() === 'PUT',
-  );
+  const uploaded = waitForUploadResponse(authorPage);
   await failedRow.getByRole('button', { name: 'Retry upload', exact: true }).click();
   const reservation = await reserved;
   expect(reservation.status()).toBe(201);
+  expect(await reservation.request().headerValue('idempotency-key')).toBe(originalReservationKey);
+  expect(reservation.request().postData()).toBe(originalReservation.postData());
   const mediaId = ((await reservation.json()) as { media: NativeAttachment }).media.id;
   expect((await uploaded).status()).toBe(200);
   await waitForAvailableMedia(mediaId, authorPage);
@@ -270,24 +283,33 @@ async function publishAttachmentAndReply() {
     (response) => new URL(response.url()).pathname === '/media' && response.request().method() === 'POST',
   );
   await insertImage(replyPage, 'chart.png', 'Reply chart', png, 'image/png');
-  expect((await refusedReserve).status()).toBe(415);
-  const replaceRow = replyPage.getByRole('group').filter({ hasText: 'Reply chart' });
+  const refusedReservation = await refusedReserve;
+  expect(refusedReservation.status()).toBe(415);
+  const refusedReservationKey = await refusedReservation.request().headerValue('idempotency-key');
+  expect(refusedReservationKey).toBeTruthy();
+  const replaceRow = replyPage.getByRole('group', { name: 'Reply chart', exact: true });
+  const replaceImage = replaceRow.getByRole('button', { name: 'Replace image', exact: true });
   await expectVisible(replaceRow.getByText('not accepted', { exact: false }));
-  await expectVisible(replaceRow.getByRole('button', { name: 'Replace image', exact: true }));
+  await expectVisible(replaceImage);
   sequence.push('replier-type-refusal');
   const replyReserved = replyPage.waitForResponse(
     (response) => new URL(response.url()).pathname === '/media' && response.request().method() === 'POST',
   );
-  const replyUploaded = replyPage.waitForResponse(
-    (response) => /^\/media\/[^/]+$/.test(new URL(response.url()).pathname) && response.request().method() === 'PUT',
-  );
-  await replaceRow.locator('input[type="file"]').setInputFiles({
+  const replyUploaded = waitForUploadResponse(replyPage);
+  const [replacementChooser] = await Promise.all([
+    replyPage.waitForEvent('filechooser', { timeout: 30_000 }),
+    replaceImage.click(),
+  ]);
+  await replacementChooser.setFiles({
     name: 'reply.png',
     mimeType: 'image/png',
     buffer: png,
   });
   const replyReservation = await replyReserved;
   expect(replyReservation.status()).toBe(201);
+  const replacementReservationKey = await replyReservation.request().headerValue('idempotency-key');
+  expect(replacementReservationKey).toBeTruthy();
+  expect(replacementReservationKey).not.toBe(refusedReservationKey);
   const replyMediaId = ((await replyReservation.json()) as { media: NativeAttachment }).media.id;
   expect((await replyUploaded).status()).toBe(200);
   await waitForAvailableMedia(replyMediaId, replyPage);
@@ -303,10 +325,28 @@ async function publishAttachmentAndReply() {
   await expectVisible(replyPage.getByRole('img', { name: 'Reply chart' }));
   sequence.push('dirty-departure-stay');
 
+  const postsPath = `/v1/threads/${threadId}/posts`;
+  const replyWrites = () =>
+    stack
+      .kernelRequests()
+      .filter(
+        (request) =>
+          !request.fixtureRequest &&
+          request.method === 'POST' &&
+          new URL(request.url, stack.kernelOrigin).pathname === postsPath,
+      );
+  await stack.syncKernelRequests();
+  const priorReplyWrites = replyWrites().length;
   await send(replyPage);
-  await expectVisible(replyPage.getByRole('img', { name: 'Reply chart' }).last());
+  await expectVisible(replyPage.locator('[data-slot="post-reading-frame"]').getByRole('img', { name: 'Reply chart' }));
+  await stack.syncKernelRequests();
+  expect(
+    replyWrites()
+      .slice(priorReplyWrites)
+      .map(({ responseStatus }) => responseStatus),
+  ).toEqual([201]);
 
-  const postsResponse = await stack.kernel(`/v1/threads/${threadId}/posts`);
+  const postsResponse = await stack.kernel(postsPath);
   expect(postsResponse.status).toBe(200);
   const posts = (await postsResponse.json()) as { posts: { id: string; mediaIds?: string[]; body: unknown }[] };
   expect(posts.posts.some((post) => post.mediaIds?.includes(mediaId) && documentHas(post.body, 'Opening chart'))).toBe(
