@@ -133,3 +133,30 @@ test('only the recipient gets the independent reward statuses and redacted XP ex
   expect(reads).toEqual([actor.accountId, other.accountId]);
   expect(ownerCalls).toEqual(['achievement', 'test_credit']);
 });
+
+test('an owner view must match the recorded state of its own reward action', async () => {
+  const { actor, receipt } = await recipient();
+  const ports: FirstPostViewPorts = {
+    authorize: async (caller) => caller.accountId === actor.accountId,
+    readReceipt: async (accountId) => (accountId === actor.accountId ? receipt : null),
+    readAchievement: async () => ({ name: 'First contribution', status: 'pending' }),
+    readTestCredit: async () => ({ status: 'pending' }),
+  };
+
+  const stale = await readFirstPostProgression(pool, ports, actor);
+  expect(stale).toMatchObject({ admission: 'admitted', achievement: { status: 'pending' } });
+  expect(stale).not.toHaveProperty('testCredit');
+
+  const inconsistent = await readFirstPostProgression(
+    pool,
+    {
+      ...ports,
+      readAchievement: async () => ({ name: 'First contribution', status: 'refused' }),
+      readTestCredit: async () => ({ status: 'complete', issued: '100', available: '50' }),
+    },
+    actor,
+  );
+  expect(inconsistent.admission).toBe('admitted');
+  expect(inconsistent).not.toHaveProperty('achievement');
+  expect(inconsistent).not.toHaveProperty('testCredit');
+});
