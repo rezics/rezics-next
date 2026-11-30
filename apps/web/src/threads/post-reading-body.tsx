@@ -1,5 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { DocumentBody, type DocumentMentions } from '../document-body';
+import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { NativeDocumentImage } from './document-media';
 import { documentImagesForPost, type ThreadDocumentMedia } from './document-media-read';
@@ -11,7 +12,7 @@ import { PostReferenceView } from './post-reference-view';
 import { WideDocumentReading } from './wide-document-inspector';
 import './post-reading.css';
 
-type ReadingProps = ComponentProps<typeof DocumentBody> & {
+type ReadingProps = Omit<ComponentProps<typeof DocumentBody>, 'footnoteNavigation'> & {
   /** A native document language/direction, independent of the interface locale. */
   documentLanguage?: string | null;
   documentDirection?: 'ltr' | 'rtl' | 'auto';
@@ -22,6 +23,8 @@ type ReadingProps = ComponentProps<typeof DocumentBody> & {
   isReaderCurrent?: () => boolean;
   /** Distinguishes a current post visit from an immutable revision visit with equal content. */
   wideVisitKey?: string;
+  /** The hosted chapter can return from a footnote to its exact reference. */
+  returnFromFootnotes?: boolean;
 };
 
 /**
@@ -65,6 +68,7 @@ function ReadingVisit({
   documentLanguage,
   documentDirection,
   pinDocumentTools = true,
+  returnFromFootnotes = false,
   locale = getLocale(),
   headingAttributes: callerAttributes,
   onDisclosureChange: callerDisclosure,
@@ -129,6 +133,16 @@ function ReadingVisit({
       linkAttributes,
       mentionAttributes,
       onDisclosureChange: disclosure,
+      ...(returnFromFootnotes
+        ? {
+            footnoteNavigation: {
+              follow: (reference: HTMLAnchorElement, summary: HTMLElement) =>
+                position.followFootnote(reference, summary),
+              returnToReference: (summary: HTMLElement) => position.returnFromFootnote(summary),
+              returnLabel: m.post_references_return({}, { locale: locale as never }),
+            },
+          }
+        : {}),
       className: `post-reading-document ${className ?? ''}`,
     };
     return wideVisitKey ? (
@@ -160,6 +174,8 @@ function ReadingVisit({
     namespace,
     disclosed,
     isReadingCurrent,
+    position,
+    returnFromFootnotes,
   ]);
   return (
     <div

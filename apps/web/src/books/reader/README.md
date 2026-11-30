@@ -214,6 +214,11 @@ and interactive controls, modifiers, held keys and input methods. Controls wrap 
 area spacing; the document's language/direction is independent of the interface locale. Eight launch locales cover
 controls and recovery: en, zh-Hant, zh-Hans, ja, ko, de, fr and es.
 
+The chapter position bar shows how much of the current article the viewport has reached. It follows the navigation
+bar's pinned or in-flow placement and also works for offline chapters. A scroll or resize schedules at most one
+measurement per frame, scoped to the current article. This display reads viewport geometry and belongs to the
+chapter presentation. Saved positions and account reading progress keep their separate controls.
+
 Decision: initial checkpoint observation and successful save/clear readback use the published
 `libraryHostedReading.metadata.get` endpoint, one body-free private request per observation. The checkpoint UI never
 uses the byte-bearing checkpoint get; opening a chapter keeps its existing Content admission and exact canonical-byte

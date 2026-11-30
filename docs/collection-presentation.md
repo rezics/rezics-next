@@ -29,6 +29,19 @@ retires the detail without returning focus; a retired clipboard result changes n
 projections without occurrence IDs use local display keys and return to their bounded page, without invented notes
 or occurrence fragments. Existing caller ownership continues to retire navigation-return focus effects.
 
+The Collection reader can hide finished books on the loaded page when its current private viewer projection
+confirms at least one finished occurrence. It keeps the original numbering, cursor and membership. The switch
+starts off and resets when the page address, reader or confirmed projection changes. An empty filtered page
+retains the switch so the reader can restore its rows.
+
+Native confirms completion only for the exact disclosed Book or Edition and the current owner's Entry. Its
+accepted `book.reading` or `book.edition` pin must resolve to an Entry state with the `completed` role in the
+original Definitions release. The Collection projection carries only the positive `bookCompleted` fact. Missing
+scope, legacy or unresolvable pins and unavailable evidence keep the affected rows visible. The observation
+rechecks the pin with the Entry and reads the distinct original releases for up to 100 rows through the
+Definitions batch outside the account read transaction. The batch checks published existence for every digest
+and retrieves up to four uncached bodies per request. A row with cold evidence beyond that budget stays visible.
+
 ### Browser verification plan
 
 The Web manager publishes one combined Storybook and runs `.temp/storybook-sections/verify.ts` for the following

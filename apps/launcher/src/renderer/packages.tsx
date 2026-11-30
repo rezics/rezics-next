@@ -22,8 +22,9 @@ import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pager, Pending, useAction, usePaging, useRemote } from './actions';
+import { InstalledReleaseCatalogue } from './installed-release-catalogue';
 import { MinecraftModFolderPanel } from './minecraft-mod-folder';
-import { OpenSourceReleaseReview, openSourceTarget } from './open-source-release-review';
+import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
 import { CatalogInstallReview, ModrinthInstallReview } from './package-install-review';
 
 export type PackagesApi = Pick<
@@ -505,10 +506,8 @@ function ModStateReview({
 const sourceLabel = { rezics: 'REZICS', modrinth: 'Modrinth', local: 'Local file' } as const;
 const fileIssueLabel = { missing: 'Missing file', damaged: 'Damaged file', unavailable: 'File unavailable' } as const;
 
-type OpenSourceCatalogueApi = Pick<
-  DesktopApi,
-  'listPackages' | 'listReleases' | 'reviewOpenSourceRelease' | 'installOpenSourceRelease' | 'openOpenSourceCommit'
->;
+type OpenSourceCatalogueApi = Pick<DesktopApi, 'listPackages' | 'listReleases' | 'readInstalledOpenSourceRelease'> &
+  OpenSourceReviewApi;
 
 type CatalogBrowserProps =
   | {
@@ -531,15 +530,27 @@ export function OpenSourceGames({
   api,
   instances,
   onInstall,
+  installedRelease,
 }: {
   api: OpenSourceCatalogueApi;
   instances: Instance[];
   onInstall: (instance: Instance) => void;
+  installedRelease?: { instance: Instance; back: () => void };
 }) {
   return (
     <section className="section stack" aria-labelledby="open-source-games-heading">
       <h2 id="open-source-games-heading">Open-source games</h2>
-      <CatalogBrowser kind="native-game" api={api} instances={instances} onInstall={onInstall} />
+      {installedRelease ? (
+        <InstalledReleaseCatalogue
+          key={installedRelease.instance.id}
+          api={api}
+          instance={installedRelease.instance}
+          back={installedRelease.back}
+          onInstall={onInstall}
+        />
+      ) : (
+        <CatalogBrowser kind="native-game" api={api} instances={instances} onInstall={onInstall} />
+      )}
     </section>
   );
 }

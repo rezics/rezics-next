@@ -1,5 +1,7 @@
+import { FileDropzone } from '@rezics/ui/file-dropzone';
+import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import type { ComponentProps, ReactNode } from 'react';
-import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { importLibraryReturnHref } from '../showcase-import-return/navigation';
@@ -38,24 +40,33 @@ export function ImportJourney({ stage }: { stage: string }) {
   );
 }
 
-export function ImportFileInput(props: Omit<ComponentProps<'input'>, 'type' | 'className'>) {
+export function ImportUploadPanel({ children, action }: { children: ReactNode; action: ReactNode }) {
   return (
-    <Input
+    <FormSection>
+      <FormFields className="sm:grid-cols-1">{children}</FormFields>
+      <FormActions>{action}</FormActions>
+    </FormSection>
+  );
+}
+
+export function ImportFileInput(props: Omit<ComponentProps<'input'>, 'type' | 'className' | 'multiple'>) {
+  return (
+    <FileDropzone
       {...props}
-      type="file"
-      className="h-auto min-h-12 w-full max-w-full cursor-pointer rounded-lg border-dashed bg-muted/20 p-1.5 text-sm file:me-3 file:h-8 file:cursor-pointer file:items-center file:rounded-md file:bg-muted file:px-3 file:text-sm"
+      help={m.library_import_file_choose_or_drop()}
+      dropErrors={{
+        singleFile: m.library_import_file_drop_one(),
+        unsupportedType: m.library_import_file_wrong_type(),
+      }}
     />
   );
 }
 
 export function ImportDetails({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <details className="h-auto min-w-0 border-t pt-2 text-sm [overflow-wrap:anywhere]">
-      <summary className="cursor-pointer py-3 font-medium underline decoration-muted-foreground/50 underline-offset-4">
-        {title ?? m.library_import_evidence()}
-      </summary>
-      <div className="space-y-3 pb-3 pt-2">{children}</div>
-    </details>
+    <NativeDisclosure label={title ?? m.library_import_evidence()}>
+      <div className="space-y-3">{children}</div>
+    </NativeDisclosure>
   );
 }
 

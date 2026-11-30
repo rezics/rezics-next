@@ -15,6 +15,7 @@ export async function loadCollectionDestination(
   request: Request,
   sessionEnv: Partial<SessionEnv>,
   id: string,
+  visibility?: 'private',
 ): Promise<CollectionDestination | null> {
   if (await prepareSession(request, sessionEnv)) return null;
   const authorization = viewerCredential(request);
@@ -30,6 +31,7 @@ export async function loadCollectionDestination(
     collection.id !== id ||
     collection.curatorAccountId !== viewer ||
     collection.membershipKind !== 'curated' ||
+    (visibility !== undefined && collection.visibility !== visibility) ||
     !Number.isSafeInteger(collection.revision) ||
     collection.revision < 1
   )
