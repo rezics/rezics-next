@@ -508,13 +508,7 @@ async function findCurrentControlCatalogue(control: HostedReaderControl, revisio
   throw new Error(`Generated Book discovery omitted ${control.catalogueId} at revision ${revisionId}`);
 }
 
-async function observeBookDiscovery(
-  book: Pick<HostedReaderControl, 'subjectId' | 'catalogueId'>,
-  publicationId: string,
-): Promise<string> {
-  const subjectRoute = routeOf(book.subjectId);
-  const catalogueRoute = routeOf(book.catalogueId);
-  if (subjectRoute === null || catalogueRoute === null) return 'unavailable';
+async function observeContentFailure(statement: string, parameters: (number | string)[]): Promise<string> {
   const { Pool } = await import('pg');
   const pool = new Pool({
     connectionString: stack.databaseUrl,
@@ -525,9 +519,64 @@ async function observeBookDiscovery(
     max: 1,
   });
   try {
-    // Observe only this fixture's catalogue and the opening's exact creation envelope.
-    const { rows } = await pool.query(
-      `SELECT (c.route = $1 AND $2::uuid = ANY(r.subject_ids)) AS same_route_reference,
+    const { rows } = await pool.query(statement, parameters);
+    return JSON.stringify(rows[0] ?? null);
+  } finally {
+    await settledWithin(pool.end(), 1_000);
+  }
+}
+
+async function observeSavedDraft(authorId: string, postId: string, revisionId: string): Promise<string> {
+  const authorRoute = routeOf(authorId);
+  const postRoute = routeOf(postId);
+  if (authorRoute === null || postRoute === null) return 'unavailable';
+  // Read the browser fixture's exact saved revision and the locator work triggered by that revision.
+  return observeContentFailure(
+    `SELECT p.head_revision_id = $5 AS saved_revision_is_head,
+         r.revision_id IS NOT NULL AS saved_revision_recorded,
+         p.draft_locator_pending, a.draft_state, a.draft_revision_id = $5 AS saved_revision_projected,
+         o.position::text AS saved_revision_event_position,
+         CASE
+           WHEN o.event_seq IS NULL OR cp.epoch IS NULL THEN NULL
+           WHEN cp.epoch <> o.epoch THEN 'other-epoch'
+           WHEN cp.position >= o.position THEN 'reached'
+           ELSE 'behind'
+         END AS effects_checkpoint,
+         l.state AS locator_obligation, h.state AS locator_consumer, w.status AS locator_workflow
+       FROM content.post p
+       LEFT JOIN content.revision r ON (r.route, r.thread_id, r.post_id, r.revision_id) =
+         (p.route, p.thread_id, p.post_id, $5)
+       LEFT JOIN content.author_item a ON (a.route, a.author_account_id, a.item_kind, a.item_id) =
+         ($1, $2, 'post', p.post_id) AND a.thread_id = p.thread_id
+       LEFT JOIN editorial.write_basis b ON (b.partition_no, b.transaction_id) = ($6, r.recorded_transaction_id)
+       LEFT JOIN core.outbox o ON (o.partition_no, o.epoch, o.position) = (b.partition_no, b.epoch, b.position)
+         AND o.type = 'com.rezics.content.revision.created.v1' AND o.subject = p.post_id::text
+         AND o.data->>'itemId' = p.post_id::text
+         AND o.data->>'threadId' = p.thread_id::text AND o.data->>'revisionId' = r.revision_id::text
+       LEFT JOIN core.consumer_checkpoint cp ON cp.partition_no = o.partition_no AND cp.consumer = 'effects'
+       LEFT JOIN LATERAL (
+         SELECT concat('fx:', o.epoch, ':', o.partition_no, ':', o.position, ':', o.event_seq, ':content_author_item') AS id
+         WHERE o.event_seq IS NOT NULL
+       ) fx ON true
+       LEFT JOIN access.erasure_locator_work l ON l.workflow_id = fx.id
+       LEFT JOIN core.history_event_consumer h ON (h.partition_no, h.position, h.event_seq, h.consumer) =
+         (o.partition_no, o.position, o.event_seq, 'content_author_item') AND h.workflow_id = fx.id
+       LEFT JOIN dbos.workflow_status w ON w.workflow_uuid = fx.id
+       WHERE (p.route, p.post_id, p.author_account_id) = ($3, $4, $2) LIMIT 1`,
+    [authorRoute, authorId, postRoute, postId, revisionId, partitionOf(postRoute)],
+  ).catch(() => 'unavailable');
+}
+
+async function observeBookDiscovery(
+  book: Pick<HostedReaderControl, 'subjectId' | 'catalogueId'>,
+  publicationId: string,
+): Promise<string> {
+  const subjectRoute = routeOf(book.subjectId);
+  const catalogueRoute = routeOf(book.catalogueId);
+  if (subjectRoute === null || catalogueRoute === null) return 'unavailable';
+  // Observe only this fixture's catalogue and the opening's exact creation envelope.
+  return observeContentFailure(
+    `SELECT (c.route = $1 AND $2::uuid = ANY(r.subject_ids)) AS same_route_reference,
          c.publication_id = $5 AS exact_current_release,
          p.availability, p.visibility, p.author_erased, s.placement_count::text AS publication_placements,
          st.source_epoch AS subject_thread_epoch, st.source_position::text AS subject_thread_position,
@@ -560,12 +609,8 @@ async function observeBookDiscovery(
        LEFT JOIN dbos.workflow_status w ON o.event_seq IS NOT NULL AND w.workflow_uuid =
          concat('fx:', o.epoch, ':', o.partition_no, ':', o.position, ':', o.event_seq, ':content_subject_thread')
        WHERE (c.route, c.catalogue_id) = ($3, $4) LIMIT 1`,
-      [subjectRoute, book.subjectId, catalogueRoute, book.catalogueId, publicationId, partitionOf(catalogueRoute)],
-    );
-    return JSON.stringify(rows[0] ?? null);
-  } finally {
-    await settledWithin(pool.end(), 1_000);
-  }
+    [subjectRoute, book.subjectId, catalogueRoute, book.catalogueId, publicationId, partitionOf(catalogueRoute)],
+  ).catch(() => 'unavailable');
 }
 
 async function pickDraft(page: Page, title: string) {
@@ -1158,7 +1203,13 @@ nativeTest(
                 placement.target?.revisionId,
             };
           },
-          () => pageObservation(page),
+          async () => {
+            const [browser, draft] = await Promise.all([
+              pageObservation(page),
+              observeSavedDraft(seed!.authorAccountId, chapterTwo!.id, chapterTwo!.revisionId),
+            ]);
+            return `${browser}; exact saved-draft readiness=${draft}`;
+          },
         );
       } else {
         journal.unreached('mounted Root Append', 'Book start or chapter two saved-version readback failed');
@@ -1951,7 +2002,13 @@ nativeTest(
               placement.target?.sha256,
           };
         },
-        () => pageObservation(ownerPage),
+        async () => {
+          const [browser, draft] = await Promise.all([
+            pageObservation(ownerPage),
+            observeSavedDraft(control!.authorAccountId, revised.id, revised.revisionId),
+          ]);
+          return `${browser}; exact saved-draft readiness=${draft}`;
+        },
       );
     } else {
       journal.unreached(
@@ -2120,9 +2177,7 @@ nativeTest(
       async () => {
         const [browser, native] = await Promise.all([
           pageObservation(memberPage),
-          observeBookDiscovery(control!, currentReleaseRevisionId ?? control!.publicationRevisionId).catch(
-            () => 'unavailable',
-          ),
+          observeBookDiscovery(control!, currentReleaseRevisionId ?? control!.publicationRevisionId),
         ]);
         return `${browser}; exact discovery readiness=${native}`;
       },
