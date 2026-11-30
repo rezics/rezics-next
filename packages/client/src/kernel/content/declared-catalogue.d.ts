@@ -158,6 +158,9 @@ export declare function contentDeclaredEvents(): Readonly<{
     'com.rezics.content.report.resolved.v1': import("typebox").TObject<{
         reportId: import("typebox").TString;
     }>;
+    'com.rezics.content.report.withdrawn.v1': import("typebox").TObject<{
+        reportId: import("typebox").TString;
+    }>;
     'com.rezics.content.report.created.v1': import("typebox").TObject<{
         reportId: import("typebox").TString;
         targetKind: import("typebox").TUnion<[import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"realm">]>;
@@ -238,6 +241,10 @@ export declare function contentDeclaredEvents(): Readonly<{
         notebookId: import("typebox").TString;
         subjectId: import("typebox").TString;
         structureRevisionId: import("typebox").TString;
+    }>;
+    'com.rezics.content.knowledge.notebook.renamed.v1': import("typebox").TObject<{
+        notebookId: import("typebox").TString;
+        metadataRevisionId: import("typebox").TString;
     }>;
     'com.rezics.content.knowledge.document.created.v1': import("typebox").TObject<{
         notebookId: import("typebox").TString;

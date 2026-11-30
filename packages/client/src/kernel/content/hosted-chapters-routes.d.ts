@@ -8098,6 +8098,142 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
 } & {
     v1: {
         reports: {
+            ":id": {
+                $withdraw: {
+                    post: {
+                        body: unknown;
+                        params: {
+                            id: string;
+                        };
+                        query: unknown;
+                        headers: {
+                            "idempotency-key": string;
+                        };
+                        response: {
+                            200: {
+                                reportId: string;
+                                outcome: "withdrawn";
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            409: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            413: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            429: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            500: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        reports: {
             post: {
                 body: {
                     target: {
@@ -8258,7 +8394,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 reason: string;
                                 evidence: string | null;
                                 createdAt: string;
-                                outcome: "actioned" | "dismissed" | null;
+                                outcome: "actioned" | "dismissed" | "withdrawn" | null;
                                 resolvedAt: string | null;
                                 targetSummary: {
                                     state: "available";
@@ -8519,7 +8655,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     reason: string;
                                     evidence: string | null;
                                     createdAt: string;
-                                    outcome: 'actioned' | 'dismissed' | null;
+                                    outcome: import("./reports.ts").ReportOutcome | null;
                                     resolvedAt: string | null;
                                     transactionId: string;
                                     reporterId: string | null;
@@ -8642,7 +8778,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     reason: string;
                                     evidence: string | null;
                                     createdAt: string;
-                                    outcome: 'actioned' | 'dismissed' | null;
+                                    outcome: import("./reports.ts").ReportOutcome | null;
                                     resolvedAt: string | null;
                                     transactionId: string;
                                     reporterId: string | null;
@@ -8765,7 +8901,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     reason: string;
                                     evidence: string | null;
                                     createdAt: string;
-                                    outcome: 'actioned' | 'dismissed' | null;
+                                    outcome: import("./reports.ts").ReportOutcome | null;
                                     resolvedAt: string | null;
                                     transactionId: string;
                                     reporterId: string | null;
@@ -8889,7 +9025,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     reason: string;
                                     evidence: string | null;
                                     createdAt: string;
-                                    outcome: 'actioned' | 'dismissed' | null;
+                                    outcome: import("./reports.ts").ReportOutcome | null;
                                     resolvedAt: string | null;
                                     transactionId: string;
                                     reporterId: string | null;
@@ -9011,7 +9147,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     reason: string;
                                     evidence: string | null;
                                     createdAt: string;
-                                    outcome: 'actioned' | 'dismissed' | null;
+                                    outcome: import("./reports.ts").ReportOutcome | null;
                                     resolvedAt: string | null;
                                     transactionId: string;
                                     reporterId: string | null;
@@ -9134,7 +9270,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     reason: string;
                                     evidence: string | null;
                                     createdAt: string;
-                                    outcome: 'actioned' | 'dismissed' | null;
+                                    outcome: import("./reports.ts").ReportOutcome | null;
                                     resolvedAt: string | null;
                                     transactionId: string;
                                     reporterId: string | null;
@@ -9255,7 +9391,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 reason: string;
                                 evidence: string | null;
                                 createdAt: string;
-                                outcome: 'actioned' | 'dismissed' | null;
+                                outcome: import("./reports.ts").ReportOutcome | null;
                                 resolvedAt: string | null;
                                 transactionId: string;
                                 reporterId: string | null;

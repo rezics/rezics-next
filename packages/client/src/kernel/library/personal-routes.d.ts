@@ -8022,6 +8022,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                     incarnationId: string | null;
                                     entryState: string | null;
                                     revision: number;
+                                    bookCompleted?: true;
                                 } | {
                                     state: "absent";
                                 } | {

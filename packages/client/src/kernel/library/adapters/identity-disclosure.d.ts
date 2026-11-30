@@ -7,6 +7,7 @@ import type { IdentityDisclosureCapability } from '../contract/index.ts';
 import type { LibraryActor } from '../contract/index.ts';
 export type IdentityDisclosureAdapterPorts = Readonly<{
     readRelease: NativeReleasedDefinitions['read'];
+    readBaseReleases: NativeReleasedDefinitions['readBase'];
     readActiveRelease: NativeReleasedDefinitions['active'];
     readIdentityMappings: typeof readIdentityMappings;
     durableInitiatorCommitment: typeof durableInitiatorCommitment;
