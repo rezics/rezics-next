@@ -1,4 +1,4 @@
-import type { FirstPostTrialConfig } from './composition/incentive-first-post.ts';
+import { readFirstPostTrialConfig, type FirstPostTrialConfig } from './incentive/trial-config.ts';
 import { composeRatingDependencies } from './composition/rating.ts';
 import { initializeEventTypes } from './events/catalogue.ts';
 import pg from 'pg';
@@ -79,7 +79,7 @@ export type WorkerConfig = {
   sessionRevocation?: CommittedSessionRevocationWorkflow;
   /** Native Realm work may read exact current consent through its trusted Auth host. */
   realmConsent?: CurrentConsentReader;
-  /** Trusted private test configuration. Environment startup leaves it unset. */
+  /** Explicit private trial on a test ledger. */
   firstPostTrial?: FirstPostTrialConfig;
   /** An enclosing worker entry may own signals and channel teardown. */
   handleSignals?: boolean;
@@ -117,8 +117,10 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
     if (env.NOMAD_ALLOC_INDEX === undefined) throw new ConfigError('NOMAD_ALLOC_INDEX');
     executorId = `${env.NOMAD_JOB_NAME}-${env.NOMAD_ALLOC_INDEX}`;
   }
+  const firstPostTrial = readFirstPostTrialConfig(env);
   return {
     databaseUrl: databaseUrl!,
+    ...(firstPostTrial === undefined ? {} : { firstPostTrial }),
     poolSize: Number(size),
     ...(mode === 'drain-originals' ? { drainOriginals: true } : {}),
     ...(receiptKeys === undefined ? {} : { receiptKeys }),

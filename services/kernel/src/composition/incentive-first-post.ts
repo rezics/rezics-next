@@ -11,7 +11,7 @@ import { readAchievementAward } from '../achievement/read.ts';
 import type { AchievementEvidence, AchievementEvidenceResult } from '../achievement/contract.ts';
 import { readOpeningPublicationTakedown, readPublicOpeningPublication } from '../content/public-opening-publication.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { RewardCreditIssuePort, TestRewardProgramme } from '../economy/reward-programme/issue.ts';
+import type { RewardCreditIssuePort } from '../economy/reward-programme/issue.ts';
 import {
   firstPostClaimMatches,
   firstPostSourceTime,
@@ -24,6 +24,7 @@ import { correctFirstPostProgression } from '../incentive/first-post-correction.
 import { bindFirstPostRewardOwners } from '../incentive/owner-ports.ts';
 import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
 import { contributionProgressGate } from '../incentive/routes.ts';
+import type { FirstPostTrialConfig } from '../incentive/trial-config.ts';
 import { firstPostWorkModule } from '../incentive/work.ts';
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
@@ -32,12 +33,6 @@ import { createNativeRewardCreditIssuePort } from './economy-reward-credit.ts';
 const achievementKey = 'first-approved-post';
 const achievementVersion = 1;
 const achievementTitle = 'First approved post';
-
-export type FirstPostTrialConfig = Readonly<{
-  accountId: string;
-  startsAt: string;
-  credit: TestRewardProgramme & { node: string };
-}>;
 
 function evidence(input: FirstPostActionInput): AchievementEvidence {
   return {
@@ -93,7 +88,7 @@ function rewardCreditOwner(credit: RewardCreditIssuePort) {
   };
 }
 
-/** Explicit host extension for one private trial recipient. Ordinary hosts install neither entry point. */
+/** Bind one explicitly configured private trial recipient to both work and self read. */
 export function createFirstPostTrialComposition(config: FirstPostTrialConfig) {
   const { accountId } = config;
   const startsAt = firstPostSourceTime(config.startsAt);

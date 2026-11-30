@@ -10,6 +10,7 @@ import { createNativeEconomyMarket, readEconomyMarketConfig } from './compositio
 import { createNativeEconomyMarketRepair } from './composition/economy-market-repair.ts';
 import { createNativeEconomyTestFunding, readEconomyTestFundingConfig } from './composition/economy-test-funding.ts';
 import { createNativeEconomyPrediction, readEconomyPredictionConfig } from './composition/economy-prediction.ts';
+import { readFirstPostTrialConfig, type FirstPostTrialConfig } from './incentive/trial-config.ts';
 import type { WriteRateLimiter } from './access/write-rate.ts';
 import { createWriteRateStage, type WriteRateStageOptions } from './access/write-rate-stage.ts';
 import { createPool, KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './database/pool.ts';
@@ -90,6 +91,7 @@ export type ServerConfig = {
   economyMarket?: NonNullable<ReturnType<typeof readEconomyMarketConfig>>;
   economyTestFunding?: NonNullable<ReturnType<typeof readEconomyTestFundingConfig>>;
   economyPrediction?: NonNullable<ReturnType<typeof readEconomyPredictionConfig>>;
+  firstPostTrial?: FirstPostTrialConfig;
   content: ContentRuntime & { shelfTitleInputs?: ReturnType<typeof composeNativeContentShelfTitleInputs> };
   search?: SearchConfig;
   writeRate?: WriteRateLimiter;
@@ -140,6 +142,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const economyMarket = readEconomyMarketConfig(env);
   const economyTestFunding = readEconomyTestFundingConfig(env);
   const economyPrediction = readEconomyPredictionConfig(env);
+  const firstPostTrial = readFirstPostTrialConfig(env);
   const requiresEconomyOwner = economyMarket || economyTestFunding || economyPrediction;
   if (requiresEconomyOwner && economyBookId === undefined) throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
   if (requiresEconomyOwner && economyNode === undefined) throw new ConfigError('KERNEL_ECONOMY_NODE');
@@ -165,6 +168,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     ...(economyMarket === undefined ? {} : { economyMarket }),
     ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
     ...(economyPrediction === undefined ? {} : { economyPrediction }),
+    ...(firstPostTrial === undefined ? {} : { firstPostTrial }),
     moneyPolicy: readCommerceMoneyPolicy(env),
     content: readContentConfig(env),
     ...(search === undefined ? {} : { search }),
@@ -324,7 +328,13 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
       process.env.NODE_ENV !== 'development' || economyConfig === undefined || config.economyPrediction === undefined
         ? undefined
         : createNativeEconomyPrediction(pool, { ...config.economyPrediction, ...economyConfig });
+    const contributionTrialView = config.firstPostTrial
+      ? (await import('./composition/incentive-first-post.ts'))
+          .createFirstPostTrialComposition(config.firstPostTrial)
+          .view(pool)
+      : undefined;
     app = createKernel({
+      ...(contributionTrialView === undefined ? {} : { contributionTrialView }),
       ...(config.normalQueueLimit === undefined
         ? {}
         : { admission: new Admission({ ...ADMISSION_LIMITS, normalQueue: config.normalQueueLimit }) }),

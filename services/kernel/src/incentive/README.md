@@ -19,3 +19,14 @@ A verified account with current self and trial admission reads its own progress.
 Each account has one source record and three action records at most. A unique source-event index identifies resumed work and a primary key on `(account_id, kind)` selects at most three actions. Admission uses one account point read and one insert of up to four rows, plus one read on an admission race. Settlement uses one point read and up to three owner calls and three point updates. Retries keep three action IDs and at most three bounded owner receipt IDs. Index probes grow logarithmically with admitted accounts. The workflow input carries the source event address only.
 
 The exact `account_id` primary key is the owner locator for erasure. Removing the source row cascades to its three action rows. Native trial deployment requires deletion behind the Account participant's admission fence. Separate Progression, Achievement and Economy rows follow their owners' retention rules.
+
+## Private trial process configuration
+
+Set `KERNEL_FIRST_POST_TRIAL` on the Kernel HTTP and worker processes for the trial. Its JSON object names one
+`accountId`, a UTC `startsAt`, a test credit `programId`, `assetId`, `issuanceSource` and positive integer
+`amount` as text. Use the configured `KERNEL_ECONOMY_BOOK_ID` with its `test:` prefix and
+`KERNEL_ECONOMY_NODE`. The account and programme must already be provisioned. Admission and reward reads still
+require the recipient's current direct grants from their respective owners.
+
+Use the same trial settings on relay-enabled workers sharing the Kernel database. All of those workers advance the
+same durable effects checkpoint. Unset `KERNEL_FIRST_POST_TRIAL` to leave the trial closed on an ordinary host.
