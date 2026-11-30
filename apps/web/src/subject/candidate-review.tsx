@@ -32,6 +32,7 @@ import type {
   ContributionCommand,
   ContributionResult,
 } from '../features/catalogue/contribution-lifecycle';
+import { isRejectedEditionDate } from './correction-resubmission';
 
 export type CandidateTransport = {
   /** Explicit fixture observation; production inherits the prepared session boundary. */
@@ -45,6 +46,13 @@ export type CandidateLifecycle = {
   change: (command: ContributionCommand, work: CandidateWork) => Promise<ContributionResult>;
   read: (address: ContributionAddress, work: CandidateWork) => Promise<ContributionAvailability>;
 };
+
+export type CandidateRepair = (
+  candidate: Candidate,
+  work: CandidateWork,
+  session: string | undefined,
+  trigger: HTMLButtonElement,
+) => void;
 
 /** A session-only region: the owning subject route mounts it only after sign-in hydration. */
 export function CandidateReview(props: Omit<ComponentProps<typeof CandidateReviewLive>, 'work'>) {
@@ -75,6 +83,7 @@ function CandidateReviewLive({
   locale,
   transport,
   lifecycle,
+  onRepair,
   initialProperty,
   exactCandidate,
   context,
@@ -91,6 +100,7 @@ function CandidateReviewLive({
   locale: string;
   transport: CandidateTransport;
   lifecycle?: CandidateLifecycle;
+  onRepair?: CandidateRepair | undefined;
   initialProperty?: string | undefined;
   exactCandidate?: string;
   context?: string;
@@ -825,6 +835,22 @@ function CandidateReviewLive({
                       </div>
                       <div className="flex flex-col gap-3">
                         <div className="flex flex-wrap gap-2">
+                          {onRepair &&
+                            !isContextReview &&
+                            candidate.id === exactCandidate &&
+                            publicRead?.subject.type === 'bf:Instance' &&
+                            isRejectedEditionDate(candidate) && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                disabled={locked || requiresReload}
+                                onClick={(event) => {
+                                  if (work.live()) onRepair(candidate, work, session.current, event.currentTarget);
+                                }}
+                              >
+                                {m.correction_title({}, options)}
+                              </Button>
+                            )}
                           {candidate.retracted === null &&
                             candidate.decision !== 'accepted' &&
                             actionAllowed('accept') && (

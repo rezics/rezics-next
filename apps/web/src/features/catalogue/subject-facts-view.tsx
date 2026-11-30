@@ -21,8 +21,15 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/data';
 import { subjectHref } from '../../subject/subject-href';
-import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
-import { candidateContext, type NativeOperationAvailability } from '../../subject/candidates';
+import {
+  CandidateReview,
+  type CandidateLifecycle,
+  type CandidateRepair,
+  type CandidateTransport,
+} from '../../subject/candidate-review';
+import { candidateContext, type CandidateFailure, type NativeOperationAvailability } from '../../subject/candidates';
+import { currentEditionDateDraft, restoreEditionDateDraft } from '../../subject/correction-resubmission';
+import { confirmedContributionOperation } from './contribution-lifecycle';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { AuthoredFieldEntry } from './authored-field-entry';
 import { EditorFailure, PartValue, StatementFields, StatementViolationLinks } from './statement-editor-view';
@@ -96,11 +103,13 @@ function ExactReview({
   id,
   locale,
   review,
+  onRepair,
 }: {
   address: ReviewAddress;
   id: string;
   locale: string;
   review: (property: string, session?: string, context?: string) => CandidateTransport;
+  onRepair?: CandidateRepair | undefined;
 }) {
   const transport = useMemo(
     () => review(address.property, address.session, address.context),
@@ -117,6 +126,7 @@ function ExactReview({
       {...(address.returnLabel ? { returnLabel: address.returnLabel } : {})}
       {...(address.returnUnavailable !== undefined ? { returnUnavailable: address.returnUnavailable } : {})}
       transport={transport}
+      onRepair={onRepair}
     />
   );
 }
@@ -743,6 +753,7 @@ function SubjectFactsLive({
   transport,
   review,
   initialReview,
+  readRepairAuthority,
   profile,
   profileHeadingRef,
   profileIntro,
@@ -755,6 +766,7 @@ function SubjectFactsLive({
   transport: FactsTransport;
   review: (property: string, session?: string, context?: string) => CandidateTransport;
   initialReview?: ReviewAddress | undefined;
+  readRepairAuthority?: CandidateLifecycle['read'];
   profile?: FactsProfile | undefined;
   profileHeadingRef?: Ref<HTMLHeadingElement> | undefined;
   profileIntro?: ReactNode;
@@ -776,6 +788,7 @@ function SubjectFactsLive({
   }
   const [drafts, setDrafts] = useState<FactDraft[]>([]);
   const [busy, setBusy] = useState(false);
+  const [repairFailure, setRepairFailure] = useState<CandidateFailure['reason']>();
   const [reviewing, setReviewing] = useState(initialReview);
   const [changedReview, setChangedReview] = useState<ChangedSetReview>({ status: 'closed' });
   const [reuse, setReuse] = useState<{
@@ -788,6 +801,7 @@ function SubjectFactsLive({
   } | null>(null);
   const [focusCopy, setFocusCopy] = useState<{ holder: string; index: number; nonce: number } | null>(null);
   const running = useRef(false);
+  const repairedHolder = useRef<string | undefined>(undefined);
   const wasVisible = useRef(visible);
   if (wasVisible.current !== visible) {
     wasVisible.current = visible;
@@ -890,6 +904,117 @@ function SubjectFactsLive({
     setChangedReview(advanceChangedSetReview(changedReview, fingerprint, true));
     openHolder(holder);
   }
+  const repair: CandidateRepair = async (original, work, session, trigger) => {
+    const property = original.statement.property.id;
+    if (
+      !editable() ||
+      !work.live() ||
+      !subject ||
+      !readRepairAuthority ||
+      reviewing?.candidate !== original.id ||
+      reviewing.property !== property ||
+      (reviewing.context ?? candidateContext) !== candidateContext ||
+      drafts.length >= factLimit ||
+      drafts.some((draft) => draft.property === property)
+    )
+      return;
+    const id = subject.id;
+    const active = () => lifetime.active() && work.live();
+    running.current = true;
+    setBusy(true);
+    setRepairFailure(undefined);
+    try {
+      const [fresh, reviewRead] = await Promise.all([
+        transport.read(),
+        review(property, session, candidateContext).read(property, undefined, session, work),
+      ]);
+      if (!active()) return;
+      if (!fresh.ok) {
+        setRead(fresh);
+        return;
+      }
+      if (!reviewRead.ok) {
+        setRead(reviewRead);
+        return;
+      }
+      const candidate = reviewRead.page?.candidates.find((item) => item.id === original.id);
+      const draft =
+        candidate && reviewRead.public.subject.id === id && restoreEditionDateDraft(id, fresh, original, candidate);
+      if (!draft) {
+        setRepairFailure('stale');
+        return;
+      }
+      const proof = await readRepairAuthority(
+        { id, candidate: original.id, property, ...(reviewRead.session ? { session: reviewRead.session } : {}) },
+        work,
+      );
+      if (!active()) return;
+      if (proof.subject !== 'available' || proof.candidate !== 'available') {
+        setRead({ ok: false, reason: 'unavailable' });
+        return;
+      }
+      if (confirmedContributionOperation(proof) !== 'delete') {
+        setRepairFailure('denied');
+        return;
+      }
+      if (discardState.current.current !== current) {
+        setRepairFailure('stale');
+        return;
+      }
+      const focus = document.activeElement === trigger;
+      draftLabels.current.set(property, pageText(fresh.release.properties[property]!.labels, locale));
+      repairedHolder.current = factHolder(draft);
+      flushSync(() => {
+        setRead(fresh);
+        setDrafts((previous) =>
+          previous.length < factLimit && !previous.some((item) => item.property === property)
+            ? [...previous, draft]
+            : previous,
+        );
+        setChangedReview({ status: 'closed' });
+      });
+      if (focus) openHolder(factHolder(draft));
+    } catch {
+      if (active()) setRepairFailure('unavailable');
+    } finally {
+      if (lifetime.active()) {
+        running.current = false;
+        setBusy(false);
+      }
+    }
+  };
+  async function refreshRepairBeforeSubmit(current: FactsCurrent, repaired: FactDraft): Promise<FactsCurrent | null> {
+    const fresh = await transport.read().catch((): EditorRead => ({ ok: false, reason: 'unavailable' }));
+    if (!lifetime.active() || discardState.current.current !== current) return null;
+    if (!fresh.ok) {
+      setRead(fresh);
+      setChangedReview({ status: 'stale', fingerprint });
+      return null;
+    }
+    const baseline = currentEditionDateDraft(current.public.subject.id, fresh);
+    if (!baseline) {
+      setChangedReview({ status: 'stale', fingerprint });
+      setRepairFailure('stale');
+      return null;
+    }
+    setRepairFailure(undefined);
+    if (
+      fresh.public.subject.revision !== current.public.subject.revision ||
+      fresh.public.subject.release !== current.public.subject.release ||
+      JSON.stringify(fresh.release.properties[repaired.property]) !==
+        JSON.stringify(current.release.properties[repaired.property])
+    ) {
+      setRead(fresh);
+      setDrafts((previous) =>
+        previous.map((item) =>
+          item === repaired ? { ...item, source: baseline.source, baseline: baseline.baseline } : item,
+        ),
+      );
+      setChangedReview({ status: 'stale', fingerprint });
+      return null;
+    }
+    return fresh;
+  }
   async function submit() {
     if (!lifetime.active()) return;
     if (!current || running.current || !changed.length) return;
@@ -897,13 +1022,19 @@ function SubjectFactsLive({
     if (unsealed && proposalAvailability === 'allowed' && changedReview.status !== 'current') return;
     if (unsealed && proposalAvailability !== 'allowed' && !preparedRetries.length) return;
     running.current = true;
-    const sealed =
-      unsealed && proposalAvailability !== 'allowed'
-        ? preparedRetries
-        : sealFacts(current.public.subject.id, current.release, drafts);
-    if (proposalAvailability === 'allowed') setDrafts(sealed);
     setBusy(true);
     try {
+      const repaired =
+        proposalAvailability === 'allowed'
+          ? changed.find((item) => !item.command && factHolder(item) === repairedHolder.current)
+          : undefined;
+      const basis = repaired ? await refreshRepairBeforeSubmit(current, repaired) : current;
+      if (!basis || !lifetime.active()) return;
+      const sealed =
+        unsealed && proposalAvailability !== 'allowed'
+          ? preparedRetries
+          : sealFacts(basis.public.subject.id, basis.release, drafts);
+      if (proposalAvailability === 'allowed') setDrafts(sealed);
       await sendFacts(
         sealed,
         (command) => {
@@ -1225,13 +1356,25 @@ function SubjectFactsLive({
           {(!profile || admitted.has(reviewing?.property ?? '')) && (
             <>
               {reviewing && (
-                <ExactReview
-                  key={`${reviewing.property}:${reviewing.candidate}`}
-                  id={subject!.id}
-                  locale={locale}
-                  address={reviewing}
-                  review={review}
-                />
+                <>
+                  {repairFailure && <EditorFailure reason={repairFailure} locale={locale} />}
+                  <ExactReview
+                    key={`${reviewing.property}:${reviewing.candidate}`}
+                    id={subject!.id}
+                    locale={locale}
+                    address={reviewing}
+                    review={review}
+                    onRepair={
+                      !profile &&
+                      readRepairAuthority &&
+                      proposalAvailability === 'allowed' &&
+                      drafts.length < factLimit &&
+                      !drafts.some((draft) => draft.property === reviewing.property)
+                        ? repair
+                        : undefined
+                    }
+                  />
+                </>
               )}
             </>
           )}
