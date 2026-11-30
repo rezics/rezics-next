@@ -72,8 +72,23 @@ export type CommunityPublicationCustodyResult =
         replayed: boolean;
       }>;
     }>;
+export type CommunityPublicationFinalizeResult =
+  | Readonly<{ kind: 'preparing' }>
+  | Readonly<{ kind: 'uncertain' }>
+  | Readonly<{
+      kind: 'committed';
+      receipt: Readonly<{
+        value: Readonly<{ publicationId: string; realmId: string; subjectId: string }>;
+        partition: number;
+        epoch: number;
+        position: bigint;
+        transactionId: string;
+        replayed: boolean;
+      }>;
+    }>;
 export type CommunityPublicationCustodyPort = Readonly<{
   stage(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationCustodyResult>;
+  finalize(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationFinalizeResult>;
 }>;
 
 export type CommunityApplicationPorts = {
@@ -112,6 +127,7 @@ export type CommunityApplication = {
     input: CommunityPublicationPreparationInput,
   ): Promise<CommunityPublicationPreparationObservation | null>;
   stageCrossHomePublication(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationCustodyResult>;
+  finalizeCrossHomePublication(input: CommunityPublicationCustodyInput): Promise<CommunityPublicationFinalizeResult>;
   createMembership(dependencies: CommunityMembershipDependencies): unknown;
   createParticipation(
     input: Readonly<{ pool: CommunityPool; access: CommunityAccess; [key: string]: unknown }>,

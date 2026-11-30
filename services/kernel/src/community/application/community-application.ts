@@ -12,6 +12,7 @@ export function createCommunityApplication(ports: CommunityApplicationPorts): Co
     effects: (operands) => ports.effects.effects(operands),
     readPublicationPreparation: (input) => readPublicationPreparation(ports.publicationPreparation, input),
     stageCrossHomePublication: (input) => ports.publicationCustody.stage(input),
+    finalizeCrossHomePublication: (input) => ports.publicationCustody.finalize(input),
     createMembership: (dependencies) => ports.access.createMembership(dependencies),
     createParticipation: (input) => ports.access.createParticipation(input),
   });

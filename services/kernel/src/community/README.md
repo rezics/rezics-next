@@ -2408,8 +2408,9 @@ Dispatch also installs the Work-home hold in the same transaction. A Core topolo
 indexed pending row in the affected Work home and refuses the change while a hold exists. Position
 advancement proceeds normally. Elapsed expiry retains the hold.
 
-The internal Realm finalizer reauthorizes the original request and reads the outstanding dispatch,
-candidate and exact Work receipt before opening the Realm transaction. The movement hold preserves
+The bound Community application accepts finalization with the original actor, idempotency key, Realm
+revision, Subject and expected publication head. The Realm finalizer reauthorizes the request and reads
+the outstanding dispatch, candidate and exact Work receipt before opening the Realm transaction. The movement hold preserves
 that Work dispatch until the Realm has reached a terminal decision. Under the existing Realm
 governance lock, the command checks the original source generation, current Realm revision, expiry
 and exact publication head. It records the adopted publication and Work dispatch transaction on

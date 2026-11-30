@@ -480,17 +480,17 @@ test('the held cross-home dispatch finalizes and acknowledges one native Realm a
   const subjectId = await insertSubject(workRoute);
   const input = { realmId, subjectId, expectedRealmRevision: revisionId };
   const request = context();
-  const finish = () => finalizeCrossHomePublicationIntent(deps(), f.actor, input, request);
+  const application = ensureCommunityApplication();
+  const original = { dependencies: deps(), actor: f.actor, intent: input, context: request };
+  const finish = () => application.finalizeCrossHomePublication(original);
   const fenceWork = () =>
     admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [workHome]);
   expect(await finish()).toEqual({ kind: 'preparing' });
-  const staged = await ensureCommunityApplication().stageCrossHomePublication({
-    dependencies: deps(),
-    actor: f.actor,
-    intent: input,
-    context: request,
-  });
+  const staged = await application.stageCrossHomePublication(original);
   if (staged.kind !== 'recorded') throw new Error('Expected the exact Work dispatch');
+  expect(await application.finalizeCrossHomePublication({ ...original, context: context() })).toEqual({
+    kind: 'preparing',
+  });
   expect(await slot(realmId, subjectId)).toBeUndefined();
   const committed = await finish();
   if (committed.kind !== 'committed') throw new Error(`Expected native Realm adoption, received ${committed.kind}`);
