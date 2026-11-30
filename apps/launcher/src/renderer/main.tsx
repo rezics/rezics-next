@@ -436,6 +436,7 @@ function Game({
         <Saves
           key={activeSession?.sessionId ?? 'closed'}
           instanceId={instance.id}
+          instanceName={instance.name}
           running={activeSession !== null}
           minecraft={instance.kind === 'minecraft'}
           automatic={automaticBackup}

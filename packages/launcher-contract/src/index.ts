@@ -281,6 +281,7 @@ export type SaveRestoreReview = { revision: string; choices?: VisualNovelRestore
 export type RestorePreview = {
   snapshot: Snapshot;
   targets: { path: string; files: number; bytes: number }[];
+  currentSaves: Partial<Record<string, { files: number; bytes: number }>>;
   review?: SaveRestoreReview;
   minecraftVersionRisk?: MinecraftRestoreVersionRisk;
   visualNovel?: {
