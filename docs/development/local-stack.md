@@ -1,18 +1,17 @@
 # Local development stack
 
-Frozen dependency installation supplies the pinned Go Task CLI as `node_modules/.bin/task`; add that directory to
-PATH when invoking native startup outside a package script. A global `go-task` installation remains supported.
-The integrated startup runner supplies this PATH and a migrated compiler database for mounted Auth composition
-tests. Its native/browser acceptance clears the compiler URL before the fresh checkout runs `dev:infra`, so the
-generated Kernel `.env` remains the native stack's database input.
-
-Use Bun, Docker and Go Task (`task`, or the repository's `go-task` binary). From a fresh checkout:
+With Bun and Docker installed, run these commands from a fresh checkout:
 
 ```sh
 bun install --frozen-lockfile
-task dev:infra
+export PATH="$PWD/node_modules/.bin:$PATH"
 task dev
 ```
+
+Frozen dependency installation supplies the pinned Go Task CLI as `node_modules/.bin/task`. A global `go-task`
+installation also works. The integrated startup runner supplies this PATH and a migrated compiler database for
+mounted Auth composition tests. Its native/browser acceptance clears the compiler URL before the fresh checkout
+runs `dev:infra`, so the generated Kernel `.env` remains the native stack's database input.
 
 `dev:infra` starts persistent PostgreSQL and OpenSearch, migrates Kernel and a separate `rezics_auth` database,
 creates development keys, configures the Web worker, supplies Content's exact source-host list to Kernel's API, and
@@ -38,12 +37,12 @@ the test imports `playwright` and `playwright/test` directly from Auth instead o
 
 ## Development modes
 
-`go-task dev` starts the direct stack. `go-task dev:aspire` starts the application processes through
+`task dev` starts the direct stack. `task dev:aspire` starts the application processes through
 Aspire AppHost. Managed mode also requires Node.js and npm and downloads its pinned Aspire tooling
 on first use. Use one mode at a time because they share the same application ports.
 
 The managed dashboard is at `http://127.0.0.1:18891`. Get its sign-in URL with
-`go-task --silent dev:aspire:login`. **Resources** shows Web, Auth pages, Kernel, and Native Auth with
+`task --silent dev:aspire:login`. **Resources** shows Web, Auth pages, Kernel, and Native Auth with
 its owned Kernel worker. AppHost can restart these processes individually. Native Auth and the worker
 share a resource because the host owns the worker's private IPC binding. PostgreSQL and OpenSearch
 are listed with their existing endpoints. The `dev:infra` task owns those containers and their storage.
@@ -52,17 +51,17 @@ The Web health check renders `/en` once at startup and after observed downtime. 
 The managed Kernel uses the SQL analysis inventory prepared for its process. Restart the Kernel resource
 to prepare and load a fresh inventory after a source change.
 
-Ctrl-C or `go-task dev:aspire:stop` stops the managed application processes. It leaves database,
+Ctrl-C or `task dev:aspire:stop` stops the managed application processes. It leaves database,
 index, media, and development identity data in their existing storage. AppHost dashboard runs are
 stored under `.temp/local-stack/aspire/managed-runs/` for later inspection through the run selector.
 Aspire retains up to ten unpinned runs. Pin a run to keep it beyond that limit.
-`go-task dev:reset` is the separate destructive development data reset.
+`task dev:reset` resets development data.
 
 ## Local request traces
 
-Use `go-task dev:telemetry` to run the same stack with a standalone Aspire Dashboard at
+Use `task dev:telemetry` to run the same stack with a standalone Aspire Dashboard at
 `http://127.0.0.1:18888`. Get the private browser sign-in URL with
-`go-task dev:telemetry:login`. The dashboard and its authenticated OTLP/HTTP receiver both
+`task --silent dev:telemetry:login`. The dashboard and its authenticated OTLP/HTTP receiver both
 bind to loopback. The local credentials are stored under `.temp/local-stack/aspire/`.
 
 Under **Traces**, select the `rezics-kernel` service. Each request shows its HTTP duration and child
@@ -74,7 +73,7 @@ strings are excluded from the exported data.
 
 The managed Dashboard collects the same Kernel traces and request logs. In standalone mode, stopping
 the dev processes leaves the Dashboard running for inspection across app restarts.
-`go-task dev:telemetry:stop` stops its container. Aspire resumes telemetry from the named Docker
+`task dev:telemetry:stop` stops its container. Aspire resumes telemetry from the named Docker
 volume on the next start. A Dashboard already running with the earlier temporary storage settings
 requires a telemetry export before its first stop or replacement.
 

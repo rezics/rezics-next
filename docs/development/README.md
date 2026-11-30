@@ -22,29 +22,29 @@ size budgets.
 
 ## Commands
 
-Run `go-task --list` at the repository root to discover developer and operator commands in
-[Taskfile.yml](../../Taskfile.yml). Tasks wrap the existing scripts and package scripts; those scripts continue to own
-setup, placement, cleanup and validation. go-task reads `.temp/goal/goal.env`, the same private EnvironmentFile used by
-the Goal systemd units, when present. Install the services through `go-task goal:service:install` from the main
-checkout as described in [Goal tooling](../../tools/goal/README.md). The pinned workspace Bun
+Run `task --list` at the repository root after installing dependencies and adding `node_modules/.bin` to PATH.
+The [local stack runbook](local-stack.md) shows the setup. [Taskfile.yml](../../Taskfile.yml) lists the commands.
+The wrapped scripts own setup, placement, cleanup and validation. Go Task reads `.temp/goal/goal.env`, the same private
+EnvironmentFile used by the Goal systemd units, when present. Install the services through `task goal:service:install`
+from the main checkout as described in [Goal tooling](../../tools/goal/README.md). The pinned workspace Bun
 is first on the task PATH. Workspace `.env` files and Worker configuration keep their existing roles.
 
 Decision: Storybook and screenshot tasks select explicit local `--operator` mode, which refuses worker identities,
 test runtime and check-host execution; ordinary worker entries retain their existing placement and output rules.
 
 ```sh
-go-task dev
+task dev
 go-task storybook -- --port 6007
 go-task storybook -- --ui --port 6008
 STORYBOOK_OUTPUT_DIR="$PWD/.temp/storybook-static" go-task storybook:build
 go-task screenshots -- --story 'pages-subjects-missing-subject--*' --locale en --theme dark --width 390 --out '/tmp/review shots'
-go-task typecheck
-go-task test -- tests/screenshots-widths.test.ts
-go-task seed:cross-media -- --help
-go-task goal:service:status
-go-task goal:service:restart
-go-task goal:service:logs
-go-task goal:cp-sync -- --dry-run
+task typecheck
+task test -- tests/check-lanes.test.ts
+task seed:cross-media -- --help
+task goal:service:status
+task goal:service:restart
+task goal:service:logs
+task goal:cp-sync -- --dry-run
 ```
 
 Arguments after `--` pass through to the wrapped command, including repeated screenshot selectors, locales, themes
