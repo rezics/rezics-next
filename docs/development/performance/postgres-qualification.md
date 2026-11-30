@@ -1,0 +1,55 @@
+# PostgreSQL version and tuning qualification
+
+[Single-host workload](../../goals/performance.md#acceptance) · [Large-data acceptance](../../goals/performance.md#large-data-acceptance)
+
+The dev/fixture pins are now 19.0. Release gate for this pin bump is a short disposable startup, core transactional read/write plus restart, and a known rollback; the extended comparisons below are for later performance attribution, not prerequisites. The historical environment below remains recorded. A disposable container at the pinned 19.0 digest kept its
+committed row and excluded its rolled-back row after restart.
+
+## Baseline and candidate
+
+- Earlier Kernel, Auth and compiler fixtures pinned a PostgreSQL 19 RC1 image; historical Goal check
+  results used a separate RC1 artifact identity. Keep old receipts bound to their own digest and settings.
+  Example registered A receipts captured 128 MiB shared buffers, max connections 100, explicit LZ4 WAL
+  compression, and fsync, full-page writes and synchronous commit on. Compiler fixture memory settings and
+  the local client binary do not identify current A/B database settings.
+- PostgreSQL 19.0 became stable on November 19, 2026 ([version support](https://www.postgresql.org/support/versioning/),
+  [release notes](https://www.postgresql.org/docs/19/release-19.html)). The [official container manifest](https://github.com/docker-library/official-images/blob/master/library/postgres)
+  offers a 19.0 image. Use the matching OS/architecture variant if possible; verify its immutable registry
+  digest and actually observed server version, then run the initial comparison on a disposable clone.
+  Do not introduce a floating tag. Improvements advertised relative to 18 can already be in RC1; no
+  performance uplift is credited from release notes.
+- Capture the actual server version/image, initialized data and extensions, collation and catalog compatibility,
+  config source, cgroup quotas and storage for each future claim. Public production is not a test target.
+  A settings change, image-pin migration or rollout must have its own scope and rollback; do not attach a
+  release-candidate volume to a different binary to find out whether it is compatible.
+
+## Minimal comparisons, in order
+
+1. **Version only:** baseline pinned RC1 and pinned stable 19.0 from matched logical restores; match architecture,
+   extension builds, workload, effective settings and durability. Recompile Reylo/compiler bindings, check
+   Auth/Kernel migrations and schema dump expectations, run full DTO/permission/rank/idempotency/publication
+   parity; include durable restart. Explain natural plan changes instead of silently changing tuning.
+2. **Memory and cold reads:** capture database/OS memory with OpenSearch/JVM, API, Auth, workers and cache
+   competing on the same host. Test a small measured range of shared_buffers only if read/eviction counters
+   justify it, effective_cache_size only as a planner estimate, and work_mem only for measured spilling
+   operators with a per-operation/parallel-worker concurrency bound. A fixed share of host RAM is not a
+   recommendation for a co-located stack. Measure resident and non-resident sets before attributing a gain.
+3. **Commit and checkpoint tails:** keep fsync, full_page_writes, synchronous_commit and isolation on/unchanged.
+   If WAL full-page images or checkpoint spikes dominate, test explicit LZ4 versus a verified available
+   alternative such as Zstandard and/or checkpoint pacing with available disk and restart recovery time.
+   Change one factor per initial comparison, retaining the default sync method unless same-device repeated
+   evidence warrants a separate comparison. Track actual WAL bytes, flush counts/tails, temp spills,
+   checkpoint frequency, correct commits and OpenSearch refresh/merge contention, not device throughput in
+   isolation. See [WAL settings](https://www.postgresql.org/docs/19/runtime-config-wal.html).
+4. **Plan and maintenance only if implicated:** run EXPLAIN for pinned read/write plan families on disposable
+   data (ANALYZE actually executes statements). Use targeted table statistics and autovacuum changes when
+   bloat/statistics/maintenance evidence warrants them. Try async I/O or worker sizing only when per-query
+   and host waiting indicate eligible reads; do not infer async reads make WAL flushes cheaper. Change
+   predicate-lock budget only if SSI lock promotion is implicated; ordinary advisory lock waits need a
+   different fix. Use [I/O instrumentation](https://www.postgresql.org/docs/19/runtime-config-statistics.html)
+   and [resource settings](https://www.postgresql.org/docs/19/runtime-config-resource.html).
+
+Follow the smallest causal test with matched-version baseline/settings comparisons and a combined confirmation;
+do not attribute a combined change to only one knob. Retain the same Detail/Search/Create contract, count useful
+per-route throughput, p95/p99, retries/drops, peak memory/device queue and publication freshness/backlog age.
+Record physical settings and measured deltas; a hot-cache win is insufficient. The new version and tuning have not been qualified for performance or deployed by this assessment.

@@ -195,7 +195,7 @@ export function checkResultFingerprint(
     bunRevision: Bun.revision,
     os: process.platform,
     arch: process.arch,
-    postgres: 'postgres:19rc1@sha256:7c70c2455c1f22cf4fbf90b16345aa4e5f4e3efd68d68f7cd6d014f529a69108',
+    postgres: 'postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e',
     opensearch:
       'opensearchproject/opensearch:3.9.0@sha256:adfa61f85025d06b4aeb562e7e74fde7e31c437039c93c3862c17e9acebd6c7c',
     playwright: 'playwright@1.64.1',
