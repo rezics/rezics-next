@@ -103,8 +103,10 @@ test('mounted Check-in history reads the newest private ledger entries for each 
 
     await setGrants([globalGrant, spaceGrant]);
     const globalBefore = await get(globalXp, 200);
-    expect(globalBefore).toMatchObject({ progress: { totalXp: 50 } });
-    expect(await get(spaceXp(spaceA), 200)).toMatchObject({ progress: { totalXp: 350 } });
+    expect(globalBefore).toMatchObject({ progress: { version: 1, totalXp: 50, level: 1, nextLevelXp: 100 } });
+    expect(await get(spaceXp(spaceA), 200)).toMatchObject({
+      progress: { version: 1, totalXp: 350, level: 4, nextLevelXp: 400 },
+    });
     const actionId = crypto.randomUUID();
     const request = {
       accountId,
@@ -130,7 +132,9 @@ test('mounted Check-in history reads the newest private ledger entries for each 
         ...newestSpaceA.slice(0, 11),
       ],
     });
-    expect(await get(spaceXp(spaceA), 200)).toMatchObject({ progress: { totalXp: 325 } });
+    expect(await get(spaceXp(spaceA), 200)).toMatchObject({
+      progress: { version: 1, totalXp: 325, level: 4, nextLevelXp: 400 },
+    });
     expect(await get(historyB, 200)).toEqual({ rows: [award(spaceBDay)] });
     expect(await get(globalHistory, 200)).toEqual({ rows: globalRows });
     expect(await get(globalXp, 200)).toEqual(globalBefore);

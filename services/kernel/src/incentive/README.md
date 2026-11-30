@@ -12,7 +12,7 @@ Progression owns integer XP, level thresholds and linked compensation. Achieveme
 
 ## Recipient view
 
-A verified account with current self and trial admission reads its own progress. Reward status and details are returned only by the authorized owner read. The reason is a closed product phrase derived from Progression activity. The summary contains no post title, URL, source key, award key, issuing identity or unrelated account data. A source link requires a separate current Content disclosure check. Closed admission returns a uniform empty shape.
+A verified account with current self and trial admission reads its own progress. Reward status is visible when the authorized owner view agrees with the retained result of that action. Pending rewards explain that the original post is recorded and offer a refresh. An authoritative refusal explains that the request was ineligible under the reward's rules. The separate XP explanation comes from Progression activity. The summary contains no post title, URL, source key, award key, issuing identity or unrelated account data. A source link requires a separate current Content disclosure check. Closed admission returns a uniform empty shape.
 
 ## Cost and retention
 

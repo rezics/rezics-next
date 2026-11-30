@@ -52,8 +52,10 @@ source. Progression reads only the awarded scope and never expands its audience.
 `check_in_xp_entry` keeps the durable award and original adoption reference. Account, scope and UTC day identify
 one possible daily award. Account, scope, Subject and candidate preserve once-only credit through re-adoption and
 retry. `check_in_xp_total` serves each scope by exact Account and scope. The entry and its aggregate increment
-commit together. Reads probe only that aggregate and the current-day entry. Account erasure removes both by
-bounded indexed pages.
+commit together. Progress reads probe that aggregate, the current-day entry and the latest exact-scope award.
+Global and Space each register an immutable version-one XP policy. A scope with an award keeps its recorded
+policy version for progress and subsequent grants. An empty scope uses its current policy. Account erasure
+removes the aggregate and awards by bounded indexed pages.
 
 A trusted Space correction holds the existing Space XP admission and records one negative entry for the exact
 account, Space and original award. It reverses the balance once while keeping the award and its daily and candidate

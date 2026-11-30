@@ -263,7 +263,7 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
           qualifying.map(({ candidateId }) => candidateId),
         );
         const evidence = qualifying.find(({ candidateId }) => !awarded.has(candidateId));
-        if (evidence) await awardCheckInXp(client, key, evidence);
+        if (evidence) await awardCheckInXp(client, key, evidence, existing.progress.version);
         const result = await readCheckInXp(client, key);
         if (result.completedSubjectId !== action.subjectId) throw new ProblemError('check_in_ineligible');
         return representedXp(scope, result);

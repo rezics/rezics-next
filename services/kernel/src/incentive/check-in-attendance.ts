@@ -1,11 +1,9 @@
 import type { CheckInXpScope } from '../access/gates/contribution-admission.ts';
-import type { CheckInTrackKey } from '../progression/check-in-xp.ts';
+import { GLOBAL_CHECK_IN_SCOPE_ID, type CheckInTrackKey } from '../progression/check-in-xp.ts';
 import type { AccessClient } from '../request/access.ts';
 
-const globalScopeId = '00000000-0000-0000-0000-000000000000';
-
 export function checkInScopeId(scope: CheckInXpScope): string {
-  return scope.kind === 'global' ? globalScopeId : scope.spaceId;
+  return scope.kind === 'global' ? GLOBAL_CHECK_IN_SCOPE_ID : scope.spaceId;
 }
 
 export async function currentCheckInKey(
