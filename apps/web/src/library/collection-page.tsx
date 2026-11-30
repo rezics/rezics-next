@@ -100,7 +100,7 @@ import {
   updateMemberNote,
   type CollectionWriteResult,
 } from './collection-edit';
-import { collectionRequestVariant, type EditableCollectionPage } from './collection-load';
+import { collectionRequestVariant, type CollectionPageResult, type EditableCollectionPage } from './collection-load';
 import { admitsCollectionOperation, type CollectionMemberUndo } from './collection-records';
 import type { CollectionMember, CollectionVisibility } from './reads';
 import { LibraryNavigationNotice, libraryNavigationMenuEntries } from './library-nav';
@@ -247,6 +247,7 @@ export function CollectionMembersStatus({
 
 type CollectionPageProps = {
   page: EditableCollectionPage;
+  publicExportPage?: CollectionPageResult;
   queryKey: readonly unknown[];
   refreshPage: () => Promise<EditableCollectionPage>;
   readEditorPage?: () => Promise<EditableCollectionPage>;
@@ -317,6 +318,7 @@ export function CollectionPage(props: CollectionPageProps) {
 
 function CollectionPageLifetime({
   page,
+  publicExportPage,
   queryKey,
   refreshPage,
   readEditorPage,
@@ -2605,6 +2607,7 @@ function CollectionPageLifetime({
         {!editing ? (
           <CollectionExport
             page={page}
+            {...(publicExportPage ? { publicPage: publicExportPage } : {})}
             context={{ origin: collectionPublicOrigin(), locale: getLocale() }}
             laterPage={cursor !== undefined}
           />

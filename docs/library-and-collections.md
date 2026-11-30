@@ -888,6 +888,12 @@ integration obligations; focused tests and typing do not establish whole-feature
 
 Decision: A complete admitted export is retained only within its mounted capture for explicit Copy or Download retries; local delivery failure keeps that exact file available, and Cancel or capture retirement clears it.
 
+Decision: Copy Markdown checklist uses the complete anonymous public Collection projection at admission and terminal read.
+Signed-in readers use the anonymous route projection for this action. Each occurrence contributes an unchecked item in
+native order with its literal title and linked Subject identity, including the exact Edition when present. Clipboard delivery
+is explicit. A local failure retains those bytes for retry within the same mounted capture. The focused Web export case
+covers title escaping, repeated Edition links, session capture refusal, and terminal public disclosure loss.
+
 Decision: Revision-zero export admission requires the current owner's native logical built-in identity in read provenance; complete bounded dynamic reads emit unique Subject URLs in native order without occurrence identifiers or notes, while larger prepared consumption remains held for the final Members and export interfaces.
 
 Tracked-entry state actions retain unattempted targets for explicit per-entry recovery with their captured state,
