@@ -13537,5 +13537,8 @@
   "review_rating_more": "Mehr anzeigen",
   "review_rating_no_links": "Keine deiner Rezensionen zitiert diese Bewertung.",
   "review_rating_remove": "Entfernen",
-  "review_rating_source": "Bewertungsquelle"
+  "review_rating_source": "Bewertungsquelle",
+  "value_copy_public_link": "Öffentlichen Link zur Aussage kopieren",
+  "value_public_link_copied": "Öffentlicher Link zur Aussage kopiert.",
+  "value_public_link_copy_failed": "Der öffentliche Link zur Aussage konnte nicht kopiert werden. Versuche es erneut."
 }

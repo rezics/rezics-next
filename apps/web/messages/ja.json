@@ -13537,5 +13537,8 @@
   "review_rating_more": "さらに表示",
   "review_rating_no_links": "この評価を引用したレビューはありません。",
   "review_rating_remove": "削除",
-  "review_rating_source": "評価の提供元"
+  "review_rating_source": "評価の提供元",
+  "value_copy_public_link": "公開されている事実のリンクをコピー",
+  "value_public_link_copied": "公開されている事実のリンクをコピーしました。",
+  "value_public_link_copy_failed": "公開されている事実のリンクをコピーできませんでした。もう一度お試しください。"
 }

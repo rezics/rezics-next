@@ -13591,5 +13591,8 @@
   "review_rating_more": "顯示更多",
   "review_rating_no_links": "你尚未在評論中引用此評分。",
   "review_rating_remove": "移除",
-  "review_rating_source": "評分來源"
+  "review_rating_source": "評分來源",
+  "value_copy_public_link": "複製公開事實連結",
+  "value_public_link_copied": "已複製公開事實連結。",
+  "value_public_link_copy_failed": "無法複製公開事實連結，請再試一次。"
 }

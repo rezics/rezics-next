@@ -13770,5 +13770,8 @@
   "review_rating_more": "Show more",
   "review_rating_no_links": "You have no reviews citing this rating.",
   "review_rating_remove": "Remove",
-  "review_rating_source": "Rating source"
+  "review_rating_source": "Rating source",
+  "value_copy_public_link": "Copy public fact link",
+  "value_public_link_copied": "Public fact link copied.",
+  "value_public_link_copy_failed": "Could not copy the public fact link. Try again."
 }

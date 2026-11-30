@@ -13537,5 +13537,8 @@
   "review_rating_more": "Afficher plus",
   "review_rating_no_links": "Aucune de vos critiques ne cite cette note.",
   "review_rating_remove": "Retirer",
-  "review_rating_source": "Source de la note"
+  "review_rating_source": "Source de la note",
+  "value_copy_public_link": "Copier le lien public du fait",
+  "value_public_link_copied": "Lien public du fait copié.",
+  "value_public_link_copy_failed": "Impossible de copier le lien public du fait. Réessayez."
 }

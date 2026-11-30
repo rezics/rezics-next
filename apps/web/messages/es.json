@@ -13537,5 +13537,8 @@
   "review_rating_more": "Mostrar más",
   "review_rating_no_links": "Ninguna de tus reseñas cita esta valoración.",
   "review_rating_remove": "Quitar",
-  "review_rating_source": "Fuente de la valoración"
+  "review_rating_source": "Fuente de la valoración",
+  "value_copy_public_link": "Copiar enlace público del dato",
+  "value_public_link_copied": "Se copió el enlace público del dato.",
+  "value_public_link_copy_failed": "No se pudo copiar el enlace público del dato. Inténtalo de nuevo."
 }

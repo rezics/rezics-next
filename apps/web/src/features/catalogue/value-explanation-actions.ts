@@ -24,6 +24,12 @@ export const loadValueExplanation = createServerFn({ method: 'POST', strict: fal
     const client = kernelClient(data.locale);
     return readValueExplanation(client, data, {
       ...(authorization ? { authorization } : {}),
+      ...(data.expectedReader !== undefined && {
+        anonymousClient: async () => {
+          const { anonymousPreviewFetch } = await import('../pages/presentation-preview');
+          return kernelClient(data.locale, undefined, anonymousPreviewFetch);
+        },
+      }),
       reader: loadReader(client, request, env as Partial<import('../../session/client').SessionEnv>),
     });
   });

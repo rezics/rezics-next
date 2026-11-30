@@ -13591,5 +13591,8 @@
   "review_rating_more": "显示更多",
   "review_rating_no_links": "你尚未在评论中引用此评分。",
   "review_rating_remove": "移除",
-  "review_rating_source": "评分来源"
+  "review_rating_source": "评分来源",
+  "value_copy_public_link": "复制公开事实链接",
+  "value_public_link_copied": "已复制公开事实链接。",
+  "value_public_link_copy_failed": "无法复制公开事实链接，请重试。"
 }

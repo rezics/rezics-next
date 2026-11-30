@@ -13537,5 +13537,8 @@
   "review_rating_more": "더 보기",
   "review_rating_no_links": "이 평가를 인용한 리뷰가 없습니다.",
   "review_rating_remove": "삭제",
-  "review_rating_source": "평가 출처"
+  "review_rating_source": "평가 출처",
+  "value_copy_public_link": "공개 사실 링크 복사",
+  "value_public_link_copied": "공개 사실 링크를 복사했습니다.",
+  "value_public_link_copy_failed": "공개 사실 링크를 복사할 수 없습니다. 다시 시도해 주세요."
 }
