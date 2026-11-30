@@ -1426,6 +1426,92 @@ test.each(['exact-history', 'reviewed-staged'] as const)(
   },
 );
 
+test('historical upload retirement requires the exact reaped watchdog transcript and published cherry-pick', async () => {
+  const root = fixtureRoot();
+  const { candidate, sourceRevision: base } = gitCandidate(root);
+  const stateDirectory = privateDirectory(root, 'state');
+  const options = { stateDirectory };
+  writeFileSync(join(candidate, 'source.txt'), 'verified source delta\n');
+  git(candidate, ['commit', '-am', 'recover original source']);
+  const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
+  const frozen = await prepareCandidateSnapshot(candidate, sourceRevision);
+  const snapshot = { ...frozen, sourceSha256: frozen.sourceHash };
+  git(candidate, ['checkout', '-b', 'published', base]);
+  writeFileSync(join(candidate, 'unrelated.txt'), 'independent published content\n');
+  git(candidate, ['add', 'unrelated.txt']);
+  git(candidate, ['commit', '-m', 'unrelated published change']);
+  const unrelated = git(candidate, ['rev-parse', 'HEAD']);
+  git(candidate, ['cherry-pick', sourceRevision]);
+  const commit = git(candidate, ['rev-parse', 'HEAD']);
+  expect(commit).not.toBe(sourceRevision);
+  git(candidate, ['update-ref', 'refs/remotes/origin/dev', commit]);
+  const { invocationId, nonce } = await registerCheckRunInvocation(
+    { ...binding(), sourceRevision, indexTree: frozen.indexTree, sourceSha256: frozen.sourceHash },
+    { ...options, candidateWorkspace: candidate, snapshot, returns: [] },
+  );
+  const physical = { host: 'a', run: 'original-run-1' };
+  const failure =
+    'remote-check: connection to a failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after 120000 ms without increasing transfer bytes (last observed byte count: none)';
+  const transcript = `\r      3,599,248B   1%\r\ncheck-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n`;
+  await markCheckRunQueued(invocationId, nonce, options);
+  await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
+  const before = await setCheckRunUnknown(invocationId, nonce, failure, options);
+  const observed = reconcileCheckRunPhysicalCleanup(physical, before, precommandCleanup(), 'unknown');
+  if (observed.disposition !== 'physical-cleanup') throw new Error('expected exact physical cleanup');
+  const cleaned = await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
+  const decision: CheckRunHistoricalSnapshotRetirement = {
+    schema: 1,
+    invocationId,
+    nonce,
+    physical,
+    bindingSha256: checkRunBindingHash(cleaned.binding),
+    sourceSha256: frozen.sourceHash,
+    uploadTranscriptSha256: digest(transcript),
+    executor: { threadId: randomUUID(), turnId: randomUUID(), itemId: `exec-${randomUUID()}`, exitCode: 75 },
+    sourceCoverage: { kind: 'exact-cherry-pick', commit, evidence: 'Published raw old/new objects match the source.' },
+  };
+  const decisionFile = join(stateDirectory, 'upload-decision.json');
+  const transcriptFile = join(stateDirectory, 'original-upload.log');
+  const retire = (value: CheckRunHistoricalSnapshotRetirement, output = transcript) => {
+    writeFileSync(decisionFile, JSON.stringify(value), { mode: 0o600 });
+    writeFileSync(transcriptFile, output, { mode: 0o600 });
+    return spawnSync(
+      process.execPath,
+      [
+        settlementCli,
+        'retire-upload-failed-snapshot',
+        '--decision',
+        decisionFile,
+        '--transcript',
+        transcriptFile,
+        '--state-dir',
+        stateDirectory,
+      ],
+      { encoding: 'utf8' },
+    );
+  };
+  const changedOutput = transcript.replace(frozen.sourceHash, '9'.repeat(64));
+  expect(retire({ ...decision, uploadTranscriptSha256: digest(changedOutput) }, changedOutput).status).not.toBe(0);
+  expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: unrelated } }).status).not.toBe(0);
+  expect(existsSync(frozen.workspace)).toBe(true);
+  expect((await getCheckRunStatus(invocationId, options)).historicalSnapshotRetirement).toBeUndefined();
+  const accepted = retire(decision);
+  if (accepted.status !== 0) throw new Error(accepted.stderr);
+  expect(JSON.parse(accepted.stdout)).toEqual({ invocationId, snapshotCustody: 'removed' });
+  expect(existsSync(frozen.scratch)).toBe(false);
+  expect(await getCheckRunStatus(invocationId, options)).toMatchObject({
+    phase: 'unknown',
+    failure,
+    transportChild: null,
+    native: null,
+    final: null,
+    physicalCleanup: cleaned.physicalCleanup,
+    cancellation: { requested: false, signal: null },
+    historicalSnapshotRetirement: decision,
+  });
+  expect(retire(decision).status).toBe(0);
+});
+
 test.each(['gone-or-replaced', 'unknown'] as const)(
   'pre-PID slot-take failure retains verified physical cleanup separately from native outcome (original transport: %s)',
   async (transportIdentity) => {

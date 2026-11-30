@@ -972,7 +972,32 @@ function assertExactSnapshotWorktree(record: CheckRunInvocationRecord): void {
     );
 }
 
-async function assertPublishedCancelledSnapshot(
+function isExactPublishedCherryPick(workspace: string, original: string, covering: string): boolean {
+  const originalParents = git(workspace, ['show', '-s', '--format=%P', original]).split(' ');
+  const coveringParents = git(workspace, ['show', '-s', '--format=%P', covering]).split(' ');
+  const [originalBase] = originalParents;
+  const [coveringBase] = coveringParents;
+  if (
+    originalParents.length !== 1 ||
+    coveringParents.length !== 1 ||
+    !originalBase ||
+    !coveringBase ||
+    gitResult(workspace, ['merge-base', '--is-ancestor', originalBase, coveringBase]).exitCode !== 0
+  )
+    return false;
+  // Raw records bind every old/new mode, object and path, including deletions. Compare the full NUL stream.
+  const args = ['--no-commit-id', '--no-abbrev', '--no-renames', '--raw', '-r', '-z'];
+  const source = gitResult(workspace, ['diff-tree', ...args, originalBase, original]);
+  const replay = gitResult(workspace, ['diff-tree', ...args, coveringBase, covering]);
+  return (
+    source.exitCode === 0 &&
+    replay.exitCode === 0 &&
+    source.stdout.length > 0 &&
+    Buffer.compare(source.stdout, replay.stdout) === 0
+  );
+}
+
+async function assertPublishedSnapshot(
   record: CheckRunInvocationRecord,
   coverage?: CheckRunHistoricalSnapshotRetirement['sourceCoverage'],
 ): Promise<void> {
@@ -993,16 +1018,18 @@ async function assertPublishedCancelledSnapshot(
     !exactIndex ||
     (coverage && git(workspace, ['rev-parse', `${covering}^{commit}`]) !== covering) ||
     gitResult(workspace, ['merge-base', '--is-ancestor', covering, published]).exitCode !== 0 ||
-    gitResult(workspace, ['merge-base', '--is-ancestor', revision, covering]).exitCode !== 0 ||
+    (coverage?.kind === 'exact-cherry-pick'
+      ? !isExactPublishedCherryPick(workspace, revision, covering)
+      : gitResult(workspace, ['merge-base', '--is-ancestor', revision, covering]).exitCode !== 0) ||
     (await inputFingerprint(workspace, workspaceFiles(workspace))) !== record.binding.sourceSha256
   )
-    throw new CheckRunUnavailable('check-run: cancelled snapshot is not exact source retained in origin/dev history');
+    throw new CheckRunUnavailable('check-run: frozen snapshot is not exact source retained in origin/dev history');
 }
 
 /** Apply one externally reviewed historical retirement through the original invocation fence. */
 export async function retireRegisteredHistoricalCheckRunSnapshot(
   decision: CheckRunHistoricalSnapshotRetirement,
-  stateOptions: CheckRunStateOptions = {},
+  stateOptions: CheckRunStateOptions & { uploadTranscript?: Buffer } = {},
 ): Promise<CheckRunInvocationRecord> {
   return retireHistoricalCheckRunSnapshot(
     decision,
@@ -1015,7 +1042,7 @@ export async function retireRegisteredHistoricalCheckRunSnapshot(
         return;
       }
       assertExactSnapshotWorktree(record);
-      await assertPublishedCancelledSnapshot(record, approved.sourceCoverage);
+      await assertPublishedSnapshot(record, approved.sourceCoverage);
       assertExactSnapshotWorktree(record);
       if (!approved.unpublishedGit && hasCheckGitPublicationJournals(snapshot.workspace))
         throw new CheckRunUnavailable('check-run: frozen workspace still owns Git publication journals');
@@ -1226,7 +1253,7 @@ export async function maintainCheckRunSnapshots(
             throw new CheckRunUnavailable('check-run: releasable snapshot identity disappeared');
           assertExactSnapshotWorktree(current);
           if (releaseKind === 'cancelled-before-command') {
-            await assertPublishedCancelledSnapshot(current);
+            await assertPublishedSnapshot(current);
             assertExactSnapshotWorktree(current);
           }
           cleanupWorktree(snapshot.workspace, snapshot.scratch);
