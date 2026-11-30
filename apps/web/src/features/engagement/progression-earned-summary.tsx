@@ -23,6 +23,7 @@ export type ProgressionEarnedSummaryData = { admission: 'closed' } | AdmittedSum
 
 export type ProgressionEarnedSummaryCopy = {
   heading: string;
+  visibility: string;
   level: (level: number) => string;
   totalXp: (xp: number) => string;
   progressLabel: string;
@@ -45,6 +46,7 @@ const count = new Intl.NumberFormat('en');
 const change = new Intl.NumberFormat('en', { signDisplay: 'exceptZero' });
 const english: ProgressionEarnedSummaryCopy = {
   heading: 'Contribution progress',
+  visibility: 'Only you can see this summary.',
   level: (level) => `Level ${count.format(level)}`,
   totalXp: (xp) => `${count.format(xp)} XP`,
   progressLabel: 'Progress to next level',
@@ -92,6 +94,7 @@ export function ProgressionEarnedSummary({
   copy?: ProgressionEarnedSummaryCopy;
 }) {
   const headingId = useId();
+  const visibilityId = useId();
   const rewardsId = useId();
   if (data.admission !== 'admitted') return null;
 
@@ -106,10 +109,17 @@ export function ProgressionEarnedSummary({
         };
 
   return (
-    <section aria-labelledby={headingId} className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-6">
+    <section
+      aria-labelledby={headingId}
+      aria-describedby={visibilityId}
+      className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-6"
+    >
       <h2 id={headingId} className="text-lg font-semibold">
         {copy.heading}
       </h2>
+      <p id={visibilityId} className="mt-1 text-sm text-muted-foreground">
+        {copy.visibility}
+      </p>
       <div className={cn('mt-4', (achievement || testCredit) && 'grid min-w-0 gap-5 md:grid-cols-2 md:gap-6')}>
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

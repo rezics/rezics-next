@@ -27,6 +27,9 @@ function render(data: ProgressionEarnedSummaryData) {
 
 test('shows exact level progress and the source while only the unfinished reward is pending', () => {
   const view = render(progressed);
+  expect(
+    view.getByRole('region', { name: 'Contribution progress', description: 'Only you can see this summary.' }),
+  ).toBeTruthy();
   const bar = view.getByRole('progressbar', { name: 'Progress to next level' });
   expect(bar.getAttribute('aria-valuemin')).toBe('100');
   expect(bar.getAttribute('aria-valuemax')).toBe('250');
