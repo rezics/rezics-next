@@ -13,6 +13,15 @@ export function createCommunityApplication(ports: CommunityApplicationPorts): Co
     readPublicationPreparation: (input) => readPublicationPreparation(ports.publicationPreparation, input),
     stageCrossHomePublication: (input) => ports.publicationCustody.stage(input),
     finalizeCrossHomePublication: (input) => ports.publicationCustody.finalize(input),
+    publishCrossHomePublication: async (input) => {
+      // Recover a Realm receipt or finish an existing dispatch before asking Work to stage again.
+      const current = await ports.publicationCustody.finalize(input);
+      if (current.kind !== 'preparing') return current;
+      const staged = await ports.publicationCustody.stage(input);
+      if (staged.kind !== 'recorded') return staged;
+      return ports.publicationCustody.finalize(input);
+    },
+    abortCrossHomePublication: (input) => ports.publicationCustody.abort(input),
     createMembership: (dependencies) => ports.access.createMembership(dependencies),
     createParticipation: (input) => ports.access.createParticipation(input),
   });

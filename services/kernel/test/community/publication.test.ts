@@ -290,7 +290,9 @@ test('an exact cross-home Realm abort records terminal custody while leaving the
   const input = { realmId, subjectId, expectedRealmRevision: revisionId };
   const request = context();
   const otherRequest = context();
-  const abort = () => abortCrossHomePublicationIntent(deps(), f.actor, input, request);
+  const application = ensureCommunityApplication();
+  const abort = () =>
+    application.abortCrossHomePublication({ dependencies: deps(), actor: f.actor, intent: input, context: request });
 
   expect(await abort()).toEqual({ kind: 'preparing' });
   const opened = await openCrossHomePublicationIntent(deps(), f.actor, input, request);
@@ -487,20 +489,21 @@ test('the held cross-home dispatch finalizes and acknowledges one native Realm a
   const request = context();
   const application = ensureCommunityApplication();
   const original = { dependencies: deps(), actor: f.actor, intent: input, context: request };
-  const finish = () => application.finalizeCrossHomePublication(original);
+  const finish = () => application.publishCrossHomePublication(original);
   const fenceWork = () =>
     admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [workHome]);
-  expect(await finish()).toEqual({ kind: 'preparing' });
-  const staged = await application.stageCrossHomePublication(original);
-  if (staged.kind !== 'recorded') throw new Error('Expected the exact Work dispatch');
+  expect(await application.finalizeCrossHomePublication(original)).toEqual({ kind: 'preparing' });
   expect(await application.finalizeCrossHomePublication({ ...original, context: context() })).toEqual({
     kind: 'preparing',
   });
   expect(await slot(realmId, subjectId)).toBeUndefined();
   const committed = await finish();
   if (committed.kind !== 'committed') throw new Error(`Expected native Realm adoption, received ${committed.kind}`);
+  const staged = await application.stageCrossHomePublication(original);
+  if (staged.kind !== 'recorded') throw new Error('Expected the exact Work dispatch');
+  expect(staged.receipt.replayed).toBe(true);
   expect(await finish()).toEqual({ kind: 'committed', receipt: { ...committed.receipt, replayed: true } });
-  expect(await abortCrossHomePublicationIntent(deps(), f.actor, input, request)).toEqual({ kind: 'preparing' });
+  expect(await application.abortCrossHomePublication(original)).toEqual({ kind: 'preparing' });
   expect(await slot(realmId, subjectId)).toMatchObject({
     publication_id: committed.receipt.value.publicationId,
     verdict: 'adopt',

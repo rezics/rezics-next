@@ -12,7 +12,7 @@ import type {
 } from '../contract/index.ts';
 import { createRealmMembership, type RealmMembershipDependencies } from '../membership.ts';
 import { createRealmParticipationCheck } from '../participation.ts';
-import { finalizeCrossHomePublicationIntent } from '../publication-intent.ts';
+import { abortCrossHomePublicationIntent, finalizeCrossHomePublicationIntent } from '../publication-intent.ts';
 import { readPublicationPreparation } from '../publication-preparation.ts';
 import { stageCrossHomePublication } from '../publication-subject-custody.ts';
 import type { PublicationDependencies, PublicationReadContext } from '../publication.ts';
@@ -91,6 +91,13 @@ export function createNativeCommunityPorts(
         ),
       finalize: (input) =>
         finalizeCrossHomePublicationIntent(
+          input.dependencies as PublicationDependencies,
+          input.actor as Actor,
+          input.intent,
+          input.context,
+        ),
+      abort: (input) =>
+        abortCrossHomePublicationIntent(
           input.dependencies as PublicationDependencies,
           input.actor as Actor,
           input.intent,

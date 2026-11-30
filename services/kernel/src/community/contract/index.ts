@@ -31,6 +31,7 @@ export type {
   CommunityDeclaredEffects,
   CommunityEffectOperands,
   CommunityEffectPort,
+  CommunityPublicationAbortResult,
   CommunityPublicationCustodyInput,
   CommunityPublicationCustodyPort,
   CommunityPublicationCustodyResult,
