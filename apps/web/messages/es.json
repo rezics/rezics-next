@@ -1936,6 +1936,7 @@
   "correction_calendar": "Calendario",
   "correction_choose": "Elegir…",
   "correction_citation_hint": "Cita tus pruebas. Se conservan las partes de cita existentes y se registra la titularidad de la fuente.",
+  "correction_duplicate_reference": "Este grupo de fuentes es idéntico al grupo {group}.",
   "correction_date": "Fecha",
   "correction_day": "Día",
   "correction_denied": "Ahora no puedes proponer esta corrección. Se conserva tu borrador.",

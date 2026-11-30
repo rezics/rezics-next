@@ -1966,6 +1966,7 @@
   "correction_calendar": "Calendar",
   "correction_choose": "Choose…",
   "correction_citation_hint": "Cite your evidence. Existing citation parts are kept, and source ownership is recorded.",
+  "correction_duplicate_reference": "This evidence group duplicates group {group}.",
   "correction_date": "Date",
   "correction_day": "Day",
   "correction_denied": "You cannot propose this correction right now. Your draft is kept.",

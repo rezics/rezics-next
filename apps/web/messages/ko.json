@@ -1936,6 +1936,7 @@
   "correction_calendar": "달력",
   "correction_choose": "선택…",
   "correction_citation_hint": "근거를 인용하세요. 기존 인용 부분은 유지되고, 출처 소유권은 기록됩니다.",
+  "correction_duplicate_reference": "이 출처 그룹은 {group}번 그룹과 같습니다.",
   "correction_date": "날짜",
   "correction_day": "일",
   "correction_denied": "지금은 수정을 제안할 수 없습니다. 초안은 보존됩니다.",

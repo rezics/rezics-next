@@ -1936,6 +1936,7 @@
   "correction_calendar": "暦",
   "correction_choose": "選択…",
   "correction_citation_hint": "根拠を示してください。既存の出典の部分は保持され、情報源の帰属が記録されます。",
+  "correction_duplicate_reference": "この出典グループはグループ {group} と同じです。",
   "correction_date": "日付",
   "correction_day": "日",
   "correction_denied": "現在、訂正を提案できません。下書きは保持されます。",

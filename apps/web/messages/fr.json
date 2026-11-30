@@ -1936,6 +1936,7 @@
   "correction_calendar": "Calendrier",
   "correction_choose": "Choisir…",
   "correction_citation_hint": "Citez vos preuves. Les parties de citation existantes sont conservées, et l’appartenance de la source est enregistrée.",
+  "correction_duplicate_reference": "Ce groupe de sources est identique au groupe {group}.",
   "correction_date": "Date",
   "correction_day": "Jour",
   "correction_denied": "Vous ne pouvez pas proposer cette correction pour le moment. Votre brouillon est conservé.",

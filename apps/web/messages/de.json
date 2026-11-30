@@ -1936,6 +1936,7 @@
   "correction_calendar": "Kalender",
   "correction_choose": "Auswählen…",
   "correction_citation_hint": "Führe deine Belege an. Bestehende Belegteile bleiben erhalten, und die Zugehörigkeit der Quelle wird erfasst.",
+  "correction_duplicate_reference": "Diese Beleggruppe ist mit Gruppe {group} identisch.",
   "correction_date": "Datum",
   "correction_day": "Tag",
   "correction_denied": "Du kannst diese Korrektur derzeit nicht vorschlagen. Dein Entwurf bleibt erhalten.",

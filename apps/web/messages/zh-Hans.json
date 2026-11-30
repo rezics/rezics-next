@@ -1936,6 +1936,7 @@
   "correction_calendar": "历法",
   "correction_choose": "请选择…",
   "correction_citation_hint": "请引证你的依据。现有引证部分会保留，并记录来源归属。",
+  "correction_duplicate_reference": "此来源证据组与第 {group} 组相同。",
   "correction_date": "日期",
   "correction_day": "日",
   "correction_denied": "目前无法提议更正。草稿已保留。",
