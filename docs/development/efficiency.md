@@ -49,13 +49,11 @@ inputs, or test that never reached its assertion is not an outcome. If there is 
 first unreached step, time spent waiting there, its owner, and the next independently runnable action;
 do not start a second worker or physical check for the same outstanding action.
 
-For performance, use matched full-result evidence already in hand before spending another host slot.
-State the work to remove, the expected resource saving, and the cheapest correctness-preserving
-comparison that could reject the change. Move to mixed acceptance only when the comparison justifies
-it. Reuse archived results for unchanged controls; repeat a control when the input, environment or
-acceptance contract changes. A failed candidate should change the next decision rather than trigger
-an equivalent run. For release, count a preview and a native journey separately; a navigation-only
-or synthetic-data preview cannot close a populated product journey.
+For performance, name the work removed, expected savings and the smallest correctness-preserving comparison that
+can reject the change. Reuse matched full results until inputs, environment or acceptance change. Run mixed
+acceptance when the comparison justifies the host slot. Reopen an uncertain direction with
+[long-task exploration](../../.agents/skills/long-task-exploration/SKILL.md). For release, count previews
+separately and require populated native journeys to close their acceptance.
 
 ## Release and repair metrics
 
