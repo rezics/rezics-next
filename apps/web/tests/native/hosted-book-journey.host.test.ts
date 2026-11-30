@@ -24,6 +24,12 @@ let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
   stack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+  const progress = await stack.kernel(
+    '/v1/platform/exposure/reading_progress:open',
+    { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
+    'governor',
+  );
+  if (progress.status !== 200) throw new Error(`Opening native reading progress returned HTTP ${progress.status}`);
   auth = await startAuthStack(stack);
 });
 
@@ -144,6 +150,13 @@ function pageFrom(journey: { context: { pages(): Page[] } }): Page {
   return page;
 }
 
+async function hostedSignIn(persona: 'alice' | 'bob', returnTo?: string) {
+  return auth.signIn(persona, {
+    ...(returnTo === undefined ? {} : { returnTo }),
+    context: await auth.newContext(persona),
+  });
+}
+
 nativeTest(
   'Reader Discussion resolves only on activation for the exact current published chapter',
   300_000,
@@ -157,7 +170,7 @@ nativeTest(
     if (unrelated.status !== 201 || unrelated.error || !unrelated.data?.subject)
       throw new Error('The native control needs an unrelated literary Subject');
     const unrelatedId = unrelated.data.subject.id;
-    const page = pageFrom(await auth.signIn('bob'));
+    const page = pageFrom(await hostedSignIn('bob'));
     const locale = 'zh-Hant';
     const chapter = 'Control chapter · Beside the harbor steps';
     const chooser = `${stack.web.replace(/\/$/u, '')}/${locale}/books/${control.subjectId}/read?view=catalogues`;
@@ -302,6 +315,10 @@ nativeTest(
   lifecycle,
 );
 
+function studioDraftPath(draft: JourneyPost) {
+  return `/en/studio?postId=${encodeURIComponent(draft.postId)}`;
+}
+
 async function saveChapterDraft(
   page: Page,
   author: KernelClient,
@@ -309,9 +326,7 @@ async function saveChapterDraft(
   bodyText: string,
   includeCover: boolean,
 ) {
-  await page.goto(`${stack.web}/en/studio?postId=${encodeURIComponent(draft.postId)}`, {
-    waitUntil: 'domcontentloaded',
-  });
+  await page.goto(new URL(studioDraftPath(draft), stack.web).href, { waitUntil: 'domcontentloaded' });
   await hydrate(page);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').last();
   await editor.waitFor({ state: 'visible' });
@@ -407,13 +422,17 @@ async function saveChapterDraft(
   return { post, mediaId };
 }
 
-async function readStructure(client: KernelClient, catalogueId: string) {
-  const headResult = await client.hostedCatalogues({ id: catalogueId }).get({ query: { kind: 'structure' } });
+async function readStructure(client: KernelClient, catalogueId: string, signal?: AbortSignal) {
+  const options = signal ? { fetch: { signal } } : {};
+  const headResult = await client
+    .hostedCatalogues({ id: catalogueId })
+    .get({ query: { kind: 'structure' }, ...options });
   if (headResult.status !== 200 || headResult.error || !headResult.data)
     throw new Error(`Generated current Book structure read returned ${headResult.status}`);
   const head = headResult.data as NativeRevision;
   const rootResult = await client.hostedCatalogues({ id: catalogueId }).children.get({
     query: { kind: 'structure', revisionId: head.revisionId, limit: '20' },
+    ...options,
   });
   if (rootResult.status !== 200 || rootResult.error || !rootResult.data)
     throw new Error(`Generated Book root occurrence read returned ${rootResult.status}`);
@@ -423,6 +442,7 @@ async function readStructure(client: KernelClient, catalogueId: string) {
   for (const part of root.items.filter((item) => item.kind === 'part' && item.availability === 'available')) {
     const children = await client.hostedCatalogues({ id: catalogueId }).children.get({
       query: { kind: 'structure', revisionId: head.revisionId, parentId: part.occurrenceId, limit: '20' },
+      ...options,
     });
     if (children.status !== 200 || children.error || !children.data)
       throw new Error(`Generated Book part read returned ${children.status} for ${part.occurrenceId}`);
@@ -431,6 +451,60 @@ async function readStructure(client: KernelClient, catalogueId: string) {
     items.push(...childPage.items);
   }
   return { head, items };
+}
+
+async function readMovedPlacement(
+  client: KernelClient,
+  catalogueId: string,
+  occurrenceId: string,
+  partTitle: string,
+  relation: 'under' | 'before',
+) {
+  const signal = AbortSignal.timeout(30_000);
+  while (!signal.aborted) {
+    const { items } = await readStructure(client, catalogueId, signal);
+    const part = items.find((item) => item.kind === 'part' && item.title === partTitle);
+    const moved = items.find((item) => item.occurrenceId === occurrenceId);
+    if (part && moved) {
+      const matches =
+        relation === 'under'
+          ? moved.parentId === part.occurrenceId
+          : moved.parentId === null && part.parentId === null && moved.position < part.position;
+      if (matches) return { part, moved };
+    }
+    await Bun.sleep(250);
+  }
+  throw new Error(`Generated Book structure did not place ${occurrenceId} ${relation} ${partTitle}`);
+}
+
+async function findCurrentControlCatalogue(control: HostedReaderControl, revisionId: string) {
+  const signal = AbortSignal.timeout(30_000);
+  while (!signal.aborted) {
+    const listing = await control.member.subjects({ id: control.subjectId }).hostedCatalogues.get({
+      query: { includeTitle: '1', limit: '20' },
+      fetch: { signal },
+    });
+    if (listing.status === 200 && !listing.error && listing.data) {
+      const index = listing.data.items.findIndex(
+        (item) => item.catalogueId === control.catalogueId && item.revisionId === revisionId,
+      );
+      if (index >= 0)
+        return { index, title: listing.data.items[index]!.title?.trim() || `Published book ${index + 1}` };
+    } else {
+      const problem = listing.error?.value;
+      if (
+        listing.status !== 503 ||
+        !problem ||
+        typeof problem !== 'object' ||
+        !('retryable' in problem) ||
+        problem.retryable !== true
+      )
+        throw new Error(`Generated member Book discovery returned HTTP ${listing.status}`);
+    }
+    // The Subject-thread effect becomes visible independently of the Book release receipt.
+    await Bun.sleep(1_000);
+  }
+  throw new Error(`Generated Book discovery omitted ${control.catalogueId} at revision ${revisionId}`);
 }
 
 async function pickDraft(page: Page, title: string) {
@@ -507,9 +581,7 @@ async function revealExactVersion(scope: Locator, version: Pick<JourneyPost, 're
 }
 
 async function publishCatalogueOpening(page: Page, opening: JourneyPost) {
-  await page.goto(`${stack.web}/en/studio?postId=${encodeURIComponent(opening.postId)}`, {
-    waitUntil: 'domcontentloaded',
-  });
+  await page.goto(new URL(studioDraftPath(opening), stack.web).href, { waitUntil: 'domcontentloaded' });
   await hydrate(page);
   const publication = page.getByRole('region', { name: 'Prepare and publish', exact: true });
   await publication.getByRole('button', { name: 'Prepare and publish', exact: true }).click();
@@ -734,17 +806,6 @@ nativeTest(
     let preparationOperands: string | undefined;
     let activationOperands: PrivateActivationOperands | undefined;
     let candidateSealed = false;
-    const ownerJourney = await auth.signIn('alice');
-    const ownerViewport = { width: 1440, height: 1000 };
-    let page = pageFrom(ownerJourney);
-    await page.setViewportSize(ownerViewport);
-    const reopenAuthorPage = async () => {
-      await page.close();
-      page = await ownerJourney.context.newPage();
-      page.setDefaultTimeout(30_000);
-      await page.setViewportSize(ownerViewport);
-    };
-
     seed = await journal.run('generated private manuscript setup', async () => {
       const value = await createHostedBookJourneySeed(stack, 'Private draft journey');
       return {
@@ -770,6 +831,16 @@ nativeTest(
     const frenchTitle = 'Les lanternes du port';
     const oneText = 'Mara counted the lanterns from the ferry deck and marked the quiet harbor on her chart.';
     if (seed) {
+      const owner = await hostedSignIn('alice', studioDraftPath(seed.chapterOne));
+      const ownerViewport = { width: 1440, height: 1000 };
+      let page = pageFrom(owner);
+      await page.setViewportSize(ownerViewport);
+      const reopenAuthorPage = async () => {
+        await page.close();
+        page = await owner.context.newPage();
+        page.setDefaultTimeout(30_000);
+        await page.setViewportSize(ownerViewport);
+      };
       const saved = await journal.run(
         'save chapter one and upload the deterministic original cover in Studio',
         async () => {
@@ -1038,11 +1109,13 @@ nativeTest(
           async () => {
             await openBookStudio(page, catalogueId!);
             await movePlacementUp(page, chapterTwoTitle!);
-            const outline = await readStructure(seed!.author, catalogueId!);
-            const moved = outline.items.find((item) => item.occurrenceId === chapterTwoOccurrence);
-            const part = outline.items.find((item) => item.kind === 'part' && item.title === partTitle);
-            if (!moved || !part || moved.parentId !== null || moved.position >= part.position)
-              throw new Error('Root sibling reorder did not place the chapter before its part');
+            const { moved, part } = await readMovedPlacement(
+              seed!.author,
+              catalogueId!,
+              chapterTwoOccurrence!,
+              partTitle!,
+              'before',
+            );
             return {
               value: moved,
               observation:
@@ -1061,17 +1134,17 @@ nativeTest(
           async () => {
             await openBookStudio(page, catalogueId!);
             await movePlacementUnderPart(page, chapterTwoTitle!, partTitle!);
-            const outline = await readStructure(seed!.author, catalogueId!);
-            const part = outline.items.find((item) => item.kind === 'part' && item.title === partTitle);
-            const moved = outline.items.find((item) => item.occurrenceId === chapterTwoOccurrence);
-            if (
-              !part ||
-              !moved ||
-              moved.parentId !== part.occurrenceId ||
-              moved.target?.revisionId !== chapterTwo!.revisionId ||
-              moved.target.sha256 !== chapterTwo!.sha256
-            )
-              throw new Error('Generated structure did not retain the exact nested placement');
+            const { moved, part } = await readMovedPlacement(
+              seed!.author,
+              catalogueId!,
+              chapterTwoOccurrence!,
+              partTitle!,
+              'under',
+            );
+            expect(moved.target).toMatchObject({
+              revisionId: chapterTwo!.revisionId,
+              sha256: chapterTwo!.sha256,
+            });
             return {
               value: moved,
               observation:
@@ -1398,14 +1471,16 @@ nativeTest(
             async () => {
               await openBookStudio(page, catalogueId!);
               await movePlacementUnderPart(page, chapterOneTitle!, partTitle!);
-              const current = await readStructure(seed!.author, catalogueId!);
-              const moved = current.items.find((item) => item.occurrenceId === chapterOneOccurrence);
+              const { moved } = await readMovedPlacement(
+                seed!.author,
+                catalogueId!,
+                chapterOneOccurrence!,
+                partTitle!,
+                'under',
+              );
               const currentPost = await readNativePost(seed!.author, chapterOne!.id);
               const owner = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
-              expect(moved?.parentId).toBe(
-                current.items.find((item) => item.kind === 'part' && item.title === partTitle)?.occurrenceId,
-              );
-              expect(moved?.target).toMatchObject({
+              expect(moved.target).toMatchObject({
                 revisionId: chapterOne!.revisionId,
                 sha256: chapterOne!.sha256,
               });
@@ -1569,7 +1644,7 @@ nativeTest(
               'member checkpoint and Continue retain French exact identity without applying its block position to English',
               async () => {
                 const target = new URL(frenchExactHref!);
-                const member = await auth.signIn('bob', { returnTo: target.pathname + target.search });
+                const member = await hostedSignIn('bob', target.pathname + target.search);
                 const reader = pageFrom(member);
                 await hydrate(reader);
                 await reader.getByRole('heading', { name: frenchTitle, exact: true }).waitFor({ state: 'visible' });
@@ -1670,6 +1745,7 @@ nativeTest(
           'No acknowledged initial activation receipt is available',
         );
       }
+      await page.close();
     } else {
       for (const label of [
         'private saved chapter preview and revision comparison',
@@ -1690,7 +1766,6 @@ nativeTest(
         journal.unreached(label, 'Generated private fixture setup did not complete');
     }
 
-    await page.close();
     await journal.finish('PRIVATE BOOK AUTHOR-TO-READER LANGUAGE JOURNEY');
   },
   lifecycle,
@@ -1755,9 +1830,10 @@ nativeTest(
       };
     });
 
-    const ownerJourney = await auth.signIn('alice');
-    const ownerPage = pageFrom(ownerJourney);
-    await ownerPage.setViewportSize({ width: 1440, height: 1000 });
+    const ownerJourney = await hostedSignIn('alice', studioDraftPath(control.chapter));
+    const ownerViewport = { width: 1440, height: 1000 };
+    let ownerPage = pageFrom(ownerJourney);
+    await ownerPage.setViewportSize(ownerViewport);
     let pointRevision: Awaited<ReturnType<typeof readNativePost>> | undefined;
     const revisedText = 'A later saved version adds a westward tide mark to the harbor map.';
     const revised = await journal.run(
@@ -1955,27 +2031,18 @@ nativeTest(
       );
     }
 
-    const memberJourney = await auth.signIn('bob');
+    await ownerPage.close();
+    const discoveryPath = `/en/books/${encodeURIComponent(control.subjectId)}/read?view=catalogues`;
+    const memberJourney = await hostedSignIn('bob', discoveryPath);
     const memberPage = pageFrom(memberJourney);
     await memberPage.setViewportSize({ width: 1280, height: 900 });
     const discovery = await journal.run(
       'member opens the control through current Book subject discovery',
       async () => {
-        const listing = await control!.member.subjects({ id: control!.subjectId }).hostedCatalogues.get({
-          query: { includeTitle: '1', limit: '20' },
-        });
-        if (listing.status !== 200 || listing.error || !listing.data)
-          throw new Error(`Generated member Book discovery returned ${listing.status}`);
-        const body = listing.data as { items: { catalogueId: string; revisionId: string; title?: string }[] };
-        const index = body.items.findIndex(
-          (item) => item.catalogueId === control!.catalogueId && item.revisionId === currentReleaseRevisionId,
-        );
-        if (index < 0) throw new Error('Generated Book subject discovery omitted the separate control');
-        await memberPage.goto(`${stack.web}/en/books/${encodeURIComponent(control!.subjectId)}/read?view=catalogues`, {
-          waitUntil: 'domcontentloaded',
-        });
+        const { index, title: catalogueTitle } = await findCurrentControlCatalogue(control!, currentReleaseRevisionId!);
+        // Auth may have rendered the chooser before native Subject discovery settled.
+        await memberPage.goto(new URL(discoveryPath, stack.web).href, { waitUntil: 'domcontentloaded' });
         await hydrate(memberPage);
-        const catalogueTitle = body.items[index]!.title?.trim() || 'Published book ' + (index + 1);
         await memberPage.getByRole('link', { name: catalogueTitle, exact: true }).click();
         await memberPage
           .getByRole('link', { name: 'Read chapter · Control chapter · Beside the harbor steps', exact: true })
@@ -2067,17 +2134,22 @@ nativeTest(
         return { value: url, observation: `status=mounted visible-body=true exact-url=${url}` };
       });
 
+      ownerPage = await ownerJourney.context.newPage();
+      ownerPage.setDefaultTimeout(30_000);
+      await ownerPage.setViewportSize(ownerViewport);
       await journal.run(
         'move the control placement after publication through Book Studio',
         async () => {
           await openBookStudio(ownerPage, control!.catalogueId);
           await addPartInStudio(ownerPage, partTitle);
           await movePlacementUnderPart(ownerPage, 'Control chapter · Beside the harbor steps', partTitle);
-          const current = await readStructure(control!.author, control!.catalogueId);
-          const part = current.items.find((item) => item.kind === 'part' && item.title === partTitle);
-          const moved = current.items.find((item) => item.occurrenceId === control!.occurrenceId);
-          if (!part || !moved || moved.parentId !== part.occurrenceId)
-            throw new Error('Control structure did not retain the same occurrence after moving it');
+          const { part, moved } = await readMovedPlacement(
+            control!.author,
+            control!.catalogueId,
+            control!.occurrenceId,
+            partTitle,
+            'under',
+          );
           return {
             value: moved,
             observation: `occurrence=${moved.occurrenceId} parent=${moved.parentId} part=${part.occurrenceId}`,
@@ -2105,28 +2177,50 @@ nativeTest(
         'withdraw the control through Studio and preserve its old exact release',
         async () => {
           await openBookStudio(ownerPage, control!.catalogueId);
-          await ownerPage.getByRole('button', { name: 'Review Book withdrawal…', exact: true }).click();
-          await ownerPage
+          const before = await readOwnedBook(control!.author, control!.authorAccountId, control!.catalogueId);
+          expect(before.item.publicationId).toBe(currentReleaseRevisionId);
+          const disclosure = ownerPage.getByRole('button', { name: 'Prepare and publish', exact: true });
+          if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
+          const publication = ownerPage.getByRole('region', { name: 'Publication', exact: true });
+          await publication.getByRole('button', { name: 'Review Book withdrawal…', exact: true }).click();
+          await publication
             .getByRole('heading', { name: 'Review Book withdrawal', exact: true })
             .waitFor({ state: 'visible' });
-          await ownerPage
+          await publication.getByText(`Current release: ${currentReleaseRevisionId}`, { exact: true }).waitFor({
+            state: 'visible',
+          });
+          await publication
+            .getByText(`Structure revision: ${before.item.headRevisionId}`, { exact: true })
+            .waitFor({ state: 'visible' });
+          const withdraw = publication.getByRole('button', { name: 'Withdraw reviewed Book', exact: true });
+          expect(await withdraw.isEnabled()).toBe(false);
+          await publication
             .getByRole('checkbox', {
               name: 'I want to withdraw this exact current release from discovery.',
               exact: true,
             })
             .click();
-          await ownerPage.getByRole('button', { name: 'Withdraw reviewed Book', exact: true }).click();
+          await withdraw.click();
           await ownerPage.getByText('The Book was withdrawn from current discovery.', { exact: true }).waitFor({
             state: 'visible',
             timeout: 90_000,
           });
-          const current = await control!.anonymous.subjects({ id: control!.subjectId }).hostedCatalogues.get({
-            query: { limit: '20' },
-          });
+          const [current, owner, draft, direct] = await Promise.all([
+            control!.anonymous.subjects({ id: control!.subjectId }).hostedCatalogues.get({ query: { limit: '20' } }),
+            readOwnedBook(control!.author, control!.authorAccountId, control!.catalogueId),
+            readNativePost(control!.author, control!.chapter.postId),
+            control!.anonymous.posts({ id: control!.chapter.postId }).get(),
+          ]);
           if (current.status !== 200 || current.error || !current.data)
             throw new Error(`Generated post-withdrawal control discovery returned ${current.status}`);
           const discoveryPage = current.data as { items: { catalogueId: string }[] };
           expect(discoveryPage.items.some((item) => item.catalogueId === control!.catalogueId)).toBe(false);
+          expect(owner.item.publicationId).toBeTruthy();
+          expect(owner.item.publicationId).not.toBe(currentReleaseRevisionId);
+          expect(owner.item.headRevisionId).toBe(before.item.headRevisionId);
+          const retained = pointRevision ?? control!.chapter;
+          expect(draft).toMatchObject({ revisionId: retained.revisionId, sha256: retained.sha256 });
+          expect(direct.status).toBe(404);
           const historical = await assertPublishedBody(
             control!.anonymous,
             control!.catalogueId,
@@ -2142,6 +2236,7 @@ nativeTest(
         },
         () => pageObservation(ownerPage),
       );
+      await ownerPage.close();
     } else {
       for (const label of [
         'anonymous direct exact-reader address after a later move',
