@@ -1,12 +1,14 @@
 import { expect, spyOn, test } from 'bun:test';
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { link, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { setTimeout } from 'node:timers/promises';
 import { createLauncher } from '../src/index.ts';
-import { processLaunchIssue } from '../src/launch-issues.ts';
+import { LaunchFailure, launchIssues, processLaunchIssue } from '../src/launch-issues.ts';
 import { Minecraft } from '../src/minecraft.ts';
 import { MinecraftAuth } from '../src/minecraft-auth.ts';
 import { MinecraftVersions } from '../src/minecraft-versions.ts';
@@ -81,6 +83,59 @@ test.skipIf(process.platform === 'win32')(
     }
   },
 );
+
+test('keeps the two newest launch attempts when earlier output drains after a retry', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'rezics-launch-comparison-'));
+  const directory = (id: string) => join(root, id);
+  const diagnostics = createLaunchDiagnostics(directory);
+  const child = () => Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: null });
+  const slow = child();
+  const retry = child();
+  const failure = new LaunchFailure(launchIssues.installation);
+  try {
+    const previous = diagnostics.begin('instance', false, launchIssues.installation);
+    const previousDone = previous.watch(slow as unknown as ChildProcess);
+    slow.stdout.write('Old private output\n');
+    slow.emit('error', failure);
+    slow.emit('exit', 7, null);
+
+    const retryDone = diagnostics.begin('instance').watch(retry as unknown as ChildProcess);
+    retry.stdout.end('Current game output\n');
+    retry.emit('close', 0, null);
+    await retryDone;
+
+    slow.stdout.end();
+    slow.emit('close', 7, null);
+    await previousDone;
+    await previous.fail(failure); // A spawn refusal and close can both finish the same launch.
+
+    const reopened = createLaunchDiagnostics(directory);
+    const current = await reopened.read('instance');
+    expect(current).toMatchObject({ state: 'exited', exitCode: 0, output: 'Current game output\n' });
+    expect(current?.terminalSummaries).toEqual([
+      { finishedAt: expect.any(Number), state: 'exited', exitCode: 0 },
+      { finishedAt: expect.any(Number), state: 'failed', exitCode: 7, issue: 'installation' },
+    ]);
+    expect(await reopened.read('other')).toBeNull();
+    expect(await readFile(join(directory('instance'), 'last-launch.json'), 'utf8')).not.toContain('Old private output');
+    expect(await reopened.copy('instance', [])).not.toContain('Old private output');
+
+    const third = reopened.begin('instance');
+    expect(await reopened.read('instance')).toMatchObject({
+      state: 'running',
+      terminalSummaries: current?.terminalSummaries,
+    });
+    await third.fail(new LaunchFailure(launchIssues.account));
+    expect((await reopened.read('instance'))?.terminalSummaries).toEqual([
+      { finishedAt: expect.any(Number), state: 'failed', exitCode: null, issue: 'account' },
+      current!.terminalSummaries![0]!,
+    ]);
+  } finally {
+    slow.stdout.destroy();
+    retry.stdout.destroy();
+    await rm(root, { force: true, recursive: true });
+  }
+});
 
 test('redacts output from independent streams and retains a bounded tail and the exit status', async () => {
   const root = await mkdtemp(join(tmpdir(), 'rezics-launch-diagnostics-'));
@@ -366,6 +421,10 @@ test('diagnoses a new Minecraft crash report even with exit code zero and clears
       signal: null,
       truncated: false,
       output: 'Game closed normally.\n',
+      terminalSummaries: [
+        { finishedAt: expect.any(Number), state: 'exited', exitCode: 0 },
+        { finishedAt: expect.any(Number), state: 'failed', exitCode: 0, issue: 'mods' },
+      ],
     });
   } finally {
     await launcher.waitForGameWork();
@@ -400,6 +459,7 @@ test.skipIf(process.platform === 'win32')(
         signal: null,
         truncated: false,
         output: '',
+        terminalSummaries: [{ finishedAt: expect.any(Number), state: 'failed', exitCode: 6 }],
       });
 
       const stopped = diagnostics.begin('stopped', true);
@@ -420,6 +480,7 @@ test.skipIf(process.platform === 'win32')(
         signal: null,
         truncated: false,
         output: '',
+        terminalSummaries: [{ finishedAt: expect.any(Number), state: 'exited', exitCode: 7 }],
       });
     } finally {
       await rm(root, { force: true, recursive: true });

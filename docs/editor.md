@@ -101,6 +101,11 @@ The command palette searches available actions and shows platform shortcut label
 heading groups, follows the caret and reuses host inspection where supplied. Read-only visits retain document
 navigation and omit mutation controls.
 
+The live outline identifies empty headings, openings deeper than H2 and downward jumps of more than one level.
+Each finding jumps to the current heading by its stable block ID, including inside a collapsed group. The outline
+shows up to 256 findings in document order and reports the total when it exceeds that display bound. These
+advisories are available independently of saving and publication review.
+
 ### Bounded bulk text execution
 
 Bulk replacement retains the maintained native steps, maps and history semantics. It must not retain a complete

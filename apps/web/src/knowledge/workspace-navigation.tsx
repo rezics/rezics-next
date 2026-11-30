@@ -20,6 +20,7 @@ export function KnowledgeWorkspaceNavigation({
   binding,
   operations,
   admission,
+  canCreateChild,
   current,
   notebookReturn,
 }: {
@@ -30,6 +31,7 @@ export function KnowledgeWorkspaceNavigation({
   binding: { viewer: string; csrfToken: string };
   operations: KnowledgePrivateOperations;
   admission: 'unknown' | 'available' | 'denied' | 'unavailable';
+  canCreateChild: boolean;
   current: () => boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -43,6 +45,7 @@ export function KnowledgeWorkspaceNavigation({
   currentVisit.current = current;
   const navigation = useMemo<KnowledgeNavigationOperations>(
     () => ({
+      canCreateChild,
       current: () => currentVisit.current(),
       async read(request) {
         // This embedded reader always starts and stays in this notebook's outline.
@@ -62,7 +65,7 @@ export function KnowledgeWorkspaceNavigation({
         return { state: result.state === 'stale' || result.state === 'not-found' ? 'changed' : 'unavailable' };
       },
     }),
-    [operations, binding, appliedSubjectId],
+    [operations, binding, appliedSubjectId, canCreateChild],
   );
   const lifetime = useMemo(() => ({}), [binding.viewer, binding.csrfToken, address.documentId, operations]);
   const selectNavigation = useShellContextNavigationSelection(lifetime);

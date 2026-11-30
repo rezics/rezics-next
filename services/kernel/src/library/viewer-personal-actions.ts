@@ -26,7 +26,13 @@ import {
   MAX_VIEWER_FACTS_RESPONSE_BYTES,
   MAX_VIEWER_FACTS_ROWS,
 } from './viewer-facts-schema.ts';
-import { prepareViewerFacts, readViewerFacts, viewerFactsCurrent, type PreparedViewerFacts } from './viewer-facts.ts';
+import {
+  attachViewerBookCompletion,
+  prepareViewerFacts,
+  readViewerFacts,
+  viewerFactsCurrent,
+  type PreparedViewerFacts,
+} from './viewer-facts.ts';
 
 const SUBJECT_TYPE = /^[A-Za-z][A-Za-z0-9_.-]*(?::[A-Za-z][A-Za-z0-9_.-]*)?$/;
 const SEMANTIC_SUBJECT_RESOURCE_TYPE = 'semantic.subject';
@@ -50,6 +56,7 @@ export type ViewerPersonalActionsReader = (
   rows: readonly ViewerPersonalActionInput[],
   questionId: string,
   deadline: number,
+  bookCompletion?: true,
 ) => Promise<ViewerPersonalActionsPage>;
 
 export type ViewerPersonalActionsDependencies = Readonly<{
@@ -319,6 +326,7 @@ export async function readViewerPersonalActionsPage(
   inputRows: readonly ViewerPersonalActionInput[],
   questionId: string,
   deadline: number,
+  bookCompletion?: true,
 ): Promise<ViewerPersonalActionsPage> {
   if (actor.kind !== 'account') throw new GrantDeniedError();
   const accountActor = actor;
@@ -330,18 +338,27 @@ export async function readViewerPersonalActionsPage(
     return unavailablePage('currentness');
   }
   const prepared = await prepareViewerFacts(
-    { pool: dependencies.pool, access: initialRuntime.access },
+    { pool: dependencies.pool, access: initialRuntime.access, bookCompletion: bookCompletion === true },
     accountActor,
     rows.map(({ rowKey, subjectId }) => ({ rowKey, subjectId })),
     questionId,
     deadline,
   );
-  const facts = await withReadTransaction(
+  const observed = await withReadTransaction(
     dependencies.pool,
     (client) => readViewerFacts(client, accountActor, prepared),
     deadline,
   );
-  if (facts.state !== 'current') return facts;
+  if (observed.state !== 'current') return observed;
+  const facts = bookCompletion
+    ? await attachViewerBookCompletion(
+        dependencies.pool,
+        prepared,
+        observed,
+        rows.map(({ resourceType }) => resourceType),
+        deadline,
+      )
+    : observed;
 
   const references = actionReferenceGroups(rows);
   if (references.subject.length === 0) {

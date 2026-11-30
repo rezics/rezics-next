@@ -15,6 +15,7 @@ type ReaderWorkspaceProps = {
   locale: string;
   readingMode: 'pinned' | 'flow';
   pinReadingPosition: boolean;
+  mobileToolsHidden: boolean;
 };
 
 /** A shared presentation frame for the Book identity, contents context and reading area. */
@@ -33,6 +34,7 @@ export function ReaderWorkspace({
   locale,
   readingMode,
   pinReadingPosition,
+  mobileToolsHidden,
 }: ReaderWorkspaceProps) {
   return (
     <section
@@ -43,6 +45,7 @@ export function ReaderWorkspace({
       lang={locale}
       data-slot="hosted-book-reader"
       data-reading-mode={readingMode}
+      data-mobile-tools={mobileToolsHidden ? 'hidden' : 'visible'}
     >
       <header className="grid min-w-0 grid-cols-1 gap-2 [overflow-wrap:anywhere]">
         {identity}

@@ -54,7 +54,7 @@ type RestoreProgressRow = Readonly<{
   processed_documents: string;
   pending_placements: string;
 }>;
-const RETENTION_MS = 30 * 86400000;
+export const KNOWLEDGE_RESTORE_WINDOW_MS = 30 * 86400000;
 
 async function lifecycleRow(
   tx: CommandTransaction,
@@ -93,7 +93,7 @@ function retained(row: LifecycleRow, at: number): boolean {
   return (
     row.purge_started_at === null &&
     !row.purge_completed &&
-    (row.deleted_at === null || row.deleted_at.getTime() + RETENTION_MS > at)
+    (row.deleted_at === null || row.deleted_at.getTime() + KNOWLEDGE_RESTORE_WINDOW_MS > at)
   );
 }
 
@@ -109,7 +109,8 @@ function lifecycleValue(
     structureRevisionId,
     generation: row.lifecycle_generation,
     state: row.deleted_at === null ? 'active' : 'trashed',
-    restoreUntil: row.deleted_at === null ? null : new Date(row.deleted_at.getTime() + RETENTION_MS).toISOString(),
+    restoreUntil:
+      row.deleted_at === null ? null : new Date(row.deleted_at.getTime() + KNOWLEDGE_RESTORE_WINDOW_MS).toISOString(),
     restoreProgress: progress,
   };
 }
@@ -336,7 +337,7 @@ export async function changeKnowledgeLifecycle(
               actor.requestedBy,
               actor.authnEpoch,
               row.lifecycle_generation,
-              new Date(current.deleted_at!.getTime() + RETENTION_MS).toISOString(),
+              new Date(current.deleted_at!.getTime() + KNOWLEDGE_RESTORE_WINDOW_MS).toISOString(),
               authoritativeTimeValue(time),
             ],
           );

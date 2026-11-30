@@ -9,6 +9,7 @@ const viewer = {
   client_id: 'login',
   fresh: true,
   credentialScope: true,
+  sessionRevokeScope: true,
   credentialCommands: true,
   passwordCommands: true,
   now,
@@ -20,6 +21,7 @@ const session = {
   created_at: new Date(now * 1000),
   expires_at: new Date((now + 3600) * 1000),
   user_agent: null,
+  sessions_bounded: true,
 };
 const passkey = { id: 'key', name: null, created_at: new Date(now * 1000), last_used_at: null };
 function database(options: { sessions?: unknown[]; passkeys?: unknown[]; password?: boolean; fail?: string } = {}) {
@@ -48,6 +50,7 @@ test('one native owner projection validates rows, current session, native freshn
   const page = await composeSecurityPage(db.pool, viewer);
   expect(page.viewer).toEqual({ account_id: 'owner', session_id: 'current', client_id: 'login' });
   expect(page.sessions.kind === 'ready' && page.sessions.rows[0]?.current).toBe(true);
+  expect(page.actions.revoke_other_sessions).toBe('allowed');
   expect(page.passkeys.kind === 'ready' && page.passkeys.rows[0]).toMatchObject({
     name: '',
     remove: 'last-credential',
@@ -55,9 +58,14 @@ test('one native owner projection validates rows, current session, native freshn
   expect(db.reads.every((params) => params[0] === 'owner')).toBe(true);
   const stale = await composeSecurityPage(database({ password: true }).pool, { ...viewer, fresh: false });
   expect(stale.actions.change_password).toBe('step-up-required');
+  expect(stale.actions.revoke_other_sessions).toBe('step-up-required');
   expect(stale.passkeys.kind === 'ready' && stale.passkeys.rows[0]?.remove).toBe('step-up-required');
-  const login = await composeSecurityPage(db.pool, { ...viewer, credentialScope: false });
-  expect(login.actions).toEqual({ change_password: 'step-up-required', register_passkey: 'step-up-required' });
+  const login = await composeSecurityPage(db.pool, { ...viewer, credentialScope: false, sessionRevokeScope: false });
+  expect(login.actions).toEqual({
+    change_password: 'step-up-required',
+    register_passkey: 'step-up-required',
+    revoke_other_sessions: 'step-up-required',
+  });
   expect(login.passkeys.kind === 'ready' && login.passkeys.rows[0]?.remove).toBe('step-up-required');
 });
 test('a failed or malformed inventory stays unavailable while the other inventory remains usable', async () => {
@@ -67,6 +75,7 @@ test('a failed or malformed inventory stays unavailable while the other inventor
   expect(failed.sessions.kind).toBe('ready');
   const malformed = await composeSecurityPage(database({ sessions: [session, session] }).pool, viewer);
   expect(malformed.sessions).toEqual({ kind: 'unavailable' });
+  expect(malformed.actions.revoke_other_sessions).toBe('unavailable');
   expect(malformed.passkeys.kind).toBe('ready');
 });
 test('sentinels declare truncation and capacity, including unnamed credentials without inventing last use', async () => {

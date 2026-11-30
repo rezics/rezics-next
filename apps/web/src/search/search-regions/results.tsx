@@ -9,6 +9,7 @@ import { SearchSort } from '../sort.tsx';
 import { type LegacySearchPage } from '../discovery';
 import { SearchRecovery } from '../search-recovery-view';
 import { EmptySearchRecovery } from '../empty-recovery';
+import { BookZeroResults, bookZeroResultsHref } from '../book-zero-results';
 import { discoverySearchHref, type SearchLoaderDeps } from '../search-params';
 import { ResultKindNavigation } from '../result-kind-navigation';
 import { DiscoveryResults } from '../discovery-results';
@@ -99,6 +100,17 @@ export function SearchResultsRegion({
   const hrefFor = (state: SearchLoaderDeps) => hrefForState?.(state) ?? discoverySearchHref(locale, state);
   const executedState = retryState ?? data?.queryState;
   const savedQuery = selectionFromExecuted(executedState);
+  const discoveryPage = data?.discovery?.status === 'ready' ? data.discovery.page : undefined;
+  const terminalMiss = data?.discovery
+    ? discoveryPage?.hits.length === 0 && discoveryPage.next === null
+    : result?.subjects.length === 0 && result.next === null;
+  const bookRecoveryHref =
+    !invalid && terminalMiss && data?.recovery?.status === 'ready' && executedState
+      ? bookZeroResultsHref(executedState, hrefFor)
+      : undefined;
+  const bookRecoveryAction = bookRecoveryHref ? (
+    <BookZeroResults href={bookRecoveryHref} locale={locale} onNavigate={onNavigate} />
+  ) : undefined;
   const retryWithoutWaiting = onRetry
     ? () => {
         void onRetry();
@@ -244,8 +256,10 @@ export function SearchResultsRegion({
               factDefinitions={data.conditionMetadata?.properties}
               subjectHrefFor={subjectHrefFor}
               restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
+              emptyAction={bookRecoveryAction}
             />
-            {data.recovery?.status === 'ready' &&
+            {!bookRecoveryAction &&
+            data.recovery?.status === 'ready' &&
             executedState &&
             data.discovery.status === 'ready' &&
             data.discovery.page.hits.length === 0 &&
@@ -279,8 +293,10 @@ export function SearchResultsRegion({
               density="compact"
               role="status"
               className="border"
+              actions={bookRecoveryAction}
             />
-            {data &&
+            {!bookRecoveryAction &&
+            data &&
             executedState &&
             executedState.cursor === undefined &&
             result.next === null &&

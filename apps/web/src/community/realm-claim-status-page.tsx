@@ -3,27 +3,10 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { ManagementField, ManagementReference, ManagementReferences } from './members/management-ui';
-import { getLocale, localizeHref } from '../paraglide/runtime.js';
+import { localizeHref } from '../paraglide/runtime.js';
 import { createRealmClaimStatus, type RealmClaimStatusAdapter, type RealmClaimStatusRead } from './realm-claim-status';
 import type { RealmClaimCallerLifetime } from './realm-claim-caller-lifetime';
-
-function NativeDate({ value }: { value: string }) {
-  return (
-    <time dateTime={value} className="block min-w-0 select-text [overflow-wrap:anywhere]">
-      <span className="block">
-        {new Intl.DateTimeFormat(getLocale(), {
-          dateStyle: 'long',
-          timeStyle: 'short',
-          timeZone: 'UTC',
-        }).format(new Date(value))}{' '}
-        UTC
-      </span>
-      <span dir="ltr" className="mt-1 block select-all font-mono text-xs text-muted-foreground">
-        {value}
-      </span>
-    </time>
-  );
-}
+import { RealmClaimDate } from './realm-claim-date';
 
 export function RealmClaimStatusView({
   realmId,
@@ -111,19 +94,19 @@ export function RealmClaimStatusView({
             ) : null}
             <dl className="grid min-w-0 gap-5 border-t pt-5 text-sm sm:grid-cols-2">
               <ManagementField label={m.realm_claim_orphaned_at()}>
-                <NativeDate value={receipt.orphanedAt} />
+                <RealmClaimDate className="select-text" value={receipt.orphanedAt} />
               </ManagementField>
               {receipt.currentEpisode && state.read.kind === 'ready' && state.read.source.claimEligibleAt ? (
                 <ManagementField label={m.realm_claim_eligible_at()}>
-                  <NativeDate value={state.read.source.claimEligibleAt} />
+                  <RealmClaimDate className="select-text" value={state.read.source.claimEligibleAt} />
                 </ManagementField>
               ) : null}
               <ManagementField label={m.realm_claim_requested_at()}>
-                <NativeDate value={receipt.requestedAt} />
+                <RealmClaimDate className="select-text" value={receipt.requestedAt} />
               </ManagementField>
               {receipt.approvedAt ? (
                 <ManagementField label={m.realm_claim_status_approved_at()}>
-                  <NativeDate value={receipt.approvedAt} />
+                  <RealmClaimDate className="select-text" value={receipt.approvedAt} />
                 </ManagementField>
               ) : null}
             </dl>

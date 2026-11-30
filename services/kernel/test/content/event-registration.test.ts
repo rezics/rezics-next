@@ -72,6 +72,10 @@ const fixtures = {
     subjectId: itemId,
     structureRevisionId: revisionId,
   },
+  'com.rezics.content.knowledge.notebook.renamed.v1': {
+    notebookId: containerId,
+    metadataRevisionId: revisionId,
+  },
   'com.rezics.content.knowledge.document.created.v1': {
     notebookId: containerId,
     documentId: itemId,

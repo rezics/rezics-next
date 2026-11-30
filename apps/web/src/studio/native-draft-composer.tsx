@@ -9,8 +9,11 @@ import {
   type FormEvent,
 } from 'react';
 import { fromPlainText, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
+import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
+import { ChevronDownIcon } from 'lucide-react';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -260,31 +263,43 @@ export function NativeDraftComposer({
       aria-describedby={`${id}-privacy`}
       onBlurCapture={(event) => authoringSelection.remember(event.target)}
     >
-      <h2 id={`${id}-heading`}>{m.studio_account_create({}, options)}</h2>
-      <p className="studio-help">{m.studio_account_intro({}, options)}</p>
-      <p id={`${id}-privacy`} className="studio-help">
-        {m.studio_workspace_private_help({}, options)}
-      </p>
-      <label htmlFor={`${id}-board`}>{m.studio_account_board({}, options)}</label>
-      <Input
-        id={`${id}-board`}
-        value={form.boardId}
-        required
-        maxLength={128}
-        disabled={editingBlocked}
-        onChange={(event) => update({ boardId: event.target.value })}
-      />
-      <label htmlFor={`${id}-title`}>{m.studio_account_title({}, options)}</label>
-      <Input
-        ref={titleElement}
-        id={`${id}-title`}
-        value={form.title}
-        required
-        maxLength={512}
-        disabled={editingBlocked}
-        onChange={(event) => update({ title: event.target.value })}
-      />
-      <nav className="studio-action-row" aria-label={m.studio_workspace_views({}, options)}>
+      <header className="space-y-2">
+        <h2 id={`${id}-heading`} className="text-xl font-semibold">
+          {m.studio_account_create({}, options)}
+        </h2>
+        <p className="studio-help">{m.studio_account_intro({}, options)}</p>
+        <p id={`${id}-privacy`} className="studio-help">
+          {m.studio_workspace_private_help({}, options)}
+        </p>
+      </header>
+      <FormSection>
+        <FormFields className="sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <Field className="min-w-0 gap-2">
+            <FieldLabel htmlFor={`${id}-board`}>{m.studio_account_board({}, options)}</FieldLabel>
+            <Input
+              id={`${id}-board`}
+              value={form.boardId}
+              required
+              maxLength={128}
+              disabled={editingBlocked}
+              onChange={(event) => update({ boardId: event.target.value })}
+            />
+          </Field>
+          <Field className="min-w-0 gap-2">
+            <FieldLabel htmlFor={`${id}-title`}>{m.studio_account_title({}, options)}</FieldLabel>
+            <Input
+              ref={titleElement}
+              id={`${id}-title`}
+              value={form.title}
+              required
+              maxLength={512}
+              disabled={editingBlocked}
+              onChange={(event) => update({ title: event.target.value })}
+            />
+          </Field>
+        </FormFields>
+      </FormSection>
+      <nav className="studio-action-row border-b border-border pb-2" aria-label={m.studio_workspace_views({}, options)}>
         <Button
           type="button"
           variant={view.mode === 'write' ? 'default' : 'outline'}
@@ -356,54 +371,70 @@ export function NativeDraftComposer({
                   ? m.studio_workspace_unsaved({}, options)
                   : m.studio_workspace_private_draft({}, options)}
       </p>
-      <details className="studio-technical">
-        <summary>{m.studio_native_metadata({}, options)}</summary>
-        <div className="studio-stack">
-          <label htmlFor={`${id}-licence`}>{m.own_drafts_licence({}, options)}</label>
-          <Input
-            id={`${id}-licence`}
-            value={form.licence}
-            required
-            maxLength={128}
-            disabled={editingBlocked}
-            onChange={(event) => update({ licence: event.target.value })}
+      <details className="group min-w-0 rounded-lg border border-border bg-card">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{m.studio_native_metadata({}, options)}</span>
+          <ChevronDownIcon
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground group-open:rotate-180 motion-safe:transition-transform"
           />
-          <label htmlFor={`${id}-subjects`}>{m.own_drafts_subjects({}, options)}</label>
-          <Input
-            id={`${id}-subjects`}
-            value={form.subjects}
-            disabled={editingBlocked}
-            aria-describedby={`${id}-subject-help`}
-            onChange={(event) => update({ subjects: event.target.value })}
-          />
-          <p id={`${id}-subject-help`} className="studio-help">
-            {m.studio_account_subject_help({}, options)}
-          </p>
-          <label htmlFor={`${id}-media`}>{m.own_drafts_media({}, options)}</label>
-          <Input
-            id={`${id}-media`}
-            value={form.media}
-            disabled={editingBlocked}
-            aria-describedby={`${id}-media-help`}
-            onChange={(event) => update({ media: event.target.value })}
-          />
-          <p id={`${id}-media-help`} className="studio-help">
-            {m.studio_account_media_help({}, options)}
-          </p>
-        </div>
+        </summary>
+        <FormFields className="border-t border-border px-4 py-4">
+          <Field className="min-w-0 gap-2 sm:col-span-2">
+            <FieldLabel htmlFor={`${id}-licence`}>{m.own_drafts_licence({}, options)}</FieldLabel>
+            <Input
+              id={`${id}-licence`}
+              value={form.licence}
+              required
+              maxLength={128}
+              disabled={editingBlocked}
+              onChange={(event) => update({ licence: event.target.value })}
+            />
+          </Field>
+          <Field className="min-w-0 gap-2">
+            <FieldLabel htmlFor={`${id}-subjects`}>{m.own_drafts_subjects({}, options)}</FieldLabel>
+            <Input
+              id={`${id}-subjects`}
+              value={form.subjects}
+              disabled={editingBlocked}
+              aria-describedby={`${id}-subject-help`}
+              onChange={(event) => update({ subjects: event.target.value })}
+            />
+            <FieldDescription id={`${id}-subject-help`}>{m.studio_account_subject_help({}, options)}</FieldDescription>
+          </Field>
+          <Field className="min-w-0 gap-2">
+            <FieldLabel htmlFor={`${id}-media`}>{m.own_drafts_media({}, options)}</FieldLabel>
+            <Input
+              id={`${id}-media`}
+              value={form.media}
+              disabled={editingBlocked}
+              aria-describedby={`${id}-media-help`}
+              onChange={(event) => update({ media: event.target.value })}
+            />
+            <FieldDescription id={`${id}-media-help`}>{m.studio_account_media_help({}, options)}</FieldDescription>
+          </Field>
+        </FormFields>
       </details>
       {submission ? (
-        <section className="studio-stack" aria-label={m.studio_native_submitted({}, options)} aria-live="polite">
+        <section
+          className="studio-stack min-w-0 rounded-lg border border-border bg-card p-4"
+          aria-label={m.studio_native_submitted({}, options)}
+          aria-live="polite"
+        >
           <p>
             {state.operation === 'native-create'
               ? m.studio_workspace_creating({}, options)
               : m.studio_native_replay_help({}, options)}
           </p>
-          <dl>
-            <dt>{m.studio_account_title({}, options)}</dt>
-            <dd>{submission.title}</dd>
-            <dt>{m.studio_account_board({}, options)}</dt>
-            <dd className="break-all">{submission.boardId}</dd>
+          <dl className="grid min-w-0 gap-4 border-t border-border pt-3 sm:grid-cols-2">
+            <div className="min-w-0">
+              <dt className="text-sm text-muted-foreground">{m.studio_account_title({}, options)}</dt>
+              <dd className="[overflow-wrap:anywhere]">{submission.title}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-sm text-muted-foreground">{m.studio_account_board({}, options)}</dt>
+              <dd className="[overflow-wrap:anywhere]">{submission.boardId}</dd>
+            </div>
           </dl>
           {form.version !== submission.version ? <p>{m.studio_native_later_edits({}, options)}</p> : null}
           {state.issue && controller.hasUnresolvedCommand() ? (
@@ -442,7 +473,7 @@ export function NativeDraftComposer({
           </div>
         </section>
       ) : null}
-      <div className="studio-action-row">
+      <FormActions>
         <Button type="submit" disabled={!ready}>
           {m.studio_account_create({}, options)}
         </Button>
@@ -454,7 +485,7 @@ export function NativeDraftComposer({
         >
           {m.studio_workspace_discard_review({}, options)}
         </Button>
-      </div>
+      </FormActions>
       {disabled && !ownsCommand ? <p className="studio-help">{m.studio_workspace_create_wait({}, options)}</p> : null}
     </form>
   );

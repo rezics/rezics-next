@@ -5,6 +5,7 @@ import {
   parseHostedBookSearch,
   readHostedBookVisit,
 } from '../books/reader/route';
+import { DownloadedBookChapters } from '../books/reader/downloaded-chapters';
 import { loadOfflineBookVisit, OfflineBookVisitView, useOfflineBookConnectivity } from '../books/reader/native-offline';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext } from 'react';
@@ -56,10 +57,15 @@ function BookReaderRoute() {
   const client = useContext(QueryClientContext);
   const locale = getLocale();
   const reload = useCallback(() => void router.invalidate(), [router]);
+  const navigate = (href: string) => void router.navigate({ href });
   useOfflineBookConnectivity({ catalogueId: id, locale, search }, reload);
+  const downloads = <DownloadedBookChapters locale={locale} navigate={navigate} />;
   if (visit.state === 'offline-ready' || visit.state === 'offline-unavailable')
     return (
-      <OfflineBookVisitView key={JSON.stringify([locale, id, search])} visit={visit} locale={locale} reload={reload} />
+      <>
+        {downloads}
+        <OfflineBookVisitView key={JSON.stringify([locale, id, search])} visit={visit} locale={locale} reload={reload} />
+      </>
     );
   const navigation = hostedBookNavigationForRouter(
     router,
@@ -67,15 +73,16 @@ function BookReaderRoute() {
     visit.state === 'ready' ? visit.admission.viewer.kind : 'session',
   );
   return (
-    <HostedBookVisitView
-      visit={visit}
-      navigation={navigation}
-      location={{ catalogueId: id, search }}
-      locale={locale}
-      navigate={(href) => {
-        void router.navigate({ href });
-      }}
-      reload={reload}
-    />
+    <>
+      {downloads}
+      <HostedBookVisitView
+        visit={visit}
+        navigation={navigation}
+        location={{ catalogueId: id, search }}
+        locale={locale}
+        navigate={navigate}
+        reload={reload}
+      />
+    </>
   );
 }

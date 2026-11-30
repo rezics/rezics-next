@@ -59,7 +59,7 @@ const readyLoad = (accountId: string): SecurityLoadResult => ({
   passkeys: { kind: 'ready', passkeys: [] },
   page: {
     viewer: { account_id: accountId, session_id: 'current', client_id: 'login' },
-    actions: { change_password: 'allowed', register_passkey: 'allowed' },
+    actions: { change_password: 'allowed', register_passkey: 'allowed', revoke_other_sessions: 'allowed' },
     sessions: { kind: 'ready', rows: [], limit: 64, truncated: false },
     passkeys: { kind: 'ready', rows: [], limit: 32, truncated: false },
   },

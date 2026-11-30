@@ -78,6 +78,7 @@ export type ReportInput = Readonly<{
   reason: string;
   evidence?: string;
 }>;
+export type ReportOutcome = 'actioned' | 'dismissed' | 'withdrawn';
 export type ReportView = Readonly<{
   id: ReportId;
   partition: number;
@@ -86,7 +87,7 @@ export type ReportView = Readonly<{
   reason: string;
   evidence: string | null;
   createdAt: string;
-  outcome: 'actioned' | 'dismissed' | null;
+  outcome: ReportOutcome | null;
   resolvedAt: string | null;
   transactionId: string;
   reporterId: string | null;
@@ -125,7 +126,7 @@ type ReportRow = {
   reporter_account_id: string | null;
   recorded_transaction_id: string;
   created_at: string;
-  outcome: 'actioned' | 'dismissed' | null;
+  outcome: ReportOutcome | null;
   resolved_at: string | null;
 };
 type TargetFacts = {
@@ -611,19 +612,24 @@ export async function reporterHistoryAuthority(
     { route: accountRoute, id: reporterAccountId },
     { pool: dependencies.pool, deadline: context.deadline },
   );
-  return snapshot(dependencies, reporterAccountId, context.deadline, async (client) => {
-    const account = await readAccount(client, accountRoute, reporterAccountId);
-    if (
-      !account ||
-      account.accountId !== actor.accountId ||
-      account.kind !== 'actor' ||
-      account.state !== 'active' ||
-      account.fenced ||
-      BigInt(actor.authnEpoch) < account.minimumAuthnEpoch
-    )
-      return false;
-    return check(client);
-  });
+  return snapshot(
+    dependencies,
+    reporterAccountId,
+    context.deadline,
+    async (client) => (await reporterAccountIsCurrent(client, actor)) && check(client),
+  );
+}
+
+export async function reporterAccountIsCurrent(client: AccessClient, actor: Extract<Actor, { kind: 'account' }>) {
+  const account = await readAccount(client, route(actor.accountId), actor.accountId);
+  return (
+    !!account &&
+    account.accountId === actor.accountId &&
+    account.kind === 'actor' &&
+    account.state === 'active' &&
+    !account.fenced &&
+    BigInt(actor.authnEpoch) >= account.minimumAuthnEpoch
+  );
 }
 
 /** Private submitted fields come from the original cases, grouped by native
@@ -989,6 +995,8 @@ export async function readReporterNoticeOutcome(
   )
     return null;
   const report = after.value;
+  const outcome = report.outcome;
+  if (outcome !== 'actioned' && outcome !== 'dismissed') return null;
   let threadId = report.target_kind === 'thread' ? report.target_id : null;
   if (report.target_kind === 'post') {
     const located = await snapshot(dependencies, report.target_id, context.deadline, (client) =>
@@ -1003,7 +1011,7 @@ export async function readReporterNoticeOutcome(
       id: report.report_id,
       target: { kind: report.target_kind, id: report.target_id },
       threadId,
-      outcome: report.outcome,
+      outcome,
       resolvedAt: report.resolved_at,
       reporterId: after.value.reporter_account_id,
     },

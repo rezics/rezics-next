@@ -118,6 +118,32 @@ function stamp(value: unknown): value is string {
     Number.isFinite(Date.parse(value))
   );
 }
+
+type ArchivedProgressTimes = { startedAt: string; completedAt: string | null; lastChangedAt: string };
+
+function archivedTimeMicros(value: string): bigint | null {
+  if (!stamp(value) || !date(value.slice(0, 10))) return null;
+  const offset = /[+-](\d{2})(?::\d{2})?$/.exec(value)?.[1];
+  if (offset !== undefined && Number(offset) > 15) return null;
+  const fraction = /\.(\d+)/.exec(value)?.[1] ?? '';
+  return BigInt(Date.parse(value)) * 1000n + BigInt(fraction.padEnd(6, '0').slice(3));
+}
+
+export function archivedProgressTimes(source: ArchivedProgressSession, now: number): ArchivedProgressTimes | null {
+  const started = archivedTimeMicros(source.started_at);
+  const completed = source.completed_at === null ? null : archivedTimeMicros(source.completed_at);
+  const changed = archivedTimeMicros(source.last_changed_at);
+  if (
+    started === null ||
+    changed === null ||
+    changed < started ||
+    changed > BigInt(now) * 1000n ||
+    (source.state === 'completed') !== (source.completed_at !== null) ||
+    (source.completed_at !== null && (completed === null || completed < started || completed > changed))
+  )
+    return null;
+  return { startedAt: source.started_at, completedAt: source.completed_at, lastChangedAt: source.last_changed_at };
+}
 function decimal(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 19 && /^(0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?$/.test(value);
 }
@@ -216,7 +242,19 @@ function subjectReference(value: Record<string, unknown>, key: string) {
   return Object.keys(ref).length === 2 && ref.id === id && ref.href === `https://rezics.com/subjects/${id}`;
 }
 
-function progressSession(value: Record<string, unknown>): ArchivedProgressSession {
+type ArchivedProgressSessionEvidence = Omit<ArchivedProgressSession, 'last_changed_at'> & {
+  last_changed_at: string | null;
+};
+
+export function parseArchivedProgressSession(value: Record<string, unknown>): ArchivedProgressSession;
+export function parseArchivedProgressSession(
+  value: Record<string, unknown>,
+  options: { allowUnknownLastChange: true },
+): ArchivedProgressSessionEvidence;
+export function parseArchivedProgressSession(
+  value: Record<string, unknown>,
+  options?: { allowUnknownLastChange: true },
+): ArchivedProgressSessionEvidence {
   const required = [
     'section',
     'session_id',
@@ -267,7 +305,7 @@ function progressSession(value: Record<string, unknown>): ArchivedProgressSessio
     ) ||
     !stamp(value.started_at) ||
     !(value.completed_at === null || stamp(value.completed_at)) ||
-    !stamp(value.last_changed_at)
+    !(stamp(value.last_changed_at) || (options?.allowUnknownLastChange && value.last_changed_at === null))
   )
     invalid();
   if (Object.hasOwn(value, 'version_subject_id_reference') !== (value.version_subject_id !== null)) invalid();
@@ -298,7 +336,7 @@ function progressSession(value: Record<string, unknown>): ArchivedProgressSessio
     }
   }
   // Archived IDs, revisions and pins remain evidence; native commands create a new occurrence.
-  return value as ArchivedProgressSession;
+  return value as ArchivedProgressSessionEvidence;
 }
 
 function progressUnit(value: Record<string, unknown>): ArchivedProgressUnit {
@@ -362,7 +400,7 @@ export function parseCopyArchive(bytes: Uint8Array): ParsedCopyArchive {
       if (retainedBytes > COPY_ARCHIVE_LIMITS.evidenceBytes) invalid();
       holdings.push({ ordinal, evidence });
     } else if (typedSection === 'sessions') {
-      const evidence = progressSession(record);
+      const evidence = parseArchivedProgressSession(record);
       if (sessions.has(evidence.session_id)) invalid();
       sessions.add(evidence.session_id);
       retainedBytes += size;

@@ -241,6 +241,11 @@ Disclosure, continuation and retry do not replace or remount the editor; documen
 and uncertain-command departure protection. Account, credential, exposure, locale and source replacement retire
 all old branch callbacks and pending responses.
 
+An admitted outline row opens the existing private creation page with its exact notebook, document, placement and
+supplying structure revision. The creation page rereads the current owner-visible parent and requires destination
+review. A structure conflict preserves the draft and requires an explicit reread of the same parent and renewed
+review before another create. Placement depth and the current create admission bound which rows expose the action.
+
 Sources read before design: `workspace-navigation.tsx`, `private-page.tsx`, `navigation-page.tsx`, this README,
 `navigation-read.ts`, `navigation-model.ts`, return/focus seams and their tests, the installed private outline DTO in
 `packages/client/src/kernel/content/knowledge-routes.d.ts`, the organization consumer/model, Shell's installed

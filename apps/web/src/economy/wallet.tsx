@@ -5,6 +5,7 @@ import { economyHref, type WalletSearch } from './address';
 import { formatEconomyAmount } from './amount';
 import { EconomyFacts, EconomyLink, EconomyTime, PageMoves } from './frame';
 import type { WalletViewData } from './native';
+import { WalletStatementDownload, type ReadStatementForExport } from './wallet-statement-download';
 
 const balanceFields = [
   ['available', m.economy_available],
@@ -46,12 +47,12 @@ const [balancesId, statementId] = walletSectionIds;
 function WalletSection({
   id,
   title,
-  pagination,
+  actions,
   children,
 }: {
   id: string;
   title: string;
-  pagination: ReactNode;
+  actions: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -64,7 +65,7 @@ function WalletSection({
         >
           {title}
         </h2>
-        {pagination}
+        {actions}
       </div>
       {children}
     </section>
@@ -76,11 +77,13 @@ export function WalletView({
   search,
   locale,
   refresh,
+  readForExport,
 }: {
   data: WalletViewData;
   search: WalletSearch;
   locale: string;
   refresh: () => void;
+  readForExport: ReadStatementForExport;
 }) {
   const { directory, balance, statement } = data;
   const { before, after, ...selection } = search;
@@ -98,7 +101,7 @@ export function WalletView({
       <WalletSection
         id={balancesId}
         title={balancesTitle}
-        pagination={
+        actions={
           <PageMoves
             locale={locale}
             first={after ? { kind: 'wallet', search: { ...selection, ...(before ? { before } : {}) } } : undefined}
@@ -147,13 +150,22 @@ export function WalletView({
         <WalletSection
           id={statementId}
           title={statementTitle}
-          pagination={
-            <PageMoves
-              locale={locale}
-              first={before ? { kind: 'wallet', search: { ...selection, ...(after ? { after } : {}) } } : undefined}
-              next={statement.next ? { kind: 'wallet', search: { ...search, before: statement.next } } : undefined}
-              section={{ id: statementId, title: statementTitle }}
-            />
+          actions={
+            <div className="flex flex-wrap items-start gap-2">
+              <PageMoves
+                locale={locale}
+                first={before ? { kind: 'wallet', search: { ...selection, ...(after ? { after } : {}) } } : undefined}
+                next={statement.next ? { kind: 'wallet', search: { ...search, before: statement.next } } : undefined}
+                section={{ id: statementId, title: statementTitle }}
+              />
+              {statement.entries.length > 0 && (
+                <WalletStatementDownload
+                  key={`${balance.asset.id}/${before ?? ''}/${statement.entries.map((entry) => entry.position).join(',')}`}
+                  data={data}
+                  readForExport={readForExport}
+                />
+              )}
+            </div>
           }
         >
           {balance.pending !== '0' && (
