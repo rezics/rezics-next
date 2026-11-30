@@ -6,14 +6,14 @@ import { readStaticEdition, zoneEditionDirectoryPath, zoneEditionPath } from '..
 import { PageStory, pageReady } from './page';
 
 const meta = {
-  title: 'Community/Zones/Static Reading Room',
+  title: 'Zones/Reference/Static Reading Room',
   id: 'pages-community-zones-static-reading-room',
+  tags: ['!dev'],
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          'Eight authored, source-free Zone examples on the ordinary routed reader. The review directory and each field note are fictional configurations, not production sites or a dynamic catalogue.',
+        component: 'Historical review of eight fictional, source-free Zone configurations on the routed reader.',
       },
     },
   },

@@ -20,7 +20,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A gated Manga candidate with illustrated local samples. The discovery home highlights short reads, fantasy and ongoing series. The Catalogue route lists works, and Volumes is a static guide.',
+          'The routed Manga home with development fixtures. Browse illustrated short reads, fantasy and ongoing series, open the Catalogue, or visit the static Volumes guide.',
       },
     },
   },
@@ -86,7 +86,7 @@ export const NavigationInteraction = {
 } satisfies Story;
 
 export const ReadyEmpty = {
-  name: 'Ready empty · development preview',
+  name: 'Empty Home',
   parameters: {
     docs: {
       description: {
@@ -106,7 +106,7 @@ export const ReadyEmpty = {
 } satisfies Story;
 
 export const Sparse = {
-  name: 'Sparse home · development preview',
+  name: 'Sparse Home',
   parameters: {
     docs: {
       description: {
@@ -124,7 +124,7 @@ export const Sparse = {
 } satisfies Story;
 
 export const PlatformClosed = {
-  name: 'Platform closed · 403 · deferred',
+  name: 'Platform Closed',
   parameters: {
     docs: {
       description: {
@@ -140,7 +140,7 @@ export const PlatformClosed = {
 } satisfies Story;
 
 export const SemanticNotReady = {
-  name: 'Semantic not ready · 503 · Retry-After 1',
+  name: 'Source Unavailable',
   parameters: {
     docs: {
       description: {
@@ -156,7 +156,7 @@ export const SemanticNotReady = {
 } satisfies Story;
 
 export const PrivateOrMissing = {
-  name: 'Private or missing · concealed 404',
+  name: 'Private or Missing Zone',
   parameters: {
     docs: {
       description: {

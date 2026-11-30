@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   RealmDiscoverySection,
   loadRealmDiscovery,
-  type RealmDiscoveryCard,
+  type RealmDiscoveryEntry,
   type RealmDiscoverySort,
   type RealmDiscoveryState,
 } from '../../../community/realm-discovery';
@@ -11,31 +11,14 @@ import realm from '../../../kernel/recorded/board-realm-realm.json';
 import { getLocale } from '../../../paraglide/runtime.js';
 
 // Presentation fixtures only: these responses make no claim that this Realm qualified in a native window.
-export const discoveryRealm: RealmDiscoveryCard = {
+export const discoveryRealm: RealmDiscoveryEntry = {
   realmId: realm.realm.realmId,
   spaceId: realm.realm.spaceId,
   name: realm.realm.title,
   description: realm.realm.summary,
   avatar: null,
 };
-const selectedRealm: RealmDiscoveryCard = {
-  ...discoveryRealm,
-  avatar: {
-    id: '0192f3a0-6c1e-7b2a-a001-000000000001',
-    containerId: discoveryRealm.realmId,
-    digest: 'a'.repeat(64),
-    width: 320,
-    height: 320,
-    variants: [
-      { format: 'webp', width: 160, height: 160 },
-      { format: 'webp', width: 320, height: 320 },
-    ],
-    placeholder: null,
-    focalPoint: { x: 0.5, y: 0.5 },
-    credit: null,
-  },
-};
-type Example = 'available' | 'image' | 'initials' | 'sparse' | 'empty' | 'loading' | 'unavailable' | 'closed';
+type Example = 'available' | 'sparse' | 'empty' | 'loading' | 'unavailable' | 'closed';
 const continuation = 'realm-discovery-pattern-continuation';
 
 /** Story-only transport exercises the shared adapter; the section receives only its declared public props. */
@@ -64,16 +47,7 @@ export function DiscoveryFixture({
             return Response.json({ realms: [], next: continuation });
           if (url.searchParams.has('cursor') && url.searchParams.get('cursor') !== continuation)
             return Response.json({ code: 'invalid_cursor' }, { status: 400 });
-          return Response.json({
-            realms: [
-              variant === 'image'
-                ? selectedRealm
-                : variant === 'initials'
-                  ? { ...discoveryRealm, description: '' }
-                  : discoveryRealm,
-            ],
-            next: null,
-          });
+          return Response.json({ realms: [discoveryRealm], next: null });
         },
         { preconnect() {} },
       ),

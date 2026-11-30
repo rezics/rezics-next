@@ -23,11 +23,11 @@ its first available device before clearing it. Normal story opening must not tra
 Run `go-task visual-review` from the repository root to open the three production views with repeatable local sample
 data. The same stories also appear in the full catalogue. Use the viewport, locale and theme controls on each scene.
 
-| Scene | What to try |
-| --- | --- |
-| [Mixed Home feed](http://127.0.0.1:6006/?path=/story/pages-discovery-home-filter-context--mixed-reading) | Scan the mixed entries and change the feed selection. |
-| [Illustrated catalogue](http://127.0.0.1:6006/?path=/story/patterns-search-work-context--illustrated-catalogue) | Compare similar works, then open one work’s context to inspect its credits. |
-| [Monthly reading comparison](http://127.0.0.1:6006/?path=/story/pages-library-reading-insights--monthly-comparison) | Compare the months and open the exact counts for the selected year. |
+| Scene                                                                                                               | What to try                                                                 |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [Mixed Home feed](http://127.0.0.1:6006/?path=/story/pages-discovery-home-filter-context--mixed-reading)            | Scan the mixed entries and change the feed selection.                       |
+| [Illustrated catalogue](http://127.0.0.1:6006/?path=/story/patterns-search-work-context--illustrated-catalogue)     | Compare similar works, then open one work’s context to inspect its credits. |
+| [Monthly reading comparison](http://127.0.0.1:6006/?path=/story/pages-library-reading-insights--monthly-comparison) | Compare the months and open the exact counts for the selected year.         |
 
 Run `go-task visual-review:gallery` to build and browse a snapshot of the full catalogue with local records
 and illustrative states. The command prints a loopback URL. Choose another port with
@@ -43,17 +43,22 @@ in the application.
 
 ## Sidebar organization
 
-Use the Web product areas to browse a page or workflow. Use the composed **UI Library** to browse a reusable
-component by what it does. `Overview` links both browse paths. Web composes the UI catalogue through its
-`ui` ref, labelled `UI Library`.
+Use the Web product areas to browse a page, site or workflow. Browse domain-specific shared components in the
+feature that uses them, such as `Discovery/Directories/Discovery Card`. Browse general-purpose components
+in the composed **UI Library**. `Overview` links to representative pages and their shared components.
 [Storybook composition](https://storybook.js.org/docs/11/sharing/storybook-composition).
 
 ### Product areas
 
 Use `Area/Feature/Surface`. A feature folder collects pages, connected regions and workflows that people look
-for together. Name a leaf for the surface, such as `Collection Page` or `Collection Editor`. States such as
-`Signed Out`, `Empty` and `Unavailable` sit inside that leaf. Give a landing surface its own leaf when its feature
-folder also contains other surfaces, as in `Library/Collections/Collection Directory`.
+for together. Name a leaf for what a person can inspect, such as `Collection Page` or `Collection Editor`.
+Name its stories for outcomes, such as `Signed Out`, `Empty` and `Unavailable`. A feature with several surfaces
+gives its landing page a leaf, as in `Library/Collections/Collection Directory`.
+
+A concrete site uses `Realms/Realm - <public name>` or `Zones/<public name>`. List `Home` first, then the site's
+destinations and meaningful viewer states under the same name. Use `Zones/Wiki - <work title>` for an encyclopedia.
+A directory starts at its current public route. Put direct fallback and failure cases in the same directory feature.
+Use the same fixture for related destinations and link to the shared component from the usage guidance.
 
 ```text
 Overview
@@ -66,10 +71,25 @@ Library
     Collection Filters
     Collection Comparison
 Discovery
+  Directories
+    Discovery Card
   Search
     Search Page
     Search Typeahead
     Search Refinement
+Realms
+  Directory
+    Browse Realms
+  Realm - Readers Across Languages
+    Home
+    Boards
+    Catalogue
+Zones
+  Directory
+    Browse Zones
+  Game
+    Home
+    Catalogue
 Community
   Boards
     Board Directory
@@ -80,9 +100,11 @@ Account
     Return
 ```
 
-Use the feature's product area to resolve overlap. A catalogue correction belongs with Catalogue, and a visit to
-read the resulting subject belongs with Subjects. Use Storybook tags for filters that span folders, such as
-`interaction`.
+Give each outcome its primary location. A catalogue correction belongs with Catalogue and the resulting subject
+belongs with Subjects. Use links to connect those experiences and tags for filters that span folders, such as
+`interaction`. Label the fixture provenance and any gated access in story guidance. Existing evidence for a
+retired exhibit can keep its direct URL with `!dev`. Link it from the historical review and surface the current
+route in the normal sidebar. See the [catalogue research](../../../docs/research/storybook-catalogue-discovery-codex.md).
 [Storybook naming](https://storybook.js.org/docs/11/writing-stories/naming-components-and-hierarchy),
 [Storybook tags and filtering](https://storybook.js.org/blog/storybook-tags).
 
@@ -114,11 +136,13 @@ Give each component one location and use its recognizable name in the leaf label
 
 Set literal CSF `title` values and keep the sidebar order in `storySorts` in the [Web config](main.ts) and
 [UI config](../../../packages/ui/.storybook/main.ts). Both catalogues alphabetize titles within their ordered
-sections. [Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts).
+sections. The Web catalogue uses export order within a title. Set the explicit CSF `id` when a continuing
+story moves to a different title. [Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts),
+[Storybook permalinks](https://storybook.js.org/docs/11/configure/user-interface/sidebar-and-urls#permalinks).
 
-Update current documentation links and the selectors in [smoke](../scripts/storybook-smoke.ts) and the
-[catalogue checks](../tests/storybook-catalogue.test.ts) when a title changes. Verify the new paths with the built
-indexes and confirm that reviewers can browse, search and open representative Web and UI stories.
+Update current documentation links and affected [smoke selectors](../scripts/storybook-smoke.ts).
+Use the [catalogue checks](../tests/storybook-catalogue.test.ts) to verify the new paths in the built indexes,
+browse from Overview, search by a public name and open the representative canvases.
 
 ## Source layout
 

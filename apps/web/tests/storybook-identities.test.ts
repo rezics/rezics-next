@@ -5,6 +5,7 @@ import { loadCsf } from 'storybook/internal/csf-tools';
 
 const root = resolve(import.meta.dir, '../../..');
 const directories = [
+  'apps/web/src/discovery',
   'apps/web/src/stories',
   'apps/web/src/shell',
   'apps/auth/src/stories',

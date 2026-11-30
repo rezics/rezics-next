@@ -10,7 +10,10 @@ import type {
 } from '../../src/achievement/contract.ts';
 import { createNativeEconomyLedger, createNativeEconomyWallet } from '../../src/composition/economy.ts';
 import { createNativeRewardCreditIssuePort } from '../../src/composition/economy-reward-credit.ts';
-import { createFirstPostTrialComposition } from '../../src/composition/incentive-first-post.ts';
+import {
+  createFirstPostClaimReader,
+  createFirstPostTrialComposition,
+} from '../../src/composition/incentive-first-post.ts';
 import {
   readOpeningPublicationTakedown,
   readPublicOpeningPublication,
@@ -25,7 +28,7 @@ import {
   openingTakedownLocator,
 } from '../../src/incentive/first-post-binding.ts';
 import { correctFirstPostProgression } from '../../src/incentive/first-post-correction.ts';
-import type { FirstPostActionInput } from '../../src/incentive/first-post.ts';
+import type { FirstPostActionInput, FirstPostReceipt } from '../../src/incentive/first-post.ts';
 import { bindFirstPostRewardOwners } from '../../src/incentive/owner-ports.ts';
 import { contributionProgressGate } from '../../src/incentive/routes.ts';
 import { readPartition } from '../../src/partition/partition.ts';
@@ -142,7 +145,14 @@ test('a public opening earns three exact owner results and recovery records only
       amount: '1',
       node: home.node,
     } as const;
-    const trial = createFirstPostTrialComposition({ accountId, startsAt: new Date().toISOString(), credit: programme });
+    const startsAt = new Date().toISOString();
+    const trial = createFirstPostTrialComposition({ accountId, startsAt, credit: programme });
+    const trialClaim = createFirstPostClaimReader(pool, { accountId, startsAt });
+    const claimContext = () => ({ deadline: Date.now() + 2_000 });
+    expect(await trialClaim({ accountId, occurredAt: '2020-01-01T00:00:00Z' }, claimContext())).toEqual({
+      kind: 'outside-policy',
+    });
+    expect(await trialClaim({ accountId, occurredAt: startsAt }, claimContext())).toEqual({ kind: 'unclaimed' });
     const reader = createKernel({
       pool,
       routeKey: system.routeKey,
@@ -166,6 +176,11 @@ test('a public opening earns three exact owner results and recovery records only
       explanation: null,
     });
     await installIdentityGrants(pool, GLOBAL_CONTEXT.id, system.actors.other.actor.accountId, ['gate:any']);
+    const broadOnlyAccount = system.actors.other.actor.accountId;
+    const broadOnlyClaim = createFirstPostClaimReader(pool, { accountId: broadOnlyAccount, startsAt });
+    expect(await broadOnlyClaim({ accountId: broadOnlyAccount, occurredAt: startsAt }, claimContext())).toEqual({
+      kind: 'outside-policy',
+    });
     const outsideTrial = await readProgress(system.actors.other.bearer);
     expect(outsideTrial.status).toBe(403);
     expect(outsideTrial.headers.get('cache-control')).toBe('private, no-store');
@@ -252,9 +267,9 @@ test('a public opening earns three exact owner results and recovery records only
         readApprovedOpening,
         authorizeRecipient: (candidate) => recipientAllowed(pool, candidate.accountId),
         lockAdmission: (client, candidate) =>
-          lockNativeContributionAdmission(client, { accountId: candidate.accountId, node: home.node }),
+          lockNativeContributionAdmission(client, { accountId: candidate.accountId, node: programme.node }),
         lockXpRecipient: (client, candidate) =>
-          lockNativeContributionAdmission(client, { accountId: candidate.accountId, node: home.node }),
+          lockNativeContributionAdmission(client, { accountId: candidate.accountId, node: programme.node }),
         achievement: {
           reconcile: readAward,
           async issue(input) {
@@ -312,6 +327,11 @@ test('a public opening earns three exact owner results and recovery records only
         test_credit: { result: null },
       },
     });
+    expect(await trialClaim(source, claimContext())).toEqual({ kind: 'claimed', sourceEventId: publication.id });
+    expect(await createFirstPostClaimReader(pool)(source, claimContext())).toEqual({
+      kind: 'claimed',
+      sourceEventId: publication.id,
+    });
     const xp = await findFirstPostXpGrant(pool, { ...partial, actionId: partial.actions.xp.actionId });
     if (!xp) throw new Error('The recorded XP result has no owner entry');
     expect(partial.actions.xp.result).toEqual({ status: 'succeeded', ownerReceiptId: xp.entryId });
@@ -351,7 +371,7 @@ test('a public opening earns three exact owner results and recovery records only
     expect(await readApprovedOpening(opening)).toBeNull();
     const restarted = coordinator(false);
     await restarted.run(opening);
-    const complete = {
+    const complete: FirstPostReceipt = {
       ...partial,
       actions: {
         ...partial.actions,

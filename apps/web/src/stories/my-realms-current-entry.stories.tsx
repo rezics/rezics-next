@@ -95,7 +95,7 @@ function reviewController(phase: 'pending' | 'uncertain'): MyRealmsCurrentContro
 }
 
 const meta = {
-  title: 'Community/Realms/My Realms Current Entry',
+  title: 'Realms/Your Realms/Current Membership',
   id: 'pages-community-my-realms-current-entry',
   component: MyRealmsPageView,
   parameters: {

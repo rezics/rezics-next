@@ -1,5 +1,14 @@
 # Native web acceptance
 
+## Library Everything continuation
+
+The W17 case opts into Collection filters when it runs against a prebuilt Worker.
+
+```sh
+NATIVE_WEB_COLLECTION_FILTERS=1 NATIVE_WEB_BUNDLED_CLIENT=prebuild \
+  bun apps/web/scripts/check.ts --host --test-name-pattern '^W17' tests/native/first-public-personal.host.test.ts
+```
+
 ## Knowledge first-public journey
 
 The mounted native witness is `tests/native/knowledge-journey.host.test.ts`, prepared by

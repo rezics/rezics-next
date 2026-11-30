@@ -23,7 +23,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A gated Anime candidate with illustrated local samples. The discovery home groups works by broadcast quarter, status and medium. Catalogue, Films, Series and Releases have their own routed lists.',
+          'The routed Anime home with development fixtures. Browse illustrated sample works by broadcast quarter, status and medium and open the Catalogue, Films, Series and Releases routes.',
       },
     },
   },
@@ -99,6 +99,7 @@ export const NavigationInteraction: Story = {
 };
 
 export const ReadyEmptyPreviewDeferred: Story = {
+  name: 'Empty Home',
   args: { path: previewPath(animeCandidateIds.readyEmpty) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -117,6 +118,7 @@ export const ReadyEmptyPreviewDeferred: Story = {
 };
 
 export const SparsePreviewDeferred: Story = {
+  name: 'Sparse Home',
   args: { path: previewPath(animeCandidateIds.sparse) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -134,6 +136,7 @@ export const SparsePreviewDeferred: Story = {
 };
 
 export const PlatformClosedPreviewDeferred: Story = {
+  name: 'Platform Closed',
   args: { path: previewPath(animeCandidateIds.platformClosed) },
   parameters: {
     docs: {
@@ -145,6 +148,7 @@ export const PlatformClosedPreviewDeferred: Story = {
 };
 
 export const SemanticUnavailablePreviewDeferred: Story = {
+  name: 'Source Unavailable',
   args: { path: previewPath(animeCandidateIds.semanticUnavailable) },
   parameters: {
     docs: {
@@ -156,6 +160,7 @@ export const SemanticUnavailablePreviewDeferred: Story = {
 };
 
 export const PrivatePreviewDeferred: Story = {
+  name: 'Concealed Private Zone',
   args: { path: previewPath(animeCandidateIds.private) },
   parameters: {
     docs: {
@@ -167,6 +172,7 @@ export const PrivatePreviewDeferred: Story = {
 };
 
 export const MissingPreviewDeferred: Story = {
+  name: 'Missing Zone',
   args: { path: previewPath(animeCandidateIds.missing) },
   parameters: {
     docs: {
@@ -190,6 +196,7 @@ export const FilmsStaticPreviewDeferred: Story = {
 };
 
 export const ReleasesPreviewDeferred: Story = {
+  name: 'Releases Catalogue',
   args: { path: previewPath(animeCandidateIds.admittedPreview, 'releases') },
   parameters: {
     docs: {

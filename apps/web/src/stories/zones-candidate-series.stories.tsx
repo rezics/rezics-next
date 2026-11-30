@@ -4,7 +4,8 @@ import { PageStory } from './page';
 import { SERIES_CANDIDATE_IDS, SERIES_CANDIDATE_SUBJECTS } from '../zones/candidates/series';
 
 const meta: Meta = {
-  title: 'Zones/Candidates/Series',
+  title: 'Zones/Source Previews/Series',
+  id: 'zones-candidates-series',
   parameters: {
     docs: {
       description: {
@@ -41,7 +42,7 @@ async function returnToSeries(canvasElement: HTMLElement, routeHeading: string, 
 }
 
 export const DevelopmentPreview: Story = {
-  name: 'Gated development preview · admitted fictional records',
+  name: 'Catalogue',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.preview),
   play: async ({ canvasElement }) => {
     const canvas = await visibleHeading(canvasElement, 'Series');
@@ -57,20 +58,20 @@ export const DevelopmentPreview: Story = {
 };
 
 export const BookSeriesRoute: Story = {
-  name: 'Gated development preview · static book-series route',
+  name: 'Book Series Guide',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.preview, 'book-series'),
   play: async ({ canvasElement }) => returnToSeries(canvasElement, 'Book series', /This authored route is static\./i),
 };
 
 export const CreativeWorksRoute: Story = {
-  name: 'Gated development preview · static creative-works route',
+  name: 'Creative Works Guide',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.preview, 'creative-works'),
   play: async ({ canvasElement }) =>
     returnToSeries(canvasElement, 'Creative works', /This authored route is static\./i),
 };
 
 export const ReadyEmpty: Story = {
-  name: 'Gated development preview · ready empty',
+  name: 'Empty Catalogue',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.readyEmpty),
   play: async ({ canvasElement }) => {
     const canvas = await visibleHeading(canvasElement, 'Series');
@@ -80,7 +81,7 @@ export const ReadyEmpty: Story = {
 };
 
 export const Sparse: Story = {
-  name: 'Gated development preview · sparse home',
+  name: 'Sparse Catalogue',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.sparse),
   play: async ({ canvasElement }) => {
     const canvas = await visibleHeading(canvasElement, 'Series');
@@ -91,7 +92,7 @@ export const Sparse: Story = {
 };
 
 export const PlatformClosed: Story = {
-  name: 'Gated development preview · platform closed (403)',
+  name: 'Platform Closed',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.platformClosed),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -102,7 +103,7 @@ export const PlatformClosed: Story = {
 };
 
 export const SemanticNotReady: Story = {
-  name: 'Gated development preview · deferred while semantic is not ready (503)',
+  name: 'Source Unavailable',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.semanticNotReady),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -113,7 +114,7 @@ export const SemanticNotReady: Story = {
 };
 
 export const ConcealedPrivate: Story = {
-  name: 'Gated development preview · concealed private Zone (404)',
+  name: 'Concealed Private Zone',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.private),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -123,7 +124,7 @@ export const ConcealedPrivate: Story = {
 };
 
 export const ConcealedMissing: Story = {
-  name: 'Gated development preview · concealed missing Zone (404)',
+  name: 'Missing Zone',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.missing),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -3587,13 +3587,13 @@ Cost: create, publish, review and uncertain retry
 ## Public Realm discovery
 
 `community/realm-discovery/index.ts` exports the sole `RealmDiscoverySection`, `loadRealmDiscovery` and the adopted
-`RealmDiscoverySort`, `RealmDiscoveryCard`, `RealmDiscoveryState` and `RealmDiscoverySectionProps` types. Search and
-Web import this same module for their existing placements; this delivery adds no page, shell or source caller.
+`RealmDiscoverySort`, `RealmDiscoveryEntry`, `RealmDiscoveryState` and `RealmDiscoverySectionProps` types. Search and
+the public Realm directory use this module.
 The section consumes only public state, locale and optional continue/retry callbacks. It never fetches.
 
 `loadRealmDiscovery(client, { sort, cursor?, limit? })` calls the installed generated
 `client.realms.discovery.get` once for each valid page request. Its strict closed response is `realms` plus `next`.
-It validates the native card shape and the selected image summary from `threads/board-community-source`, including
+It validates each entry and the selected image summary from `threads/board-community-source`, including
 the exact Realm/container binding and at most twelve published derivatives. The installed native response supplies
 the selected same-Realm image summary or `null`; both are accepted without extra lookups. Rows use the existing
 guarded `MediaImage` and derivative site route, or initials. No account avatar, external image, count, score or
@@ -3608,11 +3608,10 @@ state and deduplicate Realm IDs if accumulating multiple pages. Both installed c
 rows and the exact cursor on a failed continuation, retry that page manually and allow only one pending page;
 `platform_closed` still clears prior rows. Sparse pages advance only through their returned continuation.
 
-The attached [Realm discovery Pattern](src/stories/patterns/realm-discovery/realm-discovery.mdx) has the shared IDs
-`patterns-community-realm-discovery--available`, `--image`, `--initials`, `--sparse`, `--empty`, `--loading`,
-`--unavailable` and `--closed`. Sparse continues the returned page; Unavailable retries the real adapter. The fixtures
-use recorded Realm metadata and explicit source-contract responses, without claiming native rank qualification.
-They do not establish native or visual approval. Search/Web own their actual Pages IDs and placement review.
+The [Realm discovery results stories](src/stories/patterns/realm-discovery/realm-discovery.mdx) cover the section's
+returned rows, continuation, empty, loading, unavailable and closed outcomes with source-contract fixtures.
+The [Discovery Card](src/discovery/discovery-card.mdx) documents the presentation used by these rows and the public
+Zone directory. Each caller supplies its own admitted entries and destinations.
 
 Cost: public Realm discovery
 

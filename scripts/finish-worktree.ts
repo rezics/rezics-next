@@ -1,0 +1,337 @@
+#!/usr/bin/env bun
+import { spawnSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { acquireDirectoryLease } from '../tools/goal/src/lease.ts';
+import { loadSettings } from '../tools/goal/src/settings.ts';
+
+const dev = 'refs/heads/dev';
+const trackingDev = 'refs/remotes/origin/dev';
+const protectedPrefixes = new Set([
+  'archive',
+  'checks',
+  'dev',
+  'dev-verified',
+  'freeze',
+  'goal',
+  'legacy',
+  'legacy-final',
+  'legacy-main-final',
+  'main',
+  'master',
+  'origin',
+  'refs',
+  'release',
+  'stabilize',
+]);
+const oid = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
+type Worktree = { path: string; head?: string; branch?: string; locked: boolean; prunable: boolean };
+type Approval = { branch: string; tip: string; path: string; remoteTip?: string | null };
+type Origin = { dev: string; task?: string };
+
+// External Git context could redirect a worktree command to a different index or repository.
+const env = { ...process.env };
+for (const name of [
+  'GIT_DIR',
+  'GIT_COMMON_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_NAMESPACE',
+  'GIT_GRAFT_FILE',
+  'GIT_SHALLOW_FILE',
+  'GIT_PREFIX',
+  'GIT_IMPLICIT_WORK_TREE',
+])
+  delete env[name];
+
+function gitResult(cwd: string, args: string[]) {
+  const result = spawnSync('git', ['--no-replace-objects', ...args], {
+    cwd,
+    encoding: 'utf8',
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (result.error) throw result.error;
+  return result;
+}
+
+function git(cwd: string, ...args: string[]): string {
+  const result = gitResult(cwd, args);
+  if (result.status !== 0)
+    throw new Error(
+      'git ' + args[0] + ' failed: ' + (result.stderr.trim() || result.stdout.trim() || String(result.signal)),
+    );
+  return result.stdout;
+}
+
+function refTip(cwd: string, ref: string): string | undefined {
+  const named = ref.startsWith('refs/');
+  const result = gitResult(cwd, named ? ['show-ref', '--verify', '--hash', ref] : ['rev-parse', '--verify', ref]);
+  if (named && result.status !== 0 && gitResult(cwd, ['show-ref', '--exists', ref]).status === 2) return undefined;
+  const value = result.stdout.trim();
+  if (result.status !== 0 || !oid.test(value)) throw new Error('Cannot read exact Git ref ' + ref);
+  return value;
+}
+
+function ancestor(cwd: string, earlier: string, later: string): boolean {
+  const result = gitResult(cwd, ['merge-base', '--is-ancestor', earlier, later]);
+  if (result.status !== 0 && result.status !== 1)
+    throw new Error('Cannot verify Git ancestry: ' + result.stderr.trim());
+  return result.status === 0;
+}
+
+const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+
+function requireClean(cwd: string) {
+  const gitDir = git(cwd, 'rev-parse', '--absolute-git-dir').trim();
+  const busy = [
+    'MERGE_HEAD',
+    'CHERRY_PICK_HEAD',
+    'REVERT_HEAD',
+    'rebase-merge',
+    'rebase-apply',
+    'sequencer',
+    'BISECT_START',
+    'index.lock',
+  ];
+  if (
+    busy.some((entry) => exists(join(gitDir, entry))) ||
+    git(cwd, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none')
+  )
+    throw new Error('Worktree has changes or a Git operation in progress: ' + cwd);
+}
+
+function worktrees(cwd: string): Worktree[] {
+  return git(cwd, 'worktree', 'list', '--porcelain', '-z')
+    .split('\0\0')
+    .filter(Boolean)
+    .map((record) => {
+      const fields = record.split('\0');
+      if (!fields[0]?.startsWith('worktree ')) throw new Error('Invalid Git worktree record');
+      return {
+        path: fields[0].slice(9),
+        head: fields.find((field) => field.startsWith('HEAD '))?.slice(5),
+        branch: fields.find((field) => field.startsWith('branch '))?.slice(7),
+        locked: fields.some((field) => field === 'locked' || field.startsWith('locked ')),
+        prunable: fields.some((field) => field === 'prunable' || field.startsWith('prunable ')),
+      };
+    });
+}
+
+function sourceWorktree(root: string, branch: string, pending?: Approval): { approval: Approval; linked: boolean } {
+  const registered = worktrees(root);
+  const matches = registered.filter((entry) => entry.branch === branch);
+  if (matches.length > 1) throw new Error('The task branch has more than one worktree: ' + branch);
+  const row = matches[0];
+  const tip = refTip(root, branch);
+  if (tip !== undefined && gitResult(root, ['symbolic-ref', '--quiet', '--no-recurse', branch]).status !== 1)
+    throw new Error('The task must be a direct local branch: ' + branch);
+  if (!row) {
+    if (!pending) throw new Error('The task branch must have a released linked worktree: ' + branch);
+    if (tip !== undefined && tip !== pending.tip) throw new Error('The task ref changed during closeout: ' + branch);
+    if (exists(pending.path) || registered.some((entry) => entry.path === pending.path))
+      throw new Error('Worktree removal left a path to review before retrying: ' + pending.path);
+    return { approval: pending, linked: false };
+  }
+  if (row.locked || row.prunable || row.path === root || !isAbsolute(row.path))
+    throw new Error('The task worktree is locked or unavailable: ' + row.path);
+  if (registered.some((entry) => entry.path.startsWith(row.path + sep)))
+    throw new Error('The task worktree contains a separate registered worktree: ' + row.path);
+  if (
+    !tip ||
+    tip !== row.head ||
+    refTip(row.path, 'HEAD') !== tip ||
+    git(row.path, 'symbolic-ref', 'HEAD').trim() !== branch
+  )
+    throw new Error('The task worktree and its branch must agree: ' + branch);
+  if (pending && (tip !== pending.tip || row.path !== pending.path))
+    throw new Error('The approved task worktree or tip changed: ' + branch);
+  requireClean(row.path);
+  return { approval: { branch, tip, path: row.path }, linked: true };
+}
+
+function readApproval(path: string, root: string, branch: string): Approval | undefined {
+  if (!exists(path)) return undefined;
+  const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('branch' in value) ||
+    value.branch !== branch ||
+    !('tip' in value) ||
+    typeof value.tip !== 'string' ||
+    !oid.test(value.tip) ||
+    !('path' in value) ||
+    typeof value.path !== 'string' ||
+    !isAbsolute(value.path) ||
+    value.path !== resolve(value.path) ||
+    value.path === root ||
+    ('remoteTip' in value &&
+      value.remoteTip !== null &&
+      (typeof value.remoteTip !== 'string' || !oid.test(value.remoteTip)))
+  )
+    throw new Error('Invalid pending worktree closeout record: ' + path);
+  return {
+    branch,
+    tip: value.tip,
+    path: value.path,
+    ...('remoteTip' in value ? { remoteTip: value.remoteTip as string | null } : {}),
+  };
+}
+
+function recordApproval(path: string, approval: Approval) {
+  mkdirSync(dirname(path), { recursive: true });
+  const temporary = path + '.' + randomUUID();
+  writeFileSync(temporary, JSON.stringify(approval) + '\n', { flag: 'wx', mode: 0o600, flush: true });
+  renameSync(temporary, path);
+}
+
+function originRefs(root: string, branch: string): Origin {
+  const lines = git(root, 'ls-remote', '--refs', 'origin', dev, branch).trim().split('\n');
+  const found = new Map<string, string>();
+  for (const line of lines) {
+    if (!line) continue;
+    const [commit, ref] = line.split('\t');
+    if (commit === undefined || !oid.test(commit) || (ref !== dev && ref !== branch) || found.has(ref))
+      throw new Error('Origin returned ambiguous or invalid branch evidence');
+    found.set(ref, commit);
+  }
+  const head = found.get(dev);
+  if (!head) throw new Error('Origin does not advertise dev');
+  return { dev: head, task: found.get(branch) };
+}
+
+function fetchDev(root: string, branch: string): Origin {
+  git(
+    root,
+    'fetch',
+    '--no-tags',
+    '--no-prune',
+    '--no-prune-tags',
+    '--no-auto-maintenance',
+    '--no-recurse-submodules',
+    '--no-write-fetch-head',
+    '--refmap=',
+    'origin',
+    '+' + dev + ':' + trackingDev,
+  );
+  const live = originRefs(root, branch);
+  if (refTip(root, trackingDev) !== live.dev)
+    throw new Error('Origin dev changed during fetch; retry from its new head');
+  return live;
+}
+
+function expectRemoteTask(live: Origin, approvedTip: string | undefined, branch: string) {
+  if (live.task !== undefined && live.task !== approvedTip)
+    throw new Error('Origin task branch differs from its approved remote tip: ' + branch);
+}
+
+function requirePrimary(root: string): string {
+  if (worktrees(root)[0]?.path !== root || git(root, 'symbolic-ref', 'HEAD').trim() !== dev)
+    throw new Error('Run finish-worktree from the primary dev checkout');
+  requireClean(root);
+  return refTip(root, dev)!;
+}
+
+function finishWorktree(name: string) {
+  const root = git(process.cwd(), 'rev-parse', '--show-toplevel').trimEnd();
+  requirePrimary(root);
+  const valid = gitResult(root, ['check-ref-format', '--branch', name]);
+  if (valid.status !== 0 || valid.stdout.trimEnd() !== name || protectedPrefixes.has(name.split('/')[0]!))
+    throw new Error('Expected an unprotected local task branch name');
+  const settings = loadSettings({ cwd: root, env: { ...env, GOAL_MAIN_CHECKOUT: root } });
+  if ([settings.mainBranch, settings.integrationBranch, settings.stabilizeBranch].includes(name))
+    throw new Error('Expected an unprotected local task branch name');
+  const lease = acquireDirectoryLease(join(settings.stateDirectory, 'train.lease'), settings.policy?.leases);
+  try {
+    const initial = requirePrimary(root);
+    const branch = 'refs/heads/' + name;
+    const pushTarget = git(root, 'remote', 'get-url', '--push', '--all', 'origin');
+    const readTarget = git(root, 'remote', 'get-url', '--all', 'origin');
+    if (pushTarget !== readTarget || !/^[^\r\n]+\n$/u.test(pushTarget))
+      throw new Error('Origin must have one common read and push URL for exact closeout');
+    const state = join(root, '.temp', 'finish-worktree');
+    const pendingPath = join(state, createHash('sha256').update(branch).digest('hex') + '.json');
+    const pending = readApproval(pendingPath, root, branch);
+    const { approval, linked } = sourceWorktree(root, branch, pending);
+    const live = fetchDev(root, branch);
+    const remoteTip = pending?.remoteTip === undefined ? live.task : (pending.remoteTip ?? undefined);
+    expectRemoteTask(live, remoteTip, branch);
+    if (live.task !== undefined && !ancestor(root, live.task, approval.tip))
+      throw new Error('Origin task branch differs from the approved source history: ' + branch);
+    if (!ancestor(root, initial, live.dev))
+      throw new Error(
+        'Primary dev has unpublished or divergent commits; closeout will only publish the nominated task',
+      );
+    if (!ancestor(root, approval.tip, live.dev)) {
+      if (!linked) throw new Error('The removed worktree tip is not in published dev; retain its refs');
+      if (!ancestor(root, live.dev, approval.tip))
+        throw new Error(
+          `Integrate Origin dev ${live.dev} in ${approval.path} and review the combined change before publishing`,
+        );
+      if (!sourceWorktree(root, branch, approval).linked)
+        throw new Error('The task worktree disappeared before publication');
+      if (requirePrimary(root) !== initial) throw new Error('Primary dev changed during integration; retry');
+      const beforePush = originRefs(root, branch);
+      expectRemoteTask(beforePush, remoteTip, branch);
+      if (beforePush.dev !== live.dev) throw new Error('Origin dev changed before publication; retry');
+      git(root, 'push', '--no-follow-tags', '--recurse-submodules=no', 'origin', approval.tip + ':' + dev);
+    }
+
+    const published = fetchDev(root, branch);
+    expectRemoteTask(published, remoteTip, branch);
+    if (!ancestor(root, approval.tip, published.dev))
+      throw new Error('Origin dev has not confirmed the integration; retain the task');
+    if (requirePrimary(root) !== initial) throw new Error('Primary dev changed during publication; retry');
+    if (initial !== published.dev) git(root, 'merge', '--ff-only', '--no-autostash', published.dev);
+    if (requirePrimary(root) !== published.dev) throw new Error('Primary dev did not reach the published revision');
+
+    const source = sourceWorktree(root, branch, approval);
+    const beforeRemoval = originRefs(root, branch);
+    expectRemoteTask(beforeRemoval, remoteTip, branch);
+    if (beforeRemoval.dev !== published.dev) throw new Error('Origin dev changed before cleanup; retry');
+    if (!pending || pending.remoteTip === undefined)
+      recordApproval(pendingPath, { ...approval, remoteTip: remoteTip ?? null });
+    if (source.linked) git(root, 'worktree', 'remove', '--', approval.path);
+    if (sourceWorktree(root, branch, approval).linked) throw new Error('The task worktree is still registered');
+    const beforeDelete = originRefs(root, branch);
+    expectRemoteTask(beforeDelete, remoteTip, branch);
+    if (beforeDelete.dev !== published.dev) throw new Error('Origin dev changed before ref retirement; retry');
+    if (beforeDelete.task !== undefined)
+      git(
+        root,
+        'push',
+        '--no-follow-tags',
+        '--recurse-submodules=no',
+        '--force-with-lease=' + branch + ':' + beforeDelete.task,
+        'origin',
+        ':' + branch,
+      );
+    const settled = fetchDev(root, branch);
+    if (settled.task !== undefined || !ancestor(root, approval.tip, settled.dev))
+      throw new Error('Origin did not confirm task retirement and published source; retain the local ref');
+    if (sourceWorktree(root, branch, approval).linked)
+      throw new Error('The task worktree reappeared; retain the local ref');
+    if (refTip(root, branch) !== undefined) git(root, 'update-ref', '--no-deref', '-d', branch, approval.tip);
+    if (refTip(root, branch) !== undefined) throw new Error('The task ref still exists: ' + branch);
+    unlinkSync(pendingPath);
+    console.log('Published ' + approval.tip + ' on Origin dev ' + settled.dev + ' and retired ' + name);
+  } finally {
+    lease.release();
+  }
+}
+
+if (import.meta.main) {
+  try {
+    const args = process.argv.slice(2);
+    if (args.length !== 1) throw new Error('Usage: bun scripts/finish-worktree.ts <task-branch>');
+    finishWorktree(args[0]!);
+  } catch (error) {
+    console.error('finish-worktree: ' + (error instanceof Error ? error.message : String(error)));
+    process.exitCode = 1;
+  }
+}

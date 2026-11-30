@@ -42,7 +42,7 @@ function ViewerAdvice({ kind }: { kind: ViewerCase }) {
 }
 
 const meta = {
-  title: 'Community/Realm Presentation/Realm Home Viewer Advice',
+  title: 'Realms/Appearance/Viewer Access',
   id: 'patterns-community-realm-home-viewer-advice',
   component: ViewerAdvice,
   args: { kind: 'member' },

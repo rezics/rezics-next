@@ -2,7 +2,7 @@ import type { RealmPresentationImage } from '../../threads/board-community-sourc
 
 export type RealmDiscoverySort = 'all' | 'popular' | 'trending';
 
-export type RealmDiscoveryCard = Readonly<{
+export type RealmDiscoveryEntry = Readonly<{
   realmId: string;
   spaceId: string;
   name: string;
@@ -12,7 +12,7 @@ export type RealmDiscoveryCard = Readonly<{
 
 export type RealmDiscoveryState =
   | Readonly<{ kind: 'loading' }>
-  | Readonly<{ kind: 'ready'; realms: readonly RealmDiscoveryCard[]; next: string | null }>
+  | Readonly<{ kind: 'ready'; realms: readonly RealmDiscoveryEntry[]; next: string | null }>
   | Readonly<{ kind: 'unavailable' | 'closed' | 'restart' }>;
 
 export type RealmDiscoverySectionProps = Readonly<{

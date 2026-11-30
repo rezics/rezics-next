@@ -5,11 +5,7 @@
 See [sidebar organization](../../apps/web/.storybook/README.md#sidebar-organization) for browsing and display titles
 and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI and Editor.
 
-Keep a Zone's home, catalogue and access states together under its public name, such as `Zones/Game`,
-`Zones/Anime` or `Zones/Software`. List `Home` first. Name a work-specific encyclopedia
-`Zones/Wiki - <work title>`.
-
-Pages still show route level states in the full site shell. Connected compositions show regional states from the
+Pages show route-level states in the full site shell. Connected compositions show regional states from the
 same recorded or fake data without the shell. Page stories cover populated states when the page frame differs by
 viewer, plus empty, unavailable and error outcomes. Name stories for persona and outcome (`Signed out`,
 `Owner, empty`, `Filter sheet open`). Keep every distinct required state visible. Regression stories carry the

@@ -83,7 +83,7 @@ function PhotoPost({ variant }: { variant: Variant }) {
 }
 
 const meta = {
-  title: 'Community/Board/Photo posts',
+  title: 'Community/Boards/Photo Posts',
   id: 'board-feed-media',
   component: PhotoPost,
   parameters: { layout: 'fullscreen' },

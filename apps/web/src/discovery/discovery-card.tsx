@@ -1,0 +1,153 @@
+import { ContentItem, ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { MediaImage, type MediaImageProps } from '@rezics/ui/media-image';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ArrowRight } from 'lucide-react';
+import { useId, type ReactElement } from 'react';
+import { coverSrc } from '../media/cover-src';
+
+type DiscoveryText = Readonly<{ text: string; lang?: string }>;
+type DiscoveryAvatar = Readonly<{
+  initials: string;
+  fallbackDataSlot?: string;
+  image?: Pick<MediaImageProps, 'media' | 'width' | 'height' | 'variants' | 'placeholder'> & {
+    focalPoint?: Readonly<{ x: number; y: number }> | null;
+  };
+}>;
+
+export type DiscoveryCardProps = Readonly<{
+  title: DiscoveryText;
+  titleDataSlot?: string;
+  introduction?: DiscoveryText;
+  avatar?: DiscoveryAvatar;
+}> &
+  (
+    | Readonly<{ layout: 'row'; href: string }>
+    | Readonly<{
+        layout: 'tile';
+        open: Readonly<{ label: string; link: ReactElement }>;
+        sections?: Readonly<{
+          label: string;
+          links: readonly Readonly<{ text: string; href: string; lang?: string }>[];
+        }>;
+      }>
+  );
+
+function avatarVisual(avatar: DiscoveryAvatar | undefined) {
+  if (!avatar) return;
+  const { image, initials, fallbackDataSlot } = avatar;
+  if (!image)
+    return (
+      <span
+        data-slot={fallbackDataSlot}
+        aria-hidden="true"
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
+      >
+        {initials}
+      </span>
+    );
+
+  const { focalPoint, ...summary } = image;
+  return (
+    <MediaImage
+      {...summary}
+      src={({ media, format, width }) => coverSrc(media, format, width)}
+      alt={initials}
+      aria-hidden="true"
+      sizes="44px"
+      frame={1}
+      className="size-11 shrink-0 rounded-full [&_img]:[object-position:inherit]"
+      style={{ objectPosition: focalPoint ? `${focalPoint.x * 100}% ${focalPoint.y * 100}%` : undefined }}
+    />
+  );
+}
+
+/** A card for opening an already disclosed public destination. */
+export function DiscoveryCard(props: DiscoveryCardProps) {
+  const { title, titleDataSlot, introduction, avatar, layout } = props;
+  const id = useId();
+  const visual = avatarVisual(avatar);
+  const summary = introduction?.text ? (
+    <div lang={introduction.lang} data-slot={layout === 'tile' ? 'card-description' : undefined}>
+      <p
+        className={
+          layout === 'row'
+            ? 'line-clamp-1 text-xs text-muted-foreground'
+            : 'line-clamp-3 wrap-anywhere text-sm/6 text-muted-foreground'
+        }
+      >
+        {introduction.text}
+      </p>
+    </div>
+  ) : undefined;
+
+  if (layout === 'row')
+    return (
+      <ContentItem
+        data-discovery-card="row"
+        title={title.text}
+        {...(title.lang ? { titleLang: title.lang } : {})}
+        {...(titleDataSlot ? { titleDataSlot } : {})}
+        headingLevel={3}
+        href={props.href}
+        className="items-center"
+        visual={visual}
+        preview={summary}
+      />
+    );
+
+  const titleId = `${id}-title`;
+  const actionId = `${id}-open`;
+  const { open, sections } = props;
+  return (
+    <ContentItemFrame
+      role="article"
+      aria-labelledby={titleId}
+      data-discovery-card="tile"
+      className="flex h-full min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 text-sm text-card-foreground ring-1 ring-foreground/10"
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        {visual}
+        <ContentItemHeading
+          id={titleId}
+          lang={title.lang}
+          data-slot={titleDataSlot}
+          className="min-w-0 flex-1 wrap-anywhere text-lg/6 font-semibold"
+        >
+          {title.text}
+        </ContentItemHeading>
+        <Button
+          variant="secondary"
+          size="lg"
+          nativeButton={false}
+          role="link"
+          render={open.link}
+          aria-labelledby={`${actionId} ${titleId}`}
+        >
+          <span id={actionId}>{open.label}</span>
+          <ArrowRight data-icon="inline-end" aria-hidden="true" />
+        </Button>
+      </div>
+      {summary}
+      {sections && sections.links.length > 0 ? (
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <p className="font-medium text-muted-foreground">{sections.label}</p>
+          <ul aria-label={sections.label} className="flex min-w-0 flex-wrap gap-x-1">
+            {sections.links.map(({ href, lang, text }) => (
+              <li key={href} className="min-w-0 max-w-full">
+                <Button
+                  variant="link"
+                  size="lg"
+                  nativeButton={false}
+                  className="h-auto min-h-8 max-w-full wrap-anywhere whitespace-normal underline"
+                  render={<a role="link" href={href} lang={lang} />}
+                >
+                  {text}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </ContentItemFrame>
+  );
+}

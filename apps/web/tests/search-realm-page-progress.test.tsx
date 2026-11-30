@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   RealmDiscoverySection,
-  type RealmDiscoveryCard,
+  type RealmDiscoveryEntry,
   type RealmDiscoveryState,
 } from '../src/community/realm-discovery';
 import { createSearchRealmDiscoveryPage } from '../src/search/realm-discovery-section';
@@ -20,7 +20,7 @@ import { m } from '../src/paraglide/messages.js';
 
 type Page = Exclude<RealmDiscoveryState, { kind: 'loading' }>;
 const cursor = 'signed +/= continuation';
-const card = (name: string): RealmDiscoveryCard => ({
+const card = (name: string): RealmDiscoveryEntry => ({
   realmId: '01a1a000-0000-7000-8000-000000000002',
   spaceId: '01a1a000-0000-7000-8000-000000000001',
   name,

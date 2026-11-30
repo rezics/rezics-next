@@ -484,26 +484,27 @@ Named owner lifecycle states use recorded Library rows and native-shaped import 
 
 ## apps/web/src/routes/realms/$id.tsx
 
-This alias resolves a native Realm and redirects to its carrying Space when that Space has an address. The page
-snapshots therefore use the Space stories below.
+The Realm entry resolves the Realm and redirects to its carrying Space when that Space has an address.
+Readers Across Languages exercises this route for both public and signed-in views. Boards and Catalogue use
+the same Realm and illustrate its connected destinations.
 
-| Route                              | State                   | Viewer    | Desktop                                          | Phone                                            |
-| ---------------------------------- | ----------------------- | --------- | ------------------------------------------------ | ------------------------------------------------ |
-| apps/web/src/routes/realms/$id.tsx | populated               | anonymous | apps/web/src/stories/space.stories.tsx#SignedOut | apps/web/src/stories/space.stories.tsx#SignedOut |
-| apps/web/src/routes/realms/$id.tsx | populated               | member    | apps/web/src/stories/space.stories.tsx#Member    | apps/web/src/stories/space.stories.tsx#Member    |
-| apps/web/src/routes/realms/$id.tsx | populated               | suspended | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | empty                   | anonymous | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | empty                   | member    | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | empty                   | suspended | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | long content            | anonymous | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | long content            | member    | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | long content            | suspended | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | preparing / unavailable | anonymous | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | preparing / unavailable | member    | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | preparing / unavailable | suspended | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | error                   | anonymous | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | error                   | member    | missing                                          | missing                                          |
-| apps/web/src/routes/realms/$id.tsx | error                   | suspended | missing                                          | missing                                          |
+| Route                              | State                   | Viewer    | Desktop                                                                 | Phone                                                                   |
+| ---------------------------------- | ----------------------- | --------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| apps/web/src/routes/realms/$id.tsx | populated               | anonymous | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Home   | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Home   |
+| apps/web/src/routes/realms/$id.tsx | populated               | member    | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member |
+| apps/web/src/routes/realms/$id.tsx | populated               | suspended | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | empty                   | anonymous | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | empty                   | member    | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | empty                   | suspended | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | long content            | anonymous | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | long content            | member    | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | long content            | suspended | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | preparing / unavailable | anonymous | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | preparing / unavailable | member    | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | preparing / unavailable | suspended | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | error                   | anonymous | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | error                   | member    | missing                                                                 | missing                                                                 |
+| apps/web/src/routes/realms/$id.tsx | error                   | suspended | missing                                                                 | missing                                                                 |
 
 ## apps/web/src/routes/realms/index.tsx
 

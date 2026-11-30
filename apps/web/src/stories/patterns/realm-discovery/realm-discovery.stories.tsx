@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import {
   RealmDiscoverySection,
-  type RealmDiscoveryCard,
+  type RealmDiscoveryEntry,
   type RealmDiscoveryState,
 } from '../../../community/realm-discovery';
 import { m } from '../../../paraglide/messages.js';
@@ -11,7 +11,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { DiscoveryFixture, discoveryRealm } from './fixtures';
 
 const meta = {
-  title: 'Community/Realms/Realm Discovery',
+  title: 'Realms/Directory/Discovery Results',
   id: 'patterns-community-realm-discovery',
   component: RealmDiscoverySection,
   parameters: { layout: 'fullscreen' },
@@ -30,9 +30,7 @@ export const Available: Story = {
     await expect(view.getByText(discoveryRealm.description)).toBeVisible();
   },
 };
-export const Image: Story = { render: () => <DiscoveryFixture variant="image" /> };
-export const Initials: Story = { render: () => <DiscoveryFixture variant="initials" sort="trending" /> };
-const composedAvatarRealm: RealmDiscoveryCard = {
+const composedAvatarRealm: RealmDiscoveryEntry = {
   ...discoveryRealm,
   name: 'Community gardeners',
   description: 'Share local growing advice and seasonal harvests.',
@@ -56,7 +54,7 @@ const composedAvatarRealm: RealmDiscoveryCard = {
     },
   },
 };
-const initialsRealm: RealmDiscoveryCard = {
+const initialsRealm: RealmDiscoveryEntry = {
   ...discoveryRealm,
   realmId: '0192f3a0-6c1e-7b2a-a004-000000000001',
   spaceId: '0192f3a0-6c1e-7b2a-a004-000000000002',
@@ -86,6 +84,7 @@ function ComposedRowsFixture() {
 }
 
 export const ComposedRows: Story = {
+  name: 'Recover After Continuation',
   render: () => <ComposedRowsFixture />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
@@ -108,6 +107,7 @@ export const ComposedRows: Story = {
   },
 };
 export const Sparse: Story = {
+  name: 'Continue From a Sparse Page',
   render: () => <DiscoveryFixture variant="sparse" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
@@ -121,6 +121,7 @@ export const Sparse: Story = {
 export const Empty: Story = { render: () => <DiscoveryFixture variant="empty" /> };
 export const Loading: Story = { render: () => <DiscoveryFixture variant="loading" /> };
 export const Unavailable: Story = {
+  name: 'Retry Unavailable Results',
   render: () => <DiscoveryFixture variant="unavailable" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);

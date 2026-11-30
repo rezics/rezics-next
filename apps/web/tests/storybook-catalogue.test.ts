@@ -16,11 +16,12 @@ const productAreas = [
   'Library',
   'Subjects',
   'Discovery',
+  'Realms',
+  'Zones',
   'Community',
   'Commerce',
   'Account',
   'Catalogue',
-  'Zones',
   'Imports',
   'Content',
   'Moderation',
@@ -28,8 +29,14 @@ const productAreas = [
 ];
 
 function hasCatalogueTitle(title: string): boolean {
-  const [area, feature, surface, extra] = title.split('/');
-  return productAreas.includes(area ?? '') && Boolean(feature?.trim() && surface?.trim()) && extra === undefined;
+  const parts = title.split('/');
+  const area = parts[0]!;
+  const namedSite = area === 'Realms' || area === 'Zones';
+  return (
+    productAreas.includes(area) &&
+    parts.every((part) => part.trim()) &&
+    (parts.length === 3 || (namedSite && parts.length === 2))
+  );
 }
 
 function readIndex(path: string): Index {
@@ -150,13 +157,83 @@ describe('Storybook catalogue', () => {
     for (const [before, after] of [
       ['Library', 'Subjects'],
       ['Subjects', 'Discovery'],
-      ['Discovery', 'Community'],
+      ['Discovery', 'Realms'],
+      ['Realms', 'Zones'],
+      ['Zones', 'Community'],
       ['Community', 'Commerce'],
       ['Commerce', 'Account'],
     ])
       expect(at(after!)).toBeGreaterThan(at(before!));
-    for (const area of ['Catalogue', 'Zones', 'Imports']) expect(at(area)).toBeGreaterThan(at('Account'));
+    for (const area of ['Catalogue', 'Imports']) expect(at(area)).toBeGreaterThan(at('Account'));
     await page.close();
+  }, 120_000);
+
+  test('surfaces current directories, named sites and the shared discovery card from Overview', async () => {
+    const { entries } = readIndex(resolve(output, 'index.json'));
+    const startPoints = [
+      ['Realm directory', 'zones-realm-directory--public-home', 'Realms/Directory/Browse Realms'],
+      ['Zone directory', 'zones-zone-directory--public-home', 'Zones/Directory/Browse Zones'],
+      [
+        'Realm - Readers Across Languages',
+        'realms-readers-across-languages--home',
+        'Realms/Realm - Readers Across Languages',
+      ],
+      ['Game Zone', 'zones-game--home', 'Zones/Game'],
+    ] as const;
+    const firstVisible = new Map<string, Entry>();
+    for (const entry of Object.values(entries)) {
+      if (entry.type === 'story' && entry.tags?.includes('dev') && !firstVisible.has(entry.title))
+        firstVisible.set(entry.title, entry);
+    }
+    for (const [, id, title] of startPoints) {
+      expect(firstVisible.get(title), title).toMatchObject({ id, name: 'Home' });
+    }
+    for (const [title, entry] of firstVisible) {
+      if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(entry.name, title).toBe('Home');
+    }
+    for (const id of ['realms-readers-across-languages--boards', 'realms-readers-across-languages--catalogue']) {
+      expect(entries[id], id).toMatchObject({ title: 'Realms/Realm - Readers Across Languages' });
+    }
+
+    const cardDocs = 'discovery-directories-discovery-card--docs';
+    for (const id of [
+      cardDocs,
+      'discovery-directories-discovery-card--realm',
+      'discovery-directories-discovery-card--zone',
+    ]) {
+      expect(entries[id], id).toMatchObject({ title: 'Discovery/Directories/Discovery Card' });
+    }
+    for (const entry of Object.values(entries)) {
+      expect(entry.title, entry.id).not.toMatch(/^Community\/(Realms\/|Realm |Zones\/)/);
+    }
+    for (const id of [
+      'pages-community-zones-static-reading-room--directory',
+      'pages-community-zones-explore--home',
+      'zones-realm-directory--home',
+      'zones-zone-directory--home',
+    ]) {
+      expect(entries[id]?.tags, id).toBeDefined();
+      expect(entries[id]?.tags, id).not.toContain('dev');
+    }
+
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${server.url}index.html?path=/docs/${docsId('Overview')}`);
+      const docs = page.frameLocator('#storybook-preview-iframe');
+      for (const [label, id] of startPoints) {
+        const link = docs.getByRole('link', { name: label, exact: true });
+        await link.waitFor();
+        expect(await link.getAttribute('href'), label).toBe(`/?path=/story/${id}`);
+      }
+      const link = docs.getByRole('link', { name: 'Discovery → Directories', exact: true });
+      expect(await link.getAttribute('href')).toBe(`/?path=/docs/${cardDocs}`);
+      await docs.getByRole('link', { name: 'Realm - Readers Across Languages', exact: true }).click();
+      await docs.getByRole('heading', { name: 'Readers Across Languages', exact: true }).waitFor();
+      await page.getByPlaceholder('Find components').fill('Discovery Card');
+      await page.getByRole('option').filter({ hasText: 'Discovery Card' }).first().waitFor();
+    } finally {
+      await page.close();
+    }
   }, 120_000);
 
   test('keeps complete page and pattern folders with compact canonical titles', async () => {

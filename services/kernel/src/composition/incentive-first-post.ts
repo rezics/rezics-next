@@ -16,10 +16,12 @@ import {
   firstPostClaimMatches,
   firstPostSourceTime,
   lockFirstPostIssuance,
+  readFirstPostClaimEventId,
   readFirstPostReceipt,
   type FirstPostActionInput,
   type FirstPostActionResult,
 } from '../incentive/first-post.ts';
+import { createNativeFirstPostCorrectionWriter } from '../incentive/first-post-correction-native.ts';
 import { correctFirstPostProgression } from '../incentive/first-post-correction.ts';
 import { bindFirstPostRewardOwners } from '../incentive/owner-ports.ts';
 import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
@@ -41,7 +43,8 @@ function evidence(input: FirstPostActionInput): AchievementEvidence {
     sourceId: input.postId,
     eventId: input.sourceEventId,
     occurredAt: input.occurredAt,
-    profileSafe: false,
+    profileSafe: true,
+    contentPublication: { epoch: input.original.epoch, position: input.original.position },
   };
 }
 
@@ -88,6 +91,42 @@ function rewardCreditOwner(credit: RewardCreditIssuePort) {
   };
 }
 
+async function admittedAccountGrant(client: AccessClient, accountId: string, group: string): Promise<boolean> {
+  const [account] = await readNativeAccountStates(client, [accountId]);
+  return (
+    account?.state === 'active' &&
+    account.kind === 'actor' &&
+    !account.fenced &&
+    (await readExplicitExposureGrant(client, group, accountId))
+  );
+}
+
+type FirstPostClaim = { kind: 'outside-policy' } | { kind: 'unclaimed' } | { kind: 'claimed'; sourceEventId: string };
+
+/** Trusted sibling routing sees only the exact claim and whether this publication can still claim. */
+export function createFirstPostClaimReader(pool: Pool, config?: Pick<FirstPostTrialConfig, 'accountId' | 'startsAt'>) {
+  const startsAt = config === undefined ? null : firstPostSourceTime(config.startsAt);
+  return async (
+    publication: Readonly<{ accountId: string; occurredAt: string }>,
+    { deadline }: Readonly<{ deadline: number }>,
+  ): Promise<FirstPostClaim> => {
+    const { accountId, occurredAt } = publication;
+    if (routeOf(accountId) === null) throw new TypeError('Invalid first-post claim recipient');
+    return withBoundedReadConnection(pool, deadline, async (client) => {
+      const canClaim =
+        startsAt !== null &&
+        accountId === config?.accountId &&
+        firstPostSourceTime(occurredAt) >= startsAt &&
+        (await admittedAccountGrant(client, accountId, contributionProgressGate));
+      // Read the retained claim after checking current admission. A claim committed before grant
+      // withdrawal still owns its original, even when there is no longer an eligible trial seat.
+      const sourceEventId = await readFirstPostClaimEventId(client, accountId);
+      if (sourceEventId !== null) return { kind: 'claimed', sourceEventId };
+      return { kind: canClaim ? 'unclaimed' : 'outside-policy' };
+    });
+  };
+}
+
 /** Bind one explicitly configured private trial recipient to both work and self read. */
 export function createFirstPostTrialComposition(config: FirstPostTrialConfig) {
   const { accountId } = config;
@@ -101,15 +140,7 @@ export function createFirstPostTrialComposition(config: FirstPostTrialConfig) {
     group = contributionProgressGate,
   ): Promise<boolean> {
     if (recipient !== accountId) return Promise.resolve(false);
-    return withBoundedReadConnection(pool, deadline, async (client) => {
-      const [account] = await readNativeAccountStates(client, [recipient]);
-      return (
-        account?.state === 'active' &&
-        account.kind === 'actor' &&
-        !account.fenced &&
-        (await readExplicitExposureGrant(client, group, recipient))
-      );
-    });
+    return withBoundedReadConnection(pool, deadline, (client) => admittedAccountGrant(client, recipient, group));
   }
 
   const work = firstPostWorkModule((context) => {
@@ -151,6 +182,7 @@ export function createFirstPostTrialComposition(config: FirstPostTrialConfig) {
                 { deadline },
               ),
             takedown,
+            createNativeFirstPostCorrectionWriter(pool, context.client, deadline, context.clock),
           );
         },
       },
@@ -174,6 +206,7 @@ export function createFirstPostTrialComposition(config: FirstPostTrialConfig) {
                   (await lockRecipient(tx, fact)) &&
                   (await lockFirstPostIssuance(tx, fact.accountId)) &&
                   (await achievementEligibility(tx, fact)),
+                config.credit.node,
               ),
             );
             return achievementAction(input, outcome);

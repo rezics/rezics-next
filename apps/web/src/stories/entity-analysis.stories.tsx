@@ -3,7 +3,7 @@ import { EntityAnalysisView } from '../entity-analysis/view';
 import { postReactionObservation, realmMemberObservation, type AnalysisSection } from '../entity-analysis/observations';
 
 const meta = {
-  title: 'Patterns/Entity Analysis',
+  title: 'Content/Analysis/Entity Analysis',
   id: 'patterns-entity-analysis',
   component: EntityAnalysisView,
   parameters: { layout: 'fullscreen' },

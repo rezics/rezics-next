@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { openDb } from './db.ts';
@@ -61,11 +61,17 @@ async function waitUntil(predicate: () => boolean, timeoutMs = 5_000): Promise<v
 test('removing a task worktree succeeds when it holds a read-only remote-check git cache', async () => {
   const h = harness();
   const task = h.tasks.dispatch(h.briefFile);
+  const source = git(task.worktree, ['rev-parse', 'HEAD']);
   h.store.updateTask({ taskId: task.id, attempt: 0 }, (row) => {
     row.state = 'integrated';
+    row.integratedCommit = source;
   });
   plantReadOnlyGitCache(task.worktree);
   try {
+    const origin = join(h.root, '.temp', 'closeout-origin.git');
+    git(h.root, ['init', '--bare', origin]);
+    git(h.root, ['remote', 'add', 'origin', origin]);
+    git(h.root, ['push', 'origin', `${task.branch}:refs/heads/${h.settings.integrationBranch}`]);
     expect(await removeFinishedWorktree(h.settings, h.store, fake())).toBe(task.id);
     expect(existsSync(task.worktree)).toBe(false);
     expect(gitListsWorktree(h.root, task.worktree)).toBe(false);
@@ -76,7 +82,7 @@ test('removing a task worktree succeeds when it holds a read-only remote-check g
   }
 }, 30_000);
 
-test('a sweep removes no-.git leftovers for finished, stopped and unknown tasks, and keeps a live process cwd', async () => {
+test('a sweep preserves ordinary dev work when its Git entry is missing and retains other stray cleanup', async () => {
   const h = harness();
   const integrated = h.tasks.dispatch(h.writeBrief('Integrated task with an unregistered worktree.'));
   const stopped = h.tasks.dispatch(h.writeBrief('Stopped task with an unregistered worktree.'));
@@ -93,11 +99,14 @@ test('a sweep removes no-.git leftovers for finished, stopped and unknown tasks,
   });
   h.store.updateTask({ taskId: occupied.id, attempt: 0 }, (row) => {
     row.state = 'cancelled';
+    row.brief.target = 'main';
   });
   dropGitEntry(integrated.worktree, h.root);
   dropGitEntry(stopped.worktree, h.root);
   dropGitEntry(running.worktree, h.root);
   dropGitEntry(occupied.worktree, h.root);
+  writeFileSync(join(integrated.worktree, 'unique.txt'), 'still owned');
+  writeFileSync(join(stopped.worktree, 'unique.txt'), 'still stopped');
   const unknown = join(h.settings.worktreeRoot, 'no-task-leftover');
   mkdirSync(unknown, { recursive: true });
   writeFileSync(join(unknown, 'junk'), 'x');
@@ -112,8 +121,8 @@ test('a sweep removes no-.git leftovers for finished, stopped and unknown tasks,
     await waitUntil(() => child.exitCode === null && hasLiveProcessUnder(occupied.worktree) === true);
     for (let pass = 0; pass < 5; pass++)
       await removeFinishedWorktree(h.settings, h.store, fake(), { strayKept: (path) => kept.push(path) });
-    expect(existsSync(integrated.worktree)).toBe(false);
-    expect(existsSync(stopped.worktree)).toBe(false);
+    expect(readFileSync(join(integrated.worktree, 'unique.txt'), 'utf8')).toBe('still owned');
+    expect(readFileSync(join(stopped.worktree, 'unique.txt'), 'utf8')).toBe('still stopped');
     expect(existsSync(unknown)).toBe(false);
     expect(existsSync(running.worktree)).toBe(true);
     expect(existsSync(occupied.worktree)).toBe(true);
@@ -191,9 +200,11 @@ test('one failing task in a background pass is recorded once with its task id an
   const independent = h.tasks.dispatch(h.writeBrief('Merged task that can be removed independently.'));
   h.store.updateTask({ taskId: broken.id, attempt: 0 }, (row) => {
     row.state = 'integrated';
+    row.brief.target = 'main';
   });
   h.store.updateTask({ taskId: independent.id, attempt: 0 }, (row) => {
     row.state = 'merged';
+    row.brief.target = 'main';
   });
   const real = fake();
   const io = fake({
@@ -236,6 +247,7 @@ test('status reports stray directory count and bytes reclaimed in the last hour'
   const task = h.tasks.dispatch(h.briefFile);
   h.store.updateTask({ taskId: task.id, attempt: 0 }, (row) => {
     row.state = 'cancelled';
+    row.brief.target = 'main';
   });
   dropGitEntry(task.worktree, h.root);
   writeFileSync(join(task.worktree, 'payload.bin'), 'reclaim-me');

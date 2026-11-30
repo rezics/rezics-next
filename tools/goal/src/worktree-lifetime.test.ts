@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { expect, test } from 'bun:test';
 import { SqliteManagerInbox } from './inbox.ts';
 import { WorkerJob } from './job.ts';
+import { SqliteLandingQueue } from './land.ts';
 import { acquireDirectoryLease } from './lease.ts';
 import { openDb } from './db.ts';
 import { hasLiveProcessUnderAsync } from './process.ts';
@@ -30,14 +31,26 @@ import {
   type LifetimeRuntime,
 } from './worktree-lifetime.ts';
 
+function publishDev(h: ReturnType<typeof harness>, revision: string): void {
+  const origin = join(h.root, '.temp', 'closeout-origin.git');
+  if (!existsSync(origin)) {
+    git(h.root, ['init', '--bare', origin]);
+    git(h.root, ['remote', 'add', 'origin', origin]);
+  }
+  git(h.root, ['push', 'origin', `${revision}:refs/heads/${h.settings.integrationBranch}`]);
+}
+
 function setup(
   state: 'integrated' | 'merged' | 'cancelled' | 'running' | 'landing' | 'ready' | 'held' | 'stopped' = 'integrated',
 ) {
   const h = harness();
   const task = h.tasks.dispatch(h.briefFile);
+  const integrated = state === 'integrated' || state === 'merged' ? git(task.worktree, ['rev-parse', 'HEAD']) : undefined;
   h.store.updateTask({ taskId: task.id, attempt: 0 }, (row) => {
     row.state = state;
+    if (integrated) row.integratedCommit = integrated;
   });
+  if (integrated) publishDev(h, integrated);
   return { h, task: h.store.task(task.id) };
 }
 async function maxLoopGap<T>(work: () => Promise<T>, intervalMs = 5): Promise<{ gap: number; result: T }> {
@@ -111,20 +124,167 @@ function deliverCleanupNotice(inbox: SqliteManagerInbox): Parameters<typeof remo
   };
 }
 
-test('a task worktree is removed after integration, merge or cancellation while its branch and commits stay', async () => {
-  for (const state of ['integrated', 'merged', 'cancelled'] as const) {
-    const { h, task } = setup(state);
-    try {
-      git(task.worktree, ['commit', '--allow-empty', '-m', 'retained task commit']);
-      const head = git(task.worktree, ['rev-parse', 'HEAD']);
-      await removeFinishedWorktree(h.settings, h.store, fake());
-      expect(existsSync(task.worktree)).toBe(false);
-      expect(git(h.root, ['rev-parse', task.branch])).toBe(head);
-    } finally {
-      h.dispose();
-    }
+test('dev worktree closeout requires live publication and preserves staged, unstaged and untracked work', async () => {
+  const { h, task } = setup('running');
+  const ref = { taskId: task.id, attempt: task.currentAttempt };
+  const taskRef = `refs/heads/${task.branch}`;
+  try {
+    const before = git(task.worktree, ['rev-parse', 'HEAD']);
+    writeFileSync(join(task.worktree, 'result.txt'), 'exact task source');
+    git(task.worktree, ['add', 'result.txt']);
+    git(task.worktree, ['commit', '-m', 'Integrate task source']);
+    const source = git(task.worktree, ['rev-parse', 'HEAD']);
+    git(h.root, ['merge', '--ff-only', source]);
+    git(h.root, ['commit', '--allow-empty', '-m', 'Record the exact landing']);
+    const landed = git(h.root, ['rev-parse', 'HEAD']);
+    h.store.updateTask(ref, (row) => {
+      row.state = 'integrated';
+      row.integratedCommit = landed;
+    });
+    publishDev(h, before);
+    git(h.root, ['update-ref', `refs/remotes/origin/${h.settings.integrationBranch}`, source]);
+    expect(await removeFinishedWorktree(h.settings, h.store, fake())).toBeNull();
+    expect(git(h.root, ['rev-parse', taskRef])).toBe(source);
+    expect(existsSync(task.worktree)).toBe(true);
+
+    publishDev(h, source);
+    for (let pass = 0; pass < 2; pass++) expect(await removeFinishedWorktree(h.settings, h.store, fake())).toBeNull();
+    expect(existsSync(task.worktree)).toBe(true);
+    publishDev(h, landed);
+    writeFileSync(join(task.worktree, 'result.txt'), 'staged change');
+    git(task.worktree, ['add', 'result.txt']);
+    writeFileSync(join(task.worktree, 'README.md'), 'unstaged change');
+    writeFileSync(join(task.worktree, 'untracked.txt'), 'untracked change');
+    for (let pass = 0; pass < 2; pass++) expect(await removeFinishedWorktree(h.settings, h.store, fake())).toBeNull();
+    expect(git(task.worktree, ['diff', '--cached', '--name-only'])).toBe('result.txt');
+    expect(readFileSync(join(task.worktree, 'README.md'), 'utf8')).toBe('unstaged change');
+    expect(readFileSync(join(task.worktree, 'untracked.txt'), 'utf8')).toBe('untracked change');
+
+    git(task.worktree, ['restore', '--source=HEAD', '--staged', '--worktree', 'result.txt', 'README.md']);
+    rmSync(join(task.worktree, 'untracked.txt'));
+    const frozen = join(task.worktree, '.temp', 'frozen-check', 'workspace');
+    git(h.root, ['worktree', 'add', '--detach', frozen, landed]);
+    for (let pass = 0; pass < 2; pass++) expect(await removeFinishedWorktree(h.settings, h.store, fake())).toBeNull();
+    expect(gitListsWorktree(h.root, frozen)).toBe(true);
+    expect(existsSync(frozen)).toBe(true);
+    git(h.root, ['worktree', 'remove', frozen]);
+
+    const real = fake();
+    let releases = 0;
+    const io = fake({
+      command: (command, args, cwd) => {
+        if (command === 'git' && args[0] === 'update-ref') {
+          expect(args).toEqual(['update-ref', '--no-deref', '-d', taskRef, source]);
+          if (++releases === 1) throw new Error('retryable ref lock without landing queue evidence');
+        }
+        return real.command(command, args, cwd);
+      },
+    });
+    await removeFinishedWorktree(h.settings, h.store, fake()); // The bounded cursor wraps to this ticket.
+    expect(await removeFinishedWorktree(h.settings, h.store, io)).toBe(task.id);
+    expect(existsSync(task.worktree)).toBe(false);
+    expect(gitListsWorktree(h.root, task.worktree)).toBe(false);
+    expect(git(h.root, ['rev-parse', taskRef])).toBe(source);
+    const closeoutDirectory = join(h.settings.stateDirectory, 'worktree-closeout');
+    expect(readdirSync(closeoutDirectory)).toHaveLength(1);
+    // A new maintenance call must finish from the exact saved source, independently of the landing queue.
+    await removeFinishedWorktree(h.settings, h.store, io);
+    await removeFinishedWorktree(h.settings, h.store, io);
+    expect(releases).toBe(2);
+    expect(() => git(h.root, ['rev-parse', '--verify', taskRef])).toThrow();
+    expect(readdirSync(closeoutDirectory)).toEqual([]);
+  } finally {
+    h.dispose();
   }
 }, 30_000);
+
+test('closeout retries an interrupted branch CAS for the acknowledged squashed source', async () => {
+  const { h, task } = setup('running');
+  const ref = { taskId: task.id, attempt: task.currentAttempt };
+  const taskRef = `refs/heads/${task.branch}`;
+  try {
+    writeFileSync(join(task.worktree, 'result.txt'), 'squashed source');
+    git(task.worktree, ['add', 'result.txt']);
+    git(task.worktree, ['commit', '-m', 'Worker source']);
+    const source = git(task.worktree, ['rev-parse', 'HEAD']);
+    git(h.root, ['merge', '--squash', source]);
+    git(h.root, ['commit', '-m', 'Verified landing']);
+    const landed = git(h.root, ['rev-parse', 'HEAD']);
+    expect(() => git(h.root, ['merge-base', '--is-ancestor', source, landed])).toThrow();
+    publishDev(h, landed);
+    const queue = new SqliteLandingQueue(h.store.db, h.store);
+    queue.enqueue({
+      ...ref,
+      branch: task.branch,
+      worktree: task.worktree,
+      workerCommit: source,
+      declaredPaths: [],
+      gate: [],
+    });
+    const entry = queue.entry(ref)!;
+    queue.candidate(entry.id, landed);
+    queue.finish(entry.id, {
+      ...ref,
+      passed: true,
+      stage: 'merge',
+      mergedCommit: landed,
+      changedFiles: ['result.txt'],
+      diffLines: 1,
+      logPath: '',
+      hostMs: 0,
+    });
+    h.store.updateTask(ref, (row) => {
+      row.state = 'integrated';
+      row.integratedCommit = landed;
+    });
+    expect(await removeFinishedWorktree(h.settings, h.store, fake())).toBeNull();
+    expect(existsSync(task.worktree)).toBe(true); // The landing was written, but not yet delivered.
+    queue.acknowledge(entry.id);
+
+    const real = fake();
+    let releaseAttempts = 0;
+    const io = fake({
+      command: (command, args, cwd) => {
+        if (command === 'git' && args[0] === 'update-ref') {
+          expect(args).toEqual(['update-ref', '--no-deref', '-d', taskRef, source]);
+          expect(gitListsWorktree(h.root, task.worktree)).toBe(false);
+          if (++releaseAttempts === 1) throw new Error('retryable ref lock');
+        }
+        return real.command(command, args, cwd);
+      },
+    });
+    await removeFinishedWorktree(h.settings, h.store, io);
+    expect(await removeFinishedWorktree(h.settings, h.store, io)).toBe(task.id);
+    expect(existsSync(task.worktree)).toBe(false);
+    expect(git(h.root, ['rev-parse', taskRef])).toBe(source);
+    await removeFinishedWorktree(h.settings, h.store, io);
+    await removeFinishedWorktree(h.settings, h.store, io);
+    expect(releaseAttempts).toBe(2);
+    expect(() => git(h.root, ['rev-parse', '--verify', taskRef])).toThrow();
+  } finally {
+    h.dispose();
+  }
+}, 30_000);
+
+test('registered cancelled dev tasks retain their source and main-controller tasks keep their branch', async () => {
+  const { h, task: cancelled } = setup('cancelled');
+  try {
+    git(cancelled.worktree, ['commit', '--allow-empty', '-m', 'Cancelled source']);
+    const source = git(cancelled.worktree, ['rev-parse', 'HEAD']);
+    const main = h.tasks.dispatch(h.writeBrief('Main controller closeout.'));
+    h.store.updateTask({ taskId: main.id, attempt: main.currentAttempt }, (row) => {
+      row.state = 'merged';
+      row.brief.target = 'main';
+    });
+    expect(await removeFinishedWorktree(h.settings, h.store, fake())).toBe(main.id);
+    expect(existsSync(cancelled.worktree)).toBe(true);
+    expect(git(h.root, ['rev-parse', cancelled.branch])).toBe(source);
+    expect(existsSync(main.worktree)).toBe(false);
+    expect(git(h.root, ['rev-parse', main.branch])).toBeTruthy();
+  } finally {
+    h.dispose();
+  }
+});
 
 test('finished cleanup drains a deep missing-path backlog in fixed candidate batches', async () => {
   const h = harness();
@@ -332,7 +492,8 @@ test('a finished task with a missing directory prunes Git worktree metadata with
 
 test('a finished worktree EACCES records its actual owner once across sweeps and store restart', async () => {
   const { h, task } = setup('integrated');
-  const blocker = join(task.worktree, 'container-owned-output');
+  const blocker = join(task.worktree, '.temp/container-owned-output');
+  mkdirSync(dirname(blocker), { recursive: true });
   writeFileSync(blocker, 'owned by the filesystem fixture');
   chmodSync(task.worktree, 0o555);
   const count = { value: 0 };
@@ -373,8 +534,10 @@ test('a blocked cleanup does not stop controller recovery from removing an indep
   const independent = h.tasks.dispatch(h.briefFile);
   h.store.updateTask({ taskId: independent.id, attempt: 0 }, (row) => {
     row.state = 'merged';
+    row.brief.target = 'main';
   });
-  const blocker = join(blocked.worktree, 'container-owned-output');
+  const blocker = join(blocked.worktree, '.temp/container-owned-output');
+  mkdirSync(dirname(blocker), { recursive: true });
   writeFileSync(blocker, 'permission failure fixture');
   const count = { value: 0 };
   const io = failingRemoval(blocked.worktree, blocker, count, () => true);
@@ -400,6 +563,7 @@ test('a malformed cleanup lease preserves its worktree while recovery removes an
     const independent = h.tasks.dispatch(h.writeBrief('Independent finished worktree with a valid lease.'));
     h.store.updateTask({ taskId: independent.id, attempt: 0 }, (row) => {
       row.state = 'merged';
+      row.brief.target = 'main';
     });
     const leases = join(h.settings.stateDirectory, 'leases');
     const blockedLease = join(leases, blocked.id);
@@ -445,8 +609,9 @@ test('a malformed cleanup lease preserves its worktree while recovery removes an
 });
 
 test('a changed offending path generation permits one bounded retry after operator remediation', async () => {
-  const { h, task } = setup('cancelled');
-  const blocker = join(task.worktree, 'container-owned-output');
+  const { h, task } = setup('integrated');
+  const blocker = join(task.worktree, '.temp/container-owned-output');
+  mkdirSync(dirname(blocker), { recursive: true });
   writeFileSync(blocker, 'permission failure fixture');
   chmodSync(task.worktree, 0o555);
   const count = { value: 0 };
@@ -499,7 +664,8 @@ test('cleanup leaves active worktrees, shared stores and symlink targets intact,
   const linkedStoreEntries = readdirSync(linkedStore).sort();
   const outside = join(h.root, 'outside-target');
   writeFileSync(outside, 'external data');
-  symlinkSync(outside, join(task.worktree, 'external-link'));
+  mkdirSync(join(task.worktree, '.temp'), { recursive: true });
+  symlinkSync(outside, join(task.worktree, '.temp/external-link'));
 
   try {
     expect(await removeFinishedWorktree(h.settings, h.store, fake())).toBe(task.id);

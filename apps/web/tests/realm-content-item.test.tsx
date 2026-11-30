@@ -1,14 +1,22 @@
 import { expect, test } from 'bun:test';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterContextProvider,
+} from '@tanstack/react-router';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   RealmDiscoverySection,
-  type RealmDiscoveryCard,
+  type RealmDiscoveryEntry,
   type RealmDiscoveryState,
 } from '../src/community/realm-discovery';
 import { m } from '../src/paraglide/messages.js';
+import { ZoneDirectoryCard } from '../src/zones/directory/card';
 
-const realm: RealmDiscoveryCard = {
+const realm: RealmDiscoveryEntry = {
   realmId: '0192f3a0-6c1e-7b2a-a005-000000000001',
   spaceId: '0192f3a0-6c1e-7b2a-a005-000000000002',
   name: 'Local Gardeners',
@@ -33,7 +41,7 @@ const realm: RealmDiscoveryCard = {
     },
   },
 };
-const initialsRealm: RealmDiscoveryCard = {
+const initialsRealm: RealmDiscoveryEntry = {
   realmId: '0192f3a0-6c1e-7b2a-a005-000000000004',
   spaceId: '0192f3a0-6c1e-7b2a-a005-000000000005',
   name: 'Open Gardeners',
@@ -58,6 +66,7 @@ test('Realm discovery composes supplied cards as shared ContentItem rows with na
   const rows = [...markup.matchAll(/<li\b[^>]*data-slot="list-row"[^>]*>[\s\S]*?<\/li>/gu)].map((match) => match[0]);
 
   expect(rows).toHaveLength(2);
+  expect(rows.every((row) => row.includes('data-discovery-card="row"'))).toBe(true);
   expect(rows[0]).toContain(`<a `);
   expect(rows[0]).toContain(`href="/en/realms/${encodeURIComponent(realm.realmId)}"`);
   expect(rows[0]).not.toContain(`/spaces/${realm.spaceId}`);
@@ -65,7 +74,7 @@ test('Realm discovery composes supplied cards as shared ContentItem rows with na
   expect(rows[0]).toContain('data-slot="realm-discovery-title"');
   expect(rows[0]).toContain('data-content-item-slot="preview"');
   expect(rows[0]).toContain('line-clamp-1');
-  const titleId = rows[0].match(/<h3 id="([^"]+)"/u)?.[1];
+  const titleId = rows[0]?.match(/<h3 id="([^"]+)"/u)?.[1];
   expect(titleId).toBeDefined();
   expect(rows[0]).toContain(`aria-labelledby="${titleId}"`);
   expect(rows.map((row) => (row.match(/<a\b/gu) ?? []).length)).toEqual([1, 1]);
@@ -88,6 +97,41 @@ test('Realm discovery composes supplied cards as shared ContentItem rows with na
   expect(rows[1]).toContain('data-slot="realm-discovery-initials"');
   expect(rows[1]).not.toContain('data-content-item-slot="preview"');
   expect(markup).toContain(m.realm_discovery_continue({}, { locale: 'en' }));
+});
+
+test('the Zone directory uses the shared discovery tile with its localized destination and disclosed section', async () => {
+  const id = '0193c900-0000-7000-8000-000000000001';
+  const root = createRootRoute();
+  const zone = createRoute({ getParentRoute: () => root, path: '/zones/$id' });
+  const router = createRouter({
+    routeTree: root.addChildren([zone]),
+    history: createMemoryHistory(),
+    rewrite: { output: ({ url }) => new URL(`/zh-Hant${url.pathname}`, url) },
+  });
+  await router.load();
+  const markup = renderToStaticMarkup(
+    <RouterContextProvider router={router}>
+      <ZoneDirectoryCard
+        locale="zh-Hant"
+        zone={{
+          id,
+          labels: { en: 'Field Notes', 'zh-Hant': '田野筆記' },
+          primaryLanguage: 'en',
+          introductions: { en: 'Notes on local habitats.' },
+          sections: [{ route: 'guide', title: { 'zh-Hant': '導覽' } }],
+        }}
+      />
+    </RouterContextProvider>,
+  );
+
+  expect(markup).toContain('data-discovery-card="tile"');
+  expect(markup).toContain('role="article"');
+  expect(markup).toMatch(/<h2[^>]+lang="zh-Hant"[^>]*>田野筆記<\/h2>/u);
+  expect(markup).toContain('lang="en" data-slot="card-description"');
+  expect(markup).toContain('Notes on local habitats.');
+  expect(markup.match(/<a\b/gu)).toHaveLength(2);
+  expect(markup).toContain(`href="/zh-Hant/zones/${id}"`);
+  expect(markup).toContain(`href="/zh-Hant/zones/${id}/guide"`);
 });
 
 test('sparse and final empty pages, and unavailable state keep their distinct messages and controls', () => {

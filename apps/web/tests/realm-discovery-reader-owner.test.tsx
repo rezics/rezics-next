@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
-import type { RealmDiscoveryCard, RealmDiscoveryState } from '../src/community/realm-discovery';
+import type { RealmDiscoveryEntry, RealmDiscoveryState } from '../src/community/realm-discovery';
 import type { RealmDiscoveryPage, RealmDiscoveryReader } from '../src/search/realm-discovery-loader';
 
 function deferred<T>() {
@@ -43,7 +43,7 @@ const { SearchRealmDiscovery } = await import('../src/search/realm-discovery');
 const { realmDiscoveryQueryOptions } = await import('../src/search/realm-discovery-loader');
 const { m } = await import('../src/paraglide/messages.js');
 
-const card = (name: string, id: string): RealmDiscoveryCard => ({
+const card = (name: string, id: string): RealmDiscoveryEntry => ({
   realmId: id,
   spaceId: '01a1a000-0000-7000-8000-000000000001',
   name,

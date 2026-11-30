@@ -12,12 +12,15 @@ import { getLocale } from '../paraglide/runtime.js';
 import { PageStory, pageReady, type PageStoryContext } from './page';
 
 const meta = {
-  title: 'Community/Zones/Zone Directory',
+  title: 'Zones/Directory/Direct Route',
   id: 'pages-community-zones-directory',
   parameters: {
     layout: 'fullscreen',
     docs: {
-      description: { component: 'Fictional reading rooms served by the directory fixture for this review.' },
+      description: {
+        component:
+          'The direct Zone directory when a configured site is absent, with fixture introductions and public sections.',
+      },
     },
   },
   render: () => <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareZoneDirectoryStory} />,
