@@ -18,6 +18,7 @@ export type AchievementEvidence = {
 };
 
 export type AchievementUnlock = { key: string; version: number };
+export type AchievementActiveWindow = Readonly<{ startsOn: string; endsOn: string }>;
 export type AchievementEvidenceResult = {
   receipt: Pick<AchievementEvidence, 'accountId' | 'source' | 'sourceId' | 'eventId'> | null;
   unlocks: readonly AchievementUnlock[];
@@ -31,6 +32,7 @@ export type AchievementDefinition = AchievementUnlock & {
   inboxEligible: boolean;
   approvedPosts: number;
   adoptedCorrections: number;
+  activeWindow?: AchievementActiveWindow;
 };
 
 export type AchievementDefinitionState = 'draft' | 'published' | 'retired';
@@ -40,5 +42,16 @@ export function requiredContributions(definition: AchievementDefinition, source:
   return source === 'approved-post' ? definition.approvedPosts : definition.adoptedCorrections;
 }
 
+function isCalendarDate(value: string): boolean {
+  if (!/^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function validAchievementActiveWindow({ startsOn, endsOn }: AchievementActiveWindow): boolean {
+  return isCalendarDate(startsOn) && isCalendarDate(endsOn) && startsOn <= endsOn;
+}
+
 export class AchievementConflict extends Error {}
+export class InvalidAchievementActiveWindow extends Error {}
 export class AchievementNotFound extends Error {}

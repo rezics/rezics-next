@@ -379,7 +379,8 @@ return 400 `invalid_request`; stale values return 412 `precondition_failed`. Nev
 Platform hold/purge commands serialize against the latest lifecycle head and recheck holds at effect time.
 
 `POST /v1/zones/{id}:duplicate` takes new `labels` and a supported `primaryLanguage`, with the strong
-`If-Match` of the current source. The command checks Global creation authority and locks the source in the same
+`If-Match` of the current source. In Web, choose Duplicate layout for an active entry in My Zones, then
+name the new Zone. The command checks Global creation authority and locks the source in the same command
 partition. It requires current Zone read authority, an active source owner account and the ordinary owner
 role on the source. The source must be active and readable, with neither a write fence nor a pending purge.
 

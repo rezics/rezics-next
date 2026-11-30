@@ -3,8 +3,8 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../../kernel/client';
 import type { SessionEnv } from '../../../session/client';
-import { listInput, type CreateCommand, type LifecycleCommand } from './model';
-import { changeOwnedZone, createOwnedZone, readOwnedZones } from './request';
+import { listInput, type CreateCommand, type DuplicateCommand, type LifecycleCommand } from './model';
+import { changeOwnedZone, createOwnedZone, duplicateOwnedZone, readOwnedZones } from './request';
 import type { OwnerReadObservation } from '../editor/owner-lifetime';
 
 type OwnerRequest = { expectedReader?: string; admission?: string };
@@ -66,4 +66,22 @@ export const createMyZone = createServerFn({ method: 'POST', strict: false })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
     return createOwnedZone(kernelClient(), getRequest(), env as Partial<SessionEnv>, data, ownerObservation(data));
+  });
+
+export const duplicateMyZone = createServerFn({ method: 'POST', strict: false })
+  .validator((input: DuplicateCommand & Required<OwnerRequest>) => {
+    const observation = ownerObservation(input);
+    if (!observation) throw new Error('Missing Zone reader observation');
+    return {
+      id: input.id,
+      revision: input.revision,
+      key: input.key,
+      labels: input.labels,
+      primaryLanguage: input.primaryLanguage,
+      observation,
+    };
+  })
+  .handler(async ({ data: { observation, ...command } }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    return duplicateOwnedZone(kernelClient(), getRequest(), env as Partial<SessionEnv>, command, observation);
   });

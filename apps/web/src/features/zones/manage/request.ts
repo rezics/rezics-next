@@ -11,8 +11,10 @@ import {
   invalidLabels,
   pageLimit,
   validLifecycle,
+  validRevisionCommand,
   type CommandOutcome,
   type CreateCommand,
+  type DuplicateCommand,
   type Failure,
   type LifecycleCommand,
   type ListInput,
@@ -130,6 +132,34 @@ export async function createOwnedZone(
       return result.status === 201 && result.data
         ? { kind: 'saved', zone: result.data.zone }
         : failure(result.status, result.error?.value);
+    },
+    expected,
+  );
+}
+
+export async function duplicateOwnedZone(
+  client: KernelClient,
+  request: Request,
+  env: Partial<SessionEnv>,
+  command: DuplicateCommand,
+  expected: OwnerReadObservation,
+): Promise<CommandOutcome> {
+  return asViewer(
+    request,
+    env,
+    async (authorization): Promise<CommandOutcome> => {
+      const fields =
+        command?.primaryLanguage === undefined
+          ? ['/configuration/primaryLanguage']
+          : invalidLabels(command.labels, command.primaryLanguage);
+      if (!validRevisionCommand(command) || fields.length) return { kind: 'invalid', fields };
+      const { id, revision, key, labels, primaryLanguage } = command;
+      const headers = { authorization, 'if-match': `"${revision}"`, 'idempotency-key': JSON.stringify(key) };
+      const result = await client.zones({ id }).$duplicate.post({ labels, primaryLanguage }, { headers });
+      if (result.status === 201 && result.data) return { kind: 'saved', zone: result.data.zone };
+      if (result.status === 412) return { kind: 'conflict', sourceLayout: 'changed' };
+      if (result.status === 409) return { kind: 'conflict', sourceLayout: 'ineligible' };
+      return failure(result.status, result.error?.value, '');
     },
     expected,
   );

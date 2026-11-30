@@ -3,7 +3,7 @@ import { Award, ChevronDown, LockKeyhole } from 'lucide-react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { AchievementDate } from './achievement-date';
+import { AchievementDate, AchievementWindow } from './achievement-date';
 import { achievementSourceLabel, type AchievementMemberRow, type AchievementVisibility } from './contracts';
 import { AchievementRequirements } from './requirements';
 
@@ -119,6 +119,7 @@ function AchievementRow({
           {row.state === 'earned' && !row.hidden && !row.canShowProfile && <Badge variant="outline">Private</Badge>}
         </div>
         <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{row.description}</p>
+        {row.activeWindow && <AchievementWindow {...row.activeWindow} />}
         {row.state === 'in-progress' ? (
           <div className="mt-4 max-w-sm">
             <AchievementRequirements requirements={row.requirements} />

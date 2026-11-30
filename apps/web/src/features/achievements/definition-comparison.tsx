@@ -22,6 +22,8 @@ function ComparisonResult({ value: { from, to } }: { value: AchievementVersionCo
     ['Title', from.title, to.title],
     ['Description', from.description, to.description],
     ['Status', achievementDefinitionStateLabel[from.state], achievementDefinitionStateLabel[to.state]],
+    ['First qualifying date (UTC)', from.activeWindow?.startsOn ?? 'Any date', to.activeWindow?.startsOn ?? 'Any date'],
+    ['Last qualifying date (UTC)', from.activeWindow?.endsOn ?? 'Any date', to.activeWindow?.endsOn ?? 'Any date'],
     ['Hidden until earned', from.hidden ? 'Yes' : 'No', to.hidden ? 'Yes' : 'No'],
     ['Profile display allowed', from.profileEligible ? 'Yes' : 'No', to.profileEligible ? 'Yes' : 'No'],
     ['Inbox notices allowed', from.inboxEligible ? 'Yes' : 'No', to.inboxEligible ? 'Yes' : 'No'],

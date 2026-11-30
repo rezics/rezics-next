@@ -1,5 +1,6 @@
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -17,17 +18,42 @@ import { PageHeading } from '../../../shell/page-heading';
 import { m } from '../../../paraglide/messages.js';
 import type { NavigationSession } from '../../../shell/navigation';
 import { copyStarter, starterChoices } from './starters';
-import { invalidLabels, zonePaths, type CommandOutcome, type CreateCommand } from './model';
+import {
+  invalidLabels,
+  zonePaths,
+  type CommandOutcome,
+  type CreateCommand,
+  type DuplicateCommand,
+  type DuplicateSource,
+} from './model';
 import { CreateNavigationGuard } from './create-navigation';
 import { ZoneFeedback, useSettlementFocus, type KeyboardActivation } from './feedback';
 import { hasValidOwnerCsrfToken, type OwnerCapture, type OwnerLifetime } from '../editor/owner-lifetime';
 
-export type CreateProps = {
+type NamedCommand = Pick<DuplicateCommand, 'labels' | 'primaryLanguage' | 'key'>;
+
+type DraftProps = {
   locale: string;
   session: NavigationSession;
   owner?: OwnerLifetime;
-  onCreate: (command: CreateCommand, capture?: OwnerCapture) => Promise<CommandOutcome>;
   onNavigate: (href: string) => void;
+};
+
+export type CreateProps = DraftProps & {
+  onCreate: (command: CreateCommand, capture?: OwnerCapture) => Promise<CommandOutcome>;
+};
+
+type DuplicateProps = DraftProps & {
+  source: DuplicateSource;
+  sourceName: ReturnType<typeof pickZoneName>;
+  returnTo: string;
+  onDuplicate: (command: DuplicateCommand, capture?: OwnerCapture) => Promise<CommandOutcome>;
+};
+
+type DraftFormProps<T extends CreateCommand | DuplicateCommand> = DraftProps & {
+  duplicate?: Pick<DuplicateProps, 'sourceName' | 'returnTo'>;
+  makeCommand: (names: NamedCommand, starter: string) => T;
+  onCreate: (command: T, capture?: OwnerCapture) => Promise<CommandOutcome>;
 };
 
 const actionClassName = 'h-auto min-h-7 min-w-0 max-w-full whitespace-normal break-words text-start';
@@ -35,6 +61,21 @@ const actionClassName = 'h-auto min-h-7 min-w-0 max-w-full whitespace-normal bre
 const noSubscription = () => () => {};
 const fixtureSnapshot = () => null;
 export function CreateZone(props: CreateProps) {
+  return <ZoneDraft {...props} makeCommand={(names, starter) => ({ ...names, starter })} />;
+}
+
+export function DuplicateZone({ source, sourceName, returnTo, onDuplicate, ...props }: DuplicateProps) {
+  return (
+    <ZoneDraft
+      {...props}
+      duplicate={{ sourceName, returnTo }}
+      makeCommand={(names) => ({ ...source, ...names })}
+      onCreate={onDuplicate}
+    />
+  );
+}
+
+function ZoneDraft<T extends CreateCommand | DuplicateCommand>(props: DraftFormProps<T>) {
   const snapshot = useSyncExternalStore(
     props.owner?.subscribe ?? noSubscription,
     props.owner?.snapshot ?? fixtureSnapshot,
@@ -43,34 +84,52 @@ export function CreateZone(props: CreateProps) {
   return <CreateVisit key={snapshot?.incarnation ?? 'fixture'} {...props} />;
 }
 
-function CreateVisit({ locale, session, owner, onCreate, onNavigate }: CreateProps) {
+function CreateVisit<T extends CreateCommand | DuplicateCommand>({
+  locale,
+  session,
+  owner,
+  duplicate,
+  makeCommand,
+  onCreate,
+  onNavigate,
+}: DraftFormProps<T>) {
   const starterId = useId();
   const options = { locale: locale as never };
   const settlementFocus = useSettlementFocus();
   const initialLanguage = UI_LOCALES.find((language) => language === locale) ?? 'en';
   const [starter, setStarter] = useState('');
-  const [labels, setLabels] = useState<ZoneConfiguration['labels'] | null>(null);
+  const [labels, setLabels] = useState<ZoneConfiguration['labels'] | null>(duplicate ? {} : null);
   const [primaryLanguage, setPrimaryLanguage] = useState<ZoneLanguage>(initialLanguage);
-  const [command, setCommand] = useState<CreateCommand | null>(null);
+  const [command, setCommand] = useState<T | null>(null);
   const [result, setResult] = useState<CommandOutcome | null>(null);
   const [busy, setBusy] = useState(false);
   const submitActivation = useRef<KeyboardActivation | null>(null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const inFlight = useRef(false);
-  const retained = useRef<CreateCommand | null>(null);
+  const retained = useRef<T | null>(null);
   const creationSucceeded = useRef(false);
   const leftVisit = useRef(false);
   const clearBlockedDeparture = useRef<(() => void) | null>(null);
   const alert = useRef<HTMLElement>(null);
   const choose = useRef<HTMLButtonElement>(null);
+  const namesSection = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const capture = owner?.capture();
   const isCurrent = (admission: OwnerCapture | null | undefined) =>
     sessionRef.current === 'signed-in' && (!owner || owner.isCurrent(admission));
   const canWrite = session === 'signed-in' && (!owner || hasValidOwnerCsrfToken(capture?.csrfToken));
-  const frozen = busy || command !== null;
+  const isDuplicate = duplicate !== undefined;
+  const sourceNeedsReview =
+    isDuplicate && (result?.kind === 'missing' || (result?.kind === 'conflict' && !!result.sourceLayout));
+  const frozen = busy || command !== null || sourceNeedsReview;
+  const returnTo = duplicate?.returnTo ?? zonePaths(locale).list;
+  const signInReturnTo = duplicate?.returnTo ?? zonePaths(locale).create;
+  useEffect(() => {
+    if (isDuplicate && (!owner || owner.isCurrent(capture))) heading.current?.focus();
+  }, [capture, isDuplicate, owner]);
 
-  async function send(input: CreateCommand, activation: KeyboardActivation | null) {
+  async function send(input: T, activation: KeyboardActivation | null) {
     const admission = capture;
     if (!isCurrent(admission)) return;
     if (owner && (!admission || !hasValidOwnerCsrfToken(admission.csrfToken))) return;
@@ -124,7 +183,7 @@ function CreateVisit({ locale, session, owner, onCreate, onNavigate }: CreatePro
     event.preventDefault();
     submitActivation.current = null;
     if (frozen || !canWrite || !isCurrent(capture)) return;
-    if (!starter || !labels) {
+    if ((!duplicate && !starter) || !labels) {
       setResult({ kind: 'invalid' });
       settlementFocus.focusResult(
         () => choose.current,
@@ -143,12 +202,15 @@ function CreateVisit({ locale, session, owner, onCreate, onNavigate }: CreatePro
       );
       return;
     }
-    void send({ starter, primaryLanguage, labels: structuredClone(labels), key: crypto.randomUUID() }, activation);
+    void send(
+      makeCommand({ primaryLanguage, labels: structuredClone(labels), key: crypto.randomUUID() }, starter),
+      activation,
+    );
   }
 
   if (owner && !owner.isCurrent(capture))
     return session === 'signed-out' ? (
-      <ZoneFeedback failure={{ kind: 'signed-out' }} locale={locale} returnTo={zonePaths(locale).create} />
+      <ZoneFeedback failure={{ kind: 'signed-out' }} locale={locale} returnTo={signInReturnTo} />
     ) : (
       <p role="status">{m.zones_owner_loading({}, options)}</p>
     );
@@ -159,7 +221,8 @@ function CreateVisit({ locale, session, owner, onCreate, onNavigate }: CreatePro
     Object.values(labels ?? {}).some((name) => name.length > 0);
   const requestMayComplete = busy || inFlight.current || result?.kind === 'unavailable';
   const createdName = result?.kind === 'saved' ? pickZoneName(result.zone, locale) : null;
-  const requestStarter = command ? starterChoices.find((choice) => choice.id === command.starter) : undefined;
+  const requestStarter =
+    command && 'starter' in command ? starterChoices.find((choice) => choice.id === command.starter) : undefined;
   return (
     <article
       onClickCapture={(event) => {
@@ -182,12 +245,23 @@ function CreateVisit({ locale, session, owner, onCreate, onNavigate }: CreatePro
         }}
         clearBlockedDeparture={clearBlockedDeparture}
       />
-      <a className={cn(buttonVariants({ variant: 'link' }), actionClassName)} href={zonePaths(locale).list}>
+      <a className={cn(buttonVariants({ variant: 'link' }), actionClassName)} href={returnTo}>
         {m.zones_owner_title({}, options)}
       </a>
       <header className="space-y-3">
-        <PageHeading>{m.zones_owner_create({}, options)}</PageHeading>
-        <p className="text-muted-foreground">{m.zones_create_intro({}, options)}</p>
+        <PageHeading {...(duplicate ? { ref: heading, tabIndex: -1 } : {})}>
+          {duplicate ? m.zones_duplicate_layout({}, options) : m.zones_owner_create({}, options)}
+        </PageHeading>
+        {duplicate ? (
+          <p className="min-w-0 [overflow-wrap:anywhere]">
+            <strong lang={duplicate.sourceName.lang} dir="auto">
+              {duplicate.sourceName.text}
+            </strong>
+          </p>
+        ) : null}
+        <p className="text-muted-foreground">
+          {duplicate ? m.zones_duplicate_intro({}, options) : m.zones_create_intro({}, options)}
+        </p>
       </header>
       {result?.kind === 'saved' ? (
         <section role="status" className="min-w-0 space-y-3 rounded-xl border border-border p-3 sm:p-4">
@@ -216,7 +290,7 @@ function CreateVisit({ locale, session, owner, onCreate, onNavigate }: CreatePro
         <ZoneFeedback
           failure={{ kind: session === 'signed-out' ? 'signed-out' : 'unavailable' }}
           locale={locale}
-          returnTo={zonePaths(locale).create}
+          returnTo={signInReturnTo}
         />
       ) : owner && !capture ? (
         <p role="status">{m.zones_owner_loading({}, options)}</p>
@@ -242,67 +316,77 @@ function CreateVisit({ locale, session, owner, onCreate, onNavigate }: CreatePro
           <ContentItemFrame as="div" className="min-w-0 p-3 sm:p-4">
             <div
               className={
-                labels ? 'grid min-w-0 gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]' : 'grid min-w-0 gap-6'
+                labels && !duplicate
+                  ? 'grid min-w-0 gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]'
+                  : 'grid min-w-0 gap-6'
               }
             >
-              <section className="min-w-0 space-y-4">
-                <Field data-invalid={invalid && !starter}>
-                  <FieldLabel className="whitespace-normal" htmlFor={`${starterId}-zone-starter`}>
-                    {m.zones_create_starter({}, options)}
-                  </FieldLabel>
-                  <SharedSelect.Select
-                    value={starter || null}
-                    disabled={frozen}
-                    items={[
-                      { value: null, label: m.zones_create_choose({}, options) },
-                      ...starterChoices.map((choice) => ({
-                        value: choice.id,
-                        label: pickText(choice.labels, locale).text,
-                      })),
-                    ]}
-                    onValueChange={(value) => {
-                      if (!isCurrent(capture)) return;
-                      const id = value ?? '';
-                      setStarter(id);
-                      setLabels((current) => current ?? (copyStarter(id) ? {} : null));
-                      setResult(null);
-                    }}
-                  >
-                    <SharedSelect.SelectTrigger
-                      id={`${starterId}-zone-starter`}
-                      ref={choose}
-                      aria-invalid={invalid && !starter}
-                      aria-describedby={`${starterId}-zone-starter-help`}
-                      className="w-full"
+              {!duplicate ? (
+                <section className="min-w-0 space-y-4">
+                  <Field data-invalid={invalid && !starter}>
+                    <FieldLabel className="whitespace-normal" htmlFor={`${starterId}-zone-starter`}>
+                      {m.zones_create_starter({}, options)}
+                    </FieldLabel>
+                    <SharedSelect.Select
+                      value={starter || null}
+                      disabled={frozen}
+                      items={[
+                        { value: null, label: m.zones_create_choose({}, options) },
+                        ...starterChoices.map((choice) => ({
+                          value: choice.id,
+                          label: pickText(choice.labels, locale).text,
+                        })),
+                      ]}
+                      onValueChange={(value) => {
+                        if (!isCurrent(capture)) return;
+                        const id = value ?? '';
+                        setStarter(id);
+                        setLabels((current) => current ?? (copyStarter(id) ? {} : null));
+                        setResult(null);
+                      }}
                     >
-                      <SharedSelect.SelectValue />
-                    </SharedSelect.SelectTrigger>
-                    <SharedSelect.SelectContent>
-                      <SharedSelect.SelectGroup>
-                        <SharedSelect.SelectItem value={null}>
-                          {m.zones_create_choose({}, options)}
-                        </SharedSelect.SelectItem>
-                        {starterChoices.map((choice) => (
-                          <SharedSelect.SelectItem
-                            key={choice.id}
-                            value={choice.id}
-                            lang={pickText(choice.labels, locale).lang ?? undefined}
-                            dir="auto"
-                          >
-                            {pickText(choice.labels, locale).text}
+                      <SharedSelect.SelectTrigger
+                        id={`${starterId}-zone-starter`}
+                        ref={choose}
+                        aria-invalid={invalid && !starter}
+                        aria-describedby={`${starterId}-zone-starter-help`}
+                        className="w-full"
+                      >
+                        <SharedSelect.SelectValue />
+                      </SharedSelect.SelectTrigger>
+                      <SharedSelect.SelectContent>
+                        <SharedSelect.SelectGroup>
+                          <SharedSelect.SelectItem value={null}>
+                            {m.zones_create_choose({}, options)}
                           </SharedSelect.SelectItem>
-                        ))}
-                      </SharedSelect.SelectGroup>
-                    </SharedSelect.SelectContent>
-                  </SharedSelect.Select>
-                  <FieldDescription id={`${starterId}-zone-starter-help`}>
-                    {m.zones_create_starter_help({}, options)}
-                  </FieldDescription>
-                </Field>
-                <p className="text-muted-foreground">{m.zones_create_visibility({}, options)}</p>
-              </section>
+                          {starterChoices.map((choice) => (
+                            <SharedSelect.SelectItem
+                              key={choice.id}
+                              value={choice.id}
+                              lang={pickText(choice.labels, locale).lang ?? undefined}
+                              dir="auto"
+                            >
+                              {pickText(choice.labels, locale).text}
+                            </SharedSelect.SelectItem>
+                          ))}
+                        </SharedSelect.SelectGroup>
+                      </SharedSelect.SelectContent>
+                    </SharedSelect.Select>
+                    <FieldDescription id={`${starterId}-zone-starter-help`}>
+                      {m.zones_create_starter_help({}, options)}
+                    </FieldDescription>
+                  </Field>
+                  <p className="text-muted-foreground">{m.zones_create_visibility({}, options)}</p>
+                </section>
+              ) : null}
               {labels ? (
-                <section className="min-w-0 border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                <section
+                  {...(duplicate ? { ref: namesSection, tabIndex: -1 } : {})}
+                  className={cn(
+                    'min-w-0',
+                    !duplicate && 'border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0',
+                  )}
+                >
                   <ZoneNameFields
                     locale={locale}
                     labels={labels}
@@ -338,6 +422,7 @@ function CreateVisit({ locale, session, owner, onCreate, onNavigate }: CreatePro
                 <ZoneFeedback
                   failure={result}
                   locale={locale}
+                  {...(duplicate ? { returnTo } : {})}
                   retryPending={busy}
                   onRetry={
                     result.kind === 'unavailable' && command && !busy
@@ -349,7 +434,7 @@ function CreateVisit({ locale, session, owner, onCreate, onNavigate }: CreatePro
                   }
                 />
                 {result.kind === 'unavailable' ? <p>{m.zones_create_uncertain({}, options)}</p> : null}
-                {result.kind === 'conflict' ? (
+                {result.kind === 'conflict' && !sourceNeedsReview ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -361,7 +446,7 @@ function CreateVisit({ locale, session, owner, onCreate, onNavigate }: CreatePro
                       setCommand(null);
                       setResult(null);
                       settlementFocus.focusResult(
-                        () => choose.current,
+                        () => (duplicate ? namesSection.current : choose.current),
                         activation,
                         () => isCurrent(capture),
                       );

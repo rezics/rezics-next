@@ -84,7 +84,12 @@ export function ZoneFeedback({
     actor: m.zones_owner_actor,
     missing: m.zones_owner_missing,
     invalid: m.zones_owner_invalid,
-    conflict: m.zones_owner_conflict,
+    conflict:
+      failure.sourceLayout === 'changed'
+        ? m.zones_duplicate_changed
+        : failure.sourceLayout === 'ineligible'
+          ? m.zones_duplicate_ineligible
+          : m.zones_owner_conflict,
     stale: m.zones_owner_stale,
     unavailable: m.zones_owner_unavailable,
   }[failure.kind];
