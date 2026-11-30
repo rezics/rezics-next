@@ -1,8 +1,10 @@
 import { composeRatingDependencies } from './rating.ts';
 import { installRatingVoteSemantic } from './rating-votes.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
+import { contributionErasureWorkModule } from '../incentive/contribution-erasure-work.ts';
 import { createInitiatorRestorer } from '../access/durable-initiator.ts';
 import { erasureWorkModule } from '../access/erasure.ts';
+import { achievementErasureWorkModule } from '../achievement/erasure-work.ts';
 import { sharedHistoryWorkModule } from '../history/application/index.ts';
 import { createAccountsWorkModule } from '../access/membership-work.ts';
 import type { CommittedSessionRevocationWorkflow } from '../access/session-revocation-work.ts';
@@ -138,6 +140,8 @@ export function createKernelWorkModules(
   return [
     accountsWorkModule(community, sessionRevocation, realmConsent),
     erasureWorkModule,
+    achievementErasureWorkModule,
+    contributionErasureWorkModule,
     sharedHistoryWorkModule,
     ratingNativeWorkModule,
     commerceWorkModule,

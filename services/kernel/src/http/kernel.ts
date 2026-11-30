@@ -75,6 +75,7 @@ import { exposureRoutes } from '../access/gates/routes.ts';
 import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
 import { readPublicIdentityObservations } from '../access/account-data.ts';
 import { achievementRoutes } from '../achievement/routes.ts';
+import { createNativeAchievementProfilePublicationReader } from '../achievement/post-observation-native.ts';
 import { createRealmMembership } from '../community/membership.ts';
 type RealmParticipationCheck = ReturnType<CommunityDeclaration['createParticipation']>;
 import { realmReadEligibility } from '../community/access-capabilities.ts';
@@ -215,6 +216,7 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   /** Real wall time for request deadlines; defaults to the system clock at composition. */
   deadlineNow?: () => number;
   commerce?: CommerceDependencies;
+  achievementNode?: string;
   economy?: EconomyWalletPort;
   economySpot?: SpotAccessPort;
   economyMarket?: EconomyMarketPort;
@@ -687,8 +689,19 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       pool: dependencies.pool,
       testFunding: dependencies.economyTestFunding,
     });
+  let achievementProfilePublication: ReturnType<typeof createNativeAchievementProfilePublicationReader> | undefined;
   achievementRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
+    ...(dependencies.achievementNode === undefined ? {} : { node: dependencies.achievementNode }),
+    readProfilePublication(locator, context) {
+      achievementProfilePublication ??= createNativeAchievementProfilePublicationReader({
+        pool: dependencies.pool,
+        access: realmAwareContentAccess(resolveAccess({ actions: actionCatalogue(app), realmRoleReader })),
+        tokens,
+        clock,
+      });
+      return achievementProfilePublication(locator, context);
+    },
     async isProfileVisible(client, accountId) {
       const [identity] = await readPublicIdentityObservations(client, [accountId]);
       return (

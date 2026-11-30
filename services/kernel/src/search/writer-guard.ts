@@ -62,11 +62,13 @@ import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, validateIndexObservation, type IndexAction, type SubjectDocument } from './document.ts';
 import { searchIdentityWriterChanged as changed } from './identity-epoch-participant-events.ts';
 import { readIdentityIndexIncarnation, readSearchWriterPhysicalTarget } from './identity-epoch-participant-physical.ts';
+import type { PreparedIdentityIndexDocument } from './identity-search-writer-document.ts';
 import enroll from './identity-epoch-participant-enroll.sql';
 import settle from './identity-epoch-participant-settle.sql';
 import fence from './identity-epoch-participant-fence.sql';
 import { OpenSearchError, type OpenSearch, type SearchRequestOptions, type SearchRequestWork } from './opensearch.ts';
 import { subjectPartition, type SubjectListingSource, type SubjectSource } from './source.ts';
+import { prepareSubjectRelayActions } from './subject-relay-actions.ts';
 import {
   decodeRejectedSubjectRelay,
   findSubjectRelayReplayCandidates,
@@ -1024,7 +1026,7 @@ export type SearchWriterNativeCustody = SearchWriterGuard &
       original: string,
       planId: string,
       admission: SearchIdentityWriterAdmission,
-      document?: SubjectDocument,
+      canonical?: Pick<PreparedIdentityIndexDocument, 'document' | 'compare'>,
     ): Promise<
       Readonly<{
         close: IdentityNativeReceipt;
@@ -1946,13 +1948,24 @@ export function createSearchWriterGuard(options: {
   }
 
   const pending = unavailable('Search writer is enrolled, structurally closed, or awaiting owner custody');
-  const prepareActions = async (partition: number, actionIds: readonly string[], floor: bigint) => {
+  const prepareActions = async (
+    partition: number,
+    actionIds: readonly string[],
+    floor: bigint,
+    ordinaryRelay = false,
+  ) => {
     const { snapshot } = await indexObservation(partition, actionIds);
     const subjects = validateIndexObservation(snapshot, partition, actionIds, floor);
     const visible = actionIds.filter((id) => {
       const subject = subjects.get(id);
       return subject?.visibility === 'visible' && subject.redirect === null;
     });
+    if (ordinaryRelay && visible.length) {
+      const actions = await prepareSubjectRelayActions(options.search, options.index, snapshot, actionIds, () =>
+        options.listing.read(partition, visible),
+      );
+      return { actions, position: snapshot.position };
+    }
     const counts = visible.length ? await options.listing.read(partition, visible) : undefined;
     const actions = await prepareBoundedSortKeys(
       options.search,
@@ -2268,18 +2281,19 @@ export function createSearchWriterGuard(options: {
           }
           continue;
         }
-        if (!/^[1-9]\d{0,15}:[a-f0-9]{64}$/.test(row.relay_intent)) throw pending;
+        const unconfirmedDelete = row.relay_receipt === null && /^[1-9]\d{0,15}:delete$/.test(row.relay_intent);
+        if (!unconfirmedDelete && !/^[1-9]\d{0,15}:[a-f0-9]{64}$/.test(row.relay_intent)) throw pending;
         expected.set(row.original_id, row.relay_intent);
       }
-      const { actions, missingIds } = expected.size
+      const { actions, missingIds, unconfirmedDeleteIds } = expected.size
         ? await proveSubjectRelayDispatch(options.search, options.index, expected)
-        : { actions: new Map<string, IndexAction>(), missingIds: [] };
+        : { actions: new Map<string, IndexAction>(), missingIds: [], unconfirmedDeleteIds: [] };
       const proven = new Map<string, VisibleRelayAction>();
       for (const { relay_receipt, needs_rank_readback: _rankReadback, ...row } of dispatched) {
         const action = actions.get(row.original_id);
         if (action) proven.set(row.original_id, { row, retained: relay_receipt, action });
       }
-      return { proven, missingIds, hasDirectReceipts };
+      return { proven, missingIds, unconfirmedDeleteIds, hasDirectReceipts };
     };
     const settleRelay = async (
       ownToken: string | null,
@@ -2287,12 +2301,23 @@ export function createSearchWriterGuard(options: {
       submitted: readonly IndexAction[] = [],
     ) => {
       const ownActions = new Map(submitted.map((action) => [action.id, action]));
-      const { proven, missingIds, hasDirectReceipts } = ownToken
-        ? { proven: new Map<string, VisibleRelayAction>(), missingIds: [], hasDirectReceipts: false }
+      const { proven, missingIds, unconfirmedDeleteIds, hasDirectReceipts } = ownToken
+        ? {
+            proven: new Map<string, VisibleRelayAction>(),
+            missingIds: [],
+            unconfirmedDeleteIds: [],
+            hasDirectReceipts: false,
+          }
         : await recoverVisibleActions(evidence);
-      const pendingProof = missingIds.length
-        ? new SubjectRelayProofPending('Search relay original dispatch is not visible', missingIds)
-        : null;
+      const pendingProof =
+        missingIds.length || unconfirmedDeleteIds.length
+          ? new SubjectRelayProofPending(
+              missingIds.length
+                ? 'Search relay original dispatch is not visible'
+                : 'Search relay original delete lacks its native acknowledgement',
+              missingIds,
+            )
+          : null;
       if (pendingProof && !proven.size && !hasDirectReceipts) throw pendingProof;
       // First prove the original allocation is still addressed by the retained write alias.
       await checkAllocation();
@@ -2515,12 +2540,13 @@ export function createSearchWriterGuard(options: {
         close: row?.closed_transaction_id ?? null,
       };
     },
-    async prepareIdentityAction(tx, job, original, planId, admission, document) {
+    async prepareIdentityAction(tx, job, original, planId, admission, canonical) {
       const command = currentCommand(tx);
       if (currentCommandResources(tx).pool !== options.pool || command.partition !== subjectPartition(original))
         throw unavailable('Search writer preparation requires the original home and Pool');
       await identityEpochStore().admitHomeEffect(tx, { kind: 'structural', job, original });
       const close = await native(tx, command.transactionId);
+      if (canonical) await canonical.compare(tx, close);
       // The durable plan and the target witness move together under the exclusive
       // admission lock. A publication waiter with an earlier snapshot must retry.
       await tx.query(lockPublicationFence, [options.index]);
@@ -2610,6 +2636,7 @@ export function createSearchWriterGuard(options: {
         throw unavailable('Search original prior visibility requires retained writer custody');
       if (close.position > BigInt(Number.MAX_SAFE_INTEGER))
         throw unavailable('Search writer close cannot be represented as an external version');
+      const document = canonical?.document;
       if (document && (document.id !== original || document.partition !== close.partition))
         throw unavailable('Canonical Search document does not belong to its original');
       const action: IndexAction = document
@@ -3155,7 +3182,7 @@ export function createSearchWriterGuard(options: {
       };
       try {
         const floor = receipt.position > obligation ? receipt.position : obligation;
-        const { actions, position } = await prepareActions(partition, ids, floor);
+        const { actions, position } = await prepareActions(partition, ids, floor, relay);
         const intents = relay ? actions.map(subjectRelayIntent) : null;
         await checkAllocation();
         // Native CAS makes pre-dispatch recovery revoke a delayed continuation before external I/O.

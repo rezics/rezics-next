@@ -2,7 +2,7 @@ import { expect } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Pool } from 'pg';
 import { expect as browserExpect } from 'playwright/test';
-import type { Page } from 'playwright';
+import type { Page, Response as BrowserResponse } from 'playwright';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
@@ -33,6 +33,24 @@ async function kernelJson<T>(path: string, status: number, persona?: string, ini
   return JSON.parse(body) as T;
 }
 
+function kernelCommand<T>(path: string, status: number, persona: string, body: unknown): Promise<T> {
+  return kernelJson(path, status, persona, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
+    body: JSON.stringify(body),
+  });
+}
+
+async function exactProfilePath(handle: string) {
+  expect(handle).toMatch(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
+  const { accounts } = await kernelJson<{ accounts: { id: string; handle: string }[] }>(
+    `/v1/accounts?handle=${encodeURIComponent(handle)}`,
+    200,
+  );
+  expect(accounts).toMatchObject([{ id: memberId, handle }]);
+  return `/en/@${encodeURIComponent(handle)}`;
+}
+
 nativeBeforeAll(lifecycle, 600_000, async () => {
   await prepareNativeAuthMessages();
   stack = await startNativeWebStack();
@@ -46,16 +64,12 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
   expect(identities.accounts).toHaveLength(1);
   const account = identities.accounts[0]!;
   expect(account.id).toBe(memberId);
-  profilePath = `/en/@${encodeURIComponent(account.handle)}`;
-  await kernelJson('/v1/grants', 201, 'governor', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
-    body: JSON.stringify({
-      resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
-      subject: { kind: 'account', id: memberId },
-      actions: ['gate:achievements'],
-      valid: '(,)',
-    }),
+  profilePath = await exactProfilePath(account.handle);
+  await kernelCommand('/v1/grants', 201, 'governor', {
+    resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
+    subject: { kind: 'account', id: memberId },
+    actions: ['gate:achievements'],
+    valid: '(,)',
   });
 
   // Prepare a controlled award through the native owner port on this stack's isolated database.
@@ -86,7 +100,7 @@ nativeAfterAll(lifecycle, 180_000);
 
 async function open(page: Page, path: string) {
   const response = await page.goto(stack.web + path, { waitUntil: 'domcontentloaded' });
-  expect(response?.status()).toBe(200);
+  expect(response?.status(), path).toBe(200);
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
   return response!;
 }
@@ -119,9 +133,54 @@ nativeTest(
     const member = (await auth.signIn('alice', { sessionOnly: true })).continueOnPage();
     const other = (await auth.signIn('bob', { sessionOnly: true })).continueOnPage();
     await auth.settlePageApp();
+    expect(await kernelJson('/v1/achievements/notices', 200, 'alice')).toEqual([]);
+    const beforeMemberInbox = (await stack.sampleKernelRequests()).length;
+    const actions: Promise<{ status: number; states: string[]; stages: string[] }>[] = [];
+    const observeAction = (response: BrowserResponse) => {
+      if (!new URL(response.url()).pathname.startsWith('/_serverFn/')) return;
+      actions.push(
+        response.text().then(
+          (body) => ({
+            status: response.status(),
+            states: ['ready', 'denied', 'unavailable'].filter((state) => body.includes(JSON.stringify(state))),
+            stages: ['session', 'reader-origin', 'kernel-origin', 'kernel-request', 'member-page'].filter((stage) =>
+              body.includes(JSON.stringify(stage)),
+            ),
+          }),
+          () => ({ status: response.status(), states: [], stages: [] }),
+        ),
+      );
+    };
+    member.on('response', observeAction);
     await open(member, '/en/inbox');
     const achievementLink = member.getByRole('link', { name: 'View your achievements', exact: true });
-    await browserExpect(achievementLink).toBeVisible({ timeout: 30_000 });
+    try {
+      await browserExpect(achievementLink).toBeVisible({ timeout: 30_000 });
+    } catch (error) {
+      const requests = (await stack.sampleKernelRequests()).slice(beforeMemberInbox);
+      const notices = requests.filter(({ url }) => url === '/v1/achievements/notices');
+      console.info(
+        'Achievement inbox routing observation',
+        JSON.stringify({
+          actions: await Promise.all(actions),
+          notices: notices.map((request) => ({
+            status: request.responseStatus,
+            authorized: !!request.authorization,
+            expectedActor: request.access?.actorId === memberId,
+          })),
+          ordinaryInboxReached: requests.some(
+            (request) =>
+              !request.fixtureRequest &&
+              request.url.includes('/notifications') &&
+              request.responseStatus === 200 &&
+              !!request.authorization,
+          ),
+        }),
+      );
+      throw error;
+    } finally {
+      member.off('response', observeAction);
+    }
     await browserExpect(member.getByText(noticeTitle, { exact: true })).toHaveCount(0);
     await achievementLink.click();
     await member.waitForURL(stack.web + '/en/achievements');
@@ -155,7 +214,15 @@ nativeTest(
     await open(member, '/en/inbox');
     await browserExpect(member.getByText(noticeTitle, { exact: true })).toBeVisible({ timeout: 30_000 });
     await browserExpect(member.getByText(evidenceReference, { exact: true })).toHaveCount(0);
-    const profile = await open(member, profilePath);
+    const beforeMemberProfile = (await stack.sampleKernelRequests()).length;
+    const profile = await open(member, profilePath).catch(async (error) => {
+      const profileRequests = (await stack.sampleKernelRequests())
+        .slice(beforeMemberProfile)
+        .filter(({ url }) => url.startsWith('/v1/pages:read') || url.startsWith('/v1/accounts?'))
+        .map(({ method, url, responseStatus }) => ({ method, path: url.split('?')[0], status: responseStatus }));
+      console.info('Achievement profile routing observation', JSON.stringify(profileRequests));
+      throw error;
+    });
     expect(await profile.text()).not.toContain(definition.title);
     await browserExpect(
       member.getByRole('region', { name: 'Achievements', exact: true }).getByText(definition.title, { exact: true }),

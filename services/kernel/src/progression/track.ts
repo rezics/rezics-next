@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
+import type { AccessClient } from '../request/access.ts';
 
 const track = 'contribution';
 const version = 1;
@@ -66,7 +67,7 @@ function normalizeGrant(input: GrantInput): GrantInput {
   return { accountId: normalizeUuid(input.accountId), actionId: normalizeUuid(input.actionId), sourceEventId };
 }
 
-async function findAction(client: PoolClient, actionId: string): Promise<EntryRow | undefined> {
+async function findAction(client: AccessClient, actionId: string): Promise<EntryRow | undefined> {
   // A new statement sees the committed row when an in-flight insert won the unique key.
   const { rows } = await client.query<EntryRow>(
     `SELECT entry_id, account_id, kind, source_event_id, reverses_entry_id, correction_reason
@@ -121,8 +122,11 @@ export async function grantFirstPostXp(
   });
 }
 
-/** Append the sole compensation against an admitted grant and preserve its history. */
-export async function correctContributionXp(pool: Pool, input: CorrectionInput): Promise<XpEntryReceipt> {
+/** Append the sole compensation on the owning write transaction and preserve its history. */
+export async function applyContributionXpCorrection(
+  client: AccessClient,
+  input: CorrectionInput,
+): Promise<XpEntryReceipt> {
   const accountId = normalizeUuid(input.accountId);
   const actionId = normalizeUuid(input.actionId);
   const grantEntryId = normalizeUuid(input.grantEntryId);
@@ -130,27 +134,32 @@ export async function correctContributionXp(pool: Pool, input: CorrectionInput):
   if (reason !== 'source_withdrawn' && reason !== 'eligibility_corrected')
     throw new TypeError('Invalid progression correction reason');
 
-  return withBoundedCommandConnection(pool, Date.now() + operationBudgetMs, async (client) => {
-    const { rows } = await client.query<{ entry_id: string }>(
-      `INSERT INTO progression.xp_entry
-         (account_id, track, version, kind, entry_id, action_id, xp_delta, reverses_entry_id, correction_reason)
-       SELECT account_id, track, version, 'correction', $5, $6, -xp_delta, entry_id, $7
-       FROM progression.xp_entry
-       WHERE account_id = $1 AND track = $2 AND version = $3 AND kind = 'first_post' AND entry_id = $4
-       ON CONFLICT DO NOTHING RETURNING entry_id`,
-      [accountId, track, version, grantEntryId, crypto.randomUUID(), actionId, reason],
-    );
-    if (rows[0]) return { entryId: rows[0].entry_id };
-    const existing = await findAction(client, actionId);
-    if (
-      existing?.kind !== 'correction' ||
-      existing.account_id !== accountId ||
-      existing.reverses_entry_id !== grantEntryId ||
-      existing.correction_reason !== reason
-    )
-      throw new ProgressionConflictError();
-    return { entryId: existing.entry_id };
-  });
+  const { rows } = await client.query<{ entry_id: string }>(
+    `INSERT INTO progression.xp_entry
+       (account_id, track, version, kind, entry_id, action_id, xp_delta, reverses_entry_id, correction_reason)
+     SELECT account_id, track, version, 'correction', $5, $6, -xp_delta, entry_id, $7
+     FROM progression.xp_entry
+     WHERE account_id = $1 AND track = $2 AND version = $3 AND kind = 'first_post' AND entry_id = $4
+     ON CONFLICT DO NOTHING RETURNING entry_id`,
+    [accountId, track, version, grantEntryId, crypto.randomUUID(), actionId, reason],
+  );
+  if (rows[0]) return { entryId: rows[0].entry_id };
+  const existing = await findAction(client, actionId);
+  if (
+    existing?.kind !== 'correction' ||
+    existing.account_id !== accountId ||
+    existing.reverses_entry_id !== grantEntryId ||
+    existing.correction_reason !== reason
+  )
+    throw new ProgressionConflictError();
+  return { entryId: existing.entry_id };
+}
+
+/** Trusted correction port for callers already responsible for the account fence. */
+export async function correctContributionXp(pool: Pool, input: CorrectionInput): Promise<XpEntryReceipt> {
+  return withBoundedCommandConnection(pool, Date.now() + operationBudgetMs, (client) =>
+    applyContributionXpCorrection(client, input),
+  );
 }
 
 function progressAt(totalXp: number): ContributionProgress {

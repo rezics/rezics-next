@@ -12,6 +12,8 @@ import { WorkerJob } from './job.ts';
 import { routePageDataRepair } from './config.ts';
 import { verifyDev } from './dev-verifier.ts';
 import { SqliteManagerInbox } from './inbox.ts';
+import { SqliteLandingQueue } from './land.ts';
+import { git } from './merge.ts';
 import {
   waitForStack,
   type PageDataCapture,
@@ -317,9 +319,7 @@ test('bulk preparation yields before cold work only for a live unadmitted source
       task('ambiguous'),
       task('verification', 'verification'),
     ];
-    const lifecycles = new Map(
-      tasks.map((value) => [value.id, { currentAttempt: 0, taskState: 'ready' }]),
-    );
+    const lifecycles = new Map(tasks.map((value) => [value.id, { currentAttempt: 0, taskState: 'ready' }]));
     const store = {
       tasks: () => tasks,
       capacityLifecycle: (taskId: string) => lifecycles.get(taskId),
@@ -461,8 +461,7 @@ test('bulk preparation deferral retains native evidence until the next due cycle
       capacityLifecycle: () => ({ currentAttempt: 0, taskState: 'ready' }),
     };
     const admission = pageDataAdmission(h.settings.stateDirectory, store);
-    const ticket =
-      `${String(Date.now()).padStart(15, '0')}.00000001-${identity.pid}-${writer.id}`;
+    const ticket = `${String(Date.now()).padStart(15, '0')}.00000001-${identity.pid}-${writer.id}`;
     const preparationOptions = (head: string) => ({
       file: join(h.settings.stateDirectory, 'page-data-preparation.json'),
       identity: 'tree-v1',
@@ -1175,9 +1174,9 @@ test('the latest integrated task that changed a mapped section file owns its def
   ).toBe('newer');
 });
 
-test('an integrated author task resumes its retained provider session with the section evidence', async () => {
+test('a released integrated author task resumes from its exact landing with the section evidence', async () => {
   const script = `#!/usr/bin/env bun
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawnSync, type ChildProcess } from 'node:child_process';
@@ -1185,6 +1184,7 @@ const args = process.argv.slice(2);
 const resumed = args.includes('resume');
 mkdirSync('.temp', { recursive: true });
 writeFileSync('.temp/page-data-launch.json', JSON.stringify(args));
+if (resumed) writeFileSync('.temp/page-data-initial.txt', readFileSync('result.txt'));
 writeFileSync('result.txt', resumed ? 'repaired' : 'accepted');
 spawnSync('git', ['add', 'result.txt']);
 spawnSync('git', ['commit', '-qm', resumed ? 'Repair page-data section' : 'Complete fixture']);
@@ -1198,9 +1198,48 @@ console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:10,output_
     const task = h.tasks.dispatch(h.briefFile);
     await job.start(task.id);
     const ref = { taskId: task.id, attempt: h.store.task(task.id).currentAttempt };
+    const worker = git(task.worktree, 'rev-parse', 'HEAD');
+    git(h.root, 'switch', h.settings.integrationBranch);
+    git(h.root, 'merge', '--squash', worker);
+    git(h.root, 'commit', '-m', 'Land the exact accepted source');
+    const landed = git(h.root, 'rev-parse', 'HEAD');
+    expect(landed).not.toBe(worker);
+    const queue = new SqliteLandingQueue(h.store.db, h.store);
+    queue.enqueue({
+      ...ref,
+      branch: task.branch,
+      worktree: task.worktree,
+      workerCommit: worker,
+      declaredPaths: [],
+      gate: [],
+    });
+    const entry = queue.entry(ref)!;
+    queue.candidate(entry.id, landed);
+    queue.finish(entry.id, {
+      ...ref,
+      passed: true,
+      stage: 'merge',
+      mergedCommit: landed,
+      changedFiles: ['result.txt'],
+      diffLines: 1,
+      logPath: '',
+      hostMs: 0,
+    });
+    queue.acknowledge(entry.id);
     h.store.updateTask(ref, (current) => {
       current.state = 'integrated';
+      delete current.integratedCommit;
     });
+    writeFileSync(join(h.root, 'result.txt'), 'current published source');
+    git(h.root, 'add', 'result.txt');
+    git(h.root, 'commit', '-m', 'Advance dev after acceptance');
+    const live = git(h.root, 'rev-parse', 'HEAD');
+    const origin = join(h.settings.stateDirectory, 'page-data-origin.git');
+    git(h.root, 'init', '--bare', origin);
+    git(h.root, 'remote', 'add', 'origin', origin);
+    git(h.root, 'push', 'origin', h.settings.integrationBranch);
+    git(h.root, 'worktree', 'remove', task.worktree);
+    git(h.root, 'update-ref', '-d', 'refs/heads/' + task.branch, worker);
     const repairKey = 'a'.repeat(64);
     const taskIds = h.store.tasks().map(({ id }) => id);
     expect(
@@ -1224,6 +1263,8 @@ console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:10,output_
     await job.drain();
     expect(h.store.tasks().map(({ id }) => id)).toEqual(taskIds);
     expect(h.store.task(task.id).currentAttempt).toBe(ref.attempt + 1);
+    expect(h.store.task(task.id).base).toBe(live);
+    expect(readFileSync(join(task.worktree, '.temp/page-data-initial.txt'), 'utf8')).toBe('current published source');
     const launch = JSON.parse(readFileSync(join(task.worktree, '.temp/page-data-launch.json'), 'utf8')) as string[];
     expect(launch.slice(launch.indexOf('resume'), launch.indexOf('resume') + 2)).toEqual([
       'resume',

@@ -1,27 +1,45 @@
 import type { Pool } from 'pg';
+import { readNativeAccountStates } from '../access/account-authority.ts';
+import { partitionOf, routeOf } from '../route/contract.ts';
 import {
   ACHIEVEMENT_PAGE_SIZE,
   ACHIEVEMENT_SOURCES,
   MAX_ACHIEVEMENT_REQUIREMENT,
   AchievementConflict,
+  AchievementNotFound,
   requiredContributions,
   type AchievementAuthorization,
   type AchievementRequirement,
   type AchievementSource,
 } from './contract.ts';
 import { achievementTransaction, readAchievementSnapshot } from './transaction.ts';
+import { admitAchievementAccountWrites, defaultAchievementNode } from './account-admission.ts';
+import { removedCorrectionReason } from './correction.ts';
+import type { AchievementPostPublication, AchievementPostPublicationLocator } from './post-observation.ts';
 import accountLock from './account-lock.sql';
 import evidencePrefix from './evidence-prefix.sql';
 import memberPage from './member-page.sql';
 import memberProof from './member-proof.sql';
 import memberCorrections from './member-corrections.sql';
 import profilePage from './profile-page.sql';
+import profilePublicationProof from './profile-publication-proof.sql';
 import noticePage from './notice-page.sql';
 import visibilitySet from './visibility-set.sql';
 import awardRead from './award-read.sql';
 
 export type AchievementBadge = { key: string; title: string; description: string; earnedAt: string };
 export type AchievementNotice = AchievementBadge & { id: string };
+export type AchievementProfilePublicationReader = (
+  locator: AchievementPostPublicationLocator,
+  context: Readonly<{ deadline: number }>,
+) => Promise<AchievementPostPublication | null>;
+type AchievementProfileReadOptions = Readonly<{
+  deadline: number;
+  readProfilePublication?: AchievementProfilePublicationReader | undefined;
+}>;
+type ProfilePublicationProof = Awaited<ReturnType<typeof profilePublicationProof.run>>[number];
+const maxProfilePublicationProofs = ACHIEVEMENT_PAGE_SIZE * MAX_ACHIEVEMENT_REQUIREMENT;
+const maxProfilePublicationReads = MAX_ACHIEVEMENT_REQUIREMENT;
 
 function achievementTimestamp(value: string | null): string {
   if (value === null) throw new Error('Stored achievement timestamp is missing');
@@ -97,6 +115,14 @@ export async function readMemberAchievements(pool: Pool, accountId: string, afte
         const keyInput = { account_id: accountId, key };
         const evidence = await memberProof.run(client, keyInput);
         const corrections = await memberCorrections.run(client, { ...keyInput, items: ACHIEVEMENT_PAGE_SIZE });
+        const operators = [...new Set(corrections.flatMap(({ operatorId }) => (operatorId ? [operatorId] : [])))];
+        const currentOperators = new Set(
+          operators.length === 0
+            ? []
+            : (await readNativeAccountStates(client, operators))
+                .filter(({ state }) => state !== 'deleted')
+                .map(({ id }) => id),
+        );
         rows.push({
           ...base,
           state: revoked ? 'revoked' : 'earned',
@@ -108,7 +134,7 @@ export async function readMemberAchievements(pool: Pool, accountId: string, afte
           })),
           corrections: corrections.map((item) => ({
             status: item.revoked ? 'revoked' : 'restored',
-            reason: item.reason,
+            reason: item.operatorId && currentOperators.has(item.operatorId) ? item.reason : removedCorrectionReason,
             occurredAt: achievementTimestamp(item.occurredAt),
           })),
         });
@@ -120,9 +146,77 @@ export async function readMemberAchievements(pool: Pool, accountId: string, afte
   );
 }
 
-export async function readAchievementProfile(pool: Pool, accountId: string): Promise<AchievementBadge[]> {
-  const rows = await profilePage.run(pool, { account_id: accountId, items: ACHIEVEMENT_PAGE_SIZE });
-  return rows.map((row) => ({ ...row, earnedAt: achievementTimestamp(row.earnedAt) }));
+async function profilePublicationMatches(
+  read: AchievementProfilePublicationReader,
+  deadline: number,
+  accountId: string,
+  { postId, eventId, epoch, position, occurredAt }: ProfilePublicationProof,
+): Promise<boolean> {
+  const route = routeOf(postId);
+  if (route === null || epoch === null || position === null || Date.now() >= deadline) return false;
+  try {
+    const witness = await read({ partition: partitionOf(route), epoch, position, eventId }, { deadline });
+    return (
+      witness?.accountId === accountId &&
+      witness.postId === postId &&
+      witness.sourceEventId === eventId &&
+      witness.occurredAt === occurredAt
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function readAchievementProfile(
+  pool: Pool,
+  accountId: string,
+  options?: AchievementProfileReadOptions,
+): Promise<AchievementBadge[]> {
+  const input = { account_id: accountId, items: ACHIEVEMENT_PAGE_SIZE };
+  const { candidates, proofs } = await readAchievementSnapshot(
+    pool,
+    async (client) => {
+      const candidates = await profilePage.run(client, input);
+      const proofs = candidates.length
+        ? await profilePublicationProof.run(client, {
+            account_id: accountId,
+            award_keys: candidates.map(({ key }) => key),
+            items: maxProfilePublicationProofs + 1,
+          })
+        : [];
+      return { candidates, proofs };
+    },
+    options?.deadline,
+  );
+  if (proofs.length > maxProfilePublicationProofs) return [];
+
+  // Content opens its own bounded transactions. Share each source result across this page.
+  const readPublication = options?.readProfilePublication;
+  // Keep part of the remaining request budget for the final selection and Access checks.
+  const now = Date.now();
+  const sourceDeadline = options ? now + Math.floor((options.deadline - now) * 0.75) : now;
+  const verified = new Map<string, boolean>();
+  const withheld = new Set<string>();
+  for (const proof of proofs) {
+    if (withheld.has(proof.key)) continue;
+    let visible = verified.get(proof.postId);
+    if (visible === undefined && readPublication && verified.size < maxProfilePublicationReads) {
+      visible = await profilePublicationMatches(readPublication, sourceDeadline, accountId, proof);
+      verified.set(proof.postId, visible);
+    }
+    if (visible !== true) withheld.add(proof.key);
+  }
+  const allowed = new Set(candidates.filter(({ key }) => !withheld.has(key)).map(({ key }) => key));
+  if (allowed.size === 0) return [];
+
+  // Recheck member selection and correction status after calls to Content.
+  const current =
+    verified.size > 0
+      ? await readAchievementSnapshot(pool, (client) => profilePage.run(client, input), options?.deadline)
+      : candidates;
+  return current
+    .filter(({ key }) => allowed.has(key))
+    .map((row) => ({ ...row, earnedAt: achievementTimestamp(row.earnedAt) }));
 }
 
 export async function readAchievementNotices(pool: Pool, accountId: string): Promise<AchievementNotice[]> {
@@ -148,10 +242,13 @@ export async function setAchievementVisibility(
   input: { key: string; profile: boolean; inbox: boolean },
   authorize?: AchievementAuthorization,
   deadline?: number,
+  node = defaultAchievementNode,
 ): Promise<void> {
   await achievementTransaction(
     pool,
     async (client) => {
+      if (!(await admitAchievementAccountWrites(client, [accountId], node)))
+        throw new AchievementNotFound('Award owner not available');
       await accountLock.run(client, { account_id: accountId });
       await authorize?.(client);
       const row = await visibilitySet.run(client, { ...input, account_id: accountId });

@@ -64,7 +64,7 @@ function fixture() {
   return { origin, root, work, base, commit, finish, refs };
 }
 
-test('lands only the nominated source, preserving divergent live dev and closing exact refs', () => {
+test('requires owner integration of divergent dev and publishes the exact reviewed source', () => {
   const f = fixture();
   const source = f.commit(f.work, 'task.txt', 'task source');
   git(f.work, 'push', 'origin', branch);
@@ -72,11 +72,15 @@ test('lands only the nominated source, preserving divergent live dev and closing
   git(f.root, 'push', 'origin', 'dev');
   git(f.root, 'reset', '--hard', f.base);
 
+  expect(f.finish().message).toContain('Integrate Origin dev ' + other);
+  expect(f.refs()).toEqual({ dev: f.base, live: other, local: source, remote: source });
+  expect(existsSync(f.work)).toBe(true);
+
+  git(f.work, 'merge', '--no-ff', '-m', 'Integrate the reviewed task with current dev', other);
+  const reviewed = git(f.work, 'rev-parse', 'HEAD');
   const run = f.finish();
   expect(run.status, run.message).toBe(0);
-  const settled = f.refs();
-  expect(settled).toMatchObject({ dev: settled.live, local: '', remote: '' });
-  expect(git(f.root, 'show', '-s', '--format=%P', settled.live)).toBe(other + ' ' + source);
+  expect(f.refs()).toEqual({ dev: reviewed, live: reviewed, local: '', remote: '' });
   expect(git(f.root, 'show', 'HEAD:task.txt')).toBe('task source');
   expect(git(f.root, 'show', 'HEAD:other.txt')).toBe('upstream change');
   expect(existsSync(f.work)).toBe(false);
@@ -106,7 +110,7 @@ test('retries failed publication and then exact remote retirement after source r
   expect(f.refs()).toEqual({ dev: source, live: source, local: '', remote: '' });
 });
 
-test('refuses conflicts, unpublished dev, locked, dirty, foreign and protected sources before cleanup', () => {
+test('refuses divergent, unpublished, locked, dirty, foreign and protected sources before cleanup', () => {
   const f = fixture();
   const source = f.commit(f.work, 'shared.txt', 'task update');
   git(f.work, 'push', 'origin', branch);
@@ -117,7 +121,7 @@ test('refuses conflicts, unpublished dev, locked, dirty, foreign and protected s
   expect(f.finish().message).toContain('unpublished or divergent');
   expect(f.refs()).toEqual({ dev: unrelated, live: f.base, local: source, remote: source });
   git(f.root, 'push', 'origin', 'dev');
-  expect(f.finish().message).toContain('conflicts with Origin dev');
+  expect(f.finish().message).toContain('Integrate Origin dev');
   expect(f.refs()).toEqual({ dev: unrelated, live: unrelated, local: source, remote: source });
 
   writeFileSync(join(f.work, 'untracked.txt'), 'unfinished work');
@@ -127,7 +131,7 @@ test('refuses conflicts, unpublished dev, locked, dirty, foreign and protected s
   expect(f.finish().message).toContain('locked');
   git(f.root, 'worktree', 'unlock', f.work);
   git(f.origin, 'update-ref', ref, unrelated, source);
-  expect(f.finish().message).toContain('differs from the approved tip');
+  expect(f.finish().message).toContain('differs from the approved source history');
   expect(f.refs()).toEqual({ dev: unrelated, live: unrelated, local: source, remote: unrelated });
   expect(existsSync(f.work)).toBe(true);
 });

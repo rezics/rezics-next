@@ -45,10 +45,58 @@ test('a complete read keeps the exact original and identifies the missing siblin
   await expect(proveSubjectRelayDispatch(transport([hit]), index, expected)).resolves.toEqual({
     actions: new Map([[action.id, action]]),
     missingIds: ['missing'],
+    unconfirmedDeleteIds: [],
   });
   await expect(
     proveSubjectRelayDispatch(transport([hit]), index, new Map([[action.id, subjectRelayIntent(action)]])),
-  ).resolves.toEqual({ actions: new Map([[action.id, action]]), missingIds: [] });
+  ).resolves.toEqual({ actions: new Map([[action.id, action]]), missingIds: [], unconfirmedDeleteIds: [] });
+});
+
+test('an unacknowledged delete leaves the exact index sibling independently provable', async () => {
+  const originalDelete = { op: 'delete', id: 'deleted', version: 2n } as const;
+  const expected = new Map([
+    [originalDelete.id, subjectRelayIntent(originalDelete)],
+    [action.id, subjectRelayIntent(action)],
+  ]);
+  const requests: Parameters<OpenSearch['request']>[] = [];
+  const underlying = transport([hit]);
+  const search: OpenSearch = {
+    ...underlying,
+    request<T>(...args: Parameters<OpenSearch['request']>) {
+      requests.push(args);
+      return underlying.request<T>(...args);
+    },
+  };
+  await expect(proveSubjectRelayDispatch(search, index, expected)).resolves.toEqual({
+    actions: new Map([[action.id, action]]),
+    missingIds: [],
+    unconfirmedDeleteIds: [originalDelete.id],
+  });
+  expect(requests).toEqual([
+    [
+      'POST',
+      `/${index}/_search`,
+      { size: 1, version: true, track_total_hits: false, query: { ids: { values: [action.id] } } },
+      { query: { allow_partial_search_results: false } },
+    ],
+  ]);
+});
+
+test('delete-only uncertainty has no engine readback or candidate for replay', async () => {
+  const search: OpenSearch = {
+    ...transport([]),
+    async request() {
+      throw new Error('Search absence cannot acknowledge a delete');
+    },
+  };
+  await expect(proveSubjectRelayDispatch(search, index, new Map([['deleted', '2:delete']]))).resolves.toEqual({
+    actions: new Map(),
+    missingIds: [],
+    unconfirmedDeleteIds: ['deleted'],
+  });
+  await expect(
+    proveSubjectRelayDispatch(search, index, new Map([['deleted', '9007199254740992:delete']])),
+  ).rejects.toThrow('invalid version');
 });
 
 test.each([
@@ -64,6 +112,7 @@ test('a complete proof identifies a visible predecessor without replaying its ex
   await expect(proveSubjectRelayDispatch(transport([hit, predecessor]), index, expected)).resolves.toEqual({
     actions: new Map([[action.id, action]]),
     missingIds: [missing.id],
+    unconfirmedDeleteIds: [],
   });
 });
 
@@ -157,8 +206,9 @@ test('a single original uses GET and requires an exact missing or older document
     await expect(findSubjectRelayReplayCandidates(search, index, versions)).resolves.toEqual(
       candidate ? [candidate] : [],
     );
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.slice(0, 2)).toEqual(['GET', `/${index}/_doc/${id}`]);
+    expect(requests).toEqual([
+      ['GET', `/${index}/_doc/${id}`, undefined, { query: { realtime: true, refresh: false, _source: false } }],
+    ]);
   }
 });
 

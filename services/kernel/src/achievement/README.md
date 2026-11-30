@@ -17,6 +17,17 @@ Preview reports sample progress without writing. The next distinct applicable co
 award using previous trial evidence in its proof. Replaying a recorded contribution returns the original
 result even after publication, retirement or correction.
 
+Incentive settles the exact first opening that it claimed. The Achievement post receiver checks a retained
+Content publication for the same author, post, original event and time before recording any later opening
+or reply. An eligible opening with no first claim waits. Exact committed results are readable for recovery
+even when the original no longer qualifies under current Content disclosure.
+
+The private work adapter checks the Achievement grant at the publication time before enqueueing an exact
+Content locator. The worker reopens current anonymous disclosure before attempting a new evidence write.
+It passes the occurrence time to the claim reader and delegates an existing first claim regardless of current
+Incentive grant. Later observations use a separate workflow from the first-opening reward and its other owner
+actions. The work arguments contain only the event address.
+
 The native admission transaction serializes one account at a time and holds a shared definition policy lock.
 Evidence and all awards resulting from it commit together, ahead of relay acknowledgement. A replay after
 commit reads the existing award IDs for the triggering evidence. Evidence references stay with the awarded
@@ -24,6 +35,19 @@ account. Own pages reveal hidden definitions after earning them. Profile is opt-
 with profile-safe evidence and definition permission. Inbox notices are opt-in, member-only and omitted
 after revocation. Hidden awards cannot enter either projection. An aggregate rarity result needs an adopted
 cohort and denominator policy.
+
+For native approved posts, the original Content epoch and position stay with the evidence. A profile read
+reopens every supporting native publication through current anonymous Content access. It shares repeated
+publication checks across the page and applies the member's current selection and award status before
+returning badge labels. A withdrawn or unavailable publication withholds the badge and preserves the private
+award, proof and member selection. Older private evidence keeps its original eligibility on replay.
+
+Evidence, visibility and corrections hold their native Account homes and the relevant Account rows through commit.
+Account deletion removes the recipient's evidence and awards in indexed pages. It clears the operator identity,
+idempotency key and note of any surviving member's correction and preserves its status, sequence and timestamp.
+The member projection uses the same minimized explanation as soon as the account is tombstoned. The operator note
+has no retained exception. Work progress is cleared once the owner verifies both recipient and operator data are
+absent. Account erasure completes only after the registered durable locator's effect returns.
 
 The participant page presents progress and expands proof/corrections on desktop and phone. Profile shows
 only selected badge labels. Inbox has a separate private achievements section. The operator's dedicated

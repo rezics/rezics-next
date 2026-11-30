@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type {
   AchievementBadge,
   AchievementCorrectionInput,
@@ -11,11 +12,10 @@ import type {
   AchievementUnlockNotice,
   AchievementVisibility,
 } from '../achievements';
+import type { AchievementReadResult, NativeAchievementCall } from './transport.server';
 
 export type AchievementPage<Row> = { rows: Row[]; next: string | null };
 
-const memberPath = '/v1/achievements';
-const operatorPath = '/v1/platform/achievements';
 const keyPattern = /^[a-z][a-z0-9-]{0,47}$/;
 const operatorCursor = /^[a-z][a-z0-9-]{0,47}:[1-9][0-9]{0,9}$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -25,40 +25,54 @@ function after(value: unknown, syntax: RegExp): string {
   return value;
 }
 
-function pagePath(path: string, after: string): string {
-  return after ? `${path}?${new URLSearchParams({ after })}` : path;
-}
-
 function accountId(value: unknown): string {
   if (typeof value !== 'string' || !uuid.test(value)) throw new Error('Invalid achievement account');
   return value;
 }
 
+async function achievementRequest<T>(call: NativeAchievementCall<T>): Promise<AchievementReadResult<T>> {
+  const request = getRequest();
+  setResponseHeader('cache-control', 'private, no-store');
+  const { nativeAchievement } = await import('./transport.server');
+  return nativeAchievement(request, call);
+}
+
 export const readAchievementMemberPage = createServerFn({ method: 'GET' })
   .validator((value: string) => after(value, keyPattern))
-  .handler(async ({ data }) => {
-    const { nativeAchievement } = await import('./transport.server');
-    return nativeAchievement<AchievementPage<AchievementMemberRow>>(pagePath(memberPath, data));
+  .handler(async ({ data }): Promise<AchievementReadResult<AchievementPage<AchievementMemberRow>>> => {
+    const result = await achievementRequest((client, options) =>
+      client.achievements.get({ ...options, query: data ? { after: data } : {} }),
+    );
+    if (result.state !== 'ready') return result;
+
+    const rows: AchievementMemberRow[] = [];
+    for (const { state, earnedAt, evidence, corrections, ...display } of result.value.rows) {
+      if (state === 'in-progress') rows.push({ ...display, state });
+      else if (earnedAt && evidence && corrections) rows.push({ ...display, state, earnedAt, evidence, corrections });
+      else return { state: 'unavailable', stage: 'member-page' };
+    }
+    return { ...result, value: { rows, next: result.value.next } };
   });
 
 export const readAchievementOperatorPage = createServerFn({ method: 'GET' })
   .validator((value: string) => after(value, operatorCursor))
-  .handler(async ({ data }) => {
-    const { nativeAchievement } = await import('./transport.server');
-    return nativeAchievement<AchievementPage<AchievementOperatorDefinition>>(pagePath(operatorPath, data));
-  });
+  .handler(({ data }) =>
+    achievementRequest<AchievementPage<AchievementOperatorDefinition>>((client, options) =>
+      client.platform.achievements.get({ ...options, query: data ? { after: data } : {} }),
+    ),
+  );
 
 export const readAchievementBadges = createServerFn({ method: 'GET' })
   .validator((value: string) => accountId(value))
-  .handler(async ({ data }) => {
-    const { nativeAchievement } = await import('./transport.server');
-    return nativeAchievement<AchievementBadge[]>(`${memberPath}/profile/${data}`);
-  });
+  .handler(({ data }) =>
+    achievementRequest<AchievementBadge[]>((client, options) =>
+      client.achievements.profile({ accountId: data }).get(options),
+    ),
+  );
 
-export const readAchievementUnlockNotices = createServerFn({ method: 'GET' }).handler(async () => {
-  const { nativeAchievement } = await import('./transport.server');
-  return nativeAchievement<AchievementUnlockNotice[]>(`${memberPath}/notices`);
-});
+export const readAchievementUnlockNotices = createServerFn({ method: 'GET' }).handler(() =>
+  achievementRequest<AchievementUnlockNotice[]>((client, options) => client.achievements.notices.get(options)),
+);
 
 function commandBody<Input extends object>(value: Input): Input {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid achievement request');
@@ -67,17 +81,17 @@ function commandBody<Input extends object>(value: Input): Input {
 
 export const writeAchievementVisibility = createServerFn({ method: 'POST' })
   .validator((value: AchievementVisibility) => commandBody(value))
-  .handler(async ({ data }) => {
-    const { nativeAchievement } = await import('./transport.server');
-    return nativeAchievement<{ ok: true }>(`${memberPath}/visibility`, data);
-  });
+  .handler(({ data }) =>
+    achievementRequest<{ ok: true }>((client, options) => client.achievements.visibility.post(data, options)),
+  );
 
 export const previewAchievementVersion = createServerFn({ method: 'POST' })
   .validator((value: AchievementPreviewInput) => commandBody(value))
-  .handler(async ({ data }) => {
-    const { nativeAchievement } = await import('./transport.server');
-    return nativeAchievement<AchievementRequirement[]>(`${operatorPath}/preview`, data);
-  });
+  .handler(({ data }) =>
+    achievementRequest<AchievementRequirement[]>((client, options) =>
+      client.platform.achievements.preview.post(data, options),
+    ),
+  );
 
 type OperatorWrite =
   | { operation: 'draft'; input: AchievementDraftInput }
@@ -121,8 +135,16 @@ function definitionDraft({
 
 export const writeAchievementDefinition = createServerFn({ method: 'POST' })
   .validator(operatorWrite)
-  .handler(async ({ data }) => {
-    const { nativeAchievement } = await import('./transport.server');
-    const input = data.operation === 'draft' ? definitionDraft(data.input) : data.input;
-    return nativeAchievement<{ ok: true }>(`${operatorPath}/${data.operation}`, input);
-  });
+  .handler(({ data }) =>
+    achievementRequest<{ ok: true }>((client, options) => {
+      const endpoint = client.platform.achievements;
+      switch (data.operation) {
+        case 'draft':
+          return endpoint.draft.post(definitionDraft(data.input), options);
+        case 'correct':
+          return endpoint.correct.post(data.input, options);
+        default:
+          return endpoint[data.operation].post(data.input, options);
+      }
+    }),
+  );

@@ -5,6 +5,9 @@ import accountLock from './account-lock.sql';
 import byRequest from './correction-by-request.sql';
 import award from './correction-award.sql';
 import append from './correction-append.sql';
+import { admitAchievementAccountWrites, defaultAchievementNode } from './account-admission.ts';
+
+export const removedCorrectionReason = 'Correction note removed.';
 
 export type AchievementCorrection = {
   key: string;
@@ -20,6 +23,7 @@ export async function correctAchievementAward(
   input: AchievementCorrection,
   authorize?: AchievementAuthorization,
   deadline?: number,
+  node = defaultAchievementNode,
 ): Promise<void> {
   const reason = input.reason.trim();
   const revoked = input.status === 'revoked';
@@ -29,6 +33,8 @@ export async function correctAchievementAward(
   await achievementTransaction(
     pool,
     async (client) => {
+      if (!(await admitAchievementAccountWrites(client, [input.accountId, operatorId], node)))
+        throw new AchievementNotFound('Award or operator not available');
       await accountLock.run(client, { account_id: input.accountId });
       await authorize?.(client);
       const previous = await byRequest.run(client, request);

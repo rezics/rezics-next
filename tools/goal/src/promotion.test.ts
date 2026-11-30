@@ -1,14 +1,66 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { WorkerJob } from './job.ts';
 import { firstFailure, git } from './merge.ts';
 import { promote } from './promotion.ts';
 import type { PromotionRun } from './types.ts';
-import { integrationHarness } from './test-support.ts';
+import { harness, integrationHarness } from './test-support.ts';
 
 setDefaultTimeout(30_000);
 
 const success = { passed: true, output: '', timedOut: false };
+
+test('promotion retry restores the accepted delta after reverting a released dev task', async () => {
+  const h = harness(`#!/usr/bin/env bun
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+const resumed = process.argv.includes('resume');
+if (resumed) {
+  mkdirSync('.temp', { recursive: true });
+  writeFileSync('.temp/promotion-initial.txt', readFileSync('result.txt'));
+}
+writeFileSync('result.txt', resumed ? 'repaired content' : 'accepted content');
+spawnSync('git', ['add', 'result.txt']);
+spawnSync('git', ['commit', '-qm', 'Complete fixture']);
+console.log(JSON.stringify({type:'thread.started',thread_id:'promotion-session'}));
+console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'RESULT: success'}}));
+console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:10,output_tokens:2}}));
+`);
+  const job = new WorkerJob(h.tasks, { enqueue() {} }, { deliver() {} });
+  try {
+    const task = h.tasks.dispatch(h.briefFile);
+    await job.start(task.id);
+    const ref = { taskId: task.id, attempt: h.store.task(task.id).currentAttempt };
+    const landed = git(task.worktree, 'rev-parse', 'HEAD');
+    git(h.root, 'switch', h.settings.integrationBranch);
+    const base = git(h.root, 'rev-parse', 'HEAD');
+    git(h.root, 'merge', '--ff-only', landed);
+    const origin = join(h.settings.stateDirectory, 'promotion-origin.git');
+    git(h.root, 'init', '--bare', origin);
+    git(h.root, 'remote', 'add', 'origin', origin);
+    git(h.root, 'push', 'origin', h.settings.integrationBranch);
+    h.store.updateTask(ref, (current) => {
+      current.state = 'integrated';
+      current.integratedBase = base;
+      current.integratedCommit = landed;
+      current.integratedCommits = [landed];
+    });
+    git(h.root, 'worktree', 'remove', task.worktree);
+    git(h.root, 'update-ref', '-d', 'refs/heads/' + task.branch, landed);
+    git(h.root, 'revert', '--no-edit', landed);
+    const revert = git(h.root, 'rev-parse', 'HEAD');
+    h.store.applyPromotionFailure(task.id, [], revert);
+
+    await job.start(task.id);
+    expect(h.store.task(task.id).base).toBe(revert);
+    expect(readFileSync(join(task.worktree, '.temp/promotion-initial.txt'), 'utf8')).toBe('accepted content');
+    expect(readFileSync(join(task.worktree, 'result.txt'), 'utf8')).toBe('repaired content');
+  } finally {
+    await h.disposeAsync();
+  }
+});
 
 test('a matching failure on main is classified as an environment failure through the promotion entry', async () => {
   const h = integrationHarness();
