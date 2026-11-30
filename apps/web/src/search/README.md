@@ -5,11 +5,12 @@ Below 64rem, a compact trigger opens the same input in a full-screen search surf
 replacement keeps the same search mount, draft and focus. Submitting opens the results in the same header panel
 over the current host page. The query form, the existing filter form and result controls occupy sibling regions.
 
-The expanded composer inherits the panel's `background` surface in both themes. Expanded chrome uses the panel's top
-rounding only, so the rest pill does not remain as a second card. Its separator divides entry from discovery.
-The open search panel indicates query focus. Query errors appear in the associated message, and buttons keep
-their own keyboard focus rings.
-The query input and compact entry switch to their resting appearance immediately on dismissal.
+The desktop query form paints one border, background and shadow around its query row and details.
+Its header slot and query row keep the same geometry as the lower row expands and contracts. Closing makes
+the lower row inert, keeps it mounted for the exit transition and then releases it. Reduced-motion readers
+get immediate opening and closing. The phone and results surfaces contain the same query field.
+Query errors appear in the associated message, and buttons keep their own keyboard focus rings.
+The query input and compact entry have no style transitions on dismissal.
 Keyboard-activated suggestion Retry
 restores that input when loading removes the action; the intent retires on close,
 unmount, owner change, or a reader who has moved. Official Mira tokens and danger styling retain their existing meaning.
@@ -30,6 +31,12 @@ text use the region's supplied locale. Authored Type labels keep their own langu
 invalid-input recovery copy follow the supplied page locale, with English as the fallback for an unsupported tag.
 Global search accepts drafts up to 512 UTF-8 bytes; scoped inputs keep their existing 256 UTF-16-unit cap, and
 typeahead keeps its independent 64-code-point prefix bound.
+
+Settings owns the control for the browser's Search operators preference, which defaults to enabled.
+New header text queries use that preference on routes that accept Search syntax. Committed queries, replayed
+history and authored text presets carry their existing syntax. Structured route filters and scopes remain independent.
+Ordinary prefixes keep their admitted suggestions in either mode. An operator expression skips the plain-text
+prefix loader, and unsuccessful submission shows the shared grammar diagnosis beside the query.
 
 Native suggestion pages are admitted whole before BFF truncation or type-label enrichment; invalid native data is
 dependency-unavailable, with no partial ready page. Header suggestion ownership follows query, locale, the full value of

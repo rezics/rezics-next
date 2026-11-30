@@ -9,6 +9,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageStory, pageReady, type PageStoryContext } from '../page';
 import { prepareDirectoryZoneBindings } from './directory-bindings';
+import { discoveryHomePlay, ZonePreview } from './preview';
 
 const path = `/zones/${directoryZoneFixtureIds.zones}`;
 const nextCursor = 'static-zone-sample-page-2';
@@ -69,6 +70,11 @@ async function directory({ canvasElement }: { canvasElement: HTMLElement }) {
 }
 
 export const Home: Story = {
+  render: () => <ZonePreview kind="zones" />,
+  play: discoveryHomePlay('Zones', 'The reading room', 'Find your next Zone'),
+};
+
+export const PublicHome: Story = {
   play: async (context) => {
     const { canvas, locale } = await directory(context);
     const book = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, locale).text;

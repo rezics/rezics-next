@@ -73,17 +73,19 @@ test('recent searches preserve whether the same input represented literal words 
   expect(admitsRecentDestination(advanced!, destination.replace('syntax=advanced&', ''))).toBe(false);
 });
 
-test('the expanded header shows the interpreted operands only when operators are selected', () => {
+test('the expanded header submits operator syntax without an inline preference or grammar explanation', () => {
   const state = reduceHeaderSearchState(initialHeaderSearchState(undefined, 'Lotus -red'), { type: 'focus' });
   const form = (fields: [string, string][]) =>
     renderToStaticMarkup(<HeaderSearchView id="search" state={state} locale="zh-Hant" region={null} fields={fields} />);
   const literal = form([]);
-  expect(literal).toContain('使用搜尋運算子');
+  expect(literal).not.toContain('使用搜尋運算子');
   expect(literal).not.toContain('排除 (red)');
   expect(literal).not.toContain('name="syntax"');
+  expect(literal).toContain('role="combobox"');
   const advanced = form([['syntax', 'advanced']]);
   expect(advanced).toContain('name="syntax" value="advanced"');
-  expect(advanced).toContain('排除 (red)');
+  expect(advanced).not.toContain('使用搜尋運算子');
+  expect(advanced).not.toContain('排除 (red)');
   expect(advanced).toContain('role="searchbox"');
   expect(advanced).not.toContain('role="listbox"');
 });

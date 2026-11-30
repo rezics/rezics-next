@@ -37,7 +37,7 @@ export function TopBar({
       data-zone-header-state={state}
       inert={hidden}
       className={cn(
-        'sticky top-0 z-40 border-b border-border/60 bg-background has-[[data-expanded=true]]:z-50',
+        'sticky top-0 z-40 border-b border-border/60 bg-background has-[[data-expanded=true]]:z-50 has-[[data-search-panel-closing=true]]:z-50',
         zone?.mode === 'auto-hide' && 'transition-transform duration-200 ease-out motion-reduce:transition-none',
         hidden && '-translate-y-full',
       )}

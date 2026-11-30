@@ -1,4 +1,5 @@
 import { SearchTextMeaning } from './search-text-meaning';
+import { usesQueryTextOperators } from './query-text-operators';
 import { QueryTextRecovery, queryTextDiagnosis } from './query-text-recovery';
 
 export {
@@ -1633,7 +1634,9 @@ export function SearchPage({
       data-search-overlay-settled={overlay && data?.recovery?.status !== 'loading' ? '' : undefined}
     >
       {heading ?? <PageHeading>{m.search_heading({}, options)}</PageHeading>}
-      {committedState.syntax && <SearchTextMeaning query={committedState.query} locale={locale} />}
+      {committedState.syntax && usesQueryTextOperators(committedState.query) && (
+        <SearchTextMeaning query={committedState.query} locale={locale} />
+      )}
       {hasFilterPanel ? (
         <>
           {(!overlay || constraints.length > 0 || editing) && filterEntrance}

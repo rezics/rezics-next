@@ -2,6 +2,63 @@
   max-width: 100rem;
 }
 
+#main-content:has([data-sample-zone='software']) {
+  --sample-page-light: #f1eef7;
+  --sample-page-dark: #211c2e;
+  --sample-highlight-light: linear-gradient(115deg, #d5e9fa, #d9efdc);
+  --sample-highlight-dark: linear-gradient(115deg, #243e58, #23473a);
+  --sample-collection-light: linear-gradient(120deg, #f4d7e6, #d6e5f6);
+  --sample-collection-dark: linear-gradient(120deg, #512b4d, #2a435f);
+}
+
+#main-content:has([data-sample-zone='zones']) {
+  --sample-page-light: #edf5f0;
+  --sample-page-dark: #182722;
+  --sample-highlight-light: linear-gradient(115deg, #e7efd0, #cae8df);
+  --sample-highlight-dark: linear-gradient(115deg, #394924, #204944);
+  --sample-collection-light: linear-gradient(120deg, #eae2ce, #d6e9e4);
+  --sample-collection-dark: linear-gradient(120deg, #483c2c, #244844);
+}
+
+#main-content:has([data-sample-zone='realms']) {
+  --sample-page-light: #f7edf1;
+  --sample-page-dark: #2b2029;
+  --sample-highlight-light: linear-gradient(115deg, #f8e5d1, #ecd9ed);
+  --sample-highlight-dark: linear-gradient(115deg, #573c2e, #4b3051);
+  --sample-collection-light: linear-gradient(120deg, #efd6e5, #dbe4f8);
+  --sample-collection-dark: linear-gradient(120deg, #502c49, #304362);
+}
+
+#main-content:has([data-sample-zone='games']) {
+  --sample-page-light: #eaf0fa;
+  --sample-page-dark: #182339;
+  --sample-highlight-light: linear-gradient(115deg, #f9e2c7, #f5d7dd);
+  --sample-highlight-dark: linear-gradient(115deg, #584027, #593647);
+  --sample-collection-light: linear-gradient(120deg, #d7e5f8, #d9ece0);
+  --sample-collection-dark: linear-gradient(120deg, #2d4466, #254d42);
+}
+
+#main-content:has([data-sample-zone]) {
+  --sample-page: var(--sample-page-light, var(--background));
+  --sample-card: color-mix(in oklab, var(--sample-page-light, var(--muted)) 22%, var(--background));
+  --sample-highlight: var(--sample-highlight-light, linear-gradient(115deg, #d5e7f6, #e0e9d4));
+  --sample-collection: var(--sample-collection-light, linear-gradient(120deg, #f1dbe8, #dce7f6));
+  --sample-feature-card: color-mix(in oklab, white 33%, transparent);
+  background-color: var(--sample-page);
+}
+
+.dark #main-content:has([data-sample-zone]) {
+  --sample-page: var(--sample-page-dark, var(--background));
+  --sample-card: color-mix(in oklab, var(--sample-page) 88%, white);
+  --sample-highlight: var(--sample-highlight-dark, linear-gradient(115deg, #253c59, #364831));
+  --sample-collection: var(--sample-collection-dark, linear-gradient(120deg, #4c314d, #30455d));
+  --sample-feature-card: color-mix(in oklab, black 19%, transparent);
+}
+
+.zone-sample .zone-discovery-navigation {
+  background: var(--sample-page, var(--background));
+}
+
 .zone-sample {
   --sample-accent: #30538a;
   --sample-accent-dark: #c7dbff;
@@ -23,6 +80,11 @@
 .zone-sample[data-sample-zone='realms'] {
   --sample-accent: #8c394c;
   --sample-accent-dark: #ffd4e1;
+}
+
+.zone-sample[data-sample-zone='games'] {
+  --sample-accent: #3f4b91;
+  --sample-accent-dark: #d3dfff;
 }
 
 .dark .zone-sample {
@@ -143,6 +205,20 @@
   width: 1.35rem;
   height: 1.35rem;
 }
+
+.zone-sample-avatar {
+  width: 100%;
+  height: auto;
+  border-radius: 50%;
+}
+
+.zone-sample-avatar [data-slot='avatar-fallback'] {
+  background: transparent;
+  color: inherit;
+  font-size: clamp(0.95rem, 1.8cqi, 1.3rem);
+  font-weight: 750;
+}
+
 .zone-sample-entries {
   display: grid;
   min-width: 0;

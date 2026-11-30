@@ -1,16 +1,18 @@
-import { AppWindow, Gamepad2 } from 'lucide-react';
-import { DiscoveryHome, type DiscoveryHomeData, type DiscoveryShelf } from './discovery-home';
+import { AppWindow, Gamepad, Gamepad2, MonitorPlay, Smartphone, Tablet } from 'lucide-react';
+import { DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData, type DiscoveryShelf } from './discovery-home';
+import { gameWorks } from './games-data';
 import { SampleCataloguePage, sampleListPage, samplePlatformWorks, type SampleCatalogue } from './sample-catalogue';
 import {
   SampleHeading,
   SampleLinks,
   SampleSection,
+  sampleEntries,
   sampleDestinationHref,
   type SamplePage,
   type SampleVisit,
   type SampleZone,
 } from './sample-page';
-import { recordingTask, toolIntents, toolLists, toolPlatforms, toolWorks, tools } from './software-data';
+import { toolIntents, toolLists, toolPlatforms, toolWorks, tools } from './software-data';
 
 const catalogue = {
   path: 'tools',
@@ -30,7 +32,7 @@ const catalogue = {
 const topics = { path: 'topics', title: 'Tasks' } as const;
 const allTools = { path: catalogue.path, label: catalogue.title };
 const platforms = toolPlatforms.map(({ id, label }) => ({ label, path: catalogue.path, search: { platform: id } }));
-const [desktop, mobile] = platforms;
+const mobile = platforms[1]!;
 const menu = [
   {
     label: 'Browse',
@@ -49,6 +51,70 @@ function listShelf(path: string, label = toolLists.get(path)!.title): DiscoveryS
   return { destination: { path, label }, works: toolLists.get(path)!.entries.map(({ work }) => work) };
 }
 
+const toolsById = new Map(toolWorks.map((work) => [work.id, work]));
+const picks = (ids: readonly string[]) => ids.map((id) => toolsById.get(id)!);
+
+const tabs = rankedDiscoveryTabs('tools', {
+  trending: listShelf('tools/featured').works,
+  popular: picks([
+    'paperfold',
+    'quietdesk',
+    'deskclip',
+    'tonepad',
+    'framecast',
+    'pocket-scene',
+    'batch-trail',
+    'echo-slate',
+    'archive-indexer',
+    'wavemend',
+    'relayroom',
+    'label-brush',
+  ]),
+  new: picks([
+    'pocket-scene',
+    'clip-compass',
+    'field-note',
+    'tiny-mixer',
+    'thumb-crop',
+    'studio-slate',
+    'batch-trail',
+    'loudness-panel',
+    'label-brush',
+    'window-raft',
+    'overlook-cast',
+    'harbour-capture',
+  ]),
+  updated: picks([
+    'tonepad',
+    'framecast',
+    'relayroom',
+    'wavemend',
+    'echo-slate',
+    'fable-filter',
+    'groove-notes',
+    'harmonic-fold',
+    'clip-chime',
+    'drop-marker',
+    'cueboard-live',
+    'beam-capture',
+  ]),
+});
+
+const gameTools = picks([
+  'framecast',
+  'relayroom',
+  'pocket-scene',
+  'cueboard-live',
+  'tonepad',
+  'clip-compass',
+  'echo-slate',
+  'overlook-cast',
+  'scene-lattice',
+  'beam-capture',
+  'deskclip',
+  'window-raft',
+]);
+
 const featured = [
   { work: tools.framecast, destination: { path: 'collections/recording-starter', label: 'Recording essentials' } },
   { work: tools.paperfold, destination: { path: 'guides/local-documents', label: 'Organize local documents' } },
@@ -60,46 +126,48 @@ const home = {
   catalogue: catalogue.path,
   featured,
   daily: featured,
-  tabs: [
-    { ...listShelf('tools/featured', 'More featured tools'), id: 'featured', label: 'Featured' },
-    { ...listShelf(recordingTask.path), id: 'recording', label: 'Recording' },
-    { ...listShelf('tasks/automate-tasks'), id: 'automation', label: 'Automation' },
-    {
-      id: 'alphabetical',
-      label: 'A–Z',
-      destination: { ...allTools, search: { sort: 'title' } },
-      works: [...toolWorks].sort((left, right) => left.title.localeCompare(right.title, 'en')),
-    },
-  ],
+  tabs,
   categories: toolIntents.map(({ path, label }) => listShelf(path, label)),
-  device: {
-    handheld: {
-      destination: { ...mobile!, label: 'More mobile apps' },
-      works: samplePlatformWorks(toolWorks, toolPlatforms[1]),
-    },
-    desktop: {
-      destination: { ...desktop!, label: 'More desktop apps' },
-      works: samplePlatformWorks(toolWorks, toolPlatforms[0]),
-    },
+  spotlight: {
+    title: 'On the go',
+    description: 'Tools for recording, editing and making things on your phone or tablet.',
+    marks: [Smartphone, Tablet, Smartphone],
+    destination: { ...mobile, label: 'More mobile apps' },
+    works: samplePlatformWorks(toolWorks, toolPlatforms[1]),
+  },
+  collection: {
+    title: 'We ♥ Games',
+    description: 'Find a game to play or set up the tools you play with.',
+    marks: [Gamepad, MonitorPlay, Gamepad2],
+    tabs: [
+      {
+        id: 'games',
+        label: 'Games',
+        destination: { zone: 'games', path: 'games', label: 'More Games' },
+        catalogue: 'games',
+        works: gameWorks,
+      },
+      {
+        ...listShelf('tools/emulators', 'More Emulators'),
+        catalogue: 'tools/emulators',
+        id: 'emulators',
+        label: 'Emulators',
+      },
+      {
+        ...listShelf('tools/game-launchers', 'More Game Launchers'),
+        catalogue: 'tools/game-launchers',
+        id: 'launchers',
+        label: 'Game Launchers',
+      },
+      {
+        id: 'game-tools',
+        label: 'Game Tools',
+        destination: { path: 'tools/game-tools', label: 'More Game Tools' },
+        works: gameTools,
+      },
+    ],
   },
 } satisfies DiscoveryHomeData;
-
-function SoftwareHome(visit: SampleVisit) {
-  return (
-    <DiscoveryHome
-      data={{
-        ...home,
-        related: {
-          title: 'We ♥ Games',
-          description: 'Browse games by genre, platform or how you like to play.',
-          action: { label: 'Explore Games', href: visit.zoneHref('games') },
-          icon: Gamepad2,
-        },
-      }}
-      visit={visit}
-    />
-  );
-}
 
 function SoftwareTopics(visit: SampleVisit) {
   return (
@@ -122,7 +190,7 @@ function SoftwareTopics(visit: SampleVisit) {
 }
 
 const pages = new Map<string, SamplePage>([
-  ['', { title: 'Software', render: SoftwareHome }],
+  ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
   [
     catalogue.path,
     { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
@@ -134,6 +202,13 @@ const homePaths = new Set([...home.categories, ...featured].map(({ destination }
 for (const [path, list] of toolLists) {
   pages.set(path, sampleListPage(list, catalogue, homePaths.has(path)));
 }
+for (const tab of tabs) {
+  pages.set(
+    tab.destination.path,
+    sampleListPage({ title: `${tab.label} tools`, entries: sampleEntries(tab.works) }, catalogue),
+  );
+}
+pages.set('tools/game-tools', sampleListPage({ title: 'Game Tools', entries: sampleEntries(gameTools) }, catalogue));
 
 export const softwarePreview: SampleZone = {
   name: 'Software',
