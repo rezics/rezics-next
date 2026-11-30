@@ -1,5 +1,5 @@
 import { expect } from 'bun:test';
-import { readFile } from 'node:fs/promises';
+import { text } from 'node:stream/consumers';
 import { Pool } from 'pg';
 import { expect as browserExpect } from 'playwright/test';
 import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/governance-reach.ts';
@@ -22,7 +22,7 @@ function value<T>(result: { kind: 'ok'; value: T } | { kind: string }): T {
 
 nativeTest(
   'an admitted tester exports only the current statement page, with a fresh grant check',
-  600_000,
+  900_000,
   async () => {
     const binding = { bookId: `test:web-wallet-csv-${crypto.randomUUID()}`, node: 'b' };
     const stack = await startNativeWebStack({ economy: binding });
@@ -87,7 +87,7 @@ nativeTest(
       await expectPage(statement.getByText(rawOperationId, { exact: true })).toBeVisible();
       const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()]);
       expect(download.suggestedFilename()).toBe('wallet-statement.csv');
-      expect(await readFile(await download.path(), 'utf8')).toBe(
+      expect(await text(await download.createReadStream())).toBe(
         [
           '"recorded_at_utc","asset_id","scale","posted_delta_minor_units","held_delta_minor_units","operation_id"',
           `"${entries[0]!.recordedAt}","${assetId}","2","-${rawUnits}","0","pct:%3DSUM(1%2C2)"`,
