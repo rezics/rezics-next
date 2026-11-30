@@ -1,0 +1,59 @@
+name: Deploy Storybook
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and validate without publishing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storybook-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    environment:
+      name: storybook
+      url: https://storybook.rezics.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rezics-bun
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Validate deployment
+        if: inputs.dry_run == true
+        run: bun run --cwd apps/web storybook:deploy --local --dry-run
+      - name: Publish and check the live catalogue
+        if: inputs.dry_run != true
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          current_dev="$(git ls-remote --exit-code origin refs/heads/dev | cut -f1)"
+          if [[ "$current_dev" != "$GITHUB_SHA" ]]; then
+            echo "Skipping $GITHUB_SHA because dev has advanced to $current_dev."
+            exit 0
+          fi
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN in the storybook GitHub environment to publish."
+            exit 1
+          fi
+          bun run --cwd apps/web storybook:deploy --local
+          for index in index.json ui/index.json; do
+            curl --fail --silent --show-error --max-time 30 "https://storybook.rezics.com/$index" |
+              jq --exit-status '.entries | type == "object" and length > 0' > /dev/null
+            echo "Verified $index"
+          done

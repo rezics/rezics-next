@@ -101,11 +101,21 @@ atomically replacing the local deployment directory. Generic check-artifact file
 The focused boundary regression is `apps/web/tests/storybook-archive.test.ts`; successful transport does not establish
 native product acceptance or visual review.
 
-Routine publication is a finite program, not a resident model worker. Run `bun run --cwd apps/web storybook:deploy`
-from the selected clean snapshot; it builds, returns the archive, deploys and checks the live revision. A manager
-assigns source repair only when the program fails or its behavior must change. Keep one publication process at a
-time and retain its terminal result. Smoke, interaction and visual checks run independently after deployment;
-`bun apps/web/scripts/storybook-smoke.ts` runs the retained smoke scenarios. Tests do not block review publication.
+The [Deploy Storybook workflow](../../.github/workflows/storybook-deploy.yml) publishes on pushes to `dev`. It checks
+out the triggering commit, runs publication on the GitHub runner and verifies the live commit and both public
+catalogue indexes. Runs publish one at a time. If several pushes arrive, a newer pending run can replace an older
+one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
+
+Store the dedicated Cloudflare `CLOUDFLARE_API_TOKEN` as a secret in the repository's `storybook` GitHub environment.
+Allow deployments to that environment from `dev`. Use the Cloudflare **Edit Cloudflare Workers** token template
+scoped to the REZICS account and the `rezics.com` zone for the custom domain. Wrangler reads the account ID from
+[`storybook.wrangler.jsonc`](../../apps/web/storybook.wrangler.jsonc).
+[Cloudflare CI authentication](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+
+For a manual publication, run `bun run --cwd apps/web storybook:deploy` from the selected clean snapshot. The
+program builds, returns the archive, deploys and checks the live revision. Keep one publication process at a time
+and retain its terminal result. Smoke, interaction and visual checks run independently after deployment.
+`bun apps/web/scripts/storybook-smoke.ts` runs the retained smoke scenarios.
 
 ## Agent access
 

@@ -203,14 +203,13 @@ This runs Wrangler's local `deploy --dry-run` validation and prints that no vers
 
 ## Publishing after dev advances
 
-The holder of the Cloudflare credentials publishes from a clean checkout of the current dev head. Check the review
-site against that checkout with:
+GitHub Actions publishes the review site on pushes to `dev`. See the
+[Storybook publication runbook](../../../docs/development/storybook.md#publication-transport) for CI credentials
+and manual deployment. Check the review site against a local checkout with:
 
 ```sh
 bun run --cwd apps/web storybook:deploy --status
 ```
 
-Exit 3 means the review site is stale; run `storybook:deploy` to publish. Exit 0 means it is current. Exit 2 means
-the live build could not be read; check the domain before deploying. Run this check after each dev advance that changes
-`apps/web` or `packages/ui`, and at least once a day while work lands. `--force` republishes the same commit, for
-example after a Wrangler config change.
+Exit 0 means the site is current, exit 3 means it serves a different commit, and exit 2 means its revision could not
+be read. Use `--force` with a manual deployment to publish the same commit again.

@@ -180,6 +180,7 @@ export async function validateStorybook(localPublicationCommit?: string): Promis
   const commit = getCurrentCommit();
   const archive = resolve(root, '.temp/storybook-publication/validated-output.archive');
   const validationEnvironment = { ...process.env };
+  delete validationEnvironment.CLOUDFLARE_API_TOKEN;
   delete validationEnvironment[localStorybookPublicationRevisionEnvironment];
   delete validationEnvironment.STORYBOOK_SOURCE_ONLY_PUBLICATION;
   if (localPublicationCommit)
