@@ -5464,6 +5464,8 @@
   "library_collection_draft_navigation_title": "Quitter ce brouillon de collection ?",
   "library_collection_draft_navigation_unsaved": "Vous avez des modifications non enregistrées dans la collection.",
   "library_collection_edit": "Modifier",
+  "library_collection_hide_finished_books": "Masquer les livres terminés sur cette page",
+  "library_collection_all_finished_hidden": "Le filtre masque tous les livres de cette page.",
   "library_collection_empty": "Cette collection ne contient pas encore de fiches.",
   "library_collection_export_copied": "ItemList copiée.",
   "library_collection_export_copy": "Copier l’ItemList",

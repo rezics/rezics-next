@@ -5643,6 +5643,8 @@
   "library_collection_draft_navigation_title": "Leave this Collection draft?",
   "library_collection_draft_navigation_unsaved": "You have unsaved Collection changes.",
   "library_collection_edit": "Edit",
+  "library_collection_hide_finished_books": "Hide finished books on this page",
+  "library_collection_all_finished_hidden": "The filter hides all books on this page.",
   "library_collection_empty": "This collection has no members yet.",
   "library_collection_export_copied": "ItemList copied.",
   "library_collection_export_copy": "Copy ItemList",

@@ -5464,6 +5464,8 @@
   "library_collection_draft_navigation_title": "컬렉션 초안에서 나갈까요?",
   "library_collection_draft_navigation_unsaved": "컬렉션에 저장하지 않은 변경 사항이 있습니다.",
   "library_collection_edit": "편집",
+  "library_collection_hide_finished_books": "이 페이지에서 다 읽은 책 숨기기",
+  "library_collection_all_finished_hidden": "필터가 이 페이지의 모든 책을 숨겼습니다.",
   "library_collection_empty": "이 컬렉션에는 아직 항목이 없습니다.",
   "library_collection_export_copied": "ItemList를 복사했습니다.",
   "library_collection_export_copy": "ItemList 복사",

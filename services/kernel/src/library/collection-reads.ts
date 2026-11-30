@@ -1217,7 +1217,7 @@ export function createCollectionReads(
         facts =
           rows.length !== result.members.length
             ? { state: 'unavailable', reason: 'identity', retryable: true }
-            : await dependencies.viewerPersonalActions(viewer, rows, STANDARD_QUESTION_ID, deadline);
+            : await dependencies.viewerPersonalActions(viewer, rows, STANDARD_QUESTION_ID, deadline, true);
       }
       if (subjectsCurrent && !(await subjectsCurrent()))
         facts = { state: 'unavailable', reason: 'currentness', retryable: true };

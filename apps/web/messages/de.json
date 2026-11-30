@@ -5464,6 +5464,8 @@
   "library_collection_draft_navigation_title": "Diesen Sammlungsentwurf verlassen?",
   "library_collection_draft_navigation_unsaved": "Du hast ungespeicherte Änderungen an der Sammlung.",
   "library_collection_edit": "Bearbeiten",
+  "library_collection_hide_finished_books": "Abgeschlossene Bücher auf dieser Seite ausblenden",
+  "library_collection_all_finished_hidden": "Der Filter blendet alle Bücher auf dieser Seite aus.",
   "library_collection_empty": "Diese Sammlung hat noch keine Einträge.",
   "library_collection_export_copied": "ItemList kopiert.",
   "library_collection_export_copy": "ItemList kopieren",

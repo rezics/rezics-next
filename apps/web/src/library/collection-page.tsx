@@ -122,6 +122,7 @@ import {
   collectionViewerFactForMember,
   collectionViewerHasPersonalAction,
   collectionViewerProjection,
+  completedBookPositions,
   type CollectionViewerProjection,
 } from './collection-viewer/model';
 import { BulkFilteredAdd } from './bulk-filtered-add-view';
@@ -2713,6 +2714,22 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   const locale = getLocale();
   const pageKey = suppliedPageKey ?? collectionReadingPageKey(currentHref, currentHref ?? '/', 0, members);
   const positionScope = suppliedPositionScope ?? collectionPositionScopeFromAddress(currentHref);
+  const completedPositions = completedBookPositions(pageReady ? viewerProjection : undefined, members);
+  const [finishedFilter, setFinishedFilter] = useState<{
+    pageKey: string;
+    source: object | undefined;
+    rows: Extract<CollectionViewerProjection, { state: 'current' }>['rows'];
+  }>();
+  const hideFinished =
+    pageReady &&
+    viewerProjection?.state === 'current' &&
+    finishedFilter !== undefined &&
+    finishedFilter.pageKey === pageKey &&
+    finishedFilter.source === returnSource &&
+    finishedFilter.rows === viewerProjection.rows;
+  useEffect(() => {
+    if (!hideFinished) setFinishedFilter(undefined);
+  }, [hideFinished]);
   const { admitReferenceReturn, missingOccurrence } = useCollectionComparisonReturn(
     members,
     currentHref,
@@ -2752,7 +2769,9 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     }
   }, [selectionCurrent]);
 
+  const visibleMemberCount = members.length - (hideFinished ? completedPositions.size : 0);
   const items = members.map((member, index) => {
+    if (hideFinished && completedPositions.has(index)) return null;
     const subject = member.subject;
     // Render-only keys never create native occurrence identity for a filtered projection.
     const key = member.id ? `occurrence:${member.id}` : `display-only:${index}`;
@@ -2847,21 +2866,43 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     }
   };
 
-  if (!items.length && !missingOccurrence) return null;
+  if (!visibleMemberCount && !missingOccurrence && !completedPositions.size) return null;
 
   return (
     <section aria-label={m.library_collection_members()} data-slot="collection-reading-region" className="space-y-3">
+      {completedPositions.size > 0 && viewerProjection?.state === 'current' ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={hideFinished}
+            onChange={(event) => {
+              setFinishedFilter(
+                event.currentTarget.checked
+                  ? { pageKey, source: returnSource, rows: viewerProjection.rows }
+                  : undefined,
+              );
+              if (event.currentTarget.checked && completedPositions.has(selectedIndex)) setSelection(undefined);
+            }}
+          />
+          {m.library_collection_hide_finished_books()}
+        </label>
+      ) : null}
+      {hideFinished && !visibleMemberCount ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.library_collection_all_finished_hidden()}
+        </p>
+      ) : null}
       {missingOccurrence ? (
         <p role="status" data-collection-return="missing-occurrence" className="text-sm text-muted-foreground">
           {m.library_collection_return_missing_occurrence()}
         </p>
       ) : null}
-      {items.length ? (
+      {visibleMemberCount ? (
         <p data-slot="collection-reading-position-scope" className="text-sm text-muted-foreground">
           {collectionPositionScopeMessage(positionScope)}
         </p>
       ) : null}
-      {items.length === 0 ? null : layout === 'grid' ? (
+      {visibleMemberCount === 0 ? null : layout === 'grid' ? (
         <div
           role="list"
           className="min-w-0"

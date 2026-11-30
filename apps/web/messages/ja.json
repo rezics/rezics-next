@@ -5464,6 +5464,8 @@
   "library_collection_draft_navigation_title": "コレクションの下書きから離れますか？",
   "library_collection_draft_navigation_unsaved": "コレクションに未保存の変更があります。",
   "library_collection_edit": "編集",
+  "library_collection_hide_finished_books": "このページの読了済みの本を非表示にする",
+  "library_collection_all_finished_hidden": "このページの本はすべてフィルターで非表示になっています。",
   "library_collection_empty": "このコレクションにはまだ項目がありません。",
   "library_collection_export_copied": "ItemList をコピーしました。",
   "library_collection_export_copy": "ItemList をコピー",
