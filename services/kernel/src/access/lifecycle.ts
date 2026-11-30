@@ -1523,7 +1523,11 @@ export function createLifecycleInternals(
               }),
             ),
           );
-          return { accountId: input.accountId, receiptId: input.receiptId, minimumAuthnEpoch: input.minimumAuthnEpoch };
+          return {
+            accountId: input.accountId,
+            receiptId: input.receiptId,
+            minimumAuthnEpoch: String(input.minimumAuthnEpoch),
+          };
         },
       );
     },
