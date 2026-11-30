@@ -189,7 +189,7 @@ export const MEMBERS_PREPARATION_LOCAL_COST = Object.freeze({
   },
   idlePage: {
     candidateKeys: 0,
-    nativeRows: 16,
+    nativeRows: 18,
     identityMetadataRows: 0,
     emptySeeks: 2,
     nativePoints: 2,

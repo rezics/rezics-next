@@ -478,6 +478,61 @@ function nativePreparationWork(context: WorkContext): NativePreparationWork {
   return factory(context);
 }
 
+type IdleRow = PreparationLocator & { lastReadAt: string };
+type IdleScope = number | 'due';
+type IdleSweep = { root: string; segment: number; partition: IdleScope; cutoff: string; after: IdleRow | null };
+type IdlePage = IdleRow[] | { due: IdleRow[] };
+
+export async function runMembersPreparationIdleSegment(
+  input: IdleSweep,
+  page: (scope: IdleScope, cutoff: string, after: IdleRow | null) => Promise<IdlePage>,
+  drain: (locator: PreparationLocator) => Promise<void>,
+  resume: (input: IdleSweep) => Promise<void>,
+): Promise<void> {
+  let { partition, after } = input;
+  for (let pages = 0; pages < 8 && (partition === 'due' || partition < 4096); pages++) {
+    const result = await page(partition, input.cutoff, after);
+    if (Array.isArray(result)) {
+      // DBOS may replay a completed partition-local page. Keep its original step order and continuation input.
+      if (partition === 'due') throw new Error('Unexpected partition-local page for a global idle sweep');
+      for (const locator of result) await drain(locator);
+      if (result.length < 8) {
+        partition++;
+        after = null;
+      } else {
+        after = result.at(-1)!;
+      }
+      continue;
+    }
+    const rows = result.due.slice(0, 8);
+    for (const locator of rows) await drain(locator);
+    if (result.due.length <= 8) return;
+    partition = 'due';
+    after = rows[rows.length - 1]!;
+  }
+  if (partition === 'due' || partition < 4096) await resume({ ...input, partition, after, segment: input.segment + 1 });
+}
+
+export async function readMembersPreparationIdlePage(
+  connection: Parameters<typeof idle.run>[0],
+  scope: IdleScope,
+  cutoff: string,
+  cursor: IdleRow | null,
+): Promise<{ due: IdleRow[] }> {
+  // An unrecorded legacy step starts one global pass. Its old partition cursor has a different order.
+  const after = scope === 'due' ? cursor : null;
+  const nil = '00000000-0000-0000-0000-000000000000';
+  const due = await idle.run(connection, {
+    cutoff,
+    after_at: after?.lastReadAt ?? '-infinity',
+    after_route: after?.route ?? -1,
+    after_owner: after?.ownerAccountId ?? nil,
+    after_collection: after?.collectionId ?? nil,
+    after_episode: after?.episodeId ?? nil,
+  });
+  return { due };
+}
+
 export async function registerMembersPreparationWork(context: WorkContext): Promise<void> {
   const deps: Dependencies = {
     pool: context.pool,
@@ -509,25 +564,13 @@ export async function registerMembersPreparationWork(context: WorkContext): Prom
     { name: 'library.membersPreparation' },
   );
 
-  type After = PreparationLocator & { lastReadAt: string };
   const sweepPage = DBOS.registerStep(
-    async (partition: number, cutoff: string, after: After | null) =>
-      withConnection(deps.pool, (connection) =>
-        idle.run(connection, {
-          partition,
-          cutoff,
-          after_at: after?.lastReadAt ?? null,
-          after_route: after?.route ?? null,
-          after_owner: after?.ownerAccountId ?? null,
-          after_collection: after?.collectionId ?? null,
-          after_episode: after?.episodeId ?? null,
-        }),
-      ),
+    (scope: IdleScope, cutoff: string, after: IdleRow | null) =>
+      withConnection(deps.pool, (connection) => readMembersPreparationIdlePage(connection, scope, cutoff, after)),
     { name: 'library.membersPreparation.idlePage', ...COMMAND_STEP_RETRIES },
   );
-  type Sweep = { root: string; segment: number; partition: number; cutoff: string; after: After | null };
   const resume = DBOS.registerStep(
-    async (input: Sweep) => {
+    async (input: IdleSweep) => {
       await deps.client.enqueue(
         {
           workflowName: 'library.membersPreparation.idleSegment',
@@ -540,19 +583,7 @@ export async function registerMembersPreparationWork(context: WorkContext): Prom
     },
     { name: 'library.membersPreparation.idleContinue', ...COMMAND_STEP_RETRIES },
   );
-  const segment = async (input: Sweep) => {
-    let { partition, after } = input;
-    for (let pages = 0; pages < 8 && partition < 4096; pages++) {
-      const page = await sweepPage(partition, input.cutoff, after);
-      for (const locator of page) await drain(locator);
-      after = page.at(-1) ?? null;
-      if (page.length < 8) {
-        partition++;
-        after = null;
-      }
-    }
-    if (partition < 4096) await resume({ ...input, partition, after, segment: input.segment + 1 });
-  };
+  const segment = (input: IdleSweep) => runMembersPreparationIdleSegment(input, sweepPage, drain, resume);
   DBOS.registerWorkflow(segment, { name: 'library.membersPreparation.idleSegment' });
   const captureCutoff = DBOS.registerStep(async () => deps.clock().toISOString(), {
     name: 'library.membersPreparation.idleCutoff',

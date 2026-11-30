@@ -10198,6 +10198,13 @@ CREATE INDEX list_import_mal_expiry ON library.list_import_mal USING btree (expi
 
 
 --
+-- Name: members_preparation_due; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX members_preparation_due ON library.members_preparation USING btree (state, last_read_at, route, owner_account_id, collection_id, episode_id);
+
+
+--
 -- Name: members_preparation_expiry; Type: INDEX; Schema: library; Owner: -
 --
 

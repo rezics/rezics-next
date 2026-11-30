@@ -151,7 +151,13 @@ a stale touch never extends or replaces an expired episode. The request retires 
 HEADERS, deleting no result row and performing no arbitrary result/history cascade. Needed cleanup locators belong
 to the SAME bounded batch intent as new admissions, with durable cleanup continuation if a page cannot drain them.
 No permanent abandoned-history exception is created. Idle maintenance must eventually retire and drain untouched
-expired episodes through the later bounded producer, even without another request.
+expired episodes through the bounded producer, even without another request. The ten-minute sweep fixes its
+cutoff once and seeks two ranges of the state/time index: live headers at least 24 hours old and all retired
+headers. Each page drains up to eight locators in (last read time, route, owner, collection, episode) order. A
+ninth locator establishes that another page is needed. Only a segment with work beyond its eighth page enqueues
+a continuation. Selection grants no cleanup authority. The step rechecks current native time and lifecycle
+under its owner and episode locks. During rollout, recorded partition pages replay their original dispatches.
+The first unrecorded page starts a global pass so a partition cursor cannot skip due work.
 
 The native body uses uniqueness `INSERT ... ON CONFLICT DO NOTHING RETURNING` to decide which episodes were CREATED.
 Only the creating transaction may enqueue. A collision must recheck exact basis/current episode; transaction retry
