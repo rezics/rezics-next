@@ -637,8 +637,10 @@ Turning an optional kind off affects future optional sends, not old inbox entrie
 Preserve effective defaults, null-reset merge patch, shared `expectedVersion` CAS, idempotency and self-only
 session/CSRF behavior. A matching receipt is historical acknowledgement, not current readback. Web must keep an
 ambiguous save distinct from Saved, retain its original input/key for resolution and use fresh GET/replay as
-appropriate; failures cannot fabricate effective defaults. Unavailable unread data must be distinct from real
-zero. Current count measures capped stored candidates, not the Access-filtered visible inbox population.
+appropriate. When a current catalogue is available during restore-defaults review, the draft shows its defaults
+for optional kinds. Sending a reviewed reset requires current reset advice. Failures cannot fabricate effective
+defaults. Unavailable unread data must be distinct from real zero. Current count measures capped stored
+candidates, not the Access-filtered visible inbox population.
 
 Reading, notification and shelf preferences share one current envelope and version. Reading defaults are
 `spoilerLevel: 0` and `suitability: blur`; supported spoiler levels are 0/1/2 and suitability is blur/show. Summaries
