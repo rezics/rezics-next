@@ -630,7 +630,10 @@ function MountedSubjectRatingControl({
       (async () => {
         const { changeQuestionBoundRating } = await import('./rating-actions');
         if (!mounted.current || !binding.isCurrent()) return 'rejected';
-        return changeQuestionBoundRating({ data: request });
+        return changeQuestionBoundRating({
+          data: request,
+          headers: { 'X-CSRF-Token': request.expectedCredential },
+        });
       });
     const original = Object.freeze({ request, sender, binding });
     pendingCommand.current = original;

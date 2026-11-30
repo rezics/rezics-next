@@ -448,7 +448,7 @@ export async function writeRatingVote(
   const vote = client.subjects({ id: input.subjectId }).ratings({ questionId: input.questionId }).vote;
   const headers = {
     authorization: input.authorization,
-    'idempotency-key': input.idempotencyKey,
+    'idempotency-key': JSON.stringify(input.idempotencyKey),
     ...(input.observation ? { 'x-rating-observation': JSON.stringify(input.observation) } : {}),
   };
   try {
