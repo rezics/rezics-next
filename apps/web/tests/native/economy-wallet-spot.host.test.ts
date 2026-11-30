@@ -210,6 +210,7 @@ nativeTest(
       );
       expect(match.fillIds).toHaveLength(1);
       const fillId = match.fillIds[0]!;
+      await stack.authPersona('alice', 'renew');
       const orderRead = await stack.kernel(`${ordersPath}/${orderId}`, {}, 'alice');
       expect(orderRead.status).toBe(200);
       const order = (await orderRead.json()) as { sequence: string };
@@ -232,6 +233,7 @@ nativeTest(
       expect(linkedUrl.pathname).toBe('/en/economy/wallet');
       expect(linkedUrl.searchParams.get('asset')).toBe(programme.assetId);
 
+      await stack.authPersona('alice', 'renew');
       const fills = await stack.kernel(`${ordersPath}/${orderId}/fills`, {}, 'alice');
       expect(fills.status).toBe(200);
       const body = (await fills.json()) as {
@@ -264,6 +266,7 @@ nativeTest(
         [`${ordersPath}/${orderId}/cancel`, 200],
       ]);
 
+      await stack.authPersona('governor', 'renew');
       await setEconomyGrant(stack, buyer.accountId, 'revoke');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await expectPage(page.getByRole('alert').getByText('Economy is unavailable for this account.')).toBeVisible();
