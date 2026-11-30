@@ -1,0 +1,284 @@
+import { expect } from 'bun:test';
+import { expect as browserExpect } from 'playwright/test';
+import type { Locator } from 'playwright';
+import { planReads, platformRegistry } from '@rezics/composition';
+import { bundledDigest } from '@rezics/definitions/bundled';
+import { slug } from '@rezics/definitions/slug';
+import { fromPlainText } from '@rezics/document';
+import { nativeTypeListPage } from '../../src/features/pages/type-list-page-admission.ts';
+import { copyStarter } from '../../src/features/zones/manage/starters.ts';
+import { parseLegacySearchPage } from '../../src/search/discovery.ts';
+import type { ZonePageResponse } from '../../../../services/kernel/src/zones/contract.ts';
+import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { pageReady, problemCode } from './book-catalogue-browser.ts';
+import { grantGlobalCatalogueWrite } from './library-navigation-fixture.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { prepareNativeWebSearch } from './search-fixture.ts';
+import { startNativeWebStack, type NativeWebStack } from './stack.ts';
+
+const lifecycle = new NativeTestLifecycle('Books Zone catalogue');
+let stack: NativeWebStack;
+let auth: NativeAuthStack;
+
+nativeBeforeAll(lifecycle, 360_000, async () => {
+  await prepareNativeWebSearch('books-zone');
+  await prepareNativeAuthMessages();
+  stack = await startNativeWebStack({ bundledClient: true });
+  auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
+});
+nativeAfterAll(lifecycle, 180_000);
+
+async function payload<T>(response: Response, status: number, operation: string): Promise<T> {
+  const body: unknown = await response.json();
+  expect(response.status, `${operation} (problem: ${problemCode(body) ?? 'none'})`).toBe(status);
+  return body as T;
+}
+
+function write(body: object, revision?: string): RequestInit {
+  return {
+    method: revision === undefined ? 'POST' : 'PUT',
+    headers: {
+      'content-type': 'application/json',
+      'idempotency-key': JSON.stringify(crypto.randomUUID()),
+      ...(revision === undefined ? {} : { 'if-match': JSON.stringify(revision) }),
+    },
+    body: JSON.stringify(body),
+  };
+}
+
+function readPage(
+  readPath: string,
+  target: { route: string } | { subject: string },
+  viewer?: 'alice',
+  cursor?: string,
+) {
+  const url = cursor === undefined ? readPath : `${readPath}?${new URLSearchParams({ cursor })}`;
+  return stack.kernel(
+    url,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ target, languages: ['en'] }),
+    },
+    viewer,
+  );
+}
+
+async function browseBooks(readPath: string, route: string): Promise<ZonePageResponse> {
+  const cursors = new Set<string>();
+  let cursor: string | undefined;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const response = await readPage(readPath, { route }, 'alice', cursor);
+    if (response.status !== 202) return payload(response, 200, `admitted Books ${route || 'home'}`);
+    const progress = await payload<{ next: string }>(response, 202, 'native Books page preparation');
+    expect(progress.next).toMatch(/^[A-Za-z0-9_-]{1,4864}$/);
+    expect(cursors.has(progress.next), 'native page preparation advances').toBe(false);
+    cursors.add(progress.next);
+    cursor = progress.next;
+  }
+  throw new Error('Books Zone did not deliver a complete page after following its native preparation cursors');
+}
+
+async function subject(type: 'schema:Book' | 'schema:BookSeries', title: string, synopsis: string) {
+  const { subject } = await payload<{ subject: { id: string; type: string } }>(
+    await stack.kernel(
+      '/v1/subjects',
+      write({
+        type,
+        labels: { en: title },
+        statements: {
+          'schema:abstract': [
+            {
+              property: { id: 'schema:abstract' },
+              value: {
+                type: 'value',
+                content: { document: fromPlainText(synopsis), language: 'en', licence: 'CC-BY-4.0' },
+              },
+              references: [
+                {
+                  parts: [
+                    {
+                      property: { id: 'schema:url' },
+                      value: { type: 'value', content: 'https://example.org/fixtures/books-zone' },
+                    },
+                  ],
+                },
+              ],
+              qualifiers: [],
+              rank: 'normal',
+            },
+          ],
+        },
+      }),
+      'alice',
+    ),
+    201,
+    `create released ${type}`,
+  );
+  expect(subject.type).toBe(type);
+  return subject.id;
+}
+
+const memberPaths = (list: Locator) =>
+  list
+    .locator('a[data-slot="cover-card-title"]:visible')
+    .evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
+
+nativeTest(
+  'a signed-in reader opens a released Book from its configured Zone and returns to the same list',
+  240_000,
+  async () => {
+    // The saved scope and subject types come from the exact definitions loaded by the running Kernel.
+    const active = await payload<{ digest: string }>(
+      await stack.kernel('/v1/definitions/active'),
+      200,
+      'active release',
+    );
+    expect(active.digest).toBe(bundledDigest);
+    const { release } = await payload<{
+      release: { types: Record<string, unknown>; filters: Record<string, unknown> };
+    }>(
+      await stack.kernel(`/v1/definitions/releases/${encodeURIComponent(active.digest)}`),
+      200,
+      'read active released definitions',
+    );
+    expect(release.types['schema:Book']).toBeDefined();
+    expect(release.filters['book/all']).toMatchObject({ filter: { type: { in: ['schema:Book'] } } });
+
+    const owner = await stack.authPersona('alice');
+    await payload(
+      await grantGlobalCatalogueWrite(stack, owner.accountId, ['subject:create', 'zone:create']),
+      201,
+      'grant fixture creation',
+    );
+    const marker = `bookszone${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const title = `The Reed Atlas ${marker}`;
+    const synopsis = 'A marsh surveyor records the places where migrating birds return each spring.';
+    const work = await subject('schema:Book', title, synopsis);
+    const outside = await subject(
+      'schema:BookSeries',
+      `Glass Footpaths ${marker}`,
+      'A series of coastal field guides.',
+    );
+    await browserExpect
+      .poll(
+        async () => {
+          const response = await stack.kernel('/v1/subjects:search', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ text: marker, languages: ['en'] }),
+          });
+          const body: unknown = await response.json();
+          const subjects = parseLegacySearchPage(body)?.subjects;
+          return {
+            status: response.status,
+            problem: problemCode(body),
+            work: subjects?.find(({ id }) => id === work)?.type,
+          };
+        },
+        { timeout: 90_000, message: 'the real Search index prepares the seeded Book' },
+      )
+      .toMatchObject({ status: 200, work: 'schema:Book' });
+    expect((await stack.kernel(`/v1/subjects/${outside}`)).status, 'negative control is a readable Subject').toBe(200);
+
+    // Use the registered Books starter through the normal owner create and conditional configuration paths.
+    const configuration = copyStarter('book')!;
+    expect(configuration.labels.en).toBe('Books');
+    expect(configuration.scope).toContain('book/all');
+    const { zone } = await payload<{ zone: { id: string; revision: string } }>(
+      await stack.kernel('/v1/zones', write({ configuration, mounts: [], visibility: 'private' }), 'alice'),
+      201,
+      'create private Books Zone',
+    );
+    const settings = `/v1/zones/${zone.id}/configuration`;
+    const saved = await payload<{ zone: { revision: string } }>(
+      await stack.kernel(settings, write({ configuration, mounts: [] }, zone.revision), 'alice'),
+      200,
+      'save configured Books Zone',
+    );
+    const readPath = `/v1/zones/${zone.id}:readPage`;
+    expect(
+      await payload(await readPage(readPath, { route: 'works' }), 404, 'anonymous Zone concealment'),
+    ).toMatchObject({ code: 'not_found' });
+    expect(
+      await payload(await readPage(readPath, { route: 'works' }, 'alice'), 403, 'owner needs a source grant'),
+    ).toMatchObject({ code: 'platform_closed' });
+    await payload(
+      await grantGlobalCatalogueWrite(stack, owner.accountId, ['gate:zone_sources']),
+      201,
+      'grant source access',
+    );
+
+    const nativeSection = await browseBooks(readPath, 'works');
+    expect(nativeSection.zone).toMatchObject({ id: zone.id, revision: saved.zone.revision, visibility: 'private' });
+    const plan = planReads(platformRegistry, nativeSection.document, { subject: null });
+    const key = plan.nodes.works!;
+    const read = nativeSection.reads[key];
+    expect(read?.status, 'the TypeList owns its native read slot').toBe(200);
+    const listProps = nativeSection.document.content.find(({ type }) => type === 'TypeList')?.props;
+    expect(listProps).toBeDefined();
+    const nativeList = nativeTypeListPage(plan.reads[key], read?.body, listProps!);
+    expect(nativeList?.subjects).toContainEqual(expect.objectContaining({ id: work, type: 'schema:Book' }));
+    expect(nativeList?.subjects.some(({ id }) => id === outside)).toBe(false);
+    expect(
+      await payload(await readPage(readPath, { subject: outside }, 'alice'), 404, 'out-of-scope direct Subject'),
+    ).toMatchObject({ code: 'not_found' });
+
+    const session = await auth.signIn('alice');
+    const browser = session.continueOnPage();
+    const home = `/en/zones/${zone.id}`;
+    const section = `${home}/works`;
+    const scopedWork = `${home}/subjects/${work}`;
+    await browser.goto(stack.web + home, { waitUntil: 'domcontentloaded' });
+    await pageReady(browser, 'Books Zone home');
+    await browserExpect(browser.getByRole('heading', { level: 1, name: 'Books', exact: true })).toBeVisible();
+    const enter = browser.getByRole('region', { name: 'Browse works', exact: true }).locator(`a[href="${section}"]`);
+    await enter.focus();
+    await browser.keyboard.press('Enter');
+    await browser.waitForURL(stack.web + section);
+    await browserExpect(browser.getByRole('heading', { level: 1, name: 'All books', exact: true })).toBeVisible();
+    const list = browser.getByRole('region', { name: 'Book works', exact: true });
+    const workLink = list.locator(`a[data-slot="cover-card-title"][href^="${scopedWork}?"]:visible`);
+    await browserExpect(workLink).toBeVisible();
+    const originalRows = await memberPaths(list);
+    expect(originalRows).toContain(scopedWork);
+    expect(originalRows).not.toContain(`${home}/subjects/${outside}`);
+    const entry = new URL((await workLink.getAttribute('href'))!, stack.web);
+    expect(entry.pathname).toBe(scopedWork);
+    expect(entry.searchParams.getAll('via')).toEqual([section]);
+
+    // Work cards open a native tab. The global canonical URL and the scoped return serve different jobs.
+    await workLink.focus();
+    const [reader] = await Promise.all([browser.waitForEvent('popup'), browser.keyboard.press('Enter')]);
+    await reader.waitForURL(entry.href);
+    await browserExpect(reader.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
+    await browserExpect(reader.getByText(synopsis, { exact: true }).first()).toBeVisible();
+    const canonical = await reader.locator('link[rel="canonical"]').getAttribute('href');
+    expect(new URL(canonical!, stack.web).pathname).toBe(`/en/subjects/${work}/${slug(title)}`);
+    const back = reader.locator(`[data-zone-shell] > header > a[href="${section}"]`);
+    await browserExpect(back).toBeVisible();
+    await back.focus();
+    await reader.keyboard.press('Enter');
+    await reader.waitForURL(stack.web + section);
+    const restored = reader.getByRole('region', { name: 'Book works', exact: true });
+    await browserExpect(
+      restored.locator(`a[data-slot="cover-card-title"][href^="${scopedWork}?"]:visible`),
+    ).toBeVisible();
+    expect(await memberPaths(restored)).toEqual(originalRows);
+    await stack.syncKernelRequests();
+    expect(
+      stack
+        .kernelRequests()
+        .some(
+          (request) =>
+            !request.fixtureRequest &&
+            request.method === 'POST' &&
+            request.url === readPath &&
+            request.authorization !== null &&
+            request.responseStatus === 200,
+        ),
+      'signed-in Browser/BFF used the exact mounted native Zone page operation',
+    ).toBe(true);
+  },
+  lifecycle,
+);
