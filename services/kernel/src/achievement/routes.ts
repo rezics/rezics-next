@@ -20,6 +20,7 @@ import {
 } from './contract.ts';
 import { correctAchievementAward } from './correction.ts';
 import {
+  compareAchievementDefinitions,
   createAchievementDraft,
   listAchievementDefinitions,
   previewAchievementDefinition,
@@ -53,7 +54,9 @@ type PointCheck = (check: AchievementAuthorization) => Promise<void>;
 const closed = { additionalProperties: false } as const;
 const id = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', maxLength: 36 });
 const key = t.String({ pattern: '^[a-z][a-z0-9-]{0,47}(?![\\s\\S])' });
-const version = t.Integer({ minimum: 1, maximum: 2_147_483_647 });
+const maximumVersion = 2_147_483_647;
+const version = t.Integer({ minimum: 1, maximum: maximumVersion });
+const queryVersion = t.String({ pattern: '^[1-9][0-9]{0,9}(?![\\s\\S])' });
 const versionKey = { key, version };
 const definitionAfter = t.String({ pattern: '^[a-z][a-z0-9-]{0,47}:[1-9][0-9]{0,9}(?![\\s\\S])' });
 const text = (maxLength: number) => t.String({ minLength: 1, maxLength, pattern: '^[^\\u0000]+$' });
@@ -292,9 +295,29 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
       (ctx) =>
         read(ctx, 'platform', () => {
           const { after } = ctx.query;
-          if (after && Number(after.split(':')[1]) > 2_147_483_647) throw new ProblemError('invalid_cursor');
+          if (after && Number(after.split(':')[1]) > maximumVersion) throw new ProblemError('invalid_cursor');
           return listAchievementDefinitions(deps.pool, after);
         }),
+    )
+    .get(
+      '/v1/platform/achievements/compare',
+      {
+        query: t.Object({ key, fromVersion: queryVersion, toVersion: queryVersion }, closed),
+        response: { 200: t.Object({ from: definitionRow, to: definitionRow }, closed), ...failures },
+        detail: detail('compare_definitions', 'exposure:manage_read'),
+      },
+      async (ctx) => {
+        const result = await read(ctx, 'platform', () => {
+          const { key } = ctx.query;
+          const fromVersion = Number(ctx.query.fromVersion);
+          const toVersion = Number(ctx.query.toVersion);
+          if (fromVersion === toVersion || fromVersion > maximumVersion || toVersion > maximumVersion)
+            throw new ProblemError('invalid_request');
+          return compareAchievementDefinitions(deps.pool, { key, fromVersion, toVersion }, ctx.job.deadline);
+        });
+        if (!result) throw new ProblemError('not_found');
+        return result;
+      },
     )
     .post(
       '/v1/platform/achievements/draft',

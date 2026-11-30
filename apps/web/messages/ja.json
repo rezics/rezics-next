@@ -10734,6 +10734,7 @@
   "search_context_unavailable": "インデックスが最新かどうかは、確認できません。",
   "search_empty_alternatives_preparing": "近いタイトルを準備しています。",
   "search_empty_alternatives_unavailable": "近いタイトルを確認できませんでした。完了した検索は、引き続き利用できます。",
+  "search_empty_book_family": "書籍・シリーズ・版を検索",
   "search_empty_edit_phrase": "検索語を編集",
   "search_empty_nearby_titles": "近いタイトルの一致",
   "search_empty_no_alternatives": "確認できる近いタイトルはありませんでした。",

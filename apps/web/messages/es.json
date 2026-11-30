@@ -10734,6 +10734,7 @@
   "search_context_unavailable": "No se dispone de información sobre si el índice está actualizado.",
   "search_empty_alternatives_preparing": "Se están preparando títulos parecidos.",
   "search_empty_alternatives_unavailable": "No se pudieron confirmar títulos parecidos. La búsqueda completada sigue disponible.",
+  "search_empty_book_family": "Buscar libros, series y ediciones",
   "search_empty_edit_phrase": "Editar la frase de búsqueda",
   "search_empty_nearby_titles": "Títulos parecidos",
   "search_empty_no_alternatives": "No se pudo confirmar ningún título parecido.",

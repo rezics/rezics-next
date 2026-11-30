@@ -10734,6 +10734,7 @@
   "search_context_unavailable": "Il n’est pas possible de savoir si l’index est à jour.",
   "search_empty_alternatives_preparing": "Les titres proches sont en préparation.",
   "search_empty_alternatives_unavailable": "Les titres proches n’ont pas pu être confirmés. Votre recherche terminée reste disponible.",
+  "search_empty_book_family": "Rechercher des livres, des séries et des éditions",
   "search_empty_edit_phrase": "Modifier les termes de recherche",
   "search_empty_nearby_titles": "Titres proches",
   "search_empty_no_alternatives": "Aucun titre proche n’a pu être confirmé.",
