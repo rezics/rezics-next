@@ -1727,7 +1727,12 @@ export function RealmCatalogueSearch({
   };
   const currentHref = hrefForState(queryState);
   const heading = (
-    <h2 className="text-xl font-semibold">{m.realm_catalogue_works_heading({}, messageOptions(locale))}</h2>
+    <h2
+      id="realm-catalogue-works"
+      className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
+    >
+      {m.realm_catalogue_works_heading({}, messageOptions(locale))}
+    </h2>
   );
   if (searchRequiresCurrentReader(queryState) && !reader)
     return (

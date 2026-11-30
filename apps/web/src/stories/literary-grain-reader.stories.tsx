@@ -1,37 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LiteraryReaderEntry } from '../features/catalogue/literary-reader/entry';
 import { literaryGrainExample, literaryIds, literaryStatement } from '../features/catalogue/literary-reader/examples';
-
-const client = new QueryClient();
-
-// The example factory widens the population kind to string; every grain example is the global population.
-function grainExample(type?: 'schema:Book' | 'schema:BookSeries' | 'bf:Instance') {
-  const population: { kind: 'global' } = { kind: 'global' };
-  const example = literaryGrainExample(type);
-  return { ...example, context: { ...example.context, population } };
-}
+import { grainExample, literaryReaderContext } from './literary-grain-story';
 
 const meta = {
-  title: 'Catalogue/Books/Literary Reader Details',
+  title: 'Catalogue/Series/Volume List',
   id: 'pages-subjects-literary-grain',
   component: LiteraryReaderEntry,
   args: grainExample(),
-  decorators: [
-    (Story) => (
-      <QueryClientProvider client={client}>
-        <div className="mx-auto max-w-5xl p-4">
-          <Story />
-        </div>
-      </QueryClientProvider>
-    ),
-  ],
+  decorators: [literaryReaderContext],
 } satisfies Meta<typeof LiteraryReaderEntry>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Series: Story = {};
-export const Editions: Story = { args: { ...grainExample('schema:Book'), view: 'editions' } };
-
 const windowState = (status: number): Story => {
   const input = grainExample();
   return { args: { ...input, windows: [{ ...input.windows[0]!, status }] } };
@@ -46,28 +27,6 @@ export const Empty: Story = {
 };
 export const Unsupported: Story = { args: { descriptorState: 'unsupported', definitions: undefined } };
 export const Loading: Story = { args: { windows: [loading] } };
-export const LongJapanese: Story = {
-  args: {
-    ...grainExample('schema:Book'),
-    view: 'editions',
-    locale: 'ja',
-    work: {
-      ...literaryGrainExample('schema:Book').work,
-      labels: { ja: '港の物語・遥かなる海を渡る人々と終わることのない旅の記録'.repeat(4) },
-    },
-  },
-};
-export const TraditionalChinese: Story = {
-  args: {
-    ...grainExample('schema:Book'),
-    view: 'editions',
-    locale: 'zh-Hant',
-    work: {
-      ...literaryGrainExample('schema:Book').work,
-      labels: { 'zh-Hant': '海港的故事：在漫長的旅途中記錄人們與城市變遷的小說'.repeat(4) },
-    },
-  },
-};
 const multipleStreams = () => {
   const input = grainExample();
   const member = input.windows[0]!;

@@ -1,10 +1,15 @@
 # REZICS
 
-REZICS is being rebuilt from scratch. This branch holds only what the rewrite has rebuilt; it starts empty on purpose.
+REZICS is a catalogue, reading library, and community platform. This workspace contains the current rewrite.
 
 ## Where things are
 
-- **Design.** Until a topic is converted into this repository, the source of truth is
+- **Product and architecture.** Start with [product scope](docs/scope.md) and [architecture](docs/architecture.md).
+  The [architecture check](docs/architecture/README.md) describes the boundaries enforced by the
+  [module manifest](docs/architecture/modules.json).
+- **Workspace.** `apps/` contains the product clients and account site. `services/` contains the native Kernel,
+  Auth, and Importer. `packages/` contains shared contracts, domain logic, and UI. `tools/` contains project tooling.
+- **Design references.** For a topic awaiting adoption here, consult
   [rezics-next-discussion](https://github.com/rezics/rezics-next-discussion). Start with its README, then
   [ADR-0022](https://github.com/rezics/rezics-next-discussion/blob/main/docs/adr/0022-partitioned-authority-from-day-one.md)
   (partitioned authority),
@@ -17,7 +22,19 @@ REZICS is being rebuilt from scratch. This branch holds only what the rewrite ha
 
 - **Reference code.** [Browse useful upstream implementations and pinned clone commands](docs/reference-code.md).
 
-- **Contributing.** [Worktrees, integration, and cleanup](CONTRIBUTING.md).
+- **Contributing.** [Worktrees, integration, and cleanup](CONTRIBUTING.md) and the [development guide](docs/development/README.md).
+- **Interface review.** [Open Storybook](https://storybook.rezics.com/) or read the [catalogue guide](docs/development/storybook.md).
+
+## Client entry points
+
+- **Web and Desktop.** [Web](apps/web/README.md) owns the application pages and their stories.
+  [Desktop](apps/desktop/README.md) opens those pages in Electron and owns window, deep-link, and local file operations.
+- **Account.** The [Auth site](apps/auth/README.md) owns signing in and managing an account. Review those pages
+  under Account in the shared Storybook.
+- **Launcher and Overlay.** The [Launcher](apps/launcher/README.md) owns local game installation and sessions.
+  The [Overlay](apps/overlay/README.md) opens its in-game panel in WebView2.
+- **Local Editor.** The [Tauri host](docs/editor-source-and-desktop.md#standalone-editor) uses the shared editor
+  and owns opening, saving, and recovering local files.
 
 ## Reading legacy code
 

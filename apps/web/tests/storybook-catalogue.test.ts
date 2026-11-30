@@ -13,9 +13,12 @@ type Entry = { id: string; title: string; name: string; type: string; importPath
 type Index = { entries: Record<string, Entry> };
 
 const productAreas = [
+  'Book',
+  'Feeds',
+  'Lists',
+  'Discover',
   'Library',
   'Subjects',
-  'Discovery',
   'Realms',
   'Zones',
   'Community',
@@ -81,6 +84,59 @@ afterAll(async () => {
 });
 
 describe('Storybook catalogue', () => {
+  test('indexes authored stories and docs from every public source tree', () => {
+    const catalogues = [
+      { directory: 'apps/web', index: 'index.json', sources: ['apps/web/src', 'apps/auth/src'] },
+      { directory: 'packages/ui', index: 'ui/index.json', sources: ['packages/ui/src', 'packages/editor/src'] },
+    ];
+    const storyFiles = new Bun.Glob('**/{*.stories.tsx,*.mdx}');
+    for (const { directory, index, sources } of catalogues) {
+      const importPaths = new Set(
+        Object.values(readIndex(resolve(output, index)).entries)
+          .filter((entry) => entry.importPath)
+          .map((entry) => resolve(root, directory, entry.importPath!)),
+      );
+      const missing = sources.flatMap((source) =>
+        [...storyFiles.scanSync({ cwd: resolve(root, source), absolute: true })].filter(
+          (path) => !importPaths.has(path),
+        ),
+      );
+      expect(missing, index).toEqual([]);
+    }
+  });
+
+  test('keeps workspace review shortcuts on current public stories', async () => {
+    const web = readIndex(resolve(output, 'index.json')).entries;
+    const ui = readIndex(resolve(output, 'ui/index.json')).entries;
+    for (const id of [
+      'pages-discovery-home--signed-in',
+      'patterns-search-work-context--homonyms',
+      'pages-library-reading-insights--five-panels',
+      'route-review--application-route',
+      'account-site-home--signed-in',
+      'account-site-language--editable-draft',
+      'account-site-route-recovery--retry-pending',
+    ]) {
+      expect(web[id]?.tags, id).toContain('dev');
+    }
+    expect(web['patterns-type-presentation--docs']?.type).toBe('docs');
+    expect(ui['data-display-list-presentation--docs']?.type).toBe('docs');
+    expect(Object.values(web).some((entry) => entry.importPath?.includes('private/achievements.stories.tsx'))).toBe(
+      false,
+    );
+
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${server.url}index.html?path=/docs/${docsId('Overview')}`);
+      const docs = page.frameLocator('#storybook-preview-iframe');
+      await docs.getByRole('link', { name: 'Button', exact: true }).click();
+      await page.locator('#storybook-ref-ui').waitFor();
+      expect(page.url()).toContain('/story/ui_actions-button--default');
+    } finally {
+      await page.close();
+    }
+  }, 120_000);
+
   test('publishes canonical outcome URLs in both indexes, including hidden stories', () => {
     const displayAlias =
       /(?:^|[-\s/])(?:phone|desktop|mobile|tablet|narrow)(?:[-\s/]|$)|(?:^|-)(?:320|360|390|768|1280|1440)(?:-|$)/i;
@@ -155,11 +211,15 @@ describe('Storybook catalogue', () => {
     expect(at('Pages')).toBe(-1);
     expect(at('Patterns')).toBe(-1);
     for (const [before, after] of [
+      ['Overview', 'Zones'],
+      ['Zones', 'Book'],
+      ['Book', 'Feeds'],
+      ['Feeds', 'Lists'],
+      ['Lists', 'Discover'],
+      ['Discover', 'Realms'],
+      ['Realms', 'Library'],
       ['Library', 'Subjects'],
-      ['Subjects', 'Discovery'],
-      ['Discovery', 'Realms'],
-      ['Realms', 'Zones'],
-      ['Zones', 'Community'],
+      ['Subjects', 'Community'],
       ['Community', 'Commerce'],
       ['Commerce', 'Account'],
     ])
@@ -171,25 +231,46 @@ describe('Storybook catalogue', () => {
   test('surfaces current directories, named sites and the shared discovery card from Overview', async () => {
     const { entries } = readIndex(resolve(output, 'index.json'));
     const startPoints = [
-      ['Realm directory', 'zones-realm-directory--public-home', 'Realms/Directory/Browse Realms'],
-      ['Zone directory', 'zones-zone-directory--public-home', 'Zones/Directory/Browse Zones'],
+      ['Books index', 'pages-books-catalogue--anonymous-browse', 'Zones/Books', 'Index'],
+      ['Anime index', 'zones-candidates-anime--index', 'Zones/Anime', 'Index'],
+      ['Realm directory', 'zones-realm-directory--public-home', 'Realms/Directory/Browse Realms', 'Home'],
+      ['Zone directory', 'zones-zone-directory--public-home', 'Zones/Directory/Browse Zones', 'Home'],
       [
         'Realm - Readers Across Languages',
         'realms-readers-across-languages--home',
         'Realms/Realm - Readers Across Languages',
+        'Home',
       ],
-      ['Game Zone', 'zones-game--home', 'Zones/Game'],
+      ['Game Zone', 'zones-game--home', 'Zones/Game', 'Home'],
     ] as const;
     const firstVisible = new Map<string, Entry>();
     for (const entry of Object.values(entries)) {
       if (entry.type === 'story' && entry.tags?.includes('dev') && !firstVisible.has(entry.title))
         firstVisible.set(entry.title, entry);
     }
-    for (const [, id, title] of startPoints) {
-      expect(firstVisible.get(title), title).toMatchObject({ id, name: 'Home' });
+    for (const [, id, title, name] of startPoints) {
+      expect(firstVisible.get(title), title).toMatchObject({ id, name });
+    }
+    expect([...firstVisible.keys()].filter((title) => title.startsWith('Zones/')).slice(0, 2)).toEqual([
+      'Zones/Books',
+      'Zones/Anime',
+    ]);
+    for (const [id, title] of [
+      ['pages-library-books--rich-member', 'Book/Details/Work Page'],
+      ['pages-discovery-home--signed-in', 'Feeds/Home/Home Feed'],
+      [
+        'discovery-browse-lists-configured-type-list--filtered-preview',
+        'Lists/Type Lists/Configured Preview and Continuation',
+      ],
+      ['pages-discovery-search--signed-out', 'Discover/Search/Header Results'],
+      ['patterns-discovery-review-context--same-title-historical-citation', 'Discover/Search/Review Results'],
+      ['discover-directories-browse-collections--directory', 'Discover/Directories/Browse Collections'],
+    ]) {
+      expect(entries[id!], id).toMatchObject({ title });
+      expect(entries[id!]?.tags, id).toContain('dev');
     }
     for (const [title, entry] of firstVisible) {
-      if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(entry.name, title).toBe('Home');
+      if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(['Home', 'Index'], title).toContain(entry.name);
     }
     for (const id of ['realms-readers-across-languages--boards', 'realms-readers-across-languages--catalogue']) {
       expect(entries[id], id).toMatchObject({ title: 'Realms/Realm - Readers Across Languages' });
@@ -201,7 +282,7 @@ describe('Storybook catalogue', () => {
       'discovery-directories-discovery-card--realm',
       'discovery-directories-discovery-card--zone',
     ]) {
-      expect(entries[id], id).toMatchObject({ title: 'Discovery/Directories/Discovery Card' });
+      expect(entries[id], id).toMatchObject({ title: 'Discover/Directories/Discovery Card' });
     }
     for (const entry of Object.values(entries)) {
       expect(entry.title, entry.id).not.toMatch(/^Community\/(Realms\/|Realm |Zones\/)/);
@@ -211,6 +292,7 @@ describe('Storybook catalogue', () => {
       'pages-community-zones-explore--home',
       'zones-realm-directory--home',
       'zones-zone-directory--home',
+      'components-feeds-shared-results--my-realms-summaries',
     ]) {
       expect(entries[id]?.tags, id).toBeDefined();
       expect(entries[id]?.tags, id).not.toContain('dev');
@@ -225,7 +307,7 @@ describe('Storybook catalogue', () => {
         await link.waitFor();
         expect(await link.getAttribute('href'), label).toBe(`/?path=/story/${id}`);
       }
-      const link = docs.getByRole('link', { name: 'Discovery → Directories', exact: true });
+      const link = docs.getByRole('link', { name: 'Discover → Directories', exact: true });
       expect(await link.getAttribute('href')).toBe(`/?path=/docs/${cardDocs}`);
       await docs.getByRole('link', { name: 'Realm - Readers Across Languages', exact: true }).click();
       await docs.getByRole('heading', { name: 'Readers Across Languages', exact: true }).waitFor();
@@ -245,7 +327,7 @@ describe('Storybook catalogue', () => {
     expect(new Set(stories.map((entry) => `${entry.title}\0${entry.name}`)).size).toBe(stories.length);
     for (const title of ['Patterns/Unknown shared folder', 'Pages/Unknown/Page', 'Library/'])
       expect(hasCatalogueTitle(title), title).toBe(false);
-    expect(stories.some((entry) => entry.title === 'Discovery/Search/Search Page')).toBe(true);
+    expect(stories.some((entry) => entry.title === 'Discover/Search/Header Results')).toBe(true);
     expect(
       stories.filter(
         (entry) =>
@@ -281,7 +363,7 @@ describe('Storybook catalogue', () => {
     const index = readIndex(resolve(output, 'index.json'));
     const families = [
       {
-        title: 'Library/Collections/Collection Page',
+        title: 'Lists/Collections/Collection Page',
         id: 'pages-library-collection',
         file: 'library-collection.stories.tsx',
         states: [
@@ -353,7 +435,7 @@ describe('Storybook catalogue', () => {
         ],
       },
       {
-        title: 'Discovery/Search/Search Page',
+        title: 'Discover/Search/Header Results',
         id: 'pages-discovery-search',
         file: 'search-rating.stories.tsx',
         states: [

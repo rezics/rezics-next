@@ -29,7 +29,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const kindNames = ['Upvote', 'Downvote', 'Like', 'Love', 'Laugh', 'Insightful', 'Sad'] as const;
-const phoneViewport = { value: 'phone390', isRotated: false };
+const usesTouchTargets = () => window.matchMedia('(width < 40rem), (pointer: coarse)').matches;
 
 function PendingReactions({
   initialValue,
@@ -144,22 +144,22 @@ export const ChooseReaction: Story = {
   },
 };
 export const MenuOpen: Story = {
-  globals: { viewport: phoneViewport },
   render: () => <PendingReactions initialCounts={{ upvote: 8 }} initialValue={null} />,
   async play({ canvasElement }) {
-    await expect(window.innerWidth).toBe(390);
     const trigger = within(canvasElement).getByRole('button', { name: 'React' });
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     const choices = await settled(await screen.findByRole('dialog', { name: 'Choose a reaction' }));
-    await expect(choices.querySelector('[data-slot="bottom-sheet-body"]')).toBeInTheDocument();
+    const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    expect(Boolean(choices.querySelector('[data-slot="bottom-sheet-body"]'))).toBe(sheet);
     const options = within(choices).getAllByRole('button', { pressed: false });
     await expect(options).toHaveLength(7);
     for (const choice of options) {
       await expect(choice).toBeVisible();
-      await expect(choice.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      if (usesTouchTargets()) await expect(choice.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
-    await waitForFocus(choices);
+    if (sheet) await waitForFocus(choices);
+    else await waitFor(() => expect(choices.contains(document.activeElement)).toBe(true));
     await userEvent.keyboard('{Escape}');
     await dismissed(choices);
     await expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -249,7 +249,7 @@ export const CountsInLocale: Story = {
   },
 };
 
-function crowdedPhoneLabels(locale: 'de' | 'zh-Hans') {
+function crowdedLabels(locale: 'de' | 'zh-Hans') {
   return locale === 'de'
     ? {
         upvote: 'Hochstimmen',
@@ -277,12 +277,12 @@ function crowdedPhoneLabels(locale: 'de' | 'zh-Hans') {
       };
 }
 
-function crowdedPhone(locale: 'de' | 'zh-Hans') {
+function crowdedReactions(locale: 'de' | 'zh-Hans') {
   return (
     <div className="min-w-0 p-4">
       <Reactions
         counts={{ upvote: 90, downvote: 80, like: 70, love: 60, laugh: 50, insightful: 40, sad: 30 }}
-        labels={crowdedPhoneLabels(locale)}
+        labels={crowdedLabels(locale)}
         locale={locale}
         onChange={async () => {}}
         value="sad"
@@ -291,38 +291,45 @@ function crowdedPhone(locale: 'de' | 'zh-Hans') {
   );
 }
 
-async function crowdedPhoneReady({ canvasElement }: { canvasElement: HTMLElement }) {
-  await expect(window.innerWidth).toBe(390);
+async function crowdedReactionsReady({ canvasElement }: { canvasElement: HTMLElement }) {
   const group = canvasElement.querySelector<HTMLElement>('[data-slot="reactions"]');
-  if (!group) throw new Error('The crowded phone story did not render its reactions row.');
+  if (!group) throw new Error('The crowded story did not render its reactions row.');
   const chips = [...group.querySelectorAll<HTMLElement>('[data-slot="reaction-chip"]')];
   await expect(chips).toHaveLength(7);
-  const tops = new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top)));
-  await expect(tops.size).toBeGreaterThan(1);
-  await expect(getComputedStyle(group).flexWrap).toBe('wrap');
+  const style = getComputedStyle(group);
+  await expect(style.flexWrap).toBe('wrap');
+  const chipBounds = chips.map((chip) => chip.getBoundingClientRect());
+  const gap = Number.parseFloat(style.columnGap) || 0;
+  const singleRowWidth = chipBounds.reduce((sum, box) => sum + box.width, gap * (chips.length - 1));
+  if (singleRowWidth > group.clientWidth) {
+    const tops = new Set(chipBounds.map((box) => Math.round(box.top)));
+    await expect(tops.size).toBeGreaterThan(1);
+  }
   const react = group.querySelector<HTMLElement>('button:not([data-slot="reaction-chip"]), a');
-  if (!react) throw new Error('The crowded phone story did not render its react control.');
+  if (!react) throw new Error('The crowded story did not render its react control.');
   const { left, right } = group.getBoundingClientRect();
   await expect(right).toBeLessThanOrEqual(window.innerWidth);
   for (const node of [...chips, react]) {
     const box = node.getBoundingClientRect();
-    await expect(box.width).toBeGreaterThanOrEqual(44);
-    await expect(box.height).toBeGreaterThanOrEqual(44);
+    if (usesTouchTargets()) {
+      await expect(box.width).toBeGreaterThanOrEqual(44);
+      await expect(box.height).toBeGreaterThanOrEqual(44);
+    }
     await expect(box.left).toBeGreaterThanOrEqual(left - 1);
     await expect(box.right).toBeLessThanOrEqual(right + 1);
   }
 }
 
 export const CrowdedGerman: Story = {
-  globals: { locale: 'de', viewport: phoneViewport },
-  render: () => crowdedPhone('de'),
-  play: crowdedPhoneReady,
+  globals: { locale: 'de' },
+  render: () => crowdedReactions('de'),
+  play: crowdedReactionsReady,
 };
 
 export const CrowdedChinese: Story = {
-  globals: { locale: 'zh-Hans', viewport: phoneViewport },
-  render: () => crowdedPhone('zh-Hans'),
-  play: crowdedPhoneReady,
+  globals: { locale: 'zh-Hans' },
+  render: () => crowdedReactions('zh-Hans'),
+  play: crowdedReactionsReady,
 };
 
 export const SignedOut: Story = {

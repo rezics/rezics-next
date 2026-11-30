@@ -40,6 +40,7 @@ function PublicCollectionRow({
 }) {
   return (
     <ContentItem
+      as="div"
       data-discovery-collection={id}
       title={summary.title}
       href={discoveryCollectionHref(id, locale)}
@@ -196,6 +197,7 @@ function ReviewRow({
 
   return (
     <ContentItem
+      as="div"
       data-discovery-review={id}
       title={reviewTitle(summary.title, locale)}
       href={discoveryReviewHref(id, summary.title, locale)}
@@ -271,6 +273,7 @@ function SpaceRow({
   const realmTitle = summary.realm?.title;
   return (
     <ContentItem
+      as="div"
       data-discovery-space={id}
       data-discovery-personal-row={JSON.stringify(['community', 'space', id])}
       title={summary.presentation?.identity.name ?? summary.title}

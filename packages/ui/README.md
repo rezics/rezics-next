@@ -24,7 +24,8 @@ The package uses the official shadcn Maia style (`base-maia`) with Base UI and t
 - The shadcn CLI owns `src/shadcn/`. Import them as `@rezics/ui/shadcn/<name>`; the package root is empty and consumers use explicit component entries.
 - `src/components/` holds only what shadcn does not offer: the site's components (`Cover`, `Reactions`, `ContentActions`, `ReportDialog`, the rating components, `MediaImage`, `EntityPicker`) and a few small helpers and display pieces with no shadcn counterpart. A component there never wraps a control that shadcn provides.
 - Official Neutral tokens live in `src/styles.css`. Rezics keeps font stacks, CJK fallbacks, system and explicit dark handling, animation hooks still required by custom components, safe-area and scroll behavior, the hitbox utility, logo identity, and minimal aliases so those components keep working. The aliases point at official surfaces and tokens. They do not recreate a palette, radius scale, shadow language or control-state theme. `aura-canvas` and `aura-surface` are flat official surfaces. Domain status colors are semantic aliases of official tokens.
-- Stories for shadcn components are `src/components/shadcn-<name>.stories.tsx`, titled `shadcn/<Name>`.
+- Stories for shadcn components live in `src/components/shadcn-<name>.stories.tsx`, beside other stories
+  outside the CLI-owned source directory. Browse them by use in the [UI Library](../../apps/web/.storybook/README.md#ui-library).
 - `shadcn-sync.json` records the last successful sync time and CLI version. The daily GitHub check opens one shared `shadcn-sync` issue when that sync is more than seven days old; it never syncs components. Anyone with repository issue access can also run `bun run shadcn:sync-check` in this directory.
   The workflow uses the repository's `shadcn-sync` label and the built-in GitHub Actions token.
 - Whoever takes the issue runs `bun run shadcn:sync` here as an ordinary task. It re-adds every cloned component from `shadcn@latest`, refreshes `shadcn-registry.json` and `SHADCN.md` with `scripts/shadcn-index.ts`, pins dependencies exactly, updates the sync record and shows the diff. Review all changes and run `bun run check` before committing. Include `Closes #<issue-number>` in the sync commit message; the issue closes when the commit reaches the default branch. The sync never runs automatically, so people do not redo it in parallel.
@@ -396,22 +397,24 @@ it never rewrites a member's actual Type. Rows use 72/96 px portrait and square 
 configured landscape frames on phone/desktop, with a common radius and wrapping attached title. Artwork keeps
 its own dimensions and fit independently of the frame. Standalone `Cover` accepts list presentation when passed.
 
-The complete behavior folder is `Data Display/List Presentation`, with attached docs, keyboard focus, actual menu
-interaction and suitability reveal. Hand off every same ID below for **both phone 390 and desktop 1280**, with
-`en`/`zh-Hans` locale globals and light/dark theme globals. Width, locale and theme are not separate behavior states.
+Review the [List Presentation docs](https://storybook.rezics.com/ui/?path=/docs/data-display-list-presentation--docs)
+for the component contract and examples. Use the same IDs at phone 390 and desktop 1280 with the locale and theme toolbars.
 
-| State         | Story ID                                        |
-| ------------- | ----------------------------------------------- |
-| Book          | `data-display-list-presentation--book`          |
-| Video         | `data-display-list-presentation--video`         |
-| Anime         | `data-display-list-presentation--anime`         |
-| Music         | `data-display-list-presentation--music`         |
-| Recipe        | `data-display-list-presentation--recipe`        |
-| Mixed         | `data-display-list-presentation--mixed`         |
-| Missing image | `data-display-list-presentation--missing-image` |
-| Withheld      | `data-display-list-presentation--withheld`      |
-| Key facts     | `data-display-list-presentation--key-facts`     |
-| Unknown Type  | `data-display-list-presentation--unknown-type`  |
+| State                             | Story ID                                                  |
+| --------------------------------- | --------------------------------------------------------- |
+| Book                              | `data-display-list-presentation--book`                    |
+| Film                              | `data-display-list-presentation--video`                   |
+| Anime                             | `data-display-list-presentation--anime`                   |
+| Music                             | `data-display-list-presentation--music`                   |
+| Recipe                            | `data-display-list-presentation--recipe`                  |
+| Mixed cards                       | `data-display-list-presentation--mixed`                   |
+| Missing image                     | `data-display-list-presentation--missing-image`           |
+| Suitability withheld              | `data-display-list-presentation--withheld`                |
+| Key facts                         | `data-display-list-presentation--key-facts`               |
+| Member row with facts and actions | `data-display-list-presentation--integrated-member`       |
+| Inspect a list member             | `data-display-list-presentation--collection-reading-list` |
+| Inspect a grid member             | `data-display-list-presentation--collection-reading-grid` |
+| Unknown Type                      | `data-display-list-presentation--unknown-type`            |
 
 ## Metadata lines
 

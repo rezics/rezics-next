@@ -238,9 +238,10 @@ function requirePrimary(root: string): string {
   return refTip(root, dev)!;
 }
 
-function finishWorktree(name: string) {
-  const root = git(process.cwd(), 'rev-parse', '--show-toplevel').trimEnd();
-  requirePrimary(root);
+function finishWorktree(name: string, updatePrimary: boolean) {
+  const invocation = git(process.cwd(), 'rev-parse', '--show-toplevel').trimEnd();
+  const root = updatePrimary ? invocation : worktrees(invocation)[0]!.path;
+  if (updatePrimary) requirePrimary(root);
   const valid = gitResult(root, ['check-ref-format', '--branch', name]);
   if (valid.status !== 0 || valid.stdout.trimEnd() !== name || protectedPrefixes.has(name.split('/')[0]!))
     throw new Error('Expected an unprotected local task branch name');
@@ -249,8 +250,10 @@ function finishWorktree(name: string) {
     throw new Error('Expected an unprotected local task branch name');
   const lease = acquireDirectoryLease(join(settings.stateDirectory, 'train.lease'), settings.policy?.leases);
   try {
-    const initial = requirePrimary(root);
+    const initial = updatePrimary ? requirePrimary(root) : undefined;
     const branch = 'refs/heads/' + name;
+    if (invocation !== root && git(invocation, 'symbolic-ref', 'HEAD').trim() !== branch)
+      throw new Error('Run finish-worktree from the primary checkout or the nominated task worktree');
     const pushTarget = git(root, 'remote', 'get-url', '--push', '--all', 'origin');
     const readTarget = git(root, 'remote', 'get-url', '--all', 'origin');
     if (pushTarget !== readTarget || !/^[^\r\n]+\n$/u.test(pushTarget))
@@ -264,7 +267,7 @@ function finishWorktree(name: string) {
     expectRemoteTask(live, remoteTip, branch);
     if (live.task !== undefined && !ancestor(root, live.task, approval.tip))
       throw new Error('Origin task branch differs from the approved source history: ' + branch);
-    if (!ancestor(root, initial, live.dev))
+    if (initial !== undefined && !ancestor(root, initial, live.dev))
       throw new Error(
         'Primary dev has unpublished or divergent commits; closeout will only publish the nominated task',
       );
@@ -276,7 +279,8 @@ function finishWorktree(name: string) {
         );
       if (!sourceWorktree(root, branch, approval).linked)
         throw new Error('The task worktree disappeared before publication');
-      if (requirePrimary(root) !== initial) throw new Error('Primary dev changed during integration; retry');
+      if (initial !== undefined && requirePrimary(root) !== initial)
+        throw new Error('Primary dev changed during integration; retry');
       const beforePush = originRefs(root, branch);
       expectRemoteTask(beforePush, remoteTip, branch);
       if (beforePush.dev !== live.dev) throw new Error('Origin dev changed before publication; retry');
@@ -287,9 +291,11 @@ function finishWorktree(name: string) {
     expectRemoteTask(published, remoteTip, branch);
     if (!ancestor(root, approval.tip, published.dev))
       throw new Error('Origin dev has not confirmed the integration; retain the task');
-    if (requirePrimary(root) !== initial) throw new Error('Primary dev changed during publication; retry');
-    if (initial !== published.dev) git(root, 'merge', '--ff-only', '--no-autostash', published.dev);
-    if (requirePrimary(root) !== published.dev) throw new Error('Primary dev did not reach the published revision');
+    if (initial !== undefined) {
+      if (requirePrimary(root) !== initial) throw new Error('Primary dev changed during publication; retry');
+      if (initial !== published.dev) git(root, 'merge', '--ff-only', '--no-autostash', published.dev);
+      if (requirePrimary(root) !== published.dev) throw new Error('Primary dev did not reach the published revision');
+    }
 
     const source = sourceWorktree(root, branch, approval);
     const beforeRemoval = originRefs(root, branch);
@@ -332,8 +338,10 @@ function finishWorktree(name: string) {
 if (import.meta.main) {
   try {
     const args = process.argv.slice(2);
-    if (args.length !== 1) throw new Error('Usage: bun scripts/finish-worktree.ts <task-branch>');
-    finishWorktree(args[0]!);
+    const updatePrimary = args[0] !== '--no-update-primary';
+    if (!updatePrimary) args.shift();
+    if (args.length !== 1) throw new Error('Usage: bun scripts/finish-worktree.ts [--no-update-primary] <task-branch>');
+    finishWorktree(args[0]!, updatePrimary);
   } catch (error) {
     console.error('finish-worktree: ' + (error instanceof Error ? error.message : String(error)));
     process.exitCode = 1;

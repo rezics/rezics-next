@@ -40,8 +40,16 @@ function enterSelection(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   return userEvent.click(canvas.getByRole('button', { name: 'Select' }));
 }
+async function selectAllControl(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  if (window.matchMedia('(width < 40rem)').matches) {
+    await userEvent.click(canvas.getByRole('button', { name: 'More' }));
+    const more = await screen.findByRole('dialog', { name: 'More' });
+    return within(more).getByRole('button', { name: 'All' });
+  }
+  return canvas.getByRole('button', { name: 'All' });
+}
 export const Selection: Story = {
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await enterSelection(canvasElement);
@@ -54,14 +62,14 @@ export const Selection: Story = {
     await expect(canvas.getByText('1 selected')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
     await enterSelection(canvasElement);
-    const all = canvas.getByRole('button', { name: 'All' });
+    const all = await selectAllControl(canvasElement);
     all.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByText('3 selected')).toBeInTheDocument();
   },
 };
 export const CompactSelection: Story = {
-  globals: { viewport: { value: 'phone390', isRotated: false } },
+  name: 'Touch selection and actions',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const link = canvas.getByRole('link', { name: 'One' });
@@ -73,9 +81,7 @@ export const CompactSelection: Story = {
     await expect(canvas.getByText('1 selected')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await enterSelection(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'More' }));
-    const more = await screen.findByRole('dialog', { name: 'More' });
-    await userEvent.click(within(more).getByRole('button', { name: 'All' }));
+    await userEvent.click(await selectAllControl(canvasElement));
     await expect(canvas.getByText('3 selected')).toBeInTheDocument();
   },
 };

@@ -89,7 +89,7 @@ function LiteraryStory({
   );
 }
 const meta = {
-  title: 'Catalogue/Books/Book and Book-series Work Editor',
+  title: 'Catalogue/Literary Works/Work Editor',
   id: 'pages-catalogue-book-and-book-series-work-editor',
   component: LiteraryStory,
   parameters: {

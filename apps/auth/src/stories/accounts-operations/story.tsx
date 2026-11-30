@@ -1,7 +1,7 @@
 import { useLayoutEffect, type ReactNode } from 'react';
 import { AUTH_PAGE_OPERATION_CLIENT_ID, AUTH_PAGE_OPERATION_SCOPES } from '@rezics/auth-contract';
 import { AuthShell } from '../../frame';
-import { setLocale, locales } from '../../paraglide/runtime.js';
+import { initializeDocumentLocale } from '../../locale-observation';
 import { operationKeyFor, storePendingOrganizationHandle, type AccountSessionResult } from '../../account-operations';
 import { storePendingAccountOperationStepUp } from '../../account-operation-step-up';
 import type { InventoryPage, InventoryView } from '../../security-inventory';
@@ -77,18 +77,9 @@ export const preparingInventory: InventorySource = () => new Promise(() => {});
 
 export const reviewParameters = {
   layout: 'fullscreen',
-  viewport: {
-    options: {
-      phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },
-      desktop1280: { name: 'Desktop 1280', styles: { width: '1280px', height: '900px' } },
-    },
-  },
 };
 export function authLocale(Story: () => ReactNode, context: { globals: Record<string, unknown> }) {
-  const locale = String(context.globals.locale ?? 'en');
-  setLocale(locales.includes(locale as (typeof locales)[number]) ? (locale as (typeof locales)[number]) : 'en', {
-    reload: false,
-  });
+  initializeDocumentLocale(String(context.globals.locale ?? 'en'));
   return <Story />;
 }
 

@@ -69,9 +69,9 @@ function EditorProductHost({
 }
 
 const meta = {
-  title: 'Editor/Writing/Editor Product',
+  title: 'Editor/Writing/Editor Workflows',
+  id: 'editor-writing-editor-product',
   component: EditorProductHost,
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
   parameters: { layout: 'padded' },
 } satisfies Meta<typeof EditorProductHost>;
 export default meta;
@@ -239,14 +239,14 @@ export const Compact: Story = {
   },
 };
 
-const phone: Story = {
-  globals: { viewport: { value: 'phone390', isRotated: false }, theme: 'dark' },
+export const CommandPaletteKeyboard: Story = {
+  name: 'Command palette keyboard navigation',
+  args: { preset: 'writing' },
   async play({ canvasElement }) {
-    const { events, native } = await editorBrowserInput();
+    const { events } = await editorBrowserInput();
     const canvas = within(canvasElement);
     const textbox = await canvas.findByRole('textbox', { name: 'Chapter draft' });
     const commands = canvas.getByRole('button', { name: 'Commands' });
-    if (native) expect(window.innerWidth).toBe(390);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     await events.click(commands);
     const dialog = await screen.findByRole('dialog', { name: 'Commands' });
@@ -264,10 +264,6 @@ const phone: Story = {
     await waitForFocus(textbox);
   },
 };
-
-export const WritingPhone: Story = { ...phone, args: { preset: 'writing' } };
-export const KnowledgePhone: Story = { ...phone, args: { preset: 'knowledge' } };
-export const CompactPhone: Story = { ...phone, args: { preset: 'compact' } };
 
 export const ReadOnly: Story = {
   args: { readOnly: true },

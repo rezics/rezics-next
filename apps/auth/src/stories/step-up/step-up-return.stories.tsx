@@ -9,15 +9,7 @@ import '../../styles.css';
 export default {
   title: 'Account/Security/Step-up Return',
   id: 'pages-account-step-up-return',
-  parameters: {
-    ...reviewParameters,
-    viewport: {
-      options: {
-        phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },
-        desktop1440: { name: 'Desktop 1440', styles: { width: '1440px', height: '900px' } },
-      },
-    },
-  },
+  parameters: reviewParameters,
   decorators: [authLocale],
 };
 
@@ -85,10 +77,6 @@ export const KnownRefusal = {
 };
 export const Continuing = {
   render: () => <ReturnStory history="acknowledged" review={{ kind: 'continue', target: '/security' }} continuing />,
-};
-export const LongLocaleUnresolved = {
-  globals: { locale: 'de' },
-  render: () => <ReturnStory history="unknown" review={{ kind: 'changed' }} />,
 };
 export const IndependentReadRecovery = {
   render: () => <ReturnStory history="unknown" review={{ kind: 'unavailable' }} canAuthenticate={false} recover />,

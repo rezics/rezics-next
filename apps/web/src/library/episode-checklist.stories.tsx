@@ -120,7 +120,7 @@ function EpisodeChecklistExample({ example = 'detached' }: { example?: Example }
 }
 
 const meta = {
-  title: 'Library/Progress/Canonical Episode Checklist',
+  title: 'Library/Progress/Episode Checklist',
   id: 'pages-library-canonical-episode-checklist',
   component: EpisodeChecklistExample,
   parameters: {

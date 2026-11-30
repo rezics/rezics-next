@@ -1,6 +1,6 @@
 # Content item
 
-`ContentItem` is the shared presentation family for supplied item summaries. Its row root remains a semantic `li` and
+`ContentItem` is the shared presentation family for supplied item summaries. Its default root is a semantic `li` and
 keeps the existing visual, context, title, metadata, preview, state, action and trailing slots. Use it inside the owning
 `ul` or `ol`; the shared row link and control layer keep one primary destination separate from independent links and
 buttons. Titles and supplied context wrap at narrow widths. The control rail moves beside the text only when the
@@ -23,8 +23,8 @@ selection and focus/return. A destination row does not acquire selected detail a
 except `title` and `children`; `title` is the supplied heading content, with optional `href` and `titleLang`.
 `headingLevel` accepts 2, 3 or 4 and defaults to 2. Optional `visual`, `context`, `metadata`, `preview`, `state`,
 `actions` and `trailing` regions retain their distinct order and purpose. `forceOverlay` enables the existing
-primary link overlay when a caller needs that hit area. The root remains a semantic `li`; owners supply their
-surrounding list and their own real data, action state and destinations.
+primary link overlay when a caller needs that hit area. Use `as="div"` inside an owning list item to keep one row and
+its additional context together. Owners supply their surrounding list, current data, action state and destinations.
 
 The primary link uses the visible title as its accessible name by default. A caller may supply `primaryLinkLabel` when
 the destination needs additional, noninteractive summary context; a nonblank value becomes the link's exact accessible

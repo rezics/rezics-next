@@ -61,7 +61,6 @@ export const AdviceUnavailable = { render: () => <Returned mode="unavailable" />
 export const ReviewingCurrentAdvice = { render: () => <Returned mode="checking" /> };
 export const CurrentSession = { render: () => <Returned mode="current" /> };
 export const ChangedViewer = { render: () => <Returned mode="changed" /> };
-export const LongLocaleUnknown = { globals: { locale: 'de' }, render: () => <Returned mode="unknown" /> };
 export const IndependentReadRecovery = {
   render: () => <Returned mode="unavailable" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {

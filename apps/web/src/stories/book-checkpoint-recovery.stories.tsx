@@ -175,7 +175,7 @@ function BookCheckpointRecovery({ scenario = 'saved' }: { scenario?: Scenario })
 }
 
 const meta = {
-  title: 'Library/Books/Book Checkpoint Recovery',
+  title: 'Book/Reader/Checkpoint Recovery',
   id: 'interfaces-book-checkpoint-recovery',
   component: BookCheckpointRecovery,
   parameters: {

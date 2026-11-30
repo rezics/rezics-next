@@ -354,7 +354,6 @@ export const LongTitlesAndMissingData: Story = {
 };
 
 export const MultipleLongTitles: Story = {
-  globals: { viewport: { value: 'phone390', isRotated: false } },
   args: { multiple: true, search: async () => odd.slice(0, 2) },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);

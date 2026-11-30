@@ -1,8 +1,8 @@
 import { AccountBiography } from './account-context/biography';
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Cover } from '@rezics/ui/cover';
 import { ContentItem } from '@rezics/ui/content-item';
-import { Empty, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -106,12 +106,9 @@ function ViewerFactsRow({
   if (row.vote.state === 'absent') labels.push(m.subject_rating_control_unrated({}, options));
   if (labels.length === 0) return null;
   return (
-    <li
-      data-slot="discovery-viewer-facts"
-      className="ml-6 list-none rounded-md border px-3 py-2 text-sm text-muted-foreground"
-    >
+    <div data-slot="discovery-viewer-facts" className="ml-6 rounded-md border px-3 py-2 text-sm text-muted-foreground">
       {labels.join(' · ')}
-    </li>
+    </div>
   );
 }
 
@@ -140,6 +137,7 @@ function AccountRow({
   const verified = account.verifiedAgent;
   return (
     <ContentItem
+      as="div"
       data-discovery-account={account.id}
       title={title}
       {...(href !== undefined ? { href } : {})}
@@ -220,10 +218,7 @@ function CreditMatchRow({
   const person = { id: match.targetId, label: match.name.value };
   const roles = creditRoles(match);
   return (
-    <li
-      data-slot="discovery-credit-match"
-      className="ml-6 list-none rounded-md border px-3 py-2 text-sm text-muted-foreground"
-    >
+    <div data-slot="discovery-credit-match" className="ml-6 rounded-md border px-3 py-2 text-sm text-muted-foreground">
       {m.subject_credit_named({}, options)}{' '}
       <a
         className="text-primary underline underline-offset-4"
@@ -238,7 +233,7 @@ function CreditMatchRow({
           {m.subject_credit_role({}, options)}: {roles.map((id) => roleLabels?.[id]?.label ?? id).join(', ')}
         </>
       ) : null}
-    </li>
+    </div>
   );
 }
 
@@ -264,32 +259,36 @@ export function DiscoveryResults({
 }) {
   if (state.status !== 'ready' || state.page.hits.length === 0) {
     const options = messageOptions(locale);
-    const message = discoveryMessage(state.status, locale);
     return (
-      <Empty
-        className="border"
-        role={
-          ['unavailable', 'restart', 'closed', 'invalid', 'unsupported', 'denied'].includes(state.status)
-            ? 'alert'
-            : 'status'
-        }
-        aria-busy={state.status === 'loading'}
-      >
-        <EmptyHeader>
-          <EmptyTitle className="text-base font-normal">{message}</EmptyTitle>
-        </EmptyHeader>
+      <div className="space-y-2">
+        <EmptyState
+          title={discoveryMessage(state.status, locale)}
+          headingLevel={3}
+          density="compact"
+          className="border"
+          role={
+            ['unavailable', 'restart', 'closed', 'invalid', 'unsupported', 'denied'].includes(state.status)
+              ? 'alert'
+              : 'status'
+          }
+          busy={state.status === 'loading'}
+          actions={
+            restartHref && state.status !== 'ready' && state.status !== 'loading' ? (
+              <a data-discovery-restart href={restartHref} className={buttonVariants({ variant: 'outline' })}>
+                {state.status === 'restart'
+                  ? m.discovery_restart_action({}, options)
+                  : m.search_facet_retry({}, options)}
+              </a>
+            ) : undefined
+          }
+        />
         {state.status === 'ready' && viewerFactsUnavailable(state.page) ? (
           <p role="status" className="text-sm text-muted-foreground">
             {m.discovery_viewer_unavailable({}, options)}
           </p>
         ) : null}
         {state.status === 'ready' ? <OmittedKindsNotice omitted={state.page.kinds.omitted} locale={locale} /> : null}
-        {restartHref && state.status !== 'ready' && state.status !== 'loading' && (
-          <a data-discovery-restart href={restartHref} className={buttonVariants({ variant: 'outline' })}>
-            {state.status === 'restart' ? m.discovery_restart_action({}, options) : m.search_facet_retry({}, options)}
-          </a>
-        )}
-      </Empty>
+      </div>
     );
   }
   const kinds = Object.fromEntries(state.page.kinds.values.map((kind) => [kind.id, kind.labels]));
@@ -309,17 +308,17 @@ export function DiscoveryResults({
           const kind = localizedLabel(kinds[hit.key.kind] ?? {}, locale).text || hit.key.kind;
           if (isAccountHit(hit))
             return (
-              <Fragment key={discoveryKey(hit)}>
+              <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
                 <AccountRow account={hit.summary.value} kind={kind} locale={locale} subjectHrefFor={subjectHrefFor} />
-                <li className="ml-6 list-none">
+                <div className="ml-6 empty:hidden">
                   <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
                   {renderPersonal?.(hit, hit.summary.value.displayName ?? hit.summary.value.handle ?? kind)}
-                </li>
-              </Fragment>
+                </div>
+              </li>
             );
           if (isPublicDiscoveryHit(hit))
             return (
-              <Fragment key={discoveryKey(hit)}>
+              <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
                 <DiscoveryPublicRow
                   hit={hit}
                   actions={
@@ -338,10 +337,10 @@ export function DiscoveryResults({
                   subjectHrefFor={subjectHrefFor}
                   memberKindLabel={(type) => localizedLabel(kinds[type] ?? {}, locale).text || type}
                 />
-                <li className="ml-6 list-none">
+                <div className="ml-6 empty:hidden">
                   <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
-                </li>
-              </Fragment>
+                </div>
+              </li>
             );
           const summary = hit.summary.value;
           const label = summary.label;
@@ -356,8 +355,9 @@ export function DiscoveryResults({
               ].filter(({ value }) => value.items.length > 0)
             : [];
           return (
-            <Fragment key={discoveryKey(hit)}>
+            <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
               <ResultRow
+                as="div"
                 hit={{
                   id: hit.key.id,
                   type: hit.key.kind,
@@ -391,15 +391,12 @@ export function DiscoveryResults({
                 />
               ) : null}
               {renderPersonal ? (
-                <li
-                  data-discovery-personal-row={discoveryKey(hit)}
-                  className="ml-6 list-none rounded-md border px-3 py-2"
-                >
+                <div data-discovery-personal-row={discoveryKey(hit)} className="ml-6 rounded-md border px-3 py-2">
                   {renderPersonal(hit, label?.value ?? hit.key.id)}
-                </li>
+                </div>
               ) : null}
               {contextLists.map(({ key, label: heading, value }) => (
-                <li key={`${discoveryKey(hit)}:${key}`} className="ml-6 list-none rounded-md border px-3 py-2 text-sm">
+                <div key={key} className="ml-6 rounded-md border px-3 py-2 text-sm">
                   <p className="font-medium">{heading}</p>
                   <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                     {value.items.map((context) => {
@@ -419,9 +416,9 @@ export function DiscoveryResults({
                       );
                     })}
                   </ul>
-                </li>
+                </div>
               ))}
-            </Fragment>
+            </li>
           );
         })}
       </ul>

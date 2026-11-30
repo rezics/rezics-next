@@ -2312,8 +2312,39 @@ nativeTest(
 
     if (discovery && exactReaderHref) {
       await journal.run('anonymous direct exact-reader address returns the selected control body', async () => {
-        const url = await readAnonymousChapter(exactReaderHref!, control!.chapter);
-        return { value: url, observation: `status=mounted visible-body=true exact-url=${url}` };
+        const { anonymous, catalogueId, occurrenceId, chapter } = control!;
+        const release = new URL(exactReaderHref!).searchParams.get('release');
+        if (!release) throw new Error('The exact reader address omitted its publication revision');
+        expect(release).toBe(currentReleaseRevisionId);
+        const metadata = await anonymous
+          .hostedCatalogues({ id: catalogueId })
+          .occurrences({ occurrenceId })
+          .metadata.get({
+            query: {
+              kind: 'publication',
+              revisionId: release,
+              targetPostId: chapter.postId,
+              targetRevisionId: chapter.revisionId,
+              targetSha256: chapter.sha256,
+            },
+            fetch: { redirect: 'manual' },
+          });
+        expect(metadata.status).toBe(200);
+        expect(metadata.data).toMatchObject({
+          catalogueId,
+          revisionId: release,
+          kind: 'publication',
+          occurrence: {
+            occurrenceId,
+            availability: 'available',
+            target: { postId: chapter.postId, revisionId: chapter.revisionId, sha256: chapter.sha256 },
+          },
+        });
+        const url = await readAnonymousChapter(exactReaderHref!, chapter);
+        return {
+          value: url,
+          observation: `status=mounted visible-body=true exact-url=${url} metadata=${metadata.status}`,
+        };
       });
 
       ownerPage = await ownerJourney.context.newPage();
@@ -2395,13 +2426,15 @@ nativeTest(
           ]);
           if (current.status !== 200 || current.error || !current.data)
             throw new Error(`Generated post-withdrawal control discovery returned ${current.status}`);
-          const discoveryPage = current.data as { items: { catalogueId: string }[] };
+          const discoveryPage = current.data as { items: { catalogueId: string }[]; nextCursor: string | null };
           expect(discoveryPage.items.some((item) => item.catalogueId === control!.catalogueId)).toBe(false);
+          expect(discoveryPage.nextCursor).toBeNull();
           expect(owner.item.publicationId).toBeTruthy();
           expect(owner.item.publicationId).not.toBe(currentReleaseRevisionId);
           expect(owner.item.headRevisionId).toBe(before.item.headRevisionId);
           const retained = pointRevision ?? control!.chapter;
           expect(draft).toMatchObject({ revisionId: retained.revisionId, sha256: retained.sha256 });
+          expect(serializeDocument(draft.body)).toBe(serializeDocument(retained.body));
           expect(direct.status).toBe(404);
           const historical = await assertPublishedBody(
             control!.anonymous,

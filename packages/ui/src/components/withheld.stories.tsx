@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { CoverCard, CoverGrid } from './cover-card.tsx';
 import { Withheld } from './withheld.tsx';
-import { darkTestGlobals, withSurface } from '../stories/support.tsx';
+import { withSurface } from '../stories/support.tsx';
 
 const meta = {
   title: 'Feedback/Withheld',
@@ -84,5 +84,4 @@ const footprints: Story['play'] = async ({ canvasElement }) => {
   }
 };
 
-export const Light: Story = { globals: {}, render: () => <Examples />, play: footprints };
-export const Dark: Story = { ...Light, globals: darkTestGlobals };
+export const ReservedFootprint: Story = { render: () => <Examples />, play: footprints };

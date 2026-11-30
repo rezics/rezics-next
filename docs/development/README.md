@@ -21,11 +21,12 @@ Keep workspace settings in `.env` and Worker configuration. Install Goal service
 `task goal:service:install` under the [Goal runbook](../../tools/goal/README.md).
 
 ```sh
+export PATH="$PWD/node_modules/.bin:$PATH"
 task dev
-go-task storybook -- --port 6007
-go-task storybook -- --ui --port 6008
-STORYBOOK_OUTPUT_DIR="$PWD/.temp/storybook-static" go-task storybook:build
-go-task screenshots -- --story 'pages-subjects-missing-subject--*' --locale en --theme dark --width 390 --out '/tmp/review shots'
+task storybook -- --port 6007
+task storybook -- --ui --port 6008
+STORYBOOK_OUTPUT_DIR="$PWD/.temp/storybook-static" task storybook:build
+task screenshots -- --story 'pages-subjects-missing-subject--*' --locale en --theme dark --width 390 --out '/tmp/review shots'
 task typecheck
 task test -- tests/check-lanes.test.ts
 task seed:cross-media -- --help

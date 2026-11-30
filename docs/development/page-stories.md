@@ -3,9 +3,15 @@
 ## Book Library visit
 
 `apps/web/src/stories/book-library-catalogue.stories.tsx` mounts the public `/books` entry and its installed destination
-compositions. `AnonymousBrowse`, `MemberShelfHandoff`, `Sparse` and `UnavailableRecovery` cover the named visit states.
-The public envelopes are illustrative; the member shelf uses the recorded Library transport. All eight locale,
-phone390/desktop1280 and light/dark globals apply. Execution, visual review and native acceptance are deferred.
+compositions. `PublicEntry` and `MemberShelfHandoff` cover the public entry and signed-in shelf handoff.
+The public envelopes are illustrative. The member shelf uses the recorded Library transport.
+
+`apps/web/src/stories/discover/search/book-results.stories.tsx` mounts global Search constrained to Books.
+`CompleteBookList`, `Empty`, `Sparse` and `UnavailableRecovery` cover the result and recovery states.
+All eight locale, phone390/desktop1280 and light/dark globals apply. Native acceptance is tracked separately.
+
+The illustrated Books Zone index is `apps/web/src/stories/zones/books.stories.tsx#Index`
+at `pages-books-catalogue--anonymous-browse`.
 
 See [Storybook for web and UI](storybook.md) for review catalogue rules and the meaning of ledger statuses.
 
@@ -103,11 +109,11 @@ Decision: Library states with an existing API but no exact story export are `mis
 
 ## apps/web/src/routes/boards/$id_.moderation.tsx
 
-| Route                                          | State              | Viewer    | Desktop                                                                        | Phone                                                                        |
-| ---------------------------------------------- | ------------------ | --------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| apps/web/src/routes/boards/$id_.moderation.tsx | open reports       | moderator | apps/web/src/stories/moderation-reports.stories.tsx#OpenReports                | apps/web/src/stories/moderation-reports.stories.tsx#OpenReports              |
-| apps/web/src/routes/boards/$id_.moderation.tsx | pending appeal     | moderator | apps/web/src/stories/moderation-appeals.stories.tsx#PendingEnglishLightDesktop | apps/web/src/stories/moderation-appeals.stories.tsx#PendingEnglishLightPhone |
-| apps/web/src/routes/boards/$id_.moderation.tsx | empty appeal queue | moderator | apps/web/src/stories/moderation-appeals.stories.tsx#EmptyEnglishLightDesktop   | apps/web/src/stories/moderation-appeals.stories.tsx#EmptyEnglishLightPhone   |
+| Route                                          | State              | Viewer    | Desktop                                                         | Phone                                                           |
+| ---------------------------------------------- | ------------------ | --------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
+| apps/web/src/routes/boards/$id_.moderation.tsx | open reports       | moderator | apps/web/src/stories/moderation-reports.stories.tsx#OpenReports | apps/web/src/stories/moderation-reports.stories.tsx#OpenReports |
+| apps/web/src/routes/boards/$id_.moderation.tsx | pending appeal     | moderator | apps/web/src/stories/moderation-appeals.stories.tsx#Pending     | apps/web/src/stories/moderation-appeals.stories.tsx#Pending     |
+| apps/web/src/routes/boards/$id_.moderation.tsx | empty appeal queue | moderator | apps/web/src/stories/moderation-appeals.stories.tsx#Empty       | apps/web/src/stories/moderation-appeals.stories.tsx#Empty       |
 
 ## apps/web/src/routes/boards/$id_.new.tsx
 
@@ -219,23 +225,23 @@ Decision: Library states with an existing API but no exact story export are `mis
 
 ## apps/web/src/routes/index.tsx
 
-| Route                         | State                   | Viewer    | Desktop                                         | Phone   |
-| ----------------------------- | ----------------------- | --------- | ----------------------------------------------- | ------- |
-| apps/web/src/routes/index.tsx | populated               | anonymous | apps/web/src/stories/home.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/index.tsx | populated               | member    | apps/web/src/stories/home.stories.tsx#SignedIn  | missing |
-| apps/web/src/routes/index.tsx | populated               | suspended | missing                                         | missing |
-| apps/web/src/routes/index.tsx | empty                   | anonymous | missing                                         | missing |
-| apps/web/src/routes/index.tsx | empty                   | member    | missing                                         | missing |
-| apps/web/src/routes/index.tsx | empty                   | suspended | missing                                         | missing |
-| apps/web/src/routes/index.tsx | long content            | anonymous | missing                                         | missing |
-| apps/web/src/routes/index.tsx | long content            | member    | missing                                         | missing |
-| apps/web/src/routes/index.tsx | long content            | suspended | missing                                         | missing |
-| apps/web/src/routes/index.tsx | preparing / unavailable | anonymous | missing                                         | missing |
-| apps/web/src/routes/index.tsx | preparing / unavailable | member    | missing                                         | missing |
-| apps/web/src/routes/index.tsx | preparing / unavailable | suspended | missing                                         | missing |
-| apps/web/src/routes/index.tsx | error                   | anonymous | missing                                         | missing |
-| apps/web/src/routes/index.tsx | error                   | member    | missing                                         | missing |
-| apps/web/src/routes/index.tsx | error                   | suspended | missing                                         | missing |
+| Route                         | State                   | Viewer    | Desktop                                                         | Phone   |
+| ----------------------------- | ----------------------- | --------- | --------------------------------------------------------------- | ------- |
+| apps/web/src/routes/index.tsx | populated               | anonymous | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/index.tsx | populated               | member    | apps/web/src/stories/feeds/home/home-feed.stories.tsx#SignedIn  | missing |
+| apps/web/src/routes/index.tsx | populated               | suspended | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | empty                   | anonymous | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | empty                   | member    | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | empty                   | suspended | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | long content            | anonymous | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | long content            | member    | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | long content            | suspended | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | preparing / unavailable | anonymous | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | preparing / unavailable | member    | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | preparing / unavailable | suspended | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | error                   | anonymous | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | error                   | member    | missing                                                         | missing |
+| apps/web/src/routes/index.tsx | error                   | suspended | missing                                                         | missing |
 
 ## apps/web/src/routes/library/collections.tsx
 
@@ -528,30 +534,30 @@ the same Realm and illustrate its connected destinations.
 
 ## apps/web/src/routes/search.tsx
 
-| Route                          | State                   | Viewer                          | Desktop                                                  | Phone   |
-| ------------------------------ | ----------------------- | ------------------------------- | -------------------------------------------------------- | ------- |
-| apps/web/src/routes/search.tsx | populated               | anonymous                       | apps/web/src/stories/search-rating.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/search.tsx | populated               | member                          | apps/web/src/stories/search-rating.stories.tsx#SignedIn  | missing |
-| apps/web/src/routes/search.tsx | populated               | suspended                       | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | empty                   | anonymous                       | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | empty                   | member                          | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | empty                   | suspended                       | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | long content            | anonymous                       | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | long content            | member                          | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | long content            | suspended                       | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | preparing / unavailable | anonymous                       | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | preparing / unavailable | member                          | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | preparing / unavailable | suspended                       | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | error                   | anonymous                       | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | error                   | member                          | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | error                   | suspended                       | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | empty query             | member or visitor as applicable | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | results                 | member or visitor as applicable | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | no results              | member or visitor as applicable | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | facet type active       | member or visitor as applicable | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | sort changed            | member or visitor as applicable | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | facet index not ready   | member or visitor as applicable | missing                                                  | missing |
-| apps/web/src/routes/search.tsx | phone filter layout     | member or visitor as applicable | missing                                                  | missing |
+| Route                          | State                   | Viewer                          | Desktop                                                                  | Phone   |
+| ------------------------------ | ----------------------- | ------------------------------- | ------------------------------------------------------------------------ | ------- |
+| apps/web/src/routes/search.tsx | populated               | anonymous                       | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedOut | missing |
+| apps/web/src/routes/search.tsx | populated               | member                          | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedIn  | missing |
+| apps/web/src/routes/search.tsx | populated               | suspended                       | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | empty                   | anonymous                       | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | empty                   | member                          | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | empty                   | suspended                       | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | long content            | anonymous                       | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | long content            | member                          | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | long content            | suspended                       | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | preparing / unavailable | anonymous                       | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | preparing / unavailable | member                          | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | preparing / unavailable | suspended                       | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | error                   | anonymous                       | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | error                   | member                          | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | error                   | suspended                       | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | empty query             | member or visitor as applicable | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | results                 | member or visitor as applicable | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | no results              | member or visitor as applicable | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | facet type active       | member or visitor as applicable | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | sort changed            | member or visitor as applicable | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | facet index not ready   | member or visitor as applicable | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | phone filter layout     | member or visitor as applicable | missing                                                                  | missing |
 
 ## apps/web/src/routes/settings.tsx
 
@@ -649,15 +655,15 @@ certify native authorization. The native fixture retains its real response captu
 
 ## apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx
 
-| Route                                                  | State                      | Viewer | Desktop                                                   | Phone                                                     |
-| ------------------------------------------------------ | -------------------------- | ------ | --------------------------------------------------------- | --------------------------------------------------------- |
-| apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx | direct source route closed | reader | apps/web/src/stories/zone.stories.tsx#DirectTargetsClosed | apps/web/src/stories/zone.stories.tsx#DirectTargetsClosed |
+| Route                                                  | State                      | Viewer | Desktop | Phone   |
+| ------------------------------------------------------ | -------------------------- | ------ | ------- | ------- |
+| apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx | direct source route closed | reader | missing | missing |
 
 ## apps/web/src/routes/zones/$id_.subjects.$subjectId_.$view.tsx
 
-| Route                                                         | State                      | Viewer | Desktop                                                   | Phone                                                     |
-| ------------------------------------------------------------- | -------------------------- | ------ | --------------------------------------------------------- | --------------------------------------------------------- |
-| apps/web/src/routes/zones/$id_.subjects.$subjectId_.$view.tsx | direct source route closed | reader | apps/web/src/stories/zone.stories.tsx#DirectTargetsClosed | apps/web/src/stories/zone.stories.tsx#DirectTargetsClosed |
+| Route                                                         | State                      | Viewer | Desktop | Phone   |
+| ------------------------------------------------------------- | -------------------------- | ------ | ------- | ------- |
+| apps/web/src/routes/zones/$id_.subjects.$subjectId_.$view.tsx | direct source route closed | reader | missing | missing |
 
 ## apps/web/src/routes/subjects/$id.tsx
 

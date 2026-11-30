@@ -12,7 +12,6 @@ import { boardOpeningExample } from '../threads/board-opening-fixtures';
 import { PatternStory } from './page';
 
 type State = 'long-title' | 'watching' | 'unwatched' | 'pending' | 'unknown' | 'stale' | 'signed-out';
-type Viewport = 'phone390' | 'desktop1280';
 const longTitle = 'A very long Board title that wraps cleanly beside its watch controls on a narrow screen';
 const pageBase = receiveBoardOpeningPage(boardOpeningExample());
 const boardId = pageBase.board.id;
@@ -23,12 +22,6 @@ const meta = {
   id: 'pages-community-board-watch',
   parameters: {
     layout: 'fullscreen',
-    viewport: {
-      options: {
-        phone390: { name: '390 × 844', styles: { width: '390px', height: '844px' } },
-        desktop1280: { name: '1280 × 900', styles: { width: '1280px', height: '900px' } },
-      },
-    },
     docs: {
       description: {
         component:
@@ -98,9 +91,8 @@ function Preview({ state }: { state: State }) {
   );
 }
 
-function story(state: State, viewport: Viewport): Story {
+function story(state: State): Story {
   return {
-    globals: {},
     render: () => <Preview state={state} />,
     play: async ({ canvasElement }) => {
       const canvas = within(canvasElement);
@@ -140,17 +132,10 @@ function story(state: State, viewport: Viewport): Story {
   };
 }
 
-export const LongTitle390 = story('long-title', 'phone390');
-export const LongTitle1280 = story('long-title', 'desktop1280');
-export const Watching390 = story('watching', 'phone390');
-export const Watching1280 = story('watching', 'desktop1280');
-export const Unwatched390 = story('unwatched', 'phone390');
-export const Unwatched1280 = story('unwatched', 'desktop1280');
-export const Pending390 = story('pending', 'phone390');
-export const Pending1280 = story('pending', 'desktop1280');
-export const Unknown390 = story('unknown', 'phone390');
-export const Unknown1280 = story('unknown', 'desktop1280');
-export const Stale390 = story('stale', 'phone390');
-export const Stale1280 = story('stale', 'desktop1280');
-export const SignedOut390 = story('signed-out', 'phone390');
-export const SignedOut1280 = story('signed-out', 'desktop1280');
+export const LongTitle = story('long-title');
+export const Watching = story('watching');
+export const Unwatched = story('unwatched');
+export const Pending = story('pending');
+export const Unknown = story('unknown');
+export const Stale = story('stale');
+export const SignedOut = story('signed-out');

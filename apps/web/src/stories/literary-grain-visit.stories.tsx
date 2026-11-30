@@ -75,7 +75,7 @@ function LiteraryVisit({
 }
 
 const meta = {
-  title: 'Catalogue/Books/Literary Reader Visit',
+  title: 'Catalogue/Literary Works/Reading Visits',
   id: 'pages-subjects-literary-grain-visit',
   component: LiteraryReaderEntry,
   args: grainExample(),

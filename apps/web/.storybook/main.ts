@@ -42,7 +42,7 @@ const config: StorybookConfig = {
   },
   ...(scopedReview ? { typescript: { reactDocgen: false } } : {}),
   stories: achievementReview
-    ? ['../src/features/achievements/achievements.stories.tsx']
+    ? ['./private/achievements.stories.tsx']
     : zonesReview
       ? [
           '../src/stories/zones*.stories.tsx',
@@ -51,30 +51,29 @@ const config: StorybookConfig = {
           '../src/stories/realm-directory.stories.tsx',
           '../src/discovery/**/*.stories.tsx',
           '../src/discovery/**/*.mdx',
-          '../src/stories/header-search/header-search.stories.tsx',
+          '../src/stories/discover/search/header-search/header-search.stories.tsx',
         ]
-      : [
-          '../src/stories/**/*.stories.tsx',
-          '../src/stories/**/*.mdx',
-          '../src/library/episode-checklist.stories.tsx',
-          '../src/discovery/**/*.stories.tsx',
-          '../src/discovery/**/*.mdx',
-          '../src/shell/**/*.stories.tsx',
-          '../../auth/src/stories/**/*.stories.tsx',
-        ],
+      : ['../src/**/*.stories.tsx', '../src/**/*.mdx', '../../auth/src/**/*.stories.tsx', '../../auth/src/**/*.mdx'],
   storySorts: [
     {
       method: 'alphabetical',
       locales: 'en',
       order: [
         'Overview',
-        'Library',
-        'Subjects',
-        'Discovery',
+        'Zones',
+        ['Books', 'Anime', 'Directory', '*', 'Source Previews'],
+        'Book',
+        ['Details', 'Reader', 'Components'],
+        'Feeds',
+        ['Home', ['Home Feed'], 'Boards', 'Items'],
+        'Lists',
+        ['Type Lists', 'Member Lists'],
+        'Discover',
+        ['Search', ['Header Results'], 'Directories'],
         'Realms',
         ['Directory', 'Realm - Readers Across Languages'],
-        'Zones',
-        ['Directory', '*', 'Source Previews'],
+        'Library',
+        'Subjects',
         'Community',
         'Commerce',
         'Account',

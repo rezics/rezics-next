@@ -15,11 +15,9 @@ export default {
 function ReturnStory({
   history,
   initialAdvice = null,
-  dark = false,
 }: {
   history: OrganizationDeletionHistoryView;
   initialAdvice?: OrganizationDeletionLoad | null;
-  dark?: boolean;
 }) {
   const [advice, setAdvice] = useState(initialAdvice);
   const [pending, setPending] = useState(false);
@@ -33,20 +31,18 @@ function ReturnStory({
   };
   return (
     <AuthStory>
-      <div className={dark ? 'dark' : undefined}>
-        <main className="auth-login-form min-w-0 p-6">
-          <h1>{m.auth_organization_delete_heading()}</h1>
-          <p>{m.auth_organization_delete_effect()}</p>
-          <p>{m.auth_organization_delete_remedies()}</p>
-          <OrganizationDeletionReturnView
-            history={history}
-            advice={advice}
-            pending={pending}
-            readCurrent={readCurrent}
-            headingRef={heading}
-          />
-        </main>
-      </div>
+      <main className="auth-login-form min-w-0 p-6">
+        <h1>{m.auth_organization_delete_heading()}</h1>
+        <p>{m.auth_organization_delete_effect()}</p>
+        <p>{m.auth_organization_delete_remedies()}</p>
+        <OrganizationDeletionReturnView
+          history={history}
+          advice={advice}
+          pending={pending}
+          readCurrent={readCurrent}
+          headingRef={heading}
+        />
+      </main>
     </AuthStory>
   );
 }
@@ -63,10 +59,6 @@ export const DispatchedUnresolvedSignedOut = {
   render: () => <ReturnStory history={['unresolved']} initialAdvice={{ kind: 'signed-out' }} />,
 };
 
-export const AcknowledgedLight = {
+export const Acknowledged = {
   render: () => <ReturnStory history={['acknowledged']} />,
-};
-
-export const AcknowledgedDark = {
-  render: () => <ReturnStory history={['acknowledged']} dark />,
 };

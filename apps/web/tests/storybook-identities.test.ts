@@ -4,14 +4,7 @@ import { resolve } from 'node:path';
 import { loadCsf } from 'storybook/internal/csf-tools';
 
 const root = resolve(import.meta.dir, '../../..');
-const directories = [
-  'apps/web/src/discovery',
-  'apps/web/src/stories',
-  'apps/web/src/shell',
-  'apps/auth/src/stories',
-  'packages/ui/src',
-  'packages/editor/src',
-];
+const directories = ['apps/web/src', 'apps/auth/src', 'packages/ui/src', 'packages/editor/src'];
 const viewportIdentity =
   /(?:^|[-\s/])(?:phone|desktop|mobile|tablet|narrow)(?:[-\s/]|$)|(?:^|-)(?:320|360|390|768|1280|1440)(?:-|$)/i;
 const catalogues = directories.flatMap((directory) =>
@@ -52,6 +45,14 @@ test('canonical fixtures leave viewport and theme selection to the toolbar', () 
     expect(source).toContain('initialGlobals:');
     expect(source).toContain('phone390:');
     expect(source).toContain('desktop1280:');
+  }
+});
+
+test('coverage map names real page story exports', () => {
+  const stories = new Map(catalogues.map(({ file, csf }) => [file, csf._stories]));
+  const ledger = readFileSync(resolve(root, 'docs/development/page-stories.md'), 'utf8');
+  for (const [reference, file, name] of ledger.matchAll(/(apps\/(?:web|auth)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g)) {
+    expect(stories.get(file!)?.[name!], reference).toBeDefined();
   }
 });
 

@@ -23,7 +23,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Home: Story = { play: discoveryHomePlay('Games', 'Play on the go', 'Find your next game') };
+export const Home: Story = zonePreviewState('', 'Games');
 export const Categories: Story = { ...zonePreviewState('topics', 'Find something to play') };
 export const Catalogue: Story = { ...zonePreviewState('games', 'All Games') };
 export const CataloguePageTwo: Story = { ...zonePreviewState('games', 'All Games', 'sort=title&page=2') };
@@ -54,6 +54,10 @@ export const MoreToExplore: Story = { ...zonePreviewState('games/new', 'More to 
 export const PaperMapClub: Story = { ...zonePreviewState('collections/paper-maps', 'Paper Map Club picks') };
 export const StarterGuide: Story = { ...zonePreviewState('guides/first-puzzles', 'Start with story puzzles') };
 export const MissingCollection: Story = { ...zonePreviewState('collections/missing', 'Page not found') };
+export const HomeBrowsingInteraction: Story = {
+  tags: ['!dev', 'interaction'],
+  play: discoveryHomePlay('Games', 'Play on the go', 'Find your next game'),
+};
 
 const previewPath = `/zones/${videoGameZoneIds.admittedPreview}`;
 

@@ -81,7 +81,6 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
         groups={groups}
         label={`${zone.name} Zone`}
         triggerLabel="Menu"
-        note="Fictional sample"
       />
       <div className="zone-sample-content">{page.render(visit)}</div>
     </section>
@@ -153,7 +152,7 @@ export type SampleWork = {
   primaryColor?: { light?: string; dark?: string; default?: string };
 };
 
-export type SampleEntry = { work: SampleWork; note?: string };
+export type SampleEntry = { work: SampleWork; note?: string; href?: string };
 export type SampleList = {
   title: string;
   entries: readonly SampleEntry[];
@@ -164,6 +163,10 @@ export type SampleList = {
 
 export function sampleEntries(works: readonly SampleWork[]): SampleEntry[] {
   return works.map((work) => ({ work }));
+}
+
+export function sampleWorkAnchor(id: string): string {
+  return `entry-work-${id}`;
 }
 
 export function SampleArt({ work, eager }: { work: SampleWork; eager?: boolean }) {
@@ -187,11 +190,19 @@ export function SampleEntries({ entries, ordered = false }: { entries: readonly 
   const List = ordered ? 'ol' : 'ul';
   return (
     <List className={ordered ? 'zone-sample-entries zone-sample-entries-ordered' : 'zone-sample-entries'}>
-      {entries.map(({ work, note }) => (
-        <li key={work.id} className="zone-sample-entry" id={`entry-work-${work.id}`} tabIndex={-1}>
+      {entries.map(({ work, note, href }) => (
+        <li key={work.id} className="zone-sample-entry" id={sampleWorkAnchor(work.id)} tabIndex={-1}>
           <SampleArt work={work} />
           <div className="zone-sample-entry-copy">
-            <strong>{work.title}</strong>
+            <strong>
+              {href ? (
+                <a href={href} className="hover:underline focus-visible:underline">
+                  {work.title}
+                </a>
+              ) : (
+                work.title
+              )}
+            </strong>
             <span>
               {work.creator} · {work.category}
             </span>

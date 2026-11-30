@@ -69,7 +69,12 @@ export function ContentItemFrame({
   );
 }
 
-export interface ContentItemProps extends Omit<HTMLAttributes<HTMLLIElement>, 'title' | 'children'> {
+/** Use a div when the owner supplies the list item that groups the row and its details. */
+type ContentItemElement =
+  | (Omit<HTMLAttributes<HTMLLIElement>, 'title' | 'children'> & { as?: 'li' })
+  | (Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'children'> & { as: 'div' });
+
+export type ContentItemProps = ContentItemElement & {
   title: string;
   href?: string;
   /** Optional exact accessible name for the primary link when its supplied summary needs more context. */
@@ -88,7 +93,7 @@ export interface ContentItemProps extends Omit<HTMLAttributes<HTMLLIElement>, 't
   railPlacement?: 'responsive' | 'below';
   trailing?: ReactNode;
   forceOverlay?: boolean;
-}
+};
 
 function hasSlot(value: ReactNode): boolean {
   return value !== null && value !== undefined && typeof value !== 'boolean';

@@ -20,18 +20,18 @@ its first available device before clearing it. Normal story opening must not tra
 
 ## Complex data review
 
-Run `go-task visual-review` from the repository root to open the three production views with repeatable local sample
-data. The same stories also appear in the full catalogue. Use the viewport, locale and theme controls on each scene.
+Run `task visual-review` from the repository root to open Work Context. The links below open complete views in
+the same catalogue with repeatable local data. Use the viewport, locale and theme controls on each scene.
 
-| Scene                                                                                                               | What to try                                                                 |
-| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| [Mixed Home feed](http://127.0.0.1:6006/?path=/story/pages-discovery-home-filter-context--mixed-reading)            | Scan the mixed entries and change the feed selection.                       |
-| [Illustrated catalogue](http://127.0.0.1:6006/?path=/story/patterns-search-work-context--illustrated-catalogue)     | Compare similar works, then open one work’s context to inspect its credits. |
-| [Monthly reading comparison](http://127.0.0.1:6006/?path=/story/pages-library-reading-insights--monthly-comparison) | Compare the months and open the exact counts for the selected year.         |
+| Scene                                                                                              | What to try                                                    |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [Mixed Home feed](http://127.0.0.1:6006/?path=/story/pages-discovery-home--signed-in)              | Browse the feed and change its selection.                      |
+| [Work context](http://127.0.0.1:6006/?path=/story/patterns-search-work-context--homonyms)          | Compare works with the same title and open one work's context. |
+| [Reading insights](http://127.0.0.1:6006/?path=/story/pages-library-reading-insights--five-panels) | Compare reading progress and inspect the counts by month.      |
 
-Run `go-task visual-review:gallery` to build and browse a snapshot of the full catalogue with local records
+Run `task visual-review:gallery` to build and browse a snapshot of the full catalogue with local records
 and illustrative states. The command prints a loopback URL. Choose another port with
-`go-task visual-review:gallery -- --port 6010`. For live component edits, run `go-task visual-review:all`.
+`task visual-review:gallery -- --port 6010`. For live component edits, run `task visual-review:all`.
 
 In **Site Shell → Navigation → Route Review**, enter an application path in Controls and choose a visitor.
 For example, open `/orders` signed in to compare three payment states and follow an order to its receipt.
@@ -44,66 +44,65 @@ in the application.
 ## Sidebar organization
 
 Use the Web product areas to browse a page, site or workflow. Browse domain-specific shared components in the
-feature that uses them, such as `Discovery/Directories/Discovery Card`. Browse general-purpose components
+feature that uses them, such as `Discover/Directories/Discovery Card`. Browse general-purpose components
 in the composed **UI Library**. `Overview` links to representative pages and their shared components.
 [Storybook composition](https://storybook.js.org/docs/11/sharing/storybook-composition).
+
+### Shared interfaces across hosts
+
+Review the Web pages that Electron loads through their Web stories. Use the same component story wherever its
+rendering and interaction contract apply, with the toolbar for viewport, theme and language.
+Give a host-owned interface a story named for its task, such as choosing a local file or recovering an
+installation. Its story can render the UI with fixtures for the host API. Use the host's own checks for the
+actual filesystem, window and system integration.
+[Storybook toolbars and globals](https://storybook.js.org/docs/11/essentials/toolbars-and-globals),
+[Storybook page stories](https://storybook.js.org/docs/11/writing-stories/build-pages-with-storybook).
 
 ### Product areas
 
 Use `Area/Feature/Surface`. A feature folder collects pages, connected regions and workflows that people look
 for together. Name a leaf for what a person can inspect, such as `Collection Page` or `Collection Editor`.
 Name its stories for outcomes, such as `Signed Out`, `Empty` and `Unavailable`. A feature with several surfaces
-gives its landing page a leaf, as in `Library/Collections/Collection Directory`.
+gives its landing page a leaf, as in `Library/Collections/My Collections`.
 
-A concrete site uses `Realms/Realm - <public name>` or `Zones/<public name>`. List `Home` first, then the site's
-destinations and meaningful viewer states under the same name. Use `Zones/Wiki - <work title>` for an encyclopedia.
+A concrete site uses `Realms/Realm - <public name>` or `Zones/<public name>`. Put its primary reader destination
+first. Use `Index` for a site that opens with a browseable catalogue and `Home` for the site landing page. Keep
+the related destinations and meaningful viewer states under the same name. Use `Zones/Wiki - <work title>` for an encyclopedia.
+Books and Anime lead the Zones section. Overview links directly to both indexes.
+[Browse index research](../../../docs/research/storybook-index-browse-codex.md).
 A directory starts at its current public route. Put direct fallback and failure cases in the same directory feature.
 Use the same fixture for related destinations and link to the shared component from the usage guidance.
 
-```text
-Overview
-Library
-  Collections
-    Collection Directory
-    Collection Page
-    Collection Editor
-    Collection Preview
-    Collection Filters
-    Collection Comparison
-Discovery
-  Directories
-    Discovery Card
-  Search
-    Search Page
-    Search Typeahead
-    Search Refinement
-Realms
-  Directory
-    Browse Realms
-  Realm - Readers Across Languages
-    Home
-    Boards
-    Catalogue
-Zones
-  Directory
-    Browse Zones
-  Game
-    Home
-    Catalogue
-Community
-  Boards
-    Board Directory
-    Board Directory Workflow
-Account
-  Sign Up
-    Entry
-    Return
-```
+| Area     | Where to start                                                                                                                     | Responsibility                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Zones    | `Zones/Books/Index`, `Zones/Anime/Index`, `Zones/Game/Home`                                                                        | A named public site, its configured catalogue and reader navigation.                  |
+| Book     | `Book/Details/Work Page`, `Book/Reader/Hosted Book Reader`                                                                         | One book with its metadata, editions, community tabs and reading journey.             |
+| Feeds    | `Feeds/Home/Home Feed`, `Feeds/Boards/Board Feed`                                                                                  | An evolving stream and its source, order, actions and page boundaries.                |
+| Lists    | `Lists/Type Lists/Configured Preview and Continuation`, `Lists/Member Lists/Composed Members`, `Lists/Collections/Collection Page` | Configured result windows and ordered or curated occurrences.                         |
+| Discover | `Discover/Search/Header Results`, `Discover/Directories/Discovery Card`                                                            | Search, matching evidence, query recovery and the shared directory card.              |
+| Realms   | `Realms/Directory/Browse Realms`, `Realms/Realm - Readers Across Languages`                                                        | Realm discovery, visits, membership and reader destinations.                          |
+| Library  | `Library/Collections/My Collections`, `Library/Reading/Book Library Visit`                                                         | Collection ownership and authoring, personal shelves, saved queries and reader state. |
 
-Give each outcome its primary location. A catalogue correction belongs with Catalogue and the resulting subject
-belongs with Subjects. Use links to connect those experiences and tags for filters that span folders, such as
-`interaction`. Label the fixture provenance and any gated access in story guidance. Existing evidence for a
-retired exhibit can keep its direct URL with `!dev`. Link it from the historical review and surface the current
+Organize a full page around its reader or editor task. A Zone catalogue may contain a Type List. Give the complete
+catalogue to the Zone and its reusable configured list to Lists. Give the public Collection directory to Discover, Collection reading to Lists and
+the signed-in collection workspace to Library. A catalogue correction belongs with Catalogue,
+the affected book belongs with Book and a generic Subject reference belongs with Subjects. Link journeys across
+these areas.
+
+#### Shared result presentation
+
+Feed, configured lists and search share the item presentation family in `@rezics/ui`. Use `ContentItem` and
+`ListRow` for rows, `Cover` and List Presentation for subject display and `EmptyState` for status and recovery
+presentation. Review each primitive once in UI Library. The Web-owned example under a product area exercises the
+actual controls, data and navigation for that surface.
+
+Keep item selection, admission, order, continuation and copy with the owning feature. Home uses its Feed envelope
+and source states. A configured list uses its section and read window. Search uses its query, matching evidence and
+scope. Group a Search hit and its evidence in one list item. Directory cards stay with Discover because Realm and
+Zone both use the Web-specific adapter.
+
+Use tags for filters across folders, such as `interaction`. Record fixture provenance and gates in story guidance.
+A retired exhibit can keep its direct URL with `!dev`. Link it from the historical review and surface the current
 route in the normal sidebar. See the [catalogue research](../../../docs/research/storybook-catalogue-discovery-codex.md).
 [Storybook naming](https://storybook.js.org/docs/11/writing-stories/naming-components-and-hierarchy),
 [Storybook tags and filtering](https://storybook.js.org/blog/storybook-tags).
@@ -120,7 +119,7 @@ In the UI catalogue, use `Category/Component` and group shadcn and REZICS compon
 | Navigation           | Move between destinations or views                | Breadcrumb, Pagination, Tabs                    |
 | Overlays             | Open a temporary interactive surface              | Dialog, Drawer, Dropdown Menu, Report Dialog    |
 | Data Display         | Read a record, list or value                      | Table, List Row, Meta Line                      |
-| Feedback             | See progress, status or an outcome                | Alert, Toast, Skeleton, Shelf Empty             |
+| Feedback             | See progress, status or an outcome                | Alert, Empty State, Toast, Skeleton             |
 | Media                | Present images and covers                         | Cover, Cover Card, Media Image                  |
 | Layout               | Arrange, divide or reveal content                 | Scroll Area, Separator, Accordion               |
 | Editor               | Write or read a document and configure the editor | Rich Text Editor, Document Body, Presets        |
@@ -174,19 +173,13 @@ From the sidebar back to source, look up the entry's `importPath` in that catalo
 [Web config](main.ts) or [UI config](../../../packages/ui/.storybook/main.ts) and confirm it appears in the index.
 Storybook documents co-location and glob matching in its [story loading reference](https://storybook.js.org/docs/11/api/main-config/main-config-stories).
 
-### Source migration
+Keep a feature's stories and attached MDX together when moving them. Update the affected imports, review links
+and [page-story ledger](../../../docs/development/page-stories.md). Compare the resulting IDs and `importPath`
+values in the built indexes.
 
-1. Move each feature's stories and attached MDX together. Follow [sidebar changes](#sidebar-changes) if a display
-   title changes with the move.
-2. Move the remaining stories by feature and update MDX imports, test imports, source-path assertions and the
-   [page-story ledger](../../../docs/development/page-stories.md) where they reference moved files. Before expanding
-   app globs, review files outside today's indexed paths. Switch callers of the Web `search-field.stories.tsx`
-   compatibility entry to the indexed Header Search module and remove the re-export. Apply the
-   [canonical outcome rules](../../../docs/development/storybook.md#catalogue-and-ownership) before publishing
-   Auth route recovery, which currently has display-only exports.
-3. For each batch, compare the affected IDs and `importPath` values in the built indexes. Use the
-   [source and publication checks](../../../docs/development/storybook.md#catalogue-and-ownership) for identity
-   and catalogue coverage.
+Web indexes stories throughout the Web and Auth `src` trees. The closed Achievement trial uses
+`apps/web/.storybook/private/achievements.stories.tsx` and loads with `STORYBOOK_PRIVATE_ACHIEVEMENTS=1`
+in local dev. See the [catalogue checks](../tests/storybook-catalogue.test.ts) for publication coverage.
 
 ## Build and review locally
 

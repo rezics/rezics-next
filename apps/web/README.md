@@ -774,7 +774,7 @@ account authority, and no bearer is injected into a browser.
 
 ### Storybook and page recordings
 
-Decision: the canonical Book product showcase lives at **Library/Books**, with stable
+Decision: the single-work Book showcase lives at **Book → Details → Work Page**, with stable
 `pages-library-books--*` IDs; `pages-subjects-subject--*` retains generic Subject coverage. Its comprehensive,
 coherent synthetic bibliography combines invented works, editions, series, people and community activity. This
 provenance appears in story documentation once; these fixtures are neither API recordings nor native acceptance.
@@ -798,14 +798,16 @@ Canonical entries for the existing publisher:
 - `pages-library-books--rich-member` is the main Book overview; `pages-library-books--rich-signed-out` is its public visit.
 - Direct tabs: `pages-library-books--editions`, `--contents`, `--characters`, `--credits`, `--relations`,
   `--reviews`, `--discussion`, `--lists` and `--details` (each suffix uses the same `pages-library-books` prefix).
-- Connected identity returns: `pages-library-books--edition-return` and `pages-library-books--series-return`.
+- The edition return is `pages-library-books--edition-return`. The series return opens under
+  **Catalogue → Series → Reading Visit** at `pages-library-books--series-return`.
 - Named states: `pages-library-books--sparse-data`, `--section-retry`, `--permission-limited`,
   `--long-multilingual-text` and `--member-readback` (the same prefix applies).
-- Complete lists: `pages-books-catalogue--complete-book-list`, `pages-collections-showcase--books` and
-  `pages-collections-showcase--mixed-media`. These use the installed Search/Collection readers and matching Subject
-  destinations, with empty, sparse continuation and unavailable/retry entries. See the
-  [Book catalogue owner](src/books/catalogue/README.md) and [Collection presentation owner](src/library/showcase-collection/README.md)
-  for stable IDs, fixture provenance and the source-only verification decision.
+- The Books Zone index is `pages-books-catalogue--anonymous-browse`. Global Book results are under
+  **Discover → Search → Book Results** at `pages-books-catalogue--complete-book-list`. The Book Library visit
+  opens under **Library → Reading**. [Book catalogue owner](src/books/catalogue/README.md)
+- Complete Collection lists are `pages-collections-showcase--books` and `pages-collections-showcase--mixed-media`.
+  They use the installed Collection reader and matching Subject destinations.
+  [Collection presentation owner](src/library/showcase-collection/README.md)
 - Scripted scenarios: `pages-library-books--tab-navigation-interaction`, `--signed-out-navigation-interaction`,
   `--editions-pagination-interaction`, `--review-return-interaction`, `--edition-return-interaction`,
   `--series-return-interaction`, `--section-retry-interaction`, `--permission-limited-interaction` and
@@ -1313,9 +1315,9 @@ Each server render and browser session has its own query cache. Public reads sta
 - A removable scope chip needs an existing localized scoped search action before it can submit. Unsupported scope
   labels stay unavailable, including suggestions; empty-input Backspace and the remove button explicitly return
   to global search. The global suggestion operation never receives scoped text. The named `slots.ask` slot is empty.
-- [Header Search states](src/stories/header-search/README.md) lists every exact Patterns ID and the pending Root
-  review matrix for phone390/desktop1280, en/zh-Hans and light/dark. `search-field.stories.tsx` retains an import
-  compatibility entry. The stack-free presenter/request regressions live in `tests/header-search-panel.test.ts`.
+- [Header Search states](src/stories/discover/search/header-search/README.md) lists the canonical stories and review matrix for
+  phone390/desktop1280, en/zh-Hans and light/dark. The stack-free presenter/request regressions live in
+  `tests/header-search-panel.test.ts`.
 - **Touches:** A nonce-bearing inline head script applies theme and navigation cookies before first paint. The
   shell renders three fixed destinations, header controls and one navigation column; the column background and
   link underlines are CSS. The account slot reserves the same space while session state is unknown

@@ -1,12 +1,17 @@
-import { BookOpen } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, BookOpen } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { DiscoveryHome, type DiscoveryHomeData } from './discovery-home';
 import { SampleCataloguePage, sampleListPage, type SampleCatalogue } from './sample-catalogue';
 import {
   sampleEntries,
+  SampleHeading,
+  sampleWorkAnchor,
   type SampleEntry,
   type SampleList,
   type SamplePage,
+  type SampleVisit,
   type SampleWork,
   type SampleZone,
 } from './sample-page';
@@ -19,6 +24,8 @@ const topics = {
   family: 'Family relationships',
   travel: 'Travel',
 } as const;
+
+export type SampleBookWork = SampleWork & { subjectId: string; coverMedia?: string };
 
 type Book = Pick<SampleWork, 'id' | 'title' | 'creator' | 'summary'> & {
   topic: keyof typeof topics;
@@ -123,13 +130,17 @@ const books: readonly Book[] = [
   },
 ];
 
-const works = books.map(({ topic, cover, ...book }): SampleWork => ({
-  ...book,
-  intent: topic,
-  category: topics[topic],
-  modes: [],
-  ...(cover ? { art: coverSrc(`0193c000-0000-7000-8000-${String(cover).padStart(12, '0')}`, 'webp', 320) } : {}),
-}));
+const works = books.map(({ topic, cover, ...book }, index): SampleBookWork => {
+  const coverMedia = cover ? `0193c000-0000-7000-8000-${String(cover).padStart(12, '0')}` : undefined;
+  return {
+    ...book,
+    subjectId: `0193c200-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+    intent: topic,
+    category: topics[topic],
+    modes: [],
+    ...(coverMedia ? { art: coverSrc(coverMedia, 'webp', 320), coverMedia } : {}),
+  };
+});
 const byId = new Map(works.map((work) => [work.id, work]));
 const topicOptions = Object.entries(topics).map(([id, label]) => ({ id, label }));
 const catalogue = {
@@ -213,24 +224,76 @@ const home = {
   ],
 } satisfies DiscoveryHomeData;
 
-const pages = new Map<string, SamplePage>([
-  ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
-  [
-    catalogue.path,
-    { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
-  ],
-]);
-const homePaths = new Set([...categories, ...featured].map(({ destination }) => destination.path));
-for (const [path, list] of lists) pages.set(path, sampleListPage(list, catalogue, homePaths.has(path)));
+function bookDetailPath(work: SampleWork): string {
+  return `works/book/${work.id}`;
+}
 
-export const booksPreview: SampleZone = {
-  name: 'Books',
-  slug: 'books',
-  icon: BookOpen,
-  pages,
-  menu: [
-    { label: 'Browse', links: [allBooks, ...home.tabs.map(({ destination }) => destination)] },
-    { label: 'Topics', links: topicOptions.map(({ id }) => shelf(`works/${id}`).destination) },
-    { label: 'Reading lists', links: [shelf('guides/harbour').destination, shelf('collections/way-home').destination] },
-  ],
-};
+type RenderBookOverview = (work: SampleBookWork) => ReactNode;
+
+function BookDetail({
+  work,
+  visit,
+  renderOverview,
+}: {
+  work: SampleBookWork;
+  visit: SampleVisit;
+  renderOverview?: RenderBookOverview | undefined;
+}) {
+  const back = visit.href(catalogue.path, visit.query, sampleWorkAnchor(work.id));
+  return (
+    <div className="zone-sample-reading">
+      <Button nativeButton={false} render={<a href={back} role="link" />} variant="link">
+        <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+        Back to Books index
+      </Button>
+      <p className="text-muted-foreground mb-4 text-sm">
+        {work.creator} · {work.category}
+      </p>
+      {renderOverview ? (
+        renderOverview(work)
+      ) : (
+        <>
+          <SampleHeading title={work.title} />
+          <p>{work.summary}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZone {
+  const pages = new Map<string, SamplePage>([
+    ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
+    [
+      catalogue.path,
+      {
+        title: catalogue.title,
+        render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} detailPath={bookDetailPath} />,
+      },
+    ],
+  ]);
+  for (const work of works) {
+    pages.set(bookDetailPath(work), {
+      title: work.title,
+      render: (visit) => <BookDetail work={work} visit={visit} renderOverview={renderOverview} />,
+    });
+  }
+  const homePaths = new Set([...categories, ...featured].map(({ destination }) => destination.path));
+  for (const [path, list] of lists) pages.set(path, sampleListPage(list, catalogue, homePaths.has(path)));
+  return {
+    name: 'Books',
+    slug: 'books',
+    icon: BookOpen,
+    pages,
+    menu: [
+      { label: 'Browse', links: [allBooks, ...home.tabs.map(({ destination }) => destination)] },
+      { label: 'Topics', links: topicOptions.map(({ id }) => shelf(`works/${id}`).destination) },
+      {
+        label: 'Reading lists',
+        links: [shelf('guides/harbour').destination, shelf('collections/way-home').destination],
+      },
+    ],
+  };
+}
+
+export const booksPreview = createBooksPreview();

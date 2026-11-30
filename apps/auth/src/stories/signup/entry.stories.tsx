@@ -86,7 +86,6 @@ function Credentials({ mode = 'ready' }: { mode?: 'ready' | 'errors' | 'pending'
 }
 
 export const Ready = { render: () => <Credentials /> };
-export const LongLocaleRequirements = { globals: { locale: 'de' }, render: () => <Credentials /> };
 export const FieldErrors = {
   render: () => <Credentials mode="errors" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {

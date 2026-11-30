@@ -1796,6 +1796,13 @@
       "state": "open"
     },
     {
+      "path": "docs/research/storybook-index-browse-codex.md",
+      "topic": "storybook-index-browse",
+      "researcher": "codex",
+      "state": "adopted",
+      "decision": "apps/web/.storybook/README.md#product-areas"
+    },
+    {
       "path": "docs/research/storybook-practice.md",
       "topic": "storybook-practice",
       "researcher": "unknown",

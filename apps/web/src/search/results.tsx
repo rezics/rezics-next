@@ -197,6 +197,7 @@ export function MatchEvidenceView({ evidence, locale }: { evidence: MatchEvidenc
 
 /** Page-local ContentItem composition: visible title anchor, independent facts and a passive text preview. */
 export function ResultRow({
+  as = 'li',
   hit,
   locale,
   hitTypes,
@@ -204,7 +205,7 @@ export function ResultRow({
   factDefinitions,
   listPresentationFor,
   subjectHrefFor,
-}: ResultPresentation & { hit: ResultHit }) {
+}: ResultPresentation & { hit: ResultHit; as?: 'li' | 'div' }) {
   const label = localizedLabel(hit.labels, locale);
   const title = label.text || m.subject_value_unlabelled({}, { locale: locale as never });
   const subjectLink =
@@ -237,7 +238,11 @@ export function ResultRow({
   const aliasLanguage = pickedAliases?.language;
   const aliases = pickedAliases?.aliases;
   return (
-    <ListRow forceOverlay={hit.storyOverlay ?? false} className="flex min-w-0 items-start gap-3 py-3 sm:gap-4 sm:py-4">
+    <ListRow
+      as={as}
+      forceOverlay={hit.storyOverlay ?? false}
+      className="flex min-w-0 items-start gap-3 py-3 sm:gap-4 sm:py-4"
+    >
       <div data-content-item-slot="visual" className="shrink-0 [&_button]:relative [&_button]:z-10">
         <div
           data-slot="member-list-row-cover"

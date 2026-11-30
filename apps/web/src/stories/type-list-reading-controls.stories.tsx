@@ -75,7 +75,7 @@ function ReadingJourney({ long = false, rtl = false }: { long?: boolean; rtl?: b
 }
 
 const meta = {
-  title: 'Discovery/Browse Lists/Type List Reading Controls',
+  title: 'Lists/Type Lists/Reading Controls',
   id: 'pages-discovery-type-list-reading-controls',
   component: ReadingJourney,
   parameters: {
@@ -84,7 +84,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Authored, UNRUN under MINIMAL. Production embedded and full Type lists with recorded Home hits, including the recorded duplicate. Opaque continuation, failure, empty and omission envelopes are presentation protocol variants, not native producer evidence. Long-label stories stress actual locale control text after mounting; no additional reads are supplied.',
+          'Review embedded and full Type Lists with recorded Home hits. Illustrative responses cover continuation, unavailable, empty and omitted reads. The long-label stories exercise keyboard focus and multiline controls at normal and large text sizes, with a right-to-left large-text case.',
       },
     },
   },

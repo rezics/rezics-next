@@ -26,36 +26,32 @@ const currentSession = {
 function ReturnStory({
   entries,
   source,
-  tone = 'light',
 }: {
   entries: OpeningReturnEntry[];
   source?: 'opening-response' | 'session-readback';
-  tone?: 'light' | 'dark';
 }) {
   const [visible, setVisible] = useState(entries);
   const historyFocus = useRef<HTMLElement | null>(null);
   return (
-    <div className={tone === 'dark' ? 'dark' : ''}>
-      <AuthShell>
-        <AuthPage heading={m.auth_opening_heading()}>
-          <div className="space-y-5">
-            <OpeningReturnHistoryView
-              entries={visible}
-              focusRef={historyFocus}
-              dismiss={() => {
-                setVisible([]);
-                document.getElementById('opening-current-state-heading')?.focus();
-              }}
-            />
-            {source ? (
-              <OpeningCurrentSessionView session={currentSession} source={source} continueHref="/" />
-            ) : (
-              <p className="text-sm text-muted-foreground">{m.auth_opening_unknown()}</p>
-            )}
-          </div>
-        </AuthPage>
-      </AuthShell>
-    </div>
+    <AuthShell>
+      <AuthPage heading={m.auth_opening_heading()}>
+        <div className="space-y-5">
+          <OpeningReturnHistoryView
+            entries={visible}
+            focusRef={historyFocus}
+            dismiss={() => {
+              setVisible([]);
+              document.getElementById('opening-current-state-heading')?.focus();
+            }}
+          />
+          {source ? (
+            <OpeningCurrentSessionView session={currentSession} source={source} continueHref="/" />
+          ) : (
+            <p className="text-sm text-muted-foreground">{m.auth_opening_unknown()}</p>
+          )}
+        </div>
+      </AuthPage>
+    </AuthShell>
   );
 }
 
@@ -79,6 +75,5 @@ export const PreflightThenUnknown = {
 };
 
 export const ReplacementViewerAndLaterAcknowledgement = {
-  globals: { locale: 'zh-Hant' },
-  render: () => <ReturnStory entries={['unconfirmed', 'acknowledged']} source="session-readback" tone="dark" />,
+  render: () => <ReturnStory entries={['unconfirmed', 'acknowledged']} source="session-readback" />,
 };

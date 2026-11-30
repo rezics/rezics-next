@@ -11,12 +11,6 @@ export default {
   id: 'pages-account-operator-transfer',
   parameters: {
     ...reviewParameters,
-    viewport: {
-      options: {
-        phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },
-        desktop1440: { name: 'Desktop 1440', styles: { width: '1440px', height: '1000px' } },
-      },
-    },
     rezicsReview: {
       pageIdentity: '/operators/transfer',
       fixtureProvenance: 'Story-only fetch and sessionStorage fixture; no native authorization claim.',
@@ -52,12 +46,10 @@ function Fixture({
   children,
   attempt,
   mode = 'unavailable',
-  tone = 'light',
 }: {
   children: ReactNode;
   attempt?: TransferAttempt;
   mode?: 'ready' | 'unavailable' | 'denied' | 'conflict' | 'uncertain' | 'refused';
-  tone?: 'light' | 'dark';
 }) {
   const [fixtureReady, setFixtureReady] = useState(false);
   useLayoutEffect(() => {
@@ -135,11 +127,7 @@ function Fixture({
       else sessionStorage.setItem('rezics.operator-transfer.attempt', saved);
     };
   }, [attempt, mode]);
-  return (
-    <div className={tone === 'dark' ? 'dark' : ''} data-fixture-tone={tone}>
-      {fixtureReady ? <AuthShell>{children}</AuthShell> : null}
-    </div>
-  );
+  return fixtureReady ? <AuthShell>{children}</AuthShell> : null;
 }
 const page = (
   attempt?: TransferAttempt,
@@ -201,21 +189,6 @@ export const SourceRequest = {
 export const DestinationReview = {
   render: () => page({ ...source, side: 'destination' }, 'ready'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => hierarchy(canvasElement, '#transfer-confirm'),
-};
-export const DarkDestinationReview = {
-  render: () => (
-    <Fixture attempt={{ ...source, side: 'destination' }} mode="ready" tone="dark">
-      <OperatorTransferPage initial={session} />
-    </Fixture>
-  ),
-};
-export const LongTraditionalChinese = {
-  globals: { locale: 'zh-Hant' },
-  render: () => page({ ...source, side: 'destination' }, 'ready'),
-};
-export const LongJapanese = {
-  globals: { locale: 'ja' },
-  render: () => page({ ...source, side: 'destination' }, 'ready'),
 };
 export const UncertainRestore = {
   render: () =>

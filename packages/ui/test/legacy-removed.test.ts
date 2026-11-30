@@ -126,9 +126,14 @@ const probe = mkdtempSync(join(tmpdir(), 'rezics-ui-legacy-removed-'));
 afterAll(() => rmSync(probe, { recursive: true, force: true }));
 
 const uiCompositions: Record<string, { file: string; title?: string }> = {
-  'content-section': { file: 'shadcn-card.stories.tsx', title: 'Default' },
+  'content-section': { file: 'content-section.stories.tsx', title: 'Default' },
   'cover-viewer': { file: 'cover.stories.tsx', title: 'Credit Viewer' },
   'layout-select': { file: 'shelf-page.stories.tsx', title: 'Overview' },
+  'menu-dropdown-panel': { file: 'menu.stories.tsx', title: 'Plain Entries' },
+  'menu-entry-label': { file: 'menu.stories.tsx', title: 'Plain Entries' },
+  'menu-sheet-panel': { file: 'menu.stories.tsx', title: 'Shelf Toolbar View Forms' },
+  'menu-triggers': { file: 'menu.stories.tsx', title: 'Plain Entries' },
+  toaster: { file: 'shadcn-toast.stories.tsx', title: 'Same Manager' },
 };
 // EmptyState is mounted by FeedEmptyState in the Web catalogue.
 const emptyStateStory = 'apps/web/src/stories/14-feed-empty-recovery.stories.tsx';

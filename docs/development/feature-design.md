@@ -4,6 +4,9 @@ Before briefing an interface, state the user's job and concrete outcomes. Map th
 and shared capabilities. Derive what must work wherever those abstractions appear. Survey relevant products and
 standards, then adopt the behaviour and acceptance in its owning document.
 
+For a complete product structure, use the [reference-led design guide](reference-audit.md) and the
+[reference library](../../ref/README.md).
+
 ## Research and capacity
 
 - For an established interface, survey about twenty mainstream products, including Chinese and international
