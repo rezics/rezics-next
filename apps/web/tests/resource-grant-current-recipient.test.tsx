@@ -2,7 +2,7 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import type { AccessState, Change, Identity } from '../src/accounts/resource-access/data';
-import { snapshot } from '../src/stories/pages/accounts-resource-access/fixtures';
+import { snapshot } from '../src/stories/account/account-access/fixtures';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))

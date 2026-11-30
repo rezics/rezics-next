@@ -3,7 +3,7 @@ import { AccountHome } from '../../../account-home-view';
 import type { AccountIdentityResult, AccountIdentitySource } from '../../../account-identity';
 import { AuthButton } from '../../../button';
 import { AuthShell } from '../../../frame';
-import { authLocale, reviewParameters } from '../../accounts-operations/story';
+import { authLocale, reviewParameters } from '../../support/auth-story';
 
 export default {
   title: 'Account/Account Site/Account Home',

@@ -43,7 +43,7 @@ test('visible middle-dot separators in source are centralized, with named conten
     'apps/web/src/stories/moderation-decision.stories.tsx': 'fixture story names',
     'apps/web/src/stories/moderation-reports.stories.tsx': 'fixture story names',
     'apps/web/src/stories/library-collection-dynamic.stories.tsx': 'fixture story names',
-    'apps/web/src/stories/settings.stories.tsx': 'fixture story names',
+    'apps/web/src/stories/account/settings/settings-page.stories.tsx': 'fixture story names',
     'packages/ui/src/components/meta-line.tsx': 'shared metadata separator implementation',
     'packages/ui/src/components/avatar-initials.tsx': 'middle dot splits a name for initials',
     'packages/ui/src/components/rating.tsx': 'localized importedLine default text',

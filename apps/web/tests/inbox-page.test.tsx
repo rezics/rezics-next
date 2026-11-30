@@ -352,6 +352,10 @@ test('switching to Unread keeps keyboard focus while retiring the old page', asy
     await tick();
     expect(document.activeElement).toBe(unread);
     expect(view.host.textContent).not.toContain(m.inbox_loading());
+    expect(view.host.querySelector('[data-slot="empty-state"] h2')?.textContent).toBe(
+      m.inbox_triage_no_unread_loaded(),
+    );
+    expect(view.host.textContent).not.toContain(m.inbox_empty());
   } finally {
     await view.unmount();
   }

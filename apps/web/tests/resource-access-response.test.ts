@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { loadAccess, writeAccess, type Change } from '../src/accounts/resource-access/data';
-import { snapshot, resourceId, readerId } from '../src/stories/pages/accounts-resource-access/fixtures';
+import { snapshot, resourceId, readerId } from '../src/stories/account/account-access/fixtures';
 
 const command: Change = {
   resourceId,

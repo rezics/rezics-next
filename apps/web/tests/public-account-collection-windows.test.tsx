@@ -43,7 +43,7 @@ mock.module('../src/accounts/public-profile/reader-presentation/adapter', () => 
   useProfileReading: () => undefined,
 }));
 mock.module('../src/kernel/exposure', () => ({ useOperation: () => true }));
-const { contributionPage } = await import('../src/stories/pages/accounts-public-profile/fixtures');
+const { contributionPage } = await import('../src/stories/account/profile/fixtures');
 const { loadPublicAccountJourney } = await import('../src/accounts/public-profile/page-read');
 const requests: URL[] = [];
 let fail = false;

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { act } from 'react';
 import { useState } from 'react';
 import type { AccountPage, Operation, OperationResult } from '../src/account-verification/transport';
-import { request } from '../src/stories/pages/accounts-verification/fixtures';
+import { request } from '../src/stories/account/verification/fixtures';
 
 test('verification departures preserve all reviewed drafts and original commands, then retire responses on Leave or authority replacement', async () => {
   const { Window } = await import(

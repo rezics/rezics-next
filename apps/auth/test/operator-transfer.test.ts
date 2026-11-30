@@ -330,7 +330,7 @@ test('The default operator-transfer page supports request and acceptance file ha
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const stories = await import('../src/stories/operator-transfer/transfer.stories');
+  const stories = await import('../src/stories/account/managed-accounts/operator-transfer.stories');
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { readTransferHandoff, downloadTransferHandoff } = await import('../src/operator-transfer-handoff');

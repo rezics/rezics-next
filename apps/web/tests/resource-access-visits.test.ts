@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { AccessRecoveryVisits } from '../src/accounts/resource-access/visits';
 import type { AccessIO, AccessState, Change, WriteResult } from '../src/accounts/resource-access/data';
-import { snapshot, resourceId } from '../src/stories/pages/accounts-resource-access/fixtures';
+import { snapshot, resourceId } from '../src/stories/account/account-access/fixtures';
 
 const ready: AccessState = { status: 'ready', page: snapshot };
 const change: Omit<Change, 'key'> = {

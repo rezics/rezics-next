@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { creationFixture, open } from './creation-page-fixture';
 import { m } from '../src/paraglide/messages.js';
 const { SecurityPage } = await import('../src/routes/security');
-const { adviceInitial } = await import('../src/stories/accounts-security/security/departure.stories');
-const { populatedInventory } = await import('../src/stories/accounts-operations/story');
+const { adviceInitial } = await import('../src/stories/account/security/fixtures');
+const { populatedInventory } = await import('../src/stories/support/auth-story');
 creationFixture();
 
 test('session actions describe exact native advice without an authority read or command', async () => {

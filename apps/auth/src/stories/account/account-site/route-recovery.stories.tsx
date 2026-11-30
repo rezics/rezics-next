@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AuthPage, AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { RouteFailureError, RouteMissing, RouteRecoveryProvider } from '../../../route-failure-view';
-import { authLocale, button, reviewParameters, waitFor } from '../../accounts-operations/story';
+import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Account Site/Route Recovery',
