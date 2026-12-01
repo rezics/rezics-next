@@ -1517,7 +1517,7 @@ BEGIN
  WHEN 'identity_epoch_prearm_claim' THEN SELECT true INTO v_present FROM semantic.identity_epoch_prearm_claim WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
  WHEN 'identity_epoch_prearm_decision' THEN SELECT true INTO v_present FROM semantic.identity_epoch_prearm_decision WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
  WHEN 'record_source_set' THEN SELECT true INTO v_present FROM semantic.record_source_set WHERE route=NEW.partition_no*16 AND erasure_key=NEW.record_key;
- WHEN 'record_source_set_member' THEN SELECT true,subject_id,candidate_id INTO v_present,v_original,v_candidate FROM semantic.record_source_set_member WHERE route=NEW.partition_no*16 AND erasure_key=NEW.record_key;
+ WHEN 'record_source_set_member' THEN SELECT true,subject_id,candidate_id INTO v_present,v_original,v_candidate FROM semantic.record_source_set_member WHERE partition_no=NEW.partition_no AND route=NEW.partition_no*16 AND erasure_key=NEW.record_key;
  ELSE v_present:=false;
  END CASE;
  IF v_candidate IS NOT NULL AND v_original IS NOT NULL AND
@@ -2271,8 +2271,8 @@ CREATE FUNCTION semantic.capture_record_source_set_erasure() RETURNS trigger
     AS $$
 DECLARE source_row record; role_row record; native_route integer;
 BEGIN
- PERFORM semantic.capture_erasure_roles(NEW.partition_no,TG_TABLE_NAME,NEW.erasure_key,NEW.transaction_id);
- IF TG_TABLE_NAME='record_source_set_member' THEN
+ PERFORM semantic.capture_erasure_roles(NEW.partition_no,TG_ARGV[0],NEW.erasure_key,NEW.transaction_id);
+ IF TG_ARGV[0]='record_source_set_member' THEN
   native_route:=(get_byte(uuid_send(NEW.subject_id),10)*256+get_byte(uuid_send(NEW.subject_id),11));
   FOR source_row IN
    SELECT 'candidate' store,c.erasure_key FROM semantic.candidate c WHERE c.route=native_route
@@ -2288,7 +2288,7 @@ BEGIN
    FOR role_row IN SELECT account_id,role FROM semantic.erasure_locator WHERE partition_no=NEW.partition_no
     AND store=source_row.store AND record_key=source_row.erasure_key LOOP
     PERFORM semantic.record_erasure_locator(NEW.partition_no,role_row.account_id,role_row.role,
-      TG_TABLE_NAME,NEW.erasure_key,NEW.transaction_id,NULL);
+      TG_ARGV[0],NEW.erasure_key,NEW.transaction_id,NULL);
    END LOOP;
   END LOOP;
  END IF;
@@ -11547,7 +11547,9 @@ CREATE TABLE semantic.record_source_set_member (
     CONSTRAINT record_source_set_member_check CHECK ((((kind = 'contribution'::text) AND (candidate_id IS NOT NULL) AND (field IS NULL) AND (language IS NULL)) OR ((kind = 'terms'::text) AND (candidate_id IS NULL) AND (document_id IS NULL) AND (field = ANY (ARRAY['labels'::text, 'descriptions'::text, 'aliases'::text])) AND (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$'::text)))),
     CONSTRAINT record_source_set_member_kind_check CHECK ((kind = ANY (ARRAY['contribution'::text, 'terms'::text]))),
     CONSTRAINT record_source_set_member_source_revision_check CHECK ((source_revision > 0))
-);
+) PARTITION BY RANGE (partition_no);
+CREATE TABLE semantic.record_source_set_member_lo PARTITION OF semantic.record_source_set_member FOR VALUES FROM (MINVALUE) TO (2048);
+CREATE TABLE semantic.record_source_set_member_hi PARTITION OF semantic.record_source_set_member FOR VALUES FROM (2048) TO (MAXVALUE);
 
 
 --
@@ -14159,7 +14161,7 @@ ALTER TABLE ONLY semantic.record_retention_schedule
 -- Name: record_source_set_member record_source_set_member_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
-ALTER TABLE ONLY semantic.record_source_set_member
+ALTER TABLE semantic.record_source_set_member
     ADD CONSTRAINT record_source_set_member_pkey PRIMARY KEY (partition_no, transaction_id, source_hash);
 
 
@@ -15915,7 +15917,7 @@ CREATE INDEX record_source_set_fact_origin ON semantic.fact USING btree (route, 
 -- Name: record_source_set_member_erasure_key; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE UNIQUE INDEX record_source_set_member_erasure_key ON semantic.record_source_set_member USING btree (route, erasure_key);
+CREATE UNIQUE INDEX record_source_set_member_erasure_key ON semantic.record_source_set_member USING btree (partition_no, erasure_key);
 
 
 --
@@ -18357,7 +18359,7 @@ CREATE CONSTRAINT TRIGGER record_source_set_commit AFTER INSERT ON semantic.reco
 -- Name: record_source_set record_source_set_erasure; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER record_source_set_erasure AFTER INSERT ON semantic.record_source_set DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_source_set_erasure();
+CREATE CONSTRAINT TRIGGER record_source_set_erasure AFTER INSERT ON semantic.record_source_set DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_source_set_erasure('record_source_set');
 
 
 --
@@ -18371,7 +18373,7 @@ CREATE TRIGGER record_source_set_immutable BEFORE DELETE OR UPDATE ON semantic.r
 -- Name: record_source_set_member record_source_set_member_erasure; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER record_source_set_member_erasure AFTER INSERT ON semantic.record_source_set_member DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_source_set_erasure();
+CREATE CONSTRAINT TRIGGER record_source_set_member_erasure AFTER INSERT ON semantic.record_source_set_member DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_source_set_erasure('record_source_set_member');
 
 
 --
@@ -20248,7 +20250,7 @@ ALTER TABLE ONLY semantic.record_retention_document
 -- Name: record_source_set_member record_source_set_member_partition_no_transaction_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
 --
 
-ALTER TABLE ONLY semantic.record_source_set_member
+ALTER TABLE semantic.record_source_set_member
     ADD CONSTRAINT record_source_set_member_partition_no_transaction_id_fkey FOREIGN KEY (partition_no, transaction_id) REFERENCES semantic.record_source_set(partition_no, transaction_id);
 
 

@@ -36,8 +36,10 @@ CREATE TABLE semantic.record_source_set_member (
  CHECK ((kind='contribution' AND candidate_id IS NOT NULL AND field IS NULL AND language IS NULL)
  OR (kind='terms' AND candidate_id IS NULL AND document_id IS NULL
  AND field IN ('labels','descriptions','aliases') AND language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$'))
-);
-CREATE UNIQUE INDEX record_source_set_member_erasure_key ON semantic.record_source_set_member(erasure_key,route);
+) PARTITION BY RANGE (partition_no);
+CREATE TABLE semantic.record_source_set_member_lo PARTITION OF semantic.record_source_set_member FOR VALUES FROM (MINVALUE) TO (2048);
+CREATE TABLE semantic.record_source_set_member_hi PARTITION OF semantic.record_source_set_member FOR VALUES FROM (2048) TO (MAXVALUE);
+CREATE UNIQUE INDEX record_source_set_member_erasure_key ON semantic.record_source_set_member(erasure_key,partition_no);
 CREATE INDEX record_source_set_member_lookup ON semantic.record_source_set_member(partition_no,source_hash,transaction_id);
 CREATE INDEX record_source_set_member_unit ON semantic.record_source_set_member(partition_no,transaction_id,unit_hash,source_revision);
 
@@ -211,8 +213,8 @@ CREATE INDEX record_source_set_native_transaction ON semantic.record_source_set(
 CREATE FUNCTION semantic.capture_record_source_set_erasure() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE source_row record; role_row record; native_route integer;
 BEGIN
- PERFORM semantic.capture_erasure_roles(NEW.partition_no,TG_TABLE_NAME,NEW.erasure_key,NEW.transaction_id);
- IF TG_TABLE_NAME='record_source_set_member' THEN
+ PERFORM semantic.capture_erasure_roles(NEW.partition_no,TG_ARGV[0],NEW.erasure_key,NEW.transaction_id);
+ IF TG_ARGV[0]='record_source_set_member' THEN
   native_route:=(get_byte(uuid_send(NEW.subject_id),10)*256+get_byte(uuid_send(NEW.subject_id),11));
   FOR source_row IN
    SELECT 'candidate' store,c.erasure_key FROM semantic.candidate c WHERE c.route=native_route
@@ -228,16 +230,16 @@ BEGIN
    FOR role_row IN SELECT account_id,role FROM semantic.erasure_locator WHERE partition_no=NEW.partition_no
     AND store=source_row.store AND record_key=source_row.erasure_key LOOP
     PERFORM semantic.record_erasure_locator(NEW.partition_no,role_row.account_id,role_row.role,
-      TG_TABLE_NAME,NEW.erasure_key,NEW.transaction_id,NULL);
+      TG_ARGV[0],NEW.erasure_key,NEW.transaction_id,NULL);
    END LOOP;
   END LOOP;
  END IF;
  RETURN NEW;
 END; $$;
 CREATE CONSTRAINT TRIGGER record_source_set_erasure AFTER INSERT ON semantic.record_source_set
- DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_source_set_erasure();
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_source_set_erasure('record_source_set');
 CREATE CONSTRAINT TRIGGER record_source_set_member_erasure AFTER INSERT ON semantic.record_source_set_member
- DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_source_set_erasure();
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_record_source_set_erasure('record_source_set_member');
 -- Extend the existing exact-key inventory rather than creating another inventory or receiving receipt.
 DO $migration$
 DECLARE definition text;
