@@ -325,6 +325,10 @@ bun services/auth/scripts/dev-stack.ts walk -- <command...>
    Before database setup, the isolated `--import-catalogue` walk sets its fixture routing key. Native creation
    places the reviewed Bangumi `person:1916` and VNDB `s224` claims and Subject births in partition 692.
    Seed reopen uses the same database and key. Walk teardown restores the previous Kernel environment.
+   Set `REZICS_WALK_TRACE_LINKS=1` on an isolated `--import-catalogue` walk to record bounded Semantic relay
+   scans, grants and projection phases. Marked source-scheme reads also sample foreign checkpoint progress
+   and outbox event metadata. If the walk command fails, the runner saves the trace from the private stack log
+   to `.temp/imports-walk/links-relay-trace.log`.
    The default lightweight Account mode (`REZICS_WALK_DEFER_FRONTENDS=1`) omits OpenSearch and a
    second Kernel process, serves Kernel HTTP from the Auth host, and waits for native JWKS and Kernel health instead;
    the child starts issuer then Web when it needs mounted pages. Full-effect walks such as Content set

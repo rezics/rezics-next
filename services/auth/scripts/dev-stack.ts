@@ -61,6 +61,10 @@ import {
   type WalkNames,
 } from '../../../scripts/walk-stack.ts';
 import { localJwksTransport } from '../../kernel/src/access/membership-work-config.ts';
+import {
+  importCatalogueLinkTraceEnabled,
+  importCatalogueLinkTraceLines,
+} from '../../kernel/src/semantic/import-catalogue-link-trace.ts';
 import type { AuthBoundKernelWorker } from '../../kernel/src/composition/work-auth-host.ts';
 import {
   developmentDatabaseUrl,
@@ -2148,6 +2152,17 @@ export async function runWalk(
               ?.at(-1);
             if (wait) console.error(wait);
             if (relay) console.error(relay);
+            if (importCatalogueLinkTraceEnabled(env)) {
+              try {
+                const start = Math.max(0, end - 2_000_000);
+                const trace = importCatalogueLinkTraceLines(await recorded.slice(start, end).text(), start !== 0);
+                const directory = resolve(root, '.temp/imports-walk');
+                await mkdir(directory, { recursive: true, mode: 0o700 });
+                await privateFile(resolve(directory, 'links-relay-trace.log'), trace ? trace + '\n' : '');
+              } catch {
+                console.warn('walk: could not retain the private Importer link trace');
+              }
+            }
           }
         } catch (error) {
           walkFailure = error;

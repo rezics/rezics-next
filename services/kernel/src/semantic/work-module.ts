@@ -31,7 +31,8 @@ import roles from '../access/resource-roles.json';
 import { createSubjectPagePublication } from './subject-page-publication.ts';
 import { createSubjectPagePublicationRelay } from './subject-page-publication-relay.ts';
 import { registerSubjectPagePublicationWork } from './publication-work.ts';
-import { linkProjection } from './links.ts';
+import { linkProjection, LINKS_CONSUMER } from './links.ts';
+import { importCatalogueLinkRelayObservers } from './import-catalogue-link-trace.ts';
 import { installIdentityEpochBootstrap } from './identity-epoch-bootstrap-install.ts';
 import { synchronizeAccountAgent } from '../access/account-agent-effect.ts';
 import type { SearchNativePorts } from '../search/composition.ts';
@@ -197,7 +198,7 @@ export function createSemanticWorkModule(
         return startRelays(
           context.pool,
           [linkProjection(context.pool), providerReviewProjection(context.pool), relay],
-          { concurrency: relayConcurrencyForPool(context.pool) },
+          { concurrency: relayConcurrencyForPool(context.pool), ...importCatalogueLinkRelayObservers(LINKS_CONSUMER) },
         );
       });
     },

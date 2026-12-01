@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { AccessUnavailableError } from '../access/unavailable.ts';
-import { withBoundedCommandConnection } from '../database/pool.ts';
+import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import { preparedStatementClient } from '../database/native-source-query.ts';
 import { readUnaffectingProjectionSuffixes } from '../events/log.ts';
 import { linksUnaffected } from './link-projection-inputs.ts';
@@ -13,6 +13,7 @@ import readPendingMember from './links-read-pending-member.sql';
 import prioritizeReads from './links-prioritize-reads.sql';
 import readProjectionPending from './merge-read-projection-pending.sql';
 import { withReadStatement, withReadTransaction } from './read.ts';
+import { importCatalogueLinkTraceEnabled, writeImportCatalogueLinkTrace } from './import-catalogue-link-trace.ts';
 
 export const FRESHNESS_WAIT_MS = 2_000;
 export const FRESHNESS_POLL_MS = 100;
@@ -48,6 +49,39 @@ export async function pendingMergeSources(
 }
 
 type Behind = NonNullable<Awaited<ReturnType<typeof readLinkCheckpoint.run>>>;
+
+type CheckpointTrace = { partition: number; epoch: number; after: string; through: string; observedAtMs: number };
+const tracedCheckpoints = new Set<string>();
+let checkpointTracePending = false;
+
+function traceWalkCheckpoint(pool: Pool, home: number, trace: CheckpointTrace, deadline: number): void {
+  const { partition, epoch, after, through } = trace;
+  const key = [partition, epoch, after, through].join('/');
+  if (checkpointTracePending || tracedCheckpoints.size >= 12 || tracedCheckpoints.has(key)) return;
+  tracedCheckpoints.add(key);
+  checkpointTracePending = true;
+  // This independent diagnostic read can neither extend the wait nor change its result.
+  void withBoundedReadConnection(pool, Math.min(deadline, deadlineFor(75)), (client) =>
+    client.query(
+      `SELECT checkpoint.updated_at AS "checkpointUpdatedAt", lag.observed_at AS "scanObservedAt",
+              lag.oldest_pending_at AS "oldestPendingAt",
+              (SELECT json_agg(events ORDER BY events.position::bigint, events.event_seq) FROM (
+                SELECT position::text, type, event_seq, event_count
+                FROM core.outbox WHERE partition_no=$1 AND epoch=$2 AND position > $3 AND position <= $4
+                ORDER BY core.outbox.position, event_seq LIMIT 20
+              ) events) AS events
+       FROM (SELECT 1) AS observed
+       LEFT JOIN core.consumer_checkpoint AS checkpoint ON checkpoint.partition_no=$1 AND checkpoint.consumer=$5
+       LEFT JOIN core.consumer_lag AS lag ON lag.consumer=$5`,
+      [partition, epoch, after, through, LINKS_CONSUMER],
+    ),
+  )
+    .then(({ rows }) => writeImportCatalogueLinkTrace({ channel: 'checkpoint', home, ...trace, status: rows[0] }))
+    .catch(() => {})
+    .finally(() => {
+      checkpointTracePending = false;
+    });
+}
 
 async function coversSubjectAnchor(client: PoolClient, behind: Behind, anchor: SessionComponent): Promise<boolean> {
   if (
@@ -108,6 +142,7 @@ export async function subjectLinksCovered(
   observeMissing = false,
   anchor?: SessionComponent,
   observe?: (reason: SubjectLinkWaitReason) => void,
+  observeCheckpoint?: (checkpoint: CheckpointTrace) => void,
 ): Promise<boolean> {
   observe?.('checkpoint-deadline');
   const transport = preparedStatementClient(
@@ -149,7 +184,24 @@ export async function subjectLinksCovered(
     behind = otherRequirements.partitions.length ? await checkpoint(otherRequirements) : null;
   }
   if (behind) {
-    observe?.(checkpointWaitReason(behind, subject));
+    const reason = checkpointWaitReason(behind, subject);
+    observe?.(reason);
+    const { partition_no: partition, epoch, position, checkpoint_position: after } = behind;
+    if (
+      observeCheckpoint &&
+      reason === 'foreign-checkpoint-position' &&
+      typeof partition === 'number' &&
+      typeof epoch === 'number' &&
+      position != null &&
+      after != null
+    )
+      observeCheckpoint({
+        partition,
+        epoch,
+        after: String(after),
+        through: String(position),
+        observedAtMs: Date.now(),
+      });
     return false;
   }
   observe?.('merge-deadline');
@@ -172,6 +224,13 @@ export async function linksCaughtUp(
   const pollingStarted = Date.now();
   let requestedPriority = false;
   let lastObservation: SubjectLinkWaitReason = 'deadline';
+  let checkpoint: CheckpointTrace | undefined;
+  const observeCheckpoint =
+    observeMissing && anchor && importCatalogueLinkTraceEnabled()
+      ? (observation: CheckpointTrace) => {
+          checkpoint = observation;
+        }
+      : undefined;
   const unfinished = () => {
     observeWait?.(lastObservation);
     return false;
@@ -179,12 +238,21 @@ export async function linksCaughtUp(
   const readPoll = anchor ? withReadTransaction : withReadStatement;
   try {
     while (Date.now() < deadline) {
+      checkpoint = undefined;
       const covered = await readPoll(
         pool,
         (client) =>
-          subjectLinksCovered(client, seen, subject, observeMissing, anchor, (reason) => {
-            lastObservation = reason;
-          }),
+          subjectLinksCovered(
+            client,
+            seen,
+            subject,
+            observeMissing,
+            anchor,
+            (reason) => {
+              lastObservation = reason;
+            },
+            observeCheckpoint,
+          ),
         deadline,
       );
       const pendingMembers = covered && members.length ? await pendingMergeSources(pool, members, deadline) : [];
@@ -194,6 +262,7 @@ export async function linksCaughtUp(
       // subject or viewer identity and never establishes checkpoint coverage.
       const remaining = deadline - Date.now();
       if (remaining < FRESHNESS_POLL_MS) return unfinished();
+      if (checkpoint && anchor) traceWalkCheckpoint(pool, anchor.partition, checkpoint, deadline);
       if (anchor && !covered && lastObservation !== 'merge' && !requestedPriority) {
         requestedPriority = await withBoundedCommandConnection(
           pool,

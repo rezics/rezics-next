@@ -16,6 +16,8 @@ export {
 } from './problem-error.ts';
 import { commandTimingSnapshot } from '../command/timing.ts';
 import { postHistoryTimingSnapshot } from '../request/post-history-timing.ts';
+import { isImportCatalogueWalk } from '../semantic/import-catalogue-link-trace.ts';
+export { isImportCatalogueWalk } from '../semantic/import-catalogue-link-trace.ts';
 import type { WalkCommitCause, WalkPostgresFailure } from '@rezics/definitions/bulk';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { issuePointers, type RawIssue } from '@rezics/definitions/validate';
@@ -146,14 +148,6 @@ export function logDeadlineExceeded(context: { method: string; id: string; route
         post_history: postHistory,
       }),
     );
-}
-
-export function isImportCatalogueWalk(): boolean {
-  return (
-    process.env.REZICS_WALK_IMPORT_CATALOGUE === '1' &&
-    Boolean(process.env.REZICS_WALK_STACK_SLOT) &&
-    process.env.NODE_ENV !== 'production'
-  );
 }
 
 export function problemResponse(
