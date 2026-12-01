@@ -8,7 +8,7 @@ import { m } from '../../paraglide/messages.js';
 import { ANILIST_ROWS, ANILIST_SCORE_FORMATS, ANILIST_UPLOAD_BYTES, type AniListScoreFormat } from './contract';
 import { ImportAction } from '../../features/import-review/controls';
 import { aniListScoreFormatLabel } from './meaning';
-import { Input } from '@rezics/ui/shadcn/input';
+import { ImportRetainedUpload } from '../personal-list-import/retained-upload';
 
 export function AniListUploadForm({
   busy,
@@ -29,8 +29,6 @@ export function AniListUploadForm({
   const input = useRef<HTMLInputElement>(null);
   const { edit, read, readFailed } = useImportFileReader(onEdit);
   const [scoreFormat, setScoreFormat] = useState<AniListScoreFormat | ''>('');
-  const [retainedId, setRetainedId] = useState('');
-  const retainedIdInput = useId();
   async function submit() {
     if (busy || disabled) return;
     edit();
@@ -50,95 +48,87 @@ export function AniListUploadForm({
     ...ANILIST_SCORE_FORMATS.map((format) => ({ value: format, label: aniListScoreFormatLabel(format) })),
   ];
   return (
-    <form
-      className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      <div className="max-w-prose space-y-2">
-        <p>{m.library_anilist_intro()}</p>
-        <p id={attestId} className="text-sm text-muted-foreground">
-          {m.library_anilist_attestation()}
-        </p>
-      </div>
-      <ImportDetails>
-        <p>{m.library_anilist_whose_upload()}</p>
-        <p>{m.library_anilist_not_official()}</p>
-        <p>{m.library_anilist_not_account()}</p>
-        <p id={formatId} className="text-sm text-muted-foreground">
-          {m.library_anilist_dialect()}
-        </p>
-      </ImportDetails>
-      <ImportUploadPanel
-        action={
-          <ImportAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
-            {busy ? m.library_anilist_uploading() : m.library_anilist_upload()}
-          </ImportAction>
-        }
+    <>
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
       >
-        <Field>
-          <FieldLabel id={`${scoreId}-label`} htmlFor={scoreId} className="items-center">
-            {m.library_anilist_score_format()}
-          </FieldLabel>
-          <Select<string, false>
-            items={scoreFormatOptions}
-            disabled={busy || disabled}
-            value={scoreFormat || null}
-            onValueChange={(value) => {
-              edit();
-              setScoreFormat((value ?? '') as AniListScoreFormat | '');
-            }}
-          >
-            <SelectTrigger
-              id={scoreId}
-              aria-labelledby={`${scoreId}-label`}
-              {...{ 'data-anilist-score-format': true }}
-              className="w-full max-w-full sm:max-w-xs"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {scoreFormatOptions.map(({ value, label, ...itemProps }) => (
-                  <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <ImportFileField
-          label={m.library_anilist_file_label()}
-          guidance={m.library_anilist_guidance({ size: Math.floor(ANILIST_UPLOAD_BYTES / 1024), rows: ANILIST_ROWS })}
-          ref={input}
-          onChange={edit}
-          accept="application/json,.json"
-          aria-describedby={`${attestId} ${formatId}`}
-          disabled={busy || disabled}
-          error={readFailed ? m.library_vndb_file_read_error() : undefined}
-        />
-      </ImportUploadPanel>
-      {onReopen ? (
-        <ImportDetails title={m.library_import_retained()}>
-          <p>{m.library_import_reopen_help()}</p>
-          <Field>
-            <FieldLabel htmlFor={retainedIdInput}>{m.library_anilist_retained_id()}</FieldLabel>
-            <Input
-              id={retainedIdInput}
-              className="w-full"
-              value={retainedId}
-              disabled={busy || disabled}
-              onChange={(event) => setRetainedId(event.target.value)}
-            />
-            <ImportAction type="button" disabled={busy || disabled || !retainedId} onClick={() => onReopen(retainedId)}>
-              {m.library_anilist_reopen()}
-            </ImportAction>
-          </Field>
+        <div className="max-w-prose space-y-2">
+          <p>{m.library_anilist_intro()}</p>
+          <p id={attestId} className="text-sm text-muted-foreground">
+            {m.library_anilist_attestation()}
+          </p>
+        </div>
+        <ImportDetails>
+          <p>{m.library_anilist_whose_upload()}</p>
+          <p>{m.library_anilist_not_official()}</p>
+          <p>{m.library_anilist_not_account()}</p>
+          <p id={formatId} className="text-sm text-muted-foreground">
+            {m.library_anilist_dialect()}
+          </p>
         </ImportDetails>
+        <ImportUploadPanel
+          action={
+            <ImportAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
+              {busy ? m.library_anilist_uploading() : m.library_anilist_upload()}
+            </ImportAction>
+          }
+        >
+          <Field>
+            <FieldLabel id={`${scoreId}-label`} htmlFor={scoreId} className="items-center">
+              {m.library_anilist_score_format()}
+            </FieldLabel>
+            <Select<string, false>
+              items={scoreFormatOptions}
+              disabled={busy || disabled}
+              value={scoreFormat || null}
+              onValueChange={(value) => {
+                edit();
+                setScoreFormat((value ?? '') as AniListScoreFormat | '');
+              }}
+            >
+              <SelectTrigger
+                id={scoreId}
+                aria-labelledby={`${scoreId}-label`}
+                {...{ 'data-anilist-score-format': true }}
+                className="w-full max-w-full sm:max-w-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {scoreFormatOptions.map(({ value, label, ...itemProps }) => (
+                    <SelectItem key={value ?? ''} value={value} {...itemProps}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+          <ImportFileField
+            label={m.library_anilist_file_label()}
+            guidance={m.library_anilist_guidance({ size: Math.floor(ANILIST_UPLOAD_BYTES / 1024), rows: ANILIST_ROWS })}
+            ref={input}
+            onChange={edit}
+            accept="application/json,.json"
+            aria-describedby={`${attestId} ${formatId}`}
+            disabled={busy || disabled}
+            error={readFailed ? m.library_vndb_file_read_error() : undefined}
+          />
+        </ImportUploadPanel>
+      </form>
+      {onReopen ? (
+        <ImportRetainedUpload
+          label={m.library_anilist_retained_id()}
+          action={m.library_anilist_reopen()}
+          disabled={busy || disabled}
+          onOpen={onReopen}
+        />
       ) : null}
-    </form>
+    </>
   );
 }

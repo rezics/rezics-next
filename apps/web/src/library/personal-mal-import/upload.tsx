@@ -1,11 +1,10 @@
 import { ImportFileField } from '../../features/import-review/file-field';
 import { useImportFileReader } from '../personal-list-import/file-reader';
-import { ImportDetails, ImportUploadPanel } from '../personal-list-import/presentation';
-import { useId, useRef } from 'react';
+import { ImportUploadPanel } from '../personal-list-import/presentation';
+import { useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { MAL_ROWS, MAL_UPLOAD_BYTES, MAL_UPLOADS } from './contract';
 import { ImportAction } from '../../features/import-review/controls';
-import { Input } from '@rezics/ui/shadcn/input';
 
 export function MalUploadForm({
   busy,
@@ -60,39 +59,5 @@ export function MalUploadForm({
         />
       </ImportUploadPanel>
     </form>
-  );
-}
-
-/** Reopen finite native evidence without another file or provider request. The handle stays private. */
-export function MalRetainedUpload({ busy, onOpen }: { busy: boolean; onOpen: (id: string) => void }) {
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <ImportDetails title={m.library_import_retained()}>
-      <p>{m.library_import_reopen_help()}</p>
-      <form
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (input.current?.reportValidity()) onOpen(input.current.value);
-        }}
-      >
-        <label className="block" htmlFor={id}>
-          {m.library_mal_label_upload_id()}
-        </label>
-        <Input
-          ref={input}
-          id={id}
-          className="w-full min-w-0"
-          required
-          pattern="[0-9a-fA-F-]{36}"
-          autoComplete="off"
-          disabled={busy}
-        />
-        <ImportAction type="submit" disabled={busy}>
-          {m.library_mal_label_reopen()}
-        </ImportAction>
-      </form>
-    </ImportDetails>
   );
 }

@@ -35,7 +35,8 @@ import { MalReviewPage } from './review';
 import { draftFromRow, type RowDraft } from './row';
 import { malSourcePreview } from './source';
 import { MalRetainedSource } from './labels';
-import { MalRetainedUpload, MalUploadForm } from './upload';
+import { MalUploadForm } from './upload';
+import { ImportRetainedUpload } from '../personal-list-import/retained-upload';
 import { useMalVisit, type MalVisit } from './visit';
 import type { SourceAdmissionOutcome } from '../rich-private-entry/admission';
 import type { MalDeliveryCustody, MalOwnVoteReadback, MalQuestion } from './contract';
@@ -769,8 +770,11 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
           <div ref={uploadFocus} tabIndex={-1} role="region" aria-label={m.library_import_upload()}>
             <MalUploadForm busy={busy} disabled={locked} onUpload={(xml) => void upload(xml)} />
           </div>
-          <MalRetainedUpload
-            busy={locked}
+          <ImportRetainedUpload
+            label={m.library_mal_label_upload_id()}
+            action={m.library_mal_label_reopen()}
+            disabled={locked}
+            pattern="[0-9a-fA-F-]{36}"
             onOpen={(id) => {
               uploadId.current = id;
               void loadPage(id, 0);
