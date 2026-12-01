@@ -56,7 +56,7 @@ async function outgoing(credential: Credential, value: number) {
 async function write(f: CountFixture, intent: 'follow' | 'unfollow', key = crypto.randomUUID()) {
   const response = await native().request(f.follower.credential, `/v1/follows/${f.target.targetId}`, {
     method: intent === 'follow' ? 'PUT' : 'DELETE',
-    headers: { 'Idempotency-Key': key },
+    headers: { 'Idempotency-Key': JSON.stringify(key) },
   });
   expect(response.status).toBe(200);
   return response.json();

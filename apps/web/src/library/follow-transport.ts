@@ -41,7 +41,7 @@ export function followsPoint(client: KernelClient, targetId: string): FollowsPoi
 }
 
 export function followWriteHeaders(authorization: string, idempotencyKey: string): FollowWriteHeaders {
-  return { authorization, 'idempotency-key': idempotencyKey };
+  return { authorization, 'idempotency-key': JSON.stringify(idempotencyKey) };
 }
 
 export function followListQuery(

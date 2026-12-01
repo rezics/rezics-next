@@ -38,7 +38,9 @@ test('the complete assigned visible journey uses actual current native data and 
           ? Response.json({ follow: follow(true) })
           : Response.json({ code: 'not_found' }, { status: 404 });
       }
-      expect(next.headers.get('idempotency-key')).toBe(next.method === 'PUT' ? followIdempotencyKey : idempotencyKey);
+      expect(next.headers.get('idempotency-key')).toBe(
+        JSON.stringify(next.method === 'PUT' ? followIdempotencyKey : idempotencyKey),
+      );
       following = next.method === 'PUT';
       return Response.json({ follow: follow(following) });
     },
@@ -89,7 +91,10 @@ test('delete-only removal of a known unavailable edge never reads or replaces it
   const input = { targetId, following: false, idempotencyKey };
   expect(await writeFollowRecord(client, request(), {}, input)).toEqual({ ok: false, reason: 'unavailable' });
   expect(await writeFollowRecord(client, request(), {}, input)).toEqual({ ok: true, following: false });
-  expect(requests.map((item) => item.headers.get('idempotency-key'))).toEqual([idempotencyKey, idempotencyKey]);
+  expect(requests.map((item) => item.headers.get('idempotency-key'))).toEqual([
+    JSON.stringify(idempotencyKey),
+    JSON.stringify(idempotencyKey),
+  ]);
 });
 
 test('dependency, concealed target, revocation, key conflict and CSRF failures remain failures', async () => {

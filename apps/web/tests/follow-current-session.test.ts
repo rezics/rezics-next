@@ -183,9 +183,9 @@ test('healthy Following preserves current authorization, restrictive bounded rea
         call.headers.get('authorization'),
       ]),
   ).toEqual([
-    ['DELETE', `/v1/follows/${targetId}`, input.idempotencyKey, 'Bearer current-delete-viewer'],
-    ['DELETE', `/v1/follows/${targetId}`, input.idempotencyKey, 'Bearer explicit-viewer'],
-    ['DELETE', `/v1/follows/${targetId}`, input.idempotencyKey, 'Bearer explicit-viewer'],
+    ['DELETE', `/v1/follows/${targetId}`, JSON.stringify(input.idempotencyKey), 'Bearer current-delete-viewer'],
+    ['DELETE', `/v1/follows/${targetId}`, JSON.stringify(input.idempotencyKey), 'Bearer explicit-viewer'],
+    ['DELETE', `/v1/follows/${targetId}`, JSON.stringify(input.idempotencyKey), 'Bearer explicit-viewer'],
   ]);
   expect(current.calls).toBe(preparations + 1);
   expect(calls).toHaveLength(6);
