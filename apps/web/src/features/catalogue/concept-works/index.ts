@@ -224,7 +224,7 @@ export function publicConceptWorksState(state: DiscoveryState): DiscoveryState {
   };
 }
 
-/** Use the installed Search decoder and its one bounded cursor restart; never reinterpret refusal as empty. */
+/** Read the requested tag window once. The page offers its own explicit restart after a retired cursor. */
 export async function readConceptWorksPage(request: DiscoveryRequest, send: DiscoverySender): Promise<DiscoveryState> {
   if (
     request.representation !== 'discovery-v1' ||
@@ -237,8 +237,8 @@ export async function readConceptWorksPage(request: DiscoveryRequest, send: Disc
   )
     return { status: 'invalid' };
   try {
-    const result = await readDiscovery(request, send);
-    return boundedConceptWorksState(result.restarted ? { status: 'restart' } : result.discovery);
+    const { discovery } = await readDiscovery(request, send, { restartRating: false });
+    return boundedConceptWorksState(discovery);
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error;
     return { status: 'unavailable' };
