@@ -147,12 +147,18 @@ function waitForHeadingFocus() {
     return document.activeElement === heading ? heading : null;
   }, 'chapter heading focus');
 }
-function button(label: string, exact = true) {
-  const result = [...host.querySelectorAll<HTMLButtonElement>('button')].find((element) =>
+function findReaderButton(label: string, exact = true) {
+  return [...host.querySelectorAll<HTMLButtonElement>('button')].find((element) =>
     exact ? element.textContent === label : element.textContent?.startsWith(label),
   );
+}
+function button(label: string, exact = true) {
+  const result = findReaderButton(label, exact);
   expect(result).toBeDefined();
   return result!;
+}
+function waitForReaderButton(label: string) {
+  return waitForReader(() => findReaderButton(label), label);
 }
 async function click(element: HTMLElement) {
   await act(async () => {
@@ -371,9 +377,9 @@ test('siblings, collapse/reopen and a failed branch leave the exact current chap
     },
   });
   const partButton = () => button(`${m.book_reader_contents()} · Part I · The journey`);
-  await click(partButton());
-  await click(button(`${m.book_reader_contents()} · The observatory`));
-  await click(button(`${m.book_reader_open_chapter()} · Dawn / 黎明`));
+  await click(await waitForReaderButton(`${m.book_reader_contents()} · Part I · The journey`));
+  await click(await waitForReaderButton(`${m.book_reader_contents()} · The observatory`));
+  await click(await waitForReaderButton(`${m.book_reader_open_chapter()} · Dawn / 黎明`));
   // The contents canvas and the chapter's shell navigation are distinct DOM surfaces.
   const article = await waitForChapter('The keeper opened the eastern shutters.');
   const part = partButton();
@@ -444,8 +450,9 @@ test('opening another contents branch does not rerender already revealed chapter
       return null;
     },
   });
-  await click(button(`${m.book_reader_contents()} · Part I · The journey`));
-  await click(button(`${m.book_reader_contents()} · The observatory`));
+  await click(await waitForReaderButton(`${m.book_reader_contents()} · Part I · The journey`));
+  await click(await waitForReaderButton(`${m.book_reader_contents()} · The observatory`));
+  await waitForReaderButton(`${m.book_reader_open_chapter()} · Dawn / 黎明`);
   expect(firstChapterRenders).toBeGreaterThan(0);
   const previous = firstChapterRenders;
   await click(
@@ -453,7 +460,7 @@ test('opening another contents branch does not rerender already revealed chapter
       `${m.book_reader_contents()} · Part II · The coast, the town, and the long way home / 海岸、町、そして帰り道`,
     ),
   );
-  expect(host.textContent).toContain('The harbor at low water / 退潮後的港口');
+  await waitForReaderButton(`${m.book_reader_open_chapter()} · The harbor at low water / 退潮後的港口`);
   expect(firstChapterRenders - previous).toBe(0);
 });
 
@@ -1155,8 +1162,8 @@ test('native host uses the admitted current title with frozen exact targets and 
     },
     visit.address,
   );
+  await waitForChapter('The keeper opened the eastern shutters.');
   expect(host.querySelector('header > p')?.textContent).toBe(title!);
-  expect(host.querySelector('article')?.textContent).toContain('The keeper opened the eastern shutters.');
   const current = await api.catalogue(ids.catalogue, { kind: 'publication' });
   if (current.state !== 'ready') throw new Error('Expected current publication');
   for (const refused of [
