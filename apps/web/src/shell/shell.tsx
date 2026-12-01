@@ -194,7 +194,15 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
     </noscript>
   );
 }
-export function NavigationToggle({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
+export function NavigationToggle({
+  visit,
+  session,
+  navigationAddress,
+}: {
+  visit: NavigationVisit;
+  session: ShellSession;
+  navigationAddress?: string | undefined;
+}) {
   const hydrated = useHydrated();
   const navigationScope = useShellContextNavigationMenuScope();
   const { isMobile } = useSidebar();
@@ -211,6 +219,7 @@ export function NavigationToggle({ visit, session }: { visit: NavigationVisit; s
     <Menu
       title={m.shell_navigation()}
       closeOnNavigation
+      navigationAddress={navigationAddress}
       navigationScope={navigationScope}
       content={navigation}
       trigger={
@@ -568,7 +577,9 @@ function ShellContent({
                     {m.shell_skip_to_content()}
                   </a>
                 }
-                navigation={<NavigationToggle visit={visit} session={session} />}
+                navigation={
+                  <NavigationToggle visit={visit} session={session} navigationAddress={location.publicHref} />
+                }
                 logo={<Logo />}
                 search={search}
                 actions={

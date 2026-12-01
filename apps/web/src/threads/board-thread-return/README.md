@@ -13,6 +13,11 @@ continuation, composer sign-in and refresh forward the admitted value. `BoardCon
 when the disclosed Board matches. Direct thread entry retains its ordinary Board link. There is no ambient
 last-visit lookup or history-state fallback, so route and session replacement cannot borrow another visit.
 
+The Board and Thread headers and the History current-context panel share `ConversationContextBreadcrumb`. The
+shared renderer owns the ordered list, separators and link sizing. The Thread header still supplies the exact
+native link for a matching Board return. History supplies its admitted current place, canonical Board and live
+conversation. Global is a text item, and the selected revision keeps its separate immutable destination.
+
 The sign-in local URL policy admits navigation. The Board schema then recognizes the mounted Board route
 and reuses its search validator. A return reopens that exact native request. Invalid frontiers use the Board
 reader's existing restart state. Restart preserves the original Board order, question status, text query,

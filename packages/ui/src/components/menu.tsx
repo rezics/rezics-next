@@ -41,6 +41,8 @@ export interface MenuProps {
   backLabel?: string;
   /** Close after a link or an explicitly admitted contextual selection. */
   closeOnNavigation?: boolean;
+  /** The router's current public address when it differs from the browser address. */
+  navigationAddress?: string | undefined;
   onOpenChange?: (open: boolean) => void;
   /** Identity of the admitted navigation visit; replacement retires pending opener focus. */
   navigationScope?: object;
@@ -84,18 +86,21 @@ export function MenuTriggerSlot() {
   return useContext(TriggerContext);
 }
 
-function isNavigationLink(
-  event: Pick<globalThis.MouseEvent, 'target' | 'button' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>,
-) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false;
-  const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
-  return (
-    anchor !== null &&
+type NavigationClick = Pick<
+  globalThis.MouseEvent,
+  'target' | 'button' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'preventDefault'
+>;
+
+function navigationLink(event: NavigationClick) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return null;
+  const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+  return anchor !== null &&
     !anchor.hasAttribute('download') &&
     !anchor.closest('[data-menu-navigation-selection]') &&
     (!anchor.getAttribute('target') || anchor.getAttribute('target') === '_self') &&
     anchor.getAttribute('aria-disabled') !== 'true'
-  );
+    ? anchor
+    : null;
 }
 
 function legacyEntries(content: ReactNode): MenuEntry[] {
@@ -145,6 +150,7 @@ export function Menu({
   title,
   backLabel,
   closeOnNavigation = false,
+  navigationAddress,
   onOpenChange,
   navigationScope,
   children,
@@ -181,20 +187,18 @@ export function Menu({
   const formRef = useRef(form);
   const openingRef = useRef(false);
   const openRef = useRef(false);
-  const navigationDismissed = useRef(false);
   const returnFocus = useRef<number | null>(null);
   const cancelReturnFocus = () => {
     if (returnFocus.current !== null) cancelAnimationFrame(returnFocus.current);
     returnFocus.current = null;
   };
-  // Replacing the caller's visit must also retire a queued return to its opener.
-  useLayoutEffect(() => cancelReturnFocus, [navigationScope, closeOnNavigation ? content : undefined]);
+  const navigationVisit = closeOnNavigation ? (navigationAddress ?? content) : undefined;
+  useLayoutEffect(() => cancelReturnFocus, [navigationScope, navigationVisit]);
   formRef.current = form;
   const page = stack.at(-1);
   const customContent = content !== undefined;
   const openMenu = () => {
     cancelReturnFocus();
-    navigationDismissed.current = false;
     openRef.current = true;
     const next = preferredForm();
     openingRef.current = true;
@@ -208,8 +212,8 @@ export function Menu({
     }
   };
   const close = (fromHistory = false, restoreFocus = true) => {
-    // A sheet's opening tap can dismiss through the same pointer as it opens.
-    if (openingRef.current && formRef.current === 'sheet') return;
+    // Opening taps and callbacks from an exiting panel can both request dismissal.
+    if (!openRef.current || (openingRef.current && formRef.current === 'sheet')) return;
     openingRef.current = false;
     openRef.current = false;
     cancelReturnFocus();
@@ -218,7 +222,7 @@ export function Menu({
     setStack([]);
     if (historyDepth.current && !fromHistory) window.history.go(-historyDepth.current);
     historyDepth.current = 0;
-    if (restoreFocus && !navigationDismissed.current) {
+    if (restoreFocus) {
       const opener = triggerRef.current;
       const owner = document.activeElement;
       returnFocus.current = requestAnimationFrame(() => {
@@ -262,25 +266,31 @@ export function Menu({
     };
   }, [open, form, form === 'sheet' ? sheet : dropdown]);
   if (loadFailure) throw loadFailure.error;
-  const dismissNavigation = () => {
+  const dismissNavigation = (restoreFocus = false) => {
     if (!closeOnNavigation || !openRef.current) return false;
-    navigationDismissed.current = true;
     openingRef.current = false;
-    close(false, false);
+    close(false, restoreFocus);
     return true;
   };
-  const dismissRef = useRef(dismissNavigation);
-  dismissRef.current = dismissNavigation;
+  const closeAfterNavigation = (event: NavigationClick) => {
+    if (!closeOnNavigation || !openRef.current) return;
+    const anchor = navigationLink(event);
+    if (!anchor) return;
+    const address = navigationAddress ?? anchor.ownerDocument.URL;
+    const staysHere = anchor.href === new URL(address, anchor.baseURI).href;
+    if (staysHere) event.preventDefault();
+    dismissNavigation(staysHere);
+  };
+  const navigationHandlers = useRef({ dismissNavigation, closeAfterNavigation });
+  navigationHandlers.current = { dismissNavigation, closeAfterNavigation };
   const physicalNavigationHost = useCallback((node: HTMLElement | null) => {
     if (!node) return;
     const selection = (event: Event) => {
       // A retired route/reader can invalidate an already closed Menu's queued return.
       cancelReturnFocus();
-      if (dismissRef.current()) event.preventDefault();
+      if (navigationHandlers.current.dismissNavigation()) event.preventDefault();
     };
-    const link = (event: globalThis.MouseEvent) => {
-      if (isNavigationLink(event)) dismissRef.current();
-    };
+    const link = (event: globalThis.MouseEvent) => navigationHandlers.current.closeAfterNavigation(event);
     node.addEventListener(navigationSelection, selection);
     node.addEventListener('click', link, true);
     return () => {
@@ -320,11 +330,6 @@ export function Menu({
       entry.onSelect();
     }
     if (entry.type === 'link') close();
-  };
-  const closeAfterNavigation = (
-    event: Pick<globalThis.MouseEvent, 'target' | 'button' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>,
-  ) => {
-    if (isNavigationLink(event)) dismissNavigation();
   };
   const triggerNode = (
     <span

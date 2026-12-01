@@ -96,9 +96,13 @@ type Story = StoryObj<typeof meta>;
 async function visit({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: m.thread_history_show() }));
-  await expect(await canvas.findByText('Admitted Board')).toBeVisible();
+  const board = await canvas.findByRole('link', { name: 'Admitted Board' });
+  const trail = board.closest('nav');
+  await expect(trail).toHaveAttribute('aria-label', m.board_context_label());
+  await expect(board).toBeVisible();
   await userEvent.click(canvas.getByRole('button', { name: m.revision_history_inspect({ number: '1' }) }));
   await expect(canvasElement.querySelector('[data-history-inspector]')).not.toBeNull();
+  await expect(trail?.querySelector('[aria-current], [data-history-inspector]')).toBeNull();
 }
 export const Discussion: Story = { args: { kind: 'discussion' }, play: visit };
 export const Reply: Story = { args: { kind: 'reply' }, play: visit };

@@ -122,16 +122,18 @@ multiline rows grow with wrapped labels above that minimum height. This treatmen
 Decision: disabled link entries expose `aria-disabled="true"`, have no native destination or keyboard stop, and
 never select or close either menu form. Their labels and current markers remain visible; enabled neighbors retain
 native navigation. The `DisabledCurrentLink` story covers both presentations with fixture destinations.
-Custom menu content with client-side links can set `closeOnNavigation` so following a link closes the menu without
-adding a sheet-history entry.
+Custom menu content with client-side links can set `closeOnNavigation` to dismiss the menu when a destination is
+selected. Selecting the exact current address dismisses the menu and returns focus to its opener. The full URL
+comparison includes query and fragment. Pass the router's public address as `navigationAddress` when the menu
+belongs to a routed visit, including memory-router previews.
 
 Decision: accepted contextual document choices call `dismissMenuForNavigation(physicalHost)`; `closeOnNavigation`
 admits that event and primary same-window anchors through the physical DOM, including route-owned portals. Call
 only after admitting a choice or its existing dirty-switch review. Destination wrappers with
 `data-menu-navigation-selection` take responsibility for admitting both their anchors and buttons through this
 seam. Expansion, More, Retry and refused or pending selections do not signal selection. Modified links, downloads
-and new-window links retain native behavior. Ordinary dismissal restores the opener; navigation dismissal leaves
-destination/review focus to its owner and cancels queued opener restoration. Reopening, caller replacement and
+and new-window links retain native behavior. Ordinary dismissal restores the opener. A different address or an
+admitted contextual choice leaves focus to its destination or review and retires queued opener restoration. Reopening, caller replacement and
 unmount also cancel that restoration. Hosts pass a `navigationScope` identity so retiring a route or reader also
 cancels pending focus after its panel has closed. The shell guide lists the installed consumer coverage.
 

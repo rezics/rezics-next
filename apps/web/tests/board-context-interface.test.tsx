@@ -68,6 +68,7 @@ test('actual router context has no empty navigation, then Realm-only, Board-only
             expect(view.document.querySelector('[data-slot="avatar"]')).toBeNull();
           } else {
             expect(nav?.getAttribute('aria-label')).toBe(m.board_context_label());
+            expect(nav?.querySelectorAll('ol [data-slot="breadcrumb-item"]').length).toBe(expected.length);
             expect(nav?.querySelectorAll('svg').length).toBe(expected.length === 2 ? 1 : 0);
             expect(nav?.querySelector('button, details, [tabindex], [role="button"]')).toBeNull();
             for (const link of links) {
@@ -106,7 +107,7 @@ test('prominent initials retain Realm priority, Board-only initials and the loca
         const avatar = view.document.querySelector('[data-slot="avatar"]');
         expect(avatar?.textContent).toBe(initials);
         expect(avatar?.getAttribute('aria-hidden')).toBe('true');
-        expect(avatar?.nextElementSibling?.tagName).toBe('A');
+        expect(avatar?.nextElementSibling?.tagName).toBe('OL');
         expect([...view.document.querySelectorAll('a')].map((link) => link.textContent)).toEqual(titles);
       } finally {
         await view.close();
