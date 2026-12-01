@@ -66,6 +66,19 @@ test('unknown and invalid native time never acquires a guessed filterable year',
   expect(normalizeSourceStatement(property, { value: { type: 'somevalue' } }, bundledRelease.properties)).toBeNull();
 });
 
+test('the native BCE statement stays lexical and matches an astronomical range', () => {
+  const body = native('-0001-02-00T00:00:00Z', 10);
+  const value = normalizeSourceStatement(property, body, bundledRelease.properties)!;
+  expect(value).toEqual({ property, value: body.value.content.time, facet: { kind: 'time', year: 0, month: 2 } });
+  expect(
+    holdsCurrentStatements([value], {
+      facet: 'statement',
+      property,
+      range: { type: 'time', gte: '0000-02-29', lte: '0000-02-29' },
+    }),
+  ).toBe(true);
+});
+
 test('only round-trippable point quantities prove a range or enter its numeric index', () => {
   const measure = 'ex:measure';
   const properties = { [measure]: { datatype: 'quantity' } } as const;

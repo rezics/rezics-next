@@ -17,6 +17,11 @@ declare Gregorian calendar and precision 9, 10 or 11 with the corresponding zero
 malformed or unsafe-integer years retain their raw statement text but have no filterable date projection.
 Missing values and unknown snaks do not acquire a date.
 
+Semantic stores the original Wikibase historical year. Search converts BCE to astronomical numbering before
+Gregorian validation, so the stored year `-0001` projects as `0`. A zero year in native time content is
+invalid. Astronomical year zero remains valid in Search endpoints and projected facts.
+[Wikibase JSON time format](https://doc.wikimedia.org/Wikibase/master/php/docs_topics_json.html#time)
+
 Decision: Search result metadata and list facts display exactly the recorded Gregorian components in the reader's
 locale, retaining signed astronomical years; malformed dates have no display projection. Client fact declarations
 preserve optional month/day. Year-only consumers may still request a year, but result cards do not discard precision.
@@ -40,6 +45,8 @@ Gregorian leap rules apply to astronomical years, including zero and negative ye
 The comparison keys bias safe-integer astronomical years into fixed-width strings followed by month/day.
 Lexical ordering preserves chronological ordering without a fabricated timestamp or multiplication overflow.
 These keys are derived interval edges, not native time values or display labels.
+Subject and mixed Discovery populations built with the historical year in their Search documents need a
+fenced rebuild before they can answer queries using the corrected coordinates.
 
 ## Typed range primitives
 
