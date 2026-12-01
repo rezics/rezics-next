@@ -461,7 +461,7 @@ export function createIdentityBindingOperations(capabilities: NativeIdentityCapa
     await cmd().runCommand(pool, await commandAuthorityAt(authority, partition), async (tx) => {
       const existing = await read(tx, input);
       if (existing && existing.state !== 'not-applied') return cmd().noEffect(null);
-      await reserveSelectedFollowsIdentity(tx, pool, input, prepared.sources);
+      await reserveSelectedFollowsIdentity(tx, pool, input, prepared.sources, 'new');
       const source = transactionSources.get(tx);
       if (source) bindSemanticProducerRoles(tx, source.roles);
       recordIdentityEpochNativeCommit(tx, 'admission');

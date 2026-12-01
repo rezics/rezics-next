@@ -425,12 +425,24 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     // Lose the staging return and recover only by rereading its native transaction.
     await advancePublication();
     const staged = (await plan())[0]?.owner_readback.publication;
+    const [copiedTicket] = (
+      await f.pool.query(
+        `SELECT p.generation::text,p.sequence::text,c.transaction_id::text AS "transactionId"
+         FROM semantic.identity_epoch_prearm_custody c
+         JOIN semantic.identity_epoch_prearm_page p ON (p.partition_no,p.page_id)=(c.directory_partition,c.page_id)
+         WHERE c.partition_no=$1 AND c.job_id=$2 AND p.capture_id=$3 AND c.source_receipt IS NOT NULL
+         ORDER BY p.transaction_id,p.page_id LIMIT 1`,
+        [home, job.jobId, ready.captureId],
+      )
+    ).rows;
+    expect(copiedTicket).toBeDefined();
     expect(staged).toMatchObject({
       state: 'staged',
       basis: {
         captureId: ready.captureId,
         captureRevision: ready.committedRevision.toString(),
         readyTransactionId: expect.any(String),
+        copiedTicket,
       },
       transactionId: expect.any(String),
     });

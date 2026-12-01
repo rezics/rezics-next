@@ -886,6 +886,10 @@ checks a Subject receipt before claiming binding custody and again before reserv
 The synchronous Subject store uses the same check for a released binding or a fresh same-home admission.
 Successful admission retains the current and proposed weak graph components and input terminals on that
 immutable native job.
+Staged Account verification checks the current graph release while retaining the original Accounts receipt
+and its historical release. A proven new cycle before the binding claim is a typed verification refusal.
+An overlapping hold, incomplete graph, or cycle found after the binding claim remains retryable.
+Mechanical Account reversal retains its existing privacy-completion path.
 Staged selection writes check the original and canonical endpoints of the slot they can add against
 intersecting holds. A hold applies through preparing, pending and cancelling, and leaves the active index
 only at native publication or terminal cancellation. A live hold pins the Global base definition digest.
