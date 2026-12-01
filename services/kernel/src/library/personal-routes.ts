@@ -154,7 +154,9 @@ const copyConditionValueSchema = t.Union([
   t.Literal('poor'),
 ]);
 // A single enum preserves the explicit clear value through OpenAPI conversion.
-const copyConditionInputSchema = t.Enum([...COPY_CONDITION_CHOICES.map(({ id }) => id), null]);
+const copyConditionInputSchema = t.Unsafe<(typeof COPY_CONDITION_CHOICES)[number]['id'] | null>({
+  enum: [...COPY_CONDITION_CHOICES.map(({ id }) => id), null],
+});
 function pageQuery() {
   return memoizedValue(pageQuery, () => ({
     ...viewQuery,
