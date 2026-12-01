@@ -118,8 +118,11 @@ export async function advanceLibraryMappingFollows(
         let after: FollowIdentityCursor = null;
         if (next.state === 'original') {
           const { unit, change, mapping } = next;
-          if (mapping.partition !== home) {
-            if (saved.active_unit !== null) throw stale();
+          if (mapping.partition !== home && saved.active_unit !== null) throw stale();
+          if (change.previousTerminal === change.terminal) {
+            // OLD and NEW never touch Follow counts when the exact terminal is unchanged.
+            afterUnit = unit;
+          } else if (mapping.partition !== home) {
             cost = turn;
             await tx.query(
               `INSERT INTO library.identity_epoch_mapping_follow_original_handoff
