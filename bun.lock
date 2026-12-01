@@ -292,7 +292,7 @@
     "packages/definitions": {
       "name": "@rezics/definitions",
       "dependencies": {
-        "@neverblink/linkml": "0.18.7",
+        "@neverblink/linkml": "0.17.2",
         "@noble/hashes": "2.4.0",
         "@rezics/document": "workspace:*",
         "@rezics/filter": "workspace:*",
@@ -1019,7 +1019,7 @@
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.7", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3" } }, "sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ=="],
 
-    "@neverblink/linkml": ["@neverblink/linkml@0.18.7", "", {}, "sha512-d4RGYguNnO+FtFyETGWl5y+0B/DBZirqOi6EkW2izXKEY33ee6IcIYRqPSC0jr1uA8HzFVU3n2z3xj/uVh0fKQ=="],
+    "@neverblink/linkml": ["@neverblink/linkml@0.17.2", "", {}, "sha512-A22JRYDWDlzrUo8Y37fwPh6zsjfnpgi/AucN7LtOGCfnAZw6wCsMIATOD/Hu6h5unszZLGIoIzZzBSxHt0uSmA=="],
 
     "@noble/ciphers": ["@noble/ciphers@2.4.0", "", {}, "sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw=="],
 
