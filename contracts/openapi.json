@@ -171833,6 +171833,30 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "asks": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "price": {
+                            "maxLength": 19,
+                            "pattern": "^[1-9][0-9]*$",
+                            "type": "string"
+                          },
+                          "remainingLots": {
+                            "maxLength": 38,
+                            "pattern": "^[1-9][0-9]*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "price",
+                          "remainingLots"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "type": "array"
+                    },
                     "bestAsk": {
                       "maxLength": 19,
                       "pattern": "^[1-9][0-9]*$",
@@ -171848,6 +171872,30 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "bids": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "price": {
+                            "maxLength": 19,
+                            "pattern": "^[1-9][0-9]*$",
+                            "type": "string"
+                          },
+                          "remainingLots": {
+                            "maxLength": 38,
+                            "pattern": "^[1-9][0-9]*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "price",
+                          "remainingLots"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "type": "array"
                     },
                     "latestTrade": {
                       "additionalProperties": false,
@@ -171899,6 +171947,8 @@
                     "revision",
                     "bestBid",
                     "bestAsk",
+                    "bids",
+                    "asks",
                     "latestTrade"
                   ],
                   "type": "object"
