@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { digestLibraryIdentityValue } from '../../src/library/identity-native-planner.ts';
+import { digestLibraryIdentityValue, libraryIdentityPlanKey } from '../../src/library/identity-native-planner.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   createNativeLibrarySourceCustody,
@@ -9,20 +9,35 @@ import {
 } from '../../src/library/native-source-custody.ts';
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
-import { nativeSourceIdentity } from '../../src/library/canonical-source-store.ts';
+import {
+  advanceCanonicalSourceCapture,
+  bindCanonicalSourceWork,
+  nativeSourceIdentity,
+} from '../../src/library/canonical-source-store.ts';
+import { canonicalSourceCallAllowance } from '../../src/library/canonical-source-bounds.ts';
+import { readLibraryAdmittedDirectorySealedFirstApply } from '../../src/library/identity-admitted-directory.ts';
+import { stepLibraryIdentityEpoch } from '../../src/library/identity-epoch-participant.ts';
+import type { ForeignLibraryDriverManifest } from '../../src/library/identity-foreign-driver-manifest.ts';
 import { createLibraryIdentityEpochReceiver } from '../../src/library/module.ts';
 import { advanceScheduledLibraryIdentityOwnerPublication } from '../../src/library/identity-owner-canonical-publication.ts';
 import { libraryIdentityRoles } from '../../src/library/owner-identity.ts';
 import { stepOwnerIndex } from '../../src/library/owner-index.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
+import { readOwnerWinnerSeal } from '../../src/library/identity-owner-winner-seal.ts';
 import { runOperationalTransaction } from '../../src/command/operational.ts';
-import { createWorkClient } from '../../src/work/client.ts';
 import {
   advanceScheduledIdentityScopeRepair,
   createIdentityScopedObservations,
   identityScopeAddress,
 } from '../../src/semantic/identity-scoped-observations.ts';
 import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
+import {
+  LibraryDirectoryTicketContinuation,
+  LibraryIdentityWorkAdvanced,
+  LibraryIdentityWorkPending,
+} from '../../src/semantic/contract/identity-errors.ts';
+import type { LibraryDirectoryTicketTurn } from '../../src/semantic/contract/identity-epoch-ports.ts';
 import {
   stepIdentityEpochAdmission,
   cancelIdentityEpochAdmission,
@@ -33,6 +48,11 @@ import {
   withIdentitySourceConsumerMaintenance,
 } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import type { IdentityScopeKey, IdentityScopeObservation } from '../../src/semantic/identity-scope-types.ts';
+import { withReadStatement } from '../../src/semantic/read.ts';
+import { createWorkerAuthorization } from '../../src/work/authorization.ts';
+import { WORK_QUEUES } from '../../src/work/queues.ts';
+import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
+import { workerTestEnv } from '../support/worker-env.ts';
 import { epochFixture, digest, release, type EpochFixture } from './support/identity-epoch.ts';
 import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
 
@@ -53,6 +73,31 @@ const sourceWork = () => ({
     },
   },
 });
+
+const logicalSourceWork = () => {
+  const work = sourceWork();
+  work.allowance.remaining.identityMetadataRows = 128;
+  return work;
+};
+
+async function indexLogicalEverything(f: EpochFixture, account: string) {
+  const client = await createNativeLibraryWorkClient(f.pool);
+  try {
+    const partition = partitionOf(routeOf(account)!);
+    for (let page = 0; page < 8; page++) {
+      const frontier = await runOperationalTransaction(
+        f.pool,
+        { mode: 'work-step', partition, kind: OWNER_INDEX_WORKFLOW, accounts: [account], workClient: client },
+        (tx) => stepOwnerIndex(tx, account),
+      );
+      if (frontier.phase === 'ready') return;
+    }
+    throw new Error('Logical Everything owner index did not become ready');
+  } finally {
+    await client.close();
+  }
+}
+
 async function observe(f: EpochFixture, original: string): Promise<IdentityScopeObservation> {
   const library = await libraryCutoverInput(f, [original]);
   const route = routeOf(library.collection.id)!;
@@ -170,30 +215,12 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
        VALUES($1,$2,$3,$4,1,now(),now(),$6,0,$7),($1,$2,$3,$5,1,now(),now(),$6,1,$8)`,
       [route, account, original, liveLabel, dormantLabel, randomUUID(), liveAssignment, dormantAssignment],
     );
-    const client = await createWorkClient(f.pool.options.connectionString!, f.pool);
-    try {
-      let ready = false;
-      for (let page = 0; page < 8 && !ready; page++) {
-        const frontier = await runOperationalTransaction(
-          f.pool,
-          { mode: 'work-step', partition: home, kind: OWNER_INDEX_WORKFLOW, accounts: [account], workClient: client },
-          (tx) => stepOwnerIndex(tx, account),
-        );
-        ready = frontier.phase === 'ready';
-      }
-      expect(ready).toBe(true);
-    } finally {
-      await client.close();
-    }
+    await indexLogicalEverything(f, account);
     const { metadata } = await readNativeCollectionMetadata(f.pool, { route, collectionId }, sourceWork());
     expect(metadata?.createdAt).toBeNull();
     if (!metadata) throw new Error('Missing native logical Source');
     const identity = nativeSourceIdentity(metadata);
-    const work = () => {
-      const input = sourceWork();
-      input.allowance.remaining.identityMetadataRows = 128;
-      return input;
-    };
+    const work = logicalSourceWork;
     const key = { source: { kind: 'library' as const, identity }, scopeId: 'collection-source' };
     const registered = await registerCapturedSource(f, key, work);
     const repair = () => advanceScheduledIdentityScopeRepair({ pool: f.pool, env: {} }, key);
@@ -538,7 +565,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     expect(await advancePublication()).toBe(false);
     const pending = await identityEpochStore().readJob(f.pool, job);
     expect(pending?.state).toBe('pending');
-    expect(pending?.participants['library-private-follow-counts']).toBeUndefined();
+    expect(pending?.participants['library-private-follow-counts']).toBeNull();
   } finally {
     await f.close();
   }
@@ -606,6 +633,313 @@ test('Library directory inventory replays copied tickets and EOF across released
     await f.close();
   }
 }, 120000);
+
+test('foreign logical Everything commits positive copied-ticket and sealed first-apply custody in separate funded turns', async () => {
+  const f = await epochFixture();
+  let sourceClient: Awaited<ReturnType<typeof createNativeLibraryWorkClient>> | undefined;
+  try {
+    const { account } = await libraryCutoverInput(f, []);
+    const route = routeOf(account)!;
+    const sourceHome = partitionOf(route);
+    const terminalRoute = 0xaa10;
+    const home = partitionOf(terminalRoute);
+    const original = (await f.create('Foreign logical Everything original', route)).id;
+    const terminal = (await f.create('Foreign logical Everything survivor', terminalRoute)).id;
+    const collectionId = builtinCollectionId(account, { kind: 'everything' });
+    await f.pool.query(
+      `INSERT INTO library.entry_clear(route,account_id,subject_id,owner_write_seq,transaction_id)
+       VALUES($1,$2,$3,1,$4)`,
+      [route, account, original, randomUUID()],
+    );
+    await indexLogicalEverything(f, account);
+    const { metadata } = await readNativeCollectionMetadata(f.pool, { route, collectionId }, sourceWork());
+    if (!metadata) throw new Error('Missing foreign logical Everything metadata');
+    const identity = nativeSourceIdentity(metadata);
+    expect(identity).toMatchObject({ route, collectionId, accountId: account, scope: 'private_builtin' });
+    const key = { source: { kind: 'library' as const, identity }, scopeId: 'collection-source' };
+    sourceClient = await createNativeLibraryWorkClient(f.pool);
+    await sourceClient.registerQueue('maintenance', WORK_QUEUES.maintenance);
+    const env = workerTestEnv();
+    const sourceWorkContext = { pool: f.pool, client: sourceClient, env, clock: () => new Date() };
+    bindCanonicalSourceWork({
+      ...sourceWorkContext,
+      queues: WORK_QUEUES,
+      getAuthorization: () => createWorkerAuthorization(sourceWorkContext),
+      addEffects() {},
+      addService() {},
+    });
+    const advanceCapture = () => {
+      const deadline = Date.now() + 5000;
+      return withIdentitySourceConsumerMaintenance({ pool: f.pool, env }, { deadline }, () =>
+        advanceCanonicalSourceCapture(f.pool, {
+          route,
+          collectionId,
+          ownerAccountId: account,
+          deadline,
+          allowance: { reservationId: randomUUID(), ...canonicalSourceCallAllowance() },
+        }),
+      );
+    };
+    const finishCapture = async () => {
+      for (let turn = 0; turn < 100; turn++) {
+        const capture = await advanceCapture();
+        if (capture.state === 'admitted') return capture.basis.sourceFence;
+        if (capture.reason !== 'incomplete' && capture.reason !== 'registration_pending')
+          throw new Error(`Canonical Library Source capture unavailable: ${capture.reason}`);
+      }
+      throw new Error('Canonical Library Source capture did not finish');
+    };
+    const sourceFence = await finishCapture();
+    const readOwnerCapture = async () => {
+      const {
+        rows: [capture],
+      } = await f.pool.query<{ captureId: string; revision: string }>(
+        `SELECT capture_id::text AS "captureId",committed_revision::text AS revision
+         FROM library.canonical_source_scope
+         WHERE (route,collection_id,source_fence,logical_owner_id)=($1,$2,$3,$4)`,
+        [route, collectionId, sourceFence, account],
+      );
+      if (!capture?.captureId || !capture.revision) throw new Error('Missing committed Library Source capture');
+      return capture;
+    };
+    const registered = await readOwnerCapture();
+    const job = await prepare(f, original, terminal);
+    expect(sourceHome).not.toBe(home);
+    expect(partitionOf(routeOf(job.jobId)!)).toBe(home);
+    const jobKey = [home, job.jobId, job.epoch.toString()];
+    for (let turn = 0; turn < 100; turn++) {
+      if ((await stepIdentityEpochAdmission(f.pool, job)).state === 'pending') break;
+    }
+    expect((await identityEpochStore().readJob(f.pool, job))?.state).toBe('pending');
+    const { rows: copies } = await f.pool.query<{
+      generation: string;
+      sequence: string;
+      copyTransaction: string;
+      directoryHome: number;
+      sourceReceipt: { partition: number; position: string };
+    }>(
+      `SELECT generation::text,sequence::text,transaction_id::text AS "copyTransaction",
+          directory_partition AS "directoryHome",source_receipt AS "sourceReceipt"
+       FROM semantic.identity_epoch_prearm_custody
+       WHERE (partition_no,job_id)=($1,$2) AND NOT empty`,
+      [home, job.jobId],
+    );
+    expect(copies).toHaveLength(1);
+    const [copy] = copies;
+    if (!copy) throw new Error('Missing exact foreign Everything ticket');
+    expect(copy).toMatchObject({ sequence: '1', directoryHome: sourceHome, sourceReceipt: { partition: sourceHome } });
+
+    for (let turn = 0; turn < 128; turn++) {
+      const result = await stepIdentityEpochMapping(f.pool, job);
+      if (result.state !== 'complete') continue;
+      await identityEpochStore().reconcileStepReceipt(f.pool, result.receipt);
+      break;
+    }
+    expect((await identityEpochStore().readJob(f.pool, job))?.mapping?.state).toBe('complete');
+    let ready: IdentityScopeObservation | null = null;
+    let lastRepair: Awaited<ReturnType<typeof advanceScheduledIdentityScopeRepair>> | undefined;
+    for (let turn = 0; turn < 120; turn++) {
+      const repair = await advanceScheduledIdentityScopeRepair({ pool: f.pool, env: {} }, key);
+      lastRepair = repair;
+      if (repair.status === 'repaired' && repair.observation) {
+        ready = repair.observation;
+        break;
+      }
+    }
+    const source = identityScopeAddress(key);
+    let readinessDetails: string | undefined;
+    if (ready?.captureId !== registered.captureId) {
+      const progressRead = {
+        text: `SELECT s.state AS "scopeState",s.active,s.revision::text AS "scopeRevision",
+          a.state AS "attemptState",a.revision::text AS "attemptRevision",
+          c.version::text AS "completionVersion",c.complete,c.seal IS NOT NULL AS "completionSealed",
+          c.library_pending_claim_digest IS NOT NULL AS "completionHasClaim",
+          p.state AS "planState",p.phase AS "planPhase",p.driver AS "planDriver",p.version::text AS "planVersion",
+          p.after_subject IS NOT NULL AS "planHasCursor",p.foreign_readback->>'state' AS "rawState",
+          p.foreign_readback->'ownerWinner'->>'state' AS "winnerState"
+        FROM semantic.identity_scope_summary s
+        LEFT JOIN semantic.identity_scope_attempt a
+          ON (a.partition_no,a.source_key,a.scope_id,a.registration,a.job_id,a.job_epoch)
+            =(s.partition_no,s.source_key,s.scope_id,s.registration,$5,$6)
+        LEFT JOIN semantic.identity_scope_completion c
+          ON (c.partition_no,c.source_key,c.scope_id,c.registration,c.job_id,c.job_epoch,c.capture_id)
+            =(s.partition_no,s.source_key,s.scope_id,s.registration,$5,$6,s.capture_id)
+        LEFT JOIN library.identity_scope_plan p
+          ON (p.route,p.collection_id,p.plan_key,p.job_id,p.job_epoch,p.capture_id)
+            =($7,$8,$9,$5,$6,s.capture_id)
+        WHERE (s.partition_no,s.source_key,s.scope_id,s.capture_id)=($1,$2,$3,$4)`,
+        values: [
+          sourceHome,
+          source.source,
+          source.scope,
+          registered.captureId,
+          job.jobId,
+          job.epoch.toString(),
+          route,
+          collectionId,
+          libraryIdentityPlanKey({ job, sourceIdentity: identity, scope: key.scopeId }),
+        ],
+      };
+      const progress = await withReadStatement(f.pool, (client) => client.query(progressRead), Date.now() + 1_000).then(
+        ({ rows }) => rows[0] ?? null,
+        () => 'progress read unavailable',
+      );
+      readinessDetails = JSON.stringify({
+        status: lastRepair?.status,
+        reason: lastRepair && 'reason' in lastRepair ? lastRepair.reason : undefined,
+        statements: lastRepair?.work.statements,
+        progress,
+      });
+    }
+    expect(ready?.captureId, readinessDetails).toBe(registered.captureId);
+    // Rebind the repaired revision through the owner without publishing the working generation.
+    expect(await finishCapture()).toBe(sourceFence);
+    expect(await readOwnerCapture()).toEqual({
+      captureId: registered.captureId,
+      revision: ready?.committedRevision.toString(),
+    });
+    const {
+      rows: [completed],
+    } = await f.pool.query<{ manifest: ForeignLibraryDriverManifest }>(
+      `SELECT foreign_driver_manifest AS manifest FROM semantic.identity_scope_completion
+       WHERE (partition_no,source_key,scope_id,capture_id,job_id,job_epoch)=($1,$2,$3,$4,$5,$6) AND complete`,
+      [sourceHome, source.source, key.scopeId, registered.captureId, job.jobId, job.epoch.toString()],
+    );
+    expect(completed?.manifest.drivers.map(({ driver, applicable }) => [driver, applicable])).toEqual([
+      ['member', false],
+      ['entry', true],
+      ['label', true],
+      ['session', true],
+      ['copy', true],
+      ['output', false],
+    ]);
+    expect(completed?.manifest.drivers.find(({ driver }) => driver === 'entry')?.firstApplyEffects).toBe('1');
+
+    const {
+      rows: [sealed],
+    } = await f.pool.query<{ winner: unknown; frontier: unknown[] }>(
+      `SELECT p.foreign_readback->'ownerWinner' AS winner, s.frontier->'after' AS frontier
+       FROM library.identity_scope_plan p
+       JOIN library.identity_scope_seal s
+         ON (s.route,s.collection_id,s.plan_key,s.generation,s.version) =
+            (p.route,p.collection_id,p.plan_key,p.generation,p.version)
+        AND s.transaction_id=p.seal_transaction_id AND s.xmin=p.xmin
+       WHERE (p.route,p.collection_id,p.job_id,p.job_epoch,p.capture_id)=($1,$2,$3,$4,$5)
+         AND p.state='sealed'`,
+      [route, collectionId, job.jobId, job.epoch.toString(), registered.captureId],
+    );
+    expect(sealed && readOwnerWinnerSeal(sealed.winner, sealed.frontier)).toMatchObject({
+      state: 'matched',
+      version: 1,
+    });
+
+    const receive = (turn: 'select-ticket' | LibraryDirectoryTicketTurn) =>
+      withIdentitySourceConsumerMaintenance(
+        { pool: f.pool, env: {}, independentLibraryReceiver: true },
+        { deadline: Date.now() + 5000 },
+        () => stepLibraryIdentityEpoch(f.pool, job, turn),
+      );
+    const nativeTicket = () =>
+      f.pool.query<{
+        transactionId: string;
+        copyTransaction: string;
+        sourceFinish: { partition: number; position: string };
+        seal: string;
+        manifestDigest: string;
+      }>(
+        `SELECT t.transaction_id::text AS "transactionId",t.copy_transaction_id::text AS "copyTransaction",
+           t.source_finish AS "sourceFinish",t.seal_digest AS seal,t.driver_manifest_digest AS "manifestDigest"
+         FROM library.identity_epoch_foreign_consumed_ticket t
+         JOIN semantic.identity_epoch_native_commit n
+           ON (n.partition_no,n.transaction_id,n.purpose)=(t.partition_no,t.transaction_id,'library-private-follow-counts')
+          AND n.xmin=t.xmin
+         WHERE (t.partition_no,t.job_id,t.job_epoch,t.generation,t.sequence)=($1,$2,$3,$4,$5)`,
+        [...jobKey, copy.generation, copy.sequence],
+      );
+    let positiveTurn: LibraryDirectoryTicketTurn | undefined;
+    let firstApplyTurn: LibraryDirectoryTicketTurn | undefined;
+    for (let turn = 0; turn < 128 && !firstApplyTurn; turn++) {
+      try {
+        await receive('select-ticket');
+        throw new Error('Incomplete nonempty directory returned a fixed Library receipt');
+      } catch (error) {
+        if (error instanceof LibraryIdentityWorkAdvanced || error instanceof LibraryIdentityWorkPending) continue;
+        if (!(error instanceof LibraryDirectoryTicketContinuation)) throw error;
+        // The coordinator persists only this JSON locator between independently funded producer turns.
+        const ticket: LibraryDirectoryTicketTurn = JSON.parse(JSON.stringify(error.ticket));
+        expect(ticket.selection).toMatchObject({ input: { generation: copy.generation }, sequence: copy.sequence });
+        if (ticket.firstApply) {
+          expect(positiveTurn).toBeDefined();
+          expect(await readLibraryAdmittedDirectorySealedFirstApply(f.pool, job)).toBeNull();
+          firstApplyTurn = ticket;
+        } else {
+          expect(await nativeTicket()).toMatchObject({ rowCount: 0 });
+          positiveTurn = ticket;
+        }
+        await expect(receive(ticket)).rejects.toBeInstanceOf(LibraryIdentityWorkAdvanced);
+      }
+    }
+    expect(positiveTurn).toBeDefined();
+    expect(firstApplyTurn).toBeDefined();
+    const {
+      rows: [retained],
+    } = await nativeTicket();
+    expect(retained).toMatchObject({
+      copyTransaction: copy.copyTransaction,
+      sourceFinish: { partition: sourceHome },
+      seal: completed?.manifest.seal,
+      manifestDigest: digestLibraryIdentityValue(completed?.manifest),
+    });
+    if (!retained || !firstApplyTurn) throw new Error('Missing committed foreign Library ticket proof');
+    expect(BigInt(retained.sourceFinish.position)).toBeGreaterThan(BigInt(copy.sourceReceipt.position));
+    const firstApply = await readLibraryAdmittedDirectorySealedFirstApply(f.pool, job);
+    expect(firstApply).toMatchObject({
+      directory: {
+        native: { partition: home, transactionId: firstApplyTurn.firstApply?.transactionId },
+        proof: {
+          tickets: '1',
+          consumed: expect.arrayContaining([
+            {
+              generation: copy.generation,
+              sequence: copy.sequence,
+              copyTransactionId: copy.copyTransaction,
+              native: expect.objectContaining({ partition: home, transactionId: retained.transactionId }),
+            },
+          ]),
+        },
+      },
+      prefixes: [{ generation: copy.generation, sequence: copy.sequence, native: { partition: home } }],
+    });
+    await expect(receive(firstApplyTurn)).rejects.toBeInstanceOf(LibraryIdentityWorkPending);
+    expect(await readLibraryAdmittedDirectorySealedFirstApply(f.pool, job)).toEqual(firstApply);
+    const fixed = await identityEpochStore().readJob(f.pool, job);
+    expect(fixed?.state).toBe('pending');
+    expect(fixed?.participants['library-private-follow-counts']).toBeNull();
+    expect(
+      (
+        await f.pool.query(
+          `SELECT 1 FROM semantic.identity_epoch_step WHERE (partition_no,job_id,job_epoch)=($1,$2,$3)
+           AND step='library-private-follow-counts' AND state='complete'`,
+          jobKey,
+        )
+      ).rowCount,
+    ).toBe(0);
+    expect(
+      (
+        await f.pool.query('SELECT 1 FROM library.canonical_source_head WHERE (route,collection_id)=($1,$2)', [
+          route,
+          collectionId,
+        ])
+      ).rowCount,
+    ).toBe(0);
+  } finally {
+    try {
+      await sourceClient?.close();
+    } finally {
+      await f.close();
+    }
+  }
+}, 180000);
 
 test('Real pending identity claims commit only after complete native scope pre-arm custody so two unchanged local Source probes detect relevant claims without disjoint blocking', async () => {
   const f = await epochFixture();

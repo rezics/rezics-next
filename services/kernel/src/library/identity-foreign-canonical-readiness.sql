@@ -1,5 +1,5 @@
 -- Exact Source-local observations. Each join is one full-key probe.
-SELECT s.revision::text,a.attempt,
+SELECT s.revision::text,a.attempt,p.foreign_readback->'ownerWinner' AS owner_winner,
        prepared.transaction_id::text AS prepared_transaction,
        prepared.epoch AS prepared_epoch,prepared.position::text AS prepared_position,
        finished.transaction_id::text AS finish_transaction,

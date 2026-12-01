@@ -26,6 +26,7 @@ import {
 } from './identity-native-planner.ts';
 import { libraryIdentityLabelReferenceEncoding } from './identity-native-planner-types.ts';
 import { bindLibraryIdentityPrepaidWork } from './identity-native-planner-work.ts';
+import { readOwnerWinnerSeal, type OwnerWinnerSeal } from './identity-owner-winner-seal.ts';
 import { readNativeLibraryScopeSealReceipt, type LibraryScopeEffectsKey } from './identity-scope-effects.ts';
 
 type Directory = Extract<IdentityScopeCommittedLocator['completion'], { kind: 'repair' }>['receiving'];
@@ -48,11 +49,13 @@ export type ForeignLibraryCanonicalReadiness = Readonly<{
   readyEvidence: IdentityScopeCommittedEvidence;
   completionRevision: string;
   completionVersion: string;
+  ownerWinner: OwnerWinnerSeal | null;
 }>;
 
 type Candidate = {
   revision: string;
   attempt: NativeTuple;
+  owner_winner: unknown;
   prepared_transaction: string;
   prepared_epoch: number;
   prepared_position: string;
@@ -163,12 +166,14 @@ export async function readForeignLibraryCanonicalReadiness(
           !positiveDecimal.test(candidate.attempt?.position)
         )
           return noEffect(null);
-        return noEffect({ planKey: plan.plan_key, canonicalGeneration: plan.generation, candidate });
+        const ownerWinner = readOwnerWinnerSeal(candidate.owner_winner, plan.frontier.after);
+        if (candidate.owner_winner != null && !ownerWinner) return noEffect(null);
+        return noEffect({ planKey: plan.plan_key, canonicalGeneration: plan.generation, candidate, ownerWinner });
       },
       readinessFootprint,
     );
     if (!snapshot) return null;
-    const { planKey, canonicalGeneration, candidate } = snapshot;
+    const { planKey, canonicalGeneration, candidate, ownerWinner } = snapshot;
     const directoryAttempt = { ...candidate.attempt, position: BigInt(candidate.attempt.position) };
     const locator: IdentityScopeCommittedLocator = {
       registration,
@@ -220,6 +225,7 @@ export async function readForeignLibraryCanonicalReadiness(
       readyEvidence: committed.evidence,
       completionRevision: committed.evidence.completionRevision.toString(),
       completionVersion: committed.evidence.completionVersion.toString(),
+      ownerWinner,
     };
   } catch (error) {
     if (

@@ -105,7 +105,9 @@ export const libraryIdentitySQL = Object.freeze({
       AND g.state='working' AND g.source_exhausted AND g.driver='done'
       AND g.basis->>'identityPlan'=p.plan_key FOR SHARE OF g`,
   saveForeignReadback: `UPDATE library.identity_scope_plan
-    SET foreign_readback=$5::jsonb
+    SET foreign_readback=$5::jsonb,
+        frontier=CASE WHEN $5::jsonb->'ownerWinner'->>'state'='matched' THEN $5::jsonb->'frontier'
+                      ELSE frontier END
     WHERE (route,collection_id,plan_key,version)=($1,$2,$3,$4)
       AND state='building' AND phase='raw' AND driver='done'
       AND foreign_readback IS NOT DISTINCT FROM $6::jsonb RETURNING plan_key`,

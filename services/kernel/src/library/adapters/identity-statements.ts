@@ -7,7 +7,7 @@ import { libraryIdentitySQL } from '../identity-native-planner-statements.ts';
 import { libraryAdmittedDirectorySQL } from '../identity-admitted-directory-statements.ts';
 import { pendingLibraryMappingSQL } from '../../semantic/identity-pending-library-mapping-statements.ts';
 import { pendingLibrarySourceSQL } from '../../semantic/identity-pending-library-source-statements.ts';
-import { BOUNDED_OWNER_ORIGINAL_TRUTH_SQL } from '../owner-index.ts';
+import { BOUNDED_OWNER_ENTRY_WINNER_SQL, BOUNDED_OWNER_ORIGINAL_TRUTH_SQL } from '../owner-index.ts';
 import plan from '../identity-native-planner-read.sql';
 import job from '../identity-native-planner-job.sql';
 import time from '../../command/time.sql';
@@ -233,6 +233,14 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     ownerPublicationReceipt: part('ownerPublicationReceipt', 3, 3, 0, 32, 3),
     ownerStatePage: part('ownerStatePage', 5, 4, 0, 256, 4, { candidateKeys: 1 }),
     ownerVerificationPage: part('ownerVerificationPage', 2, 2, 0, 128, 2, { candidateKeys: 1 }),
+    ownerEntryWinnerTruth: Object.freeze({
+      sql: BOUNDED_OWNER_ENTRY_WINNER_SQL,
+      nativeRows: 2,
+      nativePoints: 2,
+      identityMetadataRows: 0,
+      emptySeeks: 2,
+      resultBytes: 8448,
+    }),
     // At most 32 reserved labels and 32 exact parents, one indexed legacy-label probe,
     // and the direct Entry, personal fact, observation, session, copy and clear probes.
     ownerOriginalTruth: Object.freeze({

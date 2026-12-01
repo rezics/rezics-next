@@ -59,6 +59,8 @@ import {
   readNativeCollectionRawPageWithWork,
 } from './collection-source-native.ts';
 import { readOwnerNativeFactPage, type OwnerNativeFactDriver } from './owner-index.ts';
+import { finishOwnerWinnerGroup, readOwnerWinnerFoldPage, type OwnerWinnerFold } from './identity-owner-winner-fold.ts';
+import { bindOwnerWinnerSeal, type OwnerWinnerSeal } from './identity-owner-winner-seal.ts';
 import type { CanonicalBasis, CanonicalRawKey } from './canonical-source-store.ts';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from './contract/work-dimensions.ts';
 import type { LibraryScopeEffectsKey } from './identity-scope-effects.ts';
@@ -424,7 +426,13 @@ export async function currentForeignLibraryIdentityPlan(
 type ForeignReadback = {
   state: 'replaying' | 'matched' | 'mismatch';
   frontier: IdentityFrontier;
+  ownerWinner?: ForeignOwnerWinner;
 };
+
+type ForeignOwnerWinner =
+  | { state: 'projecting'; fold: OwnerWinnerFold }
+  | { state: 'verifying'; expected: string; fold?: OwnerWinnerFold }
+  | OwnerWinnerSeal;
 
 function firstLibraryIdentityPhase(
   oldHead: LibraryIdentityPlan['old_head'],
@@ -493,6 +501,110 @@ async function readForeignReadback(tx: CommandTransaction, plan: LibraryIdentity
       plan.plan_key,
     ])
   ).rows[0];
+}
+
+/** The RAW pass has already rechecked mapping and reference placement for every key.
+ * Reduce its distinct originals on the Source home, then make a separate owner truth
+ * pass before adding the winner digest to this new seal. Existing seals stay immutable. */
+async function advanceForeignOwnerWinner(
+  tx: CommandTransaction,
+  key: LibraryScopeEffectsKey,
+  expectedPlan: LibraryIdentityPlan,
+  prior: ForeignReadback,
+  work: NativeCollectionWork,
+  claim: ForeignLibraryPlanClaim,
+): Promise<ReturnType<typeof noEffect<'pending' | 'sealed'>>> {
+  const source = key.sourceIdentity;
+  const plan = await readLibraryIdentityPlan(tx, key, true);
+  const rawDigest = plan?.frontier.after[7];
+  if (
+    source.scope !== 'private_builtin' ||
+    work.available('candidateKeys') < 1 ||
+    !plan ||
+    plan.state !== 'building' ||
+    plan.version !== expectedPlan.version ||
+    !equalLibraryIdentityValue(plan.frontier, prior.frontier) ||
+    typeof rawDigest !== 'string' ||
+    !/^[0-9a-f]{64}$/.test(rawDigest) ||
+    !(await currentForeignLibraryIdentityPlan(tx, key, plan, work, claim))
+  )
+    return noEffect('pending');
+  const current = (await readForeignReadback(tx, plan))?.foreign_readback;
+  if (!current || !equalLibraryIdentityValue(current, prior)) return noEffect('pending');
+  const winner = current.ownerWinner;
+  if (winner?.state === 'matched' || (winner?.fold && winner.fold.generation !== plan.generation))
+    return noEffect('pending');
+
+  const verifying = winner?.state === 'verifying';
+  const page = await readOwnerWinnerFoldPage(tx, {
+    route: source.route,
+    collectionId: source.collectionId,
+    generation: plan.generation,
+    accountId: source.accountId,
+    previous: winner?.fold,
+    verify: verifying,
+    rawMatched: true,
+  });
+  if (page === 'unavailable') return noEffect('pending');
+  let next: ForeignReadback;
+  if (page !== 'eof') {
+    next = {
+      ...current,
+      ownerWinner: verifying
+        ? { state: 'verifying', expected: winner.expected, fold: page }
+        : { state: 'projecting', fold: page },
+    };
+  } else {
+    const folded = winner?.fold
+      ? finishOwnerWinnerGroup(winner.fold)
+      : digest([plan.generation, 'authoritative-empty-owner-winner']);
+    if (!verifying) {
+      next = { ...current, ownerWinner: { state: 'verifying', expected: folded } };
+    } else if (winner.expected !== folded) {
+      next = { ...current, state: 'mismatch' };
+    } else {
+      const ownerWinner: OwnerWinnerSeal = { state: 'matched', version: 1, rawDigest, digest: folded };
+      const frontier = {
+        ...current.frontier,
+        after: [...current.frontier.after.slice(0, 7), bindOwnerWinnerSeal(ownerWinner)],
+      };
+      next = { state: 'matched', frontier, ownerWinner };
+    }
+  }
+  const saved = await tx.query(libraryIdentitySQL.saveForeignReadback, [
+    source.route,
+    source.collectionId,
+    plan.plan_key,
+    plan.version,
+    json(next),
+    json(current),
+  ]);
+  if (saved.rowCount !== 1) throw stale('Native foreign winner readback was replaced');
+  if (next.ownerWinner?.state !== 'matched') return { value: 'pending', events: [event(key.job)] };
+
+  recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
+  registerCommandCallback(tx, async (transactionId) => {
+    const sealed = await tx.query(libraryIdentitySQL.insertSeal, [
+      source.route,
+      source.collectionId,
+      plan.plan_key,
+      plan.generation,
+      plan.version,
+      json(next.frontier),
+      json(plan.capture_frontier),
+      transactionId,
+    ]);
+    const planSeal = await tx.query(libraryIdentitySQL.sealPlan, [
+      source.route,
+      source.collectionId,
+      plan.plan_key,
+      transactionId,
+      plan.version,
+    ]);
+    if (sealed.rowCount !== 1 || planSeal.rowCount !== 1)
+      throw stale('Native foreign Source winner seal changed before commit');
+  });
+  return { value: 'sealed', events: [event(key.job)] };
 }
 
 function event(job: IdentityJobRef) {
@@ -756,10 +868,16 @@ async function advanceNativePlan(
     initialBasis = observedBasis.basis;
   }
   let retainedClaim = false;
-  let plan = await libraryIdentityCommand(pool, l, home, async (tx) => {
+  type ForeignWinner = { kind: 'winner'; prior: LibraryIdentityPlan; checkpoint: ForeignReadback };
+  type SelectedPlan = LibraryIdentityPlan | ForeignWinner | null;
+  const selected = await libraryIdentityCommand<SelectedPlan>(pool, l, home, async (tx) => {
     await shareAccount(tx, s.accountId);
     const prior = await readLibraryIdentityPlan(tx, input, true);
     if (registeredCapture && prior && prior.capture_id !== registeredCapture) return noEffect(null);
+    if (foreignClaim && prior?.state === 'building' && prior.phase === 'raw' && prior.driver === 'done') {
+      const checkpoint = (await readForeignReadback(tx, prior))?.foreign_readback;
+      if (checkpoint?.state === 'matched') return noEffect({ kind: 'winner' as const, prior, checkpoint });
+    }
     const captureId = prior?.capture_id ?? registeredCapture;
     const source = await readNativeIdentitySourceBasis(
       tx,
@@ -904,7 +1022,17 @@ async function advanceNativePlan(
     ]);
     return { value: await readLibraryIdentityPlan(tx, input), events: [event(input.job)] };
   });
-  if (!plan) return result(retainedClaim ? 'pending' : 'unavailable');
+  if (!selected) return result(retainedClaim ? 'pending' : 'unavailable');
+  if ('kind' in selected) {
+    if (!foreignClaim || !(await recheckForeignSource())) return result('pending');
+    const { prior, checkpoint } = selected;
+    return result(
+      await libraryIdentityCommand(pool, l, home, (tx) =>
+        advanceForeignOwnerWinner(tx, input, prior, checkpoint, l, foreignClaim),
+      ),
+    );
+  }
+  let plan: LibraryIdentityPlan | null = selected;
   if (plan.state === 'sealed') {
     if (foreign && !(await recheckForeignSource())) return result('pending');
     const current = await libraryIdentityCommand(pool, l, home, async (tx) =>
@@ -1271,31 +1399,7 @@ async function advanceNativePlan(
         replayCheckpoint ? json(replayCheckpoint) : null,
       ]);
       if (saved.rowCount !== 1) throw stale('Native foreign readback was replaced');
-      if (matched) {
-        recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-        registerCommandCallback(tx, async (transactionId) => {
-          const seal = await tx.query(libraryIdentitySQL.insertSeal, [
-            s.route,
-            s.collectionId,
-            locked.plan_key,
-            locked.generation,
-            locked.version,
-            json(locked.frontier),
-            json(locked.capture_frontier),
-            transactionId,
-          ]);
-          const sealed = await tx.query(libraryIdentitySQL.sealPlan, [
-            s.route,
-            s.collectionId,
-            locked.plan_key,
-            transactionId,
-            locked.version,
-          ]);
-          if (seal.rowCount !== 1 || sealed.rowCount !== 1)
-            throw stale('Native foreign Source seal changed before commit');
-        });
-      }
-      return { value: matched ? ('sealed' as const) : ('pending' as const), events: [event(input.job)] };
+      return { value: 'pending' as const, events: [event(input.job)] };
     }
     const advanced = await tx.query(libraryIdentitySQL.advanceGeneration, [
       s.route,
