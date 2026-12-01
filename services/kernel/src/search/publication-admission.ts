@@ -1,6 +1,7 @@
 // Creation and publication share this target lock, including before the home-zero gate exists.
 export const lockPublicationAdmission = 'SELECT pg_advisory_xact_lock_shared(hashtextextended($1,741))';
 export const lockPublicationFence = 'SELECT pg_advisory_xact_lock(hashtextextended($1,741))';
+export const tryLockPublicationFence = 'SELECT pg_try_advisory_xact_lock(hashtextextended($1,741)) AS locked';
 export const readPublicationFence = `SELECT publication_fence FROM search.identity_writer_gate
   WHERE partition_no=0 AND physical_target=$1 AND publication_fence IS NOT NULL`;
 

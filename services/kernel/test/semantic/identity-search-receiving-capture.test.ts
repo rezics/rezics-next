@@ -392,7 +392,8 @@ test('the actual original finite frame refuses a deferred capture with two seeks
         ),
       ).rejects.toMatchObject({
         code: 'identity_epoch_unavailable',
-        message: 'Search receiving capture unavailable funding: original emptySeeks requires 3, remaining 2',
+        message:
+          'Search receiving capture unavailable funding: original emptySeeks requires 3, remaining 2 (identity_epoch_effect_receipt: capture control)',
       });
       expect(parent.receipt().used.nativePoints).toBeGreaterThan(0);
     },
