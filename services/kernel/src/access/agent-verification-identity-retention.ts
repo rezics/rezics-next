@@ -172,9 +172,8 @@ export async function readAccountIdentityTechnicalSource(
 
 async function decodeTechnicalSource(tx: CommandTransaction, receipt: AccountReceipt, row: Receiver) {
   if (
-    row.current_write_state !== 'active' ||
+    !row.original_current ||
     row.receiving_epoch !== row.current_epoch ||
-    String(row.domain_generation) !== row.current_domain ||
     (BigInt(row.current_position) < BigInt(row.receiving_position) &&
       !(
         row.same_transaction &&
@@ -264,7 +263,7 @@ export async function acceptTechnicalSource(
   const intent = technicalIntent(source.input.intent, reference.receipt);
   if (!intent || normalized(intent) !== normalized(source.input.intent)) return refuse();
   // The conditional INSERT checks the exact original producer header and its current
-  // owner/restore generation before any tuple write. No History role/copy scope is read.
+  // owner epoch and restore UUID before any tuple write. No History role/copy scope is read.
   // SQL reserves the locked owner's forthcoming fence, checked against the actual
   // executor outbox by a deferred constraint.
   const row = (
