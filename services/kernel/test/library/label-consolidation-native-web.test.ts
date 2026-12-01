@@ -183,6 +183,10 @@ test('native mixed moves, uncertain target cancellation and original finite sour
     },
     null,
     key,
+    {
+      selection: j.visit.review.evidence[0]!.selection,
+      subjectBinding: j.visit.review.evidence[0]!.items[2]!.subjectBinding ?? undefined,
+    },
   );
   expect(await j.visit.cancel()).toBe('accepted');
   expect(await j.visit.retry(2)).toBe('accepted');

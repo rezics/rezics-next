@@ -8292,6 +8292,7 @@ export declare function personalLabelRoutes(app: ReturnType<typeof definitionRou
                                         assignmentId: string;
                                         revision: number;
                                     };
+                                    subjectBinding: string | null;
                                     source: {
                                         id: string;
                                         revision: number;
@@ -8414,6 +8415,7 @@ export declare function personalLabelRoutes(app: ReturnType<typeof definitionRou
                                     assignmentId: string;
                                     revision: number;
                                 };
+                                subjectBinding?: string;
                                 source: {
                                     id: string;
                                     revision: number;

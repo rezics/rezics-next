@@ -196,6 +196,7 @@ export function OverviewRoot({
 }
 
 import { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
+import { selectedRelationEvidence, type RelationEvidenceSlot } from './relation-evidence';
 export { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
 const anchorClass = 'scroll-mt-32';
 
@@ -219,6 +220,7 @@ export type Item = {
   statement?: string | undefined;
   /** Original disclosed assertion; the optional slot is identity, never correction authority. */
   credit?: CreditAssertion | undefined;
+  evidenceSlot?: RelationEvidenceSlot;
   gated: boolean;
   /** The property a relation read found the item by, and the holder's date when the read carries one. */
   property?: string;
@@ -331,6 +333,13 @@ export function statementItems(
     const items = rows.slice(0, limit).flatMap((row): Item[] => {
       if (typeof row.target !== 'string' || !isRecord(row.statement) || !isRecord(row.summary)) return [];
       const statement = row.statement;
+      const evidenceProperty = typeof property === 'string' ? property : undefined;
+      const evidenceSlot = selectedRelationEvidence(
+        evidenceProperty,
+        row.target,
+        evidenceProperty === undefined ? undefined : value.relations[evidenceProperty]?.slotKey,
+        statement,
+      );
       const originalCredit =
         property === WORK_VOICE_PROPERTY && value.subject
           ? creditAssertion({
@@ -352,6 +361,7 @@ export function statementItems(
           ...(isRecord(row.summary) ? { summary: row.summary as unknown as SubjectSummary } : {}),
           notes: [],
           ...(originalCredit ? { credit: originalCredit } : {}),
+          ...(evidenceSlot ? { evidenceSlot } : {}),
           qualified: qualifiedNotes(statement as unknown as Stmt, row.related, value.locale),
           gated: spoilerLevel(statement as unknown as Stmt) > value.reader.spoilerLevel,
         },

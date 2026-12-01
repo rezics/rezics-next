@@ -37,6 +37,11 @@ import { admitLabelRead, attachLabelReadHome, type LabelReadHome } from './label
 import { withLabelReadConnection } from './label-read-connection.ts';
 import { readLibraryProfileAnchor } from './profile-source.ts';
 import { resolveSubject } from './subject-anchor.ts';
+import {
+  matchesLabelConsolidationSubject,
+  readLabelConsolidationSubject,
+  type LabelConsolidationSubjectBinding,
+} from './label-consolidation-subject.ts';
 import labelPage from './label-assignment-label-page.sql';
 import subjectPage from './label-assignment-subject-page.sql';
 import { assertMalLabelFence, prepareMalLabelFence, type MalLabelFence } from './list-import-mal-label-fence.ts';
@@ -144,6 +149,7 @@ export function createLabelAssignmentCommands(deps: {
     expectedSource?: { labelId: string; assignmentId: string; revision: number; labelRevision: number },
     expectedTarget?: ExpectedTarget,
     reviewGuard?: AssignmentReviewGuard,
+    subjectBinding?: LabelConsolidationSubjectBinding,
   ) {
     const guard = importGuard && 'subjectId' in importGuard ? importGuard : undefined;
     const malLabelFence = importGuard && 'subject' in importGuard ? importGuard : undefined;
@@ -380,13 +386,23 @@ export function createLabelAssignmentCommands(deps: {
                 group: 'personal_library',
                 clientAction: 'library_entry:update',
               });
+              const version = await readLabelConsolidationSubject(
+                { pool, access: deps.access, actor: account, at: attempt.time, deadline },
+                parsed.subjectId,
+              );
+              if (!version) throw new LibraryNotFoundError();
+              if (
+                !subjectBinding ||
+                !matchesLabelConsolidationSubject(tokens, account.accountId, subjectBinding, version)
+              )
+                throw new LibraryConflictError();
+              return { subjectId: parsed.subjectId };
             }
-            if (operation === 'unassign' || consolidation) {
+            if (operation === 'unassign') {
               const resolved = await withRequestDeadline(deadline, () =>
                 resolveSubject(deps, account, parsed.subjectId, attempt.time),
               );
               if (!resolved) throw new LibraryNotFoundError();
-              if (consolidation && resolved.subjectId !== parsed.subjectId) throw new LibraryConflictError();
               return { subjectId: resolved.subjectId };
             }
             if (guard) {
@@ -495,6 +511,7 @@ export function createLabelAssignmentCommands(deps: {
     source: { labelId: string; assignmentId: string; revision: number; labelRevision: number },
     target: { id: string; revision: number; effective: boolean } | null,
     key: string,
+    subjectBinding: LabelConsolidationSubjectBinding,
   ) {
     return (await mutate(
       actor,
@@ -506,6 +523,8 @@ export function createLabelAssignmentCommands(deps: {
       targetLabelRevision,
       source,
       target,
+      undefined,
+      subjectBinding,
     )) as import('../command/command.ts').CommandOutcome<ReturnType<typeof minimal> & { unchanged: boolean }>;
   }
   async function unassignLabel(actor: Actor, labelId: string, value: Expected, key: string) {
@@ -520,7 +539,8 @@ export function createLabelAssignmentCommands(deps: {
     value: Expected,
     expectedLabelRevision: number,
     key: string,
-    expectedTarget?: { labelId: string; assignmentId: string; revision: number; labelRevision: number },
+    expectedTarget: { labelId: string; assignmentId: string; revision: number; labelRevision: number },
+    subjectBinding: LabelConsolidationSubjectBinding,
   ) {
     return (await mutate(
       actor,
@@ -532,6 +552,8 @@ export function createLabelAssignmentCommands(deps: {
       expectedLabelRevision,
       undefined,
       expectedTarget,
+      undefined,
+      subjectBinding,
     )) as import('../command/command.ts').CommandOutcome<{
       deleted: true;
       revision: number;
