@@ -3,7 +3,10 @@ import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/bootst
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { startFakeStripe } from '../../../../services/kernel/test/commerce/support/fake-stripe.ts';
-import { createNativeEditionFixture } from '../../../../services/kernel/test/commerce/support/native-edition-fixture.ts';
+import {
+  createNativeEditionFixture,
+  type NativeContentEdition,
+} from '../../../../services/kernel/test/commerce/support/native-edition-fixture.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
@@ -40,6 +43,7 @@ export type NativePurchasesFixture = {
   stack: NativeWebStack;
   auth: NativeAuthStack;
   stripe: ReturnType<typeof startFakeStripe>;
+  edition: NativeContentEdition;
   offer: {
     id: string;
     title: string;
@@ -73,6 +77,7 @@ export async function startNativePurchasesFixture(): Promise<NativePurchasesFixt
   let auth: NativeAuthStack | undefined;
   try {
     stack = await startNativeWebStack({
+      localShowcaseBoardCreation: true,
       commerce: {
         apiHost: `http://127.0.0.1:${stripe.port}`,
         webhookSecret: stripe.webhookSecret,
@@ -177,6 +182,7 @@ export async function startNativePurchasesFixture(): Promise<NativePurchasesFixt
       stack,
       auth,
       stripe,
+      edition,
       offer: {
         id: offer.id,
         title: offerTitle,
