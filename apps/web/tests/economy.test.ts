@@ -1,6 +1,6 @@
 import { createKernelClient } from '@rezics/client';
 import { expect, test } from 'bun:test';
-import { economyHref, marketSearch, walletSearch } from '../src/economy/address';
+import { economyHref, marketSearch, walletSearch, walletStatementEntryHref } from '../src/economy/address';
 import { formatEconomyAmount } from '../src/economy/amount';
 import { pendingCommand, type PlaceOrder } from '../src/economy/commands';
 import { readEconomy, runEconomyCommand } from '../src/economy/native';
@@ -98,6 +98,57 @@ test('private data stays absent if discovery names another account or the grant 
       : Response.json({ code: 'forbidden' }, { status: 403 }),
   );
   expect(await readEconomy(revoked, subject, walletRequest)).toEqual({ kind: 'denied' });
+});
+
+test('an exact Wallet receipt uses its transaction instead of scanning statement pages', async () => {
+  const transaction = '80000000-0000-4000-8000-000000000001';
+  const href = walletStatementEntryHref('en', 'credit', transaction, 'other-asset');
+  expect(href).toBe(`/en/economy/wallet?after=other-asset&asset=credit&transaction=${transaction}#wallet-statement`);
+  const search = walletSearch(Object.fromEntries(new URL(href, 'https://site.invalid').searchParams));
+  expect(walletSearch({ asset: 'credit', transaction: 'displayed operation', operation: transaction })).toEqual({
+    asset: 'credit',
+    operation: transaction,
+  });
+  expect(search.transaction).toBe(transaction);
+
+  const balance = {
+    asset: { id: 'credit', scale: 2, transferable: true },
+    available: '7',
+    held: '0',
+    posted: '7',
+    restricted: '0',
+    pending: '0',
+  };
+  const entry = {
+    position: '1',
+    kind: 'capture',
+    operationId: 'displayed operation',
+    postedDelta: '-25',
+    heldDelta: '-25',
+    recordedAt: '2026-11-21T10:00:00Z',
+  };
+  const reads: string[] = [];
+  let status = 200;
+  const client = clientWith((request) => {
+    const url = new URL(request.url);
+    reads.push(url.pathname);
+    if (url.pathname === '/v1/viewerActions') return actionResponse(subject, ['wallet.list']);
+    if (url.pathname === '/v1/economy/wallets') return Response.json({ balances: [balance], next: null });
+    if (url.pathname === '/v1/economy/wallets/credit') return Response.json(balance);
+    if (url.pathname === `/v1/economy/wallets/credit/statement/${transaction}`)
+      return Response.json(status === 200 ? entry : { code: 'forbidden' }, { status });
+    throw new Error(`Unexpected call ${url.pathname}`);
+  });
+  const destination = { kind: 'wallet', search } as const;
+  expect(await readEconomy(client, subject, destination)).toMatchObject({
+    kind: 'wallet',
+    data: { balance, statement: { entries: [entry], next: null } },
+  });
+  expect(reads.filter((path) => path.includes('/statement'))).toEqual([
+    `/v1/economy/wallets/credit/statement/${transaction}`,
+  ]);
+  status = 403;
+  expect(await readEconomy(client, subject, destination)).toEqual({ kind: 'denied' });
 });
 
 test('statement CSV preserves exact UTC and minor units and escapes operation IDs', () => {

@@ -244,7 +244,27 @@ nativeTest(
       expect(body.fills[0]?.status).toBe('settled');
       expect(body.fills[0]?.lots).toBe('2');
       expect(operation).toBeTruthy();
-      expect(linkedUrl.searchParams.get('operation')).toBe(operation);
+      expect(linkedUrl.searchParams.get('transaction')).toBe(operation);
+      expect(linkedUrl.hash).toBe('#wallet-statement');
+
+      for (let index = 0; index < 13; index++) {
+        const hold = { accountId: buyer.accountId, assetId: programme.assetId, holdId: `receipt-page-${index}` };
+        value(
+          await ledger.reserve({
+            ...hold,
+            amount: '1',
+            operationId: `reserve-${index}`,
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          }),
+          'advance the statement without changing posted funds',
+        );
+        value(await ledger.release({ ...hold, operationId: `release-${index}` }), 'release the fixture hold');
+      }
+      const latest = await stack.kernel(`/v1/economy/wallets/${programme.assetId}/statement?limit=12`, {}, 'alice');
+      expect(latest.status).toBe(200);
+      const firstPage = (await latest.json()) as { entries: { operationId: string }[] };
+      expect(firstPage.entries.some(({ operationId }) => operationId === operation)).toBe(false);
+
       await linked.click();
       await page.waitForURL(linkedUrl.href);
       await expectPage(fact(balance, 'Available')).toHaveText('796');
@@ -253,6 +273,7 @@ nativeTest(
       const posting = statement.getByRole('listitem').filter({ hasText: 'Hold captured' });
       await expectPage(posting.getByText(operation!, { exact: true })).toBeVisible();
       await expectPage(fact(posting, 'Posted change')).toHaveText('-204');
+      await expectPage(statement.getByRole('listitem')).toHaveCount(1);
 
       await stack.syncKernelRequests();
       const writes = stack
