@@ -336,12 +336,17 @@ export const FailedExactRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
     await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionB}` });
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
+    canvas.getByRole('button', { name: m.knowledge_history_more() }).focus();
+    await userEvent.keyboard('[Enter]');
     await expect(await canvas.findByText(m.knowledge_history_unavailable())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_retry() }));
+    const history = canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 });
+    await expect(history).toHaveFocus();
+    canvas.getByRole('button', { name: m.knowledge_private_retry() }).focus();
+    await userEvent.keyboard('[Enter]');
     await expect(
       await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionA}` }),
     ).toBeVisible();
+    await expect(history).toHaveFocus();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
     await expect(
       await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionB}` }),
