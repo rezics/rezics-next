@@ -1,0 +1,55 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import {
+  catalogueStressChapterTitle,
+  catalogueStressVolumeSubject,
+  mangaCatalogueStress,
+} from '../../../kernel/fixtures/book-catalogue-stress';
+import { m } from '../../../paraglide/messages.js';
+import { atView } from '../../support/book-showcase-story';
+import {
+  CatalogueStory,
+  catalogueStoryReady,
+  exactTarget,
+  openFormat,
+  openPublishedChapters,
+} from '../../support/book-catalogue-story';
+
+const meta = {
+  title: 'Book/Works/After the Last Tram',
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Home: Story = {
+  render: () => <CatalogueStory series={mangaCatalogueStress} view="overview" />,
+  play: (context) => catalogueStoryReady(context, mangaCatalogueStress, 'overview'),
+};
+
+export const Contents: Story = {
+  render: () => <CatalogueStory series={mangaCatalogueStress} />,
+  play: (context) => atView(context, 'contents'),
+};
+
+export const MangaChaptersAndVolumes: Story = {
+  name: 'Interaction · chapter and volume identity',
+  tags: ['interaction'],
+  parameters: { __id: 'pages-book-catalogue-stress--manga-chapters-and-volumes' },
+  render: () => <CatalogueStory series={mangaCatalogueStress} />,
+  play: async (context) => {
+    await atView(context, 'contents');
+    const canvas = within(context.canvasElement);
+    const first = catalogueStressChapterTitle(mangaCatalogueStress, 1);
+    const volume = catalogueStressVolumeSubject(mangaCatalogueStress, 1);
+    const branch = await openPublishedChapters(canvas, volume.label);
+    const collected = exactTarget(await branch.findByRole('link', { name: first }));
+    await openFormat(canvas, m.book_contents_manga_chapters());
+    const serialized = exactTarget(await canvas.findByRole('link', { name: first }));
+    await expect(serialized.post).toBeTruthy();
+    await expect(serialized.post).toBe(collected.post);
+    await expect(serialized.revision).toBe(collected.revision);
+    await expect(serialized.digest).toBe(collected.digest);
+    await expect(serialized.occurrence).not.toBe(collected.occurrence);
+  },
+};

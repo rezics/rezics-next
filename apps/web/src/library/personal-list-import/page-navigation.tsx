@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 
@@ -49,6 +49,32 @@ export function useImportPageFocus(revision: number) {
     previous.current = revision;
   }, [revision]);
   return status;
+}
+
+export function ImportReviewHeader({
+  status,
+  statusRef,
+  help,
+}: {
+  status: string;
+  statusRef?: Ref<HTMLParagraphElement>;
+  help?: string;
+}) {
+  return (
+    <header className="min-w-0 space-y-2">
+      <h2 className="text-xl font-semibold">{m.library_import_review()}</h2>
+      {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}
+      <p
+        ref={statusRef}
+        role="status"
+        tabIndex={-1}
+        className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+        data-import-review-status
+      >
+        {status}
+      </p>
+    </header>
+  );
 }
 
 const actionClass = 'h-auto min-h-7 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';

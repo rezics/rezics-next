@@ -11,6 +11,8 @@ const { StudioWorkbench } = await import('../src/studio/workspace');
 const { studioWorkbenchFixture } = await import('../src/kernel/fake/studio-workbench');
 const { workbenchCopy } = await import('../src/studio/workbench-copy');
 const { m } = await import('../src/paraglide/messages.js');
+const { createMemoryHistory, createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider } =
+  await import('@tanstack/react-router');
 
 afterAll(async () => {
   setAuthoringFixtureLocale('en');
@@ -46,6 +48,79 @@ async function mount(profile: 'book' | 'column', scenario: 'populated' | 'dirty'
     close: mounted.close,
   };
 }
+
+test('changing Studio route selection protects an uncertain save and Stay preserves its retry', async () => {
+  setAuthoringFixtureLocale('en');
+  const fixture = await studioWorkbenchFixture('column', 'populated', 'en');
+  const saved = fixture.props.port.saveDraft;
+  const save = spyOn(fixture.props.port, 'saveDraft')
+    .mockImplementationOnce(async () => ({ ok: false, error: { kind: 'uncertain', message: 'Save outcome unknown.' } }))
+    .mockImplementation(saved);
+  const rootRoute = createRootRoute({ component: Outlet });
+  const studioRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/studio',
+    validateSearch: (search: Record<string, unknown>) => ({ books: search.books === '1' ? ('1' as const) : undefined }),
+    component: function StudioRouteFixture() {
+      return studioRoute.useSearch().books ? (
+        <h1>My Books</h1>
+      ) : (
+        <>
+          <Link to="/studio" search={{ books: '1' }}>
+            Open my Books
+          </Link>
+          <StudioWorkbench {...fixture.props} controller={fixture.controller} />
+        </>
+      );
+    },
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([studioRoute]),
+    history: createMemoryHistory({ initialEntries: ['/studio'] }),
+  });
+  const previousScrollTo = Object.getOwnPropertyDescriptor(globalThis, 'scrollTo');
+  Object.defineProperty(globalThis, 'scrollTo', { configurable: true, value: dom.window.scrollTo });
+  const view = await mountAuthoringFixture(<RouterProvider router={router} />, fixture.dispose);
+  try {
+    await waitFor(() => expect(fixture.controller.current()).toBe(true));
+    const link = getByRole(view.host, 'link', { name: 'Open my Books' });
+    const editor = view.host.querySelector('.tiptap');
+    await act(async () => {
+      fixture.controller.changeTitle('Keep my draft');
+      await fixture.controller.save();
+    });
+    async function requestDeparture() {
+      await act(async () => {
+        link.focus();
+        link.click();
+      });
+      return waitFor(() => getByRole(document.body, 'alertdialog', { name: workbenchCopy.en.departure.title }));
+    }
+    const prompt = await requestDeparture();
+    expect(prompt.textContent).toContain(workbenchCopy.en.departure.pending);
+    const stay = getByRole(prompt, 'button', { name: m.thread_authoring_stay() });
+    await waitFor(() => expect(document.activeElement).toBe(stay));
+    await act(async () => stay.click());
+    await waitFor(() => expect(queryByRole(document.body, 'alertdialog')).toBeNull());
+    expect(view.host.querySelector('.tiptap')).toBe(editor);
+    expect(fixture.controller.snapshot().selected?.title).toBe('Keep my draft');
+    await act(async () => {
+      await fixture.controller.retry();
+    });
+    expect(save.mock.calls[1]![0]).toEqual(save.mock.calls[0]![0]);
+    await act(async () => fixture.controller.changeTitle('One more draft change'));
+    const dirtyPrompt = await requestDeparture();
+    expect(dirtyPrompt.textContent).toContain(workbenchCopy.en.departure.unsaved);
+    await act(async () => getByRole(dirtyPrompt, 'button', { name: m.thread_authoring_leave() }).click());
+    await waitFor(() => expect(getByRole(view.host, 'heading', { name: 'My Books' })).toBeTruthy());
+    expect(fixture.controller.current()).toBe(false);
+    expect(save).toHaveBeenCalledTimes(2);
+  } finally {
+    await view.close();
+    if (previousScrollTo) Object.defineProperty(globalThis, 'scrollTo', previousScrollTo);
+    else Reflect.deleteProperty(globalThis, 'scrollTo');
+  }
+});
 
 const profiles = ['book', 'column'] as const;
 test.each(profiles)(

@@ -2073,8 +2073,8 @@ test('block positions are article-scoped, exact, once-only and cancelled by scro
   const page = result.page;
   const article = document.createElement('article');
   const controls = document.createElement('section');
-  controls.getBoundingClientRect = () => new window.DOMRect(0, 0, 390, 80) as DOMRect;
   const frame = document.createElement('div');
+  frame.getBoundingClientRect = () => new window.DOMRect(0, 0, 390, 80) as DOMRect;
   frame.dataset.slot = 'reading-position';
   frame.dataset.pinned = 'true';
   frame.style.scrollMarginTop = '72px';

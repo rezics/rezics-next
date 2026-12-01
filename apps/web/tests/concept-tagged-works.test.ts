@@ -283,14 +283,17 @@ test('distinguishes exact empty from lagging empty and offers restart for an inv
     'en',
   );
   if (!request) throw new Error('Recorded release must admit Book genre tags');
-  const dispatches: unknown[] = [];
-  const state = await readConceptWorksPage(request, async (body) => {
-    dispatches.push(body);
-    return { status: 409, error: { code: 'search_restart_required' } };
-  });
-  expect(dispatches).toHaveLength(1);
-  expect((dispatches[0] as { cursor?: string }).cursor).toBe('opaque-current');
-  expect(state.status).toBe('restart');
+  for (const window of [request, { ...request, sort: 'rating' as const }]) {
+    const dispatches: unknown[] = [];
+    const state = await readConceptWorksPage(window, async (body) => {
+      dispatches.push(body);
+      return body.cursor
+        ? { status: 409, error: { code: 'search_restart_required' } }
+        : { status: 200, data: discoveryExample };
+    });
+    expect(dispatches).toEqual([window]);
+    expect(state.status).toBe('restart');
+  }
 });
 
 test('work-tag visits keep the supported original window and focus while the destination consumes only its native role and qualifiers', async () => {

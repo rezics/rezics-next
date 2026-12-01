@@ -1,4 +1,4 @@
-import type { View } from '@rezics/composition';
+import { pickText, type View } from '@rezics/composition';
 import { expect, waitFor, within } from 'storybook/test';
 import { classicBook, classicSummary } from '../../kernel/fixtures/classic-books';
 import { prepareClassicBookFixture } from '../../kernel/fake/classic-books';
@@ -46,7 +46,7 @@ export function classicBookReady(book = frontPageClassic, member = true) {
     const author = classicSummary(work.author.id, locale).label.value;
     await expect(await canvas.findByRole('heading', { level: 1, name: summary.label.value })).toBeVisible();
     await expect(context.canvasElement.querySelector('[data-slot="subject-summary"]')).toHaveTextContent(
-      work.synopsis[locale] ?? work.synopsis.en!,
+      pickText(work.synopsis, locale, work.language).text,
     );
     await expect((await canvas.findAllByRole('link', { name: author }))[0]).toBeVisible();
     if (summary.cover) {

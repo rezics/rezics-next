@@ -3,15 +3,7 @@ import { flushSync } from 'react-dom';
 import { AuthButton as Button } from '../button';
 import { Field, FieldError } from '@rezics/ui/shadcn/field';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogAction,
-  AlertDialogCancel,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AuthDepartureDialog } from '../auth-departure-dialog';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { AuthPage } from '../frame';
@@ -155,34 +147,21 @@ function SignupDeparture({
     if (blocker.status === 'blocked') blocker.reset();
   };
   return (
-    <AlertDialog
+    <AuthDepartureDialog
       open={blocker.status === 'blocked'}
-      onOpenChange={(open) => {
-        if (!open) stay();
+      title={m.auth_signup_departure_heading()}
+      description={m.auth_signup_departure_description()}
+      onStay={stay}
+      onLeave={() => {
+        if (blocker.status !== 'blocked') return;
+        leave();
+        blocker.proceed();
       }}
-    >
-      <AlertDialogContent
-        finalFocus={() => {
-          focus();
-          return false;
-        }}
-      >
-        <AlertDialogTitle>{m.auth_signup_departure_heading()}</AlertDialogTitle>
-        <AlertDialogDescription>{m.auth_signup_departure_description()}</AlertDialogDescription>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={stay}>{m.auth_organization_departure_stay()}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              if (blocker.status !== 'blocked') return;
-              leave();
-              blocker.proceed();
-            }}
-          >
-            {m.auth_organization_departure_leave()}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      finalFocus={() => {
+        focus();
+        return false;
+      }}
+    />
   );
 }
 

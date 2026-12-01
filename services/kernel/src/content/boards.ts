@@ -16,7 +16,7 @@ import {
   type BoardCursorSort,
 } from './board-cursor.ts';
 import boardRankPage from './board-rank-page.sql';
-import pageBoardThreads from './page-board-threads.sql';
+import pageBoardThreadKeys from './page-board-thread-keys.sql';
 import type { Anchored, AnchoredPosition, BoardView, Page, ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
@@ -234,7 +234,7 @@ export async function observeBoardRecentThreads(
 ) {
   const decisions = await prepareBoardPageDecisions(dependencies, context);
   const selected = await readBoardPageCandidateSnapshot(dependencies, boardId, context, decisions, (client) =>
-    pageBoardThreads.run(client, {
+    pageBoardThreadKeys.run(client, {
       route: routeOf(boardId)!,
       board_id: boardId,
       created_at: 'infinity',
@@ -382,11 +382,11 @@ async function listBoardThreadsFromSource(
         };
         const sql =
           sort === 'oldest'
-            ? pageBoardThreads.sql.replace(') < (', ') > (').replaceAll(' DESC', ' ASC')
-            : pageBoardThreads.sql;
-        const result = await client.query<(typeof pageBoardThreads)['~reylo']['element']>(
+            ? pageBoardThreadKeys.sql.replace(') < (', ') > (').replaceAll(' DESC', ' ASC')
+            : pageBoardThreadKeys.sql;
+        const result = await client.query<(typeof pageBoardThreadKeys)['~reylo']['element']>(
           sql,
-          pageBoardThreads.params.map((name) => parameters[name as keyof typeof parameters]),
+          pageBoardThreadKeys.params.map((name) => parameters[name as keyof typeof parameters]),
         );
         for (const row of result.rows) candidates.push({ id: row.thread_id, createdAt: row.created_at! });
       }

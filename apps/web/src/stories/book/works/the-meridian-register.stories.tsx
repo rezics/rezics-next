@@ -5,80 +5,42 @@ import {
   catalogueStressPartLabel,
   catalogueStressVolume,
   catalogueStressVolumeSubject,
-  mangaCatalogueStress,
   novelCatalogueStress,
-  type CatalogueStressSeries,
 } from '../../../kernel/fixtures/book-catalogue-stress';
 import { m } from '../../../paraglide/messages.js';
-import { getLocale } from '../../../paraglide/runtime.js';
-import { subjectViewHref } from '../../../subject/subject-href';
-import { PageStory } from '../../page';
+import {
+  CatalogueStory,
+  catalogueStoryReady,
+  exactTarget,
+  expand,
+  openFormat,
+  openPublishedChapters,
+} from '../../support/book-catalogue-story';
 import { atView, tabs } from '../../support/book-showcase-story';
 
 const meta = {
-  title: 'Book/Details/Catalogue Stress',
+  title: 'Book/Works/The Meridian Register',
   id: 'pages-book-catalogue-stress',
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'Generated stress data for the ordinary Contents page. The light novel has 25 standalone Book subjects and 1,000 Web chapters in nested volume and part windows. The manga has a serialized chapter listing and eight separately addressable volumes. Related placements use the same hosted chapter target.',
+          'Generated stress data for the ordinary Contents page. The light novel has 25 standalone Book subjects and 1,000 Web chapters in nested volume and part windows. Related placements use the same hosted chapter target.',
       },
     },
   },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Canvas = ReturnType<typeof within>;
-
-function CatalogueStory({ series }: { series: CatalogueStressSeries }) {
-  return (
-    <PageStory
-      visitor="Signed Out"
-      previewNewTabs
-      path={subjectViewHref(series, getLocale(), 'contents')}
-      ratingsFixture="subject-ratings-empty"
-    />
-  );
-}
-
-async function expand(canvas: Canvas, name: string) {
-  const button = await canvas.findByRole('button', { name });
-  const canExpand = button.hasAttribute('aria-expanded');
-  await userEvent.click(button);
-  if (canExpand) {
-    await waitFor(() => expect(canvas.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'true'));
-  }
-}
-
-async function openFormat(canvas: Canvas, name: string) {
-  const tab = await canvas.findByRole('tab', { name });
-  await userEvent.click(tab);
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
-}
-
-function exactTarget(link: HTMLElement) {
-  const href = link.getAttribute('href');
-  if (!href) throw new Error('Expected a chapter destination');
-  const { searchParams } = new URL(href, window.location.origin);
-  const occurrence = searchParams.get('occurrence');
-  const post = searchParams.get('bodyPost');
-  const revision = searchParams.get('bodyRevision');
-  const digest = searchParams.get('bodySha256');
-  if (!occurrence || !post || !revision || !digest) throw new Error('Expected an exact native chapter destination');
-  return { occurrence, post, revision, digest };
-}
-
-async function openPublishedChapters(canvas: Canvas, label: string) {
-  const volume = await canvas.findByRole('link', { name: label });
-  const row = volume.closest('li')!;
-  await userEvent.click(await within(row).findByText(m.book_contents_volume_chapters(), { selector: 'summary' }));
-  return within(row);
-}
+export const Home: Story = {
+  render: () => <CatalogueStory series={novelCatalogueStress} view="overview" />,
+  play: (context) => catalogueStoryReady(context, novelCatalogueStress, 'overview'),
+};
 
 export const PublishedLightNovel: Story = {
-  name: 'Light novel · published volumes',
+  name: 'Contents · Published volumes',
+  tags: ['interaction'],
   render: () => <CatalogueStory series={novelCatalogueStress} />,
   play: async (context) => {
     await atView(context, 'contents');
@@ -93,7 +55,8 @@ export const PublishedLightNovel: Story = {
 };
 
 export const WebLightNovel: Story = {
-  name: 'Light novel · 1,000 Web chapters',
+  name: 'Contents · 1,000 Web chapters',
+  tags: ['interaction'],
   render: () => <CatalogueStory series={novelCatalogueStress} />,
   play: async (context) => {
     await atView(context, 'contents');
@@ -130,7 +93,12 @@ export const WebChapterOneThousand: Story = {
     const root = volumeOne.closest('[data-slot="hosted-contents-branch"]')! as HTMLElement;
     await userEvent.click(volumeOne);
     await expand(within(root), m.book_reader_more());
-    await expand(canvas, catalogueStressVolume(25));
+    const finalVolume = await canvas.findByRole('button', { name: catalogueStressVolume(25) });
+    finalVolume.focus();
+    const hasRtlDirection = getComputedStyle(finalVolume).direction === 'rtl';
+    await userEvent.keyboard(hasRtlDirection ? '{ArrowLeft}' : '{ArrowRight}');
+    await expect(finalVolume).toHaveAttribute('aria-expanded', 'true');
+    await expect(finalVolume).toHaveFocus();
     await expand(canvas, catalogueStressPartLabel(2));
     const last = await canvas.findByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 1000) });
     await expect(last).toBeVisible();
@@ -158,7 +126,12 @@ export const SharedChapterAndStandaloneVolume: Story = {
     )!;
     await userEvent.click(continuation);
     const branch = await openPublishedChapters(canvas, subject.label);
-    await expand(branch, catalogueStressPartLabel(1));
+    const part = await branch.findByRole('button', { name: catalogueStressPartLabel(1) });
+    part.focus();
+    const hasRtlDirection = getComputedStyle(part).direction === 'rtl';
+    await userEvent.keyboard(hasRtlDirection ? '{ArrowLeft}' : '{ArrowRight}');
+    await expect(part).toHaveAttribute('aria-expanded', 'true');
+    await expect(part).toHaveFocus();
     const inVolume = exactTarget(await branch.findByRole('link', { name: chapterTitle }));
     await expect(inVolume.post).toBeTruthy();
 
@@ -182,25 +155,5 @@ export const SharedChapterAndStandaloneVolume: Story = {
     await expand(canvas, catalogueStressPartLabel(1));
     const standalone = exactTarget(await canvas.findByRole('link', { name: chapterTitle }));
     await expect(standalone).toEqual(inVolume);
-  },
-};
-
-export const MangaChaptersAndVolumes: Story = {
-  name: 'Manga · chapters and volumes',
-  render: () => <CatalogueStory series={mangaCatalogueStress} />,
-  play: async (context) => {
-    await atView(context, 'contents');
-    const canvas = within(context.canvasElement);
-    const first = catalogueStressChapterTitle(mangaCatalogueStress, 1);
-    const volume = catalogueStressVolumeSubject(mangaCatalogueStress, 1);
-    const branch = await openPublishedChapters(canvas, volume.label);
-    const collected = exactTarget(await branch.findByRole('link', { name: first }));
-    await openFormat(canvas, m.book_contents_manga_chapters());
-    const serialized = exactTarget(await canvas.findByRole('link', { name: first }));
-    await expect(serialized.post).toBeTruthy();
-    await expect(serialized.post).toBe(collected.post);
-    await expect(serialized.revision).toBe(collected.revision);
-    await expect(serialized.digest).toBe(collected.digest);
-    await expect(serialized.occurrence).not.toBe(collected.occurrence);
   },
 };

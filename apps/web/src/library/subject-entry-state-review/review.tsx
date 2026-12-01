@@ -16,6 +16,7 @@ import type { SlotLifetime } from '../subject-library-current-origin';
 import type { SubjectReference } from '../subject-ref';
 
 const unknownStateValue = '__library_unknown_received_state__';
+const reviewCurrentValue = '__library_review_received_state__';
 const removeStateValue = '__library_remove_received_state__';
 
 export type EntryStateBasis = {
@@ -94,6 +95,7 @@ type Props = {
   receivedLabel: string;
   stateOptions: readonly LibraryStateChoice[];
   canRemove: boolean;
+  bookLayout?: boolean;
   originKey: string;
   lifetime: SlotLifetime;
   disabled: boolean;
@@ -117,6 +119,7 @@ function LibraryStateSelect({
   canRemove,
   onChoose,
   onRemove,
+  onReviewCurrent,
   control,
 }: {
   disabled: boolean;
@@ -128,6 +131,7 @@ function LibraryStateSelect({
   canRemove: boolean;
   onChoose: (value: string) => void;
   onRemove: () => void;
+  onReviewCurrent?: () => void;
   control: (node: HTMLDivElement | null) => void;
 }) {
   const selectedState = draft?.state ?? entry?.state ?? '';
@@ -138,6 +142,7 @@ function LibraryStateSelect({
       ? [{ value: unknownStateValue, label: unknownLabel, disabled: true }]
       : []),
     ...stateOptions.map(({ id, label }) => ({ value: id, label: label.text })),
+    ...(onReviewCurrent ? [{ value: reviewCurrentValue, label: m.library_entry_review_keep_current() }] : []),
     ...(entry && canRemove ? [{ value: removeStateValue, label: m.library_subject_remove() }] : []),
   ];
   const value = selectedState ? (knownState ? selectedState : unknownStateValue) : null;
@@ -148,7 +153,8 @@ function LibraryStateSelect({
         disabled={disabled}
         items={choices.map(({ value: choice, label }) => ({ value: choice, label }))}
         onValueChange={(next) => {
-          if (next === removeStateValue) onRemove();
+          if (next === reviewCurrentValue) onReviewCurrent?.();
+          else if (next === removeStateValue) onRemove();
           else onChoose(next ?? '');
         }}
         value={value}
@@ -165,7 +171,9 @@ function LibraryStateSelect({
         <SelectContent alignItemWithTrigger={false}>
           {choices.map((choice) => (
             <Fragment key={choice.value}>
-              {choice.value === removeStateValue ? <SelectSeparator /> : null}
+              {choice.value === reviewCurrentValue || (!onReviewCurrent && choice.value === removeStateValue) ? (
+                <SelectSeparator />
+              ) : null}
               <SelectItem disabled={choice.disabled} value={choice.value}>
                 {choice.label}
               </SelectItem>
@@ -257,6 +265,7 @@ export function SubjectEntryStateReview({
   receivedLabel,
   stateOptions,
   canRemove,
+  bookLayout = false,
   originKey,
   lifetime,
   disabled,
@@ -535,6 +544,7 @@ export function SubjectEntryStateReview({
             canRemove={canRemove}
             onChoose={choose}
             onRemove={onRemove}
+            {...(bookLayout && !draft && entry && !uncertain ? { onReviewCurrent: keepCurrent } : {})}
             control={(node) => (control.current = node)}
           />
           {draft && stage === 'edit' ? (
@@ -572,7 +582,7 @@ export function SubjectEntryStateReview({
               </Button>
             </div>
           ) : null}
-          {!draft && entry && !uncertain ? (
+          {!bookLayout && !draft && entry && !uncertain ? (
             <Button
               type="button"
               variant="outline"

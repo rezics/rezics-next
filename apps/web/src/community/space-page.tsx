@@ -792,13 +792,10 @@ function SpaceHome({
         ) : null}
       </div>
       <div data-slot="community-public-discovery" className="min-w-0 space-y-8 sm:space-y-10">
-        <div
-          id={catalogueId}
-          tabIndex={-1}
-          className="min-w-0 scroll-mt-6 space-y-6 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-        >
+        <div className="min-w-0 space-y-6">
           <RealmCatalogueCurrent
             page={page}
+            headingId={catalogueId}
             available={Boolean(page.realm && !realmRemoved && !orphaned && presentationCurrent)}
             sourceRevision={catalogueVersion}
             isCurrentSource={() => catalogueRevision.current === catalogueVersion}

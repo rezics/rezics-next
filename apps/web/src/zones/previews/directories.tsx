@@ -294,7 +294,7 @@ function directory({
       ),
     );
   }
-  return { slug, name, icon, menu, pages };
+  return { slug, name, menu, pages };
 }
 
 export const zonesPreview = directory({

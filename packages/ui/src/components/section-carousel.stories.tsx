@@ -67,7 +67,8 @@ function Shelf() {
 }
 
 const meta = {
-  title: 'Data Display/Section Carousel',
+  title: 'Data Display/Work Shelf Carousel',
+  id: 'data-display-section-carousel',
   component: SectionCarousel<Book>,
   tags: ['autodocs'],
   parameters: {
@@ -75,7 +76,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Browse a horizontal shelf of cards. Reaching the last visible card requests the next page. The final card links to the full shelf.',
+          'A horizontal shelf with automatic continuation. Reaching the last visible card requests the next fixture page. The final card links to the full shelf. Browse the Cover Card Work Shelf story for the fixed-window and explicit-continuation presentation used by Continue Reading and Realm Publications.',
       },
     },
   },

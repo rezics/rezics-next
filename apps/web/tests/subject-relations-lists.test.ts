@@ -245,6 +245,29 @@ test('relations are grouped with counts, covers, titles and labels, and series o
   expect(counts(groupBlock(html, 'world'))).toEqual(['1']);
 });
 
+test('relation headings apply the supplied title language only to a single named group', () => {
+  const named = node('RelationGroups', 'sequels', { property: 'wdt:P155', title: { ja: '続編' } });
+  const html = (document: CompositionDocument, ok: boolean) =>
+    section(
+      render(
+        pageOf(document, (read) =>
+          read.kind !== 'links'
+            ? { status: 200, body: subjectBody }
+            : ok
+              ? links([holder(1, read.property)])
+              : { status: 503, body: null },
+        ),
+      ),
+      'relation-groups',
+    );
+  const single = { ...relationDocument, content: [named] };
+  const grouped = { ...relationDocument, content: [named, ...relationDocument.content.slice(1)] };
+  for (const ok of [true, false]) {
+    expect(html(single, ok)).toMatch(/<h2 id="sequels-title" lang="ja"[^>]*>続編<\/h2>/);
+    expect(html(grouped, ok)).toMatch(/<h2 id="sequels-title" class="[^"]+">Relations<\/h2>/);
+  }
+});
+
 test('a selected paged relation group renders after its earlier siblings are hidden', async () => {
   const cursor = 'opaque:/+?=&';
   const document = {

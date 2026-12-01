@@ -5,6 +5,7 @@ import {
   useSyncExternalStore,
   type ComponentProps,
   type ComponentType,
+  type KeyboardEvent,
   type MouseEvent,
   type PointerEventHandler,
   type ReactNode,
@@ -328,7 +329,28 @@ const coverRowDensityClasses: Record<CoverDensity, string> = {
   large: '[&>*]:w-[calc((100%-0.5rem)/2)] sm:[&>*]:w-[9rem]',
 };
 
-/** A keyboard-reachable, snapping subject row; shadcn does not provide this layout. */
+function scrollToCoverRowEdge(event: KeyboardEvent<HTMLDivElement>) {
+  const row = event.currentTarget;
+  if (
+    event.defaultPrevented ||
+    event.target !== row ||
+    (event.key !== 'Home' && event.key !== 'End') ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return;
+
+  const distance = row.scrollWidth - row.clientWidth;
+  if (distance <= 0) return;
+
+  event.preventDefault();
+  const direction = getComputedStyle(row).direction === 'rtl' ? -1 : 1;
+  row.scrollTo({ left: event.key === 'Home' ? 0 : distance * direction, behavior: 'instant' });
+}
+
+/** A keyboard-reachable, snapping shelf of works. Callers supply the loaded cards. */
 export function CoverRow({
   ratio,
   label,
@@ -349,6 +371,7 @@ export function CoverRow({
           role={role}
           aria-label={label}
           tabIndex={0}
+          onKeyDown={scrollToCoverRowEdge}
           data-slot="cover-row"
           className={`flex min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain ${coverRadius} focus-visible:outline-2 focus-visible:outline-ring ${coverRowDensityClasses[density]} [&>*]:shrink-0 [&>*]:snap-start`}
         >

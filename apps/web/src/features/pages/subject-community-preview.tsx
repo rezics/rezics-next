@@ -150,13 +150,15 @@ export function SubjectCommunityPreview({
         </>
       ) : null}
       <PublicReplyParent context={thread.parentContext} locale={locale} thread={thread} />
-      <ReadOnlyReactionCounts thread={thread} locale={locale} reactionsAsOf={reactionsAsOf} />
-      {reader !== null && reactionsAsOf !== null && thread.viewerReaction != null ? (
+      {kind === 'discussion' && (
+        <ReadOnlyReactionCounts thread={thread} locale={locale} reactionsAsOf={reactionsAsOf} />
+      )}
+      {kind === 'discussion' && reader !== null && reactionsAsOf !== null && thread.viewerReaction != null ? (
         <p data-slot="community-viewer-reaction" className="text-sm text-muted-foreground">
           {m.subject_community_your_reaction({ reaction: reactionLabels[thread.viewerReaction](locale) }, options)}
         </p>
       ) : null}
-      {reader !== null && thread.viewerReaction === undefined ? (
+      {kind === 'discussion' && reader !== null && thread.viewerReaction === undefined ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.subject_community_viewer_reaction_unavailable({}, options)}
         </p>

@@ -257,7 +257,7 @@ describe('Storybook catalogue', () => {
       'Zones/Anime',
     ]);
     for (const [id, title] of [
-      ['pages-library-books--rich-member', 'Book/Details/Work Page'],
+      ['pages-library-books--rich-member', 'Book/Works/Dream of the Red Chamber'],
       ['pages-discovery-home--signed-in', 'Feeds/Home/Home Feed'],
       [
         'discovery-browse-lists-configured-type-list--filtered-preview',
@@ -270,6 +270,14 @@ describe('Storybook catalogue', () => {
       expect(entries[id!], id).toMatchObject({ title });
       expect(entries[id!]?.tags, id).toContain('dev');
     }
+    const bookWorks = [...firstVisible.keys()].filter((title) => title.startsWith('Book/Works/'));
+    expect(bookWorks.slice(0, 4)).toEqual([
+      'Book/Works/Dream of the Red Chamber',
+      'Book/Works/War and Peace',
+      'Book/Works/Les Misérables',
+      'Book/Works/Ulysses',
+    ]);
+    for (const title of bookWorks) expect(firstVisible.get(title)?.name).toBe('Home');
     for (const [title, entry] of firstVisible) {
       if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(['Home', 'Catalogue'], title).toContain(entry.name);
     }
@@ -320,6 +328,27 @@ describe('Storybook catalogue', () => {
       await docs.getByRole('heading', { name: 'Readers Across Languages', exact: true }).waitFor();
       await page.getByPlaceholder('Find components').fill('Discovery Card');
       await page.getByRole('option').filter({ hasText: 'Discovery Card' }).first().waitFor();
+    } finally {
+      await page.close();
+    }
+  }, 120_000);
+
+  test('finds Work Shelf by name in the composed catalogue and opens its shared example', async () => {
+    const ui = readIndex(resolve(output, 'ui/index.json')).entries;
+    expect(ui['media-cover-card--row']).toMatchObject({ title: 'Media/Cover Card', name: 'Work Shelf' });
+    expect(ui['data-display-section-carousel--reading-shelf']).toMatchObject({
+      title: 'Data Display/Work Shelf Carousel',
+    });
+
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${server.url}index.html?path=/docs/${docsId('Overview')}`);
+      const preview = page.frameLocator('#storybook-preview-iframe');
+      await preview.getByRole('link', { name: 'Work Shelf', exact: true }).waitFor();
+      await page.getByPlaceholder('Find components').fill('Work Shelf');
+      await page.getByRole('option').filter({ hasText: 'Work Shelf Carousel' }).waitFor();
+      await page.getByRole('option').filter({ hasText: 'Cover Card' }).click();
+      await preview.getByRole('region', { name: 'Work shelf', exact: true }).waitFor();
     } finally {
       await page.close();
     }
@@ -602,9 +631,11 @@ describe('Storybook catalogue', () => {
           `${path} story module is indexed: ${moduleSuffix}`,
         ).toBe(true);
       }
-      for (const [, uiPath, storyId] of source.matchAll(/(\/ui\/)?\?path=\/story\/([\w-]+)/g)) {
-        const catalogue = uiPath ? ui : index;
-        expect(catalogue.entries[storyId!]?.type, `${path} links to story ${storyId}`).toBe('story');
+      for (const [, uiPath, type, uiRef, storyId] of source.matchAll(
+        /(\/ui\/)?\?path=\/(story|docs)\/(ui_)?([\w-]+)/g,
+      )) {
+        const catalogue = uiPath || uiRef ? ui : index;
+        expect(catalogue.entries[storyId!]?.type, `${path} links to ${type} ${storyId}`).toBe(type);
       }
     }
     expect(Object.values(index.entries).some((entry) => entry.type === 'docs' && entry.title === 'Overview')).toBe(

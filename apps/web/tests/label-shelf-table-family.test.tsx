@@ -114,7 +114,7 @@ test('Label-shelf table respects supported selected columns, assignment identity
   let current = true;
   let mountKey = 0;
   let selection: string | undefined;
-  const render = async (rows = entries) => {
+  const render = async (rows = entries, layout: 'table' | 'grid' | 'list' = 'table') => {
     await act(async () => {
       root.render(
         createElement(LabelShelfEntries, {
@@ -122,7 +122,7 @@ test('Label-shelf table respects supported selected columns, assignment identity
           entries: rows,
           label,
           locale: 'en',
-          layout: 'table',
+          layout,
           size: 'm',
           ...(selection ? { columns: selection } : {}),
           csrfToken: 'original-csrf',
@@ -173,6 +173,18 @@ test('Label-shelf table respects supported selected columns, assignment identity
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
       Array(2).fill(subjectHref({ id: subject.id, label: title }, 'en').href),
     );
+
+    for (const layout of ['list', 'grid'] as const) {
+      await render(entries, layout);
+      const titleLinks = [...host.querySelectorAll<HTMLAnchorElement>('a')].filter(
+        (link) => link.textContent?.trim() === title,
+      );
+      expect(titleLinks.map((link) => link.getAttribute('lang'))).toEqual(['ja', 'ja']);
+      expect(titleLinks.map((link) => link.getAttribute('href'))).toEqual(
+        Array(2).fill(subjectHref({ id: subject.id, label: title }, 'en').href),
+      );
+      expect(host.querySelectorAll('[data-slot="tombstone"]')).toHaveLength(1);
+    }
 
     // Hidden facts stay hidden even though the independent action cell remains reachable.
     for (const [columns, expected] of [

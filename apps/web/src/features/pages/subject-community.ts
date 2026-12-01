@@ -1,6 +1,12 @@
 import { planReads, platformRegistry, type CompositionDocument, type PageRead } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
-import { attachedDocumentPhotoAlts, checkDocument, documentText } from '@rezics/document';
+import {
+  attachedDocumentPhotoAlts,
+  checkDocument,
+  documentText,
+  hasDocumentContent,
+  type DocumentSnapshot,
+} from '@rezics/document';
 import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import type { ReactionKind } from '../../threads/reaction-request';
@@ -9,6 +15,7 @@ import { pageContext, type SubjectPageData } from './page-model';
 import type { SubjectPageLoad } from './subject-page-load';
 import { assertSubjectPageReadActive, type SubjectPageReadLifetime } from './subject-page-read-lifetime';
 import { isRecord } from './shared';
+import { documentExcerpt } from './document-excerpt';
 import {
   COMMUNITY_POSITION_LIMIT,
   COMMUNITY_PROJECTED_BYTES,
@@ -47,6 +54,8 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
   reviewTarget?: NonNullable<NativeCommunityThread['reviewContext']>['target'];
   parentContext?: NativeCommunityThread['card']['parentContext'];
   summary: string;
+  reviewBody?: DocumentSnapshot;
+  reviewBodyTruncated?: true;
   licence: string;
   postRevisionId?: string;
   voteCitation?: CommunityVoteCitation | null;
@@ -326,6 +335,13 @@ function project(thread: unknown, expected: CommunityRequest, admitViewer: boole
   // The native DTO has no place field. Board-to-place authority stays with the supplied native read.
   const reviewTarget = projectCommunityReviewTarget(thread.reviewContext);
   const parentContext = nativeCard ? projectCommunityParentContext(thread.card) : undefined;
+  const review = expected.threadKind === 'review';
+  const reviewBodyAdmitted = review && (!nativeCard || nativeCard.presentation);
+  const summary = review
+    ? reviewBodyAdmitted
+      ? documentExcerpt(post.body, 280).text
+      : ''
+    : documentText(post.body).replace(/\s+/g, ' ').trim().slice(0, 280);
   const projected: CommunityThread = {
     ...(reviewTarget ? { reviewTarget } : {}),
     ...(parentContext ? { parentContext } : {}),
@@ -334,7 +350,7 @@ function project(thread: unknown, expected: CommunityRequest, admitViewer: boole
     authorId: thread.authorId,
     boardId: thread.boardId,
     createdAt: thread.createdAt,
-    summary: documentText(post.body).replace(/\s+/g, ' ').trim().slice(0, 280),
+    summary,
     licence: post.licence,
     ...(nativeId(post.revisionId) ? { postRevisionId: post.revisionId } : {}),
     ...(citationPresent ? { voteCitation: post.voteCitation as CommunityVoteCitation | null } : {}),
@@ -344,7 +360,14 @@ function project(thread: unknown, expected: CommunityRequest, admitViewer: boole
     ...(nativeCard ? { nativeCard } : {}),
     ...(actions ? { actions } : {}),
   };
-  return withinCommunityBytes(projected, COMMUNITY_PROJECTED_BYTES) ? projected : null;
+  if (!withinCommunityBytes(projected, COMMUNITY_PROJECTED_BYTES)) return null;
+  if (reviewBodyAdmitted && hasDocumentContent(post.body)) {
+    const withBody = { ...projected, reviewBody: post.body };
+    if (withinCommunityBytes(withBody, COMMUNITY_PROJECTED_BYTES)) return withBody;
+    const preview = { ...projected, reviewBodyTruncated: true as const };
+    if (withinCommunityBytes(preview, COMMUNITY_PROJECTED_BYTES)) return preview;
+  }
+  return projected;
 }
 
 function regionAuthorIds(region: CommunityRegion): string[] {

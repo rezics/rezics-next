@@ -1,6 +1,6 @@
 # OpenSearch version and tuning qualification
 
-[Large-data acceptance](../../goals/performance.md#large-data-acceptance) · [PostgreSQL comparison](postgres-qualification.md) · [Search owner contract](../../../services/kernel/src/search/README.md)
+[Single-host capacity](../../goals/performance.md) · [PostgreSQL comparison](postgres-qualification.md) · [Search owner contract](../../../services/kernel/src/search/README.md)
 
 The November 2026 qualification targeted the 3.10.1 fixture pin. Release gate for this pin bump is a short disposable startup, matching ICU and index/search smoke, and a known rollback when touching a deployed system. No cross-version ranking equality or extended capacity benchmark is required before continuing performance fixes.
 

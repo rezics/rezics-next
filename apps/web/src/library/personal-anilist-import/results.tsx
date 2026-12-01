@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportEmpty, ImportTarget } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import { ImportSourceOutcome } from '../rich-private-entry/source-confirm';
@@ -14,15 +15,12 @@ function Outcome({ outcome, row }: { outcome: AniListOutcome; row: AniListRowMet
   const scoreReason = score && typeof score.reason === 'string' ? score.reason : null;
   const readback = currentScoreReadback(row?.currentScore);
   return (
-    <li
-      className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+    <ImportBatchItem
+      title={row?.title ?? `#${outcome.ordinal + 1}`}
       data-anilist-outcome={outcome.status}
       data-anilist-row={outcome.ordinal}
     >
-      <header className="min-w-0 space-y-1">
-        <h3 className="h-auto font-semibold [overflow-wrap:anywhere]">{row?.title ?? `#${outcome.ordinal + 1}`}</h3>
-        <ImportTarget target={row?.target} />
-      </header>
+      <ImportTarget target={row?.target} />
       <div className="grid min-w-0 gap-3 md:grid-cols-2">
         <section className="min-w-0 space-y-1 rounded-lg border p-3" data-anilist-state-effect>
           <h4 className="font-medium">{m.library_anilist_state_effect()}</h4>
@@ -93,7 +91,7 @@ function Outcome({ outcome, row }: { outcome: AniListOutcome; row: AniListRowMet
           <ImportSourceOutcome outcome={row.sourceAdmission} />
         </section>
       ) : null}
-    </li>
+    </ImportBatchItem>
   );
 }
 
@@ -176,24 +174,21 @@ export function AniListResultPage({
         <p role="status">{m.library_anilist_partial()}</p>
       )}
       <p className="text-sm text-muted-foreground">{m.library_anilist_erasure_limit()}</p>
-      <ul className="grid min-w-0 gap-4 xl:grid-cols-2">
+      <ImportBatchList>
         {outcomes.map((outcome) => (
           <Outcome key={outcome.ordinal} outcome={outcome} row={rows.get(outcome.ordinal)} />
         ))}
         {remaining.map((ordinal) => (
-          <li
+          <ImportBatchItem
             key={`remaining-${ordinal}`}
-            className="min-w-0 space-y-2 rounded-xl border border-dashed p-4 sm:p-5"
+            title={rows.get(ordinal)?.title ?? `#${ordinal + 1}`}
             data-anilist-outcome="unattempted"
             data-anilist-row={ordinal}
           >
-            <h3 className="h-auto font-semibold [overflow-wrap:anywhere]">
-              {rows.get(ordinal)?.title ?? `#${ordinal + 1}`}
-            </h3>
             <p>{m.library_anilist_result_unattempted()}</p>
-          </li>
+          </ImportBatchItem>
         ))}
-      </ul>
+      </ImportBatchList>
       {page.some((row) => rows.get(row.ordinal)?.labels) ? (
         <section className="min-w-0 space-y-3 rounded-xl border bg-muted/20 p-4 sm:p-5" data-anilist-label-results>
           <h3 className="text-lg font-semibold">{m.library_import_labels()}</h3>

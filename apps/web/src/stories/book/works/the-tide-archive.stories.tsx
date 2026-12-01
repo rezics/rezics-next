@@ -5,7 +5,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { BookStory, atView, bookReady } from '../../support/book-showcase-story';
 
 const meta = {
-  title: 'Subjects/Book Series/Reading Visit',
+  title: 'Book/Works/The Tide Archive',
   id: 'catalogue-series-reading-visit',
   parameters: {
     layout: 'fullscreen',
@@ -19,8 +19,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const SeriesReturn: Story = {
-  name: 'Series → ordered Book → series',
+export const Home: Story = {
+  render: () => <BookStory subject="series" realm />,
+  play: async (context) => {
+    await atView(context, 'overview');
+    await expect(
+      await within(context.canvasElement).findByRole('heading', { level: 1, name: bookSeries.label }),
+    ).toBeVisible();
+  },
+};
+
+export const Contents: Story = {
   parameters: { __id: 'pages-library-books--series-return' },
   render: () => <BookStory subject="series" view="contents" realm />,
   play: async (context) => {

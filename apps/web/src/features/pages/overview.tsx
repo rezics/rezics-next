@@ -3,7 +3,8 @@ import { ReadingDomainContext } from './reading-overview';
 import { BookOverviewContext, BOOK_REVIEW_PREVIEW_LIMIT } from './book-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
-import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
+import type { DocumentSnapshot } from '@rezics/document';
+import { documentExcerpt } from './document-excerpt';
 import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
 import { OverviewContext, viewHref } from './overview-context';
 import { ScreenReadingBinding } from './screen-reading-binding';
@@ -75,7 +76,7 @@ import {
   SubjectReadingState,
   type SubjectTextRetryToken,
 } from '../../subject/reading-state';
-import { countFromLinks, formatCount, hasMore, sumCounts, type Count } from '../count';
+import { countFromLinks, hasMore, sumCounts, type Count } from '../count';
 import { SignInPrompt } from '../../threads/write-prompts';
 import { useSession } from '../../session/query';
 import { subjectHref } from '../../subject/subject-href';
@@ -116,6 +117,7 @@ export function pageRepresentation(context?: SelectedContext): PageRepresentatio
 
 export type OverviewValue = {
   locale: string;
+  contentLanguage?: string;
   /** The actual routed address, retained for Subject region returns. */
   currentHref?: string;
   pageTarget?: MemberPageTarget | undefined;
@@ -195,7 +197,7 @@ export function OverviewRoot({
   );
 }
 
-import { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
+import { OverviewSection, OverviewSectionCount, useOverview, Preview, Failed } from './overview-section';
 import { selectedRelationEvidence, type RelationEvidenceSlot } from './relation-evidence';
 export { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
 const anchorClass = 'scroll-mt-32';
@@ -616,7 +618,9 @@ export function RelationGroups(props: Record<string, unknown>) {
   if (nodes[0]!.id !== props.id) return null;
   const options = { locale: value.locale as never };
   const title = pageText(props.title, value.locale);
-  const heading = nodes.length > 1 ? m.subject_relations({}, options) : title.text || m.subject_relations({}, options);
+  const customTitle = nodes.length === 1 && title.text;
+  const heading = customTitle || m.subject_relations({}, options);
+  const headingLanguage = customTitle ? title.lang : undefined;
   const id = String(props.id);
   if (nodes.some((node) => node.props.paged === true))
     return (
@@ -682,7 +686,8 @@ export function RelationGroups(props: Record<string, unknown>) {
         more: listed.more,
       });
   }
-  if (failed === nodes.length) return <Failed slot="relation-groups" id={id} title={heading} locale={value.locale} />;
+  if (failed === nodes.length)
+    return <Failed slot="relation-groups" id={id} title={heading} titleLang={headingLanguage} locale={value.locale} />;
   if (entries.length === 0 && failed === 0) return null;
 
   const groups = RELATION_GROUPS.flatMap((group) => {
@@ -691,22 +696,15 @@ export function RelationGroups(props: Record<string, unknown>) {
   });
   const total = sumCounts(totalParts);
   return (
-    <section
+    <OverviewSection
       id={id}
       data-slot="relation-groups"
-      aria-labelledby={`${id}-title`}
-      className={`${sectionClass} ${anchorClass}`}
+      headingId={`${id}-title`}
+      title={heading}
+      titleLang={headingLanguage}
+      count={<OverviewSectionCount count={total} locale={value.locale} />}
+      className={anchorClass}
     >
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id={`${id}-title`} lang={title.text ? title.lang : undefined} className={headingClass}>
-          {heading}
-        </h2>
-        {total && (
-          <span data-slot="count" className="text-sm text-muted-foreground tabular-nums">
-            {formatCount(total, value.locale)}
-          </span>
-        )}
-      </div>
       {groups.map(({ group, members }) => {
         const items = members.flatMap((entry) =>
           entry.items.map((item): Item => {
@@ -723,11 +721,7 @@ export function RelationGroups(props: Record<string, unknown>) {
                 {groups.length > 1 && (
                   <h3 className="text-lg font-semibold tracking-tight">{GROUP_TITLES[group](options)}</h3>
                 )}
-                {groups.length > 1 && count && (
-                  <span data-slot="count" className="text-sm text-muted-foreground tabular-nums">
-                    {formatCount(count, value.locale)}
-                  </span>
-                )}
+                {groups.length > 1 && <OverviewSectionCount count={count} locale={value.locale} />}
               </div>
               {more.map((entry) => {
                 const href = viewHref(value, 'relations', entry.property);
@@ -764,7 +758,7 @@ export function RelationGroups(props: Record<string, unknown>) {
           </a>
         </p>
       )}
-    </section>
+    </OverviewSection>
   );
 }
 
@@ -952,62 +946,6 @@ export function Cover(props: Record<string, unknown>) {
   );
 }
 
-/** A bounded plain excerpt has no clipped links or spoiler text. The complete rich document stays intact. */
-function summaryExcerpt(document: DocumentSnapshot): { text: string; complete: boolean } {
-  const limit = 420;
-  // One complete code point past the limit lets segmentation see a joining mark, even across text nodes.
-  const probeLimit = limit + 2;
-  let text = '';
-  let complete = true;
-  let paragraphs = 0;
-  function visit(node: DocumentNode): void {
-    if (text.length >= probeLimit || paragraphs > 2) {
-      complete = false;
-      return;
-    }
-    if (node.marks?.some((mark) => mark.type === 'spoiler')) {
-      complete = false;
-      return;
-    }
-    if (node.type === 'text') {
-      const content = node.text ?? '';
-      const remaining = probeLimit - text.length;
-      text += content.slice(0, remaining);
-      if (content.length > remaining) complete = false;
-      return;
-    }
-    if (node.type === 'paragraph') {
-      paragraphs += 1;
-      if (paragraphs > 2) {
-        complete = false;
-        return;
-      }
-      if (text) text += ' ';
-    } else if (node.type === 'hardBreak') text += ' ';
-    else if (node.type !== 'doc') {
-      complete = false;
-      return;
-    }
-    const children = node.content ?? [];
-    for (const [index, child] of children.entries()) {
-      visit(child);
-      if (text.length >= probeLimit || paragraphs > 2) {
-        if (index < children.length - 1) complete = false;
-        break;
-      }
-    }
-  }
-  visit(document.doc);
-  // A sliced supplementary mark must not look like a separate, unpaired surrogate to the segmenter.
-  text = text.replace(/[\uD800-\uDBFF]$/, '');
-  let end = 0;
-  for (const { segment, index } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)) {
-    if (index + segment.length > limit) break;
-    end = index + segment.length;
-  }
-  return { text: text.slice(0, end).trim(), complete: complete && end === text.length };
-}
-
 /** Native disclosure keeps the complete document readable without JavaScript. */
 function SummaryPassage({
   document,
@@ -1022,7 +960,7 @@ function SummaryPassage({
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
 }) {
-  const excerpt = summaryExcerpt(document);
+  const excerpt = documentExcerpt(document);
   const body = (
     <DocumentValue
       document={document}
@@ -1131,7 +1069,7 @@ function SummaryContent({
   const title = m.subject_about({}, { locale: value.locale as never });
   const options = { locale: value.locale as never };
   const session = useSession();
-  const choiceSet = synopsisChoices(read.subject, value.locale);
+  const choiceSet = synopsisChoices(read.subject, value.contentLanguage ?? value.locale);
   const legacyCandidate =
     choiceSet.kind === 'not-admitted' ? selectedSummary(read.subject, value.locale, read.documents) : undefined;
   const legacyReference = summaryRetryReference(legacyCandidate);
@@ -1158,6 +1096,7 @@ function SummaryContent({
       read.subject.context,
       read.subject.release,
       value.locale,
+      value.contentLanguage,
       value.context?.id ?? read.subject.context,
       value.realm ?? null,
       value.releaseDigest ?? null,
@@ -1179,6 +1118,7 @@ function SummaryContent({
     choices.find((choice) => choice.statement.id === requestedId) ??
     choices.find((choice) => choice.statement.id === defaultId);
   const selectedId = selectedChoice?.statement.id;
+  const candidateChoices = literary ? choices.filter(({ language }) => language === selectedChoice?.language) : choices;
   const returnedFocus = useRef<'reading' | 'evidence' | null>(null);
   const [changedReturn, setChangedReturn] = useState<string>();
   const choicesRef = useRef(choices);
@@ -1352,7 +1292,7 @@ function SummaryContent({
   const selectorUnavailable = workAdmitted && choiceSet.kind === 'unavailable';
   const description = selectedDocument
     ? undefined
-    : pageText(read.subject.descriptions, value.locale, originalLanguage(read.subject));
+    : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
   const { facts = null, tags = null } = value.about ?? {};
   const documentFallbackHref =
     viewHref(value, 'details') ??
@@ -1411,7 +1351,9 @@ function SummaryContent({
             setSelectionState({ sourceKey, candidateId: selectedChoice.statement.id, expanded: open })
           }
         />
-        {choiceSet.kind !== 'ready' && <LanguageTag lang={selectedChoice.language} locale={value.locale} />}
+        {!literary && choiceSet.kind !== 'ready' && (
+          <LanguageTag lang={selectedChoice.language} locale={value.locale} />
+        )}
       </div>
     ) : null;
   const candidateEvidenceBody =
@@ -1548,26 +1490,22 @@ function SummaryContent({
     </>
   );
   return (
-    <section
+    <OverviewSection
       id={id}
       data-slot="subject-summary"
-      aria-labelledby={`${id}-title`}
-      className={`${sectionClass} ${anchorClass}`}
+      headingId={`${id}-title`}
+      title={title}
+      headingClassName={literary ? 'font-work-title text-3xl' : undefined}
+      className={anchorClass}
     >
-      <h2
-        id={`${id}-title`}
-        className={literary ? 'font-work-title text-3xl font-semibold tracking-tight' : headingClass}
-      >
-        {title}
-      </h2>
-      {choiceSet.kind === 'ready' && choiceSet.choices.length > 1 && selectedChoice && (
+      {choiceSet.kind === 'ready' && candidateChoices.length > 1 && selectedChoice && (
         <div className="max-w-prose space-y-2">
           <label htmlFor={`${id}-synopsis-choice`} className="block text-sm font-medium">
             {m.subject_synopsis_choice({}, options)}
           </label>
           <SharedSelect.Select
             value={selectedChoice.statement.id}
-            items={choiceSet.choices.map((choice, index, choices) => {
+            items={candidateChoices.map((choice, _, choices) => {
               const languageChoices = choices.filter((candidate) => candidate.language === choice.language);
               return {
                 value: choice.statement.id,
@@ -1586,14 +1524,16 @@ function SummaryContent({
             </SharedSelect.SelectTrigger>
             <SharedSelect.SelectContent>
               <SharedSelect.SelectGroup>
-                {[...new Set(choiceSet.choices.map((choice) => choice.language))].map((language) => {
-                  const languageChoices = choiceSet.choices.filter((choice) => choice.language === language);
+                {[...new Set(candidateChoices.map((choice) => choice.language))].map((language) => {
+                  const languageChoices = candidateChoices.filter((candidate) => candidate.language === language);
                   const displayName = synopsisLanguageName(language, value.locale);
                   return (
                     <SharedSelect.SelectGroup key={language}>
-                      <SharedSelect.SelectLabel>
-                        {displayName === language ? language : `${displayName} (${language})`}
-                      </SharedSelect.SelectLabel>
+                      {!literary && (
+                        <SharedSelect.SelectLabel>
+                          {displayName === language ? language : `${displayName} (${language})`}
+                        </SharedSelect.SelectLabel>
+                      )}
                       {languageChoices.map((choice, index) => (
                         <SharedSelect.SelectItem key={choice.statement.id} value={choice.statement.id}>
                           {languageChoices.length > 1
@@ -1612,7 +1552,7 @@ function SummaryContent({
           </SharedSelect.Select>
         </div>
       )}
-      {choiceSet.kind === 'ready' && selectedChoice && (
+      {!literary && choiceSet.kind === 'ready' && selectedChoice && (
         <p className="text-sm text-muted-foreground">
           {synopsisLanguageName(selectedChoice.language, value.locale)} ({selectedChoice.language})
         </p>
@@ -1715,7 +1655,7 @@ function SummaryContent({
           </a>
         </p>
       )}
-    </section>
+    </OverviewSection>
   );
 }
 
@@ -1854,15 +1794,13 @@ export function SourcesSection({
   if (!credit && records.length === 0 && sources.urls.length === 0 && sources.identifiers.length === 0) return null;
   const details = viewHref(value, 'details');
   return (
-    <section
+    <OverviewSection
       id={id}
       data-slot="subject-sources"
-      aria-labelledby={`${id}-title`}
-      className={`${sectionClass} border-t border-border/60 pt-6 ${anchorClass}`}
+      headingId={`${id}-title`}
+      title={value.sources}
+      className={`border-t border-border/60 pt-6 ${anchorClass}`}
     >
-      <h2 id={`${id}-title`} className={headingClass}>
-        {value.sources}
-      </h2>
       <ul className="space-y-1 text-sm break-words">
         {credit && (
           <li>
@@ -1956,7 +1894,7 @@ export function SourcesSection({
           <Link href={details}>{value.details}</Link>
         </p>
       )}
-    </section>
+    </OverviewSection>
   );
 }
 

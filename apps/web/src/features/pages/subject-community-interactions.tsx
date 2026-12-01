@@ -9,6 +9,8 @@ import { ThreadWatch, type ThreadWatchProps } from '../../threads/thread-watch';
 import type { CommunityReactionFreshness, CommunityThread } from './subject-community';
 import { useSubjectCommunityLifetime } from './subject-community-lifetime';
 import { PostActions } from '../../report/content-actions';
+import { FeedActionBar } from '../feed/action-bar';
+import { subjectReviewReplyCount } from './subject-review-row';
 import type { VerificationConfig } from '../../report/turnstile';
 
 const actionClass =
@@ -33,6 +35,8 @@ export function SubjectCommunityInteractions({
   preparedWatch,
   refreshAdvice,
   verification,
+  review = false,
+  compact = false,
 }: {
   thread: CommunityThread;
   subject: { id: string; label: string };
@@ -46,6 +50,8 @@ export function SubjectCommunityInteractions({
   preparedWatch?: ThreadWatchProps['native'];
   refreshAdvice?: ThreadWatchProps['refreshAdvice'];
   verification?: VerificationConfig;
+  review?: boolean;
+  compact?: boolean;
 }) {
   const client = useContext(QueryClientContext);
   const observationStore = client ? browserObservation(client) : undefined;
@@ -74,14 +80,15 @@ export function SubjectCommunityInteractions({
       ? watchAdvice.state
       : undefined;
   const canReact =
+    !compact &&
     advice?.reaction === 'available' &&
     reader !== null &&
     sessionMatches &&
     thread.reactions !== undefined &&
     thread.viewerReaction !== undefined &&
     reactionsAsOf !== null;
-  const canWatch = currentWatch !== null && reader !== null && sessionMatches;
-  const canShowWatchAdvice = watchAdviceState !== undefined && reader !== null && sessionMatches;
+  const canWatch = !compact && currentWatch !== null && reader !== null && sessionMatches;
+  const canShowWatchAdvice = !compact && watchAdviceState !== undefined && reader !== null && sessionMatches;
   const lifetime = useSubjectCommunityLifetime({
     subjectId: subject.id,
     contextId,
@@ -100,11 +107,115 @@ export function SubjectCommunityInteractions({
   const options = { locale: locale as never };
   const replyHref = `${href}${href.includes('#') ? '' : '#reply'}`;
   const reactionSignIn = advice?.reaction === 'sign_in_required' && reader === null;
-  const watchSignIn = advice?.watch?.state === 'sign_in_required' && reader === null;
+  const watchSignIn = !compact && advice?.watch?.state === 'sign_in_required' && reader === null;
   const showReply =
     (advice?.reply === 'available' && reader !== null && sessionMatches) ||
     (advice?.reply === 'sign_in_required' && reader === null);
   const showOverflow = advice?.overflow === true;
+
+  const countsKnown = reactionsAsOf !== null && thread.reactions !== undefined;
+  const replyCount = review ? subjectReviewReplyCount(thread) : undefined;
+  const target = { kind: 'thread' as const, id: thread.id };
+  const reaction = canReact
+    ? {
+        target,
+        counts: thread.reactions!,
+        value: thread.viewerReaction!,
+        personalReady: true,
+        reactionOrigin: lifetime,
+        readAuthority,
+        queueChanges: false,
+        settleWithRead: true,
+        sourceWatermark: reactionsAsOf!,
+        ...(preparedTransport ? { preparedTransport } : {}),
+      }
+    : undefined;
+  const watch = canWatch ? (
+    <ThreadWatch
+      threadId={thread.id}
+      session="signed-in"
+      sessionKnown
+      viewerId={reader!}
+      sessionStamp={source}
+      admitted
+      returnTo={replyHref}
+      {...(currentWatch ? { initialWatching: currentWatch.watching } : {})}
+      readAuthority={readAuthority}
+      isCurrent={lifetime.isCurrent}
+      {...(refreshAdvice ? { refreshAdvice } : {})}
+      {...(preparedWatch ? { native: preparedWatch } : {})}
+    />
+  ) : canShowWatchAdvice ? (
+    <ThreadWatch
+      threadId={thread.id}
+      session="signed-in"
+      sessionKnown
+      viewerId={reader!}
+      sessionStamp={source}
+      admitted
+      returnTo={replyHref}
+      adviceState={watchAdviceState!}
+      readAuthority={readAuthority}
+      isCurrent={lifetime.isCurrent}
+      {...(refreshAdvice ? { refreshAdvice } : {})}
+      {...(preparedWatch ? { native: preparedWatch } : {})}
+    />
+  ) : watchSignIn ? (
+    <SignInPrompt returnTo={replyHref} label={m.thread_watch_anonymous({}, options)} compact />
+  ) : null;
+  const overflow =
+    !compact && showOverflow ? (
+      verification ? (
+        <PostActions target={target} canonicalHref={href} verification={verification} />
+      ) : (
+        <a className={actionClass} href={href}>
+          {m.report_more({}, options)}
+        </a>
+      )
+    ) : undefined;
+
+  if (review) {
+    const publicReaction = countsKnown
+      ? {
+          target,
+          counts: thread.reactions!,
+          value: sessionMatches ? (thread.viewerReaction ?? null) : null,
+          readOnly: !reactionSignIn,
+        }
+      : undefined;
+    const privateControls = canReact || canWatch || canShowWatchAdvice || (showReply && sessionMatches && !compact);
+    return (
+      <div data-slot={privateControls ? 'community-actions' : undefined}>
+        <FeedActionBar
+          locale={locale}
+          href={href}
+          title={thread.title ?? m.threads_untitled({}, options)}
+          signedIn={sessionMatches}
+          reaction={reaction ?? publicReaction}
+          reactionPresentation="vote-plain"
+          replyCount={replyCount}
+          reply={
+            replyCount
+              ? { href: !compact && showReply && sessionMatches ? replyHref : href, public: true }
+              : !compact && showReply
+                ? { href: replyHref }
+                : undefined
+          }
+          replyUnavailable={compact || !showReply}
+          overflow={overflow}
+          allowGuestOverflow
+          layout="engagement"
+        >
+          {watch}
+        </FeedActionBar>
+        {!countsKnown && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.subject_reactions_unavailable({}, options)}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   if (!showReply && !canReact && !reactionSignIn && !canWatch && !canShowWatchAdvice && !watchSignIn && !showOverflow)
     return null;
@@ -117,66 +228,13 @@ export function SubjectCommunityInteractions({
       ) : showReply ? (
         <SignInPrompt returnTo={replyHref} label={m.feed_action_reply({}, options)} compact />
       ) : null}
-      {canReact ? (
-        <ThreadReactions
-          target={{ kind: 'thread', id: thread.id }}
-          counts={thread.reactions!}
-          value={thread.viewerReaction!}
-          signedIn
-          returnTo={replyHref}
-          personalReady
-          reactionOrigin={lifetime}
-          readAuthority={readAuthority}
-          queueChanges={false}
-          settleWithRead
-          sourceWatermark={reactionsAsOf!}
-          presentation="chips"
-          locale={locale}
-          {...(preparedTransport ? { preparedTransport } : {})}
-        />
+      {reaction ? (
+        <ThreadReactions {...reaction} signedIn returnTo={replyHref} presentation="chips" locale={locale} />
       ) : reactionSignIn ? (
         <SignInPrompt returnTo={replyHref} label={m.reaction_react({}, options)} compact />
       ) : null}
-      {canWatch ? (
-        <ThreadWatch
-          threadId={thread.id}
-          session="signed-in"
-          sessionKnown
-          viewerId={reader!}
-          sessionStamp={source}
-          admitted
-          returnTo={replyHref}
-          {...(currentWatch ? { initialWatching: currentWatch.watching } : {})}
-          readAuthority={readAuthority}
-          isCurrent={lifetime.isCurrent}
-          {...(refreshAdvice ? { refreshAdvice } : {})}
-          {...(preparedWatch ? { native: preparedWatch } : {})}
-        />
-      ) : canShowWatchAdvice ? (
-        <ThreadWatch
-          threadId={thread.id}
-          session="signed-in"
-          sessionKnown
-          viewerId={reader!}
-          sessionStamp={source}
-          admitted
-          returnTo={replyHref}
-          adviceState={watchAdviceState!}
-          readAuthority={readAuthority}
-          isCurrent={lifetime.isCurrent}
-          {...(refreshAdvice ? { refreshAdvice } : {})}
-          {...(preparedWatch ? { native: preparedWatch } : {})}
-        />
-      ) : watchSignIn ? (
-        <SignInPrompt returnTo={replyHref} label={m.thread_watch_anonymous({}, options)} compact />
-      ) : null}
-      {showOverflow && verification ? (
-        <PostActions target={{ kind: 'thread', id: thread.id }} canonicalHref={href} verification={verification} />
-      ) : showOverflow ? (
-        <a className={actionClass} href={href}>
-          {m.report_more({}, options)}
-        </a>
-      ) : null}
+      {watch}
+      {overflow}
     </div>
   );
 }

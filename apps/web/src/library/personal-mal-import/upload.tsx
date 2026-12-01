@@ -1,5 +1,5 @@
-import { ImportDetails, ImportFileInput, ImportUploadPanel } from '../personal-list-import/presentation';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { useImportFileReader } from '../personal-list-import/file-reader';
+import { ImportDetails, ImportFileField, ImportUploadPanel } from '../personal-list-import/presentation';
 import { useId, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { MAL_ROWS, MAL_UPLOAD_BYTES, MAL_UPLOADS } from './contract';
@@ -15,17 +15,18 @@ export function MalUploadForm({
   disabled?: boolean;
   onUpload: (xml: string) => void;
 }) {
-  const inputId = useId();
-  const helpId = useId();
   const input = useRef<HTMLInputElement>(null);
+  const { edit, read, readFailed } = useImportFileReader();
   async function submit() {
+    if (busy || disabled) return;
+    edit();
     const file = input.current?.files?.[0];
     if (!file) return;
     if (file.size > MAL_UPLOAD_BYTES) {
       onUpload('');
       return;
     }
-    onUpload(await file.text());
+    await read(file, onUpload);
   }
   return (
     <form
@@ -43,21 +44,19 @@ export function MalUploadForm({
           </MalAction>
         }
       >
-        <Field>
-          <FieldLabel htmlFor={inputId} className="items-center">
-            {m.library_mal_file_label()}
-          </FieldLabel>
-          <ImportFileInput
-            ref={input}
-            id={inputId}
-            accept=".xml,text/xml,application/xml"
-            aria-describedby={helpId}
-            disabled={busy || disabled}
-          />
-          <p id={helpId} className="text-sm text-muted-foreground">
-            {m.library_mal_guidance({ size: MAL_UPLOAD_BYTES / (1024 * 1024), rows: MAL_ROWS, uploads: MAL_UPLOADS })}
-          </p>
-        </Field>
+        <ImportFileField
+          label={m.library_mal_file_label()}
+          guidance={m.library_mal_guidance({
+            size: MAL_UPLOAD_BYTES / (1024 * 1024),
+            rows: MAL_ROWS,
+            uploads: MAL_UPLOADS,
+          })}
+          ref={input}
+          onChange={edit}
+          accept=".xml,text/xml,application/xml"
+          disabled={busy || disabled}
+          readFailed={readFailed}
+        />
       </ImportUploadPanel>
     </form>
   );

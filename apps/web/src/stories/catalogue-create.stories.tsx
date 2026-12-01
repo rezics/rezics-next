@@ -149,6 +149,34 @@ export const CreateMultilingualSubject: Story = {
     expect(canvas.queryByRole('button', { name: m.catalogue_create_submit() })).toBeNull();
   },
 };
+export const ReviewInitialTerms: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await fill(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_add_language() }));
+    const language = canvas.getAllByRole('textbox', { name: m.catalogue_create_language() })[1]!;
+    const alias = canvas.getAllByRole('textbox', { name: m.catalogue_create_aliases() })[1]!;
+    await userEvent.type(language, 'ja');
+    await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!, '新しい映画');
+    await userEvent.type(alias, '別名一{enter}別名二');
+    const publish = canvas.getByRole('button', { name: m.catalogue_create_submit() });
+    await userEvent.click(publish);
+    const review = within(await canvas.findByRole('region', { name: m.catalogue_create_terms() }));
+    const aliasButtons = () =>
+      review.getAllByRole('button', { name: `${m.facts_review_open_field()} · ${m.catalogue_create_aliases()}` });
+    await expect(review.getByText('別名一')).toBeVisible();
+    await expect(review.getByText('別名二')).toBeVisible();
+    aliasButtons()[1]!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(alias).toHaveFocus();
+    await userEvent.clear(language);
+    await userEvent.type(language, 'fr');
+    await expect(aliasButtons()[1]!).toBeDisabled();
+    await expect(aliasButtons()[0]!).toBeEnabled();
+    await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
+    await userEvent.click(publish);
+    await expect(review.getByText('fr', { exact: true })).toBeVisible();
+  },
+};
 export const PagedTypeSelectionRetainsDraft: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

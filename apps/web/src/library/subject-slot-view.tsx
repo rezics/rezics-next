@@ -1,3 +1,4 @@
+import { ChevronDown, ListPlus } from 'lucide-react';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
 import type { SubjectLabelStep } from './subject-label-step';
@@ -84,6 +85,7 @@ type SubjectSlotProps = {
   locale: string;
   data: SubjectLibrarySlotData;
   documentLabels?: SubjectLabelDocument | undefined;
+  presentation?: 'book';
 };
 
 // The state action is the page's one filled primary button; every other control here is a secondary (outline) button.
@@ -297,6 +299,7 @@ function SubjectLibrarySlotView({
   subject,
   locale,
   data,
+  presentation,
   documentLabelOperations,
   entryLifetime,
   entryHistoryAdmissions,
@@ -315,6 +318,7 @@ function SubjectLibrarySlotView({
   labelWriteCustody: { current: SubjectLabelOperationCustody | null };
   collectionLifetime: SlotLifetime;
 }) {
+  const bookLayout = presentation === 'book';
   const queryClient = useQueryClient();
   const action = subjectHref({ id: subject.id, label: subject.label }, locale).href;
   const currentHref = useLocation({ select: (location) => location.publicHref });
@@ -1704,9 +1708,61 @@ function SubjectLibrarySlotView({
     void removeLabel(review);
   }
 
+  const hasLibraryOptions =
+    data.session === 'signed-in' || data.publicCollections !== null || !!data.publicCollectionsCount;
+  const libraryOptions = (
+    <>
+      {data.session === 'signed-in' ? (
+        <nav
+          data-library-subject-links
+          aria-label={m.library_subject_more_options()}
+          className={
+            bookLayout
+              ? 'flex flex-wrap gap-x-4 gap-y-2 empty:hidden'
+              : 'mt-4 flex flex-col gap-2 border-t border-border pt-3 empty:hidden'
+          }
+        >
+          <Exposure operation="progress_session.create">
+            <Link
+              to="/library/progress"
+              search={{ subjectId: subject.id }}
+              state={subjectProgressEntryLocationState(returnTo) as never}
+              className={linkClass}
+            >
+              {m.library_subject_start_progress()}
+            </Link>
+          </Exposure>
+          <Exposure operation="copy.list">
+            <a className={linkClass} href={`/library/copies?subjectId=${encodeURIComponent(subject.id)}`}>
+              {m.library_subject_your_copies()}
+            </a>
+          </Exposure>
+        </nav>
+      ) : null}
+      {data.publicCollections !== null || data.publicCollectionsCount ? (
+        <Exposure operation="subject_collection.list">
+          <PublicCollectionsPanel
+            key={`${subject.id}:${locale}`}
+            locale={locale}
+            collections={data.publicCollections}
+            next={data.publicCollectionsNext}
+            count={data.publicCollectionsCount ?? publicCountOf(undefined)}
+            current={() => true}
+            readPage={readPublicPage}
+          />
+        </Exposure>
+      ) : null}
+    </>
+  );
   const undoReceipt = uncertainRestore.current?.input ?? entryUndo;
   return (
-    <section ref={slotSection} aria-label={m.library_subject_heading()} className="flex flex-wrap items-center gap-2">
+    <section
+      ref={slotSection}
+      aria-label={m.library_subject_heading()}
+      className={
+        bookLayout ? 'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2' : 'flex flex-wrap items-center gap-2'
+      }
+    >
       {undoReceipt && data.entryAvailable ? (
         <div
           onSubmit={(event) => {
@@ -1757,6 +1813,7 @@ function SubjectLibrarySlotView({
               subject={subject}
               entry={entry}
               receivedLabel={entryStateLabel}
+              bookLayout={bookLayout}
               stateOptions={data.stateOptions ?? []}
               canRemove={entryDeleteAdmitted && removalConflictObservation.current === null}
               originKey={entryReviewOrigin}
@@ -1895,7 +1952,8 @@ function SubjectLibrarySlotView({
             title={m.library_subject_add_collection()}
             closeOnNavigation
             trigger={
-              <Button data-add-to-collection type="button" variant="outline">
+              <Button data-add-to-collection type="button" variant={bookLayout ? 'ghost' : 'outline'}>
+                {bookLayout && <ListPlus aria-hidden="true" className="size-4" />}
                 {m.library_subject_add_collection()}
               </Button>
             }
@@ -1940,42 +1998,19 @@ function SubjectLibrarySlotView({
         </Exposure>
       ) : null}
 
-      {data.session === 'signed-in' ? (
-        <nav
-          data-library-subject-links
-          aria-label={m.library_subject_more_options()}
-          className="mt-4 flex flex-col gap-2 border-t border-border pt-3 empty:hidden"
-        >
-          <Exposure operation="progress_session.create">
-            <Link
-              to="/library/progress"
-              search={{ subjectId: subject.id }}
-              state={subjectProgressEntryLocationState(returnTo) as never}
-              className={linkClass}
-            >
-              {m.library_subject_start_progress()}
-            </Link>
-          </Exposure>
-          <Exposure operation="copy.list">
-            <a className={linkClass} href={`/library/copies?subjectId=${encodeURIComponent(subject.id)}`}>
-              {m.library_subject_your_copies()}
-            </a>
-          </Exposure>
-        </nav>
-      ) : null}
-      {data.publicCollections !== null || data.publicCollectionsCount ? (
-        <Exposure operation="subject_collection.list">
-          <PublicCollectionsPanel
-            key={`${subject.id}:${locale}`}
-            locale={locale}
-            collections={data.publicCollections}
-            next={data.publicCollectionsNext}
-            count={data.publicCollectionsCount ?? publicCountOf(undefined)}
-            current={() => true}
-            readPage={readPublicPage}
-          />
-        </Exposure>
-      ) : null}
+      {bookLayout
+        ? hasLibraryOptions && (
+            <details data-slot="book-library-options" className="group/library relative min-w-0 max-w-full">
+              <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground marker:content-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                {m.library_subject_more_options()}
+                <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/library:rotate-180" />
+              </summary>
+              <div className="mt-1 grid min-w-0 gap-3 rounded-md border border-border bg-background p-3">
+                {libraryOptions}
+              </div>
+            </details>
+          )
+        : libraryOptions}
       {data.session === 'signed-in' && data.labels === null ? (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <p role="alert" className="basis-full text-sm text-muted-foreground">

@@ -1,3 +1,4 @@
+import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
@@ -28,6 +29,7 @@ export function AddonCreateReview({
   release,
   locale,
   stale,
+  editTerm,
   suggested,
   chosen,
   factsId,
@@ -38,6 +40,7 @@ export function AddonCreateReview({
   release: Release;
   locale: string;
   stale: boolean;
+  editTerm: EditCreateTerm;
   suggested: SubjectRead | null;
   chosen: SubjectRead | undefined;
   factsId: string;
@@ -51,13 +54,6 @@ export function AddonCreateReview({
     source: null,
     public: { related: {}, subject: { type: item.type } },
   };
-  const languages = [
-    ...new Set([
-      ...Object.keys(item.labels),
-      ...Object.keys(item.descriptions ?? {}),
-      ...Object.keys(item.aliases ?? {}),
-    ]),
-  ];
   const included = addonIncludedBase(item.statements, chosen?.subject ?? suggested?.subject);
   const includedTarget =
     included?.statement.value.type === 'value' ? String(included.statement.value.content) : undefined;
@@ -94,32 +90,12 @@ export function AddonCreateReview({
           {m.addon_create_review_open({}, o)}
         </Button>
       </div>
-      <div className="min-w-0 space-y-3">
-        <h3 className="text-sm font-semibold">{m.addon_create_review_terms({}, o)}</h3>
-        {languages.map((language, index) => (
-          <ContentItemFrame key={language} as="div" className="min-w-0 space-y-1 rounded-xl bg-muted/30 p-3">
-            <p className="text-sm text-muted-foreground">{language}</p>
-            {item.labels[language] && (
-              <p lang={language} className="font-medium">
-                {item.labels[language]}
-              </p>
-            )}
-            {item.descriptions?.[language] && (
-              <p lang={language} className="text-sm">
-                {item.descriptions[language]}
-              </p>
-            )}
-            {!!item.aliases?.[language]?.length && (
-              <p lang={language} className="text-sm">
-                {item.aliases[language]!.join(' · ')}
-              </p>
-            )}
-            <Button type="button" variant="outline" className={wrap} onClick={() => onJump(`create-label-${index}`)}>
-              {m.addon_create_review_open({}, o)}
-            </Button>
-          </ContentItemFrame>
-        ))}
-      </div>
+      <CreateTermsReview
+        terms={item}
+        heading={m.addon_create_review_terms({}, o)}
+        locale={locale}
+        editTerm={editTerm}
+      />
       <div className="min-w-0 space-y-3">
         <h3 className="text-sm font-semibold">{m.addon_create_review_base({}, o)}</h3>
         {included ? (

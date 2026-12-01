@@ -1,3 +1,4 @@
+import { CreateTermsReview } from './create-terms-review';
 import { candidateContext } from '../pages/visit-host-port';
 import { subjectHref } from '../../subject/subject-href';
 import { mangaGlobalVisitHref, type MangaPublicVisit } from './manga-public-visit';
@@ -1098,29 +1099,7 @@ function MangaCreateReviewView({
           </p>
         )}
       </div>
-      <div className="space-y-2">
-        <h3 className="font-semibold">{m.catalogue_create_terms({}, o)}</h3>
-        <ul className="min-w-0 space-y-3">
-          {Object.entries(review.item.labels).map(([language, label]) => (
-            <li key={language} className="min-w-0 break-words">
-              <p className="text-xs font-medium text-muted-foreground">
-                {m.catalogue_create_language({}, o)}: <code>{language}</code>
-              </p>
-              <p lang={language}>{label}</p>
-              {(review.item.descriptions ?? {})[language] && (
-                <p className="text-sm text-muted-foreground" lang={language}>
-                  {(review.item.descriptions ?? {})[language]}
-                </p>
-              )}
-              {(review.item.aliases ?? {})[language]?.length ? (
-                <p className="text-sm text-muted-foreground" lang={language}>
-                  {(review.item.aliases ?? {})[language]!.join(' · ')}
-                </p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <CreateTermsReview terms={review.item} heading={m.catalogue_create_terms({}, o)} locale={locale} />
       <div className="space-y-3">
         <h3 className="font-semibold">{m.manga_review_facts({}, o)}</h3>
         {Object.entries(review.item.statements).flatMap(([propertyId, statements]) =>

@@ -420,13 +420,14 @@ function GameProfileLive({
                 initial,
                 (drafts[initial.type] ?? []).map((row) => row.statement),
               ),
-            review: ({ item, stale }) => (
+            review: ({ item, stale, editTerm }) => (
               <GameCreateReview
                 item={item as GameItem}
                 rows={drafts[item.type] ?? []}
                 read={read}
                 locale={locale}
                 stale={stale}
+                editTerm={editTerm}
                 onJump={jump}
               />
             ),

@@ -20,12 +20,14 @@ import { RealmCatalogueSearch } from '../search/search';
 export function RealmCatalogueCurrent({
   page,
   available,
+  headingId,
   sourceRevision = 0,
   isCurrentSource,
   searchDefaults,
 }: {
   page: SpacePageData;
   available: boolean;
+  headingId: string;
   sourceRevision?: number;
   isCurrentSource?: () => boolean;
   searchDefaults?: HeaderSearchPreset['params'];
@@ -103,6 +105,7 @@ export function RealmCatalogueCurrent({
     <>
       <RealmCatalogueNavigation
         key={`navigation-${source.serial}`}
+        headingId={headingId}
         realm={admitted && realm ? { id: realm.id, name: community?.name ?? realm.title } : null}
         locale={locale}
         hostHref={location.publicHref}

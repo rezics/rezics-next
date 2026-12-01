@@ -270,6 +270,9 @@ export function SubjectOverview({
                         </Link>
                       )}
                     <SubjectLibrarySlot
+                      {...(subject.type === 'schema:Book' || subject.type === 'schema:BookSeries'
+                        ? { presentation: 'book' as const }
+                        : {})}
                       subject={{ id: subject.id, type: subject.type, label: subjectPageTitle(page, subject.locale) }}
                       locale={subject.locale}
                       documentLabels={data.documentLabels}
