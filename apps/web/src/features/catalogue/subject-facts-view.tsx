@@ -1,3 +1,4 @@
+import { SubjectTermsEntry } from './subject-terms-entry';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
   catalogueEditor,
@@ -1137,9 +1138,13 @@ function SubjectFactsLive({
               aria-label={m.facts_other_editors({}, o)}
               className="flex min-w-0 flex-wrap gap-2 pb-3 [&_a]:h-auto [&_a]:min-h-10 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:break-words"
             >
-              <a className={buttonVariants({ variant: 'outline' })} href={`${href}/terms`}>
-                {m.catalogue_terms_title({}, o)}
-              </a>
+              <SubjectTermsEntry
+                id={current.public.subject.id}
+                label={label}
+                locale={locale}
+                publicHref={profile?.publicHref}
+                className={buttonVariants({ variant: 'outline' })}
+              />
               <a className={buttonVariants({ variant: 'outline' })} href={`${href}/relation-edit`}>
                 {m.relation_title({}, o)}
               </a>

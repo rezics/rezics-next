@@ -1,6 +1,6 @@
 import type { SubjectRead } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@rezics/ui/shadcn/carousel';
+import { CoverRow } from '@rezics/ui/cover-card';
 import { ArrowLeft, ArrowRight, LibraryBig } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
@@ -215,35 +215,6 @@ function BookCatalogueResults({ entries }: { entries: readonly SampleEntry[] }) 
   );
 }
 
-function BookTabCarousel({
-  works,
-  label,
-  hrefFor,
-}: {
-  works: readonly SampleWork[];
-  label: string;
-  hrefFor: (work: SampleWork) => string;
-}) {
-  return (
-    <Carousel aria-label={label} className="min-w-0" opts={{ align: 'start' }}>
-      <div className="mb-2 flex justify-end gap-2">
-        <CarouselPrevious className="static m-0" aria-label="Previous books" />
-        <CarouselNext className="static m-0" aria-label="Next books" />
-      </div>
-      <CarouselContent className="-ml-3 py-1 @md:-ml-4">
-        {works.map((work) => (
-          <CarouselItem
-            key={work.id}
-            className="basis-[44%] pl-3 @md:basis-1/3 @md:pl-4 @xl:basis-1/4 @3xl:basis-1/5 @5xl:basis-1/6"
-          >
-            <SampleBookCard work={work} href={hrefFor(work)} />
-          </CarouselItem>
-        ))}
-      </CarouselContent>
-    </Carousel>
-  );
-}
-
 function scopedBookHref(visit: SampleVisit, work: SampleWork, section = visit.path) {
   const query = new URLSearchParams(visit.query);
   query.set('from', visit.path || `home/${section}`);
@@ -417,7 +388,16 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
             data={home}
             visit={visit}
             renderTabWorks={(works, label, hrefFor) => (
-              <BookTabCarousel works={works} label={label} hrefFor={hrefFor} />
+              <CoverRow
+                ratio="5:7"
+                label={label}
+                layout="container"
+                navigation={{ previous: 'Previous books', next: 'Next books', placement: 'before' }}
+              >
+                {works.map((work) => (
+                  <SampleBookCard key={work.id} work={work} href={hrefFor(work)} />
+                ))}
+              </CoverRow>
             )}
           >
             <BookHomeSections visit={visit} />
