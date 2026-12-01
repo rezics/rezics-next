@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { linkProjection } from '../../../src/semantic/links.ts';
+import { withReadTransaction } from '../../../src/semantic/read.ts';
+import { checkRelationIdentityQuotient } from '../../../src/semantic/relation-graph-constraint.ts';
+import { discoverSelectedFollowsInSnapshot } from '../../../src/semantic/selected-follows-observation.ts';
 import { subjectTarget } from '../../../src/semantic/subject.ts';
 import { partitionOf, routeOf } from '../../../src/route/route.ts';
 import { admitted, awaitPublished, merge, quotedKey, withIdentityHttp } from './identity-operations-http.ts';
@@ -46,6 +49,7 @@ export type SelectedFollowsObservation = {
   endpoints: Record<string, { status: number; body: Record<string, unknown>; canonical: string }>;
   forward: RelationEdge[];
   inverse: RelationEdge[];
+  nativeSelection: Awaited<ReturnType<typeof discoverSelectedFollowsInSnapshot>>;
   evidence: EvidenceRecord[];
   history: Record<string, unknown>;
   violations: string[];
@@ -458,6 +462,9 @@ export async function runSelectedFollowsWitness(): Promise<SelectedFollowsObserv
       const inverse = mergedEdges(inverseRows);
       const forwardKeys = new Set(forward.map(edgeKey));
       const inverseKeys = new Set(inverse.map(edgeKey));
+      const nativeSelection = await withReadTransaction(driver.fixtures.pool, (tx) =>
+        discoverSelectedFollowsInSnapshot(tx, context),
+      );
       const evidenceRows = await readEvidence(candidates);
       const histories = await Promise.all(
         subjects.map(async (id) => [id, await driver.inspect.revisions(id)] as const),
@@ -465,6 +472,41 @@ export async function runSelectedFollowsWitness(): Promise<SelectedFollowsObserv
       const violations: string[] = [];
       if (forwardKeys.size !== inverseKeys.size || [...forwardKeys].some((key) => !inverseKeys.has(key)))
         violations.push('forward and inverse selected-edge reads disagree after P156 normalization');
+
+      if (nativeSelection.status === 'indeterminate') {
+        violations.push(`native Follows graph is indeterminate: ${nativeSelection.reason}`);
+      } else {
+        const graph = checkRelationIdentityQuotient({
+          ...nativeSelection,
+          budget: { maxEdges: 1024, maxMappings: 64, maxVertices: 64, maxSteps: 4096 },
+        });
+        if (graph.status !== 'clear')
+          violations.push(`native Follows graph is ${graph.status}: ${JSON.stringify(graph)}`);
+        const known = new Set(candidates.map(({ candidate }) => candidate));
+        const statementKey = (from: string, to: string, statement: string) =>
+          `${edgeKey({ from, to })}\u0000${statement}`;
+        const selected = new Set(
+          nativeSelection.edges
+            .filter(({ statement }) => known.has(statement))
+            .map(({ subject, target, statement }) =>
+              statementKey(canonical.get(subject) ?? subject, canonical.get(target) ?? target, statement),
+            ),
+        );
+        for (const [direction, rows] of [
+          ['forward', forward],
+          ['inverse', inverse],
+        ] as const) {
+          const projected = new Set(
+            rows.flatMap(({ from, to, statements }) =>
+              statements
+                .filter((statement) => known.has(statement))
+                .map((statement) => statementKey(from, to, statement)),
+            ),
+          );
+          if (projected.size !== selected.size || [...selected].some((key) => !projected.has(key)))
+            violations.push(`${direction} selected statements disagree with the addressed native slots`);
+        }
+      }
 
       if (options.canonicalTogether) {
         const [left, right] = options.canonicalTogether;
@@ -516,6 +558,7 @@ export async function runSelectedFollowsWitness(): Promise<SelectedFollowsObserv
         endpoints,
         forward,
         inverse,
+        nativeSelection,
         evidence: evidenceRows,
         history: Object.fromEntries(histories),
         violations,
