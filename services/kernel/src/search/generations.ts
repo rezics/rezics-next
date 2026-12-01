@@ -43,7 +43,7 @@ import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import type { DiscoveryHomeRegistration } from './discovery-candidate-coverage.ts';
 import {
   completeDiscoveryReplacement,
-  currentDiscoveryReplacementTerms,
+  currentDiscoveryReplacementCoverage,
   lockDiscoveryReplacement,
   readDiscoveryReplacement,
   requireDiscoveryReplacement,
@@ -2217,7 +2217,7 @@ async function completeDiscoveryActivation(
     const attempt = await readDiscoveryReplacement(client, target.prefix);
     if (attempt) {
       requireDiscoveryReplacement(attempt, target, previous);
-      if (!(await currentDiscoveryReplacementTerms(client, target, attempt, registration))) return false;
+      if (!(await currentDiscoveryReplacementCoverage(client, target, attempt, registration, 'settle'))) return false;
     }
     if (previous)
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
@@ -2768,7 +2768,7 @@ async function advanceDiscoveryTurn(
     if (ready.state !== 'ready') continue;
     trace?.start(ready.generation, 'recover-alias');
     if (await discoveryAliasMatches(search, ready, 'historical')) {
-      // A lost alias reply retains the same physical pair, including while a newer Terms cut prepares.
+      // A lost alias reply retains the same physical pair, including while a new owner cut prepares.
       trace?.step('recover-active-cas');
       if (!(await completeDiscoveryActivation(pool, ready, active))) {
         const registration = await resolveHomeRegistration(ready);
@@ -3135,13 +3135,15 @@ async function advanceDiscoveryTurn(
   let homeCoverage: 'reserved' | 'unproven' | undefined;
   let registration: DiscoveryHomeRegistration | undefined;
   if (!(await discoveryAliasMatches(search, target))) {
-    let attempt: Awaited<ReturnType<typeof reserveDiscoveryReplacement>>;
+    let attempt: Extract<Awaited<ReturnType<typeof reserveDiscoveryReplacement>>, { pending: false }> | undefined;
     if (previous) {
       const previousMatches = await discoveryAliasMatches(search, previous, 'historical');
       if (previousMatches) registration = await resolveHomeRegistration(target);
-      attempt = await withDiscoveryReplacementLock(pool, prefix, (client) =>
+      const reservation = await withDiscoveryReplacementLock(pool, prefix, (client) =>
         reserveDiscoveryReplacement(client, target, previous, previousMatches, registration),
       );
+      if (reservation?.pending) return 'waiting-for-replay';
+      attempt = reservation;
       if (attempt && !previousMatches)
         throw new SearchUnavailableError('Discovery replacement predecessor alias changed');
       homeCoverage = attempt?.hasCoverage ? 'reserved' : 'unproven';
@@ -3180,7 +3182,8 @@ async function advanceDiscoveryTurn(
         const retained = await readDiscoveryReplacement(client, prefix);
         if (!retained || retained.attempt !== token) return false;
         requireDiscoveryReplacement(retained, target, previous);
-        if (!(await currentDiscoveryReplacementTerms(client, target, retained, registration))) return false;
+        if (!(await currentDiscoveryReplacementCoverage(client, target, retained, undefined, 'before-alias')))
+          return false;
         await switchAlias();
         return true;
       });
