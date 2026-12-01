@@ -160,9 +160,9 @@ export const MetadataAndDeleteReturn: Story = {
     const canvas = within(within(context.canvasElement).getByRole('main'));
     const directory = `/${getLocale()}/library/collections?${new URLSearchParams({ layout: 'rows', cursor: savedQueryDirectoryCursor })}`;
     await waitFor(() =>
-      expect(context.canvasElement.querySelector(`[data-saved-query-row="${savedQueryManagedId}"]`)).not.toBeNull(),
+      expect(context.canvasElement.querySelector(`[data-collection-row="${savedQueryManagedId}"]`)).not.toBeNull(),
     );
-    const row = context.canvasElement.querySelector<HTMLElement>(`[data-saved-query-row="${savedQueryManagedId}"]`)!;
+    const row = context.canvasElement.querySelector<HTMLElement>(`[data-collection-row="${savedQueryManagedId}"]`)!;
     await expect(row).toBeVisible();
     await expect(canvas.queryByText(m.library_collections_page_empty())).toBeNull();
     const open = within(row).getByRole('link', { name: m.library_collection_open() });
@@ -197,6 +197,6 @@ export const MetadataAndDeleteReturn: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: m.library_collection_delete_confirm() }));
     await expect(await canvas.findByRole('heading', { name: m.library_saved_queries_heading() })).toBeVisible();
     await expect(canvas.getByText(m.library_saved_queries_empty_page())).toBeVisible();
-    await expect(context.canvasElement.querySelector(`[data-saved-query-row="${savedQueryManagedId}"]`)).toBeNull();
+    await expect(context.canvasElement.querySelector(`[data-collection-row="${savedQueryManagedId}"]`)).toBeNull();
   },
 };

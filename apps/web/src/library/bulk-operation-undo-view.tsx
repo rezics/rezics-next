@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
@@ -294,7 +295,9 @@ export function BulkOperationUndoView({
                   {m.library_bulk_undo_native_effects()}
                 </h3>
                 <p className="text-sm text-muted-foreground">{m.bulk_operation_results()}</p>
-                {state?.read === 'ready' && visibleOutcomes.length === 0 && <p>{m.bulk_operation_empty_page()}</p>}
+                {state?.read === 'ready' && visibleOutcomes.length === 0 ? (
+                  <EmptyState title={m.bulk_operation_empty_page()} headingLevel={4} density="compact" role="status" />
+                ) : null}
                 <ul className="space-y-4">
                   {visibleOutcomes.map((outcome) => {
                     const attempt = attempts.get(outcome.ordinal);

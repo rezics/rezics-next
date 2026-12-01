@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import { hostedBookHref } from '../books/reader/address';
 import { hostedCheckpointHref } from './hosted-checkpoint-source';
 import { parseRecord, progressDecimalPlaces } from '@rezics/progress';
@@ -1962,11 +1963,14 @@ function SessionEditor({
           })}
         </ol>
       ) : (
-        <p className="text-muted-foreground">
-          {positions.changes || session.changesNext
-            ? m.library_progress_history_reader_changes_page_empty()
-            : m.library_progress_changes_empty()}
-        </p>
+        <ResultEmptyState
+          locale={getLocale()}
+          title={
+            positions.changes || session.changesNext
+              ? m.library_progress_history_reader_changes_page_empty()
+              : m.library_progress_changes_empty()
+          }
+        />
       )}
       <ProgressHistoryControls
         section="changes"
@@ -2006,11 +2010,14 @@ function SessionEditor({
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground">
-          {positions.units || session.unitsNext
-            ? m.library_progress_history_reader_units_page_empty()
-            : m.library_progress_units_empty()}
-        </p>
+        <ResultEmptyState
+          locale={getLocale()}
+          title={
+            positions.units || session.unitsNext
+              ? m.library_progress_history_reader_units_page_empty()
+              : m.library_progress_units_empty()
+          }
+        />
       )}
       <ProgressHistoryControls
         section="units"

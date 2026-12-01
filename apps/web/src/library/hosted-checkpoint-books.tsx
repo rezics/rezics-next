@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -78,11 +79,9 @@ export function HostedCheckpointBooksView({
             ? m.library_hosted_stale({}, options)
             : result.state === 'unavailable'
               ? m.library_hosted_unavailable({}, options)
-              : result.items.length === 0
-                ? snapshot.cursor === null
-                  ? m.library_hosted_empty({}, options)
-                  : m.library_hosted_empty_page({}, options)
-                : null;
+              : null;
+  const empty = result.state === 'loaded' && result.items.length === 0;
+  const continuation = result.state === 'loaded' && (snapshot.cursor !== null || result.nextCursor !== null);
   const recoverable = result.state === 'loaded' || result.state === 'unavailable' || result.state === 'stale';
   return (
     <section aria-labelledby="library-hosted-books" aria-busy={snapshot.busy} className="space-y-4">
@@ -91,6 +90,12 @@ export function HostedCheckpointBooksView({
       <div aria-live="polite" aria-atomic="true">
         {message ? <p className="text-sm text-muted-foreground">{message}</p> : null}
       </div>
+      {empty ? (
+        <ResultEmptyState
+          locale={locale}
+          title={continuation ? m.library_hosted_empty_page({}, options) : m.library_hosted_empty({}, options)}
+        />
+      ) : null}
       {result.state === 'loaded' && result.items.length > 0 ? (
         <ul className="divide-y divide-border">
           {result.items.map((item, index) => (

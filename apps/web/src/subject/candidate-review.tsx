@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -1217,15 +1218,12 @@ function CandidateProvenance({
           </dl>
         </details>
       )}
-      {candidate.statement.references.map((reference, index) => (
-        <div key={index}>
-          {reference.parts.map((snak, part) => (
-            <div key={part}>
-              <CandidateValue snak={snak} related={read.public.related} locale={locale} />
-            </div>
-          ))}
-        </div>
-      ))}
+      <StatementReferenceGroups
+        references={candidate.statement.references}
+        locale={locale}
+        label={(id) => pageText(read.names[id], locale)}
+        value={(part) => <CandidateValue snak={part} related={read.public.related} locale={locale} />}
+      />
       {records
         .filter((record) =>
           candidate.statement.references.some((reference) =>

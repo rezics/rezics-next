@@ -451,6 +451,7 @@ export function MangaReader({
                                 <VolumeContents
                                   subjectId={row.id}
                                   locale={locale}
+                                  workReturn={selectedAddress(row)}
                                   open={openVolume === row.key}
                                   onOpenChange={(open) =>
                                     setOpenVolume((current) =>

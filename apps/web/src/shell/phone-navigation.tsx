@@ -1,4 +1,13 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { House, Inbox, Library, LogIn, Plus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Menu } from '@rezics/ui/menu';
@@ -7,8 +16,9 @@ import { useOperation } from '../kernel/exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import type { SessionState } from '../session/state';
-import { NavigationEntries, ShellPathLink } from './navigation-view';
+import { NavigationEntries } from './navigation-view';
 import { navigationPathMatches, navigationPathname } from './navigation';
+import { ShellPathLink } from './path-link';
 import { useShellStyleNonce } from './csp-rendering/style-nonce';
 
 type Session = SessionState | 'unknown';
@@ -122,10 +132,15 @@ export function PhoneCreationLinks({ actions, pathname, session, returnTo }: Cre
               </span>
             );
           return (
-            <a href={entry.href} className={creationLinkClass} aria-current={entry.current ? 'page' : undefined}>
+            <ShellPathLink
+              path={/[?#]/.test(entry.path) ? undefined : entry.path}
+              href={entry.href}
+              className={creationLinkClass}
+              aria-current={entry.current ? 'page' : undefined}
+            >
               {Icon && <Icon aria-hidden="true" className="size-3.5" />}
               <span className="min-w-0">{entry.label}</span>
-            </a>
+            </ShellPathLink>
           );
         }}
       </NavigationEntries>
@@ -139,6 +154,26 @@ export function shellSignInHref(pathname: string, returnTo?: string): string {
   const path = navigationPathname({ locale, pathname });
   const destination = returnTo ?? `/${locale}${path === '/' ? '' : path}`;
   return `/auth/sign-in?return_to=${encodeURIComponent(destination)}`;
+}
+
+/** Both responsive Inbox affordances share the localized destination and current-page policy. */
+export function ShellInboxLink({
+  pathname,
+  signInHref,
+  ...anchor
+}: Omit<ComponentProps<typeof ShellPathLink>, 'href' | 'path' | 'aria-current'> & {
+  pathname: string;
+  signInHref?: string | undefined;
+}) {
+  const locale = getLocale();
+  return (
+    <ShellPathLink
+      {...anchor}
+      path={signInHref === undefined ? '/inbox' : undefined}
+      href={signInHref ?? `/${locale}/inbox`}
+      aria-current={navigationPathMatches({ locale, pathname }, '/inbox', 'prefix') ? 'page' : undefined}
+    />
+  );
 }
 
 export function PhoneNavigationView({
@@ -246,14 +281,14 @@ export function PhoneNavigationView({
           </span>
         </span>
       ) : (
-        <a
+        <ShellInboxLink
           data-phone-inbox-js
           className={phoneTabClass}
-          href={signedInSession ? `/${locale}/inbox` : signIn}
-          aria-current={navigationPathMatches(navigationContext, '/inbox', 'prefix') ? 'page' : undefined}
+          pathname={pathname}
+          signInHref={signedInSession ? undefined : signIn}
         >
           {inboxContent}
-        </a>
+        </ShellInboxLink>
       )}
       <a data-phone-inbox-fallback className={`${phoneTabClass} hidden`} href={`/${locale}/inbox`}>
         <Inbox aria-hidden="true" className="size-3.5 shrink-0" />

@@ -7,11 +7,13 @@ export function VolumeContents({
   locale,
   open,
   onOpenChange,
+  workReturn,
 }: {
   subjectId: string;
   locale: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  workReturn?: string | undefined;
 }) {
   return (
     <details
@@ -27,7 +29,7 @@ export function VolumeContents({
       </summary>
       {open && (
         <div className="border-s border-border pt-3 ps-3 sm:ps-5">
-          <HostedSubjectContents subjectId={subjectId} locale={locale} />
+          <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />
         </div>
       )}
     </details>

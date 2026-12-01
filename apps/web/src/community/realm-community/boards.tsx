@@ -6,6 +6,7 @@ import { threadLocation } from '../../threads/thread-href';
 import type { RealmBoard } from '../space';
 import type { useShelfContinuationFocus } from '../publication-controls-view';
 import type { RealmBoardRecent, RealmBoardRecentThread } from './recent';
+import { RealmShelfSection } from './shelf-section';
 
 function purposeLabel(purpose: RealmBoard['purpose']): string {
   return purpose === 'reviews' ? m.realm_board_purpose_reviews() : m.realm_board_purpose_discussion();
@@ -100,19 +101,7 @@ export function RealmCommunityBoards({
 }) {
   const locale = getLocale();
   return (
-    <section
-      data-slot="realm-community-boards"
-      className="min-w-0 space-y-5 border-t border-border pt-6 sm:pt-8"
-      aria-labelledby="realm-boards-heading"
-    >
-      <h2
-        ref={focus.boundaryRef}
-        tabIndex={-1}
-        id="realm-boards-heading"
-        className="scroll-mt-6 text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-      >
-        {m.realm_boards_heading()}
-      </h2>
+    <RealmShelfSection node="boards" title={m.realm_boards_heading()} focus={focus} continuation={continuation}>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.community_boards_description()}</p>
       {boards.length ? (
         <ul className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-2">
@@ -199,10 +188,6 @@ export function RealmCommunityBoards({
         <p className="text-muted-foreground">{m.realm_boards_empty()}</p>
       ) : null}
       {unavailable > 0 ? <p className="text-muted-foreground">{m.realm_boards_unavailable()}</p> : null}
-      {continuation}
-      <p role="status" className="sr-only">
-        {focus.announcement}
-      </p>
-    </section>
+    </RealmShelfSection>
   );
 }

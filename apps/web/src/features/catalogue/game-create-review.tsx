@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -89,26 +90,12 @@ function Assertion({
           </div>
         ))}
       </dl>
-      <ol className="min-w-0 space-y-3">
-        {statement.references.map((reference, index) => (
-          <li key={index} className="min-w-0 space-y-1 border-s-2 border-border ps-3 text-sm">
-            <p className="text-muted-foreground">
-              {m.correction_references({}, o)} {index + 1}
-            </p>
-            {reference.parts.length ? (
-              <ul className="min-w-0 space-y-1">
-                {reference.parts.map((part, partIndex) => (
-                  <li key={partIndex} className="min-w-0">
-                    <NativePart part={part} read={read} locale={locale} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground">{m.facts_reuse_empty({}, o)}</p>
-            )}
-          </li>
-        ))}
-      </ol>
+      <StatementReferenceGroups
+        references={statement.references}
+        locale={locale}
+        label={(id) => pickText(read.release.properties[id]?.labels ?? {}, locale)}
+        value={(part) => <NativePart part={part} read={read} locale={locale} />}
+      />
     </div>
   );
 }

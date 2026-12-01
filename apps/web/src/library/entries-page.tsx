@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useState, type ReactNode, type MouseEventHandler } from 'react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -378,11 +379,9 @@ export function PersonalLibraryPage({
             {...display}
             empty={
               windowEmpty ? (
-                <EmptyState
+                <ResultEmptyState
+                  locale={locale}
                   title={m.library_entries_page_empty()}
-                  headingLevel={3}
-                  density="compact"
-                  role="status"
                   actions={windowControls?.first ? null : <EntriesFirstPage locale={locale} view={firstPage} />}
                 />
               ) : (
@@ -626,11 +625,10 @@ export function LabelShelfPage({
           readObservation={page}
           csrfToken={page.csrfToken ?? null}
         />
+      ) : currentCursor || page.next ? (
+        <ResultEmptyState locale={locale} headingLevel={2} title={m.library_entries_page_empty()} />
       ) : (
-        <EmptyState
-          title={currentCursor || page.next ? m.library_entries_page_empty() : m.library_label_shelf_empty()}
-          role="status"
-        />
+        <EmptyState title={m.library_label_shelf_empty()} role="status" />
       )}
       <LabelShelfWindowActions links={linksFor(page.label.id, page.next)} />
       {page.undo ? (

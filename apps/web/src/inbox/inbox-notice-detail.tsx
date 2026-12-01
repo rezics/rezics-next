@@ -11,11 +11,31 @@ import { inboxNoticeSummary } from './notice-summary';
 import { inboxNoticeDateFormat } from './notice-time';
 import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
 
-export function inboxNoticeBackHref(selection: InboxSelection, cursor?: string, kind?: InboxPageQuery['kind']): string {
+function inboxNoticeBackHref(selection: InboxSelection, cursor?: string, kind?: InboxPageQuery['kind']): string {
   const query = new URLSearchParams({ selection });
   if (kind !== undefined) query.set('kind', kind);
   if (cursor !== undefined) query.set('cursor', cursor);
   return localizeHref(`/inbox?${query.toString()}`);
+}
+
+export function InboxNoticeBackLink({
+  selection,
+  cursor,
+  kind,
+}: {
+  selection: InboxSelection;
+  cursor?: string | undefined;
+  kind?: InboxPageQuery['kind'];
+}) {
+  return (
+    <a
+      href={inboxNoticeBackHref(selection, cursor, kind)}
+      className={buttonVariants({ variant: 'link', className: 'h-auto min-h-11 w-fit max-w-full whitespace-normal' })}
+    >
+      <ArrowLeft aria-hidden="true" className="shrink-0" />
+      <span className="min-w-0 wrap-anywhere">{m.inbox_notice_back()}</span>
+    </a>
+  );
 }
 
 export function inboxNoticeDetailHref(noticeId: string, { selection, kind, cursor }: InboxPageQuery): string {
@@ -62,16 +82,7 @@ export function InboxNoticeDetailView({
   return (
     <main aria-labelledby="inbox-notice-heading" className="min-h-screen w-full bg-background">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
-        <a
-          href={inboxNoticeBackHref(selection, cursor, kind)}
-          className={buttonVariants({
-            variant: 'link',
-            className: 'h-auto min-h-11 w-fit max-w-full whitespace-normal',
-          })}
-        >
-          <ArrowLeft aria-hidden="true" className="shrink-0" />
-          <span className="min-w-0 wrap-anywhere">{m.inbox_notice_back()}</span>
-        </a>
+        <InboxNoticeBackLink selection={selection} cursor={cursor} kind={kind} />
         <article className="grid min-w-0 gap-6 rounded-xl border border-border p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:gap-10">
           <div className="min-w-0 wrap-anywhere">
             <header className="max-w-prose">

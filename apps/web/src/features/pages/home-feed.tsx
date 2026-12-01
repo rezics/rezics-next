@@ -8,7 +8,7 @@ import { publicCollectionDirectoryHref } from '../../search/contracts/collection
 import { FeedResults, type FeedResultsResult } from '../feed/feed-results';
 import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-empty-state';
 import { homeFeedItemPresentation } from '../feed/home-feed-item';
-import { HomeFeedActions } from '../feed/action-bar';
+import { HomeFeedActions } from '../feed/home-feed-actions';
 import { HomeWorkLibraryProvider } from '../feed/home-work-library/view';
 import { HomeOwnerFollows } from '../feed/home-public-owner/follows';
 import type {

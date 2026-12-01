@@ -2,8 +2,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { admitPageRead } from '../../features/pages/page-read-failure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { ClosedErrorPage } from '../../shell/closed';
-import { ZoneDirectoryFirstPage, ZoneDirectoryPage } from '../../zones/directory/page';
+import { ZoneDirectoryError, ZoneDirectoryPage } from '../../zones/directory/page';
 import { zoneDirectorySearch } from '../../zones/directory/role';
 import { loadZoneDirectory } from '../../zones/directory/server';
 
@@ -54,13 +53,5 @@ function Directory() {
 }
 
 function DirectoryError({ error, reset }: { error: unknown; reset?: () => void }) {
-  const { cursor, primaryLanguage } = Route.useSearch();
-  return (
-    <>
-      <ClosedErrorPage error={error} {...(reset ? { reset } : {})} />
-      {cursor ? (
-        <ZoneDirectoryFirstPage locale={getLocale()} {...(primaryLanguage ? { primaryLanguage } : {})} />
-      ) : null}
-    </>
-  );
+  return <ZoneDirectoryError error={error} reset={reset} locale={getLocale()} {...Route.useSearch()} />;
 }

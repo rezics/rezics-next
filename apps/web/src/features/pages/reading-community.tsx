@@ -26,12 +26,12 @@ function previewThreads(region: CommunityRegion | undefined) {
 export function ReadingCommunity({
   community,
   queryKey,
-  withoutReviews = false,
+  hasReviewSection = false,
   ...navigation
 }: ViewNavigation & {
   community?: SubjectCommunity | undefined;
   queryKey?: readonly unknown[] | undefined;
-  withoutReviews?: boolean;
+  hasReviewSection?: boolean;
 }) {
   const { tabs, labels, locale } = navigation;
   const heading = useId();
@@ -43,7 +43,7 @@ export function ReadingCommunity({
     queryKey: queryKey ?? community?.queryKey,
   });
   const links = destinations.flatMap((destination) => {
-    if (withoutReviews && destination.view === 'reviews') return [];
+    if (hasReviewSection && destination.view === 'reviews') return [];
     const tab = tabs.find(({ view }) => view === destination.view);
     if (!tab) return [];
     const region =

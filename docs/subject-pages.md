@@ -27,6 +27,10 @@ editions and series in their existing destinations, Game platforms and release b
 episodes and personal progress with their native owners. Detailed relations retain canonical tabs even when their
 former preview fitted on Overview. No new preference, authority, aggregate or subject fact is inferred.
 
+The mounted review section owns the overview's review preview and full Reviews destination. When the template
+omits that section, community navigation can still expose an admitted Reviews view. Discussion and Lists keep
+their own navigation on either overview.
+
 The page projection uses already planned composition slots and never changes native reads, ids, order within a
 stream, counts, Context, historical evidence or bounded return addresses. Game and Screen extensions disclose
 secondary credits, relations and exact window/provenance information in place. Tags, names, editorial controls,
@@ -158,6 +162,11 @@ page), no target hydration or writes. The [reader Cost](../apps/web/src/features
 bounds bytes, cursors and retained windows. Shared Subject wiring adds no View enum or route ownership.
 
 ## Read a literary work
+
+Hosted Book entry links carry the admitted public work address. A chapter opened from the online Contents tab
+returns to that tab on the same Subject and retains its current window. A chapter opened inside an inline
+published volume returns to the volume's exact membership row in the original literary or manga Contents view.
+The hosted chapter body and hosted Contents kept by the reader retain their own exact addresses.
 
 Book Overview keeps the shelf state and collection shortcut together. Library options disclose progress, copies
 and public collections. More → Book language offers admitted synopsis languages and updates the displayed title
@@ -614,6 +623,11 @@ The page distinguishes the canonical work (`schema:exampleOfWork`) from this con
 region, format, publisher, developer and identifiers stay on the release. A missing work link, a concealed related
 work and an unreadable work identity are separate states. Work, edition, alternative release and provider file stay
 distinct objects.
+
+The exact release, catalogue file and domain profile readers present admitted source records through the same
+list. It retains source order, renders licence and attribution independently, and links source names or licences
+with absolute HTTP(S) addresses. Each reader supplies its own empty state and any links to expanded evidence.
+
 Decision: native `readCopyWorkDisclosure` is the completeness-aware copy/release-to-work batch; the ordinary
 Subject relation adapter shows complete-empty and withheld work controls without leaking hidden members, and
 Commerce keeps FullCopies and inventory adaptation. Unpublished merge mapping and mixed home cuts stay
