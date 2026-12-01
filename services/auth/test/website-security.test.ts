@@ -140,7 +140,10 @@ async function grant(cookie: string) {
   const response = await auth.response();
   if (response.status !== 302) {
     const [body, transitions, dependencies, consent] = await Promise.all([
-      response.clone().json() as Promise<{ error?: unknown }>,
+      response
+        .clone()
+        .json()
+        .catch(() => undefined) as Promise<{ error?: unknown } | undefined>,
       pool.query<{ state: string }>(
         'SELECT state FROM auth_kind_consent_transition WHERE client_id=$1 ORDER BY updated_at DESC LIMIT 3',
         [WEBSITE_CLIENT_ID],
@@ -153,7 +156,7 @@ async function grant(cookie: string) {
         WEBSITE_CLIENT_ID,
       ]),
     ]);
-    const code = typeof body.error === 'string' ? body.error : 'absent';
+    const code = typeof body?.error === 'string' ? body.error : 'absent';
     throw new Error(
       `website authorize expected 302, received ${response.status} (${code}); consent rows=${consent.rows[0]?.count}; transitions=${transitions.rows.map((row) => row.state).join(',')}; active dependencies=${dependencies.rows[0]?.count}`,
     );

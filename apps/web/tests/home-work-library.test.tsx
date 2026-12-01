@@ -14,6 +14,7 @@ import {
 import { HomeWorkLibraryAction, HomeWorkLibraryProvider } from '../src/features/feed/home-work-library/view';
 import { createHomeWorkLibraryAdmission } from '../src/features/feed/home-work-library/admission';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
+import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
 
 const scope: HomeWorkLibraryScope = {
@@ -232,6 +233,30 @@ test('the mounted action keeps its destination while stale or missing private ro
     expect(host.textContent).toContain('8 / 10');
     expect(host.querySelector(`a[href="${destination}"]`)).not.toBeNull();
     expect(host.querySelector('[data-slot="home-work-library-entry-unavailable"]')).not.toBeNull();
+    const status = host.querySelector('[data-slot="home-work-library-unavailable"]')!;
+    expect(host.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(status.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
+    expect(status.querySelector('[aria-hidden="true"]')?.textContent).toBe(m.library_subject_unavailable());
+    const reasons = [...status.querySelectorAll('.sr-only')].map((element) => element.textContent.trim());
+    expect(reasons).toEqual([m.library_rich_entry_unavailable(), m.library_my_ratings_unavailable()]);
+    expect(status.getAttribute('title')).toBe(reasons.join(' '));
+    const actionScope = { ...scope, observation: 'action-unavailable' };
+    await act(async () =>
+      root.render(
+        render(actionScope, {
+          ...current,
+          scope: actionScope,
+          page: {
+            state: 'ready',
+            rows: [{ ...current.page.rows[0]!, actions: { state: 'unavailable' } }],
+          },
+        }),
+      ),
+    );
+    expect(host.querySelector('[data-slot="home-work-library-actions-unavailable"]')?.textContent?.trim()).toBe(
+      m.collection_viewer_actions_unavailable(),
+    );
+    expect(host.textContent).toContain('8 / 10');
     await act(async () => root.render(render({ ...scope, observation: 'withdrawn' })));
     await act(async () => root.render(render()));
     expect(host.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
