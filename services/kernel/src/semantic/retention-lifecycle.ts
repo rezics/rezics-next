@@ -40,8 +40,8 @@ export async function writeContributionRetentionLifecycle(
   if (evidence?.owner?.kind !== 'write_basis')
     throw new TypeError('Contribution has no exact original author evidence');
   const candidate = (
-    await tx.query<{ revision: number; statement: unknown }>(
-      'SELECT revision,statement FROM semantic.candidate WHERE route=$1 AND subject_id=$2 AND candidate_id=$3 FOR UPDATE',
+    await tx.query<{ revision: number; origin: 'compact' | 'proposal' }>(
+      'SELECT revision,origin FROM semantic.candidate WHERE route=$1 AND subject_id=$2 AND candidate_id=$3 FOR UPDATE',
       [route, input.subject, input.candidate],
     )
   ).rows[0];
@@ -65,6 +65,7 @@ export async function writeContributionRetentionLifecycle(
     candidate_id: input.candidate,
     revision: candidate.revision,
     transaction_id: command.transactionId,
+    withdrawn_account_id: candidate.origin === 'proposal' ? evidence.owner.accountId : null,
     at,
   });
   if (!changed.length) throw new Error('record_lifecycle_changed');

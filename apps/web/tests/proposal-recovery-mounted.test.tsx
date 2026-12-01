@@ -1,0 +1,150 @@
+import { afterAll, expect, mock, test } from 'bun:test';
+import { act, createElement as h } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as start from '../.storybook/react-start';
+import type { ContributionAddress, ContributionCommand } from '../src/features/catalogue/contribution-lifecycle';
+import type { ProposalRecoveryRead, ProposalRecoveryRequest } from '../src/features/catalogue/proposal-recovery';
+import { installPostReadingDom } from './post-reading-dom';
+
+mock.module('cloudflare:workers', () => ({ env: {} }));
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
+const { window, restore } = installPostReadingDom();
+afterAll(restore);
+
+test('Settings restores the exact labelled proposal found after a sparse private page', async () => {
+  const { contributionFixture } = await import('../src/kernel/fake/contribution-lifecycle');
+  const fixture = contributionFixture('ready', 'en', { admitInitialWithdrawal: true });
+  const deleted = await fixture.transport.change({
+    ...fixture.address,
+    operation: 'delete',
+    key: '00000000-0000-4000-8000-000000000009',
+  });
+  expect(deleted.ok && deleted.current.candidate).toBe('deleted');
+  fixture.calls.length = 0;
+  const accountId = '00000000-0000-4000-8000-000000000001';
+  const csrfToken = 'A'.repeat(22);
+  const cursor = 'native:+/sparse';
+  const proposal = {
+    subject: fixture.address.id,
+    subjectLabel: 'The withdrawn Edition',
+    candidate: fixture.address.candidate,
+    property: fixture.address.property,
+    deletedAt: '2026-12-01T10:00:00Z',
+    purgeAfter: '2026-12-31T10:00:00Z',
+  };
+  type Call<Input> = { data: Input & { expectedReader: string }; headers: HeadersInit };
+  const lists: Call<ProposalRecoveryRequest>[] = [];
+  const reads: Call<ContributionAddress>[] = [];
+  const commands: Call<ContributionCommand>[] = [];
+  mock.module('../src/features/catalogue/proposal-recovery-actions', () => ({
+    readOwnWithdrawnProposals: async (call: Call<ProposalRecoveryRequest>): Promise<ProposalRecoveryRead> => {
+      lists.push(call);
+      if (lists.length === 1) return { kind: 'ready', proposals: [], next: cursor, session: 'directory-first' };
+      if (lists.length === 2) return { kind: 'ready', proposals: [proposal], next: null, session: 'directory-second' };
+      return { kind: 'ready', proposals: [], next: null, session: 'directory-after-restore' };
+    },
+  }));
+  mock.module('../src/features/catalogue/contribution-lifecycle-actions', () => ({
+    rereadOwnContribution: (call: Call<ContributionAddress>) => {
+      reads.push(call);
+      return fixture.transport.read(call.data);
+    },
+    changeOwnContribution: (call: Call<ContributionCommand>) => {
+      commands.push(call);
+      return fixture.transport.change(call.data);
+    },
+  }));
+  const { createRoot } = await import('react-dom/client');
+  const { ProposalRecoverySettings } = await import('../src/features/catalogue/proposal-recovery-view');
+  const { SettingsSessionContext, SettingsSessionOwner } = await import('../src/settings/settings-session-owner');
+  const { sessionQuery } = await import('../src/session/query');
+  const { browserObservation } = await import('../src/session');
+  const { m } = await import('../src/paraglide/messages.js');
+  const client = new QueryClient();
+  client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: accountId, csrfToken });
+  const owner = new SettingsSessionOwner(client, csrfToken, accountId);
+  // The private Settings document already observes the session before the Account section mounts.
+  const releaseObservation = browserObservation(client).subscribe(() => {});
+  const releaseOwner = owner.mount();
+  const host = window.document.createElement('main') as HTMLElement;
+  window.document.body.append(host);
+  const root = createRoot(host);
+  const o = { locale: 'en' } as const;
+  const button = (scope: ParentNode, label: string) =>
+    [...scope.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.trim() === label);
+  const until = async <T,>(read: () => T | undefined) => {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const value = read();
+      if (value) return value;
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    throw new Error('Expected the mounted recovery control or result');
+  };
+  const click = (node: HTMLElement) => act(async () => node.click());
+  try {
+    await act(async () =>
+      root.render(
+        h(
+          QueryClientProvider,
+          { client },
+          h(
+            SettingsSessionContext.Provider,
+            { value: owner },
+            h(ProposalRecoverySettings, { accountId, csrfToken, locale: 'en' }),
+          ),
+        ),
+      ),
+    );
+    expect(lists).toHaveLength(0);
+    await click(await until(() => button(host, m.proposal_recovery_find({}, o))));
+    expect(host.textContent).toContain(m.proposal_recovery_empty_page({}, o));
+    await click(await until(() => button(host, m.proposal_recovery_next({}, o))));
+    expect(lists[1]?.data).toEqual({ expectedReader: accountId, cursor, session: 'directory-first' });
+    expect(new Headers(lists[1]?.headers).get('x-csrf-token')).toBe(csrfToken);
+    expect(host.textContent).toContain(proposal.subjectLabel);
+    expect(host.textContent).toContain(proposal.subject);
+    expect(reads).toHaveLength(0);
+
+    await click(await until(() => button(host, m.proposal_recovery_review({}, o))));
+    expect(reads[0]?.data).toEqual({
+      id: proposal.subject,
+      candidate: proposal.candidate,
+      property: proposal.property,
+      session: 'directory-second',
+      expectedReader: accountId,
+    });
+    const restoreButton = await until(() => {
+      const control = button(host, m.contribution_restore({}, o));
+      return control?.disabled === false ? control : undefined;
+    });
+    await click(restoreButton);
+    expect(button(host, m.proposal_recovery_close({}, o))?.disabled).toBe(true);
+    const dialog = await until(() => document.querySelector<HTMLElement>('[role="alertdialog"]') ?? undefined);
+    await click(await until(() => button(dialog, m.contribution_confirm({}, o))));
+    await until(() => (host.textContent?.includes(m.contribution_restored({}, o)) ? host : undefined));
+    expect(commands).toHaveLength(1);
+    expect(commands[0]?.data).toMatchObject({
+      id: proposal.subject,
+      candidate: proposal.candidate,
+      property: proposal.property,
+      operation: 'restore',
+      expectedReader: accountId,
+    });
+    expect(fixture.calls.map(({ method }) => method)).toEqual(['GET', 'POST', 'GET']);
+    expect(fixture.calls[1]?.key).toBe(commands[0]?.data.key ?? null);
+    expect(button(host, m.contribution_withdraw({}, o))).toBeUndefined();
+
+    await click(await until(() => button(host, m.proposal_recovery_close({}, o))));
+    expect(lists[2]?.data).toEqual({ expectedReader: accountId, cursor, session: 'contribution-session' });
+    expect(host.textContent).not.toContain(proposal.subjectLabel);
+    expect(host.textContent).toContain(m.proposal_recovery_empty({}, o));
+  } finally {
+    await act(async () => root.unmount());
+    releaseOwner();
+    releaseObservation();
+    client.clear();
+  }
+});
