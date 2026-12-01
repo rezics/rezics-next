@@ -1,4 +1,5 @@
 import type { KeyRing } from '../tokens/seal.ts';
+import type { BoardQuestionStatus } from './board-question-status.ts';
 import { normalizeBoardQuery } from './core/index.ts';
 export type BoardCursorSort = 'newest' | 'oldest' | 'active' | 'hot';
 export type BoardCursorViewer = {
@@ -11,6 +12,7 @@ export type BoardCursorBinding = {
     boardId: string;
     query: string;
     sort: BoardCursorSort;
+    questionStatus?: BoardQuestionStatus;
     /** Decimal board-home pin-set counter, read with the candidate range. */
     pinRevision: string;
     /** The caller supplies an authenticated account identity or an anonymous actor. */

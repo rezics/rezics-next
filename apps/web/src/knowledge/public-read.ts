@@ -178,7 +178,7 @@ function uuidList(value: unknown): string[] | null {
   return ids;
 }
 
-function decodeCanonicalDocument(canonicalBytes: string): DocumentSnapshot | null {
+export function decodeCanonicalDocument(canonicalBytes: string): DocumentSnapshot | null {
   if (
     canonicalBytes.length > Math.ceil(2097152 / 3) * 4 ||
     !base64Pattern.test(canonicalBytes) ||
@@ -197,7 +197,7 @@ function decodeCanonicalDocument(canonicalBytes: string): DocumentSnapshot | nul
   }
 }
 
-function publicProvenance(value: unknown): KnowledgePublicProvenance | null {
+export function admitKnowledgePublicProvenance(value: unknown): KnowledgePublicProvenance | null {
   if (!isRecord(value) || value.representation !== 'public') return null;
   const documentId = knowledgeId(value.documentId);
   const revisionId = knowledgeId(value.revisionId);
@@ -286,7 +286,7 @@ export function admitKnowledgePublicResponse(
       (request.citation.blockId !== undefined && !referenceBlock(parsed, request.citation.blockId)))
   )
     return { state: 'not-found', status: 404 };
-  const provenance = publicProvenance(document.provenance);
+  const provenance = admitKnowledgePublicProvenance(document.provenance);
   return {
     state: 'ready',
     document: {
@@ -310,6 +310,13 @@ export function admitKnowledgePublicResponse(
 
 const publicReadFetch = { cache: 'no-store' as const, redirect: 'manual' as const };
 
+export async function matchesKnowledgeBodyDigest(canonicalBytes: string, sha256: string): Promise<boolean> {
+  const bytes = Uint8Array.from(atob(canonicalBytes), (code) => code.charCodeAt(0));
+  if (bytes.byteLength > 2097152) return false;
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hash), (part) => part.toString(16).padStart(2, '0')).join('') === sha256;
+}
+
 /** One anonymous public read of the currently selected publication, optionally pinned to that revision. */
 export async function readKnowledgePublicDocument(
   client: KernelClient,
@@ -324,11 +331,9 @@ export async function readKnowledgePublicDocument(
     if (admitted.state !== 'ready') return admitted;
     const canonicalBytes = member(member(result.data, 'document'), 'canonicalBytes');
     if (typeof canonicalBytes !== 'string') return { state: 'unavailable', status: 502 };
-    const bytes = Uint8Array.from(atob(canonicalBytes), (code) => code.charCodeAt(0));
-    if (bytes.byteLength > 2097152) return { state: 'unavailable', status: 502 };
-    const hash = await crypto.subtle.digest('SHA-256', bytes);
-    const actual = Array.from(new Uint8Array(hash), (part) => part.toString(16).padStart(2, '0')).join('');
-    return actual === admitted.document.sha256 ? admitted : { state: 'unavailable', status: 502 };
+    return (await matchesKnowledgeBodyDigest(canonicalBytes, admitted.document.sha256))
+      ? admitted
+      : { state: 'unavailable', status: 502 };
   } catch (error) {
     if (isPlatformClosedError(error)) throw error;
     return { state: 'unavailable', status: 503 };

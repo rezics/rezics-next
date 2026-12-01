@@ -20,11 +20,14 @@ import type { BoardOpeningReactionOrigin } from './board-opening';
 import type { CommunityBoardPage } from './board-feed-data';
 import type { BoardPageRead, BoardPageReaderOrigin } from './reads';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
+import { boardDiscussionQuery } from './board-navigation';
+import { boardQuestionStatus, type BoardQuestionStatus } from './board-question-status';
 
 export type BoardPageCallerInput = {
   id: string;
   cursor?: string;
   sort?: 'hot' | 'new';
+  questionStatus?: BoardQuestionStatus;
   locale: string;
   credentialMode: ReadCredentialMode;
 };
@@ -191,6 +194,7 @@ function sameInput(left: BoardPageCallerInput, right: BoardPageCallerInput): boo
     left.id === right.id &&
     left.cursor === right.cursor &&
     left.sort === right.sort &&
+    left.questionStatus === right.questionStatus &&
     left.locale === right.locale &&
     left.credentialMode === right.credentialMode
   );
@@ -198,7 +202,7 @@ function sameInput(left: BoardPageCallerInput, right: BoardPageCallerInput): boo
 
 function boardPathLocation(
   href: string,
-): { input: Pick<BoardPageCallerInput, 'id' | 'cursor' | 'sort' | 'locale'> } | null {
+): { input: Pick<BoardPageCallerInput, 'id' | 'cursor' | 'sort' | 'questionStatus' | 'locale'> } | null {
   try {
     const url = new URL(href, 'https://board-page.invalid');
     const parts = url.pathname.split('/').filter(Boolean);
@@ -216,11 +220,16 @@ function boardPathLocation(
     const sortValues = url.searchParams.getAll('sort');
     const rawCursor = cursorValues[0];
     const rawSort = sortValues[0];
+    if (boardDiscussionQuery(url.searchParams.get('query'))) return null;
+    const statuses = url.searchParams.getAll('questionStatus');
+    if (statuses.length > 1) return null;
+    const questionStatus = boardQuestionStatus(statuses[0]);
     return {
       input: {
         id,
         ...(rawCursor === undefined ? {} : { cursor: rawCursor }),
         ...(rawSort === 'hot' || rawSort === 'new' ? { sort: rawSort } : {}),
+        ...(questionStatus === undefined ? {} : { questionStatus }),
         locale,
       },
     };
@@ -230,7 +239,14 @@ function boardPathLocation(
 }
 
 function currentPageKey(input: BoardPageCallerInput): string {
-  return JSON.stringify([input.id, input.cursor ?? null, input.sort ?? null, input.locale, input.credentialMode]);
+  return JSON.stringify([
+    input.id,
+    input.cursor ?? null,
+    input.sort ?? null,
+    ...(input.questionStatus ? [input.questionStatus] : []),
+    input.locale,
+    input.credentialMode,
+  ]);
 }
 
 /** One source observes the exact session cache entry before the Board query can start. */
@@ -381,6 +397,7 @@ export class BoardPageCaller {
       this.input.id,
       this.input.cursor ?? null,
       this.input.sort ?? null,
+      ...(this.input.questionStatus ? [this.input.questionStatus] : []),
       this.input.credentialMode,
     ];
     if (

@@ -594,6 +594,36 @@ export function createLoanCommands(config: Dependencies) {
     );
   }
 
+  async function readLoanWithObservation(actor: Actor, loanId: string, deadline?: number) {
+    const owner = requireActor(actor, 'copy:list');
+    const route = sameAccountRoute(owner.accountId, loanId);
+    const boundary = loanDueBoundary(clock());
+    const operationDeadline = deadline ?? deadlineFor(WORK_STEP_DEADLINE_MS);
+    const readCurrent = () =>
+      withRequestDeadline(operationDeadline, () =>
+        readOnly(pool, owner, operationDeadline, async (client) => {
+          const row = await readLoan(client, route, owner.accountId, loanId);
+          if (!row) throw new LoanNotFoundError();
+          return rowItem(row, boundary);
+        }),
+      );
+    const item = await readCurrent();
+    return {
+      item,
+      boundary,
+      async revalidate() {
+        const current = await readCurrent();
+        if (
+          current.loan.revision !== item.loan.revision ||
+          current.copy.revision !== item.copy.revision ||
+          current.copy.state !== item.copy.state ||
+          current.copy.subjectId !== item.copy.subjectId
+        )
+          throw new ProblemError('conflict');
+      },
+    };
+  }
+
   async function listLoansWithObservation(
     actor: Actor,
     input: LoanPageRequest,
@@ -652,9 +682,7 @@ export function createLoanCommands(config: Dependencies) {
           const continuation =
             rows.rows.length > size && last
               ? [
-                  filter === 'open'
-                    ? (last.dueOn ?? UNDATED_SORT_DAY)
-                    : (last.returnedOn ?? last.voidedOn)!,
+                  filter === 'open' ? (last.dueOn ?? UNDATED_SORT_DAY) : (last.returnedOn ?? last.voidedOn)!,
                   last.loanId,
                   ...(filter === 'open' ? [last.dueOn === null ? 'undated' : 'dated'] : []),
                 ]
@@ -698,5 +726,14 @@ export function createLoanCommands(config: Dependencies) {
     await withRequestDeadline(operationDeadline, () => readOnly(pool, owner, operationDeadline, async () => undefined));
   }
 
-  return { createLoan, extendLoan, returnLoan, voidLoan, listLoans, listLoansWithObservation, assertCurrentOwner };
+  return {
+    createLoan,
+    extendLoan,
+    returnLoan,
+    voidLoan,
+    readLoanWithObservation,
+    listLoans,
+    listLoansWithObservation,
+    assertCurrentOwner,
+  };
 }

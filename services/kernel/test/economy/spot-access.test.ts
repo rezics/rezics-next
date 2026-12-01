@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import type { PoolClient } from 'pg';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createNativeEconomyLedger, createNativeEconomyWallet } from '../../src/composition/economy.ts';
@@ -7,6 +9,7 @@ import { createNativeEconomySpot, createNativeEconomySpotWork } from '../../src/
 import type { EconomyWalletPort, SpotQuote, SpotTrade } from '../../src/economy/contract.ts';
 import type { SpotAccessPort } from '../../src/economy/spot-routes.ts';
 import { reconcileBook } from '../../src/economy/storage/book-reconciliation.ts';
+import { createSpotStore } from '../../src/economy/storage/spot-store.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -1003,7 +1006,7 @@ test('private discovery returns installed instruments and seeks only the actorâ€
   await expect(owner.listOwnOrders({ ...pageScope, instrumentId })).rejects.toMatchObject({ code: 'platform_closed' });
 }, 90_000);
 
-test('the signed quote follows resting prices and only the exact latest settled trade', async () => {
+test('the signed quote follows resting depth and only the exact latest settled trade', async () => {
   const instrumentId = 'quote-pair';
   const { bookId } = spot;
   const root = `/v1/economy/spot/${instrumentId}`;
@@ -1013,6 +1016,10 @@ test('the signed quote follows resting prices and only the exact latest settled 
   const bestBid = center - 10n;
   const bestAsk = center + 10n;
   const deepAsk = center + 20n;
+  const extraBids = [30n, 40n, 50n, 60n].map((offset) => center - offset);
+  const extraAsks = [30n, 40n, 50n, 60n].map((offset) => center + offset);
+  const bids = [bestBid, deepBid, ...extraBids];
+  const asks = [bestAsk, deepAsk, ...extraAsks];
   const baseUnits = 9_007_199_254_740_995n;
   await grant(seller);
   await grant(second);
@@ -1034,6 +1041,7 @@ test('the signed quote follows resting prices and only the exact latest settled 
   for (const [accountId, assetId] of [
     [seller, 'base'],
     [second, 'quote'],
+    [viewer, 'base'],
   ] as const) {
     expect(
       await ledger.issue({ accountId, assetId, amount: '100000000000000000', operationId: 'quote-opening' }),
@@ -1041,19 +1049,36 @@ test('the signed quote follows resting prices and only the exact latest settled 
   }
 
   let revision = 0n;
-  async function expectQuote(bestBid: bigint | null, bestAsk: bigint | null, latestTrade: SpotTrade | null) {
-    const response = await call(app, path, readOnlyToken);
-    expect(response.status).toBe(200);
-    expect(response.headers.get('cache-control')).toBe('private, no-store');
+  const client = createKernelClient('http://kernel.test', {
+    fetch: ((input, init) => app.handle(new Request(input, init))) as typeof fetch,
+    headers: { authorization: `Bearer ${readOnlyToken}` },
+  });
+  const quote = client.economy.spot({ instrumentId }).quote;
+  const levels = (prices: readonly bigint[], firstLots = '1') =>
+    prices
+      .slice(0, 5)
+      .map((price, index) => ({ price: price.toString(), remainingLots: index === 0 ? firstLots : '1' }));
+  async function expectQuote(
+    bidPrices: readonly bigint[],
+    askPrices: readonly bigint[],
+    latestTrade: SpotTrade | null = null,
+    bestAskLots = '1',
+  ) {
+    const result = await quote.get();
+    expect(result.status).toBe(200);
+    expect(result.error).toBeNull();
     const expected = {
       revision: revision.toString(),
-      bestBid: bestBid?.toString() ?? null,
-      bestAsk: bestAsk?.toString() ?? null,
+      bestBid: bidPrices[0]?.toString() ?? null,
+      bestAsk: askPrices[0]?.toString() ?? null,
+      bids: levels(bidPrices),
+      asks: levels(askPrices, bestAskLots),
       latestTrade,
     } satisfies SpotQuote;
-    expect(await response.json()).toEqual(expected);
+    expect(result.data).toEqual(expected);
   }
-  await expectQuote(null, null, null);
+  await expectQuote([], []);
+  expect((await call(app, path, readOnlyToken)).headers.get('cache-control')).toBe('private, no-store');
   expect((await call(app, '/v1/economy/spot/missing-quote/quote', readOnlyToken)).status).toBe(404);
 
   revision = 9_007_199_254_740_993n;
@@ -1063,14 +1088,14 @@ test('the signed quote follows resting prices and only the exact latest settled 
     revision.toString(),
   ]);
 
-  async function place(accountId: string, orderId: string, side: 'buy' | 'sell', price: bigint) {
+  async function place(accountId: string, orderId: string, side: 'buy' | 'sell', price: bigint, lots = 1n) {
     const accepted = await spot.place({
       accountId,
       instrumentId,
       orderId,
       side,
       price,
-      lots: 1n,
+      lots,
       deadline: Date.now() + 2000,
     });
     if (accepted.kind !== 'ok') throw new Error(`Placement failed: ${accepted.kind}`);
@@ -1104,29 +1129,59 @@ test('the signed quote follows resting prices and only the exact latest settled 
   }
 
   await place(second, 'deep-bid', 'buy', deepBid);
-  await expectQuote(null, null, null);
+  await expectQuote([], []);
   await match('resting');
   await place(second, 'best-bid', 'buy', bestBid);
   await match('resting');
-  await expectQuote(bestBid, null, null);
+  await expectQuote([bestBid, deepBid], []);
   await place(seller, 'deep-ask', 'sell', deepAsk);
   await match('resting');
-  await place(seller, 'best-ask', 'sell', bestAsk);
+  await place(seller, 'best-ask', 'sell', bestAsk, 2n);
   await match('resting');
-  await expectQuote(bestBid, bestAsk, null);
+  await place(viewer, 'same-ask', 'sell', bestAsk);
+  await match('resting');
+  for (const price of extraBids.toReversed()) {
+    await place(second, `bid-${price}`, 'buy', price);
+    await match('resting');
+  }
+  for (const price of extraAsks.toReversed()) {
+    await place(seller, `ask-${price}`, 'sell', price);
+    await match('resting');
+  }
+  await expectQuote(bids, asks, null, '3');
 
   await place(second, 'cross-ask', 'buy', bestAsk);
-  await expectQuote(bestBid, bestAsk, null);
+  await expectQuote(bids, asks, null, '3');
   const [buyFill] = await match('filled');
-  await expectQuote(bestBid, deepAsk, null);
+  await expectQuote(bids, asks, null, '2');
+  const pending = await call(app, `${root}/orders/best-ask/fills`, sellerToken);
+  expect(pending.status).toBe(200);
+  expect(await pending.json()).toMatchObject({
+    fills: [{ status: 'pending', price: bestAsk.toString(), lots: '1' }],
+  });
+  const beforeSettlement = await call(app, `${root}/trades`, readOnlyToken);
+  expect(beforeSettlement.status).toBe(200);
+  expect(await beforeSettlement.json()).toEqual({ trades: [], next: null });
+
+  for (const [id, token] of [
+    ['best-ask', sellerToken],
+    ['same-ask', viewerToken],
+  ] as const) {
+    expect((await call(app, `${root}/orders/${id}/cancel`, token, { method: 'POST' })).status).toBe(200);
+    revision++;
+    await expectQuote(bids, id === 'best-ask' ? asks : asks.slice(1));
+  }
+  expect((await call(app, `${root}/orders/best-ask/cancel`, sellerToken, { method: 'POST' })).status).toBe(200);
+  await expectQuote(bids, asks.slice(1));
+
   const older = await settle(buyFill!, bestAsk, '2026-11-21T00:00:00.123456Z');
-  await expectQuote(bestBid, deepAsk, older);
+  await expectQuote(bids, asks.slice(1), older);
 
   await place(seller, 'cross-bid', 'sell', bestBid);
   const [sellFill] = await match('filled');
-  await expectQuote(deepBid, deepAsk, older);
+  await expectQuote(bids.slice(1), asks.slice(1), older);
   const latest = await settle(sellFill!, bestBid, '2026-11-21T00:00:00.123457Z');
-  await expectQuote(deepBid, deepAsk, latest);
+  await expectQuote(bids.slice(1), asks.slice(1), latest);
   const feed = await call(app, `${root}/trades?limit=1`, readOnlyToken);
   expect(feed.status).toBe(200);
   expect((await feed.json()).trades).toEqual([latest]);
@@ -1149,7 +1204,163 @@ test('the signed quote follows resting prices and only the exact latest settled 
     [GLOBAL_CONTEXT.id, viewer],
   );
   expect((await call(app, path, readOnlyToken)).status).toBe(403);
+  expect((await quote.get()).status).toBe(403);
   await expect(spot.readQuote({ accountId: viewer, instrumentId, deadline: Date.now() + 2000 })).rejects.toMatchObject({
     code: 'platform_closed',
   });
+}, 90_000);
+
+type DepthPlan = {
+  'Node Type': string;
+  'Relation Name'?: string;
+  'Index Cond'?: string;
+  'Actual Rows': number;
+  'Actual Loops': number;
+  'Rows Removed by Filter'?: number;
+  'Shared Hit Blocks'?: number;
+  'Shared Read Blocks'?: number;
+  Plans?: DepthPlan[];
+};
+
+function* visitDepthPlan(node: DepthPlan): Iterable<DepthPlan> {
+  yield node;
+  for (const child of node.Plans ?? []) yield* visitDepthPlan(child);
+}
+
+test('Spot depth keeps fixed read work as resting prices and orders at one price grow', async () => {
+  const { bookId } = spot;
+  const instruments = { wide: 'wide-depth', hot: 'hot-depth' } as const;
+  const fixtureNeighbor = 'depth-neighbor';
+  const largeLotCount = 6_000_000_000_000_000_000n;
+  for (const id of [...Object.values(instruments), fixtureNeighbor]) {
+    expect(
+      await work.provision({
+        id,
+        ledgerBookId: bookId,
+        policyVersion: 1n,
+        baseAssetId: 'base',
+        quoteAssetId: 'quote',
+        baseUnitsPerLot: 1n,
+        quoteUnitsPerPriceTick: 1n,
+        makerFeeBps: 0n,
+        takerFeeBps: 0n,
+        feeAccountId: crypto.randomUUID(),
+      }),
+    ).toMatchObject({ kind: 'ok' });
+  }
+
+  // Seed retained order facts through the native projection to isolate read cost from placement and matching.
+  async function appendOrders(instrumentId: string, start: number, end: number) {
+    const { rowCount } = await db.admin.query(
+      `INSERT INTO economy.spot_order (
+         book_id, instrument_id, order_id, account_id, sequence, side, price, lots, remaining_lots, status,
+         reservation_id, reserved_units_per_lot
+       )
+       SELECT $1, $2, 'depth-' || ordinal, $3::uuid, ordinal, side,
+         CASE
+           WHEN ordinal <= 10 AND side = 'buy' THEN 100001 - ordinal / 2
+           WHEN ordinal <= 10 THEN 110000 + (ordinal - 1) / 2
+           WHEN $6::boolean AND side = 'buy' THEN 100000
+           WHEN $6::boolean THEN 110000
+           WHEN side = 'buy' THEN 90000 - ordinal
+           ELSE 120000 + ordinal
+         END,
+         units, units, 'resting', gen_random_uuid(), 1
+       FROM generate_series($4::integer, $5::integer) AS series(ordinal)
+       CROSS JOIN LATERAL (
+         SELECT CASE WHEN ordinal % 2 = 0 THEN 'buy' ELSE 'sell' END AS side,
+                CASE WHEN ordinal BETWEEN 11 AND 14 THEN $7::bigint ELSE 1 END AS units
+       ) AS order_terms`,
+      [bookId, instrumentId, seller, start, end, instrumentId === instruments.hot, largeLotCount.toString()],
+    );
+    expect(rowCount).toBe(end - start + 1);
+  }
+
+  await appendOrders(fixtureNeighbor, 15, 2062);
+  await appendOrders(instruments.wide, 1, 10);
+  await appendOrders(instruments.hot, 1, 14);
+
+  const plans: DepthPlan[] = [];
+  const query = async (sql: string, operands: unknown[]) => {
+    const explained = await db.admin.query<{ 'QUERY PLAN': [{ Plan: DepthPlan }] }>(
+      `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql}`,
+      operands,
+    );
+    plans.push(explained.rows[0]!['QUERY PLAN'][0].Plan);
+    return db.admin.query(sql, operands);
+  };
+  const store = createSpotStore(
+    {
+      ...bookFixtureDatabase(db.pool),
+      read: (run) => run({ query: query as PoolClient['query'] }),
+    },
+    bookId,
+  );
+
+  const depth = (anchorLots: string) => ({
+    bids: Array.from({ length: 5 }, (_, index) => ({
+      price: String(100_000 - index),
+      remainingLots: index === 0 ? anchorLots : '1',
+    })),
+    asks: Array.from({ length: 5 }, (_, index) => ({
+      price: String(110_000 + index),
+      remainingLots: index === 0 ? anchorLots : '1',
+    })),
+  });
+  async function measure(instrumentId: string, anchorLots: string) {
+    expect(await store.readQuote(instrumentId)).toEqual({
+      kind: 'ok',
+      value: { revision: '0', bestBid: '100000', bestAsk: '110000', latestTrade: null, ...depth(anchorLots) },
+    });
+    expect(plans).toHaveLength(1);
+    const root = plans.pop()!;
+    const nodes = [...visitDepthPlan(root)];
+    expect(nodes.some((node) => node['Relation Name'] === 'spot_order')).toBe(false);
+    const scans = nodes.filter((node) => node['Relation Name'] === 'spot_price_level');
+    expect(scans).toHaveLength(2);
+    for (const scan of scans) {
+      expect(['Index Scan', 'Index Only Scan']).toContain(scan['Node Type']);
+      expect(scan['Index Cond']).toContain('book_id');
+      expect(scan['Index Cond']).toContain('instrument_id');
+      expect(scan['Index Cond']).toContain('side');
+      expect(scan['Actual Loops']).toBe(1);
+      expect(scan['Actual Rows']).toBe(5);
+      expect(scan['Rows Removed by Filter'] ?? 0).toBe(0);
+    }
+    const blocks = (root['Shared Hit Blocks'] ?? 0) + (root['Shared Read Blocks'] ?? 0);
+    expect(blocks).toBeLessThanOrEqual(32);
+    return { rows: scans.reduce((sum, scan) => sum + scan['Actual Rows'], 0), blocks };
+  }
+
+  const measurements = [];
+  let previous = 0;
+  for (const scale of [64, 512, 4096]) {
+    await appendOrders(instruments.wide, 15 + previous, 14 + scale);
+    await appendOrders(instruments.hot, 15 + previous, 14 + scale);
+    await db.admin.query('VACUUM (ANALYZE) economy.spot_price_level');
+    const hotLots = (2n * largeLotCount + 1n + BigInt(scale) / 2n).toString();
+    measurements.push({
+      scale,
+      wide: await measure(instruments.wide, '1'),
+      hot: await measure(instruments.hot, hotLots),
+    });
+    previous = scale;
+  }
+  const first = measurements[0]!;
+  for (const result of measurements) {
+    expect(result.wide.blocks).toBeLessThanOrEqual(first.wide.blocks + 6);
+    expect(result.hot.blocks).toBeLessThanOrEqual(first.hot.blocks + 6);
+  }
+  console.info('Spot depth growth', JSON.stringify(measurements));
+
+  await grant(viewer);
+  const client = createKernelClient('http://kernel.test', {
+    fetch: ((input, init) => app.handle(new Request(input, init))) as typeof fetch,
+    headers: { authorization: `Bearer ${readOnlyToken}` },
+  });
+  const hot = await client.economy.spot({ instrumentId: instruments.hot }).quote.get();
+  const largestHotLots = (2n * largeLotCount + 1n + BigInt(previous) / 2n).toString();
+  expect(hot.status).toBe(200);
+  expect(hot.error).toBeNull();
+  expect(hot.data).toMatchObject({ revision: '0', ...depth(largestHotLots) });
 }, 90_000);

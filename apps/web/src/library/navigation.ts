@@ -120,6 +120,18 @@ export const libraryNavigation: readonly NavigationContribution[] = [
     icon: Import,
   },
   {
+    id: 'library.import-goodreads',
+    kind: 'navigation',
+    group: 'personal',
+    order: 19.5,
+    href: '/library/import-goodreads',
+    match: 'exact',
+    signedIn: true,
+    operation: 'library_import_goodreads.preview',
+    label: ({ locale }) => m.library_goodreads_title({}, { locale }),
+    icon: Import,
+  },
+  {
     id: 'library.export',
     kind: 'navigation',
     group: 'personal',

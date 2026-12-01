@@ -1,4 +1,5 @@
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useContext } from 'react';
 import { AchievementUnlockNotices, ProfileAchievements } from '../achievements';
 import { localizeHref } from '../../paraglide/runtime.js';
@@ -36,7 +37,21 @@ function InboxNotices({ viewer }: { viewer: AchievementViewer }) {
   if (!data || isError) return null;
   return (
     <section className="mx-auto grid w-full min-w-0 max-w-3xl gap-3 px-4 pb-8 sm:px-6">
-      <AchievementUnlockNotices notices={data} />
+      <AchievementUnlockNotices
+        notices={data}
+        renderProofLink={({ key, version, proofId, title }) => (
+          <div>
+            <Link
+              aria-label={`View achievement proof for ${title}`}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+              search={{ key, version: String(version), proofId }}
+              to="/achievements"
+            >
+              View achievement proof
+            </Link>
+          </div>
+        )}
+      />
       <a
         className="w-fit text-sm font-medium text-primary underline underline-offset-4"
         href={localizeHref('/achievements')}

@@ -5,7 +5,7 @@ import { type Loan, type LoanDirection } from './loan-model.ts';
 export declare const MAX_OPEN_LOAN_PAGE = 100;
 export declare const MAX_HISTORY_LOAN_PAGE = 50;
 export declare const MAX_LOAN_GENERATION = 2147483647;
-export type LoanHttpOperation = 'list' | 'create' | 'extend' | 'return' | 'void';
+export type LoanHttpOperation = 'list' | 'get' | 'create' | 'extend' | 'return' | 'void';
 export type LoanHttpWorkContext = Readonly<{
     operation: LoanHttpOperation;
     request: Request;

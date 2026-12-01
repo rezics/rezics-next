@@ -70,7 +70,7 @@ export function ACCOUNT_IDENTITY_INTENT_DECLARATION() {
 
 export function ACCOUNT_IDENTITY_TECHNICAL_READ_DECLARATION() {
   return memoizedValue(ACCOUNT_IDENTITY_TECHNICAL_READ_DECLARATION, () =>
-    declare(sqlWork(technicalRead, 3, 3, 3, 4 + 36 + 32 + 36 + 8192)),
+    declare(sqlWork(technicalRead, 4, 4, 4, 4 + 36 + 32 + 36 + 8192)),
   );
 }
 
@@ -148,7 +148,7 @@ export function ACCOUNT_IDENTITY_RETAINED_REFERENCE_DECLARATION() {
 
 export function ACCOUNT_IDENTITY_OBLIGATION_DECLARATION() {
   return memoizedValue(ACCOUNT_IDENTITY_OBLIGATION_DECLARATION, () =>
-    declare(sqlWork(obligations, 4, 4, 1, 4 + 64 + 36 + 36 + 8)),
+    declare(sqlWork(obligations, 4, 4, 1, 4 + 64 + 36 + 36 + 8 + 36)),
   );
 }
 

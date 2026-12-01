@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
+import type { BoardQuestionStatus } from './board-question-status.ts';
 import {
   isBoardCursorKey,
   isBoardPinRevision,
@@ -16,6 +17,7 @@ export type BoardCursorBinding = {
   boardId: string;
   query: string;
   sort: BoardCursorSort;
+  questionStatus?: BoardQuestionStatus;
   /** Decimal board-home pin-set counter, read with the candidate range. */
   pinRevision: string;
   /** The caller supplies an authenticated account identity or an anonymous actor. */
@@ -59,6 +61,7 @@ function coreBinding(binding: BoardCursorBinding): CursorBinding {
       boardId: binding.boardId,
       query: normalizeBoardQuery(binding.query),
       sort: binding.sort,
+      ...(binding.questionStatus === undefined ? {} : { questionStatus: binding.questionStatus }),
       viewer,
       representation: 'pinned-cohort-v2',
       pinRevision: binding.pinRevision,

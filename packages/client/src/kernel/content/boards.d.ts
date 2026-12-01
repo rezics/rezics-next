@@ -2,7 +2,9 @@ import type { AccessCheck, Actor } from '../request/access.ts';
 import { type BoardCursorSort } from './board-cursor.ts';
 import type { Anchored, AnchoredPosition, BoardView, Page, ReadContext } from './model.ts';
 import { type ContentReadDependencies, type ThreadView } from './reads.ts';
-export type ContentBoardDependencies = ContentReadDependencies & {
+import { type BoardQuestionStatus } from './board-question-status.ts';
+import type { ContentRuntime } from './runtime.ts';
+export type ContentBoardDependencies = ContentReadDependencies & Pick<ContentRuntime, 'acceptedAnswerBoardId'> & {
     /** Trusted service configuration, independent of authentication's wall clock. */
     cursorNow: () => number;
 };
@@ -11,10 +13,16 @@ export type BoardPageInput = {
     limit?: number;
     sort?: BoardCursorSort;
     query?: string;
+    questionStatus?: BoardQuestionStatus;
 };
 export type BoardOpeningPageInput = Omit<BoardPageInput, 'limit'>;
+export type BoardQuestion = Readonly<{
+    threadId: string;
+    status: BoardQuestionStatus;
+}>;
 export type BoardThreadPage = Page<ThreadView> & {
     pinnedThreads: readonly ThreadView[];
+    questions?: readonly BoardQuestion[];
     /** The native generation observed with this page's candidates and confirmed after disclosure. */
     pinRevision: string;
     anchors: readonly AnchoredPosition[];
