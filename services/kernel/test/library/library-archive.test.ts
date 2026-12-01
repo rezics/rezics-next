@@ -121,6 +121,7 @@ test('completed installed manifest preserves old meanings, explicit emptiness an
 
 test('unsupported versions, unfinished captures and inconsistent final counts are refused', () => {
   const file = archive();
+  refuses({ ...file, manifest: { ...file.manifest, version: 2 } }, 'unsupported_version');
   refuses({ ...file, manifest: { ...file.manifest, version: 5 } }, 'unsupported_version');
   refuses({ ...file, manifest: { ...file.manifest, format: 'other' } }, 'unsupported_version');
   refuses({ records: file.records }, 'incomplete_capture');
@@ -183,6 +184,9 @@ test('canonical archive retains exact annotation presence, partial journal dates
   for (const field of ['startDate', 'finishDate', 'reflection']) delete absentJournal[field];
   const absent = archiveFacts([{ ...journal, journal: absentJournal }]);
   expect(decode(absent).records).toEqual(absent.records);
+  const incompleteJournal = { ...(journal.journal as Record<string, unknown>) };
+  delete incompleteJournal.assessment;
+  refuses(archiveFacts([{ ...journal, journal: incompleteJournal }]), 'invalid_record');
   expect(decoded.coverage.find((row) => row.section === 'annotations')).toMatchObject({
     capture: 'present',
     treatment: 'requires-explicit-mapping',
