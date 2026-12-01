@@ -167,8 +167,7 @@ export async function runSelectedFollowsWitness(
     const acceptor = await driver.fixtures.person('acceptor');
     const routeKey = Buffer.from(driver.fixtures.runtime.routeKey, 'base64url');
     const usedPartitions = new Set([editor.accountId, acceptor.accountId].map((id) => partitionOf(routeOf(id)!)));
-    const subjects: string[] = [];
-    for (const label of ['Selected follows A', 'Selected follows B', 'Selected follows C']) {
+    async function createFollowsSubject(label: string) {
       let key = '';
       let ownerPartition = -1;
       for (let attempt = 0; attempt < 10_000; attempt++) {
@@ -181,7 +180,7 @@ export async function runSelectedFollowsWitness(
         usedPartitions.add(candidatePartition);
         break;
       }
-      if (!key) throw new Error('Could not assign three subjects to distinct native partitions');
+      if (!key) throw new Error('Could not assign the Subject to a distinct native partition');
 
       const answer = requireStatus(
         await driver.request(
@@ -200,9 +199,13 @@ export async function runSelectedFollowsWitness(
       const actualRoute = routeOf(subject.id);
       if (actualRoute === null || partitionOf(actualRoute) !== ownerPartition)
         throw new Error(`create ${label}: assigned partition ${ownerPartition}, got ${String(actualRoute)}`);
-      subjects.push(subject.id);
+      return subject.id;
     }
-    const [a, b, c] = subjects as [string, string, string];
+    const first = await createFollowsSubject('Selected follows first endpoint');
+    const b = await createFollowsSubject('Selected follows B');
+    const last = await createFollowsSubject('Selected follows last endpoint');
+    const [c, a] = [first, last].sort() as [string, string];
+    const subjects = [a, b, c];
 
     const contextAnswer = requireStatus(
       await driver.request(
@@ -1006,6 +1009,12 @@ export async function runSelectedFollowsWitness(
             [partitionOf(routeOf(id)!), id],
           )
         ).rows[0];
+      async function finishCancellation(job: { jobId: string; epoch: bigint }) {
+        for (let step = 0; step < 100; step++) {
+          if ((await stepIdentityEpochAdmission(driver.fixtures.pool, job)).state === 'cancelled') break;
+        }
+        return readHold(job.jobId);
+      }
 
       // Pause the writer after its snapshot sees no hold, then commit the merge.
       const predicatesRead = Promise.withResolvers<void>();
@@ -1057,10 +1066,7 @@ export async function runSelectedFollowsWitness(
         throw new Error(
           `Cancelling identity job allowed an overlapping Follows write: ${JSON.stringify(duringCancellation)}`,
         );
-      for (let step = 0; step < 100; step++) {
-        if ((await stepIdentityEpochAdmission(driver.fixtures.pool, job)).state === 'cancelled') break;
-      }
-      const cancelled = await readHold(cancelledId);
+      const cancelled = await finishCancellation(job);
       if (cancelled?.state !== 'cancelled' || JSON.stringify(cancelled.vertices) !== JSON.stringify(preparing.vertices))
         throw new Error(`Native cancellation did not settle the retained Follows scope: ${JSON.stringify(cancelled)}`);
       const reopened = await adopt(pathBC, 'acceptor');
@@ -1119,6 +1125,35 @@ export async function runSelectedFollowsWitness(
           ],
           path,
           { requiredEdges: [[a, b]], forbiddenEdges: [[b, c]], canonicalTogether: [a, c] },
+        ),
+      );
+
+      await driver.fixtures.stopIdentityWorker();
+      const d = await createFollowsSubject('Selected follows independent merge endpoint');
+      partitions.add(partitionOf(routeOf(d)!));
+      const overlap = await merge(driver, [b, d]);
+      const overlapId = admitted(overlap).id;
+      if (partitionOf(routeOf(overlapId)!) === partitionOf(routeOf(id)!))
+        throw new Error('The next Follows hold must use a distinct native identity home');
+      const aliasHold = await readHold(overlapId);
+      if (aliasHold?.state !== 'preparing' || ![a, b, c, d].every((vertex) => aliasHold.vertices?.includes(vertex)))
+        throw new Error(`Overlapping hold did not retain the selected original alias: ${JSON.stringify(aliasHold)}`);
+      const overlappingJob = { jobId: overlapId, epoch: BigInt(aliasHold.epoch) };
+      await cancelIdentityEpochAdmission(driver.fixtures.pool, overlappingJob);
+      const overlapSettled = await finishCancellation(overlappingJob);
+      if (
+        overlapSettled?.state !== 'cancelled' ||
+        JSON.stringify(overlapSettled.vertices) !== JSON.stringify(aliasHold.vertices)
+      )
+        throw new Error(`Overlapping hold changed before terminal cancellation: ${JSON.stringify(overlapSettled)}`);
+      await drain();
+      observations.push(
+        await capture(
+          'An independent identity job retains a selected original alias until settlement',
+          driver.globalContext,
+          [evidence(overlap, 'admit merge at a distinct identity home'), aliasHold, overlapSettled],
+          path,
+          { requiredEdges: [[a, b]], canonicalTogether: [a, c] },
         ),
       );
     }

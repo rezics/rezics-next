@@ -127,14 +127,14 @@ test('fixed biography and first producer window stay bounded as unrelated people
 }, 300_000);
 
 test('ten and one hundred manifests keep admitted biography and producer properties without a new compiler', async () => {
+  const base = bundledSources();
+  const root = Bun.YAML.parse(base.schemas['rezics.yaml']!) as { imports: string[]; version: string };
   for (const count of [10, 100]) {
     const extra = verticalManifests(count);
-    const base = bundledSources();
-    const root = Bun.YAML.parse(base.schemas['rezics.yaml']!) as { imports: string[] };
-    root.imports = [...root.imports, ...Array.from({ length: count }, (_, index) => verticalProfile(index).name)];
+    const imports = [...root.imports, ...Array.from({ length: count }, (_, index) => verticalProfile(index).name)];
     const release = await compileCatalogue({
       ...base,
-      schemas: { ...base.schemas, 'rezics.yaml': Bun.YAML.stringify(root), ...extra.schemas },
+      schemas: { ...base.schemas, 'rezics.yaml': Bun.YAML.stringify({ ...root, imports }), ...extra.schemas },
       presentation: { ...base.presentation, ...extra.presentation },
     });
     expect(validateRelease(release)).toEqual([]);
@@ -149,5 +149,5 @@ test('ten and one hundred manifests keep admitted biography and producer propert
     expect(releaseDigest(release)).not.toBe(bundledDigest);
   }
   expect(releaseDigest(bundledRelease)).toBe(bundledDigest);
-  expect(bundledRelease.catalogue.version).toBe('1.0.4');
+  expect(bundledRelease.catalogue.version).toBe(root.version);
 }, 120_000);

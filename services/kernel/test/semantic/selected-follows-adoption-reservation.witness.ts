@@ -61,4 +61,10 @@ test('staged native selection guards writes and retains identity scope through p
     expect.objectContaining({ state: 'published', vertices: expect.any(Array) }),
     expect.objectContaining({ status: 409 }),
   ]);
+  const originalAlias = observations.find(({ name }) => name.startsWith('An independent identity job retains'));
+  expect(originalAlias?.operations, report).toEqual([
+    expect.objectContaining({ status: 202 }),
+    expect.objectContaining({ state: 'preparing', vertices: expect.any(Array) }),
+    expect.objectContaining({ state: 'cancelled', vertices: expect.any(Array) }),
+  ]);
 }, 360_000);
