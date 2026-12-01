@@ -65120,6 +65120,19 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "questionStatus",
+            "required": false,
+            "schema": {
+              "enum": [
+                "no-public-replies",
+                "unaccepted",
+                "answered"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -68282,6 +68295,32 @@
                         "type": "object"
                       },
                       "maxItems": 5,
+                      "type": "array"
+                    },
+                    "questions": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "status": {
+                            "enum": [
+                              "no-public-replies",
+                              "unaccepted",
+                              "answered"
+                            ],
+                            "type": "string"
+                          },
+                          "threadId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "threadId",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 25,
                       "type": "array"
                     },
                     "rankRefreshedAt": {
@@ -74383,6 +74422,19 @@
               "maxLength": 4096,
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "questionStatus",
+            "required": false,
+            "schema": {
+              "enum": [
+                "no-public-replies",
+                "unaccepted",
+                "answered"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -75822,6 +75874,32 @@
                         "type": "object"
                       },
                       "maxItems": 5,
+                      "type": "array"
+                    },
+                    "questions": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "status": {
+                            "enum": [
+                              "no-public-replies",
+                              "unaccepted",
+                              "answered"
+                            ],
+                            "type": "string"
+                          },
+                          "threadId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "threadId",
+                          "status"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 105,
                       "type": "array"
                     },
                     "rankRefreshedAt": {

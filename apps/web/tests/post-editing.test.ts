@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import type { KernelClient } from '@rezics/client';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import type { ReadingPage } from '../src/threads/thread-page';
@@ -617,6 +617,7 @@ async function open(
   try {
     await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
     await hydrated(page);
+    await replyRegion(page).waitFor({ timeout: 120_000 });
     return { page, access: accessTokens.at(-1) };
   } catch (error) {
     try {
@@ -654,6 +655,21 @@ const postSlot = (page: Page, index = 0) => page.locator('main ol[id^="thread-"]
 const inlineEditor = (slot: ReturnType<typeof postSlot>) => slot.locator('.ProseMirror[contenteditable="true"]');
 const saveEdit = (slot: ReturnType<typeof postSlot>) => slot.getByRole('button', { name: 'Save changes', exact: true });
 const moreActions = (slot: ReturnType<typeof postSlot>) => slot.getByRole('button', { name: 'More actions' });
+const replyRegion = (page: Page) => page.getByRole('region', { name: 'Reply', exact: true });
+const readingBody = (slot: Locator, text: string) =>
+  slot.locator('[data-slot="post-reading-body"]').getByText(text, { exact: true });
+
+async function readAcknowledgedEdit(slot: Locator, rendered: Locator) {
+  const complete = slot.getByRole('button', { name: 'Complete and return', exact: true });
+  await rendered.or(complete).first().waitFor();
+  if (!(await rendered.isVisible())) {
+    await complete.click();
+    const discard = slot.page().getByRole('alertdialog').getByRole('button', { name: 'Discard edit', exact: true });
+    await rendered.or(discard).first().waitFor();
+    if (await discard.isVisible()) await discard.click();
+  }
+  await rendered.waitFor();
+}
 async function openOverflow(slot: ReturnType<typeof postSlot>) {
   const trigger = moreActions(slot);
   await trigger.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
@@ -689,11 +705,11 @@ test(
       await titleInput.fill(title);
       await saveEdit(slot).click();
       const renamedPath = `${threadPath()}/reading-together`;
+      await readAcknowledgedEdit(slot, page.getByRole('heading', { name: title, exact: true }));
       await page.waitForURL(
         (url) => url.pathname === renamedPath && url.searchParams.get('boardReturn') === boardReturn,
       );
-      await page.getByRole('heading', { name: title, exact: true }).waitFor();
-      await slot.getByText('Existing contribution', { exact: true }).waitFor();
+      await readingBody(slot, 'Existing contribution').waitFor();
       const revisions = () =>
         calls.filter((call) => call.method === 'POST' && call.path === `/v1/posts/${id(12)}/revisions`);
       expect(revisions()[0]).toMatchObject({ ifMatch: `"${id(112)}"`, body: { title } });
@@ -704,7 +720,7 @@ test(
       expect(await inlineEditor(slot).innerText()).toContain('Existing contribution');
       await inlineEditor(slot).fill('A revised contribution');
       await saveEdit(slot).click();
-      await slot.getByText('A revised contribution', { exact: true }).waitFor();
+      await readAcknowledgedEdit(slot, readingBody(slot, 'A revised contribution'));
       const revision = revisions()[1]!;
       expect(revision).toMatchObject({
         authorization: `Bearer ${access}`,
@@ -720,6 +736,7 @@ test(
         (url) => url.pathname === renamedPath && url.searchParams.get('boardReturn') === boardReturn,
       );
       await page.getByRole('heading', { name: title, exact: true }).waitFor();
+      await replyRegion(page).waitFor({ timeout: 120_000 });
       const reply = postSlot(page, 1);
       await openOverflow(reply);
       await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();

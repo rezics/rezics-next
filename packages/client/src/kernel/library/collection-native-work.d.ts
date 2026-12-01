@@ -50,8 +50,10 @@ export declare class NativeCollectionWork {
     compose<T extends {
         readonly work: WorkReceipt;
     }>(operation: (allowance: WorkAllowance) => Promise<T>, ceiling?: WorkDimensions): Promise<T>;
-    /** Permanently end this callback-owned ledger; this never releases spent work. */
-    close(): void;
+    /** End the callback-owned ledger. Already dispatched work retains its charges. */
+    close({ failed }?: {
+        failed?: boolean;
+    }): void;
     assertReady(): void;
     /** Undefined means unproved, including for an operation expected to return no rows. */
     reserve(footprint: WorkDimensions | undefined, cleanup?: boolean): {

@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { type CommandTransaction } from '../command/command.ts';
 import { NativeCollectionWork } from './collection-native-work.ts';
+import type { ForeignLibraryPlanClaim, LibraryIdentityPlan } from './identity-native-planner-types.ts';
 import type { IdentityJobRef, IdentityFrontier, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
 import type { IdentityReceivingSelection, IdentityReceivingDisposition } from '../semantic/identity-receiving-effects-types.ts';
 import type { NativeSourceIdentity } from './native-source-custody.ts';
@@ -48,6 +49,7 @@ export declare function readLibraryScopeEffectsPage<Source extends NativeSourceI
     limit: number;
     allowance: WorkAllowance;
     deadline: number;
+    foreignClaim?: ForeignLibraryPlanClaim;
 }>): Promise<Exclude<LibraryScopeEffectsPage, {
     status: 'sealed';
 }> | (Extract<LibraryScopeEffectsPage, {
@@ -64,6 +66,7 @@ export type LibraryScopeEffectsPageInput<Source extends NativeSourceIdentity = N
     after: LibraryExpectedEffectAfter | null;
     limit: number;
     deadline: number;
+    foreignClaim?: ForeignLibraryPlanClaim;
 }>;
 export type LibraryScopeEffectsPageFor<Source extends NativeSourceIdentity> = Exclude<LibraryScopeEffectsPage, {
     status: 'sealed';
@@ -78,6 +81,7 @@ export type LibraryScopeEffectsPageFor<Source extends NativeSourceIdentity> = Ex
 }>);
 /** Use the live owner's exact prepaid ledger. The input carries no funding authority. */
 export declare function readLibraryScopeEffectsPageWithWork<Source extends NativeSourceIdentity>(pool: Pool, input: LibraryScopeEffectsPageInput<Source>, work: NativeCollectionWork): Promise<LibraryScopeEffectsPageFor<Source>>;
+export declare function readNativeLibraryScopeSealReceipt(tx: CommandTransaction, plan: LibraryIdentityPlan): Promise<IdentityNativeReceipt | null>;
 /** SAME Source-local Core client only. No foreign receiving lookup, checkout or supplied records[] here. */
-export declare function verifyLibraryScopeEffectsSeal(tx: CommandTransaction, key: LibraryScopeEffectsKey, seal: LibraryScopeEffectSeal): Promise<boolean>;
+export declare function verifyLibraryScopeEffectsSeal(tx: CommandTransaction, key: LibraryScopeEffectsKey, seal: LibraryScopeEffectSeal, foreignClaim?: ForeignLibraryPlanClaim): Promise<boolean>;
 export {};

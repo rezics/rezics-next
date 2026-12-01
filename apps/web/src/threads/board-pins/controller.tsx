@@ -27,6 +27,7 @@ import {
   type BoardPinThread,
 } from './contract';
 import { productionBoardPinProducer } from './producer';
+import type { BoardQuestionStatus } from '../board-question-status';
 
 type SessionValue = BrowserSession;
 
@@ -128,6 +129,7 @@ export function boardPinVisitKey(input: {
   boardId: string;
   sort?: 'active' | 'hot' | 'new';
   cursor?: string;
+  questionStatus?: BoardQuestionStatus;
   producer: BoardPinProducer;
   visit: BoardPinVisit;
 }): string {
@@ -136,6 +138,7 @@ export function boardPinVisitKey(input: {
     input.boardId,
     input.sort ?? null,
     input.cursor ?? null,
+    input.questionStatus ?? null,
     producerId(input.producer),
   ]);
 }
@@ -156,6 +159,7 @@ export function useBoardPinPage(input: {
   threadIds: readonly string[];
   sort?: 'active' | 'hot' | 'new';
   cursor?: string;
+  questionStatus?: BoardQuestionStatus;
   adviceSelection?: BoardPinAdviceSelection;
   producer?: BoardPinProducer;
   visit: BoardPinVisit;
@@ -214,6 +218,7 @@ export function useBoardPinPage(input: {
         boardId: input.boardId,
         ...(input.sort ? { sort: input.sort } : {}),
         ...(!omitCursor && input.cursor ? { cursor: input.cursor } : {}),
+        ...(input.questionStatus === undefined ? {} : { questionStatus: input.questionStatus }),
         signal: controller.signal,
       });
       if (controller.signal.aborted || !isAdviceCurrent()) return;
