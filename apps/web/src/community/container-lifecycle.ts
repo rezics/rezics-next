@@ -1,6 +1,12 @@
 /** Presentation boundary. Native admission and lifecycle policy belong to the kernel. */
 export type ContainerTarget = Readonly<{ kind: 'space' | 'realm'; id: string }>;
 export type LifecycleAction = 'remove' | 'restore';
+export type LifecycleRevision = { head: string; version: string };
+
+export function containerLifecycleRecoveryHref(locale: string, target: ContainerTarget): string {
+  return `/${locale}/my/communities/${target.kind}/${encodeURIComponent(target.id)}/recovery`;
+}
+
 export type LifecycleSnapshot = Readonly<{
   target: ContainerTarget;
   head: string;
@@ -39,7 +45,11 @@ export type ContainerLifecycleAdapter = Readonly<{
   read: (target: ContainerTarget, observedContextId?: string | null) => Promise<LifecycleRead>;
   change: (intent: LifecycleIntent) => Promise<LifecycleResult>;
   /** Independently rechecks current container read and live Context read, including publication where needed. */
-  destination: (target: ContainerTarget, contextId: string | null) => Promise<LifecycleDestination>;
+  destination: (
+    target: ContainerTarget,
+    contextId: string | null,
+    restored?: LifecycleRevision,
+  ) => Promise<LifecycleDestination>;
 }>;
 
 /** Optional mounted-caller authority supplied by the browser composition. */
@@ -115,6 +125,7 @@ export function createContainerLifecycle(
   adapter: ContainerLifecycleAdapter,
   key: () => string = () => crypto.randomUUID(),
   ownership: LifecycleCallerOwnership = unboundOwnership,
+  recovery = false,
 ) {
   const anchor = Object.freeze({ ...target });
   let state: LifecycleState = {
@@ -193,7 +204,21 @@ export function createContainerLifecycle(
     await Promise.resolve();
     if (!ownership.owns(ticket)) return null;
     try {
-      const link = await adapter.destination(anchor, intent.contextId);
+      let restored: LifecycleRevision | undefined;
+      if (recovery) {
+        const { head, version } = current.snapshot;
+        if (
+          head !== intent.expectedHead ||
+          version === undefined ||
+          intent.expectedVersion === undefined ||
+          version !== (BigInt(intent.expectedVersion) + 1n).toString()
+        )
+          return null;
+        restored = { head, version };
+      }
+      const link = restored
+        ? await adapter.destination(anchor, null, restored)
+        : await adapter.destination(anchor, intent.contextId);
       if (!ownership.owns(ticket)) return null;
       if (
         link.kind === 'available' &&

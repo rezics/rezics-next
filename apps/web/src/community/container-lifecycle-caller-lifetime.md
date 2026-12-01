@@ -20,3 +20,15 @@ The browser caller owns this binding; the native lifecycle reader, command and i
 the authorities. The lifetime adds no request, poll or sweep.
 
 A validated removal acknowledgement immediately marks its exact submitted reason as the saved baseline, and explicit page Leave retires every lifecycle caller before independent follow-up reads can publish, even after acknowledgement releases departure protection.
+
+The exact removal acknowledgement offers a localized private recovery address identified by container kind and ID.
+Opening this address in a new signed-in visit starts a fresh lifecycle read. Recovery server functions bind the
+prepared session and CSRF token to the same browser caller. The route carries no removed title, address, reason,
+Context or draft. Native lifecycle advice controls whether restore is available, and an admitted read without
+restore advice stays read-only. Recovery only offers restoration.
+
+An exact restoration receipt is confirmed independently from its ordinary destination. A fresh same-target
+active read must match the restored head and successor lifecycle version. A Realm destination requires a current
+Realm and Context read. A Space destination requires a current address that resolves back to the same Space.
+The destination rechecks the exact active lifecycle version and ordinary read before returning a link. If the host Space is removed,
+the native Realm lifecycle read stays unavailable until the host is restored.

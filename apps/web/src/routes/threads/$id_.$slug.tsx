@@ -54,7 +54,7 @@ import {
 } from '../../threads/thread-href';
 import { BoardContext } from '../../threads/thread-context';
 import { ThreadSubjects } from '../../threads/thread-subjects';
-import { ThreadReading, type ThreadReadingPage } from '../../threads/thread-reading';
+import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from '../../threads/thread-reading';
 import {
   DiscussionPositionEntry,
   DiscussionPositionProvider,
@@ -524,8 +524,14 @@ function ThreadPage() {
     if (!isCallbackCurrent()) throw new ThreadPageCallerRetired();
   }
 
-  async function refreshThreadPage(recovery = false) {
+  async function refreshThreadPage(recovery = false, reason?: ThreadPageRefreshReason) {
     if (!recovery && (!isCallbackCurrent() || !caller || !callbackTicket)) throw new ThreadPageCallerRetired();
+    // An owner can edit from an anonymous SSR page before the signed-in reader connects.
+    const freshAdmission =
+      recovery ||
+      (reason === 'discussion-title' &&
+        activeAdmission.identity.credentialMode === 'anonymous' &&
+        session === 'signed-in');
     const currentCaller = caller;
     const currentTicket = callbackTicket;
     const read = currentRead.current;
@@ -545,7 +551,7 @@ function ThreadPage() {
     const nextCaller = ThreadPageCaller.capture(queryClient, nextIdentity, undefined, query.queryKey);
     let continuation: ThreadPageRefreshContinuation;
     try {
-      continuation = recovery
+      continuation = freshAdmission
         ? nextCaller.beginRefreshContinuation({ session: nextCaller.admission.session })
         : currentCaller!.beginRefreshContinuation(currentTicket!);
     } catch (error) {
@@ -587,15 +593,15 @@ function ThreadPage() {
       read.operation === operation &&
       router.state.location.pathname === location.pathname &&
       JSON.stringify(router.state.location.search) === routeSearch;
-    const sourceSession = recovery ? nextCaller.admission.session : currentTicket!.session;
-    const boundaryPeers = recovery ? [] : [nextCaller];
+    const sourceSession = freshAdmission ? nextCaller.admission.session : currentTicket!.session;
+    const boundaryPeers = freshAdmission ? [] : [nextCaller];
     const current = () =>
       routeIsCurrent() &&
       continuation.isCurrent() &&
       nextCaller.isRefreshContinuationCurrent({ session: sourceSession });
-    nextCaller.setRefreshGuard(() => routeIsCurrent() && (recovery || continuation.isCurrent()));
+    nextCaller.setRefreshGuard(() => routeIsCurrent() && (freshAdmission || continuation.isCurrent()));
     try {
-      if (recovery && !routeIsCurrent()) throw new ThreadPageCallerRetired();
+      if (freshAdmission && !routeIsCurrent()) throw new ThreadPageCallerRetired();
       await continuation.runOwnedCacheBoundary(
         'cancel',
         () => queryClient.cancelQueries({ queryKey: ['thread-page', id] }, { silent: true, revert: true }),
@@ -609,7 +615,7 @@ function ThreadPage() {
         boundaryPeers,
       );
       if (!current()) throw new Error('Thread reader changed');
-      continuation.handoffQueryAuthority(!recovery);
+      continuation.handoffQueryAuthority(!freshAdmission);
       const updated = await runThreadPageQuery(
         queryClient,
         nextCaller,
@@ -643,7 +649,7 @@ function ThreadPage() {
       const destinationLocation = deLocalizeUrl(new URL(destination, window.location.origin));
       if (destinationLocation.pathname !== location.pathname) {
         operation.navigationPath = destinationLocation.pathname;
-        const hash = destinationLocation.hash || (location.hash.replace(/^#/, '') === 'reply' ? '#reply' : '');
+        const hash = location.hash.replace(/^#/, '') === 'reply' ? '#reply' : destinationLocation.hash;
         await router.navigate({
           to: `${destinationLocation.pathname}${destinationLocation.search}${hash}`,
           replace: true,
@@ -753,7 +759,7 @@ function ThreadPage() {
             />
           )}
           onMutation={refreshThreadQueries}
-          onPageRefresh={refreshThreadPage}
+          onPageRefresh={(reason) => refreshThreadPage(false, reason)}
           onPostIdsChange={setPostIds}
         />
       </DiscussionPositionProvider>
@@ -835,7 +841,7 @@ export function ThreadReadingPost({
   returnTo: string;
   verification: VerificationConfig;
   onMutation: () => Promise<void>;
-  onPageRefresh: () => Promise<ThreadReadingPage | undefined>;
+  onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onOpeningPostChange: (restored: boolean) => void;
   replyParents: ReplyParents;
   replyParentReader?: import('../../threads/reply-context').ReplyParentReader | undefined;
@@ -1017,7 +1023,7 @@ export function ThreadReadingPost({
     if (!current(owner, ownerTicket)) return;
     setTitleReadback({ owner, pending: true });
     try {
-      await onPageRefresh();
+      await onPageRefresh('discussion-title');
       if (current(owner, ownerTicket)) setTitleReadback(undefined);
     } catch {
       if (current(owner, ownerTicket)) setTitleReadback({ owner, pending: false });
