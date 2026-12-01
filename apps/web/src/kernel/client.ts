@@ -1,10 +1,9 @@
-import { createKernelClient, type KernelClient } from '@rezics/client';
+import { createKernelClient, withPlatformClosedRecognition, type KernelClient } from '@rezics/client';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { locales } from '../paraglide/runtime.js';
 import { requestLanguages } from './languages.ts';
-import { withPlatformClosedRecognition } from './platform-closed.ts';
 import { recordPageReadCacheControl } from '../security/page-cache.ts';
 import { mountedSubjectReadHeader } from '../subject/mounted-read-diagnostic';
 

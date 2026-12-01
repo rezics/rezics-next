@@ -16,6 +16,7 @@ import { insertMember } from '../../../src/library/collection-store.ts';
 import { keyBetween, respacedKeys } from '../../../src/library/ordinal.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { composeLibraryDomain } from '../../../src/composition/library.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import {
   bindLibraryDomain,
   bindLibraryPresentation,
@@ -538,47 +539,11 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
     // db.admin is outside statement capture; the measured pool stays out of fixture setup.
     await bootstrapGovernance(db.admin, governor.id);
 
-    const definitionGrant = await byRoute(
-      tokenFor(governor),
-      'POST',
-      '/v1/grants',
-      {
-        resource: PLATFORM_RESOURCE,
-        subject: { kind: 'account', id: governor.id },
-        actions: ['definitions:publish', 'definitions:activate'],
-        valid: '(,)',
-      },
-      { 'Idempotency-Key': key() },
-    );
-    await expectJson('Granting fixture definition publication', definitionGrant, 201);
     const release = await compileLibraryOutcomeRelease();
     const digest = releaseDigest(release);
-    const published = await byRoute(
-      tokenFor(governor),
-      'POST',
-      '/v1/definitions/releases',
-      { release },
-      { 'Idempotency-Key': key() },
-    );
-    const publishedBody = await expectJson<{ digest: string }>(
-      'Publishing Library outcome definitions',
-      published,
-      201,
-    );
-    if (publishedBody.digest !== digest) throw new Error('Definitions returned a different compiled release digest');
-    const currentHead = await byRoute(null, 'GET', '/v1/definitions/active');
-    const expectedHead =
-      currentHead.status === 404
-        ? null
-        : (await expectJson<{ head: number }>('Reading fixture definitions head', currentHead, 200)).head;
-    const activated = await byRoute(
-      tokenFor(governor),
-      'POST',
-      `/v1/definitions/releases/${digest}:activate`,
-      { expected_head: expectedHead },
-      { 'Idempotency-Key': key() },
-    );
-    await expectJson('Activating Library outcome definitions', activated, 200);
+    // Definitions owns initial activation on the disposable fixture database.
+    if ((await bootstrapRelease(db.admin, release)) !== digest)
+      throw new Error('Definitions initialized a different fixture release');
     const active = await expectJson<{ digest: string }>(
       'Reading activated Library outcome definitions',
       await byRoute(null, 'GET', '/v1/definitions/active'),

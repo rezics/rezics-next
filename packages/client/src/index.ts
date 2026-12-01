@@ -32,6 +32,12 @@ export type {
   DeletedContributionAttribution,
   LiveContributionAttribution,
 } from './kernel/access/contribution-attribution';
+export {
+  isPlatformClosedError,
+  isPlatformClosedProblem,
+  PlatformClosedError,
+  withPlatformClosedRecognition,
+} from './platform-closed.ts';
 
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';
