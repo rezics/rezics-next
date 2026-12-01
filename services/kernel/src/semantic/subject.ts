@@ -1,6 +1,7 @@
 import { jsonParameter } from '../database/json.ts';
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import {
+  appendInitialBookTerm,
   beginSemanticRecordSourceSet,
   collectSemanticRecordFacts,
   sealSemanticRecordSourceSet,
@@ -22,7 +23,7 @@ import {
 import type { AccessCheck, AccountActor, Resource } from '../request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { type AgentSelfSource as CandidateAgentSelfSource } from './fences.ts';
-import { resolvedSemanticDomain } from './adapters/registry.ts';
+import { resolvedSemanticDomain, isNativeBookWriter } from './adapters/registry.ts';
 import { factDataTypes, isRelationProperty, itemFacts, resolveItem, type FactRow, type Item } from './item.ts';
 import { SubjectInputError } from './item.ts';
 import { rejectBulkContent, rejectContent } from './rules.ts';
@@ -263,32 +264,44 @@ export async function writeSubject(
     fact.body = installed.body;
     events.push(...installed.events);
   }
-  await collectSemanticRecordFacts(tx, subjectId, facts, 1);
-  if (domain && plan) {
-    await domain.subjects.writePlannedFacts(
-      {
-        tx,
+  let termAndCountWritten = false;
+  if (
+    authored && !options.routeKey && type === 'schema:Book' && domain && plan && isNativeBookWriter(domain) &&
+    Object.keys(input).every((key) => key === 'type' || key === 'labels') &&
+    facts.length === 1 && facts[0]?.kind === 'label' && facts[0].language === 'en' &&
+    privateAccounts.size === 0 && routeOf(subjectId) === route && currentCommand(tx).transactionId === transactionId
+  ) {
+    const [term] = domain.items.storedFacts(plan.facts, options.release.digest, options.release.release);
+    if (term) termAndCountWritten = await appendInitialBookTerm(tx, sourceSet, subjectId, term);
+  }
+  if (!termAndCountWritten) {
+    await collectSemanticRecordFacts(tx, subjectId, facts, 1);
+    if (domain && plan) {
+      await domain.subjects.writePlannedFacts(
+        {
+          tx,
+          route,
+          subjectId,
+          item: options.item,
+          type,
+          release: options.release.release,
+          releaseDigest: options.release.digest,
+          transactionId,
+        },
+        plan,
+      );
+    } else {
+      await writeFacts(tx, {
         route,
-        subjectId,
-        item: options.item,
-        type,
-        release: options.release.release,
-        releaseDigest: options.release.digest,
-        transactionId,
-      },
-      plan,
-    );
-  } else {
-    await writeFacts(tx, {
-      route,
-      subject_id: subjectId,
-      transaction_id: transactionId,
-      facts: facts.map((fact) => ({
-        ...fact,
-        release: fact.kind === 'statement' ? options.release.digest : null,
-        relation: fact.kind === 'statement' && isRelationProperty(options.release.release, fact.property!),
-      })),
-    });
+        subject_id: subjectId,
+        transaction_id: transactionId,
+        facts: facts.map((fact) => ({
+          ...fact,
+          release: fact.kind === 'statement' ? options.release.digest : null,
+          relation: fact.kind === 'statement' && isRelationProperty(options.release.release, fact.property!),
+        })),
+      });
+    }
   }
   for (const fact of facts) {
     const account = privateAccounts.get(fact.statement_id!);
@@ -312,7 +325,8 @@ export async function writeSubject(
       release: options.release.release,
     });
   }
-  await changePartitionSubjectCount.run(tx, { partition_no: partitionOf(route), delta: 1 });
+  if (!termAndCountWritten)
+    await changePartitionSubjectCount.run(tx, { partition_no: partitionOf(route), delta: 1 });
   const changes = linkChanges(
     [],
     facts.filter((fact) => !privateAccounts.has(fact.statement_id!)),
@@ -344,7 +358,12 @@ export async function writeSubject(
       options.routeKey,
     ),
     events,
-    { initialize: true },
+    {
+      initialize: true,
+      oneBookLabel: authored && !options.routeKey && type === 'schema:Book' &&
+        Object.keys(input).every((key) => key === 'type' || key === 'labels') &&
+        facts.length === 1 && facts[0]?.kind === 'label' && facts[0].language === 'en',
+    },
   );
   await sealSemanticRecordSourceSet(tx, sourceSet);
   // A create command has the submitted facts but not the bounded, current

@@ -262,10 +262,20 @@ export async function recordSubjectPageTransition(
     outbox: CommandEvent[];
     invalidateGate?: boolean;
     initialize?: true;
+    oneBookLabel?: boolean;
   },
 ): Promise<void> {
   home(tx, input.subject.route);
   bounded(input.components.length, 512);
+  const label = input.components[0];
+  if (
+    input.oneBookLabel && input.initialize && !input.invalidateGate && input.components.length === 1 &&
+    label?.component.kind === 'label' && label.component.key === 'en' &&
+    !label.before.shown && label.before.digest === null && label.after.shown &&
+    typeof label.after.digest === 'string' && label.dependencies.length === 0
+  ) {
+    return recordBookBirthLabel(tx, input, label);
+  }
   const point = input.initialize ? await initializeSubjectPagePublication(tx, input.subject) : undefined;
   const changes: ComponentTransition[] = [];
   for (const component of input.components) {
@@ -297,6 +307,43 @@ export async function recordSubjectPageTransition(
       changeId: input.changeId,
       time,
     });
+}
+
+type BookLabelReply =
+  | { stage: 'done' }
+  | { stage: 'initialized'; point: Point }
+  | { stage: 'owners'; version: string };
+
+async function recordBookBirthLabel(
+  tx: CommandTransaction,
+  input: { subject: SubjectKey; changeId: string; outbox: CommandEvent[] },
+  label: ComponentTransition,
+) {
+  const effectiveAt = authoritativeTimeValue(commandTime(tx)!);
+  const time = { effectiveAt, evidence: 'known' as const };
+  const args = [input.subject.route, input.subject.id, input.changeId, label.component.key, label.after.digest, effectiveAt];
+  const result = await tx.query<{ reply: BookLabelReply }>(
+    'SELECT semantic.write_initial_book_label_page($1::integer,$2::uuid,$3::uuid,$4::text,$5::text,$6::timestamptz) AS reply',
+    args,
+  );
+  const reply = result.rows[0]?.reply;
+  if (reply?.stage === 'done') return;
+  if (reply?.stage === 'initialized') {
+    await recordTransitions(tx, { ...input, components: [{ ...label, ...time }] }, reply.point);
+    return;
+  }
+  if (reply?.stage !== 'owners') throw new Error('Missing native initial Book label outcome');
+  await dependencies(tx, input.subject, label.component, [], reply.version, input.changeId, time, input.outbox);
+  await publishPoint.run(tx, {
+    route: input.subject.route,
+    subject_id: input.subject.id,
+    generation: '1',
+    readiness: 'ready',
+    completed_position: '1',
+    position: '1',
+    effective_at: effectiveAt,
+    witnesses: [],
+  });
 }
 
 async function dependencies(

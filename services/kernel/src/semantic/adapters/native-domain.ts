@@ -8,6 +8,7 @@ import type {
 import type { IdentityEpochParticipantPorts } from '../contract/identity-epoch-ports.ts';
 import { createSemanticDomain, type SemanticDomain } from '../application/index.ts';
 import { nativeContentLifecycle } from './content-lifecycle.ts';
+import { registerNativeBookWriter } from './registry.ts';
 import { nativeFactStore } from './fact-store.ts';
 import { nativeHashing } from './hashing.ts';
 import { bindOrdinaryContentLifecycle } from './ports.ts';
@@ -42,7 +43,7 @@ export function createNativeSemanticDomain(
 ): NativeSemanticDomain {
   const contentLifecycle = extras.contentLifecycle ?? nativeContentLifecycle();
   bindOrdinaryContentLifecycle(contentLifecycle);
-  return createSemanticDomain<Pool, NativeFactTransaction>({
+  return registerNativeBookWriter(createSemanticDomain<Pool, NativeFactTransaction>({
     version: 1,
     identityEpoch: participants,
     libraryCustody: extras.libraryCustody ?? custodyFromParticipants(participants),
@@ -52,5 +53,5 @@ export function createNativeSemanticDomain(
     hashing: nativeHashing(),
     routing: nativeRouting(),
     facts: nativeFactStore(),
-  });
+  }));
 }
