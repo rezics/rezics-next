@@ -4,6 +4,7 @@ import { noEffect, registerCommandCallback, runCommand, type CommandTransaction 
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import type { IdentityEpochStep, IdentityJobRef, IdentityStepProgress } from '../semantic/identity-epoch-contract.ts';
+import { LibraryIdentityWorkAdvanced } from '../semantic/contract/identity-errors.ts';
 import {
   bindSemanticProducerRoles,
   identityEpochStore,
@@ -18,6 +19,7 @@ import {
   identitySourceConsumerLibraryWork,
 } from '../semantic/identity-source-consumer-maintenance.ts';
 import type { IdentitySourceConsumerMaintenanceContext } from '../semantic/identity-source-consumer-maintenance.ts';
+import { isPrepaidIdentitySourceConsumerMaintenance } from '../semantic/identity-source-consumer-maintenance.ts';
 import {
   lookupIdentityReceivingEffect,
   prepareIdentityReceivingEffect,
@@ -46,6 +48,7 @@ import {
   readLibraryIdentityPlan,
 } from './identity-native-planner.ts';
 import { bindLibraryIdentityPrepaidWork, libraryIdentityFootprint } from './identity-native-planner-work.ts';
+import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
 import {
   verifyLibraryScopeEffectsSeal,
   readLibraryScopeEffectsPageWithWork,
@@ -378,9 +381,7 @@ export async function advanceLibraryIdentityNativeScope(
   const savedCursor = await libraryIdentityCommand(pool, work, partition, async (tx) => {
     const row = (
       await tx.query<{ after_effect_key: string; after_disposition: string; exhausted: boolean }>(
-        `SELECT after_effect_key,after_disposition,exhausted FROM library.identity_epoch_participant_scope
-         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5
-           AND owner_id=$6 AND plan_key=$7`,
+        libraryIdentitySQL.receiveScopeCursor,
         [
           partition,
           key.job.jobId,
@@ -419,20 +420,15 @@ export async function advanceLibraryIdentityNativeScope(
   if (page.status !== 'sealed') return { state: 'unavailable', after, effect: null, work: work.receipt() };
 
   await libraryIdentityCommand(pool, work, partition, async (tx) => {
-    await tx.query(
-      `INSERT INTO library.identity_epoch_participant_scope
-       (partition_no,job_id,job_epoch,source_route,source_id,owner_id,plan_key)
-       VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
-      [
-        partition,
-        key.job.jobId,
-        key.job.epoch.toString(),
-        key.sourceIdentity.route,
-        key.sourceIdentity.collectionId,
-        accountId,
-        planKey,
-      ],
-    );
+    await tx.query(libraryIdentitySQL.receiveScope, [
+      partition,
+      key.job.jobId,
+      key.job.epoch.toString(),
+      key.sourceIdentity.route,
+      key.sourceIdentity.collectionId,
+      accountId,
+      planKey,
+    ]);
     return noEffect(null);
   });
 
@@ -448,27 +444,20 @@ export async function advanceLibraryIdentityNativeScope(
     if (!verified) throw stale('Library native scope lost its exhaustive sealed manifest');
   }
   await libraryIdentityCommand(pool, work, partition, async (tx) => {
-    const updated = await tx.query(
-      `UPDATE library.identity_epoch_participant_scope
-       SET after_effect_key=$8,after_disposition=$9,exhausted=$10
-       WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5 AND owner_id=$6 AND plan_key=$7
-         AND after_effect_key=$11 AND after_disposition=$12 AND NOT exhausted
-       RETURNING plan_key`,
-      [
-        partition,
-        key.job.jobId,
-        key.job.epoch.toString(),
-        key.sourceIdentity.route,
-        key.sourceIdentity.collectionId,
-        accountId,
-        planKey,
-        afterPage?.effectKey ?? '',
-        afterPage?.disposition ?? '',
-        page.exhausted,
-        savedCursor?.after_effect_key ?? '',
-        savedCursor?.after_disposition ?? '',
-      ],
-    );
+    const updated = await tx.query(libraryIdentitySQL.advanceReceiveScope, [
+      partition,
+      key.job.jobId,
+      key.job.epoch.toString(),
+      key.sourceIdentity.route,
+      key.sourceIdentity.collectionId,
+      accountId,
+      planKey,
+      afterPage?.effectKey ?? '',
+      afterPage?.disposition ?? '',
+      page.exhausted,
+      savedCursor?.after_effect_key ?? '',
+      savedCursor?.after_disposition ?? '',
+    ]);
     if (updated.rowCount !== 1) throw stale('Library native scope cursor lost its retained plan');
     return { value: null, events: [wake(key.job)] };
   });
@@ -1004,6 +993,7 @@ export type LibraryIdentitySourceProgress = Readonly<{
   /** 'closed' means native, scope, follow, canonical and handoff proof are all closed in this frame. */
   state:
     | 'progress'
+    | 'manifest-progress'
     | 'source-scopes'
     | 'follow-progress'
     | 'canonical-progress'
@@ -1013,6 +1003,40 @@ export type LibraryIdentitySourceProgress = Readonly<{
   effectKey: string | null;
   work: ReturnType<NativeCollectionWork['receipt']>;
 }>;
+
+/** Use the existing pending scope index. A missing or obsolete seal leaves that scope pending. */
+async function advanceRetainedLogicalScope(pool: Pool, job: IdentityJobRef, source: LiveLibrarySource) {
+  const partition = identityJobPartition(job);
+  const next = await libraryIdentityCommand(pool, source.work, partition, async (tx) =>
+    noEffect(
+      (
+        await tx.query<{
+          source_identity: NativeSourceIdentity;
+          scope: string;
+          after_effect_key: string;
+          after_disposition: LibraryExpectedEffectAfter['disposition'] | '';
+        }>(libraryIdentitySQL.nextReceiveScope, [partition, job.jobId, job.epoch.toString()])
+      ).rows[0],
+    ),
+  );
+  if (
+    !next ||
+    next.scope !== 'collection-source' ||
+    next.source_identity.scope !== 'private_builtin' ||
+    next.source_identity.incarnation !== `${next.source_identity.collectionId}:everything`
+  )
+    return null;
+  const after =
+    next.after_effect_key && next.after_disposition
+      ? { effectKey: next.after_effect_key, disposition: next.after_disposition }
+      : null;
+  return advanceLibraryIdentityNativeScope(
+    pool,
+    { job, sourceIdentity: next.source_identity, scope: next.scope },
+    after,
+    source,
+  );
+}
 
 /** Follow obligations ride on native OLD, NEW and first-apply rows. The planner attaches one obligation per
  * (job, original, disposition), so six drivers never repeat the same follower page six times.
@@ -1275,6 +1299,11 @@ export async function stepLibraryIdentityEpochWithSource(
     else await applyLibraryPlanEffect(pool, job, row, deadline, work, source.run);
     return { state: 'progress', effectKey: row.effect_key, work: work.receipt() };
   }
+  if (!isPrepaidIdentitySourceConsumerMaintenance(pool)) {
+    const scope = await advanceRetainedLogicalScope(pool, job, source);
+    if (scope && scope.state !== 'unavailable')
+      return { state: 'manifest-progress', effectKey: scope.effect?.effectKey ?? null, work: scope.work };
+  }
   const status = await source.run(pool, { partition: identityJobPartition(job), deadline }, async (tx) => {
     const [scopes, handoffs] = await Promise.all([
       tx.query<{ count: string }>(
@@ -1330,8 +1359,9 @@ async function readLibraryCompletion(
  * every input generation and a local check for affected members and retained outputs. A retained
  * Collection scope still needs its owner-qualified Source completion.
  */
-export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) =>
-  bounded(async (deadline) => {
+export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
+  const funded = activeIdentitySourceConsumerMaintenance(pool);
+  const perform = async (deadline: number): Promise<IdentityStepProgress> => {
     if (routeOf(job.jobId) === null || typeof job.epoch !== 'bigint' || job.epoch <= 0n)
       throw new TypeError('Library identity work requires a native job ID and positive bigint epoch');
     const saved = await withReadTransaction(pool, (tx) => identityEpochStore().readJob(tx, job), deadline);
@@ -1355,10 +1385,15 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) =>
     if (saved.state !== 'pending') throw stale('Published identity job is missing its ALL-Library receipt');
     const retained = await withReadTransaction(pool, (tx) => readLibraryCompletion(tx, job), deadline);
     const home = identityJobPartition(job);
-    const funded = activeIdentitySourceConsumerMaintenance(pool);
     if (!retained && funded) {
       const source = resolveLiveLibrarySource({ libraryWork: identitySourceConsumerLibraryWork }, pool, funded);
       const advanced = await stepLibraryIdentityEpochWithSource(pool, job, source);
+      if (
+        advanced.state === 'manifest-progress' ||
+        advanced.state === 'progress' ||
+        advanced.state === 'follow-progress'
+      )
+        throw new LibraryIdentityWorkAdvanced(`${sixDriverPending} (${advanced.state})`);
       if (advanced.state !== 'closed') throw unavailable(`${sixDriverPending} (${advanced.state})`);
     } else if (!retained) {
       const pending = await runCommand(pool, { partition: home, deadline }, async (tx) => {
@@ -1444,4 +1479,8 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) =>
     };
     if (sealed.value) return identityEpochStore().reconcileStepReceipt(pool, receipt);
     return { job, frontier, state: 'complete', receipt, work };
-  });
+  };
+  // The Source ledger is bound to its original deadline. An additional legacy
+  // deadline here would leave its native command lifetime with a different bound.
+  return funded ? withRequestDeadline(funded.deadline, () => perform(funded.deadline)) : bounded(perform);
+};

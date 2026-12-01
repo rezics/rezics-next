@@ -50,4 +50,26 @@ export const libraryIdentitySQL = Object.freeze({
     "SELECT source_identity,scope FROM library.identity_scope_plan\n        WHERE route=$1 AND job_id=$2 AND job_epoch=$3 AND state='building'\n        ORDER BY collection_id,plan_key LIMIT 1",
   effectPage:
     'SELECT effect_key,disposition,original::text FROM library.identity_scope_effect\n         WHERE route=$1 AND collection_id=$2 AND plan_key=$3\n         AND (effect_key,disposition)>($4::text COLLATE "C",$5::text COLLATE "C")\n         ORDER BY effect_key,disposition LIMIT $6',
+  receiveScope: `INSERT INTO library.identity_epoch_participant_scope
+        (partition_no,job_id,job_epoch,source_route,source_id,owner_id,plan_key)
+        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+  receiveScopeCursor: `SELECT after_effect_key,after_disposition,exhausted
+        FROM library.identity_epoch_participant_scope
+        WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5
+          AND owner_id=$6 AND plan_key=$7`,
+  advanceReceiveScope: `UPDATE library.identity_epoch_participant_scope
+        SET after_effect_key=$8,after_disposition=$9,exhausted=$10
+        WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5 AND owner_id=$6 AND plan_key=$7
+          AND after_effect_key=$11 AND after_disposition=$12 AND NOT exhausted
+        RETURNING plan_key`,
+  nextReceiveScope: `WITH pending AS MATERIALIZED (
+        SELECT source_route,source_id,owner_id,plan_key,after_effect_key,after_disposition
+        FROM library.identity_epoch_participant_scope
+        WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND NOT exhausted
+        ORDER BY source_route,source_id,plan_key LIMIT 1
+      )
+      SELECT p.source_identity,p.scope,s.after_effect_key,s.after_disposition
+      FROM pending s JOIN library.identity_scope_plan p
+        ON (p.route,p.collection_id,p.plan_key)=(s.source_route,s.source_id,s.plan_key)
+       AND p.job_id=$2 AND p.job_epoch=$3 AND p.account_id=s.owner_id AND p.state='sealed'`,
 } as const);

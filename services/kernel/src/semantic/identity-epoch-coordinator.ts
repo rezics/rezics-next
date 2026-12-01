@@ -34,7 +34,7 @@ import {
 import { stepIdentityEpochMapping } from './identity-epoch-mapping.ts';
 import { identityEpochStore } from './identity-adapters/index.ts';
 import { identityJobPartition } from './identity-adapters/identity-epoch-contract.ts';
-import { IdentityEpochStoreError } from './contract/identity-errors.ts';
+import { IdentityEpochStoreError, LibraryIdentityWorkAdvanced } from './contract/identity-errors.ts';
 import { registeredSemanticDomain } from './adapters/registry.ts';
 import control from './identity-epoch-coordinator-control.sql';
 import { withReadTransaction } from './read.ts';
@@ -192,11 +192,23 @@ export function registerIdentityEpochCoordinator(
       const dispatched = installed(context.pool).identity.dispatch(step, stepIdentityEpochMapping);
       if ('kind' in dispatched) throw unavailable('Identity coordinator received a control step');
       return withIdentitySourceConsumerMaintenance(
-        { pool: context.pool, env: context.env, clock: context.clock },
+        {
+          pool: context.pool,
+          env: context.env,
+          clock: context.clock,
+          ...(step === 'library-private-follow-counts' ? { independentLibraryReceiver: true } : {}),
+        },
         { deadline: Date.now() + 30_000 },
         async () => {
           // The producer rereads its saved frontier and commits locally. Its home has been released on return.
-          const progress = await dispatched.run(context.pool, ref);
+          let progress: IdentityStepProgress;
+          try {
+            progress = await dispatched.run(context.pool, ref);
+          } catch (error) {
+            if (step === 'library-private-follow-counts' && error instanceof LibraryIdentityWorkAdvanced)
+              return { libraryAdvanced: true as const };
+            throw error;
+          }
           return {
             receipt: receiptLocator(ref, step, progress),
             state: progress.state,
@@ -279,6 +291,10 @@ export function registerIdentityEpochCoordinator(
           // Every turn reads current control. The writer independently proves the producer's exact
           // request before advancing one native page. A new segment always starts with the producer.
           const result: ProducerPage = writerPage ?? (await produce(job, next));
+          if ('libraryAdvanced' in result) {
+            previous = null;
+            continue;
+          }
           if (result.writerRequested) {
             const writer = await prepareSearchWriter(result.receipt);
             if (writer.state !== 'prepared' && writer.state !== 'progress')

@@ -89,6 +89,10 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     sealPlan: part('sealPlan', 1, 1, 0, 64),
     nextPlan: part('nextPlan', 2, 1, 0, 2304),
     effectPage: part('effectPage', 0, 1, 0, 512, 1, { rangeLimitParameter: 6 }),
+    receiveScope: part('receiveScope', 2, 3, 0, 64),
+    receiveScopeCursor: part('receiveScopeCursor', 1, 1, 0, 2304),
+    advanceReceiveScope: part('advanceReceiveScope', 2, 3, 0, 128),
+    nextReceiveScope: part('nextReceiveScope', 2, 2, 0, 4608, 2),
   });
 }
 

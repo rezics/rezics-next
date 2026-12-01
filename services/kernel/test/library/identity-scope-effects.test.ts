@@ -21,6 +21,8 @@ import {
   type IdentitySourceConsumerMaintenanceContext,
 } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import { readIdentityReceivingSelection } from '../../src/semantic/identity-receiving-effects.ts';
+import { LibraryIdentityWorkAdvanced } from '../../src/semantic/contract/identity-errors.ts';
+import { stepLibraryIdentityEpoch } from '../../src/library/identity-epoch-participant.ts';
 import { libraryIdentityCommand, libraryIdentityPlanKey } from '../../src/library/identity-native-planner.ts';
 import {
   bindLibraryIdentityDeadline,
@@ -385,8 +387,10 @@ test('logical Everything applies a sealed owner rekey and reconciles a lost resu
   const key = { job, sourceIdentity, scope: 'collection-source' };
   await seal(key);
   const manifest = await effects(key);
+  const firstSelection = manifest.rows[0]!;
   const old = manifest.rows.find((row) => row.disposition === 'OLD')!;
   const next = manifest.rows.find((row) => row.disposition === 'NEW')!;
+  const firstApply = manifest.rows.find((row) => row.disposition === 'first-apply')!;
   expect(old.capture).toEqual(next.capture);
 
   let loseResult = false;
@@ -406,7 +410,11 @@ test('logical Everything applies a sealed owner rekey and reconciles a lost resu
     command,
   });
   const withSource = <T>(body: (context: IdentitySourceConsumerMaintenanceContext) => Promise<T>) =>
-    withIdentitySourceConsumerMaintenance({ pool: native.pool, env: {} }, { deadline: Date.now() + 30_000 }, body);
+    withIdentitySourceConsumerMaintenance(
+      { pool: native.pool, env: {}, independentLibraryReceiver: true },
+      { deadline: Date.now() + 30_000 },
+      body,
+    );
 
   await expect(withSource((ctx) => receiver.prepareEffect({ ...next, owner: terminal }, ctx))).rejects.toThrow();
   const capture = next.capture!;
@@ -414,18 +422,36 @@ test('logical Everything applies a sealed owner rekey and reconciles a lost resu
   await expect(
     withSource((ctx) => receiver.prepareEffect({ ...next, capture: changedFrontier }, ctx)),
   ).rejects.toThrow();
-  const removed = await withSource((ctx) => receiver.prepareEffect(old, ctx));
-  const added = await withSource((ctx) => receiver.prepareEffect(next, ctx));
-  expect(await withSource((ctx) => receiver.prepareEffect(next, ctx))).toEqual(added);
   const read = (selection: typeof next) =>
     readIdentityReceivingSelection(native.pool, selection, { deadline: Date.now() + 30_000 });
+  await expect(withSource(() => stepLibraryIdentityEpoch(native.pool, job))).rejects.toBeInstanceOf(
+    LibraryIdentityWorkAdvanced,
+  );
+  const adopted = await read(firstSelection);
+  expect(adopted?.source.id).toBe(collectionId);
+  expect(adopted?.applied).toBeNull();
+  await expect(withSource(() => stepLibraryIdentityEpoch(native.pool, job))).rejects.toBeInstanceOf(
+    LibraryIdentityWorkAdvanced,
+  );
+  expect((await read(firstSelection))?.applied?.receipt.transactionId).toBeString();
+  expect(
+    (await identityEpochStore().readJob(native.pool, job))?.participants['library-private-follow-counts'],
+  ).toBeUndefined();
+
+  const removed = await withSource((ctx) => receiver.prepareEffect(old, ctx));
+  const added = await withSource((ctx) => receiver.prepareEffect(next, ctx));
+  const applied = await withSource((ctx) => receiver.prepareEffect(firstApply, ctx));
+  expect(await withSource((ctx) => receiver.prepareEffect(next, ctx))).toEqual(added);
   const previous = await read(old);
   const replacement = await read(next);
   expect(previous?.source.native.captureId).toBe(replacement?.source.native.captureId);
   expect(previous?.source.native.holdId).not.toBe(replacement?.source.native.holdId);
 
   const first = await withSource((ctx) => receiver.step(job, ctx));
-  expect(first.effectKey === removed.effectKey || first.effectKey === added.effectKey).toBe(true);
+  const remaining = [removed.effectKey, added.effectKey, applied.effectKey].filter(
+    (key) => key !== firstSelection.effectKey,
+  );
+  expect(remaining).toContain(first.effectKey);
   loseResult = true;
   await expect(withSource((ctx) => receiver.step(job, ctx))).rejects.toThrow('Lost committed owner rekey result');
   const afterCommit = await read(next);
@@ -442,7 +468,7 @@ test('logical Everything applies a sealed owner rekey and reconciles a lost resu
     withSource((ctx) => receiver.prepareEffect({ ...next, capture: changedFrontier }, ctx)),
   ).rejects.toThrow();
   const resumed = await withSource((ctx) => receiver.step(job, ctx));
-  expect(resumed.effectKey).toBe(first.effectKey === removed.effectKey ? added.effectKey : removed.effectKey);
+  expect(resumed.effectKey).toBe(remaining.find((key) => key !== first.effectKey));
   expect((await read(next))?.applied?.receipt).toEqual(afterCommit?.applied?.receipt);
 
   const { rows: candidates } = await native.pool.query(
@@ -459,7 +485,7 @@ test('logical Everything applies a sealed owner rekey and reconciles a lost resu
      WHERE b.partition_no=$1 AND b.job_id=$2 AND b.owner_id=$3 ORDER BY b.effect_key`,
     [home, job.jobId, accountId],
   );
-  expect(basis).toHaveLength(2);
+  expect(basis).toHaveLength(3);
   for (const row of basis)
     expect(row).toMatchObject({
       ready_generation: null,

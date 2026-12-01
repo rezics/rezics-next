@@ -352,6 +352,7 @@ export function withIdentitySourceConsumerMaintenance<T>(
     registry?: HistoryRegistry;
     selectedHistoryJob?: string;
     independentSearchWriter?: true;
+    independentLibraryReceiver?: true;
   }>,
   context: Readonly<{ deadline: number }>,
   body: (funded: IdentitySourceConsumerMaintenanceContext) => Promise<T>,
@@ -378,7 +379,11 @@ export function withIdentitySourceConsumerMaintenance<T>(
       body,
     );
   }
-  const config = readIdentitySourceMaintenanceConfig(deps.env, deps.independentSearchWriter);
+  const config = readIdentitySourceMaintenanceConfig(
+    deps.env,
+    deps.independentSearchWriter,
+    deps.independentLibraryReceiver,
+  );
   const now = Date.now();
   if (!deps.pool || typeof deps.pool.connect !== 'function') throw new TypeError('Invalid Source maintenance pool');
   if (!Number.isFinite(context.deadline) || context.deadline <= now)
