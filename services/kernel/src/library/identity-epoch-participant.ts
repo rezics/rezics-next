@@ -66,6 +66,7 @@ import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
 import { advanceLibraryIdentityOwnerReadback } from './identity-owner-readback.ts';
 import { advanceLibraryAdmittedDirectory } from './identity-admitted-directory.ts';
 import { advanceLibraryMappingFollows } from './identity-mapping-follow-apply.ts';
+import { advanceForeignLibraryMappingFollows } from './identity-mapping-follow-foreign.ts';
 import {
   verifyLibraryScopeEffectsSeal,
   readLibraryScopeEffectsPageWithWork,
@@ -1569,6 +1570,8 @@ export async function stepLibraryIdentityEpochWithSource(
     return { state: 'follow-progress', effectKey: null, work: work.receipt() };
   const mappingFollows = ordinary ? await advanceLibraryMappingFollows(pool, job, source) : 'idle';
   if (mappingFollows === 'progress') return { state: 'follow-progress', effectKey: null, work: work.receipt() };
+  if (mappingFollows === 'foreign-original' && (await advanceForeignLibraryMappingFollows(pool, job, source)))
+    return { state: 'follow-progress', effectKey: null, work: work.receipt() };
   if (status.value.owner_readback && (await advanceLibraryIdentityOwnerReadback(pool, job, work)) === 'progress')
     return { state: 'owner-readback-progress', effectKey: null, work: work.receipt() };
   const directory =

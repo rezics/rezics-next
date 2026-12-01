@@ -241,6 +241,6 @@ export async function advanceLibraryMappingFollows(
     );
     return result.value;
   } finally {
-    funded.settle(cost);
+    funded.settle({ ...cost, nativeRows: turn.nativeRows });
   }
 }

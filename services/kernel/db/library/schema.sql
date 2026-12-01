@@ -5240,6 +5240,55 @@ CREATE TABLE library.identity_epoch_foreign_consumed_ticket (
 
 
 --
+-- Name: identity_epoch_foreign_follow_delivery; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_delivery (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    original uuid NOT NULL,
+    binding_digest text NOT NULL,
+    disposition text NOT NULL,
+    after_partition integer,
+    after_account uuid,
+    exhausted boolean NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_delivery_after_partition_check CHECK (((after_partition >= 0) AND (after_partition <= 4095))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check CHECK ((partition_no = (((get_byte(uuid_send(original), 10) * 256) + get_byte(uuid_send(original), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check1 CHECK ((partition_no <> (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check2 CHECK (((after_partition IS NULL) = (after_account IS NULL))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check3 CHECK (((NOT exhausted) OR ((disposition = 'NEW'::text) AND (after_account IS NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_unit_check CHECK ((unit > 0))
+);
+
+
+--
+-- Name: identity_epoch_foreign_follow_recipient; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_recipient (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    disposition text NOT NULL,
+    account_id uuid NOT NULL,
+    blocked_home integer NOT NULL,
+    reason text NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_recipient_blocked_home_check CHECK (((blocked_home >= 0) AND (blocked_home <= 4095))),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_check CHECK ((blocked_home <> partition_no)),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_reason_check CHECK ((reason = ANY (ARRAY['foreign-owner'::text, 'foreign-target'::text])))
+);
+
+
+--
 -- Name: identity_epoch_foreign_receiving; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -5285,6 +5334,7 @@ CREATE TABLE library.identity_epoch_mapping_follow_cursor (
     after_account uuid,
     exhausted boolean NOT NULL,
     transaction_id uuid NOT NULL,
+    dispatch_after_unit integer DEFAULT 0 NOT NULL,
     CONSTRAINT identity_epoch_mapping_follow_cursor_after_partition_check CHECK (((after_partition >= 0) AND (after_partition <= 4095))),
     CONSTRAINT identity_epoch_mapping_follow_cursor_after_unit_check CHECK ((after_unit >= 0)),
     CONSTRAINT identity_epoch_mapping_follow_cursor_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
@@ -5295,6 +5345,7 @@ CREATE TABLE library.identity_epoch_mapping_follow_cursor (
     CONSTRAINT identity_epoch_mapping_follow_cursor_check5 CHECK (((NOT exhausted) OR (active_unit IS NULL))),
     CONSTRAINT identity_epoch_mapping_follow_cursor_completion_epoch_check CHECK ((completion_epoch > 0)),
     CONSTRAINT identity_epoch_mapping_follow_cursor_completion_position_check CHECK ((completion_position > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_dispatch_after_unit_check CHECK ((dispatch_after_unit >= 0)),
     CONSTRAINT identity_epoch_mapping_follow_cursor_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
     CONSTRAINT identity_epoch_mapping_follow_cursor_final_unit_check CHECK ((final_unit > 0)),
     CONSTRAINT identity_epoch_mapping_follow_cursor_job_epoch_check CHECK ((job_epoch > 0))
@@ -5318,6 +5369,11 @@ CREATE TABLE library.identity_epoch_mapping_follow_original_handoff (
     mapping_position bigint NOT NULL,
     mapping_transaction_id uuid NOT NULL,
     transaction_id uuid NOT NULL,
+    enrollment_xid xid,
+    owner_eof_epoch integer,
+    owner_eof_position bigint,
+    owner_eof_transaction_id uuid,
+    CONSTRAINT identity_epoch_foreign_follow_owner_eof_shape CHECK ((((enrollment_xid IS NULL) AND (owner_eof_epoch IS NULL) AND (owner_eof_position IS NULL) AND (owner_eof_transaction_id IS NULL)) OR ((enrollment_xid IS NOT NULL) AND (owner_eof_epoch IS NOT NULL) AND (owner_eof_epoch > 0) AND (owner_eof_position IS NOT NULL) AND (owner_eof_position > 0) AND (owner_eof_transaction_id IS NOT NULL)))),
     CONSTRAINT identity_epoch_mapping_follow_original_h_mapping_position_check CHECK ((mapping_position > 0)),
     CONSTRAINT identity_epoch_mapping_follow_original_hand_mapping_epoch_check CHECK ((mapping_epoch > 0)),
     CONSTRAINT identity_epoch_mapping_follow_original_handoff_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
@@ -8449,6 +8505,22 @@ ALTER TABLE ONLY library.identity_epoch_foreign_consumed_ticket
 
 
 --
+-- Name: identity_epoch_foreign_follow_delivery identity_epoch_foreign_follow_delivery_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_delivery
+    ADD CONSTRAINT identity_epoch_foreign_follow_delivery_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit);
+
+
+--
+-- Name: identity_epoch_foreign_follow_recipient identity_epoch_foreign_follow_recipient_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_recipient
+    ADD CONSTRAINT identity_epoch_foreign_follow_recipient_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, disposition, account_id);
+
+
+--
 -- Name: identity_epoch_foreign_receiving identity_epoch_foreign_receiving_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -10278,6 +10350,13 @@ CREATE INDEX hosted_reading_activity_idx ON library.hosted_reading USING btree (
 --
 
 CREATE INDEX identity_epoch_foreign_receiving_pending ON library.identity_epoch_foreign_receiving USING btree (partition_no, job_id, job_epoch, effect_key) WHERE (NOT settled);
+
+
+--
+-- Name: identity_epoch_mapping_follow_original_dispatch; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_mapping_follow_original_dispatch ON library.identity_epoch_mapping_follow_original_handoff USING btree (partition_no, job_id, job_epoch, unit) WHERE (owner_eof_transaction_id IS NULL);
 
 
 --
@@ -12496,6 +12575,14 @@ ALTER TABLE ONLY library.follow_count_terminal_source
 
 ALTER TABLE ONLY library.hosted_reading_unsupported
     ADD CONSTRAINT hosted_reading_unsupported_route_account_id_subject_id_fkey FOREIGN KEY (route, account_id, subject_id) REFERENCES library.hosted_reading_fence(route, account_id, subject_id) ON DELETE CASCADE;
+
+
+--
+-- Name: identity_epoch_foreign_follow_recipient identity_epoch_foreign_follow_partition_no_job_id_job_epoc_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_recipient
+    ADD CONSTRAINT identity_epoch_foreign_follow_partition_no_job_id_job_epoc_fkey FOREIGN KEY (partition_no, job_id, job_epoch, unit) REFERENCES library.identity_epoch_foreign_follow_delivery(partition_no, job_id, job_epoch, unit);
 
 
 --
