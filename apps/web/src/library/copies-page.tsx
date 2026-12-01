@@ -3,13 +3,13 @@ import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useLayoutEffect, useId, useState, useRef, type FormEvent, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../session/reading-policy';
 import { getLocale } from '../paraglide/runtime.js';
 import { Exposure, type GatedOperation } from '../kernel/exposure';
-import { coverSubject, rowRatio, SubjectCover } from './subject-row';
+import { rowRatio, SubjectCover } from './subject-row';
 import { displayLibraryTitle } from './title';
 import { PageHeading } from '../shell/page-heading';
 import { csrfHeaders } from '../threads/composer';
@@ -22,6 +22,7 @@ import { subjectHref } from '../subject/subject-href';
 import { withSubjectVisitReturn } from '../features/pages/subject-visit-navigation';
 import { Alert } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
 import { Menu } from '@rezics/ui/menu';
 import { EllipsisIcon } from 'lucide-react';
 
@@ -55,7 +56,7 @@ import { useCopyInventoryReview } from './copy-inventory-review/selection';
 import { CopyInventorySelect } from './copy-inventory-review/select';
 import { CopyInventoryHistory, hasUnresolvedHistory } from './copy-inventory-review/history';
 import { CopyInventoryFilters } from './copy-inventory-filters';
-import { copiesLocationSearch, matchesCopiesLocation } from './copies-query';
+import { copiesLocationSearch, copiesSubjectId, matchesCopiesLocation } from './copies-query';
 export { CopiesFallback } from './copies-fallback';
 const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const locale = () => getLocale();
@@ -908,12 +909,14 @@ export function CopyRow({
   onEdit,
   ratio,
   returnTo,
+  showReadingContext = true,
   comparison,
 }: {
   copy: CopyItem;
-  onEdit: (launcher: HTMLButtonElement | null) => void;
+  onEdit?: (launcher: HTMLButtonElement | null) => void;
   ratio: CoverRatio;
   returnTo?: string | undefined;
+  showReadingContext?: boolean;
   comparison?: {
     controlId: string;
     selected: boolean;
@@ -962,7 +965,9 @@ export function CopyRow({
             />
           </p>
           <CopyLabel copyId={copy.id} />
-          <CopyReadingContextView context={copy.readingContext} returnTo={returnTo} locale={pageLocale} />
+          {showReadingContext ? (
+            <CopyReadingContextView context={copy.readingContext} returnTo={returnTo} locale={pageLocale} />
+          ) : null}
           {copy.acquiredOn ? (
             <p className="text-sm text-muted-foreground">
               <span>{m.library_copy_acquired()}: </span>
@@ -1015,28 +1020,30 @@ export function CopyRow({
       trailing={
         <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
           {comparison ? <CopyInventorySelect {...comparison} title={title} /> : null}
-          <Menu
-            title={m.library_copy_more_actions()}
-            trigger={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={m.library_copy_more_actions()}
-                ref={launcher}
-                data-copy-edit-id={copy.id}
-              >
-                <EllipsisIcon aria-hidden="true" />
-              </Button>
-            }
-            entries={[
-              {
-                type: 'item',
-                label: m.library_copy_edit(),
-                onSelect: () => onEdit(launcher.current),
-              },
-            ]}
-          />
+          {onEdit ? (
+            <Menu
+              title={m.library_copy_more_actions()}
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={m.library_copy_more_actions()}
+                  ref={launcher}
+                  data-copy-edit-id={copy.id}
+                >
+                  <EllipsisIcon aria-hidden="true" />
+                </Button>
+              }
+              entries={[
+                {
+                  type: 'item',
+                  label: m.library_copy_edit(),
+                  onSelect: () => onEdit(launcher.current),
+                },
+              ]}
+            />
+          ) : null}
         </div>
       }
     />
@@ -1068,6 +1075,55 @@ export function CopiesPage({
       windows={windows}
       onRetryInventory={onRetryInventory}
     />
+  );
+}
+
+function CopyIdIntake({ current }: { current: () => boolean }) {
+  const navigate = useNavigate();
+  const fieldId = useId();
+  const errorId = `${fieldId}-error`;
+  const input = useRef<HTMLInputElement>(null);
+  const [invalid, setInvalid] = useState(false);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!current()) return;
+    const control = input.current;
+    const id = copiesSubjectId(control?.value.trim());
+    if (!id) {
+      setInvalid(true);
+      control?.focus();
+      return;
+    }
+    void navigate({ to: '/library/copies/$id', params: { id: id.toLowerCase() } });
+  }
+
+  return (
+    <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
+      <div className="min-w-0 grow basis-64 space-y-1 sm:max-w-sm">
+        <label htmlFor={fieldId} className="text-sm font-medium">
+          {m.library_loans_copy_id()}
+        </label>
+        <Input
+          ref={input}
+          id={fieldId}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorId : undefined}
+          onChange={() => setInvalid(false)}
+        />
+      </div>
+      <Button type="submit" variant="outline" className={controlWrap}>
+        {m.library_copy_open_exact()}
+      </Button>
+      {invalid ? (
+        <p id={errorId} role="alert" className="basis-full text-sm text-destructive">
+          {m.library_copy_exact_invalid()}
+        </p>
+      ) : null}
+    </form>
   );
 }
 
@@ -1297,6 +1353,11 @@ function LoadedCopiesPage({
           ) : null}
         </div>
       </header>
+      {originating && currentPage('copy.get') ? (
+        <Exposure operation="copy.get">
+          <CopyIdIntake current={() => currentPage('copy.get')} />
+        </Exposure>
+      ) : null}
       {page.cursorRestarted ? <p role="status">{m.library_copies_address_cursor_restarted()}</p> : null}
       {failure ? (
         <p role="alert">{failure === 'unsupported' ? m.library_copy_unsupported() : m.library_copy_failure()}</p>

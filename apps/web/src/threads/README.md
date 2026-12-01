@@ -80,11 +80,42 @@ Existing [review-context stories](../stories/community/threads/thread-review-con
 The pin and unpin consumer contract, native-order presentation and pending Content binding are documented in
 [Board pins](board-pins.md).
 
+## Accepted answers
+
+Set `CONTENT_ACCEPTED_ANSWER_BOARD_ID` in the Kernel environment to the routed UUID of one authorized discussion
+Board, then start or restart Kernel with that setting. Use an isolated Board and distinct author, moderator and
+ordinary member accounts for qualification. The moderator needs current takedown authority at the Board's Realm
+or at the Global Board. The author needs current revise authority on their opening post. The website uses its
+usual Kernel connection and Auth registration from the mounted action catalogue. When changing an explicit
+website registration, regenerate `WEBSITE_CONFIGURATION_FILE` and sign in again to obtain current consent.
+[Kernel contract](../../../../services/kernel/src/content/README.md#accepted-answers-on-the-configured-board) ·
+[Website registration](../../README.md) · [Local stack](../../../../docs/development/local-stack.md)
+
+In the signed-in thread reader, choose an available reply on the configured Board, replace a selection from
+another reply, or clear the displayed accepted answer. Web uses the native selection ID and the rendered
+reply's exact revision. A selection or reply conflict asks for a fresh thread read before another choice.
+Permission and transport failures also require a fresh read. The reader refreshes the card after a confirmed
+write and keeps its link on the selected revision. Omit the Kernel setting to keep accepted-answer management
+disabled. [Mounted Web journey](../../tests/thread-accepted-answer.test.tsx) ·
+[Isolated Kernel HTTP check](../../../../services/kernel/test/content/accepted-answer-http.test.ts)
+
 ## Native Board opening
 
 The generated `BoardPageResponse` and `boards({ id }).page.get` supply each explicit opening and continuation in one
 request. The receiver, scoped author/media projections, action advice and retry/restart contract are documented in
 [Native Board opening receiver](board-opening.md). Native and rendered acceptance remain separate from prepared examples.
+
+## Find discussions on a public Board
+
+The ordinary Board offers a form to find matches in opening posts. A submitted query uses the anonymous native
+Board and Board threads reads. Results show current public threads, including admitted matching pins, in bounded
+windows. Continuing preserves the query and opaque cursor, including when a window has no matches. Restarting
+an invalid cursor keeps the query and the originating page. A result opens the ordinary Thread and carries the
+exact search window and row in its existing Board return address. Search result pages use no-store and noindex.
+
+The mounted Board and Thread return witness covers an older result reached through a sparse first window and
+cursor restart. The native Board query and disclosure contract owns text matching and cursor validity.
+[Mounted witness](../../tests/board-thread-return.test.tsx) · [Native Board HTTP](../../../../services/kernel/test/content/boards-http.test.ts)
 
 ## Board row sharing
 

@@ -28,6 +28,14 @@ All four use test fixtures and run in the phone and desktop story projects.
 
 See [Storybook for web and UI](storybook.md) for review catalogue rules and the meaning of ledger statuses.
 
+## Subject Sources visit
+
+The Upstream updates region on the Global Subject Sources route is covered by the illustrative
+`apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx` exports `RecentReports`, `ContributorFormOpen`
+and `UnavailableRead`. The stories use the same disclosure, contributor form and retry controls at desktop and
+phone widths. The [Imports acceptance inventory](../goals/imports.capabilities.md#on-demand-contribution-acceptance)
+links the installed Web and native checks.
+
 Every route has page stories on recorded or fake API responses for every state a user can meet: populated, empty, long content, preparing or unavailable, error; for each viewer that applies: anonymous, member, owner or curator, suspended; on desktop and phone. Complex surfaces cover every control state. Every interface brief lists the stories it adds. Primitive component stories (shadcn wrappers) are not required.
 
 A state that changes only one region of a page belongs in a shell-free pattern story, using the same recorded or fake data

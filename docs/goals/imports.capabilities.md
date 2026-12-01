@@ -10,6 +10,8 @@ An authorized contributor can report the date shown at an upstream URL. A second
 
 The [tool tests](../../services/importer/tests/on-demand.test.ts) exercise exact ISBN choices, bounded acquisition and the CLI round trip. The [native journey](../../services/kernel/test/semantic/source-update-reports.test.ts) exercises an independent report, on-demand proposal, candidate inspection and adoption with real Access personas.
 
+The ordinary Subject Sources visit exposes this report and its current readback. The [focused Web fixture](../../apps/web/src/features/catalogue/source-update-reports.test.tsx) covers the report form, exact retry after a lost receipt and independent readers. On the integrated site, an authorized contributor records a dated URL on the Global Sources visit. A second reader sees the same URL and source date. The selected facts stay unchanged, and the second contributor can begin an ordinary correction from the same Sources page.
+
 ## Operator and development acceptance
 
 The workflows below are retained checks for the opt-in provider adapters, fixtures, publication tooling and operator commands. The first-public contribution path above can run against a selectively prepared catalogue.
