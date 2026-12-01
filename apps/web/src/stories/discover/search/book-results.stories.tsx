@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
 import { bookReviewCursor } from '../../../kernel/fake/a-collection-review';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { BookListVisit } from '../../book-list-visit';
+import { searchStoryResults } from './search-results-story';
 
 const meta = {
   title: 'Discover/Search/Book Results',
@@ -28,6 +31,12 @@ export const CompleteBookList: Story = {
 export const Empty: Story = {
   parameters: { __id: 'pages-books-catalogue--empty' },
   render: () => <BookListVisit key={getLocale()} path="/search?q=unwritten&type=schema%3ABook" scenario="empty" />,
+  play: async ({ canvasElement }) => {
+    const results = within(await searchStoryResults(canvasElement));
+    const empty = await results.findByRole('heading', { name: m.search_no_results() });
+    await expect(empty.closest('[role="status"]')).toBeVisible();
+    await expect(results.queryByRole('link', { name: m.search_more() })).toBeNull();
+  },
 };
 export const Sparse: Story = {
   parameters: { __id: 'pages-books-catalogue--sparse' },
