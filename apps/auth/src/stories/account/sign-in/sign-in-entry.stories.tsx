@@ -8,6 +8,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { Route } from '../../../routes/login';
+import { Route as RecoveryRoute } from '../../../routes/recovery';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { authLocale, reviewParameters, button, fill, waitFor } from '../../support/auth-story';
@@ -43,9 +44,14 @@ function Page({ mode }: { mode: Mode }) {
       ),
     });
     const login = createRoute({ getParentRoute: () => parent, path: '/login', component: Route.options.component! });
+    const recovery = createRoute({
+      getParentRoute: () => parent,
+      path: '/recovery',
+      component: RecoveryRoute.options.component!,
+    });
     return createRouter({
       history: createMemoryHistory({ initialEntries: ['/login?return_to=%2Fsecurity'] }),
-      routeTree: parent.addChildren([login]),
+      routeTree: parent.addChildren([login, recovery]),
     });
   }, []);
   useLayoutEffect(() => {
@@ -72,6 +78,16 @@ function Page({ mode }: { mode: Mode }) {
                         : 'reader@example.test',
                 },
           continuation: { href: '/security', requires_sign_in: false },
+        });
+      }
+      if (input === '/recovery/page') {
+        return Response.json({
+          stage: 'start',
+          viewer: { kind: 'signed-out' },
+          methods: { email: true, password: true, passkey: false },
+          requirements: { email_max_length: 254, password_min_length: 8, password_max_length: 128 },
+          continuation: 'sign-in',
+          actions: { start: true, complete: false, authenticate: false },
         });
       }
       if (input === '/signin') {
@@ -168,4 +184,15 @@ export const CredentialRefusal = {
 export const LongLocaleAccountChoice = {
   name: 'Long account email',
   render: () => <Page mode="long-copy" />,
+};
+
+export const DepartureChoice = {
+  render: () => <Page mode="signed-out" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const email = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#login-email'));
+    fill(email, 'reader@example.test');
+    await waitFor(() => email.value === 'reader@example.test');
+    canvasElement.querySelector<HTMLAnchorElement>('a[href="/recovery"]')!.click();
+    await waitFor(() => canvasElement.ownerDocument.querySelector('[role="alertdialog"][data-open]'));
+  },
 };
