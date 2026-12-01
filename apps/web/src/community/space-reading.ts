@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import { realmReadingReturn, realmReadingSelection } from './realm-reading-return';
+import { realmReadingReturn, realmReadingSelection, realmShelfHeading } from './realm-reading-return';
 import {
   isRealmMembershipCompletion,
   isRealmPublicationCompletion,
@@ -21,12 +21,7 @@ export function useSpaceReadingReturn(page: SpacePageData, href: string, locale:
     if (href === readingReturnRef.current) return;
     const current = realmReadingSelection(readingReturnRef.current);
     const next = realmReadingSelection(href);
-    const regionId =
-      current.node === 'boards'
-        ? 'realm-boards-heading'
-        : current.node === 'publications'
-          ? 'realm-published-heading'
-          : undefined;
+    const regionId = current.node ? realmShelfHeading[current.node] : undefined;
     if (
       regionId &&
       current.node === next.node &&
@@ -91,25 +86,26 @@ export function useSupplyingShelfCompletion({
         return false;
 
       const selection = realmReadingSelection(sourceHref);
-      if (!selection.node || !pageRoot.current) return false;
-      const regionId = selection.node === 'boards' ? 'realm-boards-heading' : 'realm-published-heading';
-      const heading = document.getElementById(regionId);
+      const root = pageRoot.current;
+      if (!selection.node || !root) return false;
+      const regionId = realmShelfHeading[selection.node];
+      const heading = root.querySelector<HTMLElement>(`#${regionId}`);
       const shelf = heading?.closest('section[aria-labelledby]');
       if (
         !heading?.isConnected ||
         !shelf ||
         shelf.getAttribute('aria-labelledby') !== regionId ||
-        !pageRoot.current.contains(shelf)
+        !root.contains(shelf)
       )
         return false;
 
-      const selected = selection.focus ? document.getElementById(selection.focus) : null;
-      const target = selected && shelf.contains(selected) ? selected : heading;
+      const selected = selection.focus ? shelf.querySelector<HTMLElement>(`#${selection.focus}`) : null;
+      const target = selected ?? heading;
       if (!target.isConnected || target.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
       target.focus({ preventScroll: true });
       return (
         target.isConnected &&
-        document.activeElement === target &&
+        root.ownerDocument.activeElement === target &&
         receipt.current() &&
         lifetime.current() &&
         lifetime.matchesPage(page)

@@ -2,9 +2,9 @@ import { locales } from '../paraglide/runtime.js';
 
 const origin = 'https://rezics.invalid';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const regions = { boards: 'realm-boards-heading', publications: 'realm-published-heading' } as const;
+export const realmShelfHeading = { boards: 'realm-boards-heading', publications: 'realm-published-heading' } as const;
 export const realmReadingScheduleHeading = 'realm-reading-schedule';
-export type RealmReadingNode = keyof typeof regions;
+export type RealmReadingNode = keyof typeof realmShelfHeading;
 export type RealmReadingSearch = { node?: RealmReadingNode; cursor?: string };
 
 /** Only these two native shelf readers consume a Realm page's node and cursor. */
@@ -60,12 +60,12 @@ export function realmReadingReturn(value: unknown, locale?: string): string | un
     const selected = /^#realm-(board|publication)-([0-9a-f-]{36})$/i.exec(url.hash);
     if (
       url.hash &&
-      url.hash !== `#${regions.boards}` &&
-      url.hash !== `#${regions.publications}` &&
+      url.hash !== `#${realmShelfHeading.boards}` &&
+      url.hash !== `#${realmShelfHeading.publications}` &&
       !(selected && uuid.test(selected[2]!) && search.node === (selected[1] === 'board' ? 'boards' : 'publications'))
     )
       return;
-    if (search.node && url.hash && !selected && url.hash !== `#${regions[search.node]}`) return;
+    if (search.node && url.hash && !selected && url.hash !== `#${realmShelfHeading[search.node]}`) return;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return;
@@ -89,7 +89,7 @@ export function realmShelfReturn(input: {
   url.hash =
     input.id && uuid.test(input.id)
       ? `realm-${input.node === 'boards' ? 'board' : 'publication'}-${input.id}`
-      : regions[input.node];
+      : realmShelfHeading[input.node];
   return realmReadingReturn(`${url.pathname}${url.search}${url.hash}`, input.locale);
 }
 

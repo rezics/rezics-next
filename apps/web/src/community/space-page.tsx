@@ -7,6 +7,7 @@ import { RealmMembership } from './realm-membership';
 import { SpaceFollowSection, type SpaceFollowSession } from './space-follow-section';
 import { RealmCommunityBoards } from './realm-community/boards';
 import { CommunitySectionNavigation } from './realm-community/navigation';
+import { RealmShelfSection } from './realm-community/shelf-section';
 import { RealmBansPanel } from './realm-bans-panel';
 import { RealmMembersEntry } from './members/entry';
 import type { PublishedSubject, RealmHome, SpacePageData } from './space';
@@ -96,19 +97,7 @@ function Published({
   }));
   const ratio = sharedRatio(titled.map((item) => item.cover));
   return (
-    <section
-      data-slot="realm-community-publications"
-      className="min-w-0 space-y-5 border-t border-border pt-6 sm:pt-8"
-      aria-labelledby="realm-published-heading"
-    >
-      <h2
-        ref={focus.boundaryRef}
-        tabIndex={-1}
-        id="realm-published-heading"
-        className="scroll-mt-6 text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-      >
-        {m.realm_published_heading()}
-      </h2>
+    <RealmShelfSection node="publications" title={m.realm_published_heading()} focus={focus} continuation={continuation}>
       <div className="max-w-prose space-y-1 text-sm leading-relaxed text-muted-foreground">
         <p>{m.realm_publication_open_view()}</p>
         <p>{m.realm_catalogue_publications_context()}</p>
@@ -182,11 +171,7 @@ function Published({
       ) : !titled.length && complete ? (
         <p className="text-muted-foreground">{m.realm_published_empty()}</p>
       ) : null}
-      {continuation}
-      <p role="status" className="sr-only">
-        {focus.announcement}
-      </p>
-    </section>
+    </RealmShelfSection>
   );
 }
 
@@ -788,7 +773,11 @@ function SpaceHome({
           <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
         ) : null}
         {page.realm && !realmRemoved && readable ? (
-          <CommunitySectionNavigation catalogueId={catalogueId} current={() => !lifetime || lifetime.current()} />
+          <CommunitySectionNavigation
+            catalogueId={catalogueId}
+            pageRoot={pageRoot}
+            current={() => !lifetime || lifetime.current()}
+          />
         ) : null}
       </div>
       <div data-slot="community-public-discovery" className="min-w-0 space-y-8 sm:space-y-10">
