@@ -811,6 +811,63 @@ export async function runSelectedFollowsWitness(
       );
       reopened.cleanup = await clearSuccessful([inheritedDecision], [chosen]);
       observations.push(reopened);
+
+      const compactReservations = new Set<string>();
+      waitForCompetingReservation = async (statement) => {
+        compactReservations.add(statement);
+      };
+      const created = requireStatus(
+        await driver.request(
+          'editor',
+          'POST',
+          '/v1/subjects',
+          {
+            type: RELEASE_TYPE,
+            labels: { en: 'Selected follows compact creation' },
+            statements: {
+              [FOLLOWS]: [
+                {
+                  property: { id: FOLLOWS },
+                  value: { type: 'value', content: c },
+                  references: [
+                    {
+                      parts: [
+                        {
+                          property: { id: 'schema:url' },
+                          value: { type: 'value', content: 'https://example.test/selected-follows/compact-creation' },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+          idempotencyHeaders(),
+        ),
+        201,
+        'create a Subject with selected compact Follows',
+      );
+      waitForCompetingReservation = undefined;
+      const birth = (created.body.subject as { id?: unknown } | undefined)?.id;
+      if (typeof birth !== 'string' || routeOf(birth) === null)
+        throw new Error('Compact creation has no routed Subject');
+      subjects.push(birth);
+      partitions.add(partitionOf(routeOf(birth)!));
+      await drain();
+      const birthObservation = await capture(
+        'Compact creation reserves its original selected edge',
+        driver.globalContext,
+        [evidence(created, 'create compact Follows'), { reserved: [...compactReservations] }],
+        [],
+        { requiredEdges: [[birth, c]] },
+      );
+      const nativeBirth =
+        birthObservation.nativeSelection.status === 'observed' &&
+        birthObservation.nativeSelection.edges.find(({ subject, target }) => subject === birth && target === c);
+      if (!nativeBirth || nativeBirth.revision !== 1 || !compactReservations.has(nativeBirth.statement))
+        birthObservation.violations.push('The published compact statement did not pass the native birth reservation');
+      observations.push(birthObservation);
     }
 
     const pathAB = await proposeAndAccept(a, b, driver.globalContext);

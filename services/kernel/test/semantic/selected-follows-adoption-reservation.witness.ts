@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { runSelectedFollowsWitness } from './support/selected-follows.ts';
 
-test('staged native selection guards adoption and Context reaccept before independent identity publication', async () => {
+test('staged native selection guards adoption, Context reaccept and compact creation', async () => {
   const observations = await runSelectedFollowsWitness({ reserveAdoptions: true });
   const report = JSON.stringify(observations, null, 2);
   const merge = observations.at(-1)!;
@@ -24,6 +24,11 @@ test('staged native selection guards adoption and Context reaccept before indepe
   expect(refused?.operations.at(-1), report).toMatchObject({ status: 409 });
   const restored = observations.find(({ name }) => name.startsWith('The same Context reaccept restores'));
   expect(restored?.operations, report).toEqual([expect.objectContaining({ status: 200 })]);
+  const compact = observations.find(({ name }) => name.startsWith('Compact creation reserves'));
+  expect(compact?.operations, report).toEqual([
+    expect.objectContaining({ status: 201 }),
+    { reserved: [expect.any(String)] },
+  ]);
 
   // Identity publication still bypasses the staged selection reservation.
   expect(merge.operations[0], report).toMatchObject({ status: 202 });
