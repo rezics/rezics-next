@@ -102,6 +102,21 @@ current curator and an exact Subject identity. The receipt returns the resulting
 `Library-Collection-Revision`. The next selected append uses that revision. An uncertain append replays its
 original key, credentials and operands before any later selection proceeds.
 
+Decision: A signed-in reader can select up to ten exact occurrences from a current public static curated Collection,
+review the selection, and create a private Collection. The selection is ordered by the native source. Repeated Subjects
+with separate selected occurrence IDs remain separate. The reader supplies the new title and description, and each new
+occurrence starts with an empty note. The source Collection remains independently owned.
+
+Preview and fresh confirmation use the current anonymous and reader disclosure for the exact source revision and
+selected rows. Confirmation verifies the preview against a fresh bounded source observation before entering the
+destination transaction. Withdrawal before that observation refuses the copy. The ordinary creation transaction writes
+the private Collection, new occurrences and the source ID together. A replay under current creation authority recovers
+the original result from the same credentials, operands and key.
+
+Only the destination curator's current point read can show the source link and its current title, after anonymous source
+disclosure is checked again. Source withdrawal conceals the attribution and the new owner retains the independent
+Collection and its editable members.
+
 Decision: the owner presentation preview follows the current draft occurrence order and removals, using the same
 released member presentation and explicit cover-ratio fallback as the reader. Cover selection remains independent;
 removing its preview occurrence does not clear a configured cover or turn mixed presentation into a Type override.

@@ -48,6 +48,8 @@ import {
 } from './collection-public-reading/position';
 import type { CollectionPositionScope } from './collection-public-reading/position';
 import { CollectionDescriptionReader } from './collection-description-reader';
+import { CollectionPrivateCopy } from './collection-private-copy-view';
+import { collectionPrivateCopyLabels } from './collection-private-copy-labels';
 import { ResourceAccessLink } from '../accounts/resource-access/link';
 import { Cover } from '@rezics/ui/cover';
 import { CoverGrid } from '@rezics/ui/cover-card';
@@ -1670,6 +1672,14 @@ function CollectionPageLifetime({
             ]}
           />
           {!editing ? <CollectionDescriptionReader description={page.description} /> : null}
+          {!editing && viewerId && page.provenance?.viewerId === viewerId && page.copiedFrom && current() ? (
+            <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+              {collectionPrivateCopyLabels(getLocale()).copiedFrom}{' '}
+              <a href={collectionHref(page.copiedFrom.id)} className="text-primary underline">
+                {page.copiedFrom.title}
+              </a>
+            </p>
+          ) : null}
           <div data-slot="collection-actions" className="flex min-w-0 flex-wrap items-center gap-2">
             <ResourceAccessLink resourceId={page.id} />
             {addAdmitted ? (
@@ -2226,6 +2236,18 @@ function CollectionPageLifetime({
                 disabled={pending || draftFrozen || editing || readingMembers}
                 onRetry={() => void reloadFromControl()}
               />
+              {viewerId ? (
+                <CollectionPrivateCopy
+                  address={JSON.stringify([page.id, cursor, search, layout])}
+                  windowKey={readPageKey}
+                  sourceId={page.id}
+                  revision={page.revision}
+                  members={page.members}
+                  sourceReady={!editing && shareMembers !== undefined}
+                  isSourceCurrent={() => admission.retained() && (sourceCurrent?.() ?? true)}
+                  onRefresh={() => void reloadFromControl()}
+                />
+              ) : null}
               {!editing ? (
                 <CollectionReadMembers<CollectionReadMember>
                   members={readMembers}
