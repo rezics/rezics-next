@@ -22,6 +22,7 @@ export type CatalogueConsentFixture = {
   own: CatalogueConsentAddress;
   uncertain: CatalogueConsentAddress;
   sourced: CatalogueConsentAddress;
+  setStatementProposal(allowed: boolean): Promise<void>;
   close(): Promise<void>;
 };
 
@@ -74,13 +75,19 @@ const snak = (content: string, sourced: boolean) => ({
     : [],
 });
 
-async function grant(stack: NativeWebStack, accountId: string, actions: string[]): Promise<void> {
-  await write(stack, 'governor', '/v1/grants', {
-    resource: { route: 0, id: GLOBAL_CONTEXT },
-    subject: { kind: 'account', id: accountId },
-    actions,
-    valid: '(,)',
-  });
+async function setGrant(stack: NativeWebStack, accountId: string, actions: string[], allowed: boolean): Promise<void> {
+  await write(
+    stack,
+    'governor',
+    allowed ? '/v1/grants' : '/v1/grants:revoke',
+    {
+      resource: { route: 0, id: GLOBAL_CONTEXT },
+      subject: { kind: 'account', id: accountId },
+      actions,
+      valid: '(,)',
+    },
+    allowed ? 201 : 200,
+  );
 }
 
 async function waitForAgent(
@@ -141,7 +148,7 @@ export async function startCatalogueConsentFixture(): Promise<CatalogueConsentFi
       stack.authPersona('bob'),
       stack.authPersona('editor'),
     ]);
-    await grant(stack, aliceIdentity.accountId, ['subject:create', 'statement:propose']);
+    await setGrant(stack, aliceIdentity.accountId, ['subject:create', 'statement:propose'], true);
     const agent = await waitForAgent(stack, aliceIdentity.accountId);
     const [own, uncertain, sourcedSubject] = await Promise.all([
       proposeUnsourced(stack, 'River Ink', agent.id, 'editor'),
@@ -175,6 +182,7 @@ export async function startCatalogueConsentFixture(): Promise<CatalogueConsentFi
         slot: { target: agent.id },
         href: consentHref(sourcedId, 'Cited River', sourcedCandidate, agent.id),
       },
+      setStatementProposal: (allowed) => setGrant(stack, aliceIdentity.accountId, ['statement:propose'], allowed),
       async close() {
         await auth?.stop();
         await stack.stop();
