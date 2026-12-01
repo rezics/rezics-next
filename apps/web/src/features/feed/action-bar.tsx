@@ -31,6 +31,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { ReactionCommandRecovery } from '../../threads/contract/reaction-recovery';
+import { feedConversationActivity, type ConversationReplyCount } from '../../threads/activity';
 import { observeReactionSession } from '../../threads/reaction-session';
 import { VoteControl, type FeedReaction } from './vote-control';
 import type { FeedItem, FeedPage } from '../pages/home-feed-read';
@@ -57,7 +58,7 @@ export type FeedActionBarProps = {
   signedIn: boolean;
   reaction?: FeedReaction | undefined;
   /** Current exact or lower-bound count for the linked reply destination; missing means unavailable. */
-  replyCount?: number | Readonly<{ kind: 'exact' | 'lower-bound'; value: number }> | undefined;
+  replyCount?: number | Readonly<ConversationReplyCount> | undefined;
   /** Existing reaction engine presentation; feed cards keep their vote layout unless a caller opts in. */
   reactionPresentation?: 'chips' | 'vote' | 'vote-plain' | undefined;
   reactionStatus?: HomeFeedReactionStatus | undefined;
@@ -245,6 +246,7 @@ export function HomeFeedActions({
   if (kind !== 'thread' && kind !== 'post' && kind !== 'subject') return children;
   const workId = admittedFeedWorkId(item);
   const destination = item.destination;
+  const activity = kind === 'thread' ? feedConversationActivity(item.summary) : null;
   const reaction = homeFeedReaction(item, {
     signedIn,
     ...(origin === undefined ? {} : { origin: { ...origin, reader: origin.reader ?? null } }),
@@ -264,6 +266,7 @@ export function HomeFeedActions({
       href={href}
       title={homeFeedTitle(item, locale)}
       signedIn={signedIn}
+      replyCount={activity?.state === 'current' ? activity.count : undefined}
       reaction={
         reaction && {
           ...reaction,
@@ -524,7 +527,7 @@ function ActionVisit({
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" data-slot="feed-secondary-actions">
       {!signedIn && !replyUnavailable && !publicReply ? (
         <a
-          href={signIn}
+          href={reply && 'href' in reply ? websiteSignInHref(reply.href) : signIn}
           aria-label={replyName}
           data-slot="feed-reply-action"
           className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), actionClass)}

@@ -68,27 +68,29 @@ export function homeFeedItemPresentation(
       <>
         <FeedCardAttribution item={item} kind={kind} locale={locale} />
         <FeedCardSubjectContext item={item} locale={locale} />
-        {activity?.state === 'current' ? (
+        {activity?.state === 'current' && (item.destination.kind !== 'thread' || activity.lastActivityAt) ? (
           <p data-slot="conversation-activity" className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-            <span
-              aria-label={
-                activity.count.kind === 'lower-bound'
-                  ? m.board_thread_replies_lower_bound(
-                      { count: formatConversationReplyCount(activity.count, locale).replace(/\+$/, '') },
-                      options,
-                    )
-                  : undefined
-              }
-            >
-              {m.board_thread_replies({ count: formatConversationReplyCount(activity.count, locale) }, options)}
-            </span>
+            {item.destination.kind !== 'thread' ? (
+              <span
+                aria-label={
+                  activity.count.kind === 'lower-bound'
+                    ? m.board_thread_replies_lower_bound(
+                        { count: formatConversationReplyCount(activity.count, locale).replace(/\+$/, '') },
+                        options,
+                      )
+                    : undefined
+                }
+              >
+                {m.board_thread_replies({ count: formatConversationReplyCount(activity.count, locale) }, options)}
+              </span>
+            ) : null}
             {activity.lastActivityAt ? (
               <time dateTime={activity.lastActivityAt} title={fullDateTime(activity.lastActivityAt, locale)}>
                 {m.board_thread_last_activity({ time: fullDateTime(activity.lastActivityAt, locale) }, options)}
               </time>
             ) : null}
           </p>
-        ) : activity?.state === 'withheld' ? (
+        ) : activity && activity.state !== 'current' ? (
           <div
             data-slot="conversation-activity"
             role="status"
@@ -109,7 +111,7 @@ export function homeFeedItemPresentation(
         {kind === 'collection' || kind === 'space' ? (
           <HomePublicOwnerContext item={item} locale={locale} />
         ) : (
-          <FeedCardPreview item={item} />
+          <FeedCardPreview key={origin?.key} item={item} locale={locale} />
         )}
         {href && 'photos' in summary && summary.photos?.length ? (
           <div className="mt-2">
