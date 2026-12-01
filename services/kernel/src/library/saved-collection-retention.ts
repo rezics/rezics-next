@@ -16,6 +16,13 @@ const privatePages = [
    DELETE FROM library.canonical_source_reference r USING keys k WHERE r.route=$1 AND r.collection_id=$2
     AND (r.generation,r.canonical_subject_id,r.stored_subject_id,r.driver,r.fact_id)=
         (k.generation,k.canonical_subject_id,k.stored_subject_id,k.driver,k.fact_id)`,
+  // Materialized Everything can keep the same ID as a former logical generation.
+  `WITH keys AS (SELECT generation,canonical_subject_id,stored_subject_id,label_id
+    FROM library.identity_scope_label_absence WHERE route=$1 AND collection_id=$2
+    ORDER BY generation,canonical_subject_id,stored_subject_id,label_id LIMIT 100)
+   DELETE FROM library.identity_scope_label_absence a USING keys k WHERE a.route=$1 AND a.collection_id=$2
+    AND (a.generation,a.canonical_subject_id,a.stored_subject_id,a.label_id)=
+        (k.generation,k.canonical_subject_id,k.stored_subject_id,k.label_id)`,
   `DELETE FROM library.canonical_source_head WHERE route=$1 AND collection_id=$2`,
   `WITH keys AS (SELECT generation FROM library.canonical_source_generation
     WHERE route=$1 AND collection_id=$2 ORDER BY generation LIMIT 100)
