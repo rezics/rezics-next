@@ -18,7 +18,7 @@ import { createPrivateReaderLifetime, privateReaderSessionSource } from '../priv
 import type { ReportQueueAction } from '../reports-view-action';
 import { createWorkbenchSelection, WorkbenchSelectionBoundary } from '../workbench-selection';
 import { workbenchReadKey, workbenchSearch, workbenchWithoutContinuation, type WorkbenchSearch } from './scope';
-import { loadWorkbench, type WorkbenchCase, type WorkbenchRead, type WorkbenchReader } from './read';
+import { loadWorkbench, type WorkbenchCaseReference, type WorkbenchRead, type WorkbenchReader } from './read';
 import { WorkbenchView } from './view';
 import { workbenchHistoryWindows } from '../workbench-history/window-history';
 import {
@@ -50,7 +50,7 @@ export function WorkbenchPage({
   onRetry?: () => void;
   onRefresh?: () => Promise<void>;
   onAction?: ReportQueueAction;
-  onOpenCase?: (item: WorkbenchCase, href: string) => void;
+  onOpenCase?: (item: WorkbenchCaseReference, href: string) => void;
   navigation?: {
     isCurrent: () => boolean;
     subscribe: (retire: () => void) => () => void;
@@ -244,7 +244,7 @@ export function WorkbenchPage({
       return;
     onRetry?.();
   }
-  function openCase(item: WorkbenchCase, href: string, source?: HTMLAnchorElement, keyboard = false) {
+  function openCase(item: WorkbenchCaseReference, href: string, source?: HTMLAnchorElement, keyboard = false) {
     if (!isCurrent()) return;
     if (item.kind === 'report' && windowHistory && navigation?.visitId && windowFence)
       windowHistory.beginCaseDeparture({

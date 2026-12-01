@@ -301,6 +301,7 @@ export async function readModerationReportPage(
   authorization: string,
   viewerId: string,
   readerOrigin?: PrivateReaderOrigin | null,
+  options?: { includeRelatedCases: true; signal: AbortSignal },
 ) {
   const client = nativeClient;
   const identity = {
@@ -313,7 +314,17 @@ export async function readModerationReportPage(
   try {
     const headers = auth(authorization);
     if (data.reportId) {
-      const result = await client.reports({ id: data.reportId }).get(headers);
+      const result = await client
+        .reports({ id: data.reportId })
+        .get(
+          options
+            ? {
+                ...headers,
+                query: { includeRelatedCases: 'true' },
+                fetch: { ...headers.fetch, signal: options.signal },
+              }
+            : headers,
+        );
       if (result.error) {
         return {
           reports: [],
@@ -354,6 +365,7 @@ export async function readModerationReportPage(
         revisions: [{ reportId: inspected.report.id, value: inspected.revision }],
         ...identity,
         inspection: inspected.inspection,
+        ...(options ? { relatedCases: result.data?.inspection?.relatedCases } : {}),
         state: 'ready' as const,
       };
     }

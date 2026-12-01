@@ -1542,7 +1542,7 @@ that experience gap.
   target-facts point lookup, then either one Board read or the selected Thread, containing Board and optional Post
   point reads, and one current `moderation:takedown` advice check. Report and target writers are not invoked by this
   read.
-- Bound: the route selects one indexed report ID and at most one indexed revision ID. It reads no queue page,
+- Bound: an ordinary inspection selects one indexed report ID and at most one indexed revision ID. It reads no queue page,
   report history, revision range or target-ID substitute. Existing native readers bound body, label, actor and nested
   disclosure work; withheld/unavailable results retain no current target value or destination. Evidence remains
   capped at 4096 characters. Parent, advice and source checks remain subject to their existing finite Access,
@@ -1554,13 +1554,13 @@ that experience gap.
 
 ### Related moderation cases
 
-The internal related-case read starts from an exact selected report ID. Current target readability and
+An exact moderator inspection accepts `GET /v1/reports/{id}?includeRelatedCases=true`. Ordinary inspection and
+reporter receipts omit related cases. Current target readability and
 `moderation:read_reports` authority are checked before the target index scan and again after the case reads.
 One exact target index scan selects at most ten other cases in newest-first order. Each candidate must match its
 native report route, target kind, target ID and creation timestamp. A missing candidate is skipped without refill.
 The response contains each case's ID, timestamps and independent native outcome, including `withdrawn`.
-The selected report is checked again before the result is returned. Workbench currently groups cases within its
-own queue window.
+The selected report is checked again before the result is returned. Each case is inspected and resolved independently.
 
 ## Board moderation decision history
 

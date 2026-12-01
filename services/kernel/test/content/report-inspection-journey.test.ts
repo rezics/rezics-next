@@ -299,20 +299,32 @@ test('related moderation cases cross the queue window under exact current target
   const context = (person: ContentCredential) => ({ actor: person.actor, deadline: Date.now() + 30_000 });
   const related = await readRelatedReportCases(deps, selectedId, context(moderator));
   expect(related).toHaveLength(2);
-  expect(related.find(({ id }) => id === pendingId)).toEqual({
+  expect(related!.find(({ id }) => id === pendingId)).toEqual({
     id: pendingId,
     createdAt: expect.any(String),
     outcome: null,
     resolvedAt: null,
   });
-  expect(related.find(({ id }) => id === withdrawnId)).toEqual({
+  expect(related!.find(({ id }) => id === withdrawnId)).toEqual({
     id: withdrawnId,
     createdAt: expect.any(String),
     outcome: 'withdrawn',
     resolvedAt: expect.any(String),
   });
-  expect(related.map(({ id }) => id)).not.toContain(unrelatedReportId);
-  expect(await readRelatedReportCases(deps, selectedId, context(reporter))).toEqual([]);
+  expect(related!.map(({ id }) => id)).not.toContain(unrelatedReportId);
+  expect(await readRelatedReportCases(deps, selectedId, context(reporter))).toBeNull();
+
+  const exactPath = `/v1/reports/${selectedId}`;
+  const ordinary = await call(moderator, 'GET', exactPath);
+  expect(ordinary.status).toBe(200);
+  expect(ordinary.body.inspection).not.toHaveProperty('relatedCases');
+  const relatedPath = `${exactPath}?includeRelatedCases=true`;
+  const inspected = await call(moderator, 'GET', relatedPath);
+  expect(inspected.status).toBe(200);
+  expect(inspected.body.inspection.relatedCases).toEqual(related);
+  const ownReport = await call(reporter, 'GET', relatedPath);
+  expect(ownReport.status).toBe(200);
+  expect(ownReport.body).not.toHaveProperty('inspection');
 
   const observer = observeSql(system.database.pool);
   const barrier = observer.hold({ statement: relatedCasesPage.sql }, 'after');
@@ -331,8 +343,9 @@ test('related moderation cases cross the queue window under exact current target
     barrier.release();
     await observer.close();
   }
-  expect(await inFlight).toEqual([]);
-  expect(await readRelatedReportCases(deps, selectedId, context(moderator))).toEqual([]);
+  expect(await inFlight).toBeNull();
+  expect(await readRelatedReportCases(deps, selectedId, context(moderator))).toBeNull();
+  expect((await call(moderator, 'GET', relatedPath)).body.inspection).not.toHaveProperty('relatedCases');
   expect((await readModerationReportReference(deps, selectedId, context(moderator))).value?.id).toBe(selectedId);
   await seedResourceDenial(
     system.database.pool,
