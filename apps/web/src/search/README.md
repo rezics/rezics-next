@@ -71,6 +71,25 @@ Search outcomes use `ResultEmptyState` for admitted empty result pages. Search's
 same feedback and describe a sparse window when the route supplies a continuation destination. Zone scopes keep
 their own location and cursor. A failed Type List section in a routed Zone retries the current address.
 
+### Catalogue presentation
+
+`CatalogueFilterForm` renders native GET controls from committed field values. The caller supplies the cursor-free
+form action, committed visit key, field labels, options and any admitted criteria that need hidden fields. Changing
+that key replaces the draft after Apply or history traversal. Use distinct active field names and omit position
+fields such as `page` and `cursor` from the form. The route owns validation, fixed scopes and clear-filter addresses.
+
+`PublicResultWindow` renders the caller's ready rows or a terminal or sparse empty state. Localized copy and
+clear-filter actions can describe the caller's resource. Supply sparse when a next window is reachable. Supply
+navigation separately so its controls stay outside the polite status. Existing read boundaries retain unavailable,
+refused and retry states and their exact addresses. Result counts come from the producer.
+
+`CataloguePageNavigation` takes an admitted finite page number, a known page count and a function returning the
+complete address for each page. For opaque cursors, use the owning visit controller and its supplied controls.
+For example, a preview passes the same committed filter and sort values to every page URL and includes the current
+page and source anchor when building a work visit. The shared view never constructs detail or return URLs.
+Editorial fixtures retain their local filtering, ordered rows, known totals and scope. Search and Library retain
+their native filter and disclosure boundaries.
+
 The UI library's `SearchResultRow` owns subject result layout. The Web adapter supplies localized labels, covers,
 match evidence, facts and destinations. Account, collection, review and space results use the shared `ContentItem`
 with their admitted summaries. The results region supplies reader actions to those rows. Open the UI library's

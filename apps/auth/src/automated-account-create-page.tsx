@@ -1,10 +1,11 @@
-import { useBlocker, useRouter } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { AuthButton as Button } from './button';
 import { AuthPage } from './frame';
+import { AuthValidatedDeparture } from './auth-native-departure-dialog';
 import { ErrorAlert } from './alert';
 import { PasswordInput } from './password-input';
 import { m } from './paraglide/messages.js';
@@ -31,70 +32,6 @@ import {
   type AutomatedAttempt,
   type AutomatedCreationPage,
 } from './automated-account-create';
-
-// This adapter belongs to this creation page; standalone page fixtures need no router.
-function DepartureDecision({
-  protectedWork,
-  validate,
-  retire,
-}: {
-  protectedWork: () => boolean;
-  validate: () => Promise<void>;
-  retire: () => void;
-}) {
-  const blocker = useBlocker({
-    shouldBlockFn: async () => {
-      await validate();
-      return protectedWork();
-    },
-    enableBeforeUnload: protectedWork,
-    withResolver: true,
-  });
-  const dialog = useRef<HTMLDialogElement>(null);
-  const stay = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (blocker.status !== 'blocked') return;
-    if (!protectedWork()) {
-      blocker.proceed();
-      return;
-    }
-    const previous = document.activeElement as HTMLElement | null;
-    const modal = dialog.current!;
-    modal.showModal();
-    stay.current?.focus();
-    return () => {
-      modal.close();
-      previous?.focus();
-    };
-  }, [blocker.status, protectedWork]);
-  return blocker.status === 'blocked' ? (
-    <dialog
-      ref={dialog}
-      aria-labelledby="automated-departure-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        blocker.reset();
-      }}
-    >
-      <h2 id="automated-departure-title">{m.auth_automated_departure()}</h2>
-      <p>{m.auth_account_operation_leave_notice()}</p>
-      <div className="flex gap-3">
-        <Button ref={stay} type="button" onClick={() => blocker.reset()}>
-          {m.auth_automated_stay()}
-        </Button>
-        <Button
-          type="button"
-          onClick={() => {
-            retire();
-            blocker.proceed();
-          }}
-        >
-          {m.auth_automated_leave()}
-        </Button>
-      </div>
-    </dialog>
-  ) : null;
-}
 
 function notice(kind: string): string {
   if (kind === 'step-up') return m.auth_automated_step_up();
@@ -582,7 +519,15 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
   return (
     <AuthPage heading={m.auth_automated_heading()}>
       {router && !retired ? (
-        <DepartureDecision protectedWork={protectedWork} validate={validateCaller} retire={retireForDeparture} />
+        <AuthValidatedDeparture
+          hasWork={protectedWork}
+          validate={validateCaller}
+          retire={retireForDeparture}
+          title={m.auth_automated_departure()}
+          description={m.auth_account_operation_leave_notice()}
+          stayLabel={m.auth_automated_stay()}
+          leaveLabel={m.auth_automated_leave()}
+        />
       ) : null}
       {retired ? (
         <div className="space-y-5">
