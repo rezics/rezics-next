@@ -87,6 +87,7 @@ export function BoardCommunity({
   postingInterval,
   reactionOrigin,
   navigation,
+  discussionSearch,
 }: {
   page: CommunityBoardPage;
   sort: BoardSort;
@@ -98,6 +99,7 @@ export function BoardCommunity({
   postingInterval?: ReactNode;
   reactionOrigin?: BoardOpeningReactionOrigin;
   navigation?: BoardPreparedNavigation;
+  discussionSearch?: ReactNode;
 }) {
   const [replacement, setReplacement] = useState<{
     source: CommunityBoardPage;
@@ -181,6 +183,7 @@ export function BoardCommunity({
           </details>
         </div>
       </header>
+      {discussionSearch}
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
         <BoardFeed
           key={replacement?.source === initialPage ? replacement.generation : 0}
