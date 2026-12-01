@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { classifyUnavailability } from '../access/unavailable.ts';
-import { noEffect, registerCommandCallback } from '../command/command.ts';
+import { currentCommand, noEffect, registerCommandCallback } from '../command/command.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
@@ -9,8 +9,9 @@ import {
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
 import type { IdentityFrontier, IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
+import { IDENTITY_EPOCH_ADMITTED, IDENTITY_SCOPE_RETIREMENT } from '../semantic/events.ts';
 import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
+import withdrawBeforeDispatch from '../semantic/identity-scope-withdraw-before-dispatch.sql';
 import {
   identitySourceConsumerLibraryWork,
   isPrepaidIdentitySourceConsumerMaintenance,
@@ -23,7 +24,11 @@ import copy from './identity-epoch-foreign-consumed-copy.sql';
 import source from './identity-early-tombstone-source.sql';
 import find from './identity-early-tombstone-ticket-find.sql';
 import insert from './identity-early-tombstone-ticket-insert.sql';
-import { libraryIdentityCommand, libraryIdentityPlanKey } from './identity-native-planner.ts';
+import {
+  equalLibraryIdentityValue,
+  libraryIdentityCommand,
+  libraryIdentityPlanKey,
+} from './identity-native-planner.ts';
 
 type Disposition = 'tombstone-wins' | 'seal-wins';
 type NativeJSON = Omit<IdentityNativeReceipt, 'position'> & { position: string };
@@ -68,6 +73,7 @@ const costs = new Map<string, readonly [number, number]>([
   [lock, [1, 128]],
   [copy.sql, [4, 256]],
   [source.sql, [17, 3072]],
+  [withdrawBeforeDispatch.sql, [9, 128]],
   [find.sql, [3, 4608]],
   [insert.sql, [9, 256]],
 ]);
@@ -107,10 +113,12 @@ export async function readLibraryEarlyTombstoneTicket(
 }
 
 /** Retain an exact prepared ticket's account tombstone and surviving Source frontier.
- * A committed seal is recorded as its own operand and retains all receiving custody. */
+ * A later turn can withdraw a never-dispatched Source attempt. An existing plan
+ * or seal still requires native OLD and receiving disposition. */
 export async function retainLibraryEarlyTombstoneTicket(
   pool: Pool,
   input: ForeignLibraryAdmissionTicket,
+  original: string,
   work: NativeCollectionWork,
 ): Promise<boolean> {
   const {
@@ -126,12 +134,11 @@ export async function retainLibraryEarlyTombstoneTicket(
     sequence,
     context,
   } = input;
+  if (scope !== 'collection-source' || sourceIdentity.scope !== 'private_builtin') return false;
   const home = identityJobPartition(job);
   const accountRoute = routeOf(sourceIdentity.accountId);
   const collectionRoute = routeOf(sourceIdentity.collectionId);
   if (
-    scope !== 'collection-source' ||
-    sourceIdentity.scope !== 'private_builtin' ||
     sourceIdentity.incarnation !== `${sourceIdentity.collectionId}:everything` ||
     sourceIdentity.collectionId !== builtinCollectionId(sourceIdentity.accountId, { kind: 'everything' }) ||
     accountRoute === null ||
@@ -141,6 +148,7 @@ export async function retainLibraryEarlyTombstoneTicket(
     preparation.native.epoch !== sourceIdentity.ownerEpoch ||
     preparation.native.position <= 0n ||
     preparation.native.partition === home ||
+    routeOf(original) === null ||
     isPrepaidIdentitySourceConsumerMaintenance(pool) ||
     identitySourceConsumerLibraryWork(pool, context.identityConsumerWork, context.deadline) !== work
   )
@@ -159,19 +167,36 @@ export async function retainLibraryEarlyTombstoneTicket(
   const local = <T>(body: Parameters<typeof libraryIdentityCommand<T>>[3]) =>
     libraryIdentityCommand(pool, work, home, body, libraryEarlyTombstoneFootprint);
   try {
-    const priorCopy = await local<string | null>(async (tx) => {
+    const custody = await local<{ copyTransactionId: string; prior: Stored | undefined } | null>(async (tx) => {
       if (!(await tx.query(lock, key)).rowCount) return noEffect(null);
-      if ((await tx.query(find.sql, ticketKey)).rowCount) return noEffect(null);
       const [admitted] = (await tx.query<{ transaction_id: string }>(copy.sql, copyKey)).rows;
-      return noEffect(admitted?.transaction_id ?? null);
+      if (!admitted) return noEffect(null);
+      const [prior] = (await tx.query<Stored>(find.sql, ticketKey)).rows;
+      return noEffect({ copyTransactionId: admitted.transaction_id, prior });
     });
-    if (!priorCopy) return false;
+    if (!custody) return false;
+    const { copyTransactionId, prior } = custody;
     const sourceKey = identityScopeAddress({
       source: { kind: 'library', identity: sourceIdentity },
       scopeId: scope,
     }).source;
     const planKey = libraryIdentityPlanKey(input);
-    const observed = await libraryIdentityCommand<Source | null>(
+    if (
+      prior &&
+      (!prior.proven ||
+        prior.copy_transaction_id !== copyTransactionId ||
+        prior.disposition !== 'tombstone-wins' ||
+        prior.proof.source.plan !== null ||
+        prior.proof.source.seal !== null ||
+        prior.proof.pageId !== preparation.pageId ||
+        prior.proof.directoryTransactionId !== directoryTransactionId ||
+        !equalLibraryIdentityValue(prior.proof.preparation, preparation.native) ||
+        prior.proof.captureId !== captureId ||
+        prior.proof.registration !== registration ||
+        prior.proof.planKey !== planKey)
+    )
+      return false;
+    const result = await libraryIdentityCommand<Source | 'withdrawn' | null>(
       pool,
       work,
       preparation.native.partition,
@@ -195,11 +220,42 @@ export async function retainLibraryEarlyTombstoneTicket(
           preparation.native.transactionId,
           preparation.native.position.toString(),
         ]);
-        return noEffect(rows.length === 1 ? rows[0]! : null);
+        const observed = rows.length === 1 ? rows[0]! : null;
+        if (!prior || !observed) return noEffect(observed);
+        // Observe the identical fence under the Source lock after the job-home receipt commits.
+        if (!equalLibraryIdentityValue(prior.proof.source, observed)) return noEffect(null);
+        const withdrawn = await tx.query(withdrawBeforeDispatch.sql, [
+          preparation.native.partition,
+          sourceKey,
+          registration,
+          captureId,
+          job.jobId,
+          job.epoch.toString(),
+          sourceIdentity.route,
+          sourceIdentity.collectionId,
+          planKey,
+          original,
+          directoryDisposition.partition,
+          generation,
+          currentCommand(tx).transactionId,
+        ]);
+        if (withdrawn.rowCount !== 1) return noEffect(null);
+        recordIdentityEpochNativeCommit(tx, 'identity-scope-cancellation');
+        return {
+          value: 'withdrawn',
+          events: [
+            {
+              type: IDENTITY_SCOPE_RETIREMENT,
+              data: { sourceKey, scope, registration, captureId, phase: 'retiring' },
+            },
+          ],
+        };
       },
       libraryEarlyTombstoneFootprint,
     );
-    if (!observed) return false;
+    if (result === 'withdrawn') return true;
+    if (!result || prior) return false;
+    const observed = result;
     const proof: Proof = {
       pageId: preparation.pageId,
       directoryTransactionId,
@@ -214,11 +270,17 @@ export async function retainLibraryEarlyTombstoneTicket(
     return local<boolean>(async (tx) => {
       if (!(await tx.query(lock, key)).rowCount) return noEffect(false);
       const [admitted] = (await tx.query<{ transaction_id: string }>(copy.sql, copyKey)).rows;
-      if (admitted?.transaction_id !== priorCopy || (await tx.query(find.sql, ticketKey)).rowCount)
+      if (admitted?.transaction_id !== copyTransactionId || (await tx.query(find.sql, ticketKey)).rowCount)
         return noEffect(false);
       recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
       registerCommandCallback(tx, async (id) => {
-        const retained = await tx.query(insert.sql, [...ticketKey, priorCopy, observed.disposition, json(proof), id]);
+        const retained = await tx.query(insert.sql, [
+          ...ticketKey,
+          copyTransactionId,
+          observed.disposition,
+          json(proof),
+          id,
+        ]);
         if (retained.rowCount !== 1) throw new Error('Early Library tombstone handoff lost exact ticket custody');
       });
       return {
