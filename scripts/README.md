@@ -376,6 +376,14 @@ return recovery when the original failure and both remote cleanup and original t
 Discard revalidates the frozen worktree against its original binding, including when the original final recorded an
 advance of the mutable candidate. This also covers a native exit zero when the final rejected the changed source,
 verified the prepared inputs, and had no return artifacts. Discard preserves the original final and its returns.
+If the original native exit was zero and the final rejected changed source with every declared workdir output
+missing, use `discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns --published-source
+<full-commit-id>`. The original final must verify physical cleanup and prepared inputs, declare no returned entries,
+and name every output as missing. The frozen inputs must still match their registered fingerprint. The discard checks
+the original caller return state for transient outputs and refuses any retained output or publication journal. The
+covering commit must be in `origin/dev` history and contain the original commit or replay its exact single-commit
+change, including every path, mode and blob transition. This closeout removes the frozen copy and preserves the
+original result and missing output record.
 `reconcileRegisteredCheckRun` exposes the same explicit mode through `{ cleanupOnly: true }`; ordinary reconciliation
 retains its existing result/restoration fences. A final record is replayed by `status`; `run-prepared` rejects its descriptor
 after the one claim and never starts a replacement.

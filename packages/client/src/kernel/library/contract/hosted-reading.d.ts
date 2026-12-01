@@ -19,6 +19,8 @@ export type HostedReadingAddress = Readonly<{
 export type HostedReadingSelection = HostedReadingAddress & Readonly<{
     subjectId: string;
 }>;
+/** Immutable chapter source of an explicit Progress session. It carries no reading position. */
+export type HostedProgressSource = Omit<HostedReadingAddress, 'documentPosition'>;
 export type HostedReadingChapterTarget = Readonly<{
     threadId: string;
     postId: string;
@@ -64,6 +66,7 @@ export type HostedReadingValidation = Readonly<{
  * and rechecks current Access before exact resume. Private facts grant no read access. */
 export type HostedReadingPort = Readonly<{
     validateSelection(actor: unknown, selection: HostedReadingSelection, deadline: number): Promise<HostedReadingValidation>;
+    validateMetadataSelection?(actor: unknown, selection: HostedReadingSelection, deadline: number): Promise<HostedReadingValidation>;
     readMetadata(actor: unknown, address: HostedReadingAddress, deadline: number): Promise<HostedReadingMetadata>;
     resolveExact(actor: unknown, address: HostedReadingAddress, deadline: number): Promise<HostedReadingResume>;
 }>;

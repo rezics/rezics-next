@@ -250,6 +250,13 @@ fee posts to the configured Market account. Existing offers keep their frozen po
 Quote, confirmation and participant receipts show the currency, gross, fee and seller proceeds. The test default
 is test points at zero basis points. Test configuration can admit additional asset IDs with their existing scales.
 
+Set `KERNEL_ECONOMY_AUCTION_MODE=test` in the development server and worker with the same `test:` book, node and
+Market item home and fee account. `KERNEL_ECONOMY_AUCTION_ASSET_IDS` takes comma-separated transferable test
+asset IDs and defaults to `points`. `KERNEL_ECONOMY_AUCTION_FEE_BPS` defaults to `0` and
+`KERNEL_ECONOMY_AUCTION_POLICY_VERSION` defaults to `1`. Give a changed policy a new version. The private auction
+uses `market:read` for reads, `market:list` to list, `market:buy` to bid and `market:cancel` before the first
+accepted bid. The existing Market worker advances due auctions and their retained settlement work.
+
 The test increment uses the existing private Economy admission, client actions and marketable item custody.
 Protect the exact item generation before publishing an offer. Competing sale mechanisms share the custody fence
 for that generation. Through close and settlement preparation, the item remains protected until a retained trade

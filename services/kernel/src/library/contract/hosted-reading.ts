@@ -21,6 +21,9 @@ export type HostedReadingAddress = Readonly<{
  * Subject identity is admission context and is not part of the stored address. */
 export type HostedReadingSelection = HostedReadingAddress & Readonly<{ subjectId: string }>;
 
+/** Immutable chapter source of an explicit Progress session. It carries no reading position. */
+export type HostedProgressSource = Omit<HostedReadingAddress, 'documentPosition'>;
+
 export type HostedReadingChapterTarget = Readonly<{
   threadId: string;
   postId: string;
@@ -65,6 +68,11 @@ export type HostedReadingValidation =
  * and rechecks current Access before exact resume. Private facts grant no read access. */
 export type HostedReadingPort = Readonly<{
   validateSelection(
+    actor: unknown,
+    selection: HostedReadingSelection,
+    deadline: number,
+  ): Promise<HostedReadingValidation>;
+  validateMetadataSelection?(
     actor: unknown,
     selection: HostedReadingSelection,
     deadline: number,

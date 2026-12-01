@@ -65,6 +65,7 @@ export declare const sessionInsertPlan: (input: Input<typeof sessionInsert>) => 
         transaction_id: string;
         library_profile_pin?: import("reylo").Json;
         additional_measures: import("reylo").Json;
+        hosted_source?: import("reylo").Json;
     }>;
     total: Bound;
     run(client: Client): Promise<{
@@ -115,6 +116,7 @@ export declare const sessionReadPlan: (input: Input<typeof sessionRead>) => Read
         transactionId: string;
         libraryProfilePin: import("reylo").Json;
         additionalMeasures: import("reylo").Json;
+        hostedSource: import("reylo").Json;
     } | null>;
 }>;
 export declare const sessionUpdatePlan: (input: Input<typeof sessionUpdate>) => Readonly<{

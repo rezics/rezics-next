@@ -1,4 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
+import * as v from 'valibot';
+import { hostedProgressSourceSchema, hostedCheckpointViewerSchema } from './hosted-checkpoint-source';
 import { progressIndexAddress, progressSessionAddress } from './progress-address';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -216,6 +218,29 @@ export const startProgressSession = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<ProgressStarted | ProgressFailure> => {
     setResponseHeader('cache-control', 'private, no-store');
     return startProgress(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+  });
+
+const hostedProgressStart = v.strictObject({
+  subjectId: hostedCheckpointViewerSchema,
+  viewer: hostedCheckpointViewerSchema,
+  idempotencyKey: v.pipe(v.string(), v.uuid()),
+  source: hostedProgressSourceSchema,
+});
+
+export const startHostedReaderProgress = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => v.parse(hostedProgressStart, input))
+  .handler(async ({ data }): Promise<ProgressStarted | ProgressFailure> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
+    const expectedCredential = request.headers.get('X-CSRF-Token');
+    if (!expectedCredential) return { ok: false, reason: 'forbidden' };
+    return startProgress(
+      kernelClient(),
+      request,
+      env as Partial<SessionEnv>,
+      { subjectId: data.subjectId, mode: 'scalar_amount', unit: 'page', idempotencyKey: data.idempotencyKey },
+      { source: data.source, expected: { expectedReader: data.viewer, expectedCredential } },
+    );
   });
 
 export const recordProgressSession = createServerFn({ method: 'POST' })
