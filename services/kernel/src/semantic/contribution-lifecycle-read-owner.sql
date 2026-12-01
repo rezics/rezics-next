@@ -7,7 +7,8 @@ SELECT (
     OR b.principal_kind = 'anonymous'
     OR (b.principal_kind = 'account' AND a.state = 'active' AND NOT a.authn_fenced)
   )
-) AS visible
+) AS visible,
+CASE WHEN b.principal_kind = 'account' THEN b.principal_id::text END AS account_id
 FROM semantic.revision r
 LEFT JOIN semantic.candidate c
   ON c.route = r.route AND c.subject_id = r.subject_id AND c.candidate_id = :candidate_id::uuid

@@ -434,6 +434,8 @@ export declare function withNativePublicFilterRepairReadBatch<T>(binding: Public
 export declare function joinNativePublicFilterRepair(binding: PublicFilterSourceBinding, request: Parameters<PublicFilterSourceBinding['join']>[0], context: PublicFilterConsumerContext): Promise<Readonly<{
     status: 'unready' | 'unavailable';
     reason: SourceBindingFailureReason;
+    /** Fixed native Book withdrawal diagnostic. It does not affect admission. */
+    withdrawalGate?: string;
     cost: PublicFilterCost;
 }> | Readonly<{
     status: 'joined';

@@ -88,15 +88,11 @@ test('exact owner export/copy and anonymous publication export share permitted s
     expectedStructureRevisionId: notebook.structureRevisionId,
     parentPlacementId: null,
   });
-  const targetPublication = await fixture.command(
-    `/v1/knowledge/documents/${target.documentId}/publication:select`,
-    {
-      expectedHeadRevisionId: target.revisionId,
-      expectedPublicationId: null,
-      revisionId: target.revisionId,
-    },
-    200,
-  );
+  const targetPublication = await fixture.selectKnowledgePublication(notebook.notebookId, target.documentId, {
+    expectedHeadRevisionId: target.revisionId,
+    expectedPublicationId: null,
+    revisionId: target.revisionId,
+  });
   const targetRead = await fixture.call('GET', `/v1/knowledge/documents/${target.documentId}`);
   const targetOwn = await fixture.call('GET', ownDocument(notebook.notebookId, target.documentId));
   expect(targetRead.value.document.sourceSha256).toBe(targetOwn.value.document.sha256);
@@ -188,15 +184,11 @@ test('exact owner export/copy and anonymous publication export share permitted s
     },
     200,
   );
-  const published = await fixture.command(
-    `/v1/knowledge/documents/${source.documentId}/publication:select`,
-    {
-      expectedHeadRevisionId: head.revisionId,
-      expectedPublicationId: null,
-      revisionId: source.revisionId,
-    },
-    200,
-  );
+  const published = await fixture.selectKnowledgePublication(notebook.notebookId, source.documentId, {
+    expectedHeadRevisionId: head.revisionId,
+    expectedPublicationId: null,
+    revisionId: source.revisionId,
+  });
   const ownPath = `${ownDocument(notebook.notebookId, source.documentId)}/export?revisionId=${source.revisionId}`;
   const own = await fixture.call('GET', ownPath);
   expect(own.status).toBe(200);
@@ -410,15 +402,11 @@ test('export and copy retain their selected representation and destination when 
     expectedStructureRevisionId: sourceNotebook.structureRevisionId,
     parentPlacementId: null,
   });
-  const publication = await fixture.command(
-    `/v1/knowledge/documents/${source.documentId}/publication:select`,
-    {
-      expectedHeadRevisionId: source.revisionId,
-      expectedPublicationId: null,
-      revisionId: source.revisionId,
-    },
-    200,
-  );
+  const publication = await fixture.selectKnowledgePublication(sourceNotebook.notebookId, source.documentId, {
+    expectedHeadRevisionId: source.revisionId,
+    expectedPublicationId: null,
+    revisionId: source.revisionId,
+  });
   const destination = await fixture.command('/v1/knowledge/notebooks', { subjectId: subject.id, title: 'Destination' });
   const parent = await fixture.command(`/v1/knowledge/notebooks/${destination.notebookId}/documents`, {
     ...input('Independent parent'),

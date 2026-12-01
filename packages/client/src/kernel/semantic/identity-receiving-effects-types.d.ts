@@ -4,6 +4,12 @@ export type IdentityReceivingEffect = Extract<IdentityEffect, {
     kind: 'receiving';
 }>;
 export type IdentityReceivingDisposition = 'OLD' | 'NEW' | 'first-apply' | 'handoff';
+export type LogicalEverythingReceivingProof = Readonly<{
+    kind: 'logical-everything-plan';
+    role: 'entry' | 'label' | 'session' | 'copy';
+    frontierDigest: string;
+    sourceSealDigest?: string;
+}>;
 /** Selects one Source-owned effect. None of these caller keys constitute proof. */
 export type IdentityReceivingSelection = Readonly<{
     job: IdentityJobRef;
@@ -38,6 +44,7 @@ export type IdentityReceivingSource = Readonly<{
         identity: NativeSourceIdentity;
         captureId: string;
         holdId: string;
+        proof?: LogicalEverythingReceivingProof;
     }>;
 }>;
 /** Fixed version and participant; each scope/disposition has its own retained effect key. */

@@ -257,6 +257,7 @@ test('Knowledge controls receive only the mounted operations for the current Acc
   await read(writeOnly, [
     'knowledge_document.copy',
     'knowledge_document.create',
+    'knowledge_document.publication_preview',
     'knowledge_document.restore',
     'knowledge_document.revise',
     'knowledge_document.select_publication',

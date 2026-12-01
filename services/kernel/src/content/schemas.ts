@@ -1108,11 +1108,15 @@ export function MediaImportPollSchema() {
     strictContentSchema(MediaImportStatusSchema, checkMediaImportStatus),
   );
 }
+const boardQuestionStatus = t.Union([t.Literal('no-public-replies'), t.Literal('unaccepted'), t.Literal('answered')]);
+const boardQuestion = t.Object({ threadId: ContentIdSchema, status: boardQuestionStatus }, closed);
+
 export const BoardThreadsQuerySchema = t.Object(
   {
     ...ContentPageQuerySchema.properties,
     sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active'), t.Literal('hot')])),
     query: t.Optional(t.String({ maxLength: 4096 })),
+    questionStatus: t.Optional(boardQuestionStatus),
   },
   closed,
 );
@@ -1122,6 +1126,7 @@ export function BoardThreadsResponseSchema() {
       {
         pinnedThreads: t.Array(ThreadViewSchema(), { maxItems: 5 }),
         threads: t.Array(ThreadViewSchema(), { maxItems: 100 }),
+        questions: t.Optional(t.Array(boardQuestion, { maxItems: 105 })),
         next: t.Union([t.String(), t.Null()]),
         rankRefreshedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
       },
@@ -1235,6 +1240,7 @@ export const BoardPageQuerySchema = t.Object(
   {
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     sort: t.Optional(t.Union([t.Literal('new'), t.Literal('active'), t.Literal('hot')])),
+    questionStatus: t.Optional(boardQuestionStatus),
   },
   closed,
 );
@@ -1246,6 +1252,7 @@ export function BoardPageResponseSchema() {
         pinRevision: t.String({ pattern: '^(0|[1-9][0-9]{0,18})$' }),
         pinnedThreads: t.Array(BoardOpeningCardSchema(), { maxItems: 5 }),
         threads: t.Array(BoardOpeningCardSchema(), { maxItems: 20 }),
+        questions: t.Optional(t.Array(boardQuestion, { maxItems: 25 })),
         next: t.Union([t.String(), t.Null()]),
         rankRefreshedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
         reactionsAsOf: reactionFreshness,

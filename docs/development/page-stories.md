@@ -18,6 +18,7 @@ at `pages-books-catalogue--anonymous-browse`.
 - `/studio` mounts the actual signed-in entry with a constructed inventory response in `apps/web/src/stories/content/studio/studio-entry.stories.tsx#Empty`, `apps/web/src/stories/content/studio/studio-entry.stories.tsx#NewDraft` and `apps/web/src/stories/content/studio/studio-entry.stories.tsx#Unavailable`.
 - `/editions`, `/editions/new` and `/editions/$id` have the routed examples `apps/web/src/stories/content/editions/creator-editions.stories.tsx#Editions`, `apps/web/src/stories/content/editions/edition-publication.stories.tsx#Selection` and `apps/web/src/stories/content/editions/content-edition.stories.tsx#Published`.
 - The notebook and document routes are connected in `apps/web/src/stories/content/knowledge/knowledge-workspace.stories.tsx#Writing` and `apps/web/src/stories/content/knowledge/knowledge-workspace.stories.tsx#PublicReading`.
+- The private editor history shows exact saved-revision backlinks in `apps/web/src/stories/content/knowledge/knowledge-history.stories.tsx#ExactBacklinks`.
 
 ## Private fixed-price seller
 

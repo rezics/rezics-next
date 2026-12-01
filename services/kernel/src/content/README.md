@@ -1327,6 +1327,18 @@ through the notice redrive horizon. Later publications can deliver using normal 
 Compulsory moderation producers and existing Inbox rows are independent of this send gate. Indexed retention
 elects idle routes with expired cutoffs, and account erasure removes active and cleared rows in bounded pages.
 
+`GET /v1/accounts/{accountId}/notification-mutes?limit=&cursor=` lists active choices for the current
+account. It seeks at most twenty active episode IDs per page, plus one for the continuation. Its encrypted
+cursor binds the account, client, authentication epoch and limit. The list rereads ordinary Thread and
+opening Post authority without loading bodies. An unavailable target stays in the inventory with only
+its independent mute ID and a withheld state. It carries no original thread identity, title or link.
+
+`POST /v1/accounts/{accountId}/notification-mutes:clear` accepts that exact `muteId` and requires current
+account update authority. It checks the active episode under the existing recipient and thread ordering
+and retains the existing cutoff. Repeating a clear succeeds when the episode is already absent. Remuting
+creates a new ID, so an older command cannot clear the replacement. Neither operation changes historical
+notices, subscriptions, or required notification delivery.
+
 Each item contains its installed kind, a current actor projection, current board/thread labels where disclosed, an
 exact target action, a one-item seen action and `unread`. Current actor names come from bounded Accounts identity observations on this
 request; admitted avatar summaries come independently from Content Media; deleted or unavailable actors have the explicit `Former or unavailable account` form. Moderation notices use
@@ -1978,6 +1990,23 @@ the Board's Realm or Global Board can choose one exact current reply revision or
 Each change checks the selection ID and a successful withdrawal retains a new selection ID. The reading page
 shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
 reader links to the exact revision. Votes and ratings are independent.
+
+The same setting enables public question states in the Board reading and discussion-search responses. The native
+list and search accept an optional `questionStatus` operand and return `questions` for the configured Board,
+including an empty array when the page contains no classified questions. Other Boards omit `questions` and reject
+the operand. Questions and replies must pass current anonymous disclosure. `answered` means the exact selected
+reply revision remains publicly readable. Otherwise a current public reply yields `unaccepted`, and an exhausted
+native reply range with no such reply yields `no-public-replies`. Protected replies and inaccessible revisions
+contribute no public witness. Clearing or losing public access to a selection reclassifies the thread on the next
+read. The status payload carries the thread ID and status.
+
+The predicate runs inside native Board candidate selection, before an admitted row uses a page slot. It uses the
+same candidate order, text predicate, pin cohort, and raw frontier as the existing lists. A filtered search
+examines one bounded candidate round. A sparse page may carry a continuation. Both chronological and ranked
+cursors bind the selected question status. The producer reads
+indexed reply keys in fixed chunks up to a positive witness or exhaustion under the request deadline and confirms
+the selection, the public Post witnesses, and the thread home's position. A changed source or an unavailable read
+requires a retry. Reply pages and reaction or activity projections supply no status authority.
 
 ### Public review discovery
 
@@ -5073,6 +5102,24 @@ receipt-key fixture, matching the native HTTP fixture. Existing projection tests
 workspace declaration publication covers compiler-only query annotations without adding a mirrored runtime test.
 
 ## Native Knowledge first loop
+
+### Publication preview and confirmation
+
+`GET /v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/documents/{documentId}/publication-preview` uses
+current owner authority with `account:update`. The request names the selected revision, observed head and observed
+public pointer. The owner receives the prospective shared public projection and a digest in a private response.
+The digest binds the source identity, lifecycle generation and current projection policy. Previewing never writes
+a public selection, an outbox event or a media retention marker.
+
+Positive `publication:select` requires the preview digest. Replay checks the exact native receipt under the current
+owner fence before re-projecting. Fresh selection runs the same preview checks and compares the locked head, pointer
+and lifecycle generation. Withdrawal uses its existing pointer and head preconditions.
+
+- Touches: the exact owner, notebook path, saved revision, public associations, one-hop references and admitted images.
+- Bound: at most 65 source Subjects, 64 reference entries and 32 managed images per projection. The command adds one
+  exact receipt lookup and rechecks policy once per attempt. No private tree or outgoing target references are loaded.
+- Growth check: the mounted preview, public reading and Media cases use the same fixed source neighborhood. Preview
+  additionally verifies zero changes to publication rows, selection, receipt and outbox, and exact media retention.
 
 `knowledgeRoutes` mounts native account-home notebooks, private documents and immutable canonical revisions.
 Writes use `account:update`, native receipts and structure/head/publication CAS; owner reads use `account:read`.

@@ -1535,7 +1535,7 @@ async function disclose(
   subjectScope?: { subjectId: string; placeId: string },
   threadReference = threadDetail,
   beforeFinal?: () => Promise<void>,
-  metadataOnly: false | 'draft' | 'post' = false,
+  metadataOnly: false | 'draft' | 'post' | 'opening' = false,
   retain?: RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>,
   opening?: ScopedOpening,
 ): Promise<Anchored<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | null>> {
@@ -1675,10 +1675,16 @@ async function disclose(
         board: { id: board.value!.id, title: board.value!.title?.slice(0, 512) ?? null, realmId: board.value!.realmId },
       };
     }
-    if (metadataOnly === 'post') {
+    if (metadataOnly === 'post' || metadataOnly === 'opening') {
       const post = current.posts[0];
       const revision = current.revision;
       if (erased || withheld || revision.availability !== 'available') return null;
+      if (
+        metadataOnly === 'opening' &&
+        (current.thread.availability !== 'available' ||
+          (current.thread.visibility !== 'published' && current.thread.visibility !== 'protected'))
+      )
+        return null;
       if (revision.sha256 === null) throw new Error('Live revision is missing its body digest');
       return {
         id: post.id,
@@ -2133,6 +2139,31 @@ export async function readThread(
       )) as Anchored<ThreadView | null>,
   );
 }
+
+/** Apply the exact Thread and opening checks without reading the document or resolving citations. */
+export async function readThreadOpeningMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  context: ReadContext,
+): Promise<NativePostMetadata | null> {
+  const observed = await withRealmDisclosureScope(() =>
+    disclose(
+      dependencies,
+      threadId,
+      context,
+      undefined,
+      undefined,
+      true,
+      undefined,
+      undefined,
+      true,
+      undefined,
+      'opening',
+    ),
+  );
+  const value = observed.value;
+  return value && 'documentKind' in value && 'sha256' in value ? value : null;
+}
 /** Subject listings use the same final thread, post, board and Access checks as exact thread reads, then
  * confirm the current subject reference and board's current Global/Realm placement in that snapshot. */
 export async function readSubjectThread(
@@ -2513,6 +2544,29 @@ export async function readPostMetadata(
   revisionId?: RevisionId,
   retain?: RetainContentRead<NativePostMetadata>,
 ): Promise<Anchored<NativePostMetadata | null>> {
+  return readNativePostMetadata(dependencies, threadId, postId, context, revisionId, false, retain);
+}
+
+/** Current metadata under the same ancestry rules as the thread's reply list. */
+export async function readThreadReplyMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  postId: PostId,
+  context: ReadContext,
+  retain?: RetainContentRead<NativePostMetadata>,
+): Promise<Anchored<NativePostMetadata | null>> {
+  return readNativePostMetadata(dependencies, threadId, postId, context, undefined, true, retain);
+}
+
+async function readNativePostMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  postId: PostId,
+  context: ReadContext,
+  revisionId: RevisionId | undefined,
+  threadReference: boolean,
+  retain?: RetainContentRead<NativePostMetadata>,
+): Promise<Anchored<NativePostMetadata | null>> {
   if (route(postId) !== route(threadId) || (revisionId !== undefined && route(revisionId) !== route(threadId)))
     return snapshot(dependencies, threadId, context, async () => null);
   return withRealmDisclosureScope(
@@ -2526,7 +2580,7 @@ export async function readPostMetadata(
         false,
         undefined,
         undefined,
-        false,
+        threadReference,
         undefined,
         'post',
         retain as unknown as

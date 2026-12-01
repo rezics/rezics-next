@@ -1,7 +1,8 @@
 # Personal list import
 
 Web provides signed-in visits for a person's own VNDB XML, [AniList JSON](personal-anilist-import.md),
-[MAL XML](personal-mal-import.md) and [Bangumi export](personal-bangumi-import.md). This guide owns shared review,
+[MAL XML](personal-mal-import.md), [Bangumi export](personal-bangumi-import.md) and
+[Goodreads CSV](../../../../docs/library-import-goodreads.md). This guide owns shared review,
 consent and retry admission; those provider guides retain their format-specific presentation and native bounds.
 Each visit binds its installed typed `libraryImports` provider methods. Native owners supply parsing, bounds,
 matching, review, apply and retention. The visits show bounded native pages, match states and private source evidence;
@@ -19,6 +20,12 @@ and retire late reads, including independent score reads from a replaced upload.
 First, Previous, Next in keyboard order; each successful read focuses its page status, including a same-page retry.
 Failed movement leaves explicit retry and recovery controls. No prefetch or ordinal
 arithmetic supplies a predecessor.
+
+Goodreads uses the same bounded coordinate history and reads the addressed page from its in-memory CSV through the
+generated native preview. A new page retires local review authority, and confirmation includes only its explicitly
+reviewed rows. Skip, retain and acknowledged results follow the current file by source row. While confirmation is
+uncertain, the visit offers only the frozen apply request for retry. The shared browser-observation lifecycle retires
+the file and unacknowledged choices on departure, credential change or locale change.
 
 Navigation design sources: this owner; the declared AniList/Bangumi controllers and all three page/review owners;
 their port contracts and installed native page adapters (`anilist({importId}).get`, `bangumi({uploadId}).get`,

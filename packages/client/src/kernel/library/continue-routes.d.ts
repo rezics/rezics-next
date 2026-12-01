@@ -7243,7 +7243,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     }>;
     response: {
         readonly 200: import("typebox").TUnsafe<Readonly<{
-            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
             next: string | null;
         }>>;
         readonly 400: import("typebox").TObject<{
@@ -7344,7 +7344,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     };
     status: import("elysia").SelectiveStatus<{
         readonly 200: Readonly<{
-            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
             next: string | null;
         }>;
         readonly 400: {
@@ -7405,7 +7405,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     }>;
     problem: import("elysia").SelectiveProblem<{
         readonly 200: Readonly<{
-            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
             next: string | null;
         }>;
         readonly 400: {
@@ -7473,7 +7473,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
         }>;
         response: {
             readonly 200: import("typebox").TUnsafe<Readonly<{
-                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
                 next: string | null;
             }>>;
             readonly 400: import("typebox").TObject<{
@@ -7611,7 +7611,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     readonly authorize: (resource: import("../request/access.ts").Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<import("../request/access.ts").AccessCheck>;
     readonly authorizeCommand: (resource: import("../request/access.ts").Resource, denied: () => Error) => Promise<import("../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<Readonly<{
-    subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+    subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
     next: string | null;
 }>>, {
     query: import("typebox").TObject<{
@@ -7622,7 +7622,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
     }>;
     response: {
         readonly 200: import("typebox").TUnsafe<Readonly<{
-            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+            subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
             next: string | null;
         }>>;
         readonly 400: import("typebox").TObject<{
@@ -7722,7 +7722,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
         };
         status: import("elysia").SelectiveStatus<{
             readonly 200: Readonly<{
-                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
                 next: string | null;
             }>;
             readonly 400: {
@@ -7783,7 +7783,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
         }>;
         problem: import("elysia").SelectiveProblem<{
             readonly 200: Readonly<{
-                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+                subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
                 next: string | null;
             }>;
             readonly 400: {
@@ -7854,7 +7854,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
             };
             response: {
                 readonly 200: Readonly<{
-                    subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/summaries.ts").SubjectSummary>[];
+                    subjects: readonly import("./contract/continue.ts").ContinueSubject<import("../semantic/index.ts").SubjectSummary>[];
                     next: string | null;
                 }>;
                 readonly 400: {

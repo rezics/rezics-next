@@ -19,6 +19,7 @@ function documentInput() {
 }
 
 export const KnowledgeIdSchema = UUID;
+const sha256 = t.String({ pattern: '^[0-9a-f]{64}$' });
 const notebookTitle = t.String({ minLength: 1, maxLength: 256 });
 export const KnowledgeNotebookCreateSchema = t.Object(
   { subjectId: UUID, title: notebookTitle },
@@ -53,12 +54,16 @@ export function KnowledgeDocumentReviseSchema() {
     t.Object({ ...documentInput(), expectedHeadRevisionId: UUID }, { additionalProperties: false }),
   );
 }
-export const KnowledgePublicationSchema = t.Object(
-  {
-    expectedHeadRevisionId: UUID,
-    expectedPublicationId: t.Union([UUID, t.Null()]),
-    revisionId: t.Union([UUID, t.Null()]),
-  },
+const publicationPreconditions = {
+  expectedHeadRevisionId: UUID,
+  expectedPublicationId: t.Union([UUID, t.Null()]),
+};
+export const KnowledgePublicationSchema = t.Union([
+  t.Object({ ...publicationPreconditions, revisionId: t.Null() }, { additionalProperties: false }),
+  t.Object({ ...publicationPreconditions, revisionId: UUID, previewSha256: sha256 }, { additionalProperties: false }),
+]);
+export const KnowledgePublicationPreviewQuerySchema = t.Object(
+  { expectedHeadRevisionId: UUID, expectedPublicationId: t.Optional(UUID), revisionId: UUID },
   { additionalProperties: false },
 );
 export const KnowledgeExactReadQuerySchema = t.Object(
@@ -204,6 +209,22 @@ export function KnowledgePublicDocumentSchema() {
           },
           { additionalProperties: false },
         ),
+      },
+      { additionalProperties: false },
+    ),
+  );
+}
+export function KnowledgePublicationPreviewSchema() {
+  return memoizedValue(KnowledgePublicationPreviewSchema, () =>
+    t.Object(
+      {
+        document: t.Object(
+          { ...byteDocument(), sourceSha256: sha256, subjectId: UUID },
+          { additionalProperties: false },
+        ),
+        expectedHeadRevisionId: UUID,
+        expectedPublicationId: t.Union([UUID, t.Null()]),
+        previewSha256: sha256,
       },
       { additionalProperties: false },
     ),

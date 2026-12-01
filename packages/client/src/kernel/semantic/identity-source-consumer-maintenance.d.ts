@@ -55,6 +55,8 @@ export declare function withIdentitySourceConsumerMaintenance<T>(deps: Readonly<
     registry?: HistoryRegistry;
     selectedHistoryJob?: string;
     independentSearchWriter?: true;
+    independentSearchReceiver?: true;
+    independentLibraryReceiver?: true;
 }>, context: Readonly<{
     deadline: number;
 }>, body: (funded: IdentitySourceConsumerMaintenanceContext) => Promise<T>): Promise<T>;

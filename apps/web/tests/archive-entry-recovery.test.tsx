@@ -26,7 +26,7 @@ test('Library offers a distinct signed-in archive recovery destination beside ex
     match: 'exact',
     group: 'personal',
   });
-  for (const href of ['export', 'import-anilist', 'import-bangumi', 'import-mal', 'import-vndb']) {
+  for (const href of ['export', 'import-anilist', 'import-bangumi', 'import-goodreads', 'import-mal', 'import-vndb']) {
     const operation = libraryNavigation.find((item) => item.href === `/library/${href}`)?.operation;
     expect(operation).toBeDefined();
     expect(operationIsAdmitted(operation!, ['personal_library'])).toBe(false);

@@ -54,6 +54,11 @@ Decision: the authored visit keeps public selected-text reading independent from
 
 ### Prepare and recover an authored contribution
 
+Authors can find their own withdrawn proposals under **Settings → Account → Withdrawn catalogue proposals**.
+The private list shows the current Subject name and the original property, withdrawal time and recovery deadline.
+Open a row to confirm the existing exact restore action. Current authority and the recovery deadline still apply.
+The public Changes view and selected facts keep their existing disclosure rules.
+
 - Touches: one current Subject, admitted release, selected public document read, one fixed Global Context action projection and the exact candidate comparison with bounded document disclosure.
 - Bound: preserve the existing two-MiB document preview/body ceiling, candidate-page cap, and native command limits; no cited-content fetching, paragraph permission reads, or candidate-history enumeration. Local draft and preview bytes are bounded independently from database plans.
 - Growth check: hold one released Type, one admitted document and one candidate fixed while unrelated documents, candidate histories and grants grow; account for Access preparation, exact candidate readback and final public disclosure with the existing authored native fixture.

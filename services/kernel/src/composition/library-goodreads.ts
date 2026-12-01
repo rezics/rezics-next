@@ -1,3 +1,4 @@
+import { canonicalLanguageKey } from '@rezics/definitions';
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -65,15 +66,22 @@ export function createGoodreadsCatalogueReader({ pool, access, routeKey, search,
     if (!title) return { complete: true, editions: [] };
     if (!search) return { complete: false, editions: [] };
 
-    // The native title window is ranked and bounded. It can supply exact-label candidates even when it has more pages.
-    // A public current summary confirms access after ranking. Matching all disclosed labels keeps locale preference from
-    // excluding an exact title in another language.
+    // The ranked window can offer exact matches even when it has another page. Check the current public
+    // summary so an older indexed label cannot supply the title match.
+    const preferredLanguages = [
+      ...new Set(languages.map(canonicalLanguageKey).filter((language) => language !== null)),
+    ];
     try {
       const active = await boundedActiveRelease(pool, deadline, () => new ProblemError('deadline_exceeded'));
       if (!active) return { complete: false, editions: [] };
       const result = await executeCatalogueSearch({
         search,
-        body: { text: row.title, filter: { type: { in: ['bf:Instance'] } }, limit: MAX_ISBN_EDITIONS },
+        body: {
+          text: row.title,
+          filter: { type: { in: ['bf:Instance'] } },
+          limit: MAX_ISBN_EDITIONS,
+          languages: preferredLanguages,
+        },
         now: clock().getTime(),
         active,
         actor,
@@ -81,10 +89,10 @@ export function createGoodreadsCatalogueReader({ pool, access, routeKey, search,
         catalogue,
         context: { scope: { access, actor, routeKey, deadline }, deadline },
       });
-      const editions = result.subjects.flatMap(({ id, type, labels, summary }) => {
+      const editions = result.subjects.flatMap(({ id, type, summary }) => {
         if (type !== 'bf:Instance' || summary?.type !== 'bf:Instance' || summary.id !== id) return [];
-        const label = Object.values(labels).find((value) => titleKey(value) === title);
-        return label === undefined ? [] : [{ id, label }];
+        const label = summary.label?.value;
+        return label && titleKey(label) === title ? [{ id, label }] : [];
       });
       const complete = result.next === null && (result.freshness?.state ?? 'current') === 'current';
       return { complete, editions };
