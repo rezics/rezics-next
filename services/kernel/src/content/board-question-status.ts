@@ -22,7 +22,9 @@ type QuestionSource = {
 type ReplyKey = {
   createdAt: string;
   postId: string;
-  headRevisionId: string;
+  headRevisionId: string | null;
+  availability: string;
+  visibility: string;
 };
 type RetainedPost = Parameters<RetainContentRead<NativePostMetadata>>[0];
 
@@ -65,11 +67,10 @@ function readReplyKeys(
   after: Pick<ReplyKey, 'createdAt' | 'postId'>,
 ) {
   return client.query<ReplyKey>(
-    `SELECT post_id AS "postId", head_revision_id AS "headRevisionId",
+    `SELECT post_id AS "postId", head_revision_id AS "headRevisionId", availability, visibility,
             to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
      FROM content.post
      WHERE route=$1 AND thread_id=$2 AND post_id<>$3
-       AND availability='available' AND visibility='published' AND NOT author_erased
        AND (created_at, post_id) > ($4::timestamptz, $5::uuid)
      ORDER BY created_at, post_id
      LIMIT $6`,
@@ -142,6 +143,8 @@ export async function readBoardQuestionStatus(
     );
     requireSameSourcePosition(source.anchor, page.anchor);
     for (const candidate of page.value.rows) {
+      if (!candidate.headRevisionId || candidate.availability !== 'available' || candidate.visibility !== 'published')
+        continue;
       let retainReply!: RetainedPost;
       const reply = await readThreadReplyMetadata(dependencies, threadId, candidate.postId, context, (retain) => {
         retainReply = retain;
