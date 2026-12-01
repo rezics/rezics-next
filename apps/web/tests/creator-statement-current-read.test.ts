@@ -20,7 +20,22 @@ let token = 'current-list-viewer';
 let preparation: 'active' | 'absent' | 'unavailable' = 'active';
 let preparations = 0;
 const responseHeaders = new Headers();
-mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  createIsomorphicFn() {
+    let server: (...args: unknown[]) => unknown = () => undefined;
+    const chain = {
+      server(handler: typeof server) {
+        server = handler;
+        return chain;
+      },
+      client() {
+        return (...args: unknown[]) => server(...args);
+      },
+    };
+    return chain;
+  },
+}));
 mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => currentRequest,
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
@@ -50,6 +65,7 @@ const { readCreatorStatements, readCreatorStatement } = await import('../src/che
 const { viewerCredential } = await import('../src/session/request');
 const { CreatorStatementsPage, StatementAmount } = await import('../src/checkout/creator-statements-page');
 const { CreatorStatementPage } = await import('../src/checkout/creator-statement-page');
+const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 
 test('default private statement reads use current credentials without caching or redirects and conceal refused preparation and native denial', async () => {
   const calls: Request[] = [];
@@ -178,7 +194,11 @@ test('default private statement reads use current credentials without caching or
 
 async function render(page: ReactElement): Promise<string> {
   const root = createRootRoute({ component: () => page });
-  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
+  const router = createRouter({
+    routeTree: root,
+    history: createMemoryHistory({ initialEntries: ['/en'] }),
+    rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
+  });
   await router.load();
   return renderToString(createElement(RouterProvider, { router }));
 }
@@ -197,7 +217,7 @@ test('pending detail keeps the requested statement and exact list return page', 
   }
 });
 
-test('healthy captured USD/EUR and negative lines format while historical money stays unavailable with external-payment evidence intact', async () => {
+test('captured USD/EUR and negative lines format while unknown historical units preserve raw amounts and payment evidence', async () => {
   const list = await render(
     createElement(CreatorStatementsPage, {
       locale: 'en',
@@ -248,15 +268,17 @@ test('healthy captured USD/EUR and negative lines format while historical money 
       },
     }),
   );
-  expect(historicalList).toContain('Amount unavailable');
+  const retainedAmount = 'Recorded amount 675 USD. The unit meaning is unknown.';
+  expect(historicalList).toContain(retainedAmount);
   expect(historicalList).not.toContain('$6.75');
-  expect(historical).toContain('Amount unavailable');
+  expect(historical).toContain(retainedAmount);
   expect(historical).not.toContain('$6.75');
   expect(historical).not.toContain('$7.50');
+  expect(historical).toContain('Recorded amount 750 USD. The unit meaning is unknown.');
   expect(historical).toContain(historicalCreatorStatementFixture.paidReference!);
   expect(historical).toContain(historicalCreatorLineFixture.balanceTransactionId);
   expect(historical).toContain('does not confirm that you received the payment');
   expect(renderToString(createElement(StatementAmount, { value: 675, currency: 'usd', locale: 'en' }))).toContain(
-    'Amount unavailable',
+    retainedAmount,
   );
 });
