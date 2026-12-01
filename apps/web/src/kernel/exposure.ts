@@ -18,6 +18,7 @@ export const operationGroups = {
   'knowledge_notebook.structure_history': 'knowledge_notebook.structure_history',
   'knowledge_document.private_read': 'knowledge_document.private_read',
   'knowledge_document.history': 'knowledge_document.history',
+  'knowledge_document.backlinks': 'knowledge_document.backlinks',
   'knowledge_document.compare': 'knowledge_document.compare',
   'knowledge_document.lifecycle': 'knowledge_document.lifecycle',
   'knowledge_document.trash': 'knowledge_document.trash',

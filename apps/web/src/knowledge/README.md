@@ -110,6 +110,21 @@ acceptance remain unverified until the separate integration verifier runs them; 
 Existing focus-return assertions use keyboard activation; pointer actions assert no requested heading focus. The
 exact-pair fixture spans pages and retries the same operands while retaining its draft and original-save assertions.
 
+### Exact revision backlinks
+
+A saved history row lets the owner find current saved documents that cite or copy that exact revision. Start with
+the current notebook or explicitly select one from the existing owned notebook inventory. The saved row supplies the
+revision ID and immutable digest. One explicit action reads at most twenty matches from the native operation. A sparse
+page keeps More, a failed read can retry the same cursor, and stale pagination restarts with the same target and notebook.
+The selected history row, source notebook, matches and cursor live within the editor visit and clear on owner, exposure,
+address or locale replacement. The draft stays in the existing editor throughout.
+
+Each result shows the reference role or copy provenance and identifies the matched saved source revision in its details.
+The source link opens the source document's current editor and obtains fresh access through the ordinary private route.
+No source document body is fetched while browsing backlinks. The mounted history regression and generated-client wire
+test cover exact operands, bounded traversal, draft retention and retirement. The Kernel scenario covers cross-notebook
+citation and copy, independent historical selections, scoped continuation, unauthorized reads and source trash.
+
 ## Private document lifecycle
 
 The private document URL reads native lifecycle metadata before opening the existing editor. The signed-in viewer

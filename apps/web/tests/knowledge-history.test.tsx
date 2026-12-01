@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { serializeDocument } from '@rezics/document';
+import english from '../messages/en.json';
 import { harness, viewer, csrfToken, credential, access } from './knowledge-history-harness';
 import {
   knowledgeBody,
@@ -9,6 +10,7 @@ import {
 } from '../src/stories/content/knowledge/knowledge-document-fixtures';
 import type { KnowledgePrivateOperations } from '../src/knowledge/private-page';
 import type { KnowledgePrivateHead } from '../src/knowledge/private-knowledge';
+import type { KnowledgeBacklinksRead, KnowledgeBacklinksRequest } from '../src/knowledge/backlinks-read';
 import type {
   KnowledgeHistoryComparison,
   KnowledgeHistoryRead,
@@ -89,6 +91,187 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+const otherNotebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000018';
+const citingDocumentId = '0192f3a0-6c1e-7b2a-9d4e-000000000019';
+const copyDocumentId = '0192f3a0-6c1e-7b2a-9d4e-000000000020';
+const backlinksAccess = { ...access, backlinks: 'available' as const };
+
+function savedRevisionBacklinks(revisionId: string): HTMLButtonElement {
+  const row = [...document.querySelectorAll('#knowledge-revisions ol > li')].find((candidate) =>
+    candidate.textContent?.includes(`Saved ${revisionId}`),
+  );
+  const button = [...(row?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+    (candidate) => candidate.textContent?.trim() === 'Backlinks',
+  );
+  if (!button) throw new Error(`Backlinks control missing for ${revisionId}`);
+  return button;
+}
+
+function backlinkRows(title: string, next: string | null = null): KnowledgeBacklinksRead {
+  return {
+    state: 'ready',
+    page: {
+      items: [
+        {
+          documentId: citingDocumentId,
+          revisionId: revisionA,
+          title,
+          sha256: 'c'.repeat(64),
+          references: [{ referenceId: 'citing-saved', role: 'uses', sourceBlockId: 'passage' }],
+          copiedFromTarget: false,
+        },
+        {
+          documentId: copyDocumentId,
+          revisionId: revisionC,
+          title: 'Private copy of the original',
+          sha256: 'd'.repeat(64),
+          references: [],
+          copiedFromTarget: true,
+        },
+      ],
+      next,
+    },
+  };
+}
+
+test('history finds exact saved backlinks without editing the draft and browses one owned source notebook at a time', async () => {
+  const mounted = await harness();
+  const requests: KnowledgeBacklinksRequest[] = [];
+  const notebookCursors: (string | null)[] = [];
+  const next = 'sparse +/= backlinks';
+  let retried = false;
+  const ops = operations({
+    backlinks: {
+      read: async (observed, request, expected) => {
+        expect(observed).toEqual({ notebookId, documentId });
+        expect(expected).toEqual({ viewer, csrfToken });
+        requests.push(request);
+        if (request.sourceNotebookId === notebookId && request.cursor === null)
+          return { state: 'ready', page: { items: [], next } };
+        if (request.sourceNotebookId === notebookId && !retried) {
+          retried = true;
+          throw new TypeError('temporary transport failure');
+        }
+        if (request.cursor !== null && request.sourceNotebookId === otherNotebookId)
+          return { state: 'stale', status: 409 };
+        return request.sourceNotebookId === notebookId
+          ? backlinkRows('Exact citing source')
+          : backlinkRows('Cites from the other notebook', 'changed continuation');
+      },
+      readNotebooks: async (cursor, expected) => {
+        expect(expected).toEqual({ viewer, csrfToken });
+        notebookCursors.push(cursor);
+        return {
+          state: 'ready',
+          page: {
+            kind: 'owned',
+            notebooks:
+              cursor === null
+                ? []
+                : [
+                    {
+                      notebookId: otherNotebookId,
+                      title: 'Second private notebook',
+                      subjectId: knowledgeSubjectId,
+                      structureRevisionId: revisionC,
+                      createdAt: '2026-11-01T12:00:00.000Z',
+                    },
+                  ],
+            next: cursor === null ? 'notebooks +/= more' : null,
+          },
+        };
+      },
+    },
+  });
+  try {
+    const view = await mounted.mount(address, ops, backlinksAccess);
+    const title = await view.findInput('Document title');
+    await view.setInput(title, 'Unpublished local edit');
+    await view.click(view.button('Open revision history'));
+    await view.findText(`Saved ${revisionB}`);
+    expect({ requests, notebookCursors }).toEqual({ requests: [], notebookCursors: [] });
+    await view.activate(savedRevisionBacklinks(revisionB));
+    expect(requests).toEqual([]);
+    await view.click(view.button('Find backlinks'));
+    await view.findText('No backlinks on this page. More may follow.');
+    await view.click(view.button('More'));
+    await view.findText('Backlinks are unavailable.');
+    await view.click(view.button('Retry this page'));
+    await view.findText('Exact citing source');
+    view.expectText('Copied this revision');
+    view.expectLink(`/knowledge/notebooks/${notebookId}/documents/${citingDocumentId}`);
+    const first = { revisionId: revisionB, sha256: 'a'.repeat(64), sourceNotebookId: notebookId, cursor: null };
+    expect(requests).toEqual([first, { ...first, cursor: next }, { ...first, cursor: next }]);
+
+    await view.click(view.button('Choose another notebook'));
+    await view.findText('No available rows on this page.');
+    await view.click(view.button('More'));
+    await view.click(view.button('Second private notebook'));
+    view.expectMissingText('Exact citing source');
+    expect(notebookCursors).toEqual([null, 'notebooks +/= more']);
+    expect(requests).toHaveLength(3);
+    await view.click(view.button('Find backlinks'));
+    await view.findText('Cites from the other notebook');
+    view.expectLink(`/knowledge/notebooks/${otherNotebookId}/documents/${citingDocumentId}`);
+    await view.click(view.button('More'));
+    await view.findText('This backlink page has changed.');
+    view.expectMissingText('Cites from the other notebook');
+    await view.click(view.button('Start over'));
+    await view.findText('Cites from the other notebook');
+    expect(requests.slice(3)).toEqual([
+      { ...first, sourceNotebookId: otherNotebookId },
+      { ...first, sourceNotebookId: otherNotebookId, cursor: 'changed continuation' },
+      { ...first, sourceNotebookId: otherNotebookId },
+    ]);
+    await view.click(view.button('Return to draft'));
+    expect(title.value).toBe('Unpublished local edit');
+    view.expectMissingText('Cites from the other notebook');
+    expect(JSON.stringify(mounted.cachedValues())).not.toContain('Cites from the other notebook');
+  } finally {
+    await mounted.close();
+  }
+});
+
+test('changing saved revision or account visit retires in-flight backlink results immediately', async () => {
+  const mounted = await harness();
+  const first = deferred<KnowledgeBacklinksRead>();
+  const second = deferred<KnowledgeBacklinksRead>();
+  const requests: KnowledgeBacklinksRequest[] = [];
+  const ops = operations({
+    backlinks: {
+      read: async (_address, request) => {
+        requests.push(request);
+        return request.revisionId === revisionB ? first.promise : second.promise;
+      },
+      readNotebooks: async () => ({ state: 'unavailable' }),
+    },
+  });
+  try {
+    const view = await mounted.mount(address, ops, backlinksAccess);
+    await view.click(view.button('Open revision history'));
+    await view.findText(`Saved ${revisionB}`);
+    await view.click(savedRevisionBacklinks(revisionB));
+    await view.click(view.button('Find backlinks'));
+    await view.click(savedRevisionBacklinks(revisionA));
+    await view.click(view.button('Find backlinks'));
+    first.resolve(backlinkRows('Late row from another revision'));
+    await mounted.flush();
+    view.expectMissingText('Late row from another revision');
+    await mounted.replace(address, ops, { ...backlinksAccess, owner: 'replaced-session', backlinks: 'denied' });
+    second.resolve(backlinkRows('Late row from the former visit'));
+    await mounted.flush();
+    view.expectMissingText('Late row from the former visit');
+    await view.click(view.button('Open revision history'));
+    await view.findText(`Saved ${revisionB}`);
+    view.expectMissingText('Backlinks');
+    expect(requests.map(({ revisionId }) => revisionId)).toEqual([revisionB, revisionA]);
+  } finally {
+    first.resolve({ state: 'retired' });
+    second.resolve({ state: 'retired' });
+    await mounted.close();
+  }
+});
+
 test('history reads one replacing page per action, preserves sparse continuation and retries the attempted opaque cursor', async () => {
   const mount = await harness();
   const cursors: Array<string | null> = [];
@@ -120,7 +303,7 @@ test('history reads one replacing page per action, preserves sparse continuation
     expect(cursors).toEqual([null]);
     await view.click(view.button('More revisions'));
     await view.findText('Revision history is unavailable.');
-    await view.click(view.button('Retry this visit'));
+    await view.click(view.button(english.knowledge_private_retry));
     await view.findText('This history cursor has changed.');
     expect(cursors).toEqual([null, 'opaque +/= cursor', 'opaque +/= cursor']);
     await view.click(view.button('Restart history'));
@@ -171,7 +354,7 @@ test('Previous rereads exact cursors, retries a failed traversal and stops at th
     await view.click(view.button('Previous revisions'));
     await view.findText('Revision history is unavailable.');
     view.expectMissingText('Page 22');
-    await view.click(view.button('Retry this visit'));
+    await view.click(view.button(english.knowledge_private_retry));
     await view.findText('Page 21');
     expect(cursors.slice(-2)).toEqual(['page-21', 'page-21']);
     await view.click(view.button('More revisions'));
@@ -254,7 +437,7 @@ test('exact comparison return retains the draft and publication selection; uncer
     await view.setInput(title, 'Retained local words');
     await view.click(view.button('Review saved version'));
     await view.click(view.button('Save revision'));
-    await view.findText('The command outcome is unknown.');
+    await view.findText(english.knowledge_private_uncertain);
     await view.click(view.button('Open revision history'));
     await view.findText(`Saved ${revisionB}`);
     await view.click(view.radio('left', revisionB));
@@ -285,7 +468,7 @@ test('exact comparison return retains the draft and publication selection; uncer
     expect(title.value).toBe('Retained local words');
     expect(title.disabled).toBe(true);
     expect(view.button('Publish this exact version')).toBeDefined();
-    await view.click(view.button('Retry exact command'));
+    await view.click(view.button(english.knowledge_private_retry_exact));
     expect(saves).toHaveLength(2);
     expect(saves[0]).toBe(saves[1]);
     expect(readCalls).toBe(1);
@@ -383,11 +566,11 @@ test('two editors resolve a stale-head save only after exact comparison, explici
     await first.setInput(firstTitle, 'First editor saved');
     await second.setInput(secondTitle, 'Second editor retained');
     await first.click(first.button('Save revision'));
-    await first.findText('The current private head matches the acknowledged revision.');
+    await first.findText(english.knowledge_private_readback_confirmed);
     await second.click(second.button('Save revision'));
-    await second.findText('The document changed on the server.');
+    await second.findText(english.knowledge_private_conflict);
     await second.click(second.button('Read current version again'));
-    await second.findText('Review current server version');
+    await second.findText(english.knowledge_private_review_current_head);
     await second.click(second.button('Compare saved base and current head'));
     await second.findText('This is your retained local writing, not a saved revision.');
     expect(pairs).toEqual([{ leftRevisionId: revisionA, rightRevisionId: revisionB }]);
@@ -395,10 +578,10 @@ test('two editors resolve a stale-head save only after exact comparison, explici
     expect(secondTitle.value).toBe('Second editor retained');
     await second.click(second.button('Return to draft'));
     expect(second.button('Review current version before saving').disabled).toBe(true);
-    await second.click(second.button('Use this reviewed version as the new base'));
+    await second.click(second.button(english.knowledge_private_use_reviewed_head));
     expect(intents).toHaveLength(2);
     await second.click(second.button('Save revision'));
-    await second.findText('The current private head matches the acknowledged revision.');
+    await second.findText(english.knowledge_private_readback_confirmed);
     expect(intents[2]!.expectedHeadRevisionId).toBe(revisionB);
     expect(intents[2]!.title).toBe('Second editor retained');
     expect(current.revisionId).toBe(revisionC);
