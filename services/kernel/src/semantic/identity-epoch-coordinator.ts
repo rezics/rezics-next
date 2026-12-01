@@ -34,7 +34,11 @@ import {
 import { stepIdentityEpochMapping } from './identity-epoch-mapping.ts';
 import { identityEpochStore } from './identity-adapters/index.ts';
 import { identityJobPartition } from './identity-adapters/identity-epoch-contract.ts';
-import { IdentityEpochStoreError, LibraryIdentityWorkAdvanced } from './contract/identity-errors.ts';
+import {
+  IdentityEpochStoreError,
+  LibraryIdentityWorkAdvanced,
+  LibraryIdentityWorkPending,
+} from './contract/identity-errors.ts';
 import { registeredSemanticDomain } from './adapters/registry.ts';
 import control from './identity-epoch-coordinator-control.sql';
 import { withReadTransaction } from './read.ts';
@@ -208,6 +212,8 @@ export function registerIdentityEpochCoordinator(
           } catch (error) {
             if (step === 'library-private-follow-counts' && error instanceof LibraryIdentityWorkAdvanced)
               return { libraryAdvanced: true as const };
+            if (step === 'library-private-follow-counts' && error instanceof LibraryIdentityWorkPending)
+              return { libraryPending: true as const };
             throw error;
           }
           return {
@@ -292,6 +298,7 @@ export function registerIdentityEpochCoordinator(
           // Every turn reads current control. The writer independently proves the producer's exact
           // request before advancing one native page. A new segment always starts with the producer.
           const result: ProducerPage = writerPage ?? (await produce(job, next));
+          if ('libraryPending' in result) break;
           if ('libraryAdvanced' in result) {
             previous = null;
             continue;

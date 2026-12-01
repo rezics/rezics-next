@@ -4,7 +4,8 @@ SELECT j.scope_digest,f.after_unit,f.active_unit,f.disposition,f.after_partition
        f.completion_transaction_id::text,
        EXISTS (SELECT 1 FROM library.identity_epoch_mapping_follow_original_handoff withheld
         WHERE (withheld.partition_no,withheld.job_id,withheld.job_epoch)=(j.partition_no,j.job_id,j.epoch)
-        LIMIT 1) AS foreign_original
+          AND (f.foreign_verified_eof IS DISTINCT FROM true OR withheld.unit>f.foreign_verified_after)
+       ) AS foreign_pending
 FROM semantic.identity_epoch_job j
 JOIN semantic.identity_epoch_control control
   ON (control.partition_no,control.pending_job,control.pending_epoch)=(j.partition_no,j.job_id,j.epoch)

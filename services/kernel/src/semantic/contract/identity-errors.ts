@@ -16,3 +16,10 @@ export class LibraryIdentityWorkAdvanced extends IdentityEpochStoreError {
     super('identity_epoch_unavailable', detail);
   }
 }
+
+/** The fixed Library participant still needs committed foreign Follow coverage. */
+export class LibraryIdentityWorkPending extends IdentityEpochStoreError {
+  constructor(detail: string) {
+    super('identity_epoch_unavailable', detail);
+  }
+}

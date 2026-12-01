@@ -15,7 +15,7 @@ import type {
   IdentityNativeReceipt,
   IdentityStepProgress,
 } from '../semantic/identity-epoch-contract.ts';
-import { LibraryIdentityWorkAdvanced } from '../semantic/contract/identity-errors.ts';
+import { LibraryIdentityWorkAdvanced, LibraryIdentityWorkPending } from '../semantic/contract/identity-errors.ts';
 import {
   bindSemanticProducerRoles,
   identityEpochStore,
@@ -1665,8 +1665,9 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
         advanced.state === 'canonical-progress'
       )
         throw new LibraryIdentityWorkAdvanced(`${sixDriverPending} (${advanced.state})`);
-      if (advanced.state !== 'closed' && advanced.state !== 'foreign-follow-candidate')
-        throw unavailable(`${sixDriverPending} (${advanced.state})`);
+      if (advanced.state === 'foreign-follow-candidate')
+        throw new LibraryIdentityWorkPending('Library foreign Follow coverage is pending');
+      if (advanced.state !== 'closed') throw unavailable(`${sixDriverPending} (${advanced.state})`);
     } else {
       const pending = await runCommand(pool, { partition: home, deadline }, async (tx) => {
         const result = await tx.query<QueuedEffect>(
@@ -1716,9 +1717,16 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
         const replay = await readLibraryCompletion(tx, job);
         if (replay) return noEffect(replay);
         const coverage = (
-          await tx.query<{ building: boolean; affected: boolean; directory_empty: boolean }>(scanSql.sql, key)
+          await tx.query<{
+            building: boolean;
+            affected: boolean;
+            directory_empty: boolean;
+            foreign_pending: boolean;
+          }>(scanSql.sql, key)
         ).rows[0];
         if (!coverage?.directory_empty || coverage.building || coverage.affected) throw unavailable(sixDriverPending);
+        if (coverage.foreign_pending)
+          throw new LibraryIdentityWorkPending('Library foreign Follow coverage is pending');
 
         bindSemanticProducerRoles(tx, roles);
         recordIdentityEpochNativeCommit(tx, step);

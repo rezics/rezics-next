@@ -33,7 +33,7 @@ type Cursor = {
   completion_epoch: number | null;
   completion_position: string | null;
   completion_transaction_id: string | null;
-  foreign_original: boolean;
+  foreign_pending: boolean;
 };
 
 type State = 'progress' | 'idle' | 'foreign-original';
@@ -96,7 +96,7 @@ export async function advanceLibraryMappingFollows(
       run<State>(pool, { partition: home, deadline: context.deadline }, async (tx, { transactionId }) => {
         const [saved] = (await tx.query<Cursor>(lockCursor.sql, key)).rows;
         if (!saved) return noEffect('idle');
-        if (saved.exhausted) return noEffect(saved.foreign_original ? 'foreign-original' : 'idle');
+        if (saved.exhausted) return noEffect(saved.foreign_pending ? 'foreign-original' : 'idle');
 
         let afterUnit = saved.after_unit ?? 0;
         cost = streamWork;
