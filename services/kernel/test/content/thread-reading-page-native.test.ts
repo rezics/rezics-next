@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
 import { createContentReadingCardBatch, type SelectedReadingCardReference } from '../../src/content/reading-page.ts';
+import { locateThreadPost } from '../../src/content/post-location.ts';
 import { listThreadPosts } from '../../src/content/reads.ts';
 import counts from '../../src/content/reaction-count-page.sql';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -76,6 +77,7 @@ test('mounted personas retain exact opening/reply revisions, cursor, guest contr
 test('native signed reply cursors bind account, client and authentication epoch', async () => {
   const thread = await f.thread();
   await f.post(thread.id, 'Cursor remainder');
+  const target = await f.post(thread.id, 'Located reply');
   const actor = f.system.actors.author.actor;
   const clientId = `reading-page-${crypto.randomUUID()}`;
   await f.system.nativeAuth.internal.registerClient({
@@ -112,6 +114,13 @@ test('native signed reply cursors bind account, client and authentication epoch'
     1,
   );
   expect(resumed.entries).toHaveLength(1);
+  for (const viewer of [actor, anonymous]) {
+    const context = { actor: viewer, deadline: deadline() };
+    const location = await locateThreadPost(f.dependencies, thread.id, target.id, context);
+    expect(location.value.cursor).not.toBeNull();
+    const located = await listThreadPosts(f.dependencies, thread.id, context, location.value.cursor!, 1);
+    expect(located.entries[0]?.id).toBe(target.id);
+  }
 });
 
 test('selected exact cards detect ancestor changes and keep original keys on retry', async () => {

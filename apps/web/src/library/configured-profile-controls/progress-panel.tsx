@@ -28,7 +28,7 @@ import type {
 } from '../progress-reads';
 import { progressFailureMessage, progressView } from '../progress-label';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 
 const target = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const button = `shrink-0`;
@@ -268,11 +268,22 @@ export function ConfiguredProgressPanel({
           </Button>
         </Exposure>
         {'session' in progress ? (
-          <Exposure operation="progress_session.record">
-            <Button type="button" variant="outline" className={quiet} disabled={locked} onClick={clearAmount}>
-              {m.library_configured_clear_progress()}
-            </Button>
-          </Exposure>
+          <>
+            <Exposure operation="progress_session.record">
+              <Button type="button" variant="outline" className={quiet} disabled={locked} onClick={clearAmount}>
+                {m.library_configured_clear_progress()}
+              </Button>
+            </Exposure>
+            <Exposure operation="progress_session.read">
+              <a
+                data-configured-progress-session
+                className={buttonVariants({ variant: 'link', className: target })}
+                href={`/${locale}/library/progress/${encodeURIComponent(progress.session.id)}`}
+              >
+                {m.library_progress_open()}
+              </a>
+            </Exposure>
+          </>
         ) : null}
       </div>
       {outcome?.state === 'conflict' ? <p role="alert">{m.library_configured_conflict()}</p> : null}

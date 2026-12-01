@@ -2667,6 +2667,20 @@ export async function prepareDiscussionAnswerChange(
   };
 }
 
+/** The post locator and reply page sign the same viewer-scoped cursor. */
+export function threadPostsCursorBinding(threadId: string, actor: Actor): CursorBinding {
+  return {
+    operation: 'content.posts',
+    parameters: {
+      threadId,
+      postId: null,
+      viewer: actor.kind === 'account' ? actor.accountId : null,
+      client: actor.kind === 'account' ? actor.clientId : null,
+      authnEpoch: actor.kind === 'account' ? actor.authnEpoch : null,
+    },
+  };
+}
+
 async function list(
   dependencies: ContentReadDependencies,
   threadId: string,
@@ -2682,16 +2696,7 @@ async function list(
     finishRoot = finish;
   });
   if (!root.value) throw new ContentNotFoundError();
-  const binding: CursorBinding = {
-    operation: 'content.posts',
-    parameters: {
-      threadId,
-      postId: null,
-      viewer: context.actor.kind === 'account' ? context.actor.accountId : null,
-      client: context.actor.kind === 'account' ? context.actor.clientId : null,
-      authnEpoch: context.actor.kind === 'account' ? context.actor.authnEpoch : null,
-    },
-  };
+  const binding = threadPostsCursorBinding(threadId, context.actor);
   let after: Key | null = null;
   if (cursor !== undefined) {
     const decoded = decodeCursor(dependencies.tokens, binding, cursor, clock().getTime());

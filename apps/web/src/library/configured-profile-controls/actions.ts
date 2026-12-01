@@ -16,12 +16,14 @@ function visitInput(input: unknown): ConfiguredVisitInput {
   const locale = typeof record.locale === 'string' ? record.locale : 'en';
   const copyCursor = typeof record.copyCursor === 'string' ? record.copyCursor : undefined;
   const sessionCursor = typeof record.sessionCursor === 'string' ? record.sessionCursor : undefined;
+  const scope = record.scope === 'copies' || record.scope === 'progress' ? record.scope : undefined;
   return {
     subjectId,
     type,
     locale,
     ...(copyCursor === undefined ? {} : { copyCursor }),
     ...(sessionCursor === undefined ? {} : { sessionCursor }),
+    ...(scope === undefined ? {} : { scope }),
   };
 }
 

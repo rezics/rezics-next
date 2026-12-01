@@ -232,6 +232,8 @@ the command's authorization/acceptance observation `T`. Validate the operation a
 - Decision: Subject state choices remain unsent until a compact inline review; only explicit Save delegates a changed state to the existing writer, and keeping the received state emits no command.
 - Progress must use one of `scalar_amount`, `cursor_position`, or `completed_units`, and an allowed exact mode/unit
   pair. Pair metadata is read as data. The algorithms remain those three kernel algorithms.
+- Subject Library controls use the released profile for the accepted Subject type. Progress reads and session links
+  use their own admission and can stay available when Copy listing is closed.
 - Numeric minimum/maximum comparison is exact decimal-text comparison. Optional precision is 0–6. If precision is
   absent, preserve the existing parser's 12 integer digit and 6 fractional digit behavior. Dimension is inert and
   causes no conversion. LEGACY scalar-percent amount/total preserves 0..100; legacy cursor percent is not capped.
