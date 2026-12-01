@@ -17,9 +17,9 @@ import { activeRelease } from '../semantic/definitions.ts';
 import type { NativeCopyDefinitions } from './copy-model.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { SubjectRedirectError } from '../semantic/merges.ts';
-import { readSubjectReference } from '../semantic/references.ts';
+import { readSubjectReference, readSubjectReferenceVersion } from '../semantic/references.ts';
 import { identityEpochStore } from '../semantic/identity-adapters/index.ts';
-import { readItemTypes, type SubjectComponent } from '../semantic/subject.ts';
+import type { SubjectComponent } from '../semantic/subject.ts';
 import { selectLibraryProfile, type LibraryProfileDescriptor, type LibraryProfilePin } from './profile.ts';
 import { resolveSubject } from './subject-anchor.ts';
 import { currentCommandWorkAssociation } from '../command/work-context.ts';
@@ -111,6 +111,10 @@ export async function readLibraryProfileAnchor(
   deps: LibraryProfileSourceDependencies,
   subjectId: string,
 ): Promise<LibraryProfileAnchor | null> {
+  return (await readLibraryProfileAnchorObservation(deps, subjectId))?.anchor ?? null;
+}
+
+export async function readLibraryProfileAnchorObservation(deps: LibraryProfileSourceDependencies, subjectId: string) {
   const { pool, access, actor, at, deadline } = deps;
   return withRequestDeadline(deadline, async () => {
     authoritativeTimeValue(at);
@@ -166,7 +170,7 @@ export async function readLibraryProfileAnchor(
       },
       context,
     );
-    let acceptingType: string | undefined;
+    let version: Awaited<ReturnType<typeof readSubjectReferenceVersion>> | undefined;
     try {
       const reference = await readSubjectReference(
         pool,
@@ -174,18 +178,24 @@ export async function readLibraryProfileAnchor(
         async (client) => {
           requireAccessDeadline(deadline);
           if (!(await check(client, at))) return false;
-          acceptingType = (await readItemTypes(deadlineClient(client, deadline), [resolved.subjectId])).get(
-            resolved.subjectId,
-          );
-          return acceptingType !== undefined;
+          version = await readSubjectReferenceVersion(deadlineClient(client, deadline), resolved.subjectId);
+          return version !== null;
         },
         deadline,
       );
-      if (!reference || acceptingType === undefined) return null;
+      if (!reference || !version) return null;
       const after = await identityEpochStore().readMapping(pool, subjectId);
       requireAccessDeadline(deadline);
       if (after.state !== 'mapped' || after.epoch !== before.epoch || after.terminal !== before.terminal) return null;
-      return { ...resolved, component: reference.component, identityEpoch: after.epoch, acceptingType };
+      return {
+        anchor: {
+          ...resolved,
+          component: reference.component,
+          identityEpoch: after.epoch,
+          acceptingType: version.acceptingType,
+        },
+        securityRevision: version.securityRevision,
+      };
     } catch (error) {
       if (error instanceof SubjectRedirectError) return null;
       throw error;

@@ -120,6 +120,7 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
         targetLabel: target,
         items: body.items.slice(body.cursor ? 4 : 0, body.cursor ? 5 : 4).map((selected) => ({
           selected,
+          subjectBinding: '1'.repeat(66),
           source: { id: selected.assignmentId, revision: selected.revision, effective: true },
           target: null,
           outcome: 'movable',
