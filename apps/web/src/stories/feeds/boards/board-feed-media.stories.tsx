@@ -2,9 +2,18 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { BoardPageResponse } from '@rezics/client';
 import { fromMarkdown, withDocumentIds } from '@rezics/document';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { communityAuthor, communityThread } from '../../../kernel/fake/subject-community';
+import { composedCommunityRegion } from '../../../features/pages/subject-community';
+import { SubjectCommunityRegion } from '../../../features/pages/subject-community-view';
+import { GLOBAL } from '../../../features/pages/subject-ratings-ids';
+import {
+  communityAuthor,
+  communitySubject,
+  communityThread,
+  communityThreadPage,
+} from '../../../kernel/fake/subject-community';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { subjectViewHref } from '../../../subject/subject-href';
 import { BoardFeed } from '../../../threads/board-feed';
 import { photos, storyPostPhotos } from '../../post-photo-fixtures';
 import { PatternStory } from '../../page';
@@ -82,6 +91,45 @@ function PhotoPost({ variant }: { variant: Variant }) {
   );
 }
 
+function SubjectPhotoPost() {
+  const locale = getLocale();
+  const subject = { ...communitySubject, label: 'Grand Canyon' };
+  const { thread, media } = mediaCard('multiple');
+  const source = communityThread('discussion');
+  const row = {
+    ...source,
+    title: thread.title,
+    firstPost: thread.firstPost,
+    card: {
+      ...source.card,
+      media,
+      currentness: { ...source.card.currentness, media: 'current' },
+    },
+  };
+  const region = composedCommunityRegion(
+    { status: 200, body: communityThreadPage('discussion', subject, [row], null) },
+    { kind: 'subjectThreads', id: subject.id, place: GLOBAL, threadKind: 'discussion', limit: 20 },
+  );
+  const href = subjectViewHref(subject, locale, 'discussion');
+
+  return (
+    <PatternStory visitor="Signed Out" path={href}>
+      <main className="mx-auto w-full max-w-[46rem] min-w-0 px-2 py-4 sm:px-6 sm:py-6">
+        <SubjectCommunityRegion
+          id="photo-discussions"
+          kind="discussion"
+          region={region}
+          authors={{ [communityAuthor.id]: communityAuthor }}
+          now={now}
+          subject={subject}
+          locale={locale}
+          href={href}
+        />
+      </main>
+    </PatternStory>
+  );
+}
+
 const meta = {
   title: 'Feeds/Boards/Photo Posts',
   id: 'board-feed-media',
@@ -125,6 +173,17 @@ export const SinglePhoto: Story = {
   },
 };
 export const MultiplePhotos: Story = { args: { variant: 'multiple' }, play: galleryPlay };
+export const SubjectDiscussion: Story = {
+  args: { variant: 'multiple' },
+  render: () => <SubjectPhotoPost />,
+  play: async ({ canvasElement }) => {
+    await galleryPlay({ canvasElement });
+    const canvas = within(canvasElement);
+    const thread = canvas.getByRole('link', { name: 'A morning at Desert View' });
+    const picture = canvas.getByRole('img', { name: photos[0].alt });
+    await expect(picture.closest('a')).toHaveAttribute('href', thread.getAttribute('href'));
+  },
+};
 export const SpoilerPhotos: Story = {
   args: { variant: 'spoiler' },
   play: async ({ canvasElement }) => {

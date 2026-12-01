@@ -9,16 +9,27 @@ import {
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createSubjectViewRecovery, SubjectViewError } from '../src/subject/view-error';
-import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
+import { deLocalizeUrl, getLocale, locales, localizeUrl, setLocale, type Locale } from '../src/paraglide/runtime.js';
 
 const originalLocale = getLocale();
 afterAll(() => setLocale(originalLocale, { reload: false }));
 
-async function render(entry: string, message = 'unavailable', reset = () => {}) {
+async function render(entry: string, message = 'unavailable', visitLocale?: Locale) {
   const root = createRootRoute({
-    component: () => createElement(SubjectViewError, { error: new Error(message), reset }),
+    component: () => createElement(SubjectViewError, { error: new Error(message), reset: () => {} }),
   });
-  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: [entry] }) });
+  const router = createRouter({
+    routeTree: root,
+    history: createMemoryHistory({ initialEntries: [entry] }),
+    ...(visitLocale
+      ? {
+          rewrite: {
+            input: ({ url }) => deLocalizeUrl(url).href,
+            output: ({ url }) => localizeUrl(url, { locale: visitLocale }).href,
+          },
+        }
+      : {}),
+  });
   await router.load();
   return { html: renderToString(createElement(RouterProvider, { router })), router };
 }
@@ -37,7 +48,7 @@ test('shared subject recovery actions remain distinct accessible touch targets w
     expect(action).toContain('min-h-7');
     expect(action).toContain('hitbox-[9px]');
     expect(action).toContain('whitespace-normal');
-    expect(action).toContain('focus-visible:ring-2');
+    expect(action).toContain('ui-button-states');
   }
   expect(html).toContain('flex-wrap');
   expect(html).toContain('gap-5');
@@ -68,12 +79,15 @@ test('restart also preserves repeated query values and works without a cursor or
   }
 });
 
-test('all eight current locales report dependency failures as unavailable and conceal raw error causes', async () => {
+test('all eight public visit locales name recovery after route rewriting even when the ambient locale differs', async () => {
+  setLocale('en', { reload: false });
   for (const locale of locales) {
-    setLocale(locale, { reload: false });
     const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
-    const { html: unavailable } = await render(`/${locale}/subjects/example/book/relations`, 'private upstream cause');
-    const { html: dependency } = await render(`/${locale}/subjects/example/book/relations`, 'dependency_unavailable');
+    const href = `/${locale}/subjects/example/book/relations`;
+    const { html: unavailable, router } = await render(href, 'private upstream cause', locale);
+    const { html: dependency } = await render(href, 'dependency_unavailable', locale);
+    expect(router.state.location.pathname).toBe('/subjects/example/book/relations');
+    expect(router.state.location.publicHref).toBe(href);
     for (const html of [unavailable, dependency]) {
       expect(html).toContain(messages.subject_view_retry);
       expect(html).toContain(messages.subject_view_restart);
