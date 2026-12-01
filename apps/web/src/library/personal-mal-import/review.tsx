@@ -1,5 +1,6 @@
 import {
   ImportPageNavigation,
+  ImportReviewHeader,
   useImportPageFocus,
   type ImportPagePosition,
 } from '../personal-list-import/page-navigation';
@@ -57,20 +58,15 @@ export function MalReviewPage({
   });
   return (
     <section className="space-y-6" data-mal-stage="review">
-      <h2 className="text-xl font-semibold">{m.library_import_review()}</h2>
-      <p className="text-sm text-muted-foreground">{m.library_import_review_help()}</p>
-      <p
-        ref={pageStatus}
-        role="status"
-        tabIndex={-1}
-        className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {m.library_mal_page_status({
+      <ImportReviewHeader
+        statusRef={pageStatus}
+        help={m.library_import_review_help()}
+        status={m.library_mal_page_status({
           shown: page.rows.length,
           total: page.total,
           after: after + 1,
         })}
-      </p>
+      />
       <ImportDetails title={m.library_mal_native_score_question()}>
         <div className="space-y-2">
           {question ? (

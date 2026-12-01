@@ -6,7 +6,8 @@ import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { createBookContentsNavigation } from './contents-navigation';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { BookPublicationsList } from './book-publications-list';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
@@ -349,41 +350,29 @@ export function HostedBookVisitView({
                 {m.book_reader_catalogues_empty({}, options)}
               </p>
             ) : (
-              <ol className="divide-y divide-border rounded-lg border border-border">
-                {page.items.map((item, index) => {
-                  const target = withBookCatalogueReturn(
+              <BookPublicationsList
+                items={page.items}
+                locale={locale}
+                actionFor={(item) => {
+                  const href = withBookCatalogueReturn(
                     hostedBookHref(item.catalogueId, locale, {
                       subject: page.subjectId,
                       release: item.revisionId,
                     }),
                     chooser,
                   );
-                  return (
-                    <li key={item.catalogueId} className="min-w-0">
-                      <a
-                        className="flex min-h-11 min-w-0 items-center gap-3 rounded-md px-3 py-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                        data-book-catalogue={item.catalogueId}
-                        href={target}
-                        onClick={(event) => {
-                          if (!ordinaryActivation(event)) return;
-                          event.preventDefault();
-                          coordinates.captureFocus(event.detail === 0 ? { kind: 'heading' } : null, true);
-                          navigate(target);
-                        }}
-                      >
-                        <BookOpen aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
-                          {item.title || m.book_reader_publication({ number: index + 1 }, options)}
-                        </span>
-                        <ArrowRight
-                          aria-hidden="true"
-                          className="size-4 shrink-0 text-muted-foreground rtl:rotate-180"
-                        />
-                      </a>
-                    </li>
-                  );
-                })}
-              </ol>
+                  return {
+                    kind: 'link',
+                    href,
+                    onClick(event) {
+                      if (!ordinaryActivation(event)) return;
+                      event.preventDefault();
+                      coordinates.captureFocus(event.detail === 0 ? { kind: 'heading' } : null, true);
+                      navigate(href);
+                    },
+                  };
+                }}
+              />
             )}
           </>
         ) : (

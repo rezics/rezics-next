@@ -4,7 +4,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { m } from '../../paraglide/messages.js';
 import type { AniListRow, AniListLabelSelection, AniListLabelTargetsResult, AniListRowMeta } from './contract';
 import { AniListAction, AniListCheck } from './controls';
-import { AniListTargetSearch } from './target';
+import { ImportTargetById } from '../personal-list-import/target-by-id';
+import { SUBJECT_ID } from './contract';
 import { ImportDetails } from '../personal-list-import/presentation';
 import { AniListLabelResult } from './results';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -147,7 +148,11 @@ export function AniListLabelAdoption({
         <div className="min-w-0 space-y-4">
           <section className="min-w-0 space-y-2" data-anilist-label-subject>
             <h5 className="font-medium">{m.library_import_target()}</h5>
-            <AniListTargetSearch
+            <ImportTargetById
+              help={m.library_anilist_target_help()}
+              label={m.library_anilist_target_id()}
+              validId={SUBJECT_ID}
+              inputMarker="data-anilist-target"
               disabled={locked}
               value={labels.subjectId}
               onChange={(subjectId) => onChoose(subjectId, selections)}

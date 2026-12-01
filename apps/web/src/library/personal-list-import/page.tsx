@@ -162,7 +162,7 @@ function VndbImportSession({
     }
     const target =
       focusRequest.kind === 'window'
-        ? (main.current?.querySelector<HTMLElement>('[data-vndb-window-status]') ??
+        ? (main.current?.querySelector<HTMLElement>('[data-import-review-status]') ??
           main.current?.querySelector<HTMLElement>(`[data-vndb-stage="${focusRequest.stage}"]`))
         : focusRequest.stage === 'cleanup'
           ? main.current?.querySelector<HTMLElement>('[data-import-cleanup]')
