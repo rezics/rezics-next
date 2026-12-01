@@ -192,7 +192,7 @@ async function readPage(
     const plan = await readLibraryIdentityPlan(tx, input, true);
     if (!plan || plan.state !== 'sealed' || !(await currentLibraryIdentityPlan(tx, input, plan, l)))
       return noEffect(null);
-    const receipt = await nativeSealReceipt(tx, plan);
+    const receipt = await readNativeLibraryScopeSealReceipt(tx, plan);
     if (!receipt) return noEffect(null);
     const rows = (
       await tx.query<{ effect_key: string; disposition: IdentityReceivingDisposition; original: string }>(
@@ -238,7 +238,7 @@ async function readPage(
   return page ? { ...page, work: l.receipt() } : { status: 'pending', rows: [], after: input.after, work: l.receipt() };
 }
 
-async function nativeSealReceipt(
+export async function readNativeLibraryScopeSealReceipt(
   tx: CommandTransaction,
   plan: LibraryIdentityPlan,
 ): Promise<IdentityNativeReceipt | null> {
@@ -295,7 +295,7 @@ async function verifyCurrentSeal(
     !equalLibraryIdentityValue(plan.frontier, seal.frontier)
   )
     return false;
-  const receipt = await nativeSealReceipt(tx, plan);
+  const receipt = await readNativeLibraryScopeSealReceipt(tx, plan);
   if (!receipt || !equalLibraryIdentityValue(receipt, seal.receipt)) return false;
   return currentLibraryIdentityPlan(tx, key, plan, ledger);
 }

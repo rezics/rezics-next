@@ -110,6 +110,42 @@ export const libraryIdentitySQL = Object.freeze({
   advanceOwnerReadback: `UPDATE library.identity_epoch_participant_scope SET owner_readback=$7::jsonb
         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5 AND plan_key=$6
           AND exhausted AND owner_readback=$8::jsonb RETURNING plan_key`,
+  nextOwnerPublication: `WITH selected AS MATERIALIZED (
+        SELECT partition_no,job_id,job_epoch,source_route,source_id,owner_id,plan_key,owner_readback
+        FROM library.identity_epoch_participant_scope
+        WHERE source_route=$1 AND source_id=$2 AND owner_id=$3 AND exhausted
+          AND owner_readback->>'state'='folded' AND owner_readback->'verification'->>'state'='matched'
+          AND owner_readback->'publication'->>'state' IS DISTINCT FROM 'readback'
+        ORDER BY job_id,job_epoch,plan_key LIMIT 1
+      )
+      SELECT s.job_id::text,s.job_epoch::text,s.plan_key,s.owner_readback,p.source_identity,p.scope,p.capture_id::text
+      FROM selected s JOIN library.identity_scope_plan p
+        ON (p.route,p.collection_id,p.plan_key)=(s.source_route,s.source_id,s.plan_key)
+       AND p.job_id=s.job_id AND p.job_epoch=s.job_epoch AND p.account_id=s.owner_id AND p.state='sealed'`,
+  ownerPublicationLocator: `SELECT s.registration::text,s.revision::text,a.attempt,
+        r.directory_transaction::text,r.page_id,r.ordinal
+      FROM semantic.identity_scope_summary s
+      JOIN semantic.identity_scope_attempt a USING(partition_no,source_key,scope_id,registration)
+      JOIN LATERAL (
+        SELECT t.directory_transaction,t.page_id,t.ordinal,t.disposition FROM semantic.identity_scope_prearm_receipt t
+        WHERE (t.partition_no,t.source_key,t.scope_id,t.registration,t.job_id,t.job_epoch)=
+              (a.partition_no,a.source_key,a.scope_id,a.registration,a.job_id,a.job_epoch)
+        ORDER BY t.directory_transaction,t.page_id,t.ordinal,t.disposition LIMIT 1
+      ) r ON r.disposition='unsafe'
+      WHERE (s.partition_no,s.source_key,s.scope_id)=($1,$2,$3)
+        AND s.capture_id=$4 AND s.source=$5::jsonb AND s.state='ready' AND s.active=0 AND s.scan_complete
+        AND (a.job_id,a.job_epoch)=($6,$7) AND a.state='finished'
+        AND octet_length(a.attempt::text)<=1024 AND octet_length(r.page_id) BETWEEN 1 AND 256`,
+  ownerPublicationReceipt: `SELECT 1 FROM library.identity_epoch_participant_scope s
+      JOIN semantic.identity_epoch_native_commit n ON n.partition_no=s.partition_no
+        AND n.transaction_id=$8 AND n.xmin=s.xmin AND n.purpose='library-private-follow-counts'
+      JOIN core.partition p ON p.partition_no=n.partition_no AND p.epoch=n.epoch AND p.position>=n.position
+        AND p.write_state='active' AND p.moved_to IS NULL
+      WHERE (s.partition_no,s.job_id,s.job_epoch,s.source_route,s.source_id,s.plan_key)=($1,$2,$3,$4,$5,$6)
+        AND s.exhausted AND s.owner_readback=$7::jsonb AND s.owner_readback->'publication'->>'state'='staged'
+        AND s.owner_readback->'publication'->>'transactionId'=n.transaction_id::text
+        AND n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
+      FOR SHARE OF n,p`,
   ownerVerificationPage: `SELECT canonical_subject_id::text AS canonical,stored_subject_id::text AS original
         FROM library.canonical_source_reference
         WHERE (route,collection_id,generation)=($1,$2,$3)
