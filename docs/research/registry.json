@@ -2103,6 +2103,12 @@
       "topic": "search-pagination-precedents",
       "researcher": "dot",
       "state": "open"
+    },
+    {
+      "path": "docs/research/closed-interface-reuse-codex.md",
+      "topic": "closed-interface-reuse",
+      "researcher": "codex",
+      "state": "open"
     }
   ]
 }
