@@ -18,6 +18,9 @@ import { SlowModeSetting } from '../../threads/slow-mode';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { isBoardPageCursorError } from '../../threads/board-reading';
 import { boardSearch, boardRequestHref } from '../../threads/board-navigation';
+import { readBoardDiscussionSearchPage } from '../../threads/board-discussion-search-read';
+import { BoardDiscussionSearchForm, BoardDiscussionSearchResults } from '../../threads/board-discussion-search';
+import { NotFoundPage } from '../../shell/shell';
 import {
   BoardPageCallerHost,
   createBoardPageCaller,
@@ -39,9 +42,20 @@ export const Route = createFileRoute('/boards/$id')({
   // The router passes unvalidated keys through, so read the sort through the same check again.
   loaderDeps: ({ search }) => {
     const parsed = boardSearch(search);
-    return { cursor: parsed.cursor, sort: parsed.sort };
+    return { cursor: parsed.cursor, sort: parsed.sort, query: parsed.query };
   },
   loader: ({ params, deps, abortController, context }) => {
+    if (deps.query) {
+      const query = deps.query;
+      return readBoardDiscussionSearchPage({
+        data: {
+          id: params.id,
+          query,
+          ...(deps.cursor === undefined ? {} : { cursor: deps.cursor }),
+        },
+        signal: abortController.signal,
+      }).then((result) => ({ discussionSearch: result, query }));
+    }
     const mode = boardReadMode(context.queryClient, context.credentialMode);
     return readCommunityRoute(context.queryClient, mode, async (credentialMode) => {
       const caller = createBoardPageCaller(
@@ -84,18 +98,32 @@ export const Route = createFileRoute('/boards/$id')({
       }
     });
   },
-  head: ({ loaderData }) =>
-    loaderData?.caller.credentialMode === 'anonymous'
-      ? boardPageHead(loaderData)
-      : { meta: [{ name: 'robots', content: 'noindex, follow' }] },
+  head: ({ loaderData }) => {
+    if (loaderData && 'discussionSearch' in loaderData)
+      return { meta: [{ title: m.board_discussion_search_results() }, { name: 'robots', content: 'noindex, follow' }] };
+    if (loaderData?.caller.credentialMode === 'anonymous') return boardPageHead(loaderData);
+    return { meta: [{ name: 'robots', content: 'noindex, follow' }] };
+  },
   pendingComponent: () => <BoardCommunityStatus state="loading" />,
   errorComponent: BoardPageError,
-  notFoundComponent: CommunityRouteNotFound,
+  notFoundComponent: BoardPageNotFound,
   component: BoardPage,
 });
 
 function BoardPage() {
-  const page = Route.useLoaderData() as BoardPageLoadResult;
+  const page = Route.useLoaderData();
+  const search = Route.useSearch();
+  if ('discussionSearch' in page)
+    return (
+      <BoardDiscussionSearchResults
+        result={page.discussionSearch}
+        search={{ ...boardSearch(search), query: page.query }}
+      />
+    );
+  return <BoardReadingPage page={page} />;
+}
+
+function BoardReadingPage({ page }: { page: BoardPageLoadResult }) {
   const session = useSession();
   const location = useLocation();
   const router = useRouter();
@@ -132,6 +160,11 @@ function BoardPage() {
             page={currentPage}
             sort={sort ?? 'active'}
             reactionOrigin={reactionOrigin}
+            discussionSearch={
+              currentPage.board.visibility === 'published' && currentPage.board.availability === 'available' ? (
+                <BoardDiscussionSearchForm boardId={id} search={boardSearch(search)} />
+              ) : null
+            }
             navigation={{ href: returnTo }}
             {...(search.cursor === undefined ? {} : { cursor: search.cursor })}
             participation={(page) => <BoardParticipation community={page.community} returnTo={returnTo} />}
@@ -172,7 +205,36 @@ function BoardPage() {
   );
 }
 
+function BoardPageNotFound({ data }: { data?: unknown }) {
+  const { id } = Route.useParams();
+  const { query, returnTo } = Route.useSearch();
+  if (!query) return <CommunityRouteNotFound data={data} />;
+  return (
+    <>
+      <NotFoundPage />
+      <a
+        href={boardRequestHref(getLocale(), id, returnTo ? { returnTo } : {})}
+        className="font-medium text-primary underline underline-offset-4"
+      >
+        {m.board_reading_return()}
+      </a>
+    </>
+  );
+}
+
 function BoardPageError({ error }: { error: unknown }) {
+  const search = Route.useSearch();
+  const router = useRouter();
+  if (search.query)
+    return isPlatformClosedError(error) ? (
+      <BoardCommunityStatus state="closed" />
+    ) : (
+      <BoardCommunityStatus state="error" onRetry={() => void router.invalidate()} />
+    );
+  return <BoardReadingError error={error} />;
+}
+
+function BoardReadingError({ error }: { error: unknown }) {
   const router = useRouter();
   const client = useQueryClient();
   const id = Route.useParams().id;
