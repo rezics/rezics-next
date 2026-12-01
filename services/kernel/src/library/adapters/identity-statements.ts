@@ -3,6 +3,7 @@
 import { memoizedValue } from '../../memoized.ts';
 import type { IdentityNativeCatalog, IdentitySqlWork } from '../contract/index.ts';
 import { libraryIdentitySQL } from '../identity-native-planner-statements.ts';
+import { libraryAdmittedDirectorySQL } from '../identity-admitted-directory-statements.ts';
 import { BOUNDED_OWNER_ORIGINAL_TRUTH_SQL } from '../owner-index.ts';
 import plan from '../identity-native-planner-read.sql';
 import job from '../identity-native-planner-job.sql';
@@ -66,6 +67,39 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
       ...extra,
     });
   return Object.freeze({
+    libraryAdmittedDirectoryCheckpoint: {
+      sql: libraryAdmittedDirectorySQL.checkpoint,
+      nativeRows: 5,
+      nativePoints: 5,
+      identityMetadataRows: 5,
+      emptySeeks: 5,
+      resultBytes: 2112,
+    },
+    libraryAdmittedDirectoryInputs: {
+      sql: libraryAdmittedDirectorySQL.inputs,
+      nativeRows: 3,
+      nativePoints: 1,
+      identityMetadataRows: 3,
+      emptySeeks: 1,
+      resultBytes: 1536,
+    },
+    libraryAdmittedDirectoryPage: {
+      sql: libraryAdmittedDirectorySQL.page,
+      nativeRows: 8,
+      nativePoints: 8,
+      identityMetadataRows: 8,
+      emptySeeks: 8,
+      resultBytes: 256,
+      candidateKeys: 1,
+    },
+    libraryAdmittedDirectoryInsert: {
+      sql: libraryAdmittedDirectorySQL.insert,
+      nativeRows: 3,
+      nativePoints: 3,
+      identityMetadataRows: 3,
+      emptySeeks: 1,
+      resultBytes: 64,
+    },
     pendingSource: part('pendingSource', 15, 15, 13, 32, 14),
     labelOriginals: part('labelOriginals', 0, 1, 0, 256, 1, { rangeLimitParameter: 5 }),
     labelReferenceEncoding: part('labelReferenceEncoding', 1, 1, 0, 64),

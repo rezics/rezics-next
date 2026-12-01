@@ -50,6 +50,7 @@ import {
 import { bindLibraryIdentityPrepaidWork, libraryIdentityFootprint } from './identity-native-planner-work.ts';
 import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
 import { advanceLibraryIdentityOwnerReadback } from './identity-owner-readback.ts';
+import { advanceLibraryAdmittedDirectory } from './identity-admitted-directory.ts';
 import {
   verifyLibraryScopeEffectsSeal,
   readLibraryScopeEffectsPageWithWork,
@@ -1027,6 +1028,7 @@ export type LibraryIdentitySourceProgress = Readonly<{
     | 'follow-progress'
     | 'owner-readback-progress'
     | 'owner-readback-blocked'
+    | 'directory-progress'
     | 'canonical-progress'
     | 'canonical-blocked'
     | 'owner-handoff'
@@ -1361,6 +1363,12 @@ export async function stepLibraryIdentityEpochWithSource(
     return { state: 'follow-progress', effectKey: null, work: work.receipt() };
   if (status.value.owner_readback && (await advanceLibraryIdentityOwnerReadback(pool, job, work)) === 'progress')
     return { state: 'owner-readback-progress', effectKey: null, work: work.receipt() };
+  if (
+    ordinary &&
+    !status.value.owner_readback &&
+    (await advanceLibraryAdmittedDirectory(pool, job, work)) === 'progress'
+  )
+    return { state: 'directory-progress', effectKey: null, work: work.receipt() };
   const canonical = await advanceLibraryIdentityCanonicalStage(pool, job, source);
   if (canonical === 'progress') return { state: 'canonical-progress', effectKey: null, work: work.receipt() };
   if (canonical === 'owner-readback-blocked') return { state: canonical, effectKey: null, work: work.receipt() };
@@ -1432,6 +1440,7 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
         advanced.state === 'progress' ||
         advanced.state === 'follow-progress' ||
         advanced.state === 'owner-readback-progress' ||
+        advanced.state === 'directory-progress' ||
         advanced.state === 'canonical-progress'
       )
         throw new LibraryIdentityWorkAdvanced(`${sixDriverPending} (${advanced.state})`);

@@ -15326,6 +15326,13 @@ CREATE UNIQUE INDEX identity_epoch_step_erasure_key ON semantic.identity_epoch_s
 
 
 --
+-- Name: identity_epoch_step_library_admitted_directory; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE UNIQUE INDEX identity_epoch_step_library_admitted_directory ON semantic.identity_epoch_step USING btree (partition_no, job_id, job_epoch, ((((frontier -> 'after'::text) ->> 3))::numeric)) WHERE ((step = 'library-private-follow-counts'::text) AND (state = 'more'::text) AND (version = 1) AND (((frontier -> 'after'::text) ->> 0) = 'library-prearm-directory'::text));
+
+
+--
 -- Name: identity_epoch_step_library_completion; Type: INDEX; Schema: semantic; Owner: -
 --
 

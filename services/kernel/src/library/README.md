@@ -1277,6 +1277,13 @@ including clear-only owners with an active stage. Selection starts at the unique
 its exact sealed plan and pending job reservation. Retained terminal and superseded plans remain available for
 custody. When staging makes no progress, the sweep runs ordinary repair for that Collection before advancing.
 
+For a nonempty admission with same-home input directories, the ordinary receiver validates one copied sequence
+per turn in the existing Library step's `more` state. The committed cursor binds the admitted input generations,
+checks contiguous pages and the exact final empty receipt for each input, and folds their immutable native copy
+receipts into a digest. Each checkpoint also names the same copy locator as the individual Source stage by digest.
+The final cursor represents directory inventory. Each ticket still needs its independent native owner and Source
+closure, including foreign Source custody, before the fixed participant can complete.
+
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page
 must fit the installed statement ceiling; refuse an original partition that cannot be fully funded before I/O.
