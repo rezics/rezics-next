@@ -47,7 +47,13 @@ const sellerActions = [
   { action: 'market:cancel', operations: ['market.cancel'] },
 ];
 
-type SellerFixture = { state: SellerState; listing: Listing | null; trades: Trade[]; listingKey: string | null };
+type SellerFixture = {
+  state: SellerState;
+  listing: Listing | null;
+  trades: Trade[];
+  listingKey: string | null;
+  custodyReserved: boolean;
+};
 let active: SellerFixture | undefined;
 
 /** Synthetic test units and one exact custody item for the mounted private route. */
@@ -57,6 +63,7 @@ export function prepareItemSellerFixture(state: SellerState) {
       state,
       listing: null,
       listingKey: null,
+      custodyReserved: false,
       trades: state === 'sold' ? [{ ...completedTrade, startedAt: String(Date.UTC(2026, 11, 1)) }] : [],
     };
     active = fixture;
@@ -64,6 +71,12 @@ export function prepareItemSellerFixture(state: SellerState) {
       if (active === fixture) active = undefined;
     };
   };
+}
+
+export function releaseSellerFixtureCustody() {
+  if (active?.listing?.status !== 'cancelled' || !active.custodyReserved)
+    throw new Error('Expected a canceled listing with custody still reserved');
+  active.custodyReserved = false;
 }
 
 function authorized(request: Request) {
@@ -101,8 +114,9 @@ export const routes: FakeRoute[] = [
       const fixture = admitted(request);
       if (!fixture) return;
       if (fixture.state !== 'available' || match?.[1] !== sellerItemId) return { status: 404, code: 'not_found' };
-      const listing = fixture.listing?.status === 'open' ? fixture.listing : null;
-      return { status: 200, itemId: sellerItemId, generation, marketable: true, reserved: listing !== null, listing };
+      const reserved = fixture.custodyReserved;
+      const listing = reserved ? fixture.listing : null;
+      return { status: 200, itemId: sellerItemId, generation, marketable: true, reserved, listing };
     },
   },
   {
@@ -143,6 +157,7 @@ export const routes: FakeRoute[] = [
       if (fixture.listing) return { status: 409, code: 'conflict' };
       fixture.listingKey = key;
       fixture.listing = { ...listingTerms, status: 'open', revision: '1' };
+      fixture.custodyReserved = true;
       // Store the accepted listing before withholding its acknowledgement.
       return { status: 503, code: 'dependency_unavailable' };
     },

@@ -165,6 +165,11 @@ export function SellerItemView({
       {listing && (
         <div className="space-y-3 rounded-md border p-3">
           <ListingFacts listing={listing} locale={locale} />
+          {listing.status === 'cancelled' && owned?.reserved && (
+            <p className="text-sm text-muted-foreground" role="status">
+              {m.economy_releasing_item()}
+            </p>
+          )}
           {canCancel && listing.status === 'open' && (
             <Button type="button" size="sm" variant="outline" disabled={!!pending} onClick={cancel}>
               {m.economy_cancel_listing()}

@@ -38,6 +38,7 @@ const completed = {
   sellerNet: '9007199254740992',
   status: 'completed',
 };
+const itemWithReservedCustody = { ...ownItem, reserved: true, listing: cancelled };
 const destination = {
   kind: 'market',
   search: { panel: 'items', item, cancelledListing: listing, receipt: trade },
@@ -65,6 +66,7 @@ function directories(path: string) {
 
 test('seller read takes generation and cancellation from exact identities and renders the selected trade receipt', async () => {
   const seen: string[] = [];
+  let returnedItem: typeof ownItem | typeof itemWithReservedCustody = itemWithReservedCustody;
   let returnedListing = cancelled;
   const client = clientWith(async (request) => {
     const pathname = decodeURIComponent(new URL(request.url).pathname);
@@ -75,7 +77,7 @@ test('seller read takes generation and cancellation from exact identities and re
       expect(await request.json()).toEqual({ resources: [{ type: 'access.account', id: subject }] });
       return actions(subject, ['market.read_listings', 'market.read_owned_item', 'market.read_listing']);
     }
-    if (pathname === ownedPath) return Response.json(ownItem);
+    if (pathname === ownedPath) return Response.json(returnedItem);
     if (pathname === listingPath) return Response.json(returnedListing);
     return directories(pathname);
   });
@@ -85,6 +87,15 @@ test('seller read takes generation and cancellation from exact identities and re
     destination.search,
   );
   expect(marketSearch({ panel: 'items', item: '../unowned', cancelledListing: listing })).toEqual({ panel: 'items' });
+  expect(await readEconomy(client, subject, destination)).toMatchObject({
+    kind: 'items',
+    seller: { ownedItem: { kind: 'ready', item: itemWithReservedCustody }, cancelledListing: null },
+    data: { selected: completed },
+  });
+  expect(seen).not.toContain(listingPath);
+
+  returnedItem = ownItem;
+  seen.length = 0;
   expect(await readEconomy(client, subject, destination)).toMatchObject({
     kind: 'items',
     seller: { ownedItem: { kind: 'ready', item: ownItem }, cancelledListing: cancelled },

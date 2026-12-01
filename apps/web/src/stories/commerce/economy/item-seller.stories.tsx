@@ -3,6 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import {
   missingSellerItemId,
   prepareItemSellerFixture,
+  releaseSellerFixtureCustody,
   sellerAssetId,
   sellerItemId,
   sellerListingId,
@@ -53,10 +54,20 @@ export const SellerLifecycle: Story = {
 
     await userEvent.click(cancel);
     await expect(await canvas.findByText(m.economy_cancelled(), { exact: true })).toBeVisible();
+    await expect(within(seller()).getByText(sellerListingId)).toBeVisible();
+    await expect(within(seller()).getByText(m.economy_releasing_item())).toBeVisible();
+    await expect(within(seller()).queryByRole('button', { name: m.economy_list_item() })).toBeNull();
     await expect(within(seller()).queryByRole('button', { name: m.economy_cancel_listing() })).toBeNull();
     await expect(
       within(canvas.getByRole('region', { name: m.economy_open_listings() })).getByText(m.economy_no_listings()),
     ).toBeVisible();
+
+    releaseSellerFixtureCustody();
+    await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
+    await expect(await canvas.findByLabelText(m.economy_listing_asset())).toBeVisible();
+    await expect(within(seller()).getByText(m.economy_cancelled(), { exact: true })).toBeVisible();
+    await expect(within(seller()).getByText(sellerListingId)).toBeVisible();
+    await expect(within(seller()).queryByText(m.economy_releasing_item())).toBeNull();
   },
 };
 

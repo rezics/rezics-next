@@ -3081,7 +3081,7 @@
   "economy_issue": "Credit issued",
   "economy_item_not_found": "This item is unavailable to the current account.",
   "economy_item_not_marketable": "This item is currently ineligible for listing.",
-  "economy_item_reserved": "This item is reserved for delivery.",
+  "economy_item_reserved": "This item is currently reserved.",
   "economy_items": "Item market",
   "economy_latest_trade": "Latest settled price",
   "economy_limit_price": "Limit price",

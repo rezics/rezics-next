@@ -117,9 +117,14 @@ async function seller(client: KernelClient, search: MarketSearch) {
   const market = client.economy.market;
   const item = await market.items({ itemId: search.item }).get({ fetch }).then(resultData).catch(missingRecord);
   if (!item || item.itemId !== search.item) return { ownedItem: { kind: 'missing' }, cancelledListing: null } as const;
-  const listing = search.cancelledListing
-    ? await market.listings({ listingId: search.cancelledListing }).get({ fetch }).then(resultData).catch(missingRecord)
-    : null;
+  const listing =
+    search.cancelledListing && item.listing?.listingId !== search.cancelledListing
+      ? await market
+          .listings({ listingId: search.cancelledListing })
+          .get({ fetch })
+          .then(resultData)
+          .catch(missingRecord)
+      : null;
   // A cancelled listing is visible only to its seller. An open listing is visible to every admitted buyer.
   const cancelledListing =
     listing?.status === 'cancelled' && listing.itemId === item.itemId && listing.listingId === search.cancelledListing
