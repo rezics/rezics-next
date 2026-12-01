@@ -247,7 +247,7 @@ test('Subject discussion and review summaries keep native read destinations and 
           expect(primary.contains(board)).toBe(false);
           const actions = board.closest('[data-content-item-slot="actions"]')!;
           expect(row.querySelector('[data-slot="create-thread"]')).toBeNull();
-          expect(row.querySelector('[data-slot="reaction-chip"]')).toBeNull();
+          expect(row.querySelector('[data-slot="reactions"] button')).toBeNull();
           expect(item.queryByRole('link', { name: m.feed_action_reply({}, options) })).toBeNull();
           expect(actions.classList.contains('z-10')).toBe(true);
           expect(actions.className).toContain('[&_a]:min-h-11');
@@ -260,6 +260,12 @@ test('Subject discussion and review summaries keep native read destinations and 
         expect(preview.textContent).toBe(longSummary);
         expect(preview.className).toContain('[overflow-wrap:anywhere]');
         expect(preview.className).not.toMatch(/truncate|line-clamp|text-left|text-right/);
+        const reactions = rows()[0]!.querySelector<HTMLElement>('[data-slot="reactions"]')!;
+        expect(within(reactions).getByRole('img', { name: `${m.reaction_upvote({}, options)} 4` })).toBeTruthy();
+        expect(within(reactions).getByRole('img', { name: `${m.reaction_like({}, options)} 2` })).toBeTruthy();
+        expect(rows()[0]!.querySelectorAll('[data-slot="reactions"]')).toHaveLength(1);
+        expect(rows()[1]!.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('0');
+        expect(rows()[2]!.textContent).toContain(m.subject_reactions_unavailable({}, options));
         if (kind === 'review') {
           const citation = first.querySelector<HTMLElement>('[data-slot="review-citation"]')!;
           expect(citation.dataset.state).toBe('unavailable');
@@ -272,21 +278,14 @@ test('Subject discussion and review summaries keep native read destinations and 
           );
           expect(citation.textContent).toContain(m.discussion_provenance_details_rating_units({ units: '0' }, options));
           expect(citation.textContent).not.toContain(m.thread_provenance_current_vote({}, options));
-          const reactions = first.querySelector('[data-slot="community-reaction-summary"]')?.textContent;
-          expect(reactions).toContain(m.reaction_upvote({}, options));
-          expect(reactions).toContain('4');
-          expect(reactions).toContain(m.reaction_like({}, options));
-          expect(reactions).toContain('2');
-          expect(reactions).not.toContain(m.board_feed_reactions({ count: '6' }, options));
           await show(kind, paged, { ...ready, reactionsAsOf: null });
           expect(rows()[0]!.textContent).toContain(m.subject_reactions_unavailable({}, options));
-          expect(rows()[0]!.querySelector('[data-slot="community-reaction-summary"]')).toBeNull();
+          expect(rows()[0]!.querySelector('[data-slot="reactions"]')).toBeNull();
           await show(kind, paged);
           first = rows()[0]!;
           expect(rows()[1]!.querySelector('[data-slot="review-citation"]')?.getAttribute('data-state')).toBe(
             'unscored',
           );
-          expect(rows()[1]!.textContent).toContain(m.subject_community_reactions_none({}, options));
           expect(rows()[2]!.textContent).toContain(m.subject_community_citation_unavailable({}, options));
         }
         expect(rows()[1]!.querySelector('[data-content-item-slot="preview"]')).toBeNull();

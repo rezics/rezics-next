@@ -359,7 +359,16 @@ export const Proposed: Story = {
     const year = field.getByRole('textbox', { name: m.correction_year() });
     await userEvent.clear(year);
     await userEvent.type(year, '2025');
-    await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
+    const submit = canvas.getByRole('button', { name: m.facts_submit() });
+    const review = canvas.getByRole('button', { name: m.facts_review() });
+    await expect(submit).toBeDisabled();
+    await userEvent.click(review);
+    const comparison = within(canvas.getByRole('region', { name: m.facts_review_title() }));
+    await userEvent.click(comparison.getByRole('button', { name: m.facts_review_open_field() }));
+    await expect(field.getByText(m.facts_private(), { exact: false, selector: '[data-fact-holder]' })).toHaveFocus();
+    await expect(submit).toBeDisabled();
+    await userEvent.click(review);
+    await userEvent.click(submit);
     await expect(await field.findByText(m.correction_proposed())).toBeVisible();
     await expect(field.getByRole('link', { name: m.correction_review() })).toHaveAttribute(
       'href',
@@ -400,6 +409,7 @@ async function correctionFailure(canvasElement: HTMLElement, message: string) {
   const year = field.getByRole('textbox', { name: m.correction_year() });
   await userEvent.clear(year);
   await userEvent.type(year, '2025');
+  await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
   await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
   await expect(await field.findByText(message)).toBeVisible();
   await expect(year).toHaveValue('2025');

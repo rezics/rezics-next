@@ -182,6 +182,15 @@ Share uses the native browser sheet when installed, then the clipboard when unsu
 does not copy. Only a successful clipboard promise announces success. A blocked clipboard exposes the admitted URL
 for manual copying and a Close action returning focus. Replacement visits retire pending share/copy feedback.
 
+### Reactions on Subject-linked conversations
+
+The Subject overview, Reviews and Discussion use one Reaction Bar per card. A count map is available only with the
+current page's reaction watermark. An empty covered map yields a zero vote score, and unknown counts show their own
+status. A visitor may follow the sign-in link only when the selected card admits it. A member can write only with
+current matching reader and session, native action advice and a known viewer slot. When the viewer slot is unknown,
+public totals remain visible and the row withholds selection and commands. Compact previews remain read-only where
+the outer Subject page withholds actions. The bar retains the existing reply intent, watch and menu owners.
+
 ### Home Subject reactions
 
 Home consumes only the mounted feed-local `subjectReactions` field and binds it to the exact semantic key and
@@ -267,7 +276,7 @@ The scenarios exercise keyboard disclosure, detail navigation, the action row, a
 | 1 | Home `routes/index.tsx` via `HomeFeed`; Board `routes/boards/$id.tsx` via `BoardFeed` | Both use the shared preview and engagement bar. Home puts a thread count in its reply action. Board forwards the native comment operand and preserves its Board return. An explicit zero in a partial reaction map uses the existing inline reaction controls, so it updates with the current selection while omitted kinds retain no numeral. |
 | 2 | Thread `routes/threads/$id_.$slug.tsx` via `PostReadingFrame` | The post already uses the shared bar with its admitted reaction target and reply callback. Its full document, exact revisions and rating provenance belong to the detail view. |
 | 3 | Book overview and Reviews tab via `subject-review-row.tsx` and `subject-community-interactions.tsx` | Book (#05) has installed the engagement layout with native citations and a public reply link. In `SubjectReviewBody`, `ContentPreviewDisclosure` can take the permitted teaser and admitted rich body or truncation link within the existing spoiler gate. Keep the units and scale tied to the native citation. |
-| 3 | Book Discussion tab via `subject-community-card-view.tsx` and `subject-community-interactions.tsx` | Book (#05) owns adoption of the shared action row here. Preserve the admitted reply and watch advice, withheld retry and last-activity time. Link the count to the row's admitted thread when it describes that thread. |
+| 3 | Book Discussion tab via `subject-community-card-view.tsx` and `subject-community-interactions.tsx` | The Reaction Bar owns counts, selection and allowed operations. The card supplies the admitted reply and watch advice, retry destination and last-activity time. |
 | 3 | Board `GET /v1/boards/:id/page` and reaction readback through `GET /v1/threads/:id` | Kernel Content owns the count contract. Web shows explicit zeros once when supplied. The present native count adapters strip zeros, so native acceptance of a known-zero kind after readback requires both responses to preserve explicit zero while omitting kinds of unknown coverage. |
 | 4 | Public contributions via `accounts/public-profile/contributions/row.tsx`; review results via `search/discovery.ts` | Accounts owns public contribution summaries and their contextual actions. Search owns result navigation. Both can adopt the shared text preview when their rows supply an admitted expandable excerpt. |
 

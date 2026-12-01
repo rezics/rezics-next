@@ -31,7 +31,7 @@ const labels: Record<ShelfColumnId, string> = {
   lastActivity: 'Last activity',
 };
 const meta = {
-  title: 'Data Display/Shelves/Table',
+  title: 'Data Display/Shelves/Shelf Table',
   id: 'data-display-shelf-table',
   component: ShelfTable,
   parameters: {

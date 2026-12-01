@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { CollectionReadMembers } from '../../../library/collection-page';
+import { CollectionReadMembers } from '../../../library/collection-reading';
 import type { CollectionViewerProjection } from '../../../library/collection-viewer/model';
 import { collectionMemberReturnAddress, collectionViewerActionHref } from '../../../library/collection-viewer/model';
 import { subjectHref } from '../../../subject/subject-href';
