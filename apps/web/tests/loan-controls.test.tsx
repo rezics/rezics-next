@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { LoansPageData, LoanWriteResult } from '../src/library/loans-read';
@@ -20,6 +20,7 @@ const globals = {
   HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   Element: window.Element,
+  FormData: window.FormData,
   Node: window.Node,
   Document: window.Document,
   DocumentFragment: window.DocumentFragment,
@@ -137,6 +138,50 @@ test('supplied rows keep their order and mount fields only for the deliberately 
     expect(document.activeElement).toBe(review);
     expect(calls).toHaveLength(0);
   } finally {
+    await view.close();
+  }
+});
+
+test('calendar export only adds the exact private loan link after the owner checks the option', async () => {
+  const loan = illustrativeLoan();
+  const view = await mount(
+    <LoanControls loan={loan} today={loanStoryBoundary.today} originating={origin} onRefresh={() => {}} />,
+  );
+  const blobs: Blob[] = [];
+  const createObjectUrl = spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+    blobs.push(blob);
+    return 'blob:loan-calendar';
+  });
+  const activate = spyOn(window.HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const previousAddress = window.location.href;
+  window.history.replaceState(null, '', '/en/library/loans?cursor=private-cursor#private-fragment');
+  try {
+    const form = view.host.querySelector<HTMLFormElement>('[data-slot="loan-calendar-form"]')!;
+    const option = form.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(option.checked).toBe(false);
+    const download = async () => {
+      await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+      return (await blobs.at(-1)!.text()).replaceAll('\r\n ', '');
+    };
+    const ordinary = await download();
+    expect(ordinary).not.toContain('\r\nURL:');
+    await click(option);
+    expect(option.checked).toBe(true);
+    const optedIn = await download();
+    const link = `URL:https://site.test/en/library/loans/${loan.id}\r\n`;
+    expect(optedIn).toContain(link);
+    expect(optedIn).not.toContain(loan.copyId);
+    expect(optedIn).not.toContain('Camille');
+    expect(optedIn).not.toContain(loan.startedOn);
+    expect(optedIn).not.toContain('private-cursor');
+    expect(optedIn).not.toContain('private-fragment');
+    expect(optedIn.replace(link, '').replace(/DTSTAMP:[^\r]*/, '')).toBe(ordinary.replace(/DTSTAMP:[^\r]*/, ''));
+    expect(blobs.map((blob) => blob.type)).toEqual(['text/calendar;charset=utf-8', 'text/calendar;charset=utf-8']);
+    expect(calls).toHaveLength(0);
+  } finally {
+    window.history.replaceState(null, '', previousAddress);
+    createObjectUrl.mockRestore();
+    activate.mockRestore();
     await view.close();
   }
 });
