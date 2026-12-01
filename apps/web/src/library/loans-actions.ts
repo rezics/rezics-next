@@ -4,18 +4,26 @@ import { env } from 'cloudflare:workers';
 import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
-import { loansAddress, loansReadQuery, type LoansAddress } from './loans-query';
+import { loanAddressId, loansAddress, loansReadQuery, type LoansAddress } from './loans-query';
 import {
   extendLoan,
+  loadExactLoan,
   loadLoansPage,
   returnLoan,
   submitLoan,
   voidLoan,
+  type ExactLoanResult,
   type LoansPageData,
   type LoanWriteResult,
 } from './loans-read';
 
 export type LoansCurrentRead = { sessionSubject: string | null; requested: LoansAddress; page: LoansPageData };
+export type ExactLoanCurrentRead = {
+  sessionSubject: string | null;
+  id: string | null;
+  locale: string;
+  result: ExactLoanResult;
+};
 
 async function loansPageBody(input: unknown): Promise<LoansCurrentRead> {
   const request = getRequest();
@@ -60,6 +68,26 @@ export const readLoansCurrent = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<LoansCurrentRead> => {
     setResponseHeader('cache-control', 'private, no-store');
     return loansPageBody(data);
+  });
+
+export const readExactLoanCurrent = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ExactLoanCurrentRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest().clone();
+    const locale = requestLocale(request) ?? 'en';
+    const id = loanAddressId(data && typeof data === 'object' && 'id' in data ? data.id : null) ?? null;
+    if (!id || request.headers.has('authorization')) {
+      return { sessionSubject: null, id, locale, result: { state: id ? 'forbidden' : 'unavailable' } };
+    }
+    const result = await loadExactLoan(kernelClient(locale), request, env as Partial<SessionEnv>, id);
+    const subject = viewerCredential(request) ? (sessionSubject(request) ?? null) : null;
+    return {
+      sessionSubject: subject,
+      id,
+      locale,
+      result: result.state !== 'ready' || subject ? result : { state: 'unavailable' },
+    };
   });
 
 export const createLoan = createServerFn({ method: 'POST' })

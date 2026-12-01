@@ -1863,6 +1863,20 @@ BEGIN RAISE EXCEPTION 'Subject subscription requires original retirement evidenc
 
 
 --
+-- Name: stamp_agent_identity_inventory_restore(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.stamp_agent_identity_inventory_restore() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ SELECT restore_generation INTO STRICT NEW.restore_generation
+   FROM dbos.workflow_writer_fence_domain WHERE singleton FOR SHARE;
+ RETURN NEW;
+END; $$;
+
+
+--
 -- Name: subject_cleanup_allowed_v1(integer, integer, bigint, text); Type: FUNCTION; Schema: core; Owner: -
 --
 
@@ -2164,6 +2178,7 @@ CREATE TABLE core.agent_identity_inventory (
     state text DEFAULT 'declared'::text NOT NULL,
     expected_locators bytea[],
     expected_event_types text[],
+    restore_generation uuid,
     CONSTRAINT agent_identity_inventory_check CHECK ((partition_no = (source_route / 16))),
     CONSTRAINT agent_identity_inventory_check1 CHECK ((((state = 'declared'::text) AND (expected_locators IS NULL) AND (expected_event_types IS NULL)) OR ((state = 'sealed'::text) AND ((cardinality(expected_locators) >= 2) AND (cardinality(expected_locators) <= 3)) AND (cardinality(expected_event_types) = (cardinality(expected_locators) - 1))))),
     CONSTRAINT agent_identity_inventory_conversion_coverage_check CHECK ((conversion_coverage = 'native-receipt-outbox/v1'::text)),
@@ -4215,6 +4230,13 @@ CREATE TRIGGER agent_identity_inventory_guard BEFORE INSERT OR DELETE OR UPDATE 
 --
 
 CREATE CONSTRAINT TRIGGER agent_identity_inventory_native_commit AFTER INSERT OR UPDATE ON core.agent_identity_inventory DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION core.validate_agent_identity_inventory();
+
+
+--
+-- Name: agent_identity_inventory agent_identity_inventory_restore_generation; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE TRIGGER agent_identity_inventory_restore_generation BEFORE INSERT ON core.agent_identity_inventory FOR EACH ROW EXECUTE FUNCTION core.stamp_agent_identity_inventory_restore();
 
 
 --

@@ -7,7 +7,11 @@ import { dirname, join, resolve } from 'node:path';
 import { developmentProfileName } from '../src/development-profile';
 import type { WorkspacePin, WorkspaceState } from '../src/workspace-restore';
 
+type Chapter = { path: string; text: string };
+type ChapterFixture = { cold: Chapter; warm: Chapter; refusalText?: string };
+
 const desktopRoot = resolve(import.meta.dirname, '..');
+const bookChapters = chapterFixture(process.env.REZICS_DESKTOP_ACCEPT_BOOK_CHAPTERS);
 const fixture = [
   { id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01', title: 'Kokoro', frenchTitle: 'Le Pauvre Cœur des hommes' },
   { id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e03', title: 'The Tale of the Bamboo Cutter' },
@@ -22,10 +26,11 @@ const warmPin = { id: warmId, locale: 'en' };
 const acceptPinWithdrawal = process.env.REZICS_DESKTOP_ACCEPT_PIN_WITHDRAWAL === '1';
 assert.equal(process.platform, 'linux', 'This acceptance launches a Linux package through GIO.');
 assert.ok(process.env.DISPLAY || process.env.WAYLAND_DISPLAY, 'A Linux graphical session is required.');
-assert.ok(
-  coldId !== warmId && [coldId, warmId].every((id) => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu.test(id)),
-  'Supply two distinct Subject IDs.',
-);
+if (!bookChapters)
+  assert.ok(
+    coldId !== warmId && [coldId, warmId].every((id) => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu.test(id)),
+    'Supply two distinct Subject IDs.',
+  );
 
 const unpacked = process.arch === 'x64' ? 'linux-unpacked' : 'linux-' + process.arch + '-unpacked';
 const binary = await realpath(resolve(desktopRoot, '.temp/installers-dev', unpacked, 'rezics-desktop'));
@@ -70,6 +75,38 @@ const external = Bun.serve({
   },
 });
 try {
+  if (bookChapters) await acceptChapters(bookChapters);
+  else await acceptSubjects();
+} catch (error) {
+  const lines = (await readFile(logPath, 'utf8')).split('\n');
+  for (const line of lines.filter((line) =>
+    /sandbox|Unable to open X display|could not start\.|gtk initialization/iu.test(line),
+  ))
+    console.error(line);
+  throw error;
+} finally {
+  external.stop(true);
+  await stop().catch(() => {});
+  const lock = await readlink(join(userData, 'SingletonLock')).catch(() => '');
+  const lockPid = Number(/-(\d+)$/u.exec(lock)?.[1]);
+  if (lockPid && (await realpath('/proc/' + lockPid + '/exe').catch(() => '')) === binary) {
+    await until(
+      'The acceptance instance did not exit',
+      async () => {
+        if (!(await running(lockPid))) return true;
+        try {
+          process.kill(lockPid, 'SIGTERM');
+        } catch {}
+        return false;
+      },
+      4_000,
+    ).catch(() => {});
+  }
+  closeSync(log);
+  await rm(profile, { recursive: true, force: true });
+}
+
+async function acceptSubjects(): Promise<void> {
   await launchPackaged(link(coldId, coldPin.locale));
   const cold = await observeSubject(coldId, pinTitle, coldPin.locale);
   console.log('Cold GIO activation rendered ' + coldId + '.');
@@ -217,7 +254,7 @@ try {
   if (acceptPinWithdrawal) {
     await openPinnedSubject(warmPin);
     const beforeWithdrawal = await observeSubject(warmId, warmTitle);
-    await waitForFixtureWithdrawal(coldPin);
+    await waitForFixtureWithdrawal('pin', coldPin);
     await evaluate(`(() => {
       const { dialog, webContents } = require('electron');
       const show = dialog.showMessageBox;
@@ -265,33 +302,189 @@ try {
     );
   }
   await stop();
-} catch (error) {
-  const lines = (await readFile(logPath, 'utf8')).split('\n');
-  for (const line of lines.filter((line) =>
-    /sandbox|Unable to open X display|could not start\.|gtk initialization/iu.test(line),
-  ))
-    console.error(line);
-  throw error;
-} finally {
-  external.stop(true);
-  await stop().catch(() => {});
-  const lock = await readlink(join(userData, 'SingletonLock')).catch(() => '');
-  const lockPid = Number(/-(\d+)$/u.exec(lock)?.[1]);
-  if (lockPid && (await realpath('/proc/' + lockPid + '/exe').catch(() => '')) === binary) {
-    await until(
-      'The acceptance instance did not exit',
+}
+
+function chapterFixture(value: string | undefined): ChapterFixture | undefined {
+  if (value === undefined) return;
+  const input: unknown = JSON.parse(value);
+  assert.ok(input && typeof input === 'object' && 'cold' in input && 'warm' in input, 'Supply cold and warm chapters.');
+  const validate = (chapter: unknown): Chapter => {
+    assert.ok(chapter && typeof chapter === 'object' && 'path' in chapter && 'text' in chapter);
+    const { path, text } = chapter;
+    assert.ok(
+      typeof text === 'string' && text.trim() === text && text.length > 0,
+      'Supply a visible chapter paragraph.',
+    );
+    assert.ok(typeof path === 'string', 'Supply a relative exact chapter path.');
+    const url = new URL(path, 'http://127.0.0.1');
+    assert.match(url.pathname, /^\/[a-zA-Z-]+\/books\/[0-9a-f-]+\/read$/u);
+    assert.equal(path, url.pathname + url.search, 'A chapter fixture must use a relative path without a fragment.');
+    assert.deepEqual(
+      [...url.searchParams.keys()],
+      ['view', 'release', 'occurrence', 'bodyPost', 'bodyRevision', 'bodySha256', 'bodyLanguage'],
+      'Supply the exact canonical chapter coordinates.',
+    );
+    assert.equal(url.searchParams.get('view'), 'chapter');
+    return { path, text };
+  };
+  const cold = validate(input.cold);
+  const warm = validate(input.warm);
+  assert.notEqual(cold.path, warm.path, 'Supply two different exact chapter addresses.');
+  assert.ok(
+    !cold.text.includes(warm.text) && !warm.text.includes(cold.text),
+    'Supply two distinct chapter paragraphs.',
+  );
+  const refusalText = 'refusalText' in input ? input.refusalText : undefined;
+  assert.ok(refusalText === undefined || (typeof refusalText === 'string' && refusalText.trim().length > 0));
+  return { cold, warm, ...(refusalText === undefined ? {} : { refusalText }) };
+}
+
+async function acceptChapters({ cold, warm, refusalText }: ChapterFixture): Promise<void> {
+  const coldUrl = webOrigin + cold.path;
+  const warmUrl = webOrigin + warm.path;
+  const observe = (url: string, text: string) =>
+    until(
+      `The Web Reader did not render the exact chapter at ${url}`,
       async () => {
-        if (!(await running(lockPid))) return true;
-        try {
-          process.kill(lockPid, 'SIGTERM');
-        } catch {}
-        return false;
+        const view = await chapterView(cold.text, warm.text, text);
+        if (view?.url !== url || !view.exactParagraph) return;
+        assert.equal(
+          view.bodyLanguage,
+          new URL(url).searchParams.get('bodyLanguage'),
+          'The Reader mounted a different body language.',
+        );
+        assert.equal(view.textFound[text === cold.text ? 1 : 0], false, `Another chapter body appeared at ${url}.`);
+        assert.equal(view.bridge, false, 'The Web Reader exposed a native bridge.');
+        assert.match(await readFile(`/proc/${view.rendererPid}/status`, 'utf8'), /(?:^|\n)Seccomp:\s+2\n/u);
+        return view;
       },
-      4_000,
-    ).catch(() => {});
+      120_000,
+    );
+
+  await launchPackaged('rezics-desktop://open' + cold.path);
+  const opened = await observe(coldUrl, cold.text);
+  console.log('Cold GIO activation rendered the exact hosted chapter ' + cold.path + '.');
+
+  await evaluate(
+    "void require('electron').app.on('second-instance', () => { globalThis.deliveries = (globalThis.deliveries ?? 0) + 1; })",
+  );
+  const activation = await desktopEntry('activation');
+  launch(activation, warmUrl);
+  await until('Existing instance did not receive the warm chapter activation', () => deliveryCount(1));
+  const current = await observe(warmUrl, warm.text);
+  assert.equal(current.id, opened.id, 'Warm chapter activation replaced the Web view.');
+  console.log('Warm GIO activation rendered the exact hosted chapter ' + warm.path + ' in the existing view.');
+
+  await evaluate(`void require('electron').webContents.fromId(${current.id}).on('did-start-navigation', details => {
+    if (details.isMainFrame) globalThis.navigations = (globalThis.navigations ?? 0) + 1;
+  })`);
+  const malformed = new URL(warmUrl);
+  malformed.searchParams.delete('bodySha256');
+  const unsupported = new URL(warmUrl);
+  unsupported.searchParams.set('view', 'contents');
+  const refused = [
+    [external.url.origin + warm.path, 'off-origin'],
+    ['rezics-desktop://open' + malformed.pathname + malformed.search, 'malformed'],
+    [unsupported.href, 'unsupported'],
+  ] as const;
+  for (const [index, [address, reason]] of refused.entries()) {
+    launch(activation, address);
+    await until(`Existing instance did not receive the ${reason} chapter activation`, () => deliveryCount(index + 2));
+    await Bun.sleep(250);
+    assert.equal(
+      await evaluate('globalThis.navigations ?? 0'),
+      0,
+      `${reason} chapter activation initiated navigation.`,
+    );
+    assert.equal(await evaluate(`require('electron').webContents.fromId(${current.id}).getURL()`), warmUrl);
+    assert.equal(await evaluate("require('electron').BrowserWindow.getAllWindows().length"), 1);
   }
-  closeSync(log);
-  await rm(profile, { recursive: true, force: true });
+  assert.equal(externalRequests, 0, 'An off-origin chapter activation reached the canary.');
+  console.log('Off-origin, malformed and unsupported chapter activations left the current Web view in place.');
+
+  await stop();
+  const saved = await savedWorkspace();
+  assert.equal(saved.chapter, warm.path, 'Workspace did not retain the exact canonical chapter coordinates.');
+  assert.equal(
+    [cold.text, warm.text].some((text) => JSON.stringify(saved).includes(text)),
+    false,
+    'Workspace retained chapter text.',
+  );
+  await launchPackaged();
+  await observe(warmUrl, warm.text);
+  console.log('A no-URL GIO restart reopened the exact warm chapter.');
+
+  await stop();
+  await waitForFixtureWithdrawal('chapter', { path: warm.path });
+  await launchPackaged();
+  const fallback = await until(
+    'A withdrawn chapter did not fall back to Web home on restart',
+    async () => {
+      const view = await chapterView(cold.text, warm.text);
+      if (view?.main && /^\/(?:(?:en|zh-Hans|zh-Hant|ja|ko|de|fr|es)\/?)?$/u.test(new URL(view.url).pathname))
+        return view;
+    },
+    120_000,
+  );
+  assert.deepEqual(fallback.textFound, [false, false], 'Restart fallback exposed a chapter body.');
+  console.log('A no-URL GIO restart fell back from the withdrawn chapter to Web home.');
+
+  launch(activation, warmUrl);
+  const denied = await until(
+    'Explicit replay did not mount the Web Reader refusal for the exact withdrawn chapter',
+    async () => {
+      const view = await chapterView(cold.text, warm.text);
+      if (view?.url === warmUrl && view.refusal && (refusalText === undefined || view.refusal === refusalText))
+        return view;
+    },
+    120_000,
+  );
+  assert.equal(denied.id, fallback.id, 'Explicit replay replaced the Web view.');
+  assert.deepEqual(denied.textFound, [false, false], 'The withdrawn chapter displayed an exact or fallback body.');
+  await stop();
+  assert.equal((await savedWorkspace()).chapter, undefined, 'Workspace persisted a withdrawn chapter.');
+  console.log(
+    'Explicit replay mounted the ordinary Web refusal. No chapter body rendered or remained in the workspace.',
+  );
+}
+
+function chapterView(coldText: string, warmText: string, paragraph?: string) {
+  const read = `(() => {
+    const visible = element => element && element.getClientRects().length > 0;
+    const article = document.querySelector('[data-slot="hosted-book-reader"] article');
+    const status = document.querySelector('[data-slot="hosted-book-visit"] [role="status"]');
+    return {
+      main: Boolean(document.querySelector('main')),
+      exactParagraph: Array.from(article?.querySelectorAll('p') ?? []).some(p =>
+        visible(p) && p.textContent.trim() === ${JSON.stringify(paragraph ?? '')}),
+      bodyLanguage: article?.lang ?? null,
+      refusal: visible(status) ? status.textContent.trim() : null,
+      textFound: ${JSON.stringify([coldText, warmText])}.map(text => document.body.textContent.includes(text) || document.body.innerHTML.includes(text)),
+      bridge: 'desktopShell' in window || 'require' in window,
+    };
+  })()`;
+  return evaluate<{
+    id: number;
+    url: string;
+    rendererPid: number;
+    main: boolean;
+    exactParagraph: boolean;
+    bodyLanguage: string | null;
+    refusal: string | null;
+    textFound: [boolean, boolean];
+    bridge: boolean;
+  } | null>(
+    `(async () => {
+    const { webContents } = require('electron');
+    const view = webContents.getAllWebContents().find(candidate => URL.parse(candidate.getURL())?.origin === ${JSON.stringify(webOrigin)});
+    if (!view || view.isLoadingMainFrame()) return null;
+    const url = view.getURL();
+    const state = await view.executeJavaScript(${JSON.stringify(read)});
+    return { id: view.id, url, rendererPid: view.getOSProcessId(), ...state };
+  })()`,
+    'read the live Book Web view',
+    true,
+  );
 }
 
 function link(id: string, locale: string): string {
@@ -340,15 +533,22 @@ async function savedWorkspace(): Promise<WorkspaceState> {
   return JSON.parse(await readFile(join(userData, 'workspace.json'), 'utf8'));
 }
 
-async function waitForFixtureWithdrawal(pin: WorkspacePin): Promise<void> {
-  // The fixture calls native moderation and verifies anonymous denial before atomically writing { id, locale }.
-  const marker = join(profile, 'withdrawal-complete.json');
-  console.log('Desktop pin withdrawal ready ' + JSON.stringify({ ...pin, marker }));
+async function waitForFixtureWithdrawal(
+  kind: 'pin' | 'chapter',
+  target: WorkspacePin | { path: string },
+): Promise<void> {
+  // The fixture verifies fresh anonymous denial before atomically writing the exact target.
+  const marker = join(profile, kind === 'pin' ? 'withdrawal-complete.json' : 'chapter-withdrawal-complete.json');
+  console.log(`Desktop ${kind} withdrawal ready ` + JSON.stringify({ ...target, marker }));
   await until(
-    'The fixture did not acknowledge Subject withdrawal',
+    `The fixture did not acknowledge ${kind} withdrawal`,
     async () => {
       try {
-        assert.deepEqual(JSON.parse(await readFile(marker, 'utf8')), pin, 'The fixture acknowledged a different pin.');
+        assert.deepEqual(
+          JSON.parse(await readFile(marker, 'utf8')),
+          target,
+          'The fixture acknowledged a different target.',
+        );
         return true;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;

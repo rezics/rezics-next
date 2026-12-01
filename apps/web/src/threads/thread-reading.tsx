@@ -49,6 +49,7 @@ export type ThreadReadingPage = LoadedThreadPage & {
   now: string;
 };
 export type ThreadReadingPersonal = Awaited<ReturnType<typeof readThreadPersonal>> & { idempotencyKey: string };
+export type ThreadPageRefreshReason = 'discussion-title';
 
 export function focusThreadPostLocation(
   hash: string,
@@ -216,7 +217,7 @@ export function ThreadReading({
   returnTo: string;
   renderHeader: (title: string | null, page: ThreadReadingPage) => ReactNode;
   onMutation: () => Promise<void>;
-  onPageRefresh: () => Promise<ThreadReadingPage | undefined>;
+  onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onPostIdsChange?: (ids: string[]) => void;
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
 }) {
@@ -457,10 +458,10 @@ export function ThreadReading({
     if (!isPageCallbackCurrent()) return;
     setPosts((current) => ({ ...current, posts: current.posts.map((item) => (item.id === post.id ? post : item)) }));
   }
-  async function refreshPage() {
+  async function refreshPage(reason?: ThreadPageRefreshReason) {
     if (!isPageCallbackCurrent()) throw new Error('Thread reader changed');
     const scope = currentRefresh.current;
-    const updated = await onPageRefresh();
+    const updated = await onPageRefresh(reason);
     if (!mounted.current || currentRefresh.current !== scope || !isPageCallbackCurrent())
       throw new Error('Thread reader changed');
     if (!updated) throw new Error('Current thread page unavailable');
@@ -646,6 +647,11 @@ export function ThreadReading({
                       subjects={provenanceSubjects}
                       currentVote={currentPersonal?.reviewVotes[post.id]}
                       review={firstPost && thread.kind === 'review'}
+                      discussionTitle={
+                        firstPost && thread.kind === 'discussion' && thread.visibility === 'published'
+                          ? (thread.title ?? undefined)
+                          : undefined
+                      }
                     />
                   );
                 }}

@@ -15,10 +15,47 @@ test('a private all-day loan event keeps the exact Gregorian day and stable UID'
   expect(output).toContain('DTSTART;VALUE=DATE:20280229\r\n');
   expect(output).toContain(`UID:loan-${loan.id}@rezics.com\r\n`);
   expect(output).toContain('SUMMARY:歸還\\, 書\r\n');
+  expect(output).not.toContain('\r\nURL:');
   expect(output).not.toContain(loan.counterparty);
   expect(output).not.toContain(loan.copyId);
   expect(loanCalendarEvent(loan, 'New title', new Date('2028-03-01T00:00:00Z'))).toContain(
     `UID:loan-${loan.id}@rezics.com\r\n`,
+  );
+});
+
+test('opting in adds only a folded URI for the same exact Loan and interface locale', () => {
+  const origin = 'https://lending.example.test';
+  const title = '歸還, 書；Return\\\r\n書'.repeat(8);
+  const stamp = new Date('2028-02-28T16:00:00Z');
+  const output = loanCalendarEvent(loan, title, stamp, { origin, locale: 'zh-Hant' })!;
+  const url = `URL:${origin}/zh-Hant/library/loans/${loan.id}\r\n`;
+  const encoder = new TextEncoder();
+  expect(output).toMatch(/\r\nURL:[^\r]+\r\n [^\r]+\r\n/);
+  expect(output.split('\r\n').every((line) => encoder.encode(line).byteLength <= 75)).toBe(true);
+  const unfolded = output.replaceAll('\r\n ', '');
+  expect(unfolded).toContain(url);
+  expect(unfolded.replace(url, '')).toBe(loanCalendarEvent(loan, title, stamp)!.replaceAll('\r\n ', ''));
+});
+
+test('unexpected origins and malformed loan addresses never create an event URL', () => {
+  const stamp = new Date('2028-02-28T16:00:00Z');
+  const ordinary = loanCalendarEvent(loan, 'Loan due', stamp);
+  for (const origin of [
+    'null',
+    '//site.test',
+    'capacitor://localhost',
+    'file:///private',
+    'https://account:credential@site.test',
+    'https://site.test/unexpected',
+    'https://site.test?session=credential',
+    'https://site.test#unexpected',
+    'https://site.test\r\nDESCRIPTION:injected',
+  ]) {
+    expect(loanCalendarEvent(loan, 'Loan due', stamp, { origin, locale: 'en' })).toBe(ordinary);
+  }
+  const malformed = { ...loan, id: `${loan.id}/unexpected?session=credential` };
+  expect(loanCalendarEvent(malformed, 'Loan due', stamp, { origin: 'https://site.test', locale: 'en' })).toBe(
+    loanCalendarEvent(malformed, 'Loan due', stamp),
   );
 });
 

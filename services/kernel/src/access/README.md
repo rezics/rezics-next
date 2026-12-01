@@ -4453,6 +4453,8 @@ intact. Neither native association conversion nor new SDK custody claims family 
 substituted for that tuple. `AGENT_IDENTITY_INVENTORY` declares producer version 1, native receipt/outbox conversion,
 a maximum of three native copies and closed native future writers. Unknown historical or recovered sources have
 no such declaration and keep `agent-identity-original-inventory-unsealed`; there is no backfill or empty seal.
+The original write also stamps the current database restore UUID for Account undo/replay custody. History
+coverage continues to use its own routing generation.
 
 The original native insert issues its transaction-bound declaration. The executor's actual receipt codec is reused,
 and all subject, requester/principal, reviewer, acting-human, released undo and authorization evidence roles are
@@ -4922,11 +4924,12 @@ Its temporary native guard permits only the exact owner-migration cleanup, then 
 future inventory is constrained to the retained subject.
 
 First acceptance validates the genuine original source, its erased-role association, native
-component/digest, sealed native producer header with current owner/restore generation, and
+component/digest, sealed native producer header with the active owner epoch and current database restore UUID, and
 accepted current job before writing. Replay and undo-only reads resolve the
 same receiver without the erased personal roles or a current Account relationship. They validate
 the exact immutable technical source, accepted binding/job, receiving receipt, owner epoch,
-restore generation and retained inventory. Source's already-bound retained/reference/terminal
+restore UUID and retained inventory. The technical row keeps the original inventory's History routing
+generation as provenance. Source's already-bound retained/reference/terminal
 receipt owns barrier, erased-role and root/copy authority; technical verification neither queries
 that terminal row recursively nor substitutes for erasure or all-copy proof. Reads use fixed native
 source/receiver/binding keys and actual retained locator keys, O(k log N), without scanning the
@@ -4973,11 +4976,11 @@ component/key. It copies no reason, statement, requester, decider, barrier or re
 
 Generation meanings are deliberately separate. `binding.generation` is the original accepted replay generation;
 `undoGeneration` is the original binding's current `consumer_undo_generation`, with its real native admission commit.
-`restoreGeneration` is `core.history_family_domain.generation`, used by the actual Account technical receivers.
-The settlement's `owner_epoch` and both original source epochs remain distinct from that domain generation. Native
-claim and undo commits, receiver incarnation and the current source owner must still agree. A new generation is
-never substituted for historical provenance. Missing legacy undo generations, missing original inventories, lost
-receivers, moved/restored owners or unavailable accepted claims refuse settlement.
+`restoreGeneration` is the database restore UUID captured by each original inventory and locked against the installed
+Work restore domain. The settlement records History's routing generation at the terminal write. Changes to an unrelated
+partition's placement leave the Account source epoch and restore UUID current. The native claim and undo commits,
+receiver incarnation, and active source owner must still agree. Missing undo generations or original restore evidence,
+lost receivers, moved owners, rotated restore UUIDs, and unavailable accepted claims refuse settlement.
 
 Read/verify bind the exact original reference, including job, source digest/component and barrier account/route,
 version/time and erased role. The existing genuine Source-retained reference at this same home supplies that
