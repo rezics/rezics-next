@@ -549,6 +549,9 @@ export function startDiscoveryIndexing(options: {
         search,
         registry,
         activeCoverage,
+        ...(options.publicPreparation && process.env.REZICS_MIXED_HOME_TIMING === '1'
+          ? { readDefaultHomeCoverage: options.publicPreparation.readDefaultHomeCandidateCoverage }
+          : {}),
         requiredKinds: options.requiredKinds ?? Object.keys(metadataProducers ?? {}),
         ...(metadataProducers ? { metadataProducers } : {}),
         ...(ownerAdapters ? { capabilityWitnesses: ownerAdapters.capabilityWitnesses } : {}),

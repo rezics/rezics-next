@@ -131,6 +131,28 @@ export {
   decode as decodePublicFilterNativeState,
 } from './public-filter-codec.ts';
 const digest = (value: unknown) => createHash('sha256').update(encode(value)).digest('hex');
+export function publicFilterRegistrationIdentity(
+  input: Omit<Parameters<PublicFilterCustody['register']>[0], 'definition'> & {
+    definition: Pick<CustodyDefinition, 'source' | 'meaning' | 'readDefinition'>;
+  },
+  incarnation: string,
+) {
+  const definition = input.definition;
+  const consumer: PublicFilterConsumer = {
+    physicalTarget: input.physicalTarget,
+    incarnation,
+    consumerGeneration: input.consumerGeneration,
+    projectionGeneration: input.projectionGeneration,
+    meaningDigest: definition.meaning.digest,
+    readDefinition: definition.readDefinition,
+    catalogue: canonicalDiscoveryCatalogue(input.catalogue ?? null),
+  };
+  const identity = {
+    partition: definition.source.partition,
+    id: digest({ consumer, source: definition.source.id }),
+  };
+  return { consumer, identity };
+}
 function text(value: unknown): asserts value is string {
   requireValue(typeof value === 'string' && value.length > 0 && value.length <= 65536 && !value.includes('\0'));
 }
@@ -1612,23 +1634,6 @@ export function createPublicFilterCustody(
     )
       throw new Failure('binding_mismatch');
   }
-  function registrationIdentity(input: Parameters<PublicFilterCustody['register']>[0], incarnation: string) {
-    const definition = input.definition;
-    const consumer: PublicFilterConsumer = {
-      physicalTarget: input.physicalTarget,
-      incarnation,
-      consumerGeneration: input.consumerGeneration,
-      projectionGeneration: input.projectionGeneration,
-      meaningDigest: definition.meaning.digest,
-      readDefinition: definition.readDefinition,
-      catalogue: canonicalDiscoveryCatalogue(input.catalogue ?? null),
-    };
-    const identity = {
-      partition: definition.source.partition,
-      id: digest({ consumer, source: definition.source.id }),
-    };
-    return { consumer, identity };
-  }
   function registrationWork(row: QueryResultRow) {
     return {
       consumerWork: row.consumer_work as string | null,
@@ -1694,7 +1699,7 @@ export function createPublicFilterCustody(
                 const incarnation = await native(search, shared, { deadline }, input.physicalTarget);
                 const installed = await hasReleaseAuthority(pool, shared, input.definition.meaning.digest);
                 const members = inputs.map((item) => {
-                  const { consumer, identity } = registrationIdentity(item, incarnation);
+                  const { consumer, identity } = publicFilterRegistrationIdentity(item, incarnation);
                   const encoded = storedDefinition(item.definition, installed);
                   return {
                     consumer,
@@ -1777,7 +1782,7 @@ export function createPublicFilterCustody(
           // The scalar owner handles legacy embedded definitions and reports its exact replay error.
         }
         const incarnation = await native(search, meter, context, input.physicalTarget);
-        const { consumer, identity } = registrationIdentity(input, incarnation);
+        const { consumer, identity } = publicFilterRegistrationIdentity(input, incarnation);
         const installed = await hasReleaseAuthority(pool, meter, input.definition.meaning.digest);
         const encodedDefinition = storedDefinition(input.definition, installed);
         const encodedConsumer = encode(consumer);

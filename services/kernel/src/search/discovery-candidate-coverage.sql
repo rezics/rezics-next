@@ -1,6 +1,13 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :prefix::text AS prefix, :generation::bigint AS generation, :uuid::text AS uuid,
-    :allocation::uuid AS allocation, :bootstrap::uuid AS bootstrap
+    :allocation::uuid AS allocation, :bootstrap::uuid AS bootstrap,
+    :registration_id::text AS registration_id, :consumer::text AS consumer, :definition_id::uuid AS definition_id
+), named_bootstrap AS MATERIALIZED (
+  SELECT h.baseline_bootstrap
+  FROM input i
+  JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,i.registration_id)
+    AND r.state='active' AND r.consumer=i.consumer
+  JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
 )
 SELECT r.id AS registration,b.bootstrap::text,d.read_definition::text AS definition,
   d.release_digest,c.root AS enrollment_root,r.coverage_generation::text AS receiver_generation
@@ -10,14 +17,16 @@ JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation)=(0,
 JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(0,g.prefix||'discovery-g'||g.generation::text)
   AND t.incarnation=g.index_uuid AND g.capability->>'physicalTarget'=t.physical_target
   AND g.capability->>'uuid'=t.incarnation AND g.capability->>'incarnation'=g.incarnation::text
-JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,i.bootstrap)
+JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,COALESCE(i.bootstrap,(SELECT baseline_bootstrap FROM named_bootstrap)))
   AND b.snapshot_kind='pit' AND b.state='adopted' AND b.coverage_publication IS NULL AND b.publication_job IS NULL
   AND b.coverage_sealed AND b.account_after=4096 AND b.coverage_after=4096
 JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,b.queried)
   AND o.state='open' AND o.consumer_bootstrap='0:'||b.bootstrap::text
 JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,o.registration)
   AND r.state='active' AND r.physical_target=t.physical_target AND r.consumer=b.consumer
+  AND (i.registration_id IS NULL OR (r.id,r.consumer)=(i.registration_id,i.consumer))
 JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
+  AND (i.definition_id IS NULL OR d.read_definition=i.definition_id)
   AND '["domain","accounts"]'=ANY(d.coverage_keys)
   AND semantic.discovery_read_domain(d.capture) IS NOT NULL
 JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(0,d.source_id,d.configuration)

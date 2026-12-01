@@ -1,14 +1,39 @@
 import type { PoolClient } from 'pg';
 import candidateCoverage from './discovery-candidate-coverage.sql';
 import type { DiscoveryGeneration } from './generations.ts';
+import type { CustodyDefinition } from './public-filter-custody-contract.ts';
+import { publicFilterRegistrationIdentity } from './public-filter-custody.ts';
+import { encode } from './public-filter-codec.ts';
+import { discoveryIndexName } from './indices.ts';
+import { FEED_PAGE_LIMIT } from '../content/contract/index.ts';
+import { homeDiscoverySelection } from '../content/feed-discovery.ts';
+import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from './discovery.ts';
+
+type CoverageTarget = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
+type HomeRegistration = { registration: string; consumer: string; definition: string };
+
+export function defaultHomeDiscoveryPlan(registry: DiscoveryRegistry): DiscoveryConsumerCaptureInput | undefined {
+  const { kinds, filter } = homeDiscoverySelection(undefined);
+  if (!kinds.every((kind) => registry.entries.some((entry) => entry.kind === kind))) return;
+  return {
+    representation: 'discovery-v1',
+    comparator: 'mixed-public-v1',
+    filterDocument: filter,
+    text: undefined,
+    sort: 'name',
+    size: Math.min(200, 2 * FEED_PAGE_LIMIT + 1),
+    pageSize: FEED_PAGE_LIMIT,
+  };
+}
 
 /** A point observation of the named candidate's original preparation, not an activation fence. */
 export async function readDiscoveryCandidateCoverage(
   client: Pick<PoolClient, 'query'>,
-  target: Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>,
-  bootstrap: string,
+  target: CoverageTarget,
+  locator: string | HomeRegistration,
 ) {
   if (!target.uuid) return;
+  const pin = typeof locator === 'string' ? undefined : locator;
   const proof = await client.query<{
     registration: string;
     bootstrap: string;
@@ -16,6 +41,39 @@ export async function readDiscoveryCandidateCoverage(
     release_digest: string;
     enrollment_root: string;
     receiver_generation: string;
-  }>(candidateCoverage.sql, [target.prefix, target.generation, target.uuid, target.incarnation, bootstrap]);
+  }>(candidateCoverage.sql, [
+    target.prefix,
+    target.generation,
+    target.uuid,
+    target.incarnation,
+    typeof locator === 'string' ? locator : null,
+    pin?.registration ?? null,
+    pin?.consumer ?? null,
+    pin?.definition ?? null,
+  ]);
   return proof.rows[0];
+}
+
+/** Use the exact current Home definition resolved by Source and the installed enrollment identity. */
+export function readDiscoveryHomeEnrollment(
+  client: Pick<PoolClient, 'query'>,
+  target: CoverageTarget,
+  definition: Pick<CustodyDefinition, 'source' | 'meaning' | 'readDefinition'>,
+) {
+  if (!target.uuid || definition.source.partition !== 0) return;
+  const { identity, consumer } = publicFilterRegistrationIdentity(
+    {
+      definition,
+      physicalTarget: discoveryIndexName(target.prefix, target.generation),
+      consumerGeneration: definition.source.configuration,
+      projectionGeneration: definition.readDefinition,
+      catalogue: null,
+    },
+    target.uuid,
+  );
+  return readDiscoveryCandidateCoverage(client, target, {
+    registration: identity.id,
+    consumer: encode(consumer),
+    definition: definition.readDefinition,
+  });
 }
