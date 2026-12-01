@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
+import { routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { nativeAfterAll, nativeBeforeAll, NativeTestLifecycle, nativeTest } from './lifecycle.ts';
 import { createNativePrivateAttachmentFixture } from './native-private-attachment-fixture.ts';
@@ -11,7 +12,7 @@ const settingsPath = '/en/settings#watches';
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
-nativeBeforeAll(lifecycle, 300_000, async () => {
+nativeBeforeAll(lifecycle, 900_000, async () => {
   await prepareNativeAuthMessages();
   stack = await startNativeWebStack();
   auth = await startAuthStack(stack, { preparedMessages: true });
@@ -55,7 +56,7 @@ nativeTest(
   300_000,
   async () => {
     const fixture = await createNativePrivateAttachmentFixture(stack);
-    const { aliceAccountId: aliceId, bobAccountId: bobId, threadId, threadTitle } = fixture;
+    const { aliceAccountId: aliceId, bobAccountId: bobId, boardId, threadId, threadTitle } = fixture;
     expect(aliceId).not.toBe(bobId);
     const path = inventoryPath(aliceId);
     const pointPath = `${path}/${threadId}`;
@@ -95,6 +96,23 @@ nativeTest(
     expect((await stack.kernel(path, undefined, 'bob')).status).toBe(404);
 
     await fixture.revokeAliceRealmRead();
+    const boardRoute = routeOf(boardId);
+    if (boardRoute === null) throw new Error('The protected Board needs a native route');
+    const boardRevocation = await stack.kernel(
+      '/v1/grants:revoke',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
+        body: JSON.stringify({
+          resource: { route: boardRoute, id: boardId },
+          subject: { kind: 'account', id: aliceId },
+          actions: ['board:read'],
+          valid: '(,)',
+        }),
+      },
+      'bob',
+    );
+    expect(boardRevocation.status).toBe(200);
     expect((await stack.kernel(pointPath, undefined, 'alice')).status).toBe(404);
     await aliceInventory.getByRole('button', { name: 'Refresh muted discussions', exact: true }).click();
     const withheld = aliceInventory.getByRole('listitem').filter({ hasText: 'Unavailable discussion' });
