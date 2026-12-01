@@ -137,6 +137,27 @@ and the ordinary response tails under skew. A 72-Book run can falsify an archite
 journey. It cannot locate a physical capacity knee. [Physical and logical acceptance](../../goals/performance.md#large-data-acceptance) ·
 [Architecture growth model](../../architecture.md#first-release-growth)
 
+## Historical Search and Performance sources
+
+The original check wrappers use their first parent's tree without an extra staged overlay. The Performance branch
+retains the exact histories below where a prior receipt depends on the original tree or an open topic still needs
+its original implementation. Source reachability and native verdicts are separate facts.
+
+| Check source | Current disposition |
+| --- | --- |
+| `0a07f4cd` | Retain the mapped-identity comparison at `44a7aea2a180c` and the timing input at `29cae9e3f963c`. It tests co-locating canonical mapping and physical identity. The current guarded empty-scope path still checks the physical mapping. A new comparison must preserve that check, the exact copy and the post-search observation. The historical wrapper also anchors earlier receipts. |
+| `11a57816` | Retain the exact Book cutoff and Auth setup history. The current native fixture selects the original job and validates its incarnation before inspecting Source. The cutoff observer now also reports fenced pass, open PIT and whether the engine has a cursor for that same job. These flags distinguish waiting on a fence from index enumeration. They expose no PIT or cursor value. Keep the old per-operation timing source available for the publisher comparison. |
+| `4180c2f1` | Retain the Access clock checkout versus post-checkout breakdown at `9fe946072e4ad` for the Create comparison. The old development-wide 200 ms pool setting conflicts with the current cold-start allowance. Keep the lifecycle introduced by `d4205fd6a8afd`. Price any replacement timing through the current pool and command boundary with matched durable originals. |
+| `5265dfb1` | The three authored page-checker patches match the published `1eca722acf527`, `12a6e90554b7` and `ccbadfeccf006` by stable patch identity. They handle a navigation timeout, the Auth request and the current checker. Preserve the exact older tree for the already-retired `b4ed7e38` receipt, which named this history as its source. |
+| `a6d652eb` | Current Review-while-invalidating behavior is published through `25d2bc76dc0ba`, `a47416266ad11`, `9a0412b55b2cd` and `0976b31cc561f`. The original joined Home trace has a distinct predecessor at `16add47eca11c`. Keep that source for comparing the old cut and for earlier source receipts. Use the current Review owner and guarded restart behavior when evaluating a successor. |
+| `a9e9d580` | The mounted growth fixture and exact optional-property patches have the same stable patch identities as `023093961e395` and `fba6943cfd88` in the retained `b01480e2` lineage. That lineage adds an independently reached deep cursor and an exhausted page behind withheld candidates, so it is the continuing fixture. |
+| `b01480e2` | Keep the exact forward-page growth fixture and exhausted-cursor change at `329567509fce`. Apply its mounted denial, hidden, deep and empty controls to the current ordered Global relation reader in `19a5d0a707ca7`, checking the current schema, cursor and disclosure shape before native measurement. The Commerce startup-cycle fix already has a published implementation and initialization check at `f72e21c9e2f4`. |
+| `d9bc95e5` | Retain the original mixed Home phase trace at `69690060951b` for its historical sample and earlier source receipts. Current readiness diagnosis uses generation-bound phase and native cut observations in `dbf1930e3a947` and `3f0ef93b5d13e`, plus family-specific proof. Old phase intervals depend on their measurement boundary and do not establish current latency. |
+
+[Native Book cutoff observer](../../../apps/web/tests/native/subject-publication-observation.ts) ·
+[Current mixed finalization trace](../../../services/kernel/src/search/discovery-finalization-trace.ts) ·
+[Ordered relation read](../../../services/kernel/src/semantic/links.ts)
+
 ## What the receipts constrain
 
 - **Registered A route isolation.** At 263/53/35 offered/s without the worker, PostgreSQL,
