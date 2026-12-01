@@ -25,17 +25,15 @@ or recovery attempt may not visit every ordinary stage; measure ordinary success
 timings are captured. Do not feed this output into serving behavior, enable it in production, or compare
 instrumented and uninstrumented wall time as a speed-up.
 
-## Short proof and next decision
+## Historical fixture selection
 
-Portable ordering, censoring and bounds test:
+The original diagnostic checkout used this portable test for ordering, censoring and interval bounds.
 
 ```sh
 bun --no-env-file test services/kernel/test/search/subject-relay-phase.test.ts
 ```
 
-When a registered native check host is available, pass this exact opt-in and selection through the approved check
-driver. The real Subject writer fixture verifies both ordinary delivery and that a lost dispatch COMMIT before
-external submission keeps the same original settlement/recovery behavior:
+The subsequent registered B run used the following opt-in with its scoped native case. The fixture exercised ordinary delivery and the loss of a dispatch COMMIT before external submission.
 
 ```sh
 REZICS_SUBJECT_RELAY_TIMING=1 bun run --cwd services/kernel check --tests-only \
