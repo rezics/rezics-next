@@ -52,6 +52,12 @@ import type {
 } from './collection-model.ts';
 import type { BulkReason, TerminalOutcome } from './bulk-contract.ts';
 import {
+  parseCollectionPrivateCopy,
+  type CollectionCopyPreview,
+  type CollectionCopySelection,
+  type CollectionPrivateCopy,
+} from './collection-private-copy-input.ts';
+import {
   presentationSelection,
   preparePresentationSelection,
   type PresentationSelection,
@@ -78,9 +84,10 @@ import {
   updateCollection as updateCollectionRow,
   updateMemberNote as updateMemberNoteRow,
 } from './collection-store.ts';
-import { createLibraryCommandRunner } from './command-support.ts';
+import { createLibraryCommandRunner, libraryCommandReceiptDigestForActor } from './command-support.ts';
 import { runLibraryCommand } from './library-command-execution.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
+import { localOrderKeys } from './ordinal.ts';
 import { createCollectionBatchCommands } from './collection-batch.ts';
 import batchParents from './collection-batch-parents.sql';
 import authorizationCollection from './collection-store-collection-authorization.sql';
@@ -105,6 +112,7 @@ const MAX_MEMBER_COUNT = 2_147_483_647;
 const TITLE_LIMIT = 200;
 const DESCRIPTION_LIMIT = 2_000;
 const NOTE_LIMIT = 1_000;
+const COLLECTION_CREATE_KIND = 'library.collection.create';
 
 type CollectionPatch = PresentationSelection & {
   revision: number;
@@ -391,6 +399,12 @@ export function createCollectionCommands(config: {
   clock?: KernelClock;
   routeKey?: Uint8Array;
   publication?: CollectionPublicationEpisodes;
+  readPrivateCopySelection?: (
+    owner: AccountActor,
+    sourceCollectionId: string,
+    input: CollectionCopySelection,
+    deadline: number,
+  ) => Promise<CollectionCopyPreview>;
 }) {
   const { pool, access, clock } = config;
   const owned = createLibraryCommandRunner({ pool: writerPool(pool), ...(clock ? { clock } : {}) });
@@ -459,17 +473,20 @@ export function createCollectionCommands(config: {
   async function createCollection(
     actor: Actor,
     draft: PresentationSelection & { title: string; description?: string | null; visibility: CollectionVisibility } & (
-        | { membershipKind?: 'curated' }
+        | { membershipKind?: 'curated'; copy?: CollectionPrivateCopy }
         | { membershipKind: 'dynamic'; rule: unknown }
       ),
     requestKey: string,
     reviewedReleaseDigest?: string,
+    deadline = deadlineFor(WORK_STEP_DEADLINE_MS),
   ): Promise<CommandOutcome<Collection>> {
     const title = requiredText(draft.title, TITLE_LIMIT);
     const description = draft.description === undefined ? null : optionalText(draft.description, DESCRIPTION_LIMIT);
     const visibility = visibilityOf(draft.visibility);
     const selection = presentationSelection(draft);
     const rule = draft.membershipKind === 'dynamic' ? parseCollectionRule(draft.rule) : null;
+    const copy = 'copy' in draft && draft.copy !== undefined ? parseCollectionPrivateCopy(draft.copy) : null;
+    if (copy && (visibility !== 'private' || rule)) throw new ProblemError('invalid_request');
     const input = {
       title,
       description,
@@ -477,10 +494,24 @@ export function createCollectionCommands(config: {
       ...selection,
       ...(reviewedReleaseDigest === undefined ? {} : { reviewedReleaseDigest }),
       ...(draft.membershipKind === 'dynamic' ? { membershipKind: 'dynamic', rule: draft.rule } : {}),
+      ...(copy ? { copy } : {}),
     };
     const route = actor.kind === 'account' ? routeOf(actor.accountId) : null;
     const id = route === null ? newId(1) : newId(route);
     let provenance: { transactionId: string; at: string } | null = null;
+
+    if (copy) {
+      const replay = await owned.ownAccountReceiptOnly<undefined, Collection>(actor, {
+        action: 'collection:create',
+        kind: COLLECTION_CREATE_KIND,
+        requestKey,
+        deadline,
+        digest: libraryCommandReceiptDigestForActor(actor, COLLECTION_CREATE_KIND, input),
+        async prepare() {},
+        async authorize() {},
+      });
+      if (replay) return replay;
+    }
 
     if (rule && visibility !== 'private') {
       if (!config.publication) throw new ProblemError('dependency_unavailable');
@@ -531,9 +562,10 @@ export function createCollectionCommands(config: {
       actor,
       {
         action: 'collection:create',
-        kind: 'library.collection.create',
+        kind: COLLECTION_CREATE_KIND,
         requestKey,
         input,
+        ...(copy ? { deadline } : {}),
         async prepare(attempt) {
           const failure = await preparePresentationSelection(
             config,
@@ -553,12 +585,30 @@ export function createCollectionCommands(config: {
                   deadlineFor(WORK_STEP_DEADLINE_MS),
                 )
               : [];
-          return { failure, admitted, checks };
+          let copied: CollectionCopyPreview | null = null;
+          let copyFailure: { cause: unknown } | undefined;
+          if (copy) {
+            try {
+              if (!config.readPrivateCopySelection) throw new ProblemError('dependency_unavailable');
+              copied = await config.readPrivateCopySelection(
+                accountActor(actor),
+                copy.sourceCollectionId,
+                copy,
+                deadline,
+              );
+              if (copied.previewSha256 !== copy.previewSha256) throw new ProblemError('conflict');
+            } catch (cause) {
+              // A receipt may have completed after preflight. Source admission gates only a fresh effect.
+              copyFailure = { cause };
+            }
+          }
+          return { failure, admitted, checks, copied, copyFailure };
         },
       },
       async (tx, command, prepared) => {
         if (actor.kind !== 'account' || route === null) throw new GrantDeniedError();
         if (prepared.failure) throw prepared.failure;
+        if (prepared.copyFailure) throw prepared.copyFailure.cause;
         provenance = null;
         const resource = Object.freeze({ route, id });
         const authorization = creationAuthorization(actor, route, id, () => provenance);
@@ -579,7 +629,30 @@ export function createCollectionCommands(config: {
         provenance = { transactionId: command.transactionId, at };
         await initializeResourceGrants(tx, { resource, type: 'library.collection', creator: actor.accountId });
         await authorization.finalize!(tx, attempt, proof);
-        return { value, events: collectionEvents('updated', id, visibility === 'public') };
+        const events = [...collectionEvents('updated', id, visibility === 'public')];
+        if (prepared.copied) {
+          const { source, members } = prepared.copied;
+          const keys = localOrderKeys(null, null, members.length);
+          if (!keys) throw new Error('Could not assign initial Collection member order');
+          await tx.query(
+            `UPDATE library.collection SET copied_from_collection_id=$3 WHERE route=$1 AND collection_id=$2`,
+            [route, id, source.id],
+          );
+          for (const [index, member] of members.entries()) {
+            const memberId = newId(route);
+            const added = await insertMember(
+              tx,
+              route,
+              id,
+              { id: memberId, subjectId: member.subjectId, note: null, ordinalKey: keys[index]! },
+              context,
+            );
+            if (!added) throw new Error('Could not insert an initial Collection member');
+            events.push(memberEvent(id, memberId, added.subjectId));
+          }
+          value = await activeCollection(tx, route, id);
+        }
+        return { value, events };
       },
       async (tx, attempt, prepared) => {
         if (!prepared.admitted) return;

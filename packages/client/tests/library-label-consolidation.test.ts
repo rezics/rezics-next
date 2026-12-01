@@ -18,6 +18,7 @@ test('typed label consolidation calls preserve review evidence and retry the sel
         source: { id: assignmentId, revision: 7, effective: true },
         target: null,
         outcome: 'movable' as const,
+        subjectBinding: 'b'.repeat(66),
       },
     ],
     next: null,
@@ -69,8 +70,8 @@ test('typed label consolidation calls preserve review evidence and retry the sel
     sourceLabel: review.data.sourceLabel,
     targetLabel: review.data.targetLabel,
     items: review.data.items.flatMap((item) =>
-      item.outcome === 'movable' && item.source !== null
-        ? [{ ...item, outcome: item.outcome, source: item.source }]
+      item.outcome === 'movable' && item.source !== null && item.subjectBinding !== null
+        ? [{ ...item, outcome: item.outcome, source: item.source, subjectBinding: item.subjectBinding }]
         : [],
     ),
   };
