@@ -180,9 +180,10 @@ Shared spot price and volume derive from completed settlements and remain behind
 `GET /v1/economy/spot/:instrumentId/orders` lists only the current account's accepted orders by descending native
 sequence. Both use bounded continuations scoped to the requesting account and book, and report the same permitted
 fields as the corresponding individual views.
-`GET /v1/economy/spot/:instrumentId/quote` reports the best resting bid and ask prices and the latest settled trade
-under `spot:read`. Read them with the instrument revision in one native snapshot. Use null for an empty side or
-missing settled history. Keep order and counterparty identities private.
+`GET /v1/economy/spot/:instrumentId/quote` reports the best resting bid and ask prices, up to five resting price
+levels per side, and the latest settled trade under `spot:read`. Read them with the instrument revision in one
+native snapshot. Use null for a missing best price or settled trade, and an empty array for a side with no
+resting levels. Keep order and counterparty identities private.
 `GET /v1/economy/spot/:instrumentId/trades` reports price, lots, base units, quote units and settlement time for one
 instrument. It carries no participant, order, reservation or settlement authority identifiers. Sort newest settlement
 first, break ties by stable native fill identity, and continue with a bounded opaque cursor scoped to the requesting
@@ -204,26 +205,26 @@ the command. An uncertain command keeps its original key and exact terms for ret
 
 ## Competitive bidding
 
-Spot already accepts competing fungible buy and sell limits. Its quote shares only the two best resting prices and
-the most recent settled trade. The trade feed reports executions, while the order and fill views belong to the
-requesting account. None currently reports resting quantity at a price. [Spot matcher](../services/kernel/src/economy/exchange/order-book.ts) ·
+### Spot depth
+
+Spot accepts competing fungible buy and sell limits. Its mounted order book shows the native quote revision and
+the five best distinct resting prices per side, bids highest first and asks lowest first. The trade feed reports
+settled executions, while the order and fill views belong to the requesting account.
+[Spot matcher](../services/kernel/src/economy/exchange/order-book.ts) ·
 [Native quote and trade reads](../services/kernel/src/economy/storage/spot-store.ts) ·
 [Mounted Spot view](../apps/web/src/economy/spot.tsx)
 
-The smallest independently shippable increment is a read-only depth snapshot on the mounted Spot instrument. Under
-current Economy admission and `spot:read`, extend the quote with the five best distinct resting prices per side,
-bids highest first and asks lowest first. Return the price in quote minor units per base lot and the exact sum of
-remaining lots at that price as decimal strings. Read both sides and the revision in the same native snapshot.
-An empty side has no levels. The snapshot includes only aggregate levels and carries no order or participant identities.
-A matched quantity leaves depth with the native match transaction, even while its settlement is pending. Depth
-indicates the displayed revision's liquidity. A new placement still checks current policy, book state and protected funds.
+Each level has the price in quote minor units per base lot and the exact sum of remaining lots at that price, both
+as decimal strings. The total can exceed a signed 64-bit integer. The quote discloses only aggregate levels. A
+matched quantity leaves depth with the native match transaction while its settlement may still be pending. An
+accepted order contributes only once it rests. Cancellation removes its unfilled remainder. A new placement still
+checks current policy, book state and protected funds.
 
-Prove the depth snapshot through the granted route and generated client with same-price orders, more than five
-levels, partial matches before settlement, cancellation, large exact totals, empty sides and denial after revocation.
-Measure the native read with both many price levels and many orders at one hot price. Capping the response still
-allows a full-book aggregation. If the read grows with resting order volume, maintain per-price totals in the same
-native transaction as each resting-state change and read the indexed best levels. Recheck Web rendering on desktop
-and mobile using deterministic test assets.
+Order changes maintain one native aggregate row per instrument, side and resting price in the same transaction.
+The quote reads at most five indexed aggregate rows per side. Its order-book work stays independent of the number
+of resting orders, including many orders sharing the best price. Acceptance covers exact sums, partial matches
+before settlement, cancellation, empty sides and revocation. Measure both many price levels and one hot price.
+Check the mounted view on desktop and mobile using deterministic test assets.
 
 Fixed-price Market currently reserves one item generation under one seller-set price and expiry. One purchase claims
 the listing revision before expiry, and the retained trade then prepares the item and funds, escrows, delivers and
