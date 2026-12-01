@@ -252,6 +252,18 @@ function Recovery({
               {m.proposal_recovery_next({}, o)}
             </Button>
           )}
+          {read.request.cursor && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={selection !== null}
+              onClick={() => {
+                if (currentRead.current === read) void load(result.session ? { session: result.session } : {});
+              }}
+            >
+              {m.settings_managed_first_page({}, o)}
+            </Button>
+          )}
         </>
       )}
     </section>

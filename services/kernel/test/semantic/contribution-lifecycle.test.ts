@@ -89,6 +89,7 @@ test('owner lists and restores withdrawn proposals while public Changes retains 
   status(await call('GET', ownerPath), 401);
   const concealed = await call('GET', ownerPath, 'stranger');
   status(concealed, 404);
+  expect(concealed.headers.get('cache-control')).toBe('private, no-store');
   expect(concealed.body).not.toHaveProperty('proposals');
   const outsider = await call('GET', outsiderPath, 'stranger');
   status(outsider, 200);
@@ -97,11 +98,14 @@ test('owner lists and restores withdrawn proposals while public Changes retains 
 
   const first = await call('GET', ownerPath, 'owner');
   status(first, 200);
+  expect(first.headers.get('cache-control')).toBe('private, no-store');
+  const session = first.headers.get('rezics-session-token');
+  expect(session).toEqual(expect.any(String));
   expect(first.body.proposals).toHaveLength(1);
   expect(first.body.next).toEqual(expect.any(String));
   const cursor = first.body.next as string;
   status(await call('GET', recovery(accounts.stranger, cursor), 'stranger'), 400);
-  const second = await call('GET', recovery(accounts.owner, cursor), 'owner');
+  const second = await call('GET', recovery(accounts.owner, cursor), 'owner', undefined, undefined, session!);
   status(second, 200);
   expect(second.body.proposals).toHaveLength(1);
   expect(second.body.next).toBeNull();
