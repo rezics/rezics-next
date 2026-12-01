@@ -27,6 +27,7 @@ import { FactInspectionEntry, PeopleFacts, useFactVisit } from '../people-facts/
 import { SuppliedNames } from '../../pages/showcase-people/names';
 import { ProfileDetails } from '../../pages/shared';
 import { peopleOccupationConcept } from '../people-biography';
+import { OverviewSection } from '../../pages/overview-section';
 
 export const personReaderAnchor = 'person-biography';
 const control = cn(
@@ -391,16 +392,15 @@ export function PersonOverview({
       heading.current?.focus();
   }, [lifetime.key, lifetime.available]);
   return (
-    <section
-      className="min-w-0 space-y-4"
+    <OverviewSection
       data-slot="person-reader"
+      headingId={personReaderAnchor}
+      headingProps={{ ref: heading, tabIndex: -1 }}
+      title={m.person_reader_title({}, options(reading.locale))}
       onFocusCapture={(event) => {
         focused.current = event.target;
       }}
     >
-      <h2 id={personReaderAnchor} ref={heading} tabIndex={-1} className="text-2xl font-semibold">
-        {m.person_reader_title({}, options(reading.locale))}
-      </h2>
       {lifetime.available ? (
         <ProfileDefinitions key={lifetime.key} locale={reading.locale} load={load} release={release}>
           {(definitions) => <PersonReader {...reading} release={definitions} />}
@@ -408,6 +408,6 @@ export function PersonOverview({
       ) : (
         <p role="status">{m.candidate_value_unavailable({}, options(reading.locale))}</p>
       )}
-    </section>
+    </OverviewSection>
   );
 }
