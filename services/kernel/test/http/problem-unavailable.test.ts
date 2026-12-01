@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import type { Pool } from 'pg';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { CommandUnavailableError, runCommand } from '../../src/command/command.ts';
-import { createPool } from '../../src/database/pool.ts';
+import { BoundedReadDeadlineError, createPool } from '../../src/database/pool.ts';
 import { createApp } from '../../src/http/app.ts';
 import { PROBLEMS, PROBLEM_TYPE_BASE } from '../../src/http/problem.ts';
 
@@ -88,3 +88,12 @@ for (const [reason, code] of [
     expect(response.headers.get('retry-after')).toBe(reason === 'deadline' ? null : '1');
   });
 }
+
+test('a bounded database read deadline has the retryable HTTP mapping', async () => {
+  const app = createApp({ pool }).get('/read', { detail }, () => {
+    throw new BoundedReadDeadlineError();
+  });
+  const response = await app.handle(new Request('http://localhost/read'));
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ code: 'deadline_exceeded', retryable: true });
+});

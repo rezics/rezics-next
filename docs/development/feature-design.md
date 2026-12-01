@@ -7,6 +7,27 @@ standards, then adopt the behaviour and acceptance in its owning document.
 For a complete product structure, use the [reference-led design guide](reference-audit.md) and the
 [reference library](../../ref/README.md).
 
+## Shared interface components
+
+1. **Find the interaction.** Describe each substantial region in the reader's terms, such as browsing a shelf of
+   works or refining a result list. Search the [Storybook catalogue](storybook.md), shared UI and Web feature
+   code. Inspect routes that serve the same task, including ones that use different names. Compare what people
+   see and do with the components each route actually mounts. Use this comparison to find duplicates beyond
+   the reported example.
+2. **Choose the owner.** Reuse the component that already delivers the interaction. If it lacks a needed
+   behaviour, identify the gap against real callers and extend it at its owner. Where several pages assemble
+   the same behaviour from primitives, extract the common part from the best working implementation. Keep
+   layout, interaction and accessibility together. Let each feature supply its data, permitted actions and
+   destinations. Keep a distinct interaction local when its user task calls for different behaviour.
+3. **Adopt it in the product.** Migrate affected callers in scope and remove the rendering paths they replace.
+   Give other affected owners the concrete caller and shared replacement. Make the shared component findable
+   by its product name in Storybook and show how a real caller uses it. Use the same component in previews
+   and production wherever they demonstrate the same behaviour.
+4. **Review the result across pages.** Identify the shared component and its callers in the change. For an
+   abstraction shared across surfaces, exercise the same interaction through two real entry points. Check the
+   states that motivated it, such as keyboard navigation on a shelf or a missing count in an action row.
+   Verify that one change reaches both callers and that each retains its own data and navigation.
+
 ## Research and capacity
 
 - For an established interface, survey about twenty mainstream products, including Chinese and international
