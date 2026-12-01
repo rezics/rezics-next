@@ -5,7 +5,9 @@ import { readNativeAccessTime } from '../../src/access/native-time.ts';
 import { releaseOperationalTime } from '../../src/command/command.ts';
 import { checkout } from '../../src/commerce/checkout.ts';
 import { createCommerceCommands, OfferRevisionConflictError } from '../../src/commerce/commands.ts';
+import { createPrepaidAuthorSupportReader } from '../../src/commerce/prepaid-author-support-read.ts';
 import { createPrivateWorkReader } from '../../src/commerce/private-work-reading.ts';
+import { createPrivateWorkUpgradeEvidenceReader } from '../../src/commerce/private-work-upgrade-evidence.ts';
 import { createStripePort } from '../../src/commerce/stripe.ts';
 import {
   readOrder,
@@ -18,8 +20,6 @@ import { readCurrentWorkBuyout } from '../../src/commerce/work-buyout-buyer.ts';
 import { createWorkBuyoutDeliveryGuard } from '../../src/commerce/work-buyout-delivery.ts';
 import type { WorkBuyoutTerms, WorkReleaseBinding } from '../../src/commerce/work-buyout.ts';
 import { createNativeWorkProgrammeReader } from '../../src/commerce/work-programme-assignment.ts';
-import { chapterCreditEvidence } from '../../src/commerce/work-upgrade-evidence.ts';
-import type { ChapterCreditEvidence } from '../../src/commerce/work-upgrade-quote.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import {
   prepareProtectedWorkReleaseSource,
@@ -63,7 +63,14 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     const creditTerms = { ...terms, programmeId: newId(workRoute) };
     const sellerAccountId = seller.accountId;
     const configuration = { pool, access: system.access, clock: () => new Date() };
-    let chapterCredit: ChapterCreditEvidence | null = null;
+    const stripe = createStripePort({
+      apiKey: 'sk_test_work_preorder',
+      managedPayments: false,
+      host: '127.0.0.1',
+      port: fake.port,
+      protocol: 'http',
+      clock: configuration.clock,
+    });
     const commands = createCommerceCommands({
       ...configuration,
       privateWorkBuyout: {
@@ -74,26 +81,12 @@ test('an admitted private serial checkout settles once, reads protected chapter 
           { sellerAccountId, terms: creditTerms, creditFundedNoSeparateTax: true },
         ],
       },
-      async readWorkUpgradeEvidence(input) {
-        const credit = chapterCredit;
-        return credit &&
-          credit.workId === input.workId &&
-          credit.programmeId === input.programmeId &&
-          credit.buyerAccountId === input.buyerAccountId &&
-          credit.creatorAccountId === input.creatorAccountId
-          ? [credit]
-          : [];
-      },
+      readWorkUpgradeEvidence: createPrivateWorkUpgradeEvidenceReader(
+        { ...configuration, tokens: system.tokenKeys },
+        stripe,
+      ),
     });
     const disabled = createCommerceCommands(configuration);
-    const stripe = createStripePort({
-      apiKey: 'sk_test_work_preorder',
-      managedPayments: false,
-      host: '127.0.0.1',
-      port: fake.port,
-      protocol: 'http',
-      clock: configuration.clock,
-    });
     const checkoutDependencies = {
       pool,
       commands,
@@ -159,9 +152,9 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       const assignmentId = newId(workRoute);
       const operands = [
         workRoute,
-        workId,
-        terms.programmeId,
-        catalogueId,
+        binding.workId,
+        binding.programmeId,
+        binding.catalogueId,
         binding.publicationRevisionId,
         binding.occurrenceId,
         language,
@@ -314,6 +307,28 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     expect(await readFirstPaid()).toEqual(firstPaid);
     const confirmed = { ...firstPaid, disposition: { state: 'confirmed', observedAt: paid.observedAt } };
     expect(await readPaidDisposition()).toEqual(confirmed);
+    const supportContext = { pool, deadline: deadlineFor(8_000) };
+    const supportTime = await readNativeAccessTime(supportContext);
+    const readPrepaidSupport = createPrepaidAuthorSupportReader(pool, async () => {
+      throw new Error('A paid Work order cannot have admitted prepaid support terms');
+    });
+    try {
+      await expect(
+        readPrepaidSupport({
+          orderId: order.id,
+          buyerAccountId: buyer.accountId,
+          sellerAccountId,
+          beneficiaryAccountId: sellerAccountId,
+          targetSubjectId: workId,
+          offerId: quote.id,
+          offerRevision: quote.revision,
+          time: supportTime,
+          deadline: supportContext.deadline,
+        }),
+      ).resolves.toEqual({ state: 'inactive' });
+    } finally {
+      releaseOperationalTime(supportTime);
+    }
     expect(await commands.applyCheckoutSnapshot(paid, paymentKey)).toMatchObject({ changed: true, replayed: true });
     expect(await commands.applyCheckoutSnapshot(paid, key())).toEqual({ changed: false });
     // A paid order from before the disposition migration already has its immutable first-paid witness.
@@ -582,7 +597,8 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       { key: sourceKey },
     );
     expect(sourceCreation.status).toBe(201);
-    const sourcePostId: string = sourceCreation.value.thread.firstPost.id;
+    const sourceTarget = fixture.target(sourceCreation.value.thread);
+    const sourcePostId = sourceTarget.postId;
     expect(partitionOf(routeOf(sourcePostId)!)).not.toBe(boardPartition);
     await seedGovernanceAuthority(pool, routeOf(sourcePostId)!, sourcePostId, sellerAccountId, ['post:sell']);
     const sourceOffer = (
@@ -612,20 +628,76 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       readOrderEntitlement(pool, route, sourceOrder.id),
     ]);
     if (!purchasedChapter?.contentPost || !chapterGrant) throw new Error('Expected a paid Post benefit');
-    chapterCredit = chapterCreditEvidence(
-      purchasedChapter,
-      chapterGrant,
+    const occurrenceId = fixture.newOccurrenceId();
+    const cataloguePath = `/v1/hostedCatalogues/${catalogueId}`;
+    const draft = await native.command('/v1/hostedCatalogues', {
+      postId: catalogueId,
+      threadId: fixture.threadId,
+      placements: [
+        { occurrenceId, parentId: null, position: 0, title: 'Paid chapter', kind: 'chapter', target: sourceTarget },
+      ],
+    });
+    const language = 'en';
+    const selectedLanguage = await native.command(
+      `${cataloguePath}/occurrences/${occurrenceId}:bindLanguage`,
+      {
+        expectedRevisionId: draft.revisionId,
+        language,
+        title: 'Paid chapter',
+        target: sourceTarget,
+        makeDefault: true,
+      },
+      200,
+    );
+    const { revisionId: publicationRevisionId } = await native.command(
+      `${cataloguePath}:publish`,
+      { expectedRevisionId: selectedLanguage.revisionId, expectedPublicationId: null, occurrenceIds: [occurrenceId] },
+      200,
+    );
+    await provisionAssignment(
       {
         workId,
         programmeId: creditTerms.programmeId,
-        creatorAccountId: sellerAccountId,
-        benefit: purchasedChapter.contentPost.benefit,
-        chapterId: newId(workRoute),
-        revision: newId(workRoute),
+        catalogueId,
+        publicationRevisionId,
+        occurrenceId,
+        targetPostId: sourceTarget.postId,
+        targetRevisionId: sourceTarget.revisionId,
+        targetSha256: sourceTarget.sha256,
       },
-      sourcePaid,
+      language,
     );
-    if (!chapterCredit) throw new Error('Expected exact chapter principal and membership evidence');
+    const chapterId = newId(workRoute);
+    const benefit = purchasedChapter.contentPost.benefit;
+    await pool.query(
+      `INSERT INTO content.hosted_chapter_purchase_binding
+       (route,benefit_id,benefit_kind,chapter_id,creator_account_id,work_id,programme_id,catalogue_id,
+        publication_revision_id,occurrence_id,body_language,thread_id,post_id,body_revision_id,body_sha256)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,decode($15,'hex'))`,
+      [
+        benefit.resource.route,
+        benefit.resource.id,
+        benefit.kind,
+        chapterId,
+        sellerAccountId,
+        workId,
+        creditTerms.programmeId,
+        catalogueId,
+        publicationRevisionId,
+        occurrenceId,
+        language,
+        sourceTarget.threadId,
+        sourceTarget.postId,
+        sourceTarget.revisionId,
+        sourceTarget.sha256,
+      ],
+    );
+    const setPurchaseWithdrawal = (withdrawn: boolean) =>
+      pool.query(
+        `UPDATE content.hosted_chapter_purchase_binding SET withdrawn=$3,revision=revision+1
+         WHERE route=$1 AND benefit_id=$2`,
+        [benefit.resource.route, benefit.resource.id, withdrawn],
+      );
 
     const creditOffer = (
       await write(() =>
@@ -645,20 +717,45 @@ test('an admitted private serial checkout settles once, reads protected chapter 
       'offer:read',
       'order:create',
     ]);
-    const creditQuote = await commands.quoteWorkUpgradeOffer(buyer, creditOffer.id);
-    expect(creditQuote).toMatchObject({
+    const requestCount = fake.requests.length;
+    const firstCreditQuote = await write(() => commands.quoteWorkUpgradeOffer(buyer, creditOffer.id));
+    expect(firstCreditQuote).toMatchObject({
       workPriceMinor: 700,
       creditMinor: 700,
       dueMinor: 0,
       payment: { kind: 'credit-funded' },
-      contributions: [{ orderId: sourceOrder.id, entitlementId: chapterGrant.id, creditMinor: 700 }],
+      contributions: [
+        {
+          chapterId,
+          chapterBindingRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
+          orderId: sourceOrder.id,
+          orderRevision: purchasedChapter.revision,
+          entitlementId: chapterGrant.id,
+          entitlementRevision: chapterGrant.revision,
+          settlementEvidenceId: expect.stringMatching(/^[a-f0-9]{64}$/),
+          eligibleMinor: 700,
+          creditMinor: 700,
+        },
+      ],
     });
-    const consent = { offerId: creditOffer.id, offerRevision: creditOffer.revision, binding: creditQuote.binding };
-    const creditKey = key();
-    const requestCount = fake.requests.length;
-    await expect(write(() => commands.createWorkUpgradeOrder(buyer, consent, key()))).rejects.toMatchObject({
+    const accept = (binding: string) => ({ offerId: creditOffer.id, offerRevision: creditOffer.revision, binding });
+    const staleConsent = accept(firstCreditQuote.binding);
+    await expect(write(() => commands.createWorkUpgradeOrder(buyer, staleConsent, key()))).rejects.toMatchObject({
       reason: 'checkout-unavailable',
     });
+    expect((await setPurchaseWithdrawal(true)).rowCount).toBe(1);
+    await expect(write(() => commands.fulfilWorkUpgradeWithCredit(buyer, staleConsent, key()))).rejects.toMatchObject({
+      reason: 'quote-changed',
+    });
+    expect((await setPurchaseWithdrawal(false)).rowCount).toBe(1);
+    const creditQuote = await write(() => commands.quoteWorkUpgradeOffer(buyer, creditOffer.id));
+    expect(creditQuote.binding).not.toBe(firstCreditQuote.binding);
+    expect(creditQuote).toMatchObject({ creditMinor: 700, dueMinor: 0, payment: { kind: 'credit-funded' } });
+    const [contribution] = creditQuote.contributions;
+    if (!contribution) throw new Error('Expected the restored purchase membership to contribute chapter credit');
+    expect(contribution.chapterBindingRevision).not.toBe(firstCreditQuote.contributions[0]?.chapterBindingRevision);
+    const consent = accept(creditQuote.binding);
+    const creditKey = key();
     const fulfil = (requestKey: string) =>
       write(() => commands.fulfilWorkUpgradeWithCredit(buyer, consent, requestKey));
     const funded = await fulfil(creditKey);
@@ -681,8 +778,9 @@ test('an admitted private serial checkout settles once, reads protected chapter 
         fulfilment: { kind: 'credit-funded' },
       },
     });
-    expect(await fulfil(creditKey)).toEqual({ ...funded, replayed: true });
     await expect(fulfil(key())).rejects.toMatchObject({ code: 'benefit_already_owned' });
+    expect((await setPurchaseWithdrawal(true)).rowCount).toBe(1);
+    expect(await fulfil(creditKey)).toEqual({ ...funded, replayed: true });
     expect(await readOrderEntitlement(pool, route, fundedOrder.id)).toMatchObject({
       id: fulfilment.entitlementId,
       accountId: buyer.accountId,
@@ -728,9 +826,9 @@ test('an admitted private serial checkout settles once, reads protected chapter 
         sourceEntitlementId: chapterGrant.id,
         sourceOrderRevision: purchasedChapter.revision,
         sourceEntitlementRevision: chapterGrant.revision,
-        chapterId: chapterCredit.chapterId,
-        chapterBindingRevision: chapterCredit.chapterBindingRevision,
-        settlementEvidenceId: chapterCredit.settlementEvidenceId,
+        chapterId,
+        chapterBindingRevision: contribution.chapterBindingRevision,
+        settlementEvidenceId: contribution.settlementEvidenceId,
         credit: '700',
         receiptedOrderId: fundedOrder.id,
         quote: funded.value.quote,
@@ -738,7 +836,13 @@ test('an admitted private serial checkout settles once, reads protected chapter 
         attemptedCheckout: false,
       },
     ]);
-    expect(fake.requests).toHaveLength(requestCount);
+    const providerRequests = fake.requests.slice(requestCount);
+    expect(providerRequests.filter(({ method }) => method !== 'GET')).toEqual([]);
+    const sessionReads = providerRequests.filter(({ path }) => path.startsWith('/v1/checkout/sessions/'));
+    expect(sessionReads.length).toBeGreaterThan(0);
+    expect(new Set(sessionReads.map(({ path }) => path))).toEqual(
+      new Set([`/v1/checkout/sessions/${sourceOrder.checkoutSessionId}`]),
+    );
   } finally {
     fake.stop();
     await fixture.close();
