@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { lockDefinitionActivation } from '../semantic/definition-activation-admission.ts';
 import { type DiscoveryHomeRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
 import type { DiscoveryGeneration } from './generations.ts';
 import { discoveryAlias } from './indices.ts';
@@ -13,7 +14,8 @@ type ReplacementAttempt = {
   previous_generation: number;
   previous_uuid: string;
   previous_incarnation: string;
-  has_coverage: boolean;
+  release_head: number | null;
+  release_digest: string | null;
 };
 
 /** The older bounded publication owner uses the same Discovery alias lock. */
@@ -27,7 +29,7 @@ export async function lockDiscoveryReplacement(client: PoolClient, prefix: strin
 
 export async function readDiscoveryReplacement(client: PoolClient, prefix: string) {
   const { rows } = await client.query<ReplacementAttempt>(
-    `SELECT attempt,generation::float8,index_uuid,incarnation,previous_generation::float8,previous_uuid,previous_incarnation,registration IS NOT NULL AS has_coverage
+    `SELECT attempt,generation::float8,index_uuid,incarnation,previous_generation::float8,previous_uuid,previous_incarnation,release_head,release_digest
      FROM search.discovery_replacement WHERE prefix=$1`,
     [prefix],
   );
@@ -76,7 +78,7 @@ export async function reserveDiscoveryReplacement(
   const retained = await readDiscoveryReplacement(client, target.prefix);
   if (retained) {
     requireDiscoveryReplacement(retained, target, previous);
-    return { hasCoverage: retained.has_coverage };
+    return { token: retained.attempt, hasCoverage: retained.release_head !== null };
   }
   await requireUnclaimedDiscoveryPublication(client, target.prefix);
   if (!previousAliasMatches || !target.uuid || !previous.uuid || target.generation <= previous.generation) return;
@@ -97,12 +99,13 @@ export async function reserveDiscoveryReplacement(
     ],
   );
   if (pair.rowCount !== 2) throw new SearchUnavailableError('Discovery replacement pair changed');
+  if (registration) await lockDefinitionActivation(client, 'read');
   const proof = registration ? await readDiscoveryCandidateCoverage(client, target, registration) : undefined;
-  await client.query(
+  const inserted = await client.query<{ attempt: string }>(
     `INSERT INTO search.discovery_replacement
        (prefix,generation,index_uuid,incarnation,previous_generation,previous_uuid,previous_incarnation,
         registration,consumer,bootstrap,definition,release_digest,release_head,enrollment_root,receiver_generation)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING attempt`,
     [
       target.prefix,
       target.generation,
@@ -121,7 +124,46 @@ export async function reserveDiscoveryReplacement(
       proof?.receiver_generation ?? null,
     ],
   );
-  return { hasCoverage: proof !== undefined };
+  return { token: inserted.rows[0]!.attempt, hasCoverage: proof !== undefined };
+}
+
+/** The alias owner keeps both physical operands while a fresh Home cut replaces stale Terms evidence. */
+export async function currentDiscoveryReplacementTerms(
+  client: PoolClient,
+  target: ReplacementCopy,
+  attempt: ReplacementAttempt,
+  registration: DiscoveryHomeRegistration | undefined,
+) {
+  if (attempt.release_head === null) return true;
+  await lockDefinitionActivation(client, 'read');
+  const { rows } = await client.query<{ head: number; digest: string }>(
+    'SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1',
+  );
+  const current = rows[0];
+  if (!current) return false;
+  if (current.head === attempt.release_head && current.digest === attempt.release_digest) return true;
+  if (!registration) return false;
+  const proof = await readDiscoveryCandidateCoverage(client, target, registration);
+  if (!proof || proof.release_head !== current.head || proof.release_digest !== current.digest) return false;
+  const renewed = await client.query(
+    `UPDATE search.discovery_replacement
+     SET (registration,consumer,bootstrap,definition,release_digest,release_head,enrollment_root,receiver_generation)=
+         ($3,$4,$5,$6,$7,$8,$9,$10)
+     WHERE prefix=$1 AND attempt=$2`,
+    [
+      target.prefix,
+      attempt.attempt,
+      proof.registration,
+      registration.consumer,
+      proof.bootstrap,
+      proof.definition,
+      proof.release_digest,
+      proof.release_head,
+      proof.enrollment_root,
+      proof.receiver_generation,
+    ],
+  );
+  return renewed.rowCount === 1;
 }
 
 export async function completeDiscoveryReplacement(client: PoolClient, prefix: string, attempt: string) {
