@@ -10,16 +10,7 @@ import {
 } from 'react';
 import { useBlocker, type ShouldBlockFn } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
 import { m } from '../paraglide/messages.js';
 import type { PreferenceChange, ReadingPreferences } from './preferences';
 import { sameReading, type ReadingValues } from './reading-preferences';
@@ -168,7 +159,6 @@ export function SettingsNavigationProvider({ children }: { children: ReactNode }
   );
   useSyncExternalStore(navigation.subscribe, navigation.snapshot, navigation.snapshot);
   const returnFocus = useRef<HTMLElement | null>(null);
-  const stay = useRef<HTMLButtonElement | null>(null);
   const shouldBlockFn = useCallback<ShouldBlockFn>(
     ({ current, next }) => {
       const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -233,38 +223,16 @@ export function SettingsNavigationProvider({ children }: { children: ReactNode }
   return (
     <DraftsContext.Provider value={navigation}>
       {children}
-      <AlertDialog
+      <AccountConfirmationDialog
         open={navigation.blocked && kinds.size > 0}
-        onOpenChange={(open) => {
-          if (!open) navigation.stay();
-        }}
-      >
-        <AlertDialogContent
-          initialFocus={stay}
-          finalFocus={returnFocus}
-          className="min-w-0 w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-sm overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-lg"
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>{title}</AlertDialogTitle>
-            <AlertDialogDescription>{description}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="min-w-0 flex-col-reverse sm:flex-row sm:flex-wrap">
-            <AlertDialogCancel
-              ref={stay}
-              className="h-auto min-w-0 w-full max-w-full whitespace-normal wrap-anywhere sm:w-auto min-h-7"
-              onClick={navigation.stay}
-            >
-              {m.settings_profile_stay()}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="h-auto min-w-0 w-full max-w-full whitespace-normal wrap-anywhere sm:w-auto min-h-7"
-              onClick={navigation.leave}
-            >
-              {m.settings_profile_leave()}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={title}
+        description={description}
+        cancelLabel={m.settings_profile_stay()}
+        confirmLabel={m.settings_profile_leave()}
+        onCancel={navigation.stay}
+        onConfirm={navigation.leave}
+        finalFocus={returnFocus}
+      />
     </DraftsContext.Provider>
   );
 }
