@@ -265,7 +265,11 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
         return undefined;
       return point(2, 2, 1, 64);
     }
-    if (equal(sql, sqlOf(catalog.commit)) && values[2] === 'library-private-follow-counts') return point(2, 2, 1, 64);
+    if (
+      equal(sql, sqlOf(catalog.commit)) &&
+      (values[2] === 'library-private-follow-counts' || values[2] === 'identity-scope-registration')
+    )
+      return point(2, 2, 1, 64);
     const plan = selected.plan;
     if (plan && (equal(sql, plan.sql) || equal(sql, catalog.libraryIdentityBoundedPlanSQL)))
       return declaredPoint(sql, values, {
