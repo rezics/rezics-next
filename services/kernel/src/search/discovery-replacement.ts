@@ -2,8 +2,9 @@ import type { PoolClient } from 'pg';
 import { lockDefinitionActivation } from '../semantic/definition-activation-admission.ts';
 import { type DiscoveryHomeRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
 import type { DiscoveryGeneration } from './generations.ts';
-import { discoveryAlias } from './indices.ts';
+import { discoveryAlias, discoveryIndexName } from './indices.ts';
 import { SearchUnavailableError } from './opensearch.ts';
+import { tryLockPublicationFence } from './publication-admission.ts';
 
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type ReplacementAttempt = {
@@ -91,6 +92,27 @@ async function lockDiscoveryReceiverSnapshot(client: PoolClient, registration: s
   return rows[0]?.locked === true;
 }
 
+async function lockDiscoveryPlacementSnapshot(
+  client: PoolClient,
+  target: ReplacementCopy,
+  registration: DiscoveryHomeRegistration,
+) {
+  const physicalTarget = discoveryIndexName(target.prefix, target.generation);
+  const copy = await client.query<{ locked: boolean }>(tryLockPublicationFence, [physicalTarget]);
+  if (!copy.rows[0]?.locked) return false;
+  // Placement already updates the Core singleton. Source and physical target custody
+  // use their own rows. Skip contention because these owners may still need Privacy or receiver admission.
+  const { rows } = await client.query(
+    `SELECT 1 FROM core.partition_coverage topology
+     JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,$1::uuid)
+     JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(0,d.source_id,d.configuration)
+     JOIN search.public_filter_target t ON (t.partition_no,t.physical_target,t.incarnation)=(0,$2,$3)
+     WHERE topology.singleton FOR SHARE OF topology,d,s,t SKIP LOCKED`,
+    [registration.definition, physicalTarget, target.uuid],
+  );
+  return rows.length === 1;
+}
+
 const discoveryPrivacyRevision = '(SELECT coalesce(sum(revision),0)::text FROM search.discovery_privacy_revision)';
 
 /** The caller owns the alias transaction lock. Read and retain Source evidence in this exact reservation. */
@@ -135,7 +157,9 @@ export async function reserveDiscoveryReplacement(
     )
       return { pending: true } as const;
   }
+  const placementLocked = registration && (await lockDiscoveryPlacementSnapshot(client, target, registration));
   const proof = registration ? await readDiscoveryCandidateCoverage(client, target, registration) : undefined;
+  if (proof && !placementLocked) return { pending: true } as const;
   const inserted = await client.query<{ attempt: string }>(
     `INSERT INTO search.discovery_replacement
        (prefix,generation,index_uuid,incarnation,previous_generation,previous_uuid,previous_incarnation,
@@ -189,7 +213,12 @@ export async function currentDiscoveryReplacementCoverage(
       : undefined;
   const named = phase === 'settle' ? (registration ?? retained) : retained;
   if (!named) return false;
-  if (phase === 'settle' && !(await lockDiscoveryReceiverSnapshot(client, named.registration))) return false;
+  if (
+    phase === 'settle' &&
+    (!(await lockDiscoveryReceiverSnapshot(client, named.registration)) ||
+      !(await lockDiscoveryPlacementSnapshot(client, target, named)))
+  )
+    return false;
   const proof = await readDiscoveryCandidateCoverage(client, target, named);
   if (!proof || proof.release_head !== current.head || proof.release_digest !== current.digest) return false;
   if (
