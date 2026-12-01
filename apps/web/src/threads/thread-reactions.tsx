@@ -111,7 +111,7 @@ export type ThreadReactionsProps = {
   presentation?: 'chips' | 'vote' | 'vote-plain';
   /** Override the Subject phone picker collapse; null keeps every admitted kind in the row. */
   subjectCollapse?: number | null;
-  /** Home exposes every admitted Subject kind inline, including kinds with known zero counts. */
+  /** Expose every installed kind inline, including explicitly known zero counts. */
   inlineKinds?: boolean;
   /** Feed callers reconcile one successful explicit write with the existing bounded point reader. */
   settleWithRead?: boolean;
@@ -512,11 +512,11 @@ function ReactionCaller({
         completeCounts={completeCounts}
         disabled={disabled || !canStart || discarded || recovery !== null || recovering}
         {...(allowedKinds ? { allowedKinds } : {})}
+        {...(inlineKinds ? { inlineKinds: true } : {})}
         {...(target.kind === 'subject'
           ? {
               kinds: subjectReactionKinds,
               ...(subjectCollapse === null ? {} : { collapse: subjectCollapse ?? 2 }),
-              ...(inlineKinds ? { inlineKinds: true } : {}),
             }
           : {})}
         labels={reactionLabels(failed, locale ?? getLocale())}

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { HomeFeedActions } from '../../../features/feed/action-bar';
 import { FeedResults } from '../../../features/feed/feed-results';
 import { homeFeedItemPresentation } from '../../../features/feed/home-feed-item';
 import { CommunityNativePresentation } from '../../../features/pages/subject-community-card-view';
@@ -69,7 +70,10 @@ function ConversationActivityCards({ state }: { state: State }) {
               },
             }}
             getItemKey={(item) => item.id}
-            itemPresentation={(item) => homeFeedItemPresentation(item, 'en')}
+            itemPresentation={(item) => ({
+              ...homeFeedItemPresentation(item, 'en'),
+              actions: <HomeFeedActions item={item} locale="en" signedIn={false} />,
+            })}
           />
         </section>
         <section aria-label="Subject discussion" className="min-w-0 rounded-lg border p-4">
