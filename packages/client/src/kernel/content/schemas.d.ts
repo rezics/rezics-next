@@ -1938,6 +1938,7 @@ export declare const BoardThreadsQuerySchema: import("typebox").TObject<{
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
     sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">, import("typebox").TLiteral<"active">, import("typebox").TLiteral<"hot">]>>;
     query: import("typebox").TOptional<import("typebox").TString>;
+    questionStatus: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"no-public-replies">, import("typebox").TLiteral<"unaccepted">, import("typebox").TLiteral<"answered">]>>;
 }>;
 export declare function BoardThreadsResponseSchema(): import("typebox").TObject<{
     pinnedThreads: import("typebox").TArray<import("typebox").TUnsafe<Omit<Readonly<{
@@ -1977,6 +1978,10 @@ export declare function BoardThreadsResponseSchema(): import("typebox").TObject<
         firstPost: PostEntry;
     }> & ViewerReactionSlot & ReactionCountsSlot & Readonly<{
         reviewContext?: FeedReviewContext;
+    }>>>;
+    questions: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+        threadId: import("typebox").TString;
+        status: import("typebox").TUnion<[import("typebox").TLiteral<"no-public-replies">, import("typebox").TLiteral<"unaccepted">, import("typebox").TLiteral<"answered">]>;
     }>>>;
     next: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     rankRefreshedAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
@@ -2176,6 +2181,7 @@ export declare function BoardOpeningCardSchema(): import("typebox").TObject<{
 export declare const BoardPageQuerySchema: import("typebox").TObject<{
     cursor: import("typebox").TOptional<import("typebox").TString>;
     sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"new">, import("typebox").TLiteral<"active">, import("typebox").TLiteral<"hot">]>>;
+    questionStatus: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"no-public-replies">, import("typebox").TLiteral<"unaccepted">, import("typebox").TLiteral<"answered">]>>;
 }>;
 export declare function BoardPageResponseSchema(): import("typebox").TObject<{
     board: import("typebox").TUnsafe<Readonly<{
@@ -2575,6 +2581,10 @@ export declare function BoardPageResponseSchema(): import("typebox").TObject<{
             share: import("typebox").TLiteral<"available">;
         }>;
     }>>;
+    questions: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+        threadId: import("typebox").TString;
+        status: import("typebox").TUnion<[import("typebox").TLiteral<"no-public-replies">, import("typebox").TLiteral<"unaccepted">, import("typebox").TLiteral<"answered">]>;
+    }>>>;
     next: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     rankRefreshedAt: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     reactionsAsOf: import("typebox").TUnion<[import("typebox").TObject<{

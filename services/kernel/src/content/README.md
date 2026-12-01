@@ -1327,6 +1327,18 @@ through the notice redrive horizon. Later publications can deliver using normal 
 Compulsory moderation producers and existing Inbox rows are independent of this send gate. Indexed retention
 elects idle routes with expired cutoffs, and account erasure removes active and cleared rows in bounded pages.
 
+`GET /v1/accounts/{accountId}/notification-mutes?limit=&cursor=` lists active choices for the current
+account. It seeks at most twenty active episode IDs per page, plus one for the continuation. Its encrypted
+cursor binds the account, client, authentication epoch and limit. The list rereads ordinary Thread and
+opening Post authority without loading bodies. An unavailable target stays in the inventory with only
+its independent mute ID and a withheld state. It carries no original thread identity, title or link.
+
+`POST /v1/accounts/{accountId}/notification-mutes:clear` accepts that exact `muteId` and requires current
+account update authority. It checks the active episode under the existing recipient and thread ordering
+and retains the existing cutoff. Repeating a clear succeeds when the episode is already absent. Remuting
+creates a new ID, so an older command cannot clear the replacement. Neither operation changes historical
+notices, subscriptions, or required notification delivery.
+
 Each item contains its installed kind, a current actor projection, current board/thread labels where disclosed, an
 exact target action, a one-item seen action and `unread`. Current actor names come from bounded Accounts identity observations on this
 request; admitted avatar summaries come independently from Content Media; deleted or unavailable actors have the explicit `Former or unavailable account` form. Moderation notices use
@@ -1978,6 +1990,23 @@ the Board's Realm or Global Board can choose one exact current reply revision or
 Each change checks the selection ID and a successful withdrawal retains a new selection ID. The reading page
 shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
 reader links to the exact revision. Votes and ratings are independent.
+
+The same setting enables public question states in the Board reading and discussion-search responses. The native
+list and search accept an optional `questionStatus` operand and return `questions` for the configured Board,
+including an empty array when the page contains no classified questions. Other Boards omit `questions` and reject
+the operand. Questions and replies must pass current anonymous disclosure. `answered` means the exact selected
+reply revision remains publicly readable. Otherwise a current public reply yields `unaccepted`, and an exhausted
+native reply range with no such reply yields `no-public-replies`. Protected replies and inaccessible revisions
+contribute no public witness. Clearing or losing public access to a selection reclassifies the thread on the next
+read. The status payload carries the thread ID and status.
+
+The predicate runs inside native Board candidate selection, before an admitted row uses a page slot. It uses the
+same candidate order, text predicate, pin cohort, and raw frontier as the existing lists. A filtered search
+examines one bounded candidate round. A sparse page may carry a continuation. Both chronological and ranked
+cursors bind the selected question status. The producer reads
+indexed reply keys in fixed chunks up to a positive witness or exhaustion under the request deadline and confirms
+the selection, the public Post witnesses, and the thread home's position. A changed source or an unavailable read
+requires a retry. Reply pages and reaction or activity projections supply no status authority.
 
 ### Public review discovery
 

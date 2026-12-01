@@ -60,6 +60,7 @@ export async function createDeletionFixture(database?: Pick<GrowthDatabase, 'poo
     'context:adopt',
     'statement:delete',
     'statement:restore',
+    'account:read',
     'account:delete',
     'access:grant',
     'context:delete',
@@ -84,20 +85,28 @@ export async function createDeletionFixture(database?: Pick<GrowthDatabase, 'poo
     }),
   });
   type Persona = keyof typeof accounts;
-  async function call(method: string, path: string, persona?: Persona, body?: unknown, key = `"${randomUUID()}"`) {
+  async function call(
+    method: string,
+    path: string,
+    persona?: Persona,
+    body?: unknown,
+    key = `"${randomUUID()}"`,
+    session?: string,
+  ) {
     const response = await kernel.handle(
       new Request(`http://kernel.test${path}`, {
         method,
         headers: {
           ...(persona ? { authorization: `Bearer ${await bearer(accounts[persona], actions)}` } : {}),
           'idempotency-key': key,
+          ...(session === undefined ? {} : { 'rezics-session-token': session }),
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     );
     const text = await response.text();
-    return { status: response.status, body: text ? JSON.parse(text) : null };
+    return { status: response.status, body: text ? JSON.parse(text) : null, headers: response.headers };
   }
   function status(answer: { status: number; body: unknown }, expected: number) {
     expect(answer.status, JSON.stringify(answer.body)).toBe(expected);

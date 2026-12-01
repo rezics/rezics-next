@@ -1,4 +1,5 @@
 import { accessCheck } from './access-port.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, Actor } from '../request/access.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -33,15 +34,26 @@ import {
 } from './reads.ts';
 import pageRealmBoardIds from './board-realm-page.sql';
 import { withBoardReadSnapshot } from './board-read-connection.ts';
+import { readBoardQuestionStatus, type BoardQuestionStatus } from './board-question-status.ts';
+import type { ContentRuntime } from './runtime.ts';
 
-export type ContentBoardDependencies = ContentReadDependencies & {
-  /** Trusted service configuration, independent of authentication's wall clock. */
-  cursorNow: () => number;
+export type ContentBoardDependencies = ContentReadDependencies &
+  Pick<ContentRuntime, 'acceptedAnswerBoardId'> & {
+    /** Trusted service configuration, independent of authentication's wall clock. */
+    cursorNow: () => number;
+  };
+export type BoardPageInput = {
+  cursor?: string;
+  limit?: number;
+  sort?: BoardCursorSort;
+  query?: string;
+  questionStatus?: BoardQuestionStatus;
 };
-export type BoardPageInput = { cursor?: string; limit?: number; sort?: BoardCursorSort; query?: string };
 export type BoardOpeningPageInput = Omit<BoardPageInput, 'limit'>;
+export type BoardQuestion = Readonly<{ threadId: string; status: BoardQuestionStatus }>;
 export type BoardThreadPage = Page<ThreadView> & {
   pinnedThreads: readonly ThreadView[];
+  questions?: readonly BoardQuestion[];
   /** The native generation observed with this page's candidates and confirmed after disclosure. */
   pinRevision: string;
   anchors: readonly AnchoredPosition[];
@@ -67,6 +79,10 @@ type ListedBoardCandidate = {
   rank?: number;
   rankRefreshedAt?: string;
 };
+
+function boardCandidateRound(limit: number): number {
+  return Math.min(2 * (limit + 1) + 1, 200);
+}
 
 export async function prepareRealmRead(
   dependencies: ContentBoardDependencies,
@@ -286,6 +302,7 @@ async function listBoardThreadsFromSource(
   const limit = input.limit ?? 20;
   const sort = input.sort ?? 'newest';
   const query = normalizeBoardQuery(input.query ?? '');
+  const questionStatus = input.questionStatus;
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
   if (openingPage && limit !== 20) throw new RangeError('Board opening pages contain twenty ordinary candidates');
   if (sort !== 'newest' && sort !== 'oldest' && sort !== 'active' && sort !== 'hot')
@@ -300,11 +317,14 @@ async function listBoardThreadsFromSource(
     async (client, partition) => {
       // Pins, revision and the ordinary range share one board-home observation.
       const pinRevision = await readBoardPinRevision(client, boardId);
-      const candidateLimit = openingPage ? limit + 1 : 200;
+      // A public status needs a native Post disclosure. Keep a filtered search to
+      // its first candidate round and leave the rest of the range to its cursor.
+      const candidateLimit = openingPage ? limit + 1 : questionStatus === undefined ? 200 : boardCandidateRound(limit);
       const binding: BoardCursorBinding = {
         boardId,
         query,
         sort,
+        ...(questionStatus === undefined ? {} : { questionStatus }),
         viewer: context.actor,
         pinRevision: pinRevision ?? '0',
       };
@@ -385,6 +405,8 @@ async function listBoardThreadsFromSource(
   );
   if (!candidateSnapshot) throw new ContentNotFoundError();
   const board = candidateSnapshot.board;
+  const questionsEnabled = board.id === dependencies.acceptedAnswerBoardId && board.purpose === 'discussion';
+  if (questionStatus !== undefined && !questionsEnabled) throw new ProblemError('invalid_request');
   const boardAnchor = candidateSnapshot.anchor.anchor;
   const selected = candidateSnapshot.candidate;
   const binding = selected.binding;
@@ -401,6 +423,11 @@ async function listBoardThreadsFromSource(
     boardAnchor,
     { partition: boardAnchor.partition, epoch: selected.epoch, position: selected.position },
   ];
+  const observeQuestion = async (threadId: string) => {
+    const { status, anchor } = await readBoardQuestionStatus(dependencies, boardId, threadId, context.deadline);
+    if (anchor) anchors.push(anchor);
+    return status;
+  };
   const entries: string[] = [];
   const entryPositions: BoardPageAfter[] = [];
   const expectedRevisions = new Map<string, string>();
@@ -428,14 +455,14 @@ async function listBoardThreadsFromSource(
       if (!survivors.has(candidate.id) || pinnedIdSet.has(candidate.id)) continue;
       const revision = round.revisions.get(candidate.id);
       if (!revision) continue;
+      if (questionStatus !== undefined && (await observeQuestion(candidate.id)) !== questionStatus) continue;
       entries.push(candidate.id);
       expectedRevisions.set(candidate.id, revision);
       entryPositions.push(lastScanned);
+      if (questionStatus !== undefined && entries.length > limit) break;
     }
   };
-  const firstRoundSize = openingPage
-    ? Math.min(candidates.length, limit)
-    : Math.min(candidates.length, 2 * (limit + 1) + 1, 200);
+  const firstRoundSize = Math.min(candidates.length, openingPage ? limit : boardCandidateRound(limit));
   await readRound(candidates.slice(0, firstRoundSize));
   if (!openingPage && entries.length <= limit && scanned < candidates.length)
     await readRound(candidates.slice(scanned));
@@ -472,13 +499,17 @@ async function listBoardThreadsFromSource(
     query,
   );
   anchors.push(...pinnedSelection.anchors);
+  const pinnedCandidates: string[] = [];
+  for (const id of pinnedSelection.survivors) {
+    if (questionStatus === undefined || (await observeQuestion(id)) === questionStatus) pinnedCandidates.push(id);
+  }
   let pinnedThreads: ThreadView[] = [];
-  if (pinnedSelection.survivors.length) {
+  if (pinnedCandidates.length) {
     let pinnedFinalState: { boardAnchor: AnchoredPosition; parentAllowed: boolean } | undefined;
     const pinnedItems = await withBoardDisclosure(
       boardId,
       board,
-      () => discloseThreads(dependencies, pinnedSelection.survivors as ThreadView['id'][], context),
+      () => discloseThreads(dependencies, pinnedCandidates, context),
       decisions,
       {
         query,
@@ -493,10 +524,23 @@ async function listBoardThreadsFromSource(
       result.value?.boardId === boardId && result.value.firstPost.availability === 'available' ? [result.value] : [],
     );
   }
+  // Close both disclosure witnesses after the same independent-work boundary.
+  await dependencies.pageDisclosureBarrier?.({ boardId });
+  const questions: BoardQuestion[] = [];
+  if (questionsEnabled) {
+    for (const thread of [...pinnedThreads, ...pageEntries]) {
+      const status =
+        thread.availability === 'available' && thread.firstPost.availability === 'available'
+          ? await observeQuestion(thread.id)
+          : undefined;
+      if (questionStatus !== undefined && status !== questionStatus)
+        throw new ProblemError('dependency_unavailable', { effectStatus: 'not_applicable' });
+      if (status !== undefined) questions.push({ threadId: thread.id, status });
+    }
+  }
   // Release every thread/parent disclosure snapshot before taking the final
   // board-home observation. A changed cohort (including pin/unpin ABA) cannot
   // issue a token under an old exclusion set. Parent access is current here too.
-  await dependencies.pageDisclosureBarrier?.({ boardId });
   const finalObservation = await readBoardPageCandidateSnapshot(dependencies, boardId, context, decisions, (client) =>
     readBoardPinRevision(client, boardId),
   );
@@ -531,6 +575,7 @@ async function listBoardThreadsFromSource(
   return {
     entries: pageEntries,
     pinnedThreads,
+    ...(questionsEnabled ? { questions } : {}),
     pinRevision: selected.pinRevision,
     anchor: finalState.boardAnchor,
     anchors,

@@ -25,6 +25,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
 import type { SearchService } from '../search/service-scope.ts';
 import type { Collection, CollectionMember } from './collection-model.ts';
+import { COLLECTION_COPY_LIMIT } from './collection-private-copy-input.ts';
 import { collectionReadView, createCollectionReads } from './collection-reads.ts';
 import { viewerPersonalActionsResponseSchema } from './viewer-personal-actions-schema.ts';
 import type { ViewerPersonalActionsPage, ViewerPersonalActionsReader } from './viewer-personal-actions.ts';
@@ -197,6 +198,18 @@ function embeddedCollectionSchema() {
     ]),
   );
 }
+function collectionDetailSchema() {
+  return memoizedValue(collectionDetailSchema, () =>
+    t.Union([
+      embedded(collectionSchema(), {
+        ...curatorFields,
+        copiedFrom: t.Optional(t.Object({ id, title: t.String() }, closed)),
+      }),
+      embedded(savedDynamicCollectionSchema(), curatorFields),
+      embedded(dynamicCollectionSchema(), curatorFields),
+    ]),
+  );
+}
 function previewCollectionSchema() {
   return memoizedValue(previewCollectionSchema, () =>
     t.Union([
@@ -306,6 +319,19 @@ const createMetadata = {
   presentationKind: t.Optional(nullableString),
   coverMediaId: t.Optional(t.Union([t.String({ format: 'uuid' }), t.Null()])),
 };
+const copySelectionBody = {
+  sourceRevision: t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
+  memberIds: t.Array(t.String({ format: 'uuid' }), { minItems: 1, maxItems: COLLECTION_COPY_LIMIT, uniqueItems: true }),
+};
+const copyProof = t.String({ pattern: '^[0-9a-f]{64}$' });
+const copyPreviewSchema = t.Object(
+  {
+    source: t.Object({ id, revision, title: t.String() }, closed),
+    members: t.Array(t.Object({ id, subjectId: id }, closed), { minItems: 1, maxItems: COLLECTION_COPY_LIMIT }),
+    previewSha256: copyProof,
+  },
+  closed,
+);
 const ruleSource = t.Union([
   t.Object({ kind: t.Literal('owner') }, closed),
   t.Object({ kind: t.Literal('catalogue') }, closed),
@@ -648,6 +674,8 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
       clock,
       routeKey: dependencies.routeKey,
       publication: createCollectionPublicationEpisodes({ pool, access: dependencies.access(), clock }),
+      readPrivateCopySelection: (actor, sourceId, input, deadline) =>
+        read().readPrivateCopySelection(actor, sourceId, input, deadline),
     }));
   const read = () =>
     (reads ??= createCollectionReads({
@@ -813,12 +841,41 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         ),
     )
     .post(
+      '/v1/collections/:collectionId/copy-preview',
+      {
+        params: collectionParams,
+        body: strict(t.Object(copySelectionBody, closed)),
+        response: { 200: copyPreviewSchema, ...failures() },
+        detail: detail('collection.copy_preview', 'collection:create'),
+      },
+      async ({ params, body, actor, admission, job, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        if (!actor.scopes.includes('collection:create')) throw new ProblemError('forbidden');
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          mapped(() => read().readPrivateCopySelection(actor, params.collectionId, body, job.deadline)),
+        );
+      },
+    )
+    .post(
       '/v1/collections',
       {
         headers: headers(),
         body: strict(
           t.Union([
             t.Object(createMetadata, closed),
+            t.Object(
+              {
+                title: createMetadata.title,
+                description: createMetadata.description,
+                visibility: t.Literal('private'),
+                copy: t.Object(
+                  { ...copySelectionBody, sourceCollectionId: t.String({ format: 'uuid' }), previewSha256: copyProof },
+                  closed,
+                ),
+              },
+              closed,
+            ),
             t.Object(
               {
                 ...createMetadata,
@@ -846,6 +903,8 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
                 actor,
                 'membershipKind' in body ? body : { ...body, membershipKind: 'curated' },
                 key,
+                undefined,
+                job.deadline,
               ),
             'forbidden',
           ),
@@ -965,7 +1024,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         query: t.Object({ ...viewQuery, ownerManagement: t.Optional(t.Boolean()) }, closed),
         params: collectionParams,
         response: {
-          200: t.Object({ collection: embeddedCollectionSchema() }, closed),
+          200: t.Object({ collection: collectionDetailSchema() }, closed),
           ...failures(),
         },
         detail: detail('collection.get', 'collection:read', true),
@@ -987,6 +1046,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
                   job.deadline,
                   undefined,
                   query.ownerManagement === true,
+                  true,
                 ),
               ),
             },

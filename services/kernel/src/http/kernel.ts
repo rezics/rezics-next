@@ -156,6 +156,7 @@ import { bulkRoutes } from '../semantic/http/bulk.ts';
 import { sourceRecordRoutes } from '../semantic/http/source-records.ts';
 import { subjectRoutes } from '../semantic/http/subjects.ts';
 import { providerReviewQueueRoutes } from '../semantic/http/provider-review-queue.ts';
+import { withdrawnProposalRoutes } from '../semantic/http/withdrawn-proposals.ts';
 import {
   createSubjectPagePublication,
   mountSubjectPagePublication,
@@ -614,6 +615,13 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     tokens,
     routeKey: dependencies.routeKey,
     workClient,
+    access: () => resolveAccess({ actions: actionCatalogue(subjects), realmRoleReader }),
+  });
+  withdrawnProposalRoutes(subjects as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    tokens,
+    routeKey: dependencies.routeKey,
+    clock,
     access: () => resolveAccess({ actions: actionCatalogue(subjects), realmRoleReader }),
   });
   const batched = bulkRoutes(subjects, {
@@ -1363,7 +1371,8 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof hostedReadingRoutes> &
   ReturnType<typeof diaryRoutes> &
   ReturnType<typeof contextRoutes> &
-  ReturnType<typeof providerReviewQueueRoutes>;
+  ReturnType<typeof providerReviewQueueRoutes> &
+  ReturnType<typeof withdrawnProposalRoutes>;
 export type Kernel = KernelComposition;
 
 // Every route module inherits the same definition routes. Reuse their method types

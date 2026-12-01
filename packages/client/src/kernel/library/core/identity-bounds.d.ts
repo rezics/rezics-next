@@ -8,6 +8,7 @@ export declare function identityBasisBindValues(params: readonly string[]): unkn
 export declare function createIdentityNativeBounds(catalog: IdentityNativeCatalog): {
     bound: (sql: string, values: readonly unknown[], work?: IdentityWorkHandle) => Bound | undefined;
     footprint(sql: string, values: readonly unknown[], work?: IdentityWorkHandle): WorkDimensions | undefined;
+    sourceWithdrawalFootprint: (sql: string, values: readonly unknown[]) => WorkDimensions | undefined;
     selectedFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined;
     isFullPartitionSQL(sql: string): boolean;
     isSourceBasisSQL(sql: string): boolean;

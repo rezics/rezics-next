@@ -112,6 +112,13 @@ create/proposal setup; retention is resolved only after a real DELETE or native 
 | Candidate `:purge`                                           | `semantic:purge`, platform resource grant via existing Access anchoring                                              | Explicit `reason: early` (409 for taken-down data) or `reason: legal_order` with order reference; holds remain authoritative |
 | Candidate `:hold`                                            | `semantic:hold`, platform authority                                                                                  | `{held,reason}` persists/revokes hold; never ordinary owner deletion                                                         |
 
+`GET /v1/accounts/:accountId/catalogue/withdrawn-proposals` is a bearer-only, private account read. The caller and
+route account must match. A page seeks at most 21 live locator keys under the account prefix and rechecks current
+Subject read authority, original proposal authorship and exact lifecycle disclosure for at most 20. An opaque
+owner-bound cursor continues from the last examined key, including when a page contains concealed records.
+The directory stores proposal locators and deadlines alongside the exact native lifecycle. Restore, purge and
+account erasure remove their corresponding locator. The directory provides no restore authority.
+
 `semanticRetention(pool,{clock}).step({partition,limit,key})` is the required small native adapter surface for tests
 and the maintenance scheduler, not a public HTTP worker route. It returns `{examined,purged,checkpoint,done}` from
 committed evidence; counts are source keys, not total fragments or invented progress. Limit bounds examined keys;

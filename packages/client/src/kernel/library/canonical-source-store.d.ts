@@ -245,5 +245,10 @@ export declare function repairCanonicalSourceStep(pool: Pool, input: CanonicalBo
 export declare function publishCanonicalSourceRepair(pool: Pool, input: CanonicalBoundCall & {
     repair: CanonicalRepair;
 }): Promise<CanonicalPublication>;
+/** The job-home observation is released before this Source command. Published control
+ * is terminal for that job. The Source rechecks its own current capture, finish and
+ * sealed generation under lock before changing its real canonical serving pointer.
+ */
+export declare function publishForeignIdentityCanonicalSource(pool: Pool, input: CanonicalBoundCall): Promise<boolean>;
 /** Bounded native population capture precedes canonical mapping; source originals include rejects/order inputs. */
 export declare function advanceCanonicalSourceCapture(pool: Pool, input: CanonicalCall, continueRegistration?: boolean): Promise<CanonicalAuthorityRead>;

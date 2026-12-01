@@ -54,6 +54,8 @@ import {
 import { ConversationKind } from './conversation-presentation';
 import { PostImageGallery } from './post-image-gallery';
 import { boardPostPhotos } from './board-feed-data';
+import { BoardQuestionBadge, BoardQuestionStatusNav } from './board-question-controls';
+import type { BoardQuestionStatus } from './board-question-status';
 
 const consumedContinuationStates = new WeakSet<object>();
 let lastObservedHistoryIndex: number | null = null;
@@ -77,6 +79,7 @@ function ThreadCard({
   origin,
   occurrence,
   boardReturn,
+  questionStatus,
 }: {
   thread: BoardFeedThread;
   openingCard?: BoardOpeningCard;
@@ -88,6 +91,7 @@ function ThreadCard({
   origin: BoardOpeningReactionOrigin;
   occurrence: BoardRowOccurrence;
   boardReturn?: string | undefined;
+  questionStatus?: BoardQuestionStatus | undefined;
 }) {
   const locale = getLocale();
   const available = thread.availability === 'available';
@@ -158,6 +162,7 @@ function ThreadCard({
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <ConversationKind kind={thread.kind} />
             {pin?.pinned ? <BoardPinBadge pinned /> : null}
+            {questionStatus ? <BoardQuestionBadge status={questionStatus} /> : null}
           </div>
         ) : null}
         <h3 className="min-w-0 max-w-full break-words text-lg leading-snug font-semibold [overflow-wrap:anywhere]">
@@ -290,6 +295,7 @@ type BoardFeedProps = {
   authors: BoardFeedAuthors;
   now: string;
   cursor?: string;
+  questionStatus?: BoardQuestionStatus;
   onOpeningRead?: (page: ReceivedBoardOpeningPage) => void;
   pinProducer?: BoardPinProducer;
   pinSender?: BoardPinSender;
@@ -303,15 +309,19 @@ function applyBoardPinReading(
     next: string | null;
     rankRefreshedAt: string | null;
     pinRevision?: string;
+    opening?: ReceivedBoardOpeningPage;
   },
 ): BoardThreadPage {
+  const { questions: _questions, ...retained } = page;
+  const questions = result.opening?.threads.questions;
   return {
-    ...page,
+    ...retained,
     pinnedThreads: result.pinnedThreads as BoardThreadPage['pinnedThreads'],
     threads: result.threads as BoardThreadPage['threads'],
     next: result.next,
     rankRefreshedAt: result.rankRefreshedAt,
     ...(result.pinRevision === undefined ? {} : { pinRevision: result.pinRevision }),
+    ...(questions === undefined ? {} : { questions }),
   };
 }
 
@@ -322,6 +332,7 @@ export function BoardFeed(props: BoardFeedProps) {
     boardId: props.boardId,
     sort: props.sort,
     ...(props.cursor === undefined ? {} : { cursor: props.cursor }),
+    ...(props.questionStatus === undefined ? {} : { questionStatus: props.questionStatus }),
     producer: pinProducer,
     visit,
   });
@@ -346,6 +357,7 @@ function BoardFeedVisit({
   authors: initialAuthors,
   now,
   cursor,
+  questionStatus,
   onOpeningRead,
   pinProducer,
   visit,
@@ -375,6 +387,7 @@ function BoardFeedVisit({
     boardId,
     sort,
     ...(cursor === undefined ? {} : { cursor }),
+    ...(questionStatus === undefined ? {} : { questionStatus }),
     producer: pinProducer,
     visit,
   });
@@ -385,6 +398,7 @@ function BoardFeedVisit({
     threadIds,
     sort,
     ...(cursor === undefined ? {} : { cursor }),
+    ...(questionStatus === undefined ? {} : { questionStatus }),
     ...(adviceSelection === undefined ? {} : { adviceSelection }),
     producer: pinProducer,
     visit,
@@ -418,6 +432,7 @@ function BoardFeedVisit({
       ? { returnTo: subjectCommunityVisitReturn(location.search.returnTo, locale)! }
       : {}),
     ...(cursor === undefined ? {} : { cursor }),
+    ...(questionStatus === undefined ? {} : { questionStatus }),
   });
   useLayoutEffect(() => {
     const state = location.state;
@@ -483,7 +498,15 @@ function BoardFeedVisit({
     sort !== 'new' && reading.rankRefreshedAt && !Number.isNaN(Date.parse(reading.rankRefreshedAt))
       ? reading.rankRefreshedAt
       : null;
-  const requestSearch = boardPreparedSearch(navigation, locale);
+  const requestSearch = {
+    ...boardPreparedSearch(navigation, locale),
+    ...(questionStatus === undefined ? {} : { questionStatus }),
+  };
+  const questionStatuses = useMemo(
+    () => new Map(reading.questions?.map(({ threadId, status }) => [threadId, status])),
+    [reading.questions],
+  );
+  const headingText = reading.questions === undefined ? m.board_threads_heading() : m.board_question_heading();
   const guardReadingNavigation = (event: MouseEvent) => {
     const target = event.target;
     if (
@@ -553,6 +576,7 @@ function BoardFeedVisit({
         key={`${boardId}:${thread.id}:${occurrence.section}:${occurrence.index}:${thread.availability}`}
         occurrence={occurrence}
         boardReturn={returnAddress ? boardRowReturn(returnAddress, thread.id, occurrence, navigation) : undefined}
+        questionStatus={questionStatuses.get(thread.id)}
         thread={thread}
         {...(openingCard ? { openingCard } : {})}
         authors={authors}
@@ -573,13 +597,18 @@ function BoardFeedVisit({
     >
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 ref={heading} id={headingId} tabIndex={-1} className="min-w-0 max-w-full text-lg font-semibold">
-          {m.board_threads_heading()}
+          {headingText}
         </h2>
         <div
           data-slot="board-sort-toolbar"
           className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2"
         >
-          <BoardSortNav boardId={boardId} sort={sort} returnTo={requestSearch.returnTo} />
+          <BoardSortNav
+            boardId={boardId}
+            sort={sort}
+            returnTo={requestSearch.returnTo}
+            questionStatus={questionStatus}
+          />
           {refreshedAt ? (
             <details className="min-w-0 max-w-full text-xs text-muted-foreground sm:max-w-prose">
               <summary className="cursor-pointer content-center rounded-lg px-2 whitespace-normal hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
@@ -592,6 +621,9 @@ function BoardFeedVisit({
           ) : null}
         </div>
       </div>
+      {reading.questions === undefined ? null : (
+        <BoardQuestionStatusNav boardId={boardId} search={boardOrderSearch(requestSearch, sort)} />
+      )}
       {focusRecovery ? (
         <div
           ref={focusRecoveryTarget}
@@ -655,12 +687,16 @@ function BoardFeedVisit({
       ) : section.state === 'ready' ? null : (
         <div data-slot="board-feed-empty" className="rounded-2xl bg-muted/40 px-4 py-8 text-center sm:px-6 sm:py-10">
           <p className="mx-auto max-w-sm text-sm leading-relaxed text-muted-foreground sm:text-base">
-            {ordinary.next === null ? m.board_threads_empty() : m.board_threads_page_empty()}
+            {ordinary.next !== null
+              ? m.board_threads_page_empty()
+              : questionStatus
+                ? m.board_question_empty()
+                : m.board_threads_empty()}
           </p>
         </div>
       )}
       {ordinary.next !== null ? (
-        <nav aria-label={m.board_threads_heading()} className="pt-3">
+        <nav aria-label={headingText} className="pt-3">
           <Link
             to="/boards/$id"
             params={{ id: boardId }}

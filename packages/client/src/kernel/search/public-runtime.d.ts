@@ -15,6 +15,7 @@ import type { CreditSearchSource } from './credit-search.ts';
 import type { FacetDiscoveryProvider } from './facet-discovery-native.ts';
 import type { FacetAccessObservationPort } from './facet-access-port.ts';
 import { type QueryPrivacyConsumer } from './query-privacy-consumer.ts';
+import { type DiscoveryHomeRegistration } from './discovery-candidate-coverage.ts';
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
     pool: Pool;
     routeKey: Uint8Array;
@@ -37,6 +38,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     /** Pins the active mixed physical allocation; retained roots must still address that allocation. */
     openDiscovery(registry: DiscoveryRegistry, scope: DiscoveryTarget, digest: string, context: PublicFilterConsumerContext, queried?: PublicFilterQueriedObservation, enrollmentOnly?: boolean): Promise<PublicDiscoveryConsumerOperations>;
     prepareDefaultHome(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<PublicFilterConsumerJob | undefined>;
+    resolveDefaultHomeCandidateRegistration(target: DiscoveryTarget, registry: DiscoveryRegistry, context: PublicFilterConsumerContext): Promise<DiscoveryHomeRegistration | undefined>;
     publication: SearchGenerationPublication;
     enrollPublication(job: GenerationPublicationJob, context: PublicFilterConsumerContext, active: () => boolean): Promise<{
         status: 'progress' | 'reconciled';
