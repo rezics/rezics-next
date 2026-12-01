@@ -1253,6 +1253,18 @@ the same working generation and native seal. A folded nonempty generation still 
 that Collection until completeness, receiving custody, and publication proof close. Other eligible Collections
 can continue their canonical repairs while the fixed participant remains pending.
 
+After a match, ordinary maintenance can stage the logical generation's exact publication basis once Semantic's
+committed scope finish and current ready capture resolve through its native receipt reader. It locks that receipt
+and compares the exact generation seal before writing the private stage. A later turn repeats the native validation
+and reads the stage through the committed Core transaction before recording readback. This evidence stays attached
+to the held scope. It supplies the generation and capture basis for publication, while the serving head and the fixed
+participant still require complete all-role coverage.
+
+The existing canonical Source sweep offers this operation to the exact logical Collection at its saved cursor,
+including clear-only owners with an active stage. Selection starts at the unique working generation and checks
+its exact sealed plan and pending job reservation. Retained terminal and superseded plans remain available for
+custody. When staging makes no progress, the sweep runs ordinary repair for that Collection before advancing.
+
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page
 must fit the installed statement ceiling; refuse an original partition that cannot be fully funded before I/O.

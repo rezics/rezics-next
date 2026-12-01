@@ -138,14 +138,15 @@ function operationSucceeded(operation: OperationEvidence): boolean {
 }
 
 export async function runSelectedFollowsWitness(
-  options: { reserveAdoptions?: boolean } = {},
+  options: { reserveAdoptions?: boolean; reserveIdentityAdmission?: boolean } = {},
 ): Promise<SelectedFollowsObservation[]> {
   const observations: SelectedFollowsObservation[] = [];
 
   await withIdentityHttp(async (driver) => {
     let waitForCompetingReservation: ((candidate: string) => Promise<void>) | undefined;
-    if (options.reserveAdoptions)
+    if (options.reserveAdoptions || options.reserveIdentityAdmission)
       installStagedFollowsReservation(driver.fixtures.pool, {
+        ...(options.reserveIdentityAdmission ? ({ identityAdmission: true } as const) : {}),
         async afterPredicates(candidates) {
           if (candidates.length === 1) await waitForCompetingReservation?.(candidates[0]!);
         },
@@ -929,29 +930,47 @@ export async function runSelectedFollowsWitness(
 
     const pathAB = await proposeAndAccept(a, b, driver.globalContext);
     const pathBC = await proposeAndAccept(b, c, driver.globalContext);
-    const shortcutAC = await proposeAndAccept(a, c, driver.globalContext);
     const pathSelectionAB = await adopt(pathAB, 'acceptor');
     const pathSelectionBC = await adopt(pathBC, 'acceptor');
-    const shortcutSelection = await adopt(shortcutAC, 'acceptor');
+    const selected = [pathSelectionAB, pathSelectionBC];
+    const path = [pathAB, pathBC];
+    const required: [string, string][] = [
+      [a, b],
+      [b, c],
+    ];
+    if (!options.reserveIdentityAdmission) {
+      const shortcut = await proposeAndAccept(a, c, driver.globalContext);
+      selected.push(await adopt(shortcut, 'acceptor'));
+      path.push(shortcut);
+      required.push([a, c]);
+    }
     await drain();
-    const beforeMerge = await capture(
-      'A to B to C path before endpoint merge',
-      driver.globalContext,
-      [pathSelectionAB, pathSelectionBC, shortcutSelection],
-      [pathAB, pathBC, shortcutAC],
-      {
-        requiredEdges: [
-          [a, b],
-          [b, c],
-          [a, c],
-        ],
-      },
-    );
+    const beforeMerge = await capture('A to B to C path before endpoint merge', driver.globalContext, selected, path, {
+      requiredEdges: required,
+    });
     observations.push(beforeMerge);
 
     await driver.grant('acceptor', ['gate:subject_identity']);
-    const mergeAdmission = await merge(driver, [a, c]);
-    const mergeOperations = [evidence(mergeAdmission, 'admit native Subject merge')];
+    const mergeKey = quotedKey();
+    const mergeAdmission = await merge(driver, [a, c], mergeKey);
+    const mergeOperations: unknown[] = [evidence(mergeAdmission, 'admit native Subject merge')];
+    if (options.reserveIdentityAdmission) {
+      requireStatus(mergeAdmission, 409, 'refuse quotient of the two-edge path');
+      const [survivor, redirected] = [a, c].sort();
+      const {
+        rows: [custody],
+      } = await driver.fixtures.pool.query<{ binding: boolean; job: boolean }>(
+        `WITH target AS (SELECT $1::text AS survivor, $2::text AS redirected)
+         SELECT
+           EXISTS (SELECT 1 FROM semantic.identity_epoch_receipt_claim c
+             WHERE c.intent->>'survivor' = target.survivor AND c.intent->>'redirected' = target.redirected) AS binding,
+           EXISTS (SELECT 1 FROM semantic.identity_epoch_job j
+             WHERE j.intent->>'survivor' = target.survivor AND j.intent->>'redirected' = target.redirected) AS job
+         FROM target`,
+        [survivor, redirected],
+      );
+      mergeOperations.push(custody);
+    }
     const mergeAccepted = mergeAdmission.status === 202;
     if (mergeAccepted) {
       const { id } = admitted(mergeAdmission);
@@ -961,23 +980,33 @@ export async function runSelectedFollowsWitness(
     }
     await drain();
     const afterMerge = await capture(
-      'A to B to C plus shortcut after attempting to merge A and C',
+      options.reserveIdentityAdmission
+        ? 'A to B to C after attempting to merge A and C'
+        : 'A to B to C plus shortcut after attempting to merge A and C',
       driver.globalContext,
       mergeOperations,
-      [pathAB, pathBC, shortcutAC],
-      mergeAccepted
-        ? { cyclePair: [a, b], canonicalTogether: [a, c] }
-        : {
-            requiredEdges: [
-              [a, b],
-              [b, c],
-              [a, c],
-            ],
-          },
+      path,
+      mergeAccepted ? { cyclePair: [a, b], canonicalTogether: [a, c] } : { requiredEdges: required },
     );
     if (!mergeAccepted && afterMerge.endpoints[a]!.canonical === afterMerge.endpoints[c]!.canonical)
       afterMerge.violations.push('the declined merge changed the canonical identities');
     observations.push(afterMerge);
+    if (options.reserveIdentityAdmission) {
+      afterMerge.cleanup = await clearSuccessful([pathBC], [pathSelectionBC]);
+      const retry = await merge(driver, [a, c], mergeKey);
+      const { id } = admitted(retry);
+      const published = await awaitPublished(driver, id);
+      await drain();
+      observations.push(
+        await capture(
+          'The same endpoint merge publishes after removal of the opposite path edge',
+          driver.globalContext,
+          [evidence(retry, 'retry native Subject merge'), evidence(published, 'read published native Subject merge')],
+          path,
+          { requiredEdges: [[a, b]], forbiddenEdges: [[b, c]], canonicalTogether: [a, c] },
+        ),
+      );
+    }
   });
 
   return observations;

@@ -1,12 +1,11 @@
 import { expect, test } from 'bun:test';
 import { runSelectedFollowsWitness } from './support/selected-follows.ts';
 
-test('staged native selection guards adoption, Context reaccept, candidate restore and compact creation', async () => {
-  const observations = await runSelectedFollowsWitness({ reserveAdoptions: true });
+test('staged native selection guards writes and checks an identity quotient at admission', async () => {
+  const observations = await runSelectedFollowsWitness({ reserveAdoptions: true, reserveIdentityAdmission: true });
   const report = JSON.stringify(observations, null, 2);
-  const merge = observations.at(-1)!;
   expect(
-    observations.slice(0, -1).flatMap(({ violations }) => violations),
+    observations.flatMap(({ violations }) => violations),
     report,
   ).toEqual([]);
   const concurrent = observations.find(({ name }) => name.startsWith('concurrently adopted'));
@@ -34,7 +33,14 @@ test('staged native selection guards adoption, Context reaccept, candidate resto
     { reserved: [expect.any(String)] },
   ]);
 
-  // Identity publication still bypasses the staged selection reservation.
-  expect(merge.operations[0], report).toMatchObject({ status: 202 });
-  expect(merge.violations, report).toContainEqual(expect.stringContaining('native Follows graph is cycle'));
+  const refusedMerge = observations.find(({ name }) => name.startsWith('A to B to C after attempting'));
+  expect(refusedMerge?.operations, report).toEqual([
+    expect.objectContaining({ status: 409 }),
+    { binding: false, job: false },
+  ]);
+  const publishedMerge = observations.find(({ name }) => name.startsWith('The same endpoint merge publishes'));
+  expect(publishedMerge?.operations, report).toEqual([
+    expect.objectContaining({ status: 202 }),
+    expect.objectContaining({ status: 200 }),
+  ]);
 }, 360_000);

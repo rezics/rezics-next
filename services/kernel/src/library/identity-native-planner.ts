@@ -49,7 +49,7 @@ import {
 } from './collection-source-native.ts';
 import { readOwnerNativeFactPage, type OwnerNativeFactDriver } from './owner-index.ts';
 import type { CanonicalBasis, CanonicalRawKey } from './canonical-source-store.ts';
-import type { WorkAllowance, WorkReceipt } from './contract/work-dimensions.ts';
+import type { WorkAllowance, WorkDimensions, WorkReceipt } from './contract/work-dimensions.ts';
 import type { LibraryScopeEffectsKey } from './identity-scope-effects.ts';
 import type {
   LibraryIdentityPlan,
@@ -79,6 +79,7 @@ const digest = (value: unknown) =>
   createHash('sha256')
     .update(canonicalize(JSON.parse(json(value)))!)
     .digest('hex');
+export { digest as digestLibraryIdentityValue };
 export const libraryIdentityPlanKey = (key: LibraryScopeEffectsKey) =>
   digest({ job: key.job, sourceIdentity: key.sourceIdentity, scope: key.scope });
 export const equalLibraryIdentityValue = (a: unknown, b: unknown) =>
@@ -334,9 +335,12 @@ export async function libraryIdentityCommand<T>(
   ledger: NativeCollectionWork,
   partition: number,
   operation: (tx: CommandTransaction) => Promise<ReturnType<typeof noEffect<T>>>,
+  ordinaryFootprint?: (sql: string, values: readonly unknown[]) => WorkDimensions | undefined,
 ): Promise<T> {
-  if (isPrepaidIdentitySourceConsumerMaintenance(pool))
+  if (isPrepaidIdentitySourceConsumerMaintenance(pool)) {
+    if (ordinaryFootprint) throw new TypeError('Selected Library work requires its installed footprint');
     bindLibraryIdentityPrepaidWork(pool, ledger, deadlineOf(ledger));
+  }
   return withLibraryIdentityWork(pool, ledger, async () => {
     if (isPrepaidIdentitySourceConsumerMaintenance(pool)) {
       // Source binds Core's real lifetime to the private original and reserves
@@ -361,7 +365,7 @@ export async function libraryIdentityCommand<T>(
     const result = await instrumentNativeCollectionWork(
       pool,
       ledger,
-      (sql, values) => libraryIdentityFootprint(sql, values, ledger),
+      (sql, values) => libraryIdentityFootprint(sql, values, ledger) ?? ordinaryFootprint?.(sql, values),
       () =>
         withSingleCommandAttempt(() =>
           runCommand(pool, { partition, deadline: deadlineOf(ledger) }, async (tx) => {

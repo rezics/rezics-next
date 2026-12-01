@@ -1,5 +1,29 @@
 import pendingSource from '../semantic/identity-scoped-pending-library-plan.sql';
 
+/** Start from the one working generation and its one plan. Superseded scope history is never scanned. */
+export function ownerPublicationCandidateSQL(route: string, collection: string, account: string): string {
+  return `WITH working AS MATERIALIZED (
+        SELECT g.route,g.collection_id,g.generation,g.version FROM library.canonical_source_generation g
+        WHERE (g.route,g.collection_id,g.logical_owner_id)=(${route},${collection},${account})
+          AND g.state='working' AND g.source_exhausted AND g.driver='done'
+      )
+      SELECT p.job_id::text,p.job_epoch::text,p.plan_key,s.owner_readback,p.source_identity,p.scope,p.capture_id::text
+      FROM working g
+      JOIN library.identity_scope_plan p USING(route,collection_id,generation)
+      JOIN library.identity_epoch_participant_scope s
+        ON (s.partition_no,s.job_id,s.job_epoch,s.source_route,s.source_id,s.plan_key)=
+           ((p.route >> 4),p.job_id,p.job_epoch,p.route,p.collection_id,p.plan_key)
+      JOIN semantic.identity_epoch_job j
+        ON (j.partition_no,j.job_id,j.epoch)=(s.partition_no,s.job_id,s.job_epoch)
+      JOIN semantic.identity_epoch_control c
+        ON (c.partition_no,c.pending_job,c.pending_epoch)=(s.partition_no,s.job_id,s.job_epoch)
+      WHERE p.state='sealed' AND p.version=g.version AND j.state='pending' AND p.account_id=${account}
+        AND p.scope='collection-source' AND p.source_identity->>'scope'='private_builtin'
+        AND s.owner_id=p.account_id AND s.exhausted AND s.owner_readback->>'generation'=g.generation::text
+        AND s.owner_readback->>'state'='folded' AND s.owner_readback->'verification'->>'state'='matched'
+        AND s.owner_readback->'publication'->>'state' IS DISTINCT FROM 'readback'`;
+}
+
 /** Exact native SQL identities. Each cost counts index/foreign-key/control probes inclusively.
  * Range descriptors add one EOF slot to the admitted LIMIT; point descriptors never scale with result rows.
  * Zero witnessKeys: these are structural native operations, never permission or membership witnesses.
@@ -110,6 +134,31 @@ export const libraryIdentitySQL = Object.freeze({
   advanceOwnerReadback: `UPDATE library.identity_epoch_participant_scope SET owner_readback=$7::jsonb
         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5 AND plan_key=$6
           AND exhausted AND owner_readback=$8::jsonb RETURNING plan_key`,
+  nextOwnerPublication: ownerPublicationCandidateSQL('$1', '$2', '$3'),
+  ownerPublicationLocator: `SELECT s.registration::text,s.revision::text,a.attempt,
+        r.directory_transaction::text,r.page_id,r.ordinal
+      FROM semantic.identity_scope_summary s
+      JOIN semantic.identity_scope_attempt a USING(partition_no,source_key,scope_id,registration)
+      JOIN LATERAL (
+        SELECT t.directory_transaction,t.page_id,t.ordinal,t.disposition FROM semantic.identity_scope_prearm_receipt t
+        WHERE (t.partition_no,t.source_key,t.scope_id,t.registration,t.job_id,t.job_epoch)=
+              (a.partition_no,a.source_key,a.scope_id,a.registration,a.job_id,a.job_epoch)
+        ORDER BY t.directory_transaction,t.page_id,t.ordinal,t.disposition LIMIT 1
+      ) r ON r.disposition='unsafe'
+      WHERE (s.partition_no,s.source_key,s.scope_id)=($1,$2,$3)
+        AND s.capture_id=$4 AND s.source=$5::jsonb AND s.state='ready' AND s.active=0 AND s.scan_complete
+        AND (a.job_id,a.job_epoch)=($6,$7) AND a.state='finished'
+        AND octet_length(a.attempt::text)<=1024 AND octet_length(r.page_id) BETWEEN 1 AND 256`,
+  ownerPublicationReceipt: `SELECT 1 FROM library.identity_epoch_participant_scope s
+      JOIN semantic.identity_epoch_native_commit n ON n.partition_no=s.partition_no
+        AND n.transaction_id=$8 AND n.xmin=s.xmin AND n.purpose='library-private-follow-counts'
+      JOIN core.partition p ON p.partition_no=n.partition_no AND p.epoch=n.epoch AND p.position>=n.position
+        AND p.write_state='active' AND p.moved_to IS NULL
+      WHERE (s.partition_no,s.job_id,s.job_epoch,s.source_route,s.source_id,s.plan_key)=($1,$2,$3,$4,$5,$6)
+        AND s.exhausted AND s.owner_readback=$7::jsonb AND s.owner_readback->'publication'->>'state'='staged'
+        AND s.owner_readback->'publication'->>'transactionId'=n.transaction_id::text
+        AND n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
+      FOR SHARE OF n,p`,
   ownerVerificationPage: `SELECT canonical_subject_id::text AS canonical,stored_subject_id::text AS original
         FROM library.canonical_source_reference
         WHERE (route,collection_id,generation)=($1,$2,$3)

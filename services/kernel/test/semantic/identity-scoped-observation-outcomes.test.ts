@@ -10,6 +10,7 @@ import { readNativeCollectionMetadata } from '../../src/library/collection-sourc
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { nativeSourceIdentity } from '../../src/library/canonical-source-store.ts';
 import { createLibraryIdentityEpochReceiver } from '../../src/library/module.ts';
+import { advanceScheduledLibraryIdentityOwnerPublication } from '../../src/library/identity-owner-canonical-publication.ts';
 import { stepOwnerIndex } from '../../src/library/owner-index.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { runOperationalTransaction } from '../../src/command/operational.ts';
@@ -169,6 +170,11 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     const key = { source: { kind: 'library' as const, identity }, scopeId: 'collection-source' };
     const registered = await registerCapturedSource(f, key, work);
     const repair = () => advanceScheduledIdentityScopeRepair({ pool: f.pool, env: {} }, key);
+    const advancePublication = () =>
+      advanceScheduledLibraryIdentityOwnerPublication(
+        { pool: f.pool, env: {} },
+        { route, collectionId, accountId: account },
+      );
     const job = await prepare(f, original, terminal);
     expect(partitionOf(routeOf(job.jobId)!)).toBe(home);
     const observations = createIdentityScopedObservations(f.pool);
@@ -294,6 +300,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
       verification: { state: 'matched', sealTransactionId: verification.sealTransactionId },
     };
     expect((await plan())[0]?.owner_readback).toEqual(matched);
+    expect(await advancePublication()).toBe(false);
     expect(await receive()).toMatchObject({ state: 'owner-readback-blocked' });
     expect((await plan())[0]?.owner_readback).toEqual(matched);
     // The installed repair turn must produce the real Semantic scope finish under its own live frame.
@@ -326,7 +333,48 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
         )
       ).rows,
     ).toEqual([{ purpose: 'identity-scope-finish', seal_transaction_id: verification.sealTransactionId }]);
+    // Lose the staging return and recover only by rereading its native transaction.
+    await advancePublication();
+    const staged = (await plan())[0]?.owner_readback.publication;
+    expect(staged).toMatchObject({
+      state: 'staged',
+      basis: {
+        captureId: ready.captureId,
+        captureRevision: ready.committedRevision.toString(),
+        readyTransactionId: expect.any(String),
+      },
+      transactionId: expect.any(String),
+    });
+    expect(await advancePublication()).toBe(true);
+    const publication = (await plan())[0]?.owner_readback.publication;
+    expect(publication).toMatchObject({
+      ...staged,
+      state: 'readback',
+      transactionId: expect.any(String),
+      stagingTransactionId: staged.transactionId,
+    });
+    expect(publication.transactionId).not.toBe(staged.transactionId);
+    expect(
+      (
+        await f.pool.query(
+          `SELECT 1 FROM library.identity_epoch_participant_scope s JOIN semantic.identity_epoch_native_commit n
+         ON n.partition_no=s.partition_no AND n.transaction_id=$6 AND n.xmin=s.xmin
+         WHERE (s.partition_no,s.job_id,s.job_epoch,s.source_route,s.source_id)=($1,$2,$3,$4,$5)
+           AND n.purpose='library-private-follow-counts'`,
+          [home, job.jobId, job.epoch.toString(), route, collectionId, publication.transactionId],
+        )
+      ).rowCount,
+    ).toBe(1);
+    expect(
+      (
+        await f.pool.query('SELECT 1 FROM library.canonical_source_head WHERE route=$1 AND collection_id=$2', [
+          route,
+          collectionId,
+        ])
+      ).rowCount,
+    ).toBe(0);
     expect(await receive()).toMatchObject({ state: 'owner-readback-blocked' });
+    expect(await advancePublication()).toBe(false);
     const pending = await identityEpochStore().readJob(f.pool, job);
     expect(pending?.state).toBe('pending');
     expect(pending?.participants['library-private-follow-counts']).toBeUndefined();

@@ -31,6 +31,8 @@ import {
   type CanonicalAllowance,
 } from './canonical-source-store.ts';
 import { CANONICAL_SOURCE_REPAIR_STEP, canonicalSourceCallAllowance } from './canonical-source-bounds.ts';
+import { advanceScheduledLibraryIdentityOwnerPublication } from './identity-owner-canonical-publication.ts';
+import { ownerPublicationCandidateSQL } from './identity-native-planner-statements.ts';
 import { librarySemanticObservations } from './semantic-observation.ts';
 import { COLLECTION_PUBLICATION_WORKFLOW } from './contract/index.ts';
 import publicationRecoverySQL from './collection-publication-recovery.sql';
@@ -291,8 +293,15 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
       // Without a row cursor, seek past the greatest key of the preceding route.
       const afterRoute = input.route ?? input.partition * 16 - 1;
       const { rows } = await withConnection(context.pool, (client) =>
-        client.query<{ route: number; collection: string; owner: string | null; builtin: string | null }>(
-          `SELECT c.route,c.collection_id::text AS collection,a.account_id::text AS owner,c.builtin_kind AS builtin
+        client.query<{
+          route: number;
+          collection: string;
+          owner: string | null;
+          builtin: string | null;
+          owner_publication: boolean;
+        }>(
+          `SELECT c.route,c.collection_id::text AS collection,a.account_id::text AS owner,c.builtin_kind AS builtin,
+                  COALESCE(publication.pending,false) AS owner_publication
        FROM (
          (SELECT route,collection_id,curator_account_id,builtin_kind,0 AS priority FROM library.collection
           WHERE (route,collection_id)>($1,COALESCE($2::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
@@ -303,9 +312,14 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
           ORDER BY route,everything_id LIMIT 1)
          ORDER BY route,collection_id,priority LIMIT 1
        ) c
+       LEFT JOIN LATERAL (
+         SELECT true AS pending WHERE c.builtin_kind='logical_everything' AND EXISTS (
+           ${ownerPublicationCandidateSQL('c.route', 'c.collection_id', 'c.curator_account_id')}
+         )
+       ) publication ON true
        LEFT JOIN access.account a ON (a.route,a.account_id)=(c.route,c.curator_account_id)
          AND a.state='active' AND NOT a.authn_fenced
-         AND (c.builtin_kind IS DISTINCT FROM 'logical_everything' OR EXISTS (
+         AND (c.builtin_kind IS DISTINCT FROM 'logical_everything' OR publication.pending OR EXISTS (
            SELECT 1 FROM library.owner_member_support support
            WHERE support.route=c.route AND support.account_id=c.curator_account_id))`,
           [afterRoute, input.collection],
@@ -319,7 +333,16 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
         if ((await advanceFrozenCollection(context, row)) !== 'waiting') return input;
         await retireSupersededPublication(context, row);
       }
-      if (row.owner) await page({ accounts: [row.owner], collectionId: row.collection });
+      if (row.owner) {
+        const advanced =
+          row.owner_publication &&
+          (await advanceScheduledLibraryIdentityOwnerPublication(context, {
+            route: row.route,
+            collectionId: row.collection,
+            accountId: row.owner,
+          }));
+        if (!advanced) await page({ accounts: [row.owner], collectionId: row.collection });
+      }
       return { ...input, partition: partitionOf(row.route), route: row.route, collection: row.collection };
     },
     { name: 'library.canonicalSourceSweepPage', ...COMMAND_STEP_RETRIES },
