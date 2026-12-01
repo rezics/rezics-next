@@ -34,10 +34,8 @@ import {
 import { subjectHref } from '../../subject/subject-href';
 import { sourceObservationHref } from '../catalogue/source-observation/contract';
 import type { SubjectRatingFormHint } from './rating-actions';
+import { OverviewSection } from './overview-section';
 
-const sectionClass = 'min-w-0 space-y-4 in-data-[density=compact]:space-y-3';
-const headingClass =
-  'text-2xl leading-snug font-semibold tracking-tight text-balance in-data-[heading-scale=lg]:text-3xl';
 const summaryClass =
   'hitbox-y-[8px] list-item list-inside min-h-7 max-w-full cursor-pointer text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClass =
@@ -175,10 +173,12 @@ function RatingsFailure({ id, subject, locale }: { id: string; subject: string; 
   const options = { locale: locale as never };
   const { reviewsHref, retryHref } = useRatingNavigation(subject, locale);
   return (
-    <section data-slot="rating-summary" data-state="failed" aria-labelledby={`${id}-title`} className={sectionClass}>
-      <h2 id={`${id}-title`} className={headingClass}>
-        {m.subject_ratings({}, options)}
-      </h2>
+    <OverviewSection
+      data-slot="rating-summary"
+      data-state="failed"
+      headingId={`${id}-title`}
+      title={m.subject_ratings({}, options)}
+    >
       <p role="status" className="text-sm text-muted-foreground">
         {m.subject_section_failed({}, options)}
       </p>
@@ -190,7 +190,7 @@ function RatingsFailure({ id, subject, locale }: { id: string; subject: string; 
           {m.subject_ratings_reviews({}, options)}
         </a>
       </div>
-    </section>
+    </OverviewSection>
   );
 }
 
@@ -254,10 +254,7 @@ export function RatingsView({
 
   const displayNumber = question ? voteDisplayNumber(locale, question) : null;
   return (
-    <section data-slot="rating-summary" aria-labelledby={`${id}-title`} className={sectionClass}>
-      <h2 id={`${id}-title`} className={headingClass}>
-        {title}
-      </h2>
+    <OverviewSection data-slot="rating-summary" headingId={`${id}-title`} title={title}>
       {status(
         'question',
         question ? (
@@ -354,7 +351,7 @@ export function RatingsView({
       <a data-slot="see-reviews" className={linkClass} href={reviewsHref}>
         {m.subject_ratings_reviews({}, options)}
       </a>
-    </section>
+    </OverviewSection>
   );
 }
 

@@ -1,7 +1,7 @@
 import type { SubjectRead } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@rezics/ui/shadcn/carousel';
-import { ArrowLeft, ArrowRight, BookOpen, LibraryBig } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LibraryBig } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import classics from '../../../../../fixtures/literature/classics.json';
@@ -452,7 +452,6 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
   return {
     name: 'Books',
     slug: 'books',
-    icon: BookOpen,
     pages,
     menu: [
       { label: 'Browse', links: [allBooks, ...home.tabs.map(({ destination }) => destination)] },

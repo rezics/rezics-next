@@ -76,7 +76,7 @@ import {
   SubjectReadingState,
   type SubjectTextRetryToken,
 } from '../../subject/reading-state';
-import { countFromLinks, formatCount, hasMore, sumCounts, type Count } from '../count';
+import { countFromLinks, hasMore, sumCounts, type Count } from '../count';
 import { SignInPrompt } from '../../threads/write-prompts';
 import { useSession } from '../../session/query';
 import { subjectHref } from '../../subject/subject-href';
@@ -197,7 +197,7 @@ export function OverviewRoot({
   );
 }
 
-import { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
+import { OverviewSection, OverviewSectionCount, useOverview, Preview, Failed } from './overview-section';
 import { selectedRelationEvidence, type RelationEvidenceSlot } from './relation-evidence';
 export { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
 const anchorClass = 'scroll-mt-32';
@@ -618,7 +618,9 @@ export function RelationGroups(props: Record<string, unknown>) {
   if (nodes[0]!.id !== props.id) return null;
   const options = { locale: value.locale as never };
   const title = pageText(props.title, value.locale);
-  const heading = nodes.length > 1 ? m.subject_relations({}, options) : title.text || m.subject_relations({}, options);
+  const customTitle = nodes.length === 1 && title.text;
+  const heading = customTitle || m.subject_relations({}, options);
+  const headingLanguage = customTitle ? title.lang : undefined;
   const id = String(props.id);
   if (nodes.some((node) => node.props.paged === true))
     return (
@@ -684,7 +686,8 @@ export function RelationGroups(props: Record<string, unknown>) {
         more: listed.more,
       });
   }
-  if (failed === nodes.length) return <Failed slot="relation-groups" id={id} title={heading} locale={value.locale} />;
+  if (failed === nodes.length)
+    return <Failed slot="relation-groups" id={id} title={heading} titleLang={headingLanguage} locale={value.locale} />;
   if (entries.length === 0 && failed === 0) return null;
 
   const groups = RELATION_GROUPS.flatMap((group) => {
@@ -693,22 +696,15 @@ export function RelationGroups(props: Record<string, unknown>) {
   });
   const total = sumCounts(totalParts);
   return (
-    <section
+    <OverviewSection
       id={id}
       data-slot="relation-groups"
-      aria-labelledby={`${id}-title`}
-      className={`${sectionClass} ${anchorClass}`}
+      headingId={`${id}-title`}
+      title={heading}
+      titleLang={headingLanguage}
+      count={<OverviewSectionCount count={total} locale={value.locale} />}
+      className={anchorClass}
     >
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id={`${id}-title`} lang={title.text ? title.lang : undefined} className={headingClass}>
-          {heading}
-        </h2>
-        {total && (
-          <span data-slot="count" className="text-sm text-muted-foreground tabular-nums">
-            {formatCount(total, value.locale)}
-          </span>
-        )}
-      </div>
       {groups.map(({ group, members }) => {
         const items = members.flatMap((entry) =>
           entry.items.map((item): Item => {
@@ -725,11 +721,7 @@ export function RelationGroups(props: Record<string, unknown>) {
                 {groups.length > 1 && (
                   <h3 className="text-lg font-semibold tracking-tight">{GROUP_TITLES[group](options)}</h3>
                 )}
-                {groups.length > 1 && count && (
-                  <span data-slot="count" className="text-sm text-muted-foreground tabular-nums">
-                    {formatCount(count, value.locale)}
-                  </span>
-                )}
+                {groups.length > 1 && <OverviewSectionCount count={count} locale={value.locale} />}
               </div>
               {more.map((entry) => {
                 const href = viewHref(value, 'relations', entry.property);
@@ -766,7 +758,7 @@ export function RelationGroups(props: Record<string, unknown>) {
           </a>
         </p>
       )}
-    </section>
+    </OverviewSection>
   );
 }
 
@@ -1498,18 +1490,14 @@ function SummaryContent({
     </>
   );
   return (
-    <section
+    <OverviewSection
       id={id}
       data-slot="subject-summary"
-      aria-labelledby={`${id}-title`}
-      className={`${sectionClass} ${anchorClass}`}
+      headingId={`${id}-title`}
+      title={title}
+      headingClassName={literary ? 'font-work-title text-3xl' : undefined}
+      className={anchorClass}
     >
-      <h2
-        id={`${id}-title`}
-        className={literary ? 'font-work-title text-3xl font-semibold tracking-tight' : headingClass}
-      >
-        {title}
-      </h2>
       {choiceSet.kind === 'ready' && candidateChoices.length > 1 && selectedChoice && (
         <div className="max-w-prose space-y-2">
           <label htmlFor={`${id}-synopsis-choice`} className="block text-sm font-medium">
@@ -1667,7 +1655,7 @@ function SummaryContent({
           </a>
         </p>
       )}
-    </section>
+    </OverviewSection>
   );
 }
 
@@ -1806,15 +1794,13 @@ export function SourcesSection({
   if (!credit && records.length === 0 && sources.urls.length === 0 && sources.identifiers.length === 0) return null;
   const details = viewHref(value, 'details');
   return (
-    <section
+    <OverviewSection
       id={id}
       data-slot="subject-sources"
-      aria-labelledby={`${id}-title`}
-      className={`${sectionClass} border-t border-border/60 pt-6 ${anchorClass}`}
+      headingId={`${id}-title`}
+      title={value.sources}
+      className={`border-t border-border/60 pt-6 ${anchorClass}`}
     >
-      <h2 id={`${id}-title`} className={headingClass}>
-        {value.sources}
-      </h2>
       <ul className="space-y-1 text-sm break-words">
         {credit && (
           <li>
@@ -1908,7 +1894,7 @@ export function SourcesSection({
           <Link href={details}>{value.details}</Link>
         </p>
       )}
-    </section>
+    </OverviewSection>
   );
 }
 
