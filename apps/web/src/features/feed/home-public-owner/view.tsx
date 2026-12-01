@@ -7,7 +7,12 @@ import type { Locale } from '../../../paraglide/runtime.js';
 import { homeCollectionMemberHref } from './member-destination';
 import { accountHref } from '../../../subject/subject-href';
 import type { FeedItem } from '../../pages/home-feed-read';
-import { homeFeedDestination, homeFeedRealmDestination, homeFeedTitle } from '../../pages/home-feed-destination';
+import {
+  homeFeedDestination,
+  homeFeedRealmDestination,
+  homeFeedTitle,
+  isHomeFollowingCollection,
+} from '../../pages/home-feed-destination';
 import { HomeOwnerFollowsContext } from './follows';
 
 type SpaceSummary = Extract<FeedItem['summary'], { address: string }>;
@@ -220,9 +225,10 @@ export function HomePublicOwnerContext({ item, locale }: { item: FeedItem; local
         </p>
       ) : null}
       {kind === 'collection' ? (
-        // Following Collection rows supply no curator or preview facts, so their curator stays unavailable.
-        'card' in summary ? (
+        item.source === 'discovery' && 'card' in summary ? (
           <HomeCollectionContext card={summary.card} locale={locale} href={href} />
+        ) : isHomeFollowingCollection(item) ? (
+          <HomeCollectionCurator curator={item.summary.curator} locale={locale} />
         ) : (
           <p className="text-muted-foreground">{m.home_owner_curator_unavailable({}, options)}</p>
         )

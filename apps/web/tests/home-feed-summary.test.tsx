@@ -81,28 +81,32 @@ const parentId = '12345678-1234-1234-1234-123456789abf';
 const parentRevisionId = '12345678-1234-1234-1234-123456789ab0';
 
 function collectionRow(source: 'following' | 'discovery' = 'following'): FeedItem {
-  return {
+  const title = 'Books I come back to';
+  const summary = { id: collectionId, title, description: 'Short novels.' };
+  const row = {
     id: `activity:${collectionId}`,
-    source,
-    key:
-      source === 'discovery'
-        ? { owner: 'commerce', kind: 'collection', route: 4660, id: collectionId }
-        : { owner: 'library', kind: 'collection', route: 4660, id: collectionId },
     occurredAt: '2026-11-03T00:00:00Z',
-    summary:
-      source === 'discovery'
-        ? {
-            id: collectionId,
-            title: 'Books I come back to',
-            description: 'Short novels.',
-            card: discoveryCollectionCard({
-              id: collectionId,
-              title: 'Books I come back to',
-              description: 'Short novels.',
-            }),
-          }
-        : { id: collectionId, title: 'Books I come back to', description: 'Short novels.' },
-    destination: { kind: 'collection', id: collectionId, title: 'Books I come back to' },
+    destination: { kind: 'collection', id: collectionId, title } as const,
+  };
+  if (source === 'discovery')
+    return {
+      ...row,
+      source,
+      key: { owner: 'commerce', kind: 'collection', route: 4660, id: collectionId },
+      summary: { ...summary, card: discoveryCollectionCard(summary) },
+    };
+  return {
+    ...row,
+    source,
+    key: { owner: 'library', kind: 'collection', route: 4660, id: collectionId },
+    summary: {
+      ...summary,
+      curator: { state: 'unavailable', reason: 'native_projection' },
+      presentationKind: null,
+      presentationKindSource: 'mixed',
+      cover: null,
+      coverSource: 'none',
+    },
   };
 }
 
