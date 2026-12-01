@@ -78,7 +78,7 @@ test('the mounted finished-books switch keeps numbering and resets with the curr
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
-  const { CollectionReadMembers } = await import('../src/library/collection-page');
+  const { CollectionReadMembers } = await import('../src/library/collection-reading');
   const { m } = await import('../src/paraglide/messages.js');
   const host = document.createElement('div');
   document.body.append(host);
