@@ -103,7 +103,7 @@ function entryProgress(entry: PersonalLibraryEntry, locale: string) {
 function labelEntryProgress(entry: LabelShelfEntry, locale: string) {
   return suppliedProgress(entry.activeProgressSession, locale);
 }
-function titleOf(entry: PersonalLibraryEntry, locale: string) {
+function titleOf(entry: Pick<PersonalLibraryEntry, 'subject'>, locale: string) {
   return entry.subject
     ? displayLibraryTitle(entry.subject.label, locale)
     : { text: m.library_subject_unavailable(), lang: undefined };
@@ -138,9 +138,9 @@ type Controls = ReturnType<typeof useShelfRows> & {
   viewerFacts?: LibraryViewerFacts;
   readEntry: (row: ShelfRow) => ReactNode;
 };
-function hrefOf(entry: PersonalLibraryEntry, locale: string): string {
+function hrefOf(entry: Pick<PersonalLibraryEntry, 'subject'>, locale: string): string {
   return entry.subject
-    ? subjectHref({ id: entry.subject.id, label: displayLibraryTitle(entry.subject.label, locale).text }, locale).href
+    ? subjectHref({ id: entry.subject.id, label: titleOf(entry, locale).text }, locale).href
     : `/${locale}/library`;
 }
 function stateHref(state: LibraryEntryStateRead, locale: string, controls: Controls) {
@@ -1144,14 +1144,11 @@ function LabelShelfTiles({
   const selection = useConsolidationSelection();
   const removeAdmitted = useOperation('library_label.unassign');
   const display: ShelfDisplay = { layout, size, ...(columns ? { columns } : {}) };
-  const title = (entry: LabelShelfEntry) =>
-    entry.subject ? displayLibraryTitle(entry.subject.label, locale).text : m.library_subject_unavailable();
-  const href = (entry: LabelShelfEntry) =>
-    entry.subject ? subjectHref({ id: entry.subject.id, label: title(entry) }, locale).href : `/${locale}/library`;
   if (layout === 'grid')
     return (
       <CoverGrid ratio="5:7" density={densities[size]} fixedDensity>
         {entries.map((entry) => {
+          const title = titleOf(entry, locale);
           if (!entry.subject)
             return (
               <div key={entry.id} className="min-w-0">
@@ -1160,7 +1157,7 @@ function LabelShelfTiles({
                 {removeAdmitted ? (
                   <div className="flex min-w-0 justify-end">
                     <ItemMenu
-                      title={m.library_entry_actions({ title: title(entry) })}
+                      title={m.library_entry_actions({ title: title.text })}
                       backLabel={m.library_menu_back()}
                       trigger={
                         <Button
@@ -1168,7 +1165,7 @@ function LabelShelfTiles({
                           variant="ghost"
                           size="icon-sm"
                           className="shrink-0"
-                          aria-label={m.library_entry_actions({ title: title(entry) })}
+                          aria-label={m.library_entry_actions({ title: title.text })}
                         >
                           <EllipsisIcon aria-hidden="true" />
                         </Button>
@@ -1193,16 +1190,13 @@ function LabelShelfTiles({
           return (
             <div key={entry.id} className="min-w-0 space-y-2">
               <CoverCard
-                href={href(entry)}
-                title={title(entry)}
+                href={hrefOf(entry, locale)}
+                title={title.text}
+                {...(title.lang ? { titleLang: title.lang } : {})}
                 cover={shelfCover(entry.subject)}
                 secondary={
                   <>
-                    <ShelfSelectionControl
-                      label={title(entry)}
-                      selection={selectionForEntry}
-                      className="mx-auto w-fit"
-                    />
+                    <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="mx-auto w-fit" />
                     <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
                   </>
                 }
@@ -1220,7 +1214,7 @@ function LabelShelfTiles({
                           csrfToken={csrfToken}
                         />
                       ),
-                      menuLabel: m.library_entry_actions({ title: title(entry) }),
+                      menuLabel: m.library_entry_actions({ title: title.text }),
                     }
                   : {})}
               />
@@ -1234,6 +1228,7 @@ function LabelShelfTiles({
     return (
       <ShelfList>
         {entries.map((entry) => {
+          const title = titleOf(entry, locale);
           if (!entry.subject)
             return (
               <li key={entry.id} className="space-y-2 border-b py-3">
@@ -1254,12 +1249,13 @@ function LabelShelfTiles({
           return (
             <ShelfListRow
               key={entry.id}
-              href={href(entry)}
+              href={hrefOf(entry, locale)}
               cover={shelfCover(entry.subject)}
-              title={title(entry)}
+              title={title.text}
+              {...(title.lang ? { titleLang: title.lang } : {})}
               meta={
                 <>
-                  <ShelfSelectionControl label={title(entry)} selection={selectionForEntry} className="w-fit" />
+                  <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="w-fit" />
                   <span>{entry.subject.typeLabel}</span>
                   {readingTrigger(entry)}
                   <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
@@ -1267,7 +1263,7 @@ function LabelShelfTiles({
               }
               {...(entry.state ? { status: entry.stateLabel ?? m.library_other() } : {})}
               {...(progress ? { progress } : {})}
-              labels={{ select: title(entry), menu: m.library_menu_open(), status: m.library_entry_status() }}
+              labels={{ select: title.text, menu: m.library_menu_open(), status: m.library_entry_status() }}
               {...(removeAdmitted
                 ? {
                     menu: (
@@ -1304,22 +1300,20 @@ function LabelShelfTiles({
     },
   ];
   const tableRows: ShelfTableRow[] = entries.map((entry) => {
-    const entryTitle = entry.subject
-      ? displayLibraryTitle(entry.subject.label, locale)
-      : { text: m.library_subject_unavailable(), lang: undefined };
+    const entryTitle = titleOf(entry, locale);
     const progress = labelEntryProgress(entry, locale);
     const selectionForEntry = selection?.(entry);
     return {
       id: entry.id,
       title: entryTitle.text,
-      href: entry.subject ? href(entry) : '',
+      href: entry.subject ? hrefOf(entry, locale) : '',
       cover: shelfCover(entry.subject),
       creator: entry.subject ? (
         <div className="min-w-0 space-y-1">
           <ShelfSelectionControl label={entryTitle.text} selection={selectionForEntry} className="w-fit" />
           <a
             className="font-medium break-words hover:underline focus-visible:outline-ring"
-            href={href(entry)}
+            href={hrefOf(entry, locale)}
             lang={entryTitle.lang}
           >
             {entryTitle.text}
