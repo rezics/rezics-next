@@ -5,7 +5,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { preparePrivateReaderRead, privateReaderSessionSource } from '../private-reader-lifetime';
 import type { CommunityReportTarget } from '../reports-read';
-import { loadCommunityQueueTargets } from './admission';
+import { loadCommunityQueueTargets, type CommunityModerationAdvice } from './admission';
 
 type Props = {
   spaceId: string | undefined;
@@ -16,9 +16,9 @@ type Props = {
 
 const subscribeIdle = () => () => {};
 const zero = () => 0;
-const noTargets: readonly CommunityReportTarget[] = [];
+const noAdvice: CommunityModerationAdvice = { targets: [], banRealmId: null };
 
-export function useCommunityQueueTargets({ spaceId, realmId, active, visit }: Props) {
+export function useCommunityModerationAdvice({ spaceId, realmId, active, visit }: Props) {
   const client = useContext(QueryClientContext);
   const source = client ? privateReaderSessionSource(client) : undefined;
   const revision = useSyncExternalStore(source?.subscribe ?? subscribeIdle, source?.snapshot ?? zero, zero);
@@ -29,7 +29,7 @@ export function useCommunityQueueTargets({ spaceId, realmId, active, visit }: Pr
     () => ({ key: JSON.stringify([visit, spaceId, realmId, revision]) }),
     [client, eligible, visit, spaceId, realmId, revision],
   );
-  const [admitted, setAdmitted] = useState<{ visit: typeof visitIdentity; targets: CommunityReportTarget[] }>();
+  const [admitted, setAdmitted] = useState<{ visit: typeof visitIdentity; advice: CommunityModerationAdvice }>();
   useEffect(() => {
     if (!eligible || !client || (!spaceId && !realmId)) return;
     const controller = new AbortController();
@@ -45,12 +45,12 @@ export function useCommunityQueueTargets({ spaceId, realmId, active, visit }: Pr
     )
       .then((page) => {
         if (!signal.aborted && !page.readerBinding.retired && page.readerOrigin)
-          setAdmitted({ visit: visitIdentity, targets: page.targets });
+          setAdmitted({ visit: visitIdentity, advice: { targets: page.targets, banRealmId: page.banRealmId } });
       })
       .catch(() => {});
     return () => controller.abort();
   }, [client, visitIdentity, eligible, spaceId, realmId]);
-  return eligible && admitted?.visit === visitIdentity ? admitted.targets : noTargets;
+  return eligible && admitted?.visit === visitIdentity ? admitted.advice : noAdvice;
 }
 
 export function CommunityQueueLinks({ targets }: { targets: readonly CommunityReportTarget[] }) {

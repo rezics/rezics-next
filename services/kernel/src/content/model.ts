@@ -184,7 +184,7 @@ export type PostInput = Readonly<{
 }>;
 export type RevisionInput = Readonly<{
   threadId: ThreadId;
-  /** Review opening title, committed with this body revision. */
+  /** Thread opening title, committed with this body revision. */
   title?: string;
   visibility?: 'published' | 'draft';
   itemId: PostId;
@@ -193,7 +193,7 @@ export type RevisionInput = Readonly<{
   subjectIds?: readonly ContentId[];
   boardId?: BoardId;
   mediaIds?: readonly MediaId[];
-  /** Head the caller last observed. Null omits the check; the digest still records it. */
+  /** Head the caller last observed. Required for discussion titles; the digest records an omitted head. */
   expectedRevisionId?: string | null;
   voteCitation?: ReviewVoteCitation;
   voteCitations?: ReviewVoteCitation[];

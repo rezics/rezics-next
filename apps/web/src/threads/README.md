@@ -75,6 +75,16 @@ The [review-context witness](../../tests/thread-review-context.test.tsx) exercis
 Existing [review-context stories](../stories/community/threads/thread-review-context.stories.tsx) cover `AvailableCitation`,
 `WithheldTarget` and `UnavailableTarget`; entry changes need no additional states.
 
+## Discussion titles
+
+The author's existing Edit action includes the title on a published discussion opening. Save sends a changed
+title with the exact opening revision. A stale write keeps the local edit until the author deliberately replaces
+it with the current version. Acknowledged title changes reread the Thread through the existing reader, then
+replace the current address using the admitted title and the same Thread ID. Old slugs continue through that
+identity, and canonical navigation keeps the cursor, linked post, history and Board return. Draft titles use
+the existing Studio save. [Browser coverage](../../tests/post-editing.test.ts) ·
+[Studio coverage](../../tests/studio-native-source.test.ts)
+
 ## Board pins
 
 The pin and unpin consumer contract, native-order presentation and pending Content binding are documented in
