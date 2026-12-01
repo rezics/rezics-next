@@ -621,7 +621,7 @@ CREATE TABLE economy.market_item_listing (
     holder_id text NOT NULL,
     generation bigint NOT NULL,
     reservation_id text NOT NULL,
-    protected_until bigint NOT NULL,
+    protected_until bigint,
     phase text NOT NULL,
     trade_id text,
     CONSTRAINT market_item_listing_check CHECK (((phase <> 'reserved'::text) OR (trade_id IS NULL))),

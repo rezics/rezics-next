@@ -11,8 +11,9 @@ type ItemClaim = Readonly<{
 }>;
 
 /** The item owner binds an eligible reservation to exactly one listing and holder generation. */
-export type MarketListingProof = ItemClaim &
-  Readonly<{ listingId: string; marketable: boolean; holderEligible: boolean; protectedUntil: bigint }>;
+export type MarketItemReservationProof = ItemClaim &
+  Readonly<{ listingId: string; marketable: boolean; holderEligible: boolean }>;
+export type MarketListingProof = MarketItemReservationProof & Readonly<{ protectedUntil: bigint }>;
 
 type Price = Readonly<{
   ledgerBookId: string;
@@ -38,7 +39,18 @@ type ListingState =
   | Readonly<{ status: 'cancelled'; operationId: string }>
   | Readonly<{ status: 'purchased'; buyer: Buyer }>;
 
-export type MarketListing = MarketTerms & ListingState & Readonly<{ modelVersion: 1; revision: bigint }>;
+export type MarketListing = MarketTerms &
+  ListingState &
+  Readonly<{ modelVersion: 1; revision: bigint; settlementOnly?: true }>;
+
+type ListingInput = Readonly<{ item: ItemClaim; listingId: string; price: Price; expiresAt: bigint; now: bigint }>;
+export type RetainedMarketTradeInput = Readonly<{
+  item: ItemClaim;
+  listingId: string;
+  price: Price;
+  buyer: PurchaseRequest;
+  fundingReservationId: string;
+}>;
 
 type TradeAction =
   | 'prepare_item'
@@ -60,6 +72,7 @@ export type MarketTrade = Readonly<{
   revision: bigint;
   terms: MarketTerms;
   buyer: Buyer;
+  fundingReservationId?: string;
   decision: Decision | null;
   receipts: Readonly<Partial<Record<TradeAction, TradeReceipt>>>;
 }>;
@@ -70,6 +83,7 @@ export type MarketTradeInstruction = Readonly<{
   tradeId: string;
   ownerId: string;
   reservationId: string;
+  fundingMode?: 'protected_allocation';
   buyerId: string;
   sellerId: string;
   prepareUntil: bigint;
@@ -114,10 +128,7 @@ function termsOf(listing: MarketListing): MarketTerms {
   return { listingId, item, expiresAt, price };
 }
 
-export function openMarketListing(
-  input: Readonly<{ item: ItemClaim; listingId: string; price: Price; expiresAt: bigint; now: bigint }>,
-  proof: MarketListingProof,
-): Result<MarketListing> {
+function buildMarketTerms(input: ListingInput, proof: MarketItemReservationProof): Result<MarketTerms> {
   const { listingId, item, price, expiresAt, now } = input;
   if (
     ![
@@ -141,7 +152,6 @@ export function openMarketListing(
     price.feeAccountId === item.holderId ||
     !proof.marketable ||
     !proof.holderEligible ||
-    !inRange(proof.protectedUntil, expiresAt) ||
     proof.listingId !== listingId ||
     proof.itemId !== item.itemId ||
     proof.homeId !== item.homeId ||
@@ -153,13 +163,47 @@ export function openMarketListing(
   }
   const feeUnits = (price.units * price.feeBps) / basisPoints;
   return ok({
-    modelVersion: 1,
-    revision: 0n,
-    status: 'open',
     listingId,
     item,
     expiresAt,
     price: { ...price, feeUnits, sellerUnits: price.units - feeUnits },
+  });
+}
+
+export function openMarketListing(input: ListingInput, proof: MarketListingProof): Result<MarketListing> {
+  if (!inRange(proof.protectedUntil, input.expiresAt)) return { kind: 'invalid_listing' };
+  const terms = buildMarketTerms(input, proof);
+  if (terms.kind !== 'ok') return terms;
+  return ok({ ...terms.value, modelVersion: 1, revision: 0n, status: 'open' });
+}
+
+function validBuyer(terms: MarketTerms, input: PurchaseRequest, now: bigint): boolean {
+  return (
+    key.test(input.tradeId) &&
+    key.test(input.buyerId) &&
+    input.buyerId !== terms.item.holderId &&
+    input.buyerId !== terms.price.feeAccountId &&
+    inRange(now) &&
+    inRange(input.prepareUntil, now + 1n) &&
+    input.prepareUntil <= terms.expiresAt
+  );
+}
+
+/** Retain one previously selected trade without publishing an offer. */
+export function retainMarketTrade(
+  input: RetainedMarketTradeInput,
+  proof: MarketItemReservationProof,
+  now: bigint,
+): Result<Readonly<{ listing: MarketListing; trade: MarketTrade }>> {
+  const expiresAt = input.buyer.prepareUntil;
+  const terms = buildMarketTerms({ ...input, expiresAt, now }, proof);
+  if (terms.kind !== 'ok') return terms;
+  if (!validBuyer(terms.value, input.buyer, now) || !key.test(input.fundingReservationId))
+    return { kind: 'invalid_purchase' };
+  const buyer = { ...input.buyer, startedAt: now };
+  return ok({
+    listing: { ...terms.value, modelVersion: 1, revision: 0n, settlementOnly: true, status: 'purchased', buyer },
+    trade: { ...newTrade(terms.value, buyer), fundingReservationId: input.fundingReservationId },
   });
 }
 
@@ -179,8 +223,8 @@ export function cancelMarketListing(
   return ok({ listing: { ...listing, status: 'cancelled', operationId, revision: revision + 1n }, release });
 }
 
-function newTrade(listing: MarketListing, buyer: Buyer): MarketTrade {
-  return { modelVersion: 1, revision: 0n, terms: termsOf(listing), buyer, decision: null, receipts: {} };
+function newTrade(terms: MarketTerms, buyer: Buyer): MarketTrade {
+  return { modelVersion: 1, revision: 0n, terms, buyer, decision: null, receipts: {} };
 }
 
 /** A compare-and-set stores the listing, initial trade, and the prepare intents together. */
@@ -190,6 +234,7 @@ export function purchaseMarketListing(
   input: PurchaseRequest,
   now: bigint,
 ): Result<Purchase> {
+  if (listing.settlementOnly) return { kind: 'listing_unavailable' };
   if (listing.status === 'purchased') {
     const { buyer } = listing;
     if (buyer.tradeId !== input.tradeId) return { kind: 'listing_unavailable' };
@@ -198,21 +243,11 @@ export function purchaseMarketListing(
   }
   if (listing.revision !== revision) return { kind: 'stale_revision' };
   if (listing.status !== 'open' || now >= listing.expiresAt) return { kind: 'listing_unavailable' };
-  if (
-    !key.test(input.tradeId) ||
-    !key.test(input.buyerId) ||
-    input.buyerId === listing.item.holderId ||
-    input.buyerId === listing.price.feeAccountId ||
-    !inRange(now) ||
-    !inRange(input.prepareUntil, now + 1n) ||
-    input.prepareUntil > listing.expiresAt
-  ) {
-    return { kind: 'invalid_purchase' };
-  }
+  if (!validBuyer(listing, input, now)) return { kind: 'invalid_purchase' };
   const buyer = { ...input, startedAt: now };
   return ok({
     listing: { ...listing, revision: revision + 1n, status: 'purchased', buyer },
-    initialTrade: newTrade(listing, buyer),
+    initialTrade: newTrade(termsOf(listing), buyer),
     replayed: false,
   });
 }
@@ -237,7 +272,8 @@ function instruction(trade: MarketTrade, kind: TradeAction): MarketTradeInstruct
     id: operationId(buyer.tradeId, kind),
     tradeId: buyer.tradeId,
     ownerId: item ? terms.item.homeId : terms.price.ledgerBookId,
-    reservationId: item ? terms.item.reservationId : `market:funds:${buyer.tradeId}`,
+    reservationId: item ? terms.item.reservationId : (trade.fundingReservationId ?? `market:funds:${buyer.tradeId}`),
+    ...(item || trade.fundingReservationId === undefined ? {} : { fundingMode: 'protected_allocation' as const }),
     buyerId: buyer.buyerId,
     sellerId: terms.item.holderId,
     prepareUntil: buyer.prepareUntil,
@@ -327,6 +363,7 @@ function sameInstruction(left: MarketTradeInstruction, right: MarketTradeInstruc
     left.tradeId === right.tradeId &&
     left.ownerId === right.ownerId &&
     left.reservationId === right.reservationId &&
+    left.fundingMode === right.fundingMode &&
     left.buyerId === right.buyerId &&
     left.sellerId === right.sellerId &&
     left.prepareUntil === right.prepareUntil &&

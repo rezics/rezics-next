@@ -30,6 +30,16 @@ export function createNativeMarket(
   });
   market = createMarketStore(database, bookId, {
     findListingProof: item.findListingProof,
+    findManagedListingProof: ({ item: claim, listingId }) =>
+      item.findManagedListingProof({ ...claim, bookId, listingId }),
+    hasProtectedAllocation: ({ buyer, price, fundingReservationId }) =>
+      funds.hasProtectedAllocation({
+        buyerId: buyer.buyerId,
+        tradeId: buyer.tradeId,
+        assetId: price.assetId,
+        holdId: fundingReservationId,
+        units: price.units,
+      }),
     findReceipt: (work, receiptId) =>
       work.owner.kind === 'item' ? item.findReceipt(work, receiptId) : funds.findReceipt(work, receiptId),
   });

@@ -2,10 +2,10 @@ import { afterAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { marketTradeStatus } from '../../src/economy/market/trade.ts';
 import { createItemCustody, type ItemCustodyAuthority } from '../../src/economy/storage/item-custody.ts';
+import type { ItemCustodyWork, ItemReservationReleaseWork } from '../../src/economy/storage/item-custody-work.ts';
 import {
   createMarketStore,
   type MarketStoreDatabase,
-  type MarketWork,
   type MarketWorkClaim,
 } from '../../src/economy/storage/market-store.ts';
 
@@ -43,10 +43,10 @@ async function passNativeTime(instant: bigint) {
   );
 }
 
-function fixture(windowMs = 60_000) {
-  const bookId = `trade:${crypto.randomUUID()}`;
+function fixture(windowMs = 60_000, bookKind = 'trade') {
+  const bookId = `${bookKind}:${crypto.randomUUID()}`;
   const homeId = `item:${crypto.randomUUID()}`;
-  const admittedClaims = new Map<string, MarketWork>();
+  const admittedClaims = new Map<string, ItemCustodyWork>();
   const authority: ItemCustodyAuthority = {
     async findIssuedWork(claim) {
       const work = admittedClaims.get(claim.claimId);
@@ -84,7 +84,8 @@ function fixture(windowMs = 60_000) {
       feeBps: 100n,
     },
   };
-  const reservation = { ...claim, bookId, listingId: listing.listingId, protectedUntil };
+  const managedReservation = { ...claim, bookId, listingId: listing.listingId };
+  const reservation = { ...managedReservation, protectedUntil };
   const purchase = { tradeId: 'trade', buyerId: 'buyer', prepareUntil: protectedUntil - 100n };
   const itemOwner = { kind: 'item', id: homeId } as const;
   const ledgerOwner = { kind: 'ledger', id: bookId } as const;
@@ -109,6 +110,21 @@ function fixture(windowMs = 60_000) {
   function claimLocator(work: MarketWorkClaim) {
     return { bookId, instructionId: work.work.id, claimId: work.claimId };
   }
+
+  function issueCustodyWork(work: ItemCustodyWork) {
+    const claimId = crypto.randomUUID();
+    admittedClaims.set(claimId, work);
+    return { bookId, instructionId: work.id, claimId };
+  }
+
+  const managedRelease: ItemReservationReleaseWork = {
+    kind: 'release_item_reservation',
+    id: `market:release_reservation:${listing.listingId}`,
+    bookId,
+    listingId: listing.listingId,
+    owner: itemOwner,
+    reservation: claim,
+  };
 
   async function acknowledgeItem(work: MarketWorkClaim) {
     const receipt = value(await item.execute(claimLocator(work)));
@@ -138,10 +154,13 @@ function fixture(windowMs = 60_000) {
     registration,
     listing,
     reservation,
+    managedReservation,
+    managedRelease,
     purchase,
     itemOwner,
     openListing,
     issueItemWork,
+    issueCustodyWork,
     claimLocator,
     acknowledgeItem,
     acknowledgeFunds,
@@ -263,5 +282,103 @@ test('late cancellation acknowledges an expired original reservation without rel
   ).toEqual(proof);
   expect(await f.item.reserveListing({ ...another, listingId: 'third', reservationId: 'third-hold' })).toEqual({
     kind: 'item_reserved',
+  });
+});
+
+test('a managed reservation keeps the generation across the offer deadline and adopts it for its issued trade', async () => {
+  const f = fixture(100, 'test');
+  const { managedReservation, item, listing } = f;
+  value(await item.register(f.registration));
+  expect(await item.reserveManagedListing({ ...managedReservation, bookId: 'trade:ordinary' })).toEqual({
+    kind: 'invalid_request',
+  });
+  const proof = value(await item.reserveManagedListing(managedReservation));
+  expect(await item.findManagedListingProof(managedReservation)).toEqual(proof);
+  expect(await item.findManagedListingProof({ ...managedReservation, generation: 2n })).toBeNull();
+  expect(await item.findListingProof(listing)).toBeNull();
+
+  await passNativeTime(listing.expiresAt);
+  const competing = {
+    ...f.reservation,
+    listingId: 'fixed-price',
+    reservationId: 'fixed-price-hold',
+    protectedUntil: BigInt(Date.now() + 60_000),
+  };
+  expect(await item.reserveListing(competing)).toEqual({ kind: 'item_reserved' });
+  expect(await item.readHeldItemListingState(managedReservation)).toEqual({
+    generation: '1',
+    marketable: true,
+    reserved: true,
+    listingId: null,
+  });
+  expect(await item.reserveManagedListing(managedReservation)).toEqual({ kind: 'ok', value: proof });
+
+  const prepareId = 'market:prepare_item:managed-trade';
+  const work: ItemCustodyWork = {
+    kind: 'trade',
+    id: prepareId,
+    bookId: f.bookId,
+    listingId: listing.listingId,
+    owner: f.itemOwner,
+    instruction: {
+      ...f.purchase,
+      tradeId: 'managed-trade',
+      prepareUntil: competing.protectedUntil,
+      kind: 'prepare_item',
+      id: prepareId,
+      ownerId: f.homeId,
+      reservationId: managedReservation.reservationId,
+      sellerId: managedReservation.holderId,
+      item: listing.item,
+      money: null,
+      decision: null,
+      prerequisites: [],
+    },
+  };
+  const prepare = f.issueCustodyWork(work);
+  expect(await item.execute({ ...prepare, claimId: crypto.randomUUID() })).toEqual({ kind: 'unproved_work' });
+  const receipt = value(await item.execute(prepare));
+  const restarted = createItemCustody(database, f.homeId, f.authority);
+  expect(await restarted.execute(f.issueCustodyWork(work))).toEqual({ kind: 'ok', value: receipt });
+  expect(await restarted.findReceipt(work, receipt.receiptId)).toEqual(receipt);
+  expect(await restarted.findManagedListingProof(managedReservation)).toBeNull();
+  expect(await restarted.execute(f.issueCustodyWork(f.managedRelease))).toEqual({ kind: 'out_of_order' });
+  expect(await restarted.reserveListing(competing)).toEqual({ kind: 'item_reserved' });
+});
+
+test('a managed release requires exact owner work and replays without releasing a replacement', async () => {
+  const f = fixture(60_000, 'test');
+  const { managedReservation, managedRelease, item } = f;
+  value(await item.register(f.registration));
+  value(await item.reserveManagedListing(managedReservation));
+  expect(await item.reserveListing(f.reservation)).toEqual({ kind: 'conflict' });
+  const legacyCancel = f.issueCustodyWork({
+    ...managedRelease,
+    kind: 'cancel_listing',
+    id: `market:cancel:${managedRelease.listingId}`,
+  });
+  expect(await item.execute(legacyCancel)).toEqual({ kind: 'out_of_order' });
+  const wrongGeneration = {
+    ...managedRelease,
+    reservation: { ...managedRelease.reservation, generation: 2n },
+  };
+  expect(await item.execute(f.issueCustodyWork(wrongGeneration))).toEqual({ kind: 'conflict' });
+
+  const release = f.issueCustodyWork(managedRelease);
+  expect(await item.execute({ ...release, claimId: crypto.randomUUID() })).toEqual({ kind: 'unproved_work' });
+  const receipt = value(await item.execute(release));
+  const replacement = { ...f.reservation, listingId: 'fixed-price', reservationId: 'fixed-price-hold' };
+  const fixedProof = value(await item.reserveListing(replacement));
+  const restarted = createItemCustody(database, f.homeId, f.authority);
+  expect(await restarted.findManagedListingProof(managedReservation)).toBeNull();
+  expect(await restarted.execute(f.issueCustodyWork(managedRelease))).toEqual({ kind: 'ok', value: receipt });
+  expect(await restarted.execute(f.issueCustodyWork(wrongGeneration))).toEqual({ kind: 'conflict' });
+  expect(await restarted.findReceipt(managedRelease, receipt.receiptId)).toEqual(receipt);
+  expect(
+    await restarted.findListingProof({ ...f.listing, item: fixedProof, listingId: replacement.listingId }),
+  ).toEqual(fixedProof);
+  expect(await restarted.readItem(replacement.itemId)).toMatchObject({
+    holderId: replacement.holderId,
+    generation: replacement.generation,
   });
 });
