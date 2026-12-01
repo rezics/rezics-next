@@ -48,13 +48,16 @@ instrument contention. Reconcile independent totals and restore in-flight obliga
 
 ### Timed item auction
 
-The [Economy auction contract](../economy.md#timed-item-auction) owns the custody, funds and close invariants.
-Rule adoption is open. The test-only increment has no executable auction evidence yet.
+The [Economy auction contract](../economy.md#timed-item-auction) owns the adopted rules, currency, fee, custody,
+funds and close invariants. The increment uses the existing test-book Market handoff and private Economy admission.
 
 - Economy owns a native witness for two admitted bidders and an unfunded bidder using one exact item generation
   and one test asset. Race bids and close across native cutoff. Lose the close response, restart with the retained
   decision, and interrupt a custody or funds effect after its owner commits. Check one result, one delivery or a
   no-sale, the exact winner debit, seller proceeds and any fee, and released losing holds against independent book totals.
+- Native acceptance uses a second admitted test asset with a different scale. Exercise zero and nonzero fees,
+  reject a bid in the wrong asset, change the configured policy after listing, and reconcile each asset after
+  replay. Verify the listing retains the original fee version, rounding, fee account and seller proceeds.
 - Kernel composition and Web owners prove the admitted journey through the installed client and shared Economy
   surface. Exercise an ordinary account, revoked admission and a receipt requested by another participant.
   Verify the winning, losing and no-sale states against the native result. Use the same deterministic asset and
