@@ -6,7 +6,7 @@ import { readerSessionSource } from '../reader/lifetime';
 import { m } from '../paraglide/messages.js';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import { KnowledgeNavigationReturn } from './navigation-return';
-import { KnowledgeNavigationFocus } from './navigation-focus';
+import { createKnowledgeNavigationFocus } from './navigation-focus';
 
 const returns = new WeakMap<QueryClient, KnowledgeNavigationReturn>();
 export function knowledgeNavigationReturn(client: QueryClient) {
@@ -65,7 +65,7 @@ export function KnowledgeNavigationReturnLink({
         className={knowledgeNavigationLink}
         onClick={(event) => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          const orientation = new KnowledgeNavigationFocus();
+          const orientation = createKnowledgeNavigationFocus();
           const keyboard = orientation.request(event.currentTarget, event.detail === 0);
           returning.returnTo(binding, address, keyboard ? orientation : undefined);
         }}

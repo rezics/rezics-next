@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@rezics/ui/shadcn/select';
+import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
 import { KnowledgeBacklinksPanel, type KnowledgeHistoryBacklinks } from './backlinks-panel';
 import type { KnowledgePrivateAddress } from './private-knowledge';
@@ -26,7 +27,6 @@ import {
 } from './history';
 import { KnowledgeHistoryComparisonView } from './history-comparison';
 import {
-  createKnowledgeHistoryFocus,
   firstKnowledgeHistoryPage,
   nextKnowledgeHistoryPage,
   previousKnowledgeHistoryPage,
@@ -80,7 +80,7 @@ export function KnowledgeHistoryPanel({
   const returnTarget = useRef<HTMLElement | null>(null);
   const editorReturnTarget = useRef<HTMLElement | null>(null);
   const focusTarget = useRef<{ ticket: number; target: 'heading' | 'return' } | null>(null);
-  const [focus] = useState(createKnowledgeHistoryFocus);
+  const [focus] = useState(createAuthoringNavigationFocus);
   const [focusTick, setFocusTick] = useState(0);
   const [open, setOpen] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
