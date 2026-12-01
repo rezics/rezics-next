@@ -104,14 +104,15 @@ export const Grid: Story = {
   },
 };
 export const Row: Story = {
+  name: 'Work Shelf',
   parameters: { padded: false },
   render: () => (
-    <CoverRow ratio={ratio} label="Continue">
+    <CoverRow ratio={ratio} label="Work shelf">
       {cards()}
     </CoverRow>
   ),
   async play({ canvasElement }) {
-    const region = within(canvasElement).getByRole('region', { name: 'Continue' });
+    const region = within(canvasElement).getByRole('region', { name: 'Work shelf' });
     await expect(region).toHaveAttribute('tabindex', '0');
     region.style.width = '390px';
     const cards = region.querySelectorAll('article');
@@ -120,7 +121,29 @@ export const Row: Story = {
     await expect(rowRadius).toBe(frameRadius);
     const third = cards[2]!.getBoundingClientRect();
     await expect(region.getBoundingClientRect().right - third.left).toBeGreaterThan(third.width / 2);
-    region.style.width = '';
+
+    try {
+      for (const direction of ['ltr', 'rtl']) {
+        region.dir = direction;
+        region.focus();
+        await userEvent.keyboard('{End}');
+        const end = (region.scrollWidth - region.clientWidth) * (direction === 'rtl' ? -1 : 1);
+        await waitFor(() => expect(Math.abs(region.scrollLeft - end)).toBeLessThanOrEqual(1));
+        await expect(region).toHaveFocus();
+        await userEvent.keyboard('{Home}');
+        await waitFor(() => expect(Math.abs(region.scrollLeft)).toBeLessThanOrEqual(1));
+      }
+
+      const title = within(cards[0]!).getByRole('link');
+      title.focus();
+      const key = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+      title.dispatchEvent(key);
+      expect(key.defaultPrevented).toBe(false);
+    } finally {
+      region.style.width = '';
+      region.removeAttribute('dir');
+      (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+    }
   },
 };
 
