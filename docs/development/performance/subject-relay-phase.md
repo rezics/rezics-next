@@ -7,8 +7,9 @@ Subject's prepared action to the outer applied marker. This interval cannot dist
 custody and external visibility. The archived Subject events have prepare/prepared and apply/applied only;
 the separate measured Discovery bulk interval is not a proxy for Subject.
 
-Enable `REZICS_SUBJECT_RELAY_TIMING=1` on the disposable worker used for a matched diagnostic. It uses the
-existing native command-timing collector for dispatch, receipt retention and settlement. Each sample reports
+The historical diagnostic used `REZICS_SUBJECT_RELAY_TIMING=1` and its native command-timing collector for dispatch, receipt retention and settlement. The current ordinary worker exposes trusted scheduler and projection observations through the fixture composition. For a current receipt, join grant claims and releases to physical settlement and a covering checkpoint for the same original Book. Only complete intervals in the same clock can contribute a duration. [Current observation port](../../../services/kernel/src/search/subject-schedule-observation.ts) · [Receipt format](../../../scripts/performance/README.md)
+
+Each historical sample reports
 monotonic intervals in one Subject relay invocation: action preparation, allocation checks, dispatch
 (including its nested native writer gate), the actual external bulk including `refresh=wait_for`, receipt
 retention, settlement, and successful apply return to checkpoint result. A failed or busy outcome is not a
