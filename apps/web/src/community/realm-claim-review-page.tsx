@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { ArrowRight, Check, CircleHelp, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CircleHelp, RefreshCw, ShieldCheck } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PageHeading } from '../shell/page-heading';
 import { m } from '../paraglide/messages.js';
+import { localizeHref } from '../paraglide/runtime.js';
 import {
   ManagementField,
   ManagementReference as Reference,
@@ -281,7 +282,13 @@ function RealmClaimReviewContent({
           <p className="text-pretty leading-7 text-muted-foreground">{m.realm_review_intro()}</p>
           {page?.realmPresentation?.state === 'available' ? (
             <div className="space-y-2">
-              <p className="font-medium">{page.realmPresentation.name}</p>
+              <a
+                className="inline-flex min-h-7 max-w-full items-center gap-2 font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring max-md:hitbox-y-[9px] pointer-coarse:hitbox-y-[9px]"
+                href={localizeHref(`/realms/${encodeURIComponent(realmId)}`)}
+              >
+                <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+                <bdi>{page.realmPresentation.name}</bdi>
+              </a>
               <p className="text-sm text-muted-foreground">{page.realmPresentation.description}</p>
             </div>
           ) : null}
