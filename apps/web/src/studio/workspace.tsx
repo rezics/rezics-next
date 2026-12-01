@@ -81,8 +81,6 @@ export type StudioWorkspaceProps = {
   presentation?: StudioPresentation;
   /** Route-owned preparation links belong beside the deliberate publication controls. */
   publicationTools?: ReactNode;
-  /** Lets a containing Book task guard its in-place return from chapter editing. */
-  onDepartureRiskChange?: (atRisk: boolean) => void;
 };
 
 /** Production composition surface. No route, generated-operation binding or public authority is inferred here. */
@@ -137,7 +135,6 @@ function StudioWorkbenchVisit({
   bookStart,
   presentation = {},
   publicationTools,
-  onDepartureRiskChange,
 }: WorkbenchProps) {
   const chapterOnly = input.profile.kind === 'book' && input.profile.structure === null;
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
@@ -287,7 +284,6 @@ function StudioWorkbenchVisit({
       )
     );
   }
-  const atRisk = departureRisk();
   useAuthoringDeparture(
     departureRisk,
     unresolvedDeparture,
@@ -358,10 +354,6 @@ function StudioWorkbenchVisit({
   useEffect(() => {
     if (!state.operation) draftPicker?.retainSelection(selected?.source ?? null);
   }, [draftPicker, selected?.source, state.operation]);
-  useEffect(() => {
-    onDepartureRiskChange?.(atRisk);
-    return () => onDepartureRiskChange?.(false);
-  }, [atRisk, onDepartureRiskChange]);
   useEffect(() => {
     const save = (event: KeyboardEvent) => {
       if (
