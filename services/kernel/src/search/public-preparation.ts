@@ -278,11 +278,11 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
 
   return {
     enqueueRepair,
-    prepareDefaultHome(target: DiscoveryTarget, deadline: number) {
+    prepareDefaultHome(target: DiscoveryTarget, deadline: number, population: 'home' | 'book-filters' = 'home') {
       if (paused || stopped || deadline <= Date.now()) return Promise.resolve(false);
       return track(deadline, async () => {
         try {
-          const job = await options.runtime.prepareDefaultHome(target, { deadline });
+          const job = await options.runtime.prepareDefaultHome(target, { deadline }, population);
           if (!job || paused || stopped) return false;
           await enqueueRepair(job, deadline);
           return true;

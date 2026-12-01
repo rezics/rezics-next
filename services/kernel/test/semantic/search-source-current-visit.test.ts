@@ -12,6 +12,7 @@ import { contributionAuthorResource, deleteContribution } from '../../src/semant
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { moderateStatement } from '../../src/semantic/moderation.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import searchCandidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
@@ -184,6 +185,19 @@ test('the mounted source reads current selected nonrelation heads without obsole
       deadline: deadline(),
     });
   }
+
+  await withReadTransaction(pool, async () => {
+    const single = await source.readCandidateTerms!([book.id], deadline());
+    const batch = await source.readCandidateTerms!([book.id, neighbor.id], deadline());
+    const first = single?.get(partition)?.subjects[0];
+    expect(first?.statements).toEqual(
+      expect.arrayContaining([
+        { property: 'schema:inLanguage', value: 'en', facet: { kind: 'code' } },
+        { property: 'schema:inLanguage', value: 'fr', facet: { kind: 'code' } },
+      ]),
+    );
+    expect(first).toEqual(batch?.get(partition)?.subjects.find((subject) => subject.id === book.id));
+  });
 
   const snapshot = await source.read(partition, [book.id]);
   expect(snapshot.subjects[0]!.labels).toEqual(

@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { classifyBirthLockSample } from './birth-lock-chains.js';
 
 const statementShapes = {
   birthSessionWait: /^SELECT pg_advisory_lock\(\$1::integer, \$2::integer\) FROM set_config\(/i,
@@ -38,11 +40,16 @@ export function analyzeWriteContention(artifact) {
       return [name, { calls, cumulativeMs, msPerCall: calls > 0 ? cumulativeMs / calls : null }];
     }),
   );
+  const samples = artifact.samples ?? [];
+  const birthLockChains = samples
+    .filter((sample) => sample.birthLocks)
+    .map((sample) => classifyBirthLockSample(sample.birthLocks));
   return {
     uniqueCommitted,
     nativeBirths: artifact.nativeBirths,
+    ...(birthLockChains.length && { birthLockChains }),
     statements,
-    advisoryWaitSampleSessions: (artifact.samples ?? []).map(({ clients = [] }) =>
+    advisoryWaitSampleSessions: samples.map(({ clients = [] }) =>
       clients
         .filter((row) => row.app === 'capacity-http' && row.wait_event_type === 'Lock' && row.wait_event === 'advisory')
         .reduce((sum, row) => sum + row.n, 0),
@@ -52,13 +59,24 @@ export function analyzeWriteContention(artifact) {
 
 if (import.meta.main) {
   const paths = process.argv.slice(2);
-  if (paths.length === 0 || paths.length > 2)
-    throw new Error('Usage: bun write-contention-report.js baseline.json [candidate.json]');
-  console.log(
-    JSON.stringify(
-      paths.map((path) => analyzeWriteContention(JSON.parse(readFileSync(path, 'utf8')))),
-      null,
-      2,
-    ),
-  );
+  if (paths.length === 1 && paths[0] === '--sample-birth-locks') {
+    const query = readFileSync(new URL('./birth-lock-sample.sql', import.meta.url), 'utf8');
+    const raw = execFileSync('psql', ['-XwqAt', '-v', 'ON_ERROR_STOP=1', '-c', query], {
+      encoding: 'utf8',
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    console.log(JSON.stringify(JSON.parse(raw)));
+  } else if (paths.length === 2 && paths[0] === '--grade-birth-locks') {
+    console.log(JSON.stringify(classifyBirthLockSample(JSON.parse(readFileSync(paths[1], 'utf8'))), null, 2));
+  } else {
+    if (paths.length === 0 || paths.length > 2)
+      throw new Error('Usage: bun write-contention-report.js baseline.json [candidate.json]');
+    console.log(
+      JSON.stringify(
+        paths.map((path) => analyzeWriteContention(JSON.parse(readFileSync(path, 'utf8')))),
+        null,
+        2,
+      ),
+    );
+  }
 }

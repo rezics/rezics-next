@@ -2,6 +2,50 @@ import { expect, test } from 'bun:test';
 import { EventEmitter } from 'node:events';
 import { observePostgresPools } from './postgres-pool-observer.js';
 
+test('cumulative held service counts only the portion of each lease between two snapshots', async () => {
+  let time = 0;
+  class Pool extends EventEmitter {
+    options = { database: 'catalogue', max: 2 };
+    totalCount = 2;
+    idleCount = 2;
+    waitingCount = 0;
+    connect() {
+      const client = {};
+      this.idleCount--;
+      this.emit('acquire', client);
+      return Promise.resolve({
+        release: () => {
+          this.idleCount++;
+          this.emit('release', null, client);
+        },
+      });
+    }
+  }
+  const pool = new Pool();
+  const observer = observePostgresPools(Pool, () => time);
+  const service = () => observer.snapshot().pools[0].holdServiceMs;
+  try {
+    const first = await pool.connect();
+    time = 4;
+    const opening = service();
+    time = 6;
+    const second = await pool.connect();
+    time = 9;
+    first.release();
+    time = 12;
+    const closing = service();
+    expect(closing - opening).toBe(11);
+    expect(observer.snapshot().counts.hold1.totalMs).toBe(9);
+    time = 15;
+    second.release();
+    time = 20;
+    expect(service()).toBe(18);
+    expect(service()).toBe(observer.snapshot().counts.hold1.totalMs);
+  } finally {
+    observer.stop();
+  }
+});
+
 test('borrowed pool receivers share one physical queue while independently constructed pools retain their own measurements', async () => {
   let time = 0;
   class Pool extends EventEmitter {

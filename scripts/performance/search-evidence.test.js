@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
-import { hasCurrentSubjectEvidence, matchesPublicSearchOrder } from './search-evidence.js';
+import {
+  checkPublicTypeLabels,
+  hasCurrentSubjectEvidence,
+  matchesPublicSearchOrder,
+  matchesPublicSearchPage,
+} from './search-evidence.js';
 
 test('rank qualification checks exact order, membership and owner identity', () => {
   const order = [
@@ -18,6 +23,17 @@ test('rank qualification checks exact order, membership and owner identity', () 
   ]) {
     expect(matchesPublicSearchOrder(wrong, order)).toBe(false);
   }
+});
+
+test('a reference can require an exhausted page even when all 20 slots are filled', () => {
+  const order = Array.from({ length: 20 }, (_, i) => ['semantic', 'schema:Book', String(i)]);
+  const hits = order.map(([owner, kind, id]) => ({ key: { owner, kind, id } }));
+  expect(matchesPublicSearchPage({ hits, next: null }, order, true)).toBe(true);
+  for (const page of [{ hits, next: 'private-cursor' }, { hits }, { hits, next: '' }]) {
+    expect(matchesPublicSearchPage(page, order, true)).toBe(false);
+    expect(matchesPublicSearchPage(page, order, false)).toBe(true);
+  }
+  expect(matchesPublicSearchPage({ hits: [...hits].reverse(), next: null }, order, true)).toBe(false);
 });
 
 test('original-title acceptance requires usable highlights from the expected Subject', () => {
@@ -39,4 +55,28 @@ test('original-title acceptance requires usable highlights from the expected Sub
   ]) {
     expect(accepts({ ...evidence, ...replacement })).toBe(false);
   }
+});
+
+test('the same ranked work has a different released type term for each requested language order', () => {
+  const reference = {
+    en: { 'schema:VideoGame': { en: 'video game' } },
+    'zh-Hant,en': { 'schema:VideoGame': { 'zh-Hant': '電子遊戲' } },
+  };
+  const hit = (labels) => ({
+    key: { owner: 'semantic', kind: 'schema:VideoGame', id: 'same-work' },
+    workContext: { state: 'current', type: { id: 'schema:VideoGame', labels } },
+  });
+  const en = hit({ en: 'video game' });
+  const zh = hit({ 'zh-Hant': '電子遊戲' });
+  const order = [['semantic', 'schema:VideoGame', 'same-work']];
+  expect(matchesPublicSearchOrder([zh], order)).toBe(true);
+  expect(checkPublicTypeLabels([zh], ['en'], reference)).toEqual({ valid: false, checked: 0 });
+  expect(checkPublicTypeLabels([en, zh], ['en'], reference)).toEqual({ valid: false, checked: 1 });
+  expect(checkPublicTypeLabels([en], ['en'], reference)).toEqual({ valid: true, checked: 1 });
+  expect(checkPublicTypeLabels([zh], ['zh-Hant', 'en'], reference)).toEqual({ valid: true, checked: 1 });
+  expect(checkPublicTypeLabels([zh], ['en', 'zh-Hant'], reference).valid).toBe(false);
+  expect(checkPublicTypeLabels([{ workContext: { state: 'unavailable' } }], ['en'], reference)).toEqual({
+    valid: true,
+    checked: 0,
+  });
 });

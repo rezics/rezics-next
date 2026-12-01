@@ -1,0 +1,57 @@
+import type { AccessClient } from '../request/access.ts';
+import { readGuardedListHomes, readListHomesWithRevision, type ListHome, type MappingGuard } from './list-presentation-identity.ts';
+import opening from './list-input-opening.sql';
+import guarded from './list-input-guarded.sql';
+
+export type ListInputHeader = {
+  id: string;
+  type: string;
+  visibility: string;
+  security: string;
+  release: string | null;
+  revision: number | null;
+  source_epoch: number | null;
+  source_position: string | null;
+  redirect: string | null;
+  account: string | null;
+};
+
+type NativeHome = Omit<ListHome,'position'> & { position: string; same?: boolean };
+async function readInput(
+  client: AccessClient,
+  homes: number[], routes: number[], ids: string[], guard?: MappingGuard,
+): Promise<{ homes: readonly ListHome[]; headers: ListInputHeader[] | undefined; same: boolean }> {
+  if (homes.length && homes.length <= 100 && routes.length === ids.length && ids.length <= 100) {
+    const values = guard
+      ? [homes,routes,ids,JSON.stringify(guard.homes),JSON.stringify(guard.directories)]
+      : [homes,routes,ids];
+    if (guard && Buffer.byteLength(JSON.stringify(values)) > 65_536) {
+      const original = await readGuardedListHomes(client,homes,guard);
+      return { homes: original.rows, headers: undefined, same: original.same };
+    }
+    const { rows } = await client.query<{ homes: NativeHome[] | null; headers: ListInputHeader[] | null }>({
+      name: guard ? 'semantic_list_input_guarded_v1' : 'semantic_list_input_opening_v1',
+      text: guard ? guarded.sql : opening.sql, values,
+    });
+    const page = rows[0];
+    if (rows.length === 1 && Array.isArray(page?.homes)) {
+      const partitions = page.homes.map(row => ({ ...row, position: BigInt(row.position) }));
+      // The list comparator also observes JS key order when one visit takes the stock reader.
+      const headers = page.headers?.map(h => ({
+        id: h.id, type: h.type, visibility: h.visibility, security: h.security, release: h.release,
+        revision: h.revision, source_epoch: h.source_epoch, source_position: h.source_position,
+        redirect: h.redirect, account: h.account,
+      }));
+      return { homes: partitions, headers, same: page.homes[0]?.same === true };
+    }
+  }
+  if (guard) {
+    const original = await readGuardedListHomes(client,homes,guard);
+    return { homes: original.rows, headers: undefined, same: original.same };
+  }
+  return { homes: await readListHomesWithRevision(client,homes), headers: undefined, same: false };
+}
+export const readOpeningListInput = (client: AccessClient, homes: number[], routes: number[], ids: string[]) =>
+  readInput(client,homes,routes,ids);
+export const readGuardedListInput = (client: AccessClient, homes: number[], routes: number[], ids: string[], guard: MappingGuard) =>
+  readInput(client,homes,routes,ids,guard);

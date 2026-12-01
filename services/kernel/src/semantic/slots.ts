@@ -18,6 +18,7 @@ import readLatestAdoption from './slots-read-adoption.sql';
 import readCompactFacts from './slots-read-compact.sql';
 import readGlobalCandidates from './slots-read-global-candidates.sql';
 import readGlobalCompact from './slots-read-global-compact.sql';
+import listPublicPageSQL from './list-public-page-packet.sql';
 import readGlobalHeads from './slots-read-global-heads.sql';
 import readGlobalRejections from './slots-read-global-rejections.sql';
 import readHiddenCandidates from './slots-read-hidden.sql';
@@ -356,21 +357,82 @@ export async function effectiveGlobalSlotFacts(
 type GlobalSlot = { subject: string; property: string; slot?: string | undefined };
 type GlobalSlotView = { facts: FactRow[]; basis: Candidate[] | Adoption | null };
 
-/** Resolve addressed Global selections and their disclosure on the caller's single read snapshot. */
-export async function effectiveGlobalSlotFactsBatch(tx: CommandTransaction, slots: readonly GlobalSlot[]) {
-  return globalSlotFactsBatch(tx, slots, false);
+type GlobalHeadRows = Awaited<ReturnType<typeof readGlobalHeads.run>>;
+type SlotAddresses = ReturnType<typeof globalSlotAddresses>;
+export type ListPageHeads = {
+  client: CommandTransaction;
+  slots: readonly GlobalSlot[];
+  addresses: SlotAddresses;
+  rows: GlobalHeadRows;
+};
+
+function globalSlotAddresses(slots: readonly GlobalSlot[], offset: number) {
+  return slots.map(({ subject, property, slot }, index) => ({
+    idx: offset + index,
+    route: routeOf(subject)!,
+    subject_id: subject,
+    slot_id: slot ?? slotId(subject, property),
+  }));
 }
 
-async function globalSlotFactsBatch(tx: CommandTransaction, slots: readonly GlobalSlot[], includeRejected: boolean) {
+// This packet lives only in the enclosing list observation's transaction callback.
+export async function readListPagePacket<T extends import('pg').QueryResultRow>(
+  tx: CommandTransaction,
+  holderSql: string,
+  values: [number[], string, number[], string[]],
+  slots: readonly GlobalSlot[],
+  relations: readonly { route: number; id: string; property: string }[],
+  limit: 3 | 4,
+): Promise<{ rows: T[]; prepared?: ListPageHeads; locators?: {
+  id: string; property: string; slot: string; candidate: string; order_key: string;
+  source_revision: number; source_security_revision: string;
+}[] }> {
+  if (slots.length > 256 || relations.length > 512) return tx.query<T>(holderSql, values);
+  const encoded = JSON.stringify(relations);
+  if (Buffer.byteLength(encoded) > 65_536) return tx.query<T>(holderSql, values);
+  const addresses = globalSlotAddresses(slots, 0);
+  const result = await tx.query<T & { section: number; head_count: number | null; heads: GlobalHeadRows | null; locators: Array<{ id: string; property: string; slot: string; candidate: string; order_key: string; source_revision: number; source_security_revision: string }> | null }>(
+    listPublicPageSQL.sql, [...values, JSON.stringify(addresses), GLOBAL_CONTEXT, encoded, limit],
+  );
+  const rows = result.rows.filter(row => row.section === 0 || row.section === 1);
+  const locatorRows = result.rows.filter(row => row.section === 3);
+  if (locatorRows.length === 1 && Array.isArray(locatorRows[0]!.locators) &&
+      locatorRows[0]!.locators.length <= relations.length * limit &&
+      locatorRows[0]!.locators.every(l => l && typeof l.id === 'string' && typeof l.slot === 'string' &&
+        typeof l.candidate === 'string' && typeof l.order_key === 'string' && typeof l.property === 'string' &&
+        Number.isSafeInteger(l.source_revision) && typeof l.source_security_revision === 'string'))
+    return { rows, locators: locatorRows[0]!.locators.map(l => ({
+      id: l.id, property: l.property, slot: l.slot, candidate: l.candidate, order_key: l.order_key,
+      source_revision: l.source_revision, source_security_revision: l.source_security_revision,
+    })) };
+  const markers = result.rows.filter(row => row.section === 2);
+  const marker = markers[0];
+  if (markers.length !== 1 || !marker || !Array.isArray(marker.heads) || marker.head_count !== marker.heads.length)
+    return { rows };
+  const seen = new Set<number>();
+  for (const head of marker.heads) {
+    if (!head || !Object.hasOwn(head, 'adoption') ||
+        !['expand', 'assert', 'retract'].includes(head.operation) ||
+        !Number.isInteger(head.idx) || head.idx < 0 || head.idx >= addresses.length || seen.has(head.idx))
+      return { rows };
+    seen.add(head.idx);
+  }
+  return { rows, prepared: { client: tx, slots, addresses, rows: marker.heads } };
+}
+
+/** Resolve addressed Global selections and their disclosure on the caller's single read snapshot. */
+export async function effectiveGlobalSlotFactsBatch(tx: CommandTransaction, slots: readonly GlobalSlot[], prepared?: ListPageHeads) {
+  return globalSlotFactsBatch(tx, slots, false, prepared);
+}
+
+async function globalSlotFactsBatch(tx: CommandTransaction, slots: readonly GlobalSlot[], includeRejected: boolean, prepared?: ListPageHeads) {
   const views: GlobalSlotView[] = slots.map(() => ({ facts: [], basis: [] }));
   for (let offset = 0; offset < slots.length; offset += 256) {
-    const addresses = slots.slice(offset, offset + 256).map(({ subject, property, slot }, index) => ({
-      idx: offset + index,
-      route: routeOf(subject)!,
-      subject_id: subject,
-      slot_id: slot ?? slotId(subject, property),
-    }));
-    const heads = await readGlobalHeads.run(tx, { slots: jsonParameter(addresses), context_id: GLOBAL_CONTEXT });
+    const same = offset === 0 && prepared?.client === tx && slots.length === prepared.slots.length &&
+      slots.every((s,i) => s.subject === prepared.slots[i]!.subject && s.property === prepared.slots[i]!.property &&
+        s.slot === prepared.slots[i]!.slot);
+    const addresses = same ? prepared!.addresses : globalSlotAddresses(slots.slice(offset, offset + 256), offset);
+    const heads = same ? prepared!.rows : await readGlobalHeads.run(tx, { slots: jsonParameter(addresses), context_id: GLOBAL_CONTEXT });
     const compact = [];
     const candidates = [];
     const expanded = [];

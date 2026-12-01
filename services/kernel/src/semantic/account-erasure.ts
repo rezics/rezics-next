@@ -615,7 +615,7 @@ async function minimize(
   const partitioned =
     store.startsWith('identity_epoch_') && !['identity_epoch_mapping', 'identity_epoch_home_gate'].includes(store);
   const nativeHome =
-    partitioned || store === 'write_basis'
+    partitioned || store === 'write_basis' || store === 'record_source_set_member'
       ? 'partition_no=$1'
       : `${store === 'release_composite' ? 'extension_route' : 'route'} BETWEEN $1*16 AND $1*16+15`;
   const exists = async () =>

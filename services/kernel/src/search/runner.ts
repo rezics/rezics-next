@@ -500,7 +500,7 @@ export function startDiscoveryIndexing(options: {
   };
   let installation: Installation | undefined;
   const activeCoverage = createDiscoveryActiveCoverage(options.pool);
-  const homePreparations = new Map<string, number>();
+  const nextPopulationAttempt = new Map<string, number>();
   let lastRetirement = 0;
   let stopped = false,
     paused = false,
@@ -687,19 +687,27 @@ export function startDiscoveryIndexing(options: {
             relayTargets.find(({ state }) => state === 'reconciling' || state === 'ready'),
           ]
         : [relayTargets.at(-1)];
-      const live = new Set<string>();
-      for (const home of homes) {
-        if (!home) continue;
+      const attempts = homes.flatMap((home) => {
+        if (!home) return [];
         const allocation = `${home.generation}:${home.uuid}:${home.incarnation}:${home.state === 'active'}`;
-        live.add(allocation);
-        if ((homePreparations.get(allocation) ?? 0) > Date.now()) continue;
-        if (stopped || paused) return;
-        turn.check();
-        homePreparations.set(allocation, Date.now() + 30_000);
-        await options.publicPreparation.prepareDefaultHome(home, turn.deadline);
+        return (['home', 'book-filters'] as const).map((population) => {
+          const key = `${allocation}:${population}`;
+          return { home, population, key, due: nextPopulationAttempt.get(key) ?? 0 };
+        });
+      });
+      const live = new Set(attempts.map(({ key }) => key));
+      for (const key of nextPopulationAttempt.keys()) {
+        if (!live.has(key)) nextPopulationAttempt.delete(key);
       }
-      for (const allocation of homePreparations.keys()) {
-        if (!live.has(allocation)) homePreparations.delete(allocation);
+      // A turn can end after one attempt. Start untried families before retrying an older attempt.
+      attempts.sort((a, b) => a.due - b.due);
+      for (const { home, population, key, due } of attempts) {
+        if (stopped || paused) return;
+        const now = Date.now();
+        if (due > now) break;
+        turn.check();
+        nextPopulationAttempt.set(key, now + 30_000);
+        await options.publicPreparation.prepareDefaultHome(home, turn.deadline, population);
       }
     }
     if (readiness) throw readiness;

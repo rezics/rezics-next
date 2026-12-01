@@ -1,6 +1,10 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import type { Pool } from 'pg';
 import type { Release } from '@rezics/definitions';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import * as accountDiscovery from '../../src/search/account-discovery.ts';
+import * as discoveryOwners from '../../src/search/discovery-owner-registry.ts';
+import type { DiscoveryMetadataKind, DiscoveryProducerEntry } from '../../src/search/discovery-api.ts';
 import type { Access } from '../../src/request/access.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import type {
@@ -13,6 +17,7 @@ import * as definitions from '../../src/semantic/definitions.ts';
 import * as indices from '../../src/search/indices.ts';
 import { createDefaultPublicFilterRuntime } from '../../src/search/public-runtime.ts';
 import { composeSearchSemanticSource } from '../../src/composition/search-semantic.ts';
+import { composeSemanticAdapters } from '../../src/composition/semantic.ts';
 
 const cost = {
   inputKeys: 0,
@@ -59,7 +64,9 @@ const factory = spyOn(consumer, 'createPublicFilterConsumerOperations').mockImpl
       return { status: 'captured', queried, repair: { consumer: queried.consumer, job: observation }, cost };
     },
     async captureDiscovery() {
-      throw new Error('unexpected mixed capture');
+      if (config.discoveryPreparation !== 'enrollment') throw new Error('unexpected mixed capture');
+      const { consumer } = queriedOf(config.physicalTarget, 'book-enrollment');
+      return { status: 'preparing', repair: { consumer, job: 'book-enrollment' }, cost };
     },
     async queryDiscovery() {
       throw new Error('unexpected mixed query');
@@ -128,14 +135,16 @@ function queriedOf(physicalTarget: string, observation: string): PublicFilterQue
   };
 }
 
-function runtime() {
+function runtime(discoveryProducers?: DiscoveryProducerEntry) {
   composeSearchSemanticSource();
+  composeSemanticAdapters();
   return createDefaultPublicFilterRuntime({
     pool: { connect: async () => ({}), query: async () => ({ rows: [] }) } as unknown as Pool,
     routeKey: new Uint8Array(32),
     access: { authorize: async () => false, authenticate: async () => ({ kind: 'anonymous' }) } as unknown as Access,
     search: { request: async () => ({ status: 200, body: {} }), bulk: async () => ({}) } as OpenSearch,
     prefix: 'unit-',
+    ...(discoveryProducers ? { discoveryProducers } : {}),
     clock: () => new Date(),
   });
 }
@@ -183,4 +192,61 @@ test('a Subject continuation and multistep repair survive request cleanup; expli
   await publicRuntime.close();
   await publicRuntime.close();
   expect(factories.map((item) => item.closed)).toEqual([1, 1]);
+});
+
+test('Book enrollment can prepare an allocated catalogue that omits an unrelated Review producer', async () => {
+  const target = { prefix: 'unit-', generation: 4, uuid: 'index-copy', incarnation: 'allocation' };
+  const scope = {
+    ...target,
+    state: 'reconciling',
+    metadataKinds: [] as DiscoveryMetadataKind[],
+    capability: {
+      physicalTarget: indices.discoveryIndexName(target.prefix, target.generation),
+      uuid: target.uuid,
+      incarnation: target.incarnation,
+      witnesses: {},
+    },
+  };
+  const unavailable = { readiness: 'unavailable' as const };
+  const producers: DiscoveryProducerEntry = {
+    subjects: {} as DiscoveryProducerEntry['subjects'],
+    accounts: {} as DiscoveryProducerEntry['accounts'],
+    ownerAdapters: { collection: unavailable, review: unavailable, space: unavailable },
+    metadataProducers: {
+      review: { readiness: async () => 'preparing' } as NonNullable<
+        DiscoveryProducerEntry['metadataProducers']['review']
+      >,
+    },
+  };
+  const readScope = spyOn(discoveryOwners, 'readDiscoveryScope').mockResolvedValue(scope);
+  const checkPhysical = spyOn(indices, 'discoveryPhysicalTargetMatches').mockResolvedValue(true);
+  const registry = spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockResolvedValue({
+    entries: [{ kind: 'schema:Book' }],
+  } as unknown as Awaited<ReturnType<typeof accountDiscovery.nativeDiscoveryRegistry>>);
+  const publicRuntime = runtime(producers);
+  try {
+    // A published owner in this allocation and Home's cross-kind enrollment still require Review.
+    readScope.mockResolvedValueOnce({ ...scope, metadataKinds: ['review'] });
+    expect(await publicRuntime.prepareDefaultHome(target, context(), 'book-filters')).toBeUndefined();
+    expect(await publicRuntime.prepareDefaultHome(target, context(), 'home')).toBeUndefined();
+    readScope.mockResolvedValueOnce({
+      ...scope,
+      capability: { ...scope.capability, uuid: 'wrong-copy' },
+    });
+    expect(await publicRuntime.prepareDefaultHome(target, context(), 'book-filters')).toBeUndefined();
+    expect(checkPhysical).not.toHaveBeenCalled();
+
+    activeRelease.mockResolvedValueOnce({ digest: bundledDigest, head: 1, release: bundledRelease });
+    expect(await publicRuntime.prepareDefaultHome(target, context(), 'book-filters')).toMatchObject({
+      consumer: { physicalTarget: scope.capability.physicalTarget },
+      job: 'book-enrollment',
+    });
+    expect(checkPhysical).toHaveBeenCalledTimes(1);
+    expect(registry).toHaveBeenCalledTimes(1);
+  } finally {
+    await publicRuntime.close();
+    registry.mockRestore();
+    checkPhysical.mockRestore();
+    readScope.mockRestore();
+  }
 });

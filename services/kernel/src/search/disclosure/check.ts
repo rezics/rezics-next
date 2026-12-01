@@ -15,11 +15,16 @@ import {
 } from '../concept-browse-statements.ts';
 import { holdsCurrentStatements, holdsCurrentType } from '../current-leaf.ts';
 import { RequestSourceLifetime } from '../request-source-lifetime.ts';
-import { REQUEST_SOURCE_KEYS, validateRequestSourceSnapshot } from '../request-source-snapshot.ts';
+import {
+  REQUEST_SOURCE_KEYS,
+  validateRequestSourceAnchors,
+  validateRequestSourceSnapshot,
+} from '../request-source-snapshot.ts';
 import {
   MAX_RELATION_FACET_PROBES,
   subjectPartition,
   type IndexedSubject,
+  type SubjectAnchor,
   type RelationFacetMatch,
   type RelationFacetProbe,
   type SubjectSource,
@@ -291,6 +296,10 @@ export async function checkHits<NativeHit extends Hit>(
   const lifetime = new RequestSourceLifetime();
   type Point = { probe: RelationFacetProbe; inverse?: true; result?: RelationFacetMatch };
   const pagePoints: Point[] = [];
+  const relationAnchors = new Map<
+    number,
+    { position: bigint; subjects: ReadonlyMap<string, SubjectAnchor & { statements?: IndexedSubject['statements'] }> }
+  >();
   const dispatches: (() => Promise<void>)[] = [];
   let dispatchSource = source;
   let next = 0;
@@ -514,6 +523,8 @@ export async function checkHits<NativeHit extends Hit>(
           for (let offset = 0; offset < ids.length; offset += REQUEST_SOURCE_KEYS) {
             const chunk = ids.slice(offset, offset + REQUEST_SOURCE_KEYS);
             const read = await lifetime.start(async () => {
+              const anchors = relationAnchors.get(partition);
+              if (anchors) return anchors;
               const snapshot = await source.read(partition, chunk);
               return {
                 position: snapshot.position,
@@ -579,6 +590,17 @@ export async function checkHits<NativeHit extends Hit>(
     )
       throw new Error('Malformed relation facet probe results');
     const evidence = new Map(forward.map((probe, index) => [JSON.stringify(probe), values[index]!]));
+    // All forward matches have completed. One fresh page can now compare each original
+    // home position and Subject identity before the retained relation page is revalidated.
+    if (source.readAnchors && !options?.conceptFilter && !hasInverse && termIds.length <= REQUEST_SOURCE_KEYS) {
+      const current = await source.readAnchors(termIds, options?.candidateTermsDeadline);
+      if (current.size !== groups.size) throw new Error('Incomplete relation candidate anchors');
+      for (const [partition, group] of groups) {
+        const snapshot = current.get(partition);
+        const subjects = validateRequestSourceAnchors(snapshot, partition, [...group.ids]);
+        relationAnchors.set(partition, { position: snapshot!.position, subjects });
+      }
+    }
     dispatchSource = {
       read: source.read.bind(source),
       count: source.count.bind(source),
