@@ -2265,8 +2265,15 @@ Native Discovery repair also retains the exact shard-checkpoint digest it verifi
 The publisher reads current shard history under physical custody before switching the alias and again before
 native settlement. It observes the Engine before taking the short Privacy and receiver locks. A stale or
 older unstamped cut can resume only the same original bootstrap through the existing repair scheduler after
-publisher locks release. An unavailable shard observation keeps the attempt pending. Applicable manifest
-retention clocks still need separate admission before Coverage becomes mandatory for every replacement.
+publisher locks release. An unavailable shard observation keeps the attempt pending.
+
+The installed mixed Home preparation uses the original per-home acknowledgements. Subject's compact
+receiver manifest is a separate authority. Discovery checks all 4096 receiver rows against their original
+baseline, Semantic enrollment, creation checkpoint and current owner. Each acknowledgement names the
+same observation, execution and settlement. The retained repair evidence revision also contributes to the
+receipt. In the staged check, a replaced page or effect requires the original repair to verify again, even
+if the shard checkpoint is unchanged. First install and the optional Coverage gate keep their current
+rollout behavior.
 
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;
