@@ -60,6 +60,19 @@ test('routed Zone TypeList keeps native order, one canonical card and Zone conti
   expect(html.match(new RegExp(subjectId, 'g'))?.length).toBeGreaterThan(0);
 });
 
+test('a failed Zone TypeList continuation retries the same routed window', () => {
+  const page = receiveZonePage({
+    ...composedZoneMembersFake,
+    reads: { r0: { status: 503, body: { code: 'dependency_unavailable' } } },
+  })!;
+  const visit = { locale: 'en', zoneId, target: { kind: 'route' as const, route: '' }, cursor: 'current-window' };
+  const html = renderToStaticMarkup(createElement(ZoneComposedPage, { page, visit }));
+  expect(html).toContain('data-page-read-state="unavailable"');
+  expect(html).toContain(`data-slot="retry" href="/en/zones/${zoneId}?cursor=current-window"`);
+  expect(html).not.toContain('data-slot="see-all"');
+  expect(html).not.toContain('data-slot="next-page"');
+});
+
 test('routed Zone TypeList distinguishes omitted comparison context from explicit source states', () => {
   const fixture = composedZoneMembersFake;
   const row = {

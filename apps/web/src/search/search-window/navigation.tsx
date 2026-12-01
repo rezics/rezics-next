@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -25,12 +25,80 @@ export function SearchWindowControls({
   nextLabel?: string | undefined;
   enabled?: boolean;
 }) {
+  const options = { locale: locales.find((value) => value === locale) ?? 'en' };
+  const number = visit.position.current?.number ?? (cursor ? null : 1);
+  const label = m.search_window_navigation({}, options);
+  return (
+    <ResultWindowNavigation
+      visit={visit}
+      cursor={cursor}
+      next={next}
+      enabled={enabled}
+      label={label}
+      heading={label}
+      current={
+        <>
+          {number === null
+            ? m.search_window_address({}, options)
+            : m.search_window_current({ number: new Intl.NumberFormat(locale).format(number) }, options)}
+          {query && (
+            <>
+              {' '}
+              · <bdi className="wrap-anywhere">{query}</bdi>
+            </>
+          )}
+        </>
+      }
+      labels={{
+        previous: m.search_window_previous({}, options),
+        first: m.search_window_first({}, options),
+        next: nextLabel ?? m.search_more({}, options),
+        limit: m.search_window_limit({}, options),
+        repeated: m.search_window_repeated({}, options),
+      }}
+      className="rounded-xl border border-border/60 p-4"
+      data-search-windows
+    />
+  );
+}
+
+/** Render the controls for an admitted window; each route supplies its navigation intent and localized copy. */
+export function ResultWindowNavigation({
+  visit,
+  cursor,
+  next,
+  enabled,
+  label,
+  heading,
+  current,
+  labels,
+  firstOnRepeated = false,
+  restart = false,
+  retryNext = false,
+  retryCurrent,
+  className,
+  ...markers
+}: {
+  visit: SearchWindowNavigation;
+  cursor: string | undefined;
+  next: string | null | undefined;
+  enabled: boolean;
+  label: string;
+  heading?: string;
+  current: ReactNode;
+  labels: { previous: string; first: string; next: string; limit: string; repeated: string };
+  firstOnRepeated?: boolean;
+  restart?: boolean;
+  retryNext?: boolean;
+  retryCurrent?: string | undefined;
+  className?: string;
+  'data-search-windows'?: boolean;
+  'data-release-group-windows'?: boolean;
+}) {
   const id = useId();
   const currentId = `${id}-current`;
   const limitId = `${id}-limit`;
   const repeatedId = `${id}-repeated`;
-  const options = { locale: locales.find((value) => value === locale) ?? 'en' };
-  const current = visit.position.current;
   const previous = visit.position.previous;
   const repeated = !!next && !visit.nextAllowed(next);
   const disabled = !enabled || visit.busy;
@@ -56,44 +124,35 @@ export function SearchWindowControls({
   return (
     <nav
       ref={visit.navigationRef}
-      aria-label={m.search_window_navigation({}, options)}
+      aria-label={label}
       aria-describedby={describedBy}
-      data-search-windows
       aria-busy={visit.busy || undefined}
-      className="min-w-0 space-y-3 rounded-xl border border-border/60 p-4"
+      className={cn('min-w-0 space-y-3', className)}
+      {...markers}
     >
-      <h2 className="min-w-0 text-sm font-medium wrap-anywhere">{m.search_window_navigation({}, options)}</h2>
+      {heading && <h2 className="min-w-0 text-sm font-medium wrap-anywhere">{heading}</h2>}
       <p
         id={currentId}
         role="status"
         className="min-w-0 text-sm text-muted-foreground wrap-anywhere"
         data-search-window-current
       >
-        {current?.number !== undefined && current.number !== null
-          ? m.search_window_current({ number: new Intl.NumberFormat(locale).format(current.number) }, options)
-          : cursor
-            ? m.search_window_address({}, options)
-            : m.search_window_current({ number: new Intl.NumberFormat(locale).format(1) }, options)}
-        {query && (
-          <>
-            {' '}
-            · <bdi className="wrap-anywhere">{query}</bdi>
-          </>
-        )}
+        {current}
       </p>
       <div className="flex min-w-0 flex-wrap gap-3">
-        {previous && link(previous.cursor ?? undefined, 'previous', m.search_window_previous({}, options))}
-        {cursor && link(undefined, 'first', m.search_window_first({}, options))}
-        {next && !repeated && link(next, 'next', nextLabel ?? m.search_more({}, options))}
+        {previous && link(previous.cursor ?? undefined, 'previous', labels.previous)}
+        {(cursor || restart || (firstOnRepeated && repeated)) && link(undefined, 'first', labels.first)}
+        {next && !repeated && link(next, retryNext ? 'retry' : 'next', labels.next)}
+        {retryCurrent && link(cursor, 'retry', retryCurrent)}
       </div>
       {visit.position.clipped && (
         <p id={limitId} className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
-          {m.search_window_limit({}, options)}
+          {labels.limit}
         </p>
       )}
       {repeated && (
         <p id={repeatedId} role="status" className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
-          {m.search_window_repeated({}, options)}
+          {labels.repeated}
         </p>
       )}
     </nav>
