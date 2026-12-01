@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -105,6 +105,17 @@ export function LoansPage({
                 ? loanVoidCopy(address.locale).historyEmpty
                 : m.library_loans_empty();
   const firstSearch = loansFirstSearch(address);
+  const canOpenCopy = () => originating.isCurrent('copy.list') && originating.isCurrent('copy.get');
+  const copyLinksAllowed = !page.inventoryState && canOpenCopy();
+  const copyReturnSearch = {
+    loanFilter: address.filter,
+    ...(address.direction ? { loanDirection: address.direction } : {}),
+    ...(address.dueThrough ? { loanDueThrough: address.dueThrough } : {}),
+    ...(address.cursor ? { loanCursor: address.cursor } : {}),
+  };
+  const guardCopyLink = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!canOpenCopy()) event.preventDefault();
+  };
   return (
     <div className="max-w-4xl space-y-6 text-foreground">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -181,16 +192,34 @@ export function LoansPage({
             <li key={item.loan.id} className="min-w-0 space-y-4 rounded-xl border border-border p-4 sm:p-5">
               <LoanIdentity item={item} />
               <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
-              <Button
-                type="button"
-                variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
-                aria-expanded={selected?.item === item && selected.expanded}
-                disabled={!current || (locked && selected?.item !== item)}
-                onClick={(event) => select(item, event.currentTarget)}
-              >
-                {m.library_loans_inspect()}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-7 max-w-full whitespace-normal"
+                  aria-expanded={selected?.item === item && selected.expanded}
+                  disabled={!current || (locked && selected?.item !== item)}
+                  onClick={(event) => select(item, event.currentTarget)}
+                >
+                  {m.library_loans_inspect()}
+                </Button>
+                {copyLinksAllowed && item.copy.state === 'available' && item.copy.id === item.loan.copyId ? (
+                  <Exposure operation="copy.get">
+                    <Link
+                      to="/library/copies/$id"
+                      params={{ id: item.loan.copyId }}
+                      search={copyReturnSearch}
+                      preload={false}
+                      className={loanQuiet}
+                      onClick={guardCopyLink}
+                      onAuxClick={guardCopyLink}
+                      onContextMenu={guardCopyLink}
+                    >
+                      {m.library_copy_open_exact()}
+                    </Link>
+                  </Exposure>
+                ) : null}
+              </div>
               {selected?.item === item ? (
                 <SelectedLoan
                   item={item}
