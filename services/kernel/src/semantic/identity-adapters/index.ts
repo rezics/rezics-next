@@ -466,6 +466,7 @@ export function createIdentityEpochStore(capabilities: NativeIdentityCapabilitie
           scope,
           transactionId,
           remainderTerminal,
+          null,
         ]);
         await tx.query(admissionInsertBases.sql, [command.partition, job.jobId, json()(sources)]);
         await tx.query(admissionHandoff.sql, [
