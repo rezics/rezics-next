@@ -148,7 +148,7 @@ export async function confirmContextCuration(
   const result = await selectCandidate(client, authorization, input);
   if (!result.ok) return result;
   const emitted = await definitions;
-  if (!emitted) return { ...result, contextRefreshFailed: true };
+  if (!emitted) return { ...result, public: null, contextRefreshFailed: true };
   const refreshed = await readContextCuration(
     client,
     authorization,
@@ -164,6 +164,7 @@ export async function confirmContextCuration(
   );
   return {
     ...result,
+    public: refreshed.ok ? refreshed.public : null,
     ...(refreshed.ok && refreshed.contextReview
       ? { contextReview: refreshed.contextReview, ...(refreshed.session ? { session: refreshed.session } : {}) }
       : { contextRefreshFailed: true }),
