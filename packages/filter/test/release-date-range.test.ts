@@ -104,6 +104,7 @@ test('native zero components and precision must agree; unsupported evidence rema
     precision: 9,
   };
   expect(readNativeCalendarDate(native)).toEqual({ year: -499 });
+  expect(readNativeCalendarDate({ ...native, timezone: 0, before: 0, after: 0 })).toEqual({ year: -499 });
   expect(readNativeCalendarDate({ ...native, time: '+2024-02-00T00:00:00Z', precision: 10 })).toEqual({
     year: 2024,
     month: 2,
@@ -116,6 +117,9 @@ test('native zero components and precision must agree; unsupported evidence rema
   for (const change of [
     { precision: 11 },
     { precision: undefined },
+    { timezone: 60 },
+    { before: 1 },
+    { after: 1 },
     { calendarmodel: 'Julian' },
     { time: '+2024-01-01T00:00:00Z' },
     { time: '+2024-00-00T00:00:00Zjunk' },

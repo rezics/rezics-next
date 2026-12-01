@@ -30,9 +30,18 @@ export function isCalendarDate(value: unknown): value is CalendarDate {
   );
 }
 
+/** Offsets and uncertainty stay on the source value and cannot prove an exact Search date. */
+export function hasNativeCalendarAdjustment(content: unknown): boolean {
+  return (
+    object(content) &&
+    [content.timezone, content.before, content.after].some((value) => value !== undefined && value !== 0)
+  );
+}
+
 /** Project the stored Wikibase historical year onto the astronomical calendar used by Search. */
 export function readNativeCalendarDate(content: unknown): CalendarDate | undefined {
   if (!object(content) || content.calendarmodel !== GREGORIAN || typeof content.time !== 'string') return;
+  if (hasNativeCalendarAdjustment(content)) return;
   const match = /^([+-][0-9]{4,})-([0-9]{2})-([0-9]{2})T00:00:00Z$/.exec(content.time);
   if (!match) return;
   const historicalYear = Number(match[1]);

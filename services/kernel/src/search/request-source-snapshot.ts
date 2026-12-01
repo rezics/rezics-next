@@ -32,6 +32,7 @@ function statement(value: unknown): boolean {
     facet.kind === 'item' ||
     facet.kind === 'code' ||
     (facet.kind === 'time' && isCalendarDate(facet)) ||
+    (facet.kind === 'time-unproven' && Object.keys(facet).length === 1) ||
     (facet.kind === 'quantity-unproven' && typeof facet.unit === 'string') ||
     (facet.kind === 'quantity' &&
       typeof facet.amount === 'number' &&

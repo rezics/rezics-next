@@ -79,6 +79,19 @@ test('the native BCE statement stays lexical and matches an astronomical range',
   ).toBe(true);
 });
 
+test('an adjusted date retains its source metadata and cannot prove either polarity of a range', () => {
+  const time = native('+2024-02-29T00:00:00Z', 11);
+  for (const adjustment of [{ timezone: 60 }, { before: 1 }, { after: 1 }]) {
+    const content = { ...time.value.content, ...adjustment };
+    const body = { value: { ...time.value, content } };
+    const selected = normalizeSourceStatement(property, body, bundledRelease.properties)!;
+    expect(body.value.content).toEqual({ ...time.value.content, ...adjustment });
+    expect(selected).toEqual({ property, value: content.time, facet: { kind: 'time-unproven' } });
+    for (const range of [{ type: 'time' as const, gte: '2024-02-29' }, { gte: 2024 }])
+      expect(holdsCurrentStatements([selected], { facet: 'statement', property, range })).toBe('not_proven');
+  }
+});
+
 test('only round-trippable point quantities prove a range or enter its numeric index', () => {
   const measure = 'ex:measure';
   const properties = { [measure]: { datatype: 'quantity' } } as const;

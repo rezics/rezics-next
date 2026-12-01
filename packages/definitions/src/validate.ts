@@ -339,19 +339,20 @@ function compareDecimal(left: string, right: string): number {
 }
 
 function dateExists(time: string, precision: number, calendarmodel: unknown): boolean {
-  const match = /^[+-]([0-9]{4,})-([0-9]{2})-([0-9]{2})T00:00:00Z$/.exec(time);
-  if (!match || !/[1-9]/.test(match[1]!)) return false;
-  const month = Number(match[2]);
-  const day = Number(match[3]);
+  const match = /^([+-])([0-9]{4,})-([0-9]{2})-([0-9]{2})T00:00:00Z$/.exec(time);
+  if (!match || !/[1-9]/.test(match[2]!)) return false;
+  const month = Number(match[3]);
+  const day = Number(match[4]);
   if (precision === 9) return month === 0 && day === 0;
   if (month < 1 || month > 12) return false;
   if (precision === 10) return day === 0;
   // Divisibility by 400, 100 and 4 depends only on the last four year digits.
-  const year = Number(match[1]!.slice(-4));
+  const year = Number(match[2]!.slice(-4));
+  const gregorianYear = match[1] === '-' ? 1 - year : year;
   const leap =
     calendarmodel === 'http://www.wikidata.org/entity/Q1985786'
       ? year % 4 === 0
-      : year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+      : gregorianYear % 4 === 0 && (gregorianYear % 100 !== 0 || gregorianYear % 400 === 0);
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   return precision === 11 && day >= 1 && day <= days[month - 1]!;
 }

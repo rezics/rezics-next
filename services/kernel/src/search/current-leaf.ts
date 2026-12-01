@@ -25,12 +25,16 @@ export function holdsCurrentStatements(
     if ('values' in clause) {
       if (!clause.values.includes(statement.value)) continue;
     } else if (clause.range.type === 'time') {
-      if (statement.facet?.kind !== 'time' || !calendarRangeMatches(statement.facet, clause.range)) continue;
+      const facet = statement.facet;
+      if (facet?.kind === 'time-unproven') statementUncertain = true;
+      else if (facet?.kind !== 'time' || !calendarRangeMatches(facet, clause.range)) continue;
     } else {
       const { gte, lte, unit } = clause.range;
       const facet = statement.facet;
       let value: number | undefined;
       if (unit !== undefined && facet?.kind === 'quantity-unproven' && facet.unit === unit) {
+        statementUncertain = true;
+      } else if (unit === undefined && facet?.kind === 'time-unproven') {
         statementUncertain = true;
       } else if (unit === undefined && facet?.kind === 'time') {
         value = facet.year;
