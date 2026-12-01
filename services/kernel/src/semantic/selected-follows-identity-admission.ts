@@ -106,8 +106,8 @@ export async function reserveSelectedFollowsIdentity(
   const destinations = new Set(
     [...before].map(([original, terminal]) => identityEpochChangeTerminal(intent, remainder, original, terminal)),
   );
-  // Retain the terminals even when every incident slot is still absent.
-  const hold = new Set([...affected, ...destinations]);
+  // Retain the inputs even when every incident slot is still absent.
+  const hold = new Set([...before.keys(), ...affected, ...destinations]);
   const scope = await readSelectedFollowsMutationScope(tx, GLOBAL_CONTEXT);
   if (!scope) throw unavailable();
 
@@ -121,8 +121,14 @@ export async function reserveSelectedFollowsIdentity(
       if (affected.has(canonical))
         proposed.set(original, identityEpochChangeTerminal(intent, remainder, original, canonical));
     }
-    for (const vertex of connectedVertices(graph.edges, previous, affected)) hold.add(vertex);
-    for (const vertex of connectedVertices(graph.edges, proposed, destinations)) hold.add(vertex);
+    const currentComponent = connectedVertices(graph.edges, previous, affected);
+    const proposedComponent = connectedVertices(graph.edges, proposed, destinations);
+    for (const vertex of currentComponent) hold.add(vertex);
+    for (const vertex of proposedComponent) hold.add(vertex);
+    // An exact Account reversal can split an original back out of either component.
+    for (const [original, canonical] of previous) {
+      if (currentComponent.has(canonical) || proposedComponent.has(proposed.get(original)!)) hold.add(original);
+    }
     const edges = affectedEdges(graph.edges, previous, proposed);
     if (edges.length === 0) continue;
     // A newly chosen survivor or remainder need not have a selected edge.

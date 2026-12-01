@@ -884,8 +884,9 @@ scopes where the exact restored statement becomes effective. The staged identity
 native mapping transform and the affected components of the current selected graph in each Context. It
 checks a Subject receipt before claiming binding custody and again before reserving the identity home.
 The synchronous Subject store uses the same check for a released binding or a fresh same-home admission.
-Successful admission retains the current and proposed weak graph components and input terminals on that
-immutable native job.
+Successful admission retains the current and proposed weak graph components, their selected original endpoints,
+and the exact input identities on that immutable native job. An original split off during a required reversal
+remains held until the overlapping job settles, even after it becomes its own terminal.
 Staged Account verification checks the current graph release while retaining the original Accounts receipt
 and its historical release. A proven new cycle before the binding claim is a typed verification refusal.
 An overlapping hold, incomplete graph, or cycle found after the binding claim remains retryable.
