@@ -85,6 +85,7 @@ import { payoutRoutes } from '../commerce/payout-routes.ts';
 import { commerceRoutes, type CommerceDependencies } from '../commerce/routes.ts';
 import { economyRoutes } from '../economy/routes.ts';
 import { economySpotRoutes, type SpotAccessPort } from '../economy/spot-routes.ts';
+import { economyAuctionRoutes, type EconomyAuctionPort } from '../economy/auction-routes.ts';
 import { economyMarketRoutes, type EconomyMarketPort } from '../economy/market-routes.ts';
 import { economyMarketRepairRoutes, type EconomyMarketRepairPort } from '../economy/market-repair-routes.ts';
 import { economyTestFundingRoutes, type EconomyTestFundingPort } from '../economy/test-funding-routes.ts';
@@ -225,6 +226,9 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   economy?: EconomyWalletPort;
   economySpot?: SpotAccessPort;
   economyMarket?: EconomyMarketPort;
+  economyAuction?: EconomyAuctionPort;
+  /** Includes the development auction declaration in the generated contract. */
+  describeEconomyAuction?: true;
   economyMarketRepair?: EconomyMarketRepairPort;
   economyTestFunding?: EconomyTestFundingPort;
   economyPrediction?: PredictionParticipantPort;
@@ -695,6 +699,13 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     clock,
     ...(dependencies.economyMarket === undefined ? {} : { market: dependencies.economyMarket }),
   });
+  if (dependencies.economyAuction !== undefined || dependencies.describeEconomyAuction)
+    economyAuctionRoutes(app as unknown as ReturnType<typeof createApp>, {
+      pool: dependencies.pool,
+      cursorKeys: tokens,
+      clock,
+      ...(dependencies.economyAuction === undefined ? {} : { auction: dependencies.economyAuction }),
+    });
   if (dependencies.economyMarketRepair !== undefined)
     economyMarketRepairRoutes(app as unknown as ReturnType<typeof createApp>, dependencies.economyMarketRepair);
   if (dependencies.economyTestFunding !== undefined)
@@ -1359,6 +1370,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof economyRoutes> &
   ReturnType<typeof economySpotRoutes> &
   ReturnType<typeof economyMarketRoutes> &
+  ReturnType<typeof economyAuctionRoutes> &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
   ReturnType<typeof achievementRoutes> &

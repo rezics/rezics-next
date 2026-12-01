@@ -23,6 +23,7 @@ export async function kernelContract(): Promise<string> {
           receiptKeys: testReceiptKeys(),
           // Contract construction mounts routes but never authorizes a request.
           access: createAccess({ actions: new Map() }),
+          describeEconomyAuction: true,
         }),
       ),
     );

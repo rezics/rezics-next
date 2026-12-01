@@ -240,6 +240,90 @@ CREATE TABLE economy.asset_program_source (
 
 
 --
+-- Name: auction; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.auction (
+    book_id text NOT NULL,
+    item_home_id text NOT NULL,
+    auction_id text NOT NULL,
+    item_id text NOT NULL,
+    generation bigint NOT NULL,
+    seller_id uuid NOT NULL,
+    asset_id text NOT NULL,
+    scale smallint NOT NULL,
+    opening_amount bigint NOT NULL,
+    closes_at bigint NOT NULL,
+    fee_policy_version bigint NOT NULL,
+    fee_bps bigint NOT NULL,
+    fee_account_id uuid NOT NULL,
+    accepted_sequence bigint DEFAULT 0 NOT NULL,
+    state text DEFAULT 'open'::text NOT NULL,
+    decided_at bigint,
+    winning_bid_id text,
+    refunds_pending boolean DEFAULT false NOT NULL,
+    custody_pending boolean DEFAULT false NOT NULL,
+    custody_receipt uuid,
+    CONSTRAINT auction_accepted_sequence_check CHECK ((accepted_sequence >= 0)),
+    CONSTRAINT auction_book_id_check CHECK (starts_with(book_id, 'test:'::text)),
+    CONSTRAINT auction_check CHECK ((fee_account_id <> seller_id)),
+    CONSTRAINT auction_check1 CHECK (((state = 'open'::text) = (decided_at IS NULL))),
+    CONSTRAINT auction_check2 CHECK (((state = 'awarded'::text) = (winning_bid_id IS NOT NULL))),
+    CONSTRAINT auction_check3 CHECK (((state <> 'cancelled'::text) OR (accepted_sequence = 0))),
+    CONSTRAINT auction_check4 CHECK (((state = ANY (ARRAY['awarded'::text, 'no_sale'::text])) OR (NOT refunds_pending))),
+    CONSTRAINT auction_check5 CHECK (((state = ANY (ARRAY['no_sale'::text, 'cancelled'::text])) OR ((NOT custody_pending) AND (custody_receipt IS NULL)))),
+    CONSTRAINT auction_check6 CHECK (((NOT custody_pending) OR (custody_receipt IS NULL))),
+    CONSTRAINT auction_closes_at_check CHECK ((closes_at > 0)),
+    CONSTRAINT auction_fee_bps_check CHECK (((fee_bps >= 0) AND (fee_bps <= 10000))),
+    CONSTRAINT auction_fee_policy_version_check CHECK ((fee_policy_version > 0)),
+    CONSTRAINT auction_generation_check CHECK ((generation > 0)),
+    CONSTRAINT auction_opening_amount_check CHECK ((opening_amount > 0)),
+    CONSTRAINT auction_scale_check CHECK (((scale >= 0) AND (scale <= 18))),
+    CONSTRAINT auction_state_check CHECK ((state = ANY (ARRAY['open'::text, 'awarded'::text, 'no_sale'::text, 'cancelled'::text])))
+);
+
+
+--
+-- Name: auction_bid; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.auction_bid (
+    book_id text NOT NULL,
+    item_home_id text NOT NULL,
+    auction_id text NOT NULL,
+    bid_id text NOT NULL,
+    bidder_id uuid NOT NULL,
+    amount bigint NOT NULL,
+    accepted_sequence bigint NOT NULL,
+    closes_at bigint NOT NULL,
+    state text DEFAULT 'active'::text NOT NULL,
+    CONSTRAINT auction_bid_accepted_sequence_check CHECK ((accepted_sequence > 0)),
+    CONSTRAINT auction_bid_amount_check CHECK ((amount > 0)),
+    CONSTRAINT auction_bid_closes_at_check CHECK ((closes_at > 0)),
+    CONSTRAINT auction_bid_state_check CHECK ((state = ANY (ARRAY['active'::text, 'replaced'::text, 'won'::text, 'refunded'::text])))
+);
+
+
+--
+-- Name: auction_command; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.auction_command (
+    book_id text NOT NULL,
+    item_home_id text NOT NULL,
+    actor_id uuid NOT NULL,
+    kind text NOT NULL,
+    operation_id text NOT NULL,
+    digest text NOT NULL,
+    auction_id text NOT NULL,
+    bid_id text,
+    CONSTRAINT auction_command_check CHECK (((kind = 'bid'::text) = (bid_id IS NOT NULL))),
+    CONSTRAINT auction_command_digest_check CHECK ((length(digest) = 64)),
+    CONSTRAINT auction_command_kind_check CHECK ((kind = ANY (ARRAY['create'::text, 'bid'::text, 'cancel'::text])))
+);
+
+
+--
 -- Name: command_receipt; Type: TABLE; Schema: economy; Owner: -
 --
 
@@ -1139,6 +1223,38 @@ ALTER TABLE ONLY economy.asset_program_source
 
 
 --
+-- Name: auction_bid auction_bid_book_id_item_home_id_auction_id_accepted_sequen_key; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.auction_bid
+    ADD CONSTRAINT auction_bid_book_id_item_home_id_auction_id_accepted_sequen_key UNIQUE (book_id, item_home_id, auction_id, accepted_sequence);
+
+
+--
+-- Name: auction_bid auction_bid_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.auction_bid
+    ADD CONSTRAINT auction_bid_pkey PRIMARY KEY (book_id, item_home_id, auction_id, bid_id);
+
+
+--
+-- Name: auction_command auction_command_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.auction_command
+    ADD CONSTRAINT auction_command_pkey PRIMARY KEY (book_id, item_home_id, actor_id, kind, operation_id);
+
+
+--
+-- Name: auction auction_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.auction
+    ADD CONSTRAINT auction_pkey PRIMARY KEY (book_id, item_home_id, auction_id);
+
+
+--
 -- Name: command_receipt command_receipt_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
 --
 
@@ -1634,6 +1750,55 @@ CREATE INDEX asset_program_expiry_ready_idx ON economy.asset_program_expiry USIN
 
 
 --
+-- Name: auction_bid_one_latest; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE UNIQUE INDEX auction_bid_one_latest ON economy.auction_bid USING btree (book_id, item_home_id, auction_id, bidder_id) WHERE (state <> 'replaced'::text);
+
+
+--
+-- Name: auction_bid_participant_page; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX auction_bid_participant_page ON economy.auction_bid USING btree (book_id, item_home_id, bidder_id, closes_at, auction_id) WHERE (state <> 'replaced'::text);
+
+
+--
+-- Name: auction_bid_rank; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX auction_bid_rank ON economy.auction_bid USING btree (book_id, item_home_id, auction_id, ((- amount)), accepted_sequence) WHERE (state = 'active'::text);
+
+
+--
+-- Name: auction_bid_refund; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX auction_bid_refund ON economy.auction_bid USING btree (book_id, item_home_id, auction_id, accepted_sequence) WHERE (state = 'active'::text);
+
+
+--
+-- Name: auction_effects_ready; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX auction_effects_ready ON economy.auction USING btree (book_id, item_home_id, decided_at, auction_id) WHERE (refunds_pending OR custody_pending);
+
+
+--
+-- Name: auction_open_due; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX auction_open_due ON economy.auction USING btree (book_id, item_home_id, closes_at, auction_id) WHERE (state = 'open'::text);
+
+
+--
+-- Name: auction_seller_page; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX auction_seller_page ON economy.auction USING btree (book_id, item_home_id, seller_id, closes_at, auction_id);
+
+
+--
 -- Name: funding_dispatch_due_idx; Type: INDEX; Schema: economy; Owner: -
 --
 
@@ -1837,6 +2002,13 @@ CREATE TRIGGER asset_program_source_immutable BEFORE DELETE OR UPDATE ON economy
 
 
 --
+-- Name: auction_command auction_command_immutable; Type: TRIGGER; Schema: economy; Owner: -
+--
+
+CREATE TRIGGER auction_command_immutable BEFORE DELETE OR UPDATE ON economy.auction_command FOR EACH ROW EXECUTE FUNCTION economy.reject_history_edit();
+
+
+--
 -- Name: commerce_evidence_receipt commerce_evidence_immutable; Type: TRIGGER; Schema: economy; Owner: -
 --
 
@@ -2021,6 +2193,46 @@ ALTER TABLE ONLY economy.asset_program_source
 
 ALTER TABLE ONLY economy.asset_program_source
     ADD CONSTRAINT asset_program_source_book_id_asset_id_transaction_id_fkey FOREIGN KEY (book_id, asset_id, transaction_id) REFERENCES economy.journal(book_id, asset_id, transaction_id);
+
+
+--
+-- Name: auction_bid auction_bid_book_id_item_home_id_auction_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.auction_bid
+    ADD CONSTRAINT auction_bid_book_id_item_home_id_auction_id_fkey FOREIGN KEY (book_id, item_home_id, auction_id) REFERENCES economy.auction(book_id, item_home_id, auction_id);
+
+
+--
+-- Name: auction auction_book_id_asset_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.auction
+    ADD CONSTRAINT auction_book_id_asset_id_fkey FOREIGN KEY (book_id, asset_id) REFERENCES economy.asset(book_id, asset_id);
+
+
+--
+-- Name: auction_command auction_command_book_id_item_home_id_auction_id_bid_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.auction_command
+    ADD CONSTRAINT auction_command_book_id_item_home_id_auction_id_bid_id_fkey FOREIGN KEY (book_id, item_home_id, auction_id, bid_id) REFERENCES economy.auction_bid(book_id, item_home_id, auction_id, bid_id);
+
+
+--
+-- Name: auction_command auction_command_book_id_item_home_id_auction_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.auction_command
+    ADD CONSTRAINT auction_command_book_id_item_home_id_auction_id_fkey FOREIGN KEY (book_id, item_home_id, auction_id) REFERENCES economy.auction(book_id, item_home_id, auction_id);
+
+
+--
+-- Name: auction auction_winning_bid_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.auction
+    ADD CONSTRAINT auction_winning_bid_fkey FOREIGN KEY (book_id, item_home_id, auction_id, winning_bid_id) REFERENCES economy.auction_bid(book_id, item_home_id, auction_id, bid_id);
 
 
 --
