@@ -4,7 +4,7 @@ import releasedPage from '../semantic/identity-epoch-pending-directory-page.sql'
 export const libraryAdmittedDirectoryStep = 'library-prearm-directory';
 
 export const libraryAdmittedDirectorySQL = Object.freeze({
-  checkpoint: `SELECT s.frontier,
+  checkpoint: `SELECT s.frontier,s.transaction_id::text,s.native_epoch,s.native_position::text,
     (s.transaction_id IS NULL OR (n.transaction_id IS NOT NULL AND n.epoch=p.epoch AND n.position<=p.position)) AS proven
     FROM semantic.identity_epoch_control control
     JOIN core.partition p ON p.partition_no=control.partition_no AND p.write_state='active' AND p.moved_to IS NULL
