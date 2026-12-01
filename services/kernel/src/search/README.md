@@ -2223,6 +2223,19 @@ active publication, the predecessor's unfenced writer gate and its retained prep
 and observation continue to identify that physical copy for erasure and retirement. Other unfinished
 predecessors retain their scheduling revision for recovery.
 
+An ordinary Discovery replacement with a verified predecessor alias retains one attempt per prefix. It pins both
+physical UUIDs and allocations. When the current default Home Source proof is available, the same transaction
+retains its original bootstrap, registration, Terms head, enrollment root and receiving generation. The alias
+operation requires the predecessor binding to exist. Recovery consumes the exact attempt only after the
+candidate alias is observed and the native predecessor and candidate changes commit together. The bounded
+publication route and ordinary Discovery publisher share alias custody.
+
+The retained Coverage cut currently records admission evidence. Coverage can become stale after reservation
+while a Privacy append, Terms activation or receiving change commits independently. Requiring it for the alias
+switch and its recovered native completion needs a shared owner invalidation or reservation contract and a
+requalification or rollback path for the ambiguous alias outcome. First install and replacements without a
+Coverage cut still follow existing activation readiness.
+
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;
 those outcomes still require the real worker journeys below.

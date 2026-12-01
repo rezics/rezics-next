@@ -2604,6 +2604,33 @@ CREATE TABLE search.discovery_population (
 
 
 --
+-- Name: discovery_replacement; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.discovery_replacement (
+    prefix text NOT NULL COLLATE pg_catalog."C",
+    attempt uuid DEFAULT gen_random_uuid() NOT NULL,
+    generation bigint NOT NULL,
+    index_uuid text NOT NULL COLLATE pg_catalog."C",
+    incarnation uuid NOT NULL,
+    previous_generation bigint NOT NULL,
+    previous_uuid text NOT NULL COLLATE pg_catalog."C",
+    previous_incarnation uuid NOT NULL,
+    registration text COLLATE pg_catalog."C",
+    consumer text,
+    bootstrap uuid,
+    definition uuid,
+    release_digest text,
+    release_head integer,
+    enrollment_root text,
+    receiver_generation bigint,
+    CONSTRAINT discovery_replacement_check CHECK (((generation > previous_generation) AND (previous_generation > 0))),
+    CONSTRAINT discovery_replacement_check1 CHECK (((release_head > 0) AND (receiver_generation >= 0))),
+    CONSTRAINT discovery_replacement_check2 CHECK ((num_nonnulls(registration, consumer, bootstrap, definition, release_digest, release_head, enrollment_root, receiver_generation) = ANY (ARRAY[0, 8])))
+);
+
+
+--
 -- Name: erasure_effect; Type: TABLE; Schema: search; Owner: -
 --
 
@@ -4305,6 +4332,14 @@ ALTER TABLE ONLY search.discovery_population
 
 
 --
+-- Name: discovery_replacement discovery_replacement_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.discovery_replacement
+    ADD CONSTRAINT discovery_replacement_pkey PRIMARY KEY (prefix);
+
+
+--
 -- Name: erasure_effect erasure_effect_job_key; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -5052,6 +5087,13 @@ CREATE INDEX freshness_position_change ON search.freshness_positions USING btree
 --
 
 CREATE UNIQUE INDEX generation_publication_bootstrap ON search.generation_publication USING btree (partition_no, bootstrap) WHERE (bootstrap IS NOT NULL);
+
+
+--
+-- Name: generation_publication_discovery_intent; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX generation_publication_discovery_intent ON search.generation_publication USING btree (prefix) WHERE ((partition_no = 0) AND (family = 'discovery'::text) AND (phase = 'intent'::text));
 
 
 --

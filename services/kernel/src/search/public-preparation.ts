@@ -292,14 +292,14 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         }
       });
     },
-    async readDefaultHomeCandidateCoverage(
+    async resolveDefaultHomeCandidateRegistration(
       target: DiscoveryTarget,
-      registry: Parameters<DefaultPublicFilterRuntime['readDefaultHomeCandidateCoverage']>[1],
+      registry: Parameters<DefaultPublicFilterRuntime['resolveDefaultHomeCandidateRegistration']>[1],
       deadline: number,
     ) {
-      if (paused || stopped || deadline <= Date.now()) return false;
-      return Boolean(
-        await track(deadline, () => options.runtime.readDefaultHomeCandidateCoverage(target, registry, { deadline })),
+      if (paused || stopped || deadline <= Date.now()) return;
+      return track(deadline, () =>
+        options.runtime.resolveDefaultHomeCandidateRegistration(target, registry, { deadline }),
       );
     },
     initialize(generation: number, signal?: AbortSignal, deadline = deadlineFor(30_000)): Promise<string> {

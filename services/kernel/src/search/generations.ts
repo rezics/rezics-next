@@ -40,6 +40,15 @@ import {
   validateDiscoveryDocument,
 } from './discovery-documents.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
+import type { DiscoveryHomeRegistration } from './discovery-candidate-coverage.ts';
+import {
+  completeDiscoveryReplacement,
+  lockDiscoveryReplacement,
+  readDiscoveryReplacement,
+  requireDiscoveryReplacement,
+  requireUnclaimedDiscoveryPublication,
+  reserveDiscoveryReplacement,
+} from './discovery-replacement.ts';
 import {
   discoveryFailureObservation,
   discoveryFinalizationTrace,
@@ -2104,22 +2113,31 @@ function metadataEmptyIndexProbe(search: OpenSearch, target: DiscoveryTarget, ba
   };
 }
 
-async function retireDiscoveryCapability(pool: Pool, target: DiscoveryTarget) {
-  const index = discoveryIndexName(target.prefix, target.generation);
-  await withSearchConnection(pool, async (client) => {
+async function withDiscoveryReplacementLock<T>(pool: Pool, prefix: string, work: (client: PoolClient) => Promise<T>) {
+  return withSearchConnection(pool, async (client) => {
     await client.query('BEGIN');
     try {
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [index]);
-      await client.query(
-        `UPDATE search.discovery_generation SET state='retiring' WHERE partition_no=0 AND prefix=$1 AND generation=$2
-       AND index_uuid=$3 AND incarnation=$4::uuid AND state NOT IN ('active','retired','quarantined')`,
-        [target.prefix, target.generation, target.uuid, target.incarnation],
-      );
+      await lockDiscoveryReplacement(client, prefix);
+      const result = await work(client);
       await client.query('COMMIT');
+      return result;
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
     }
+  });
+}
+
+async function retireDiscoveryCapability(pool: Pool, target: DiscoveryTarget) {
+  const index = discoveryIndexName(target.prefix, target.generation);
+  await withDiscoveryReplacementLock(pool, target.prefix, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [index]);
+    await client.query(
+      `UPDATE search.discovery_generation SET state='retiring' WHERE partition_no=0 AND prefix=$1 AND generation=$2
+       AND index_uuid=$3 AND incarnation=$4::uuid AND state NOT IN ('active','retired','quarantined')
+       AND NOT EXISTS(SELECT 1 FROM search.discovery_replacement a WHERE (a.prefix,a.generation)=($1,$2))`,
+      [target.prefix, target.generation, target.uuid, target.incarnation],
+    );
   });
 }
 
@@ -2192,39 +2210,43 @@ async function completeDiscoveryActivation(
 ) {
   if (!target.capability || !discoveryCapabilityMatches(target, target.capability, target.capability.witnesses))
     throw new SearchUnavailableError('Discovery activation capability is unavailable');
-  await withSearchConnection(pool, async (client) => {
-    await client.query('BEGIN');
-    try {
-      if (previous)
-        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-          discoveryIndexName(target.prefix, previous.generation),
-        ]);
-      const ready = await client.query<{ state: string }>(
-        `SELECT state FROM search.discovery_generation
+  await withDiscoveryReplacementLock(pool, target.prefix, async (client) => {
+    await requireUnclaimedDiscoveryPublication(client, target.prefix);
+    const attempt = await readDiscoveryReplacement(client, target.prefix);
+    if (attempt) requireDiscoveryReplacement(attempt, target, previous);
+    if (previous)
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+        discoveryIndexName(target.prefix, previous.generation),
+      ]);
+    const ready = await client.query<{ state: string }>(
+      `SELECT state FROM search.discovery_generation
          WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND index_uuid=$3 AND incarnation=$4::uuid
            AND state IN ('ready','active') AND capability=$5::jsonb FOR UPDATE`,
-        [target.prefix, target.generation, target.uuid, target.incarnation, JSON.stringify(target.capability)],
+      [target.prefix, target.generation, target.uuid, target.incarnation, JSON.stringify(target.capability)],
+    );
+    if (ready.rows[0]?.state === 'active') return;
+    if (ready.rows[0]?.state !== 'ready') throw new SearchUnavailableError('Discovery activation target changed');
+    if (attempt) {
+      const retired = await client.query(
+        `UPDATE search.discovery_generation SET state='retiring'
+           WHERE partition_no=0 AND prefix=$1 AND state='active'
+             AND (generation,index_uuid,incarnation)=($2,$3,$4::uuid)`,
+        [target.prefix, attempt.previous_generation, attempt.previous_uuid, attempt.previous_incarnation],
       );
-      if (ready.rows[0]?.state === 'active') {
-        await client.query('COMMIT');
-        return;
-      }
-      if (ready.rows[0]?.state !== 'ready') throw new SearchUnavailableError('Discovery activation target changed');
+      if (retired.rowCount !== 1) throw new SearchUnavailableError('Discovery replacement predecessor changed');
+    } else {
       await client.query(
         "UPDATE search.discovery_generation SET state='retiring' WHERE partition_no=0 AND prefix=$1 AND state='active' AND generation<>$2",
         [target.prefix, target.generation],
       );
-      await client.query(
-        `UPDATE search.discovery_generation SET state='active',activated_at=clock_timestamp()
+    }
+    await client.query(
+      `UPDATE search.discovery_generation SET state='active',activated_at=clock_timestamp()
          WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND state='ready'
            AND index_uuid=$3 AND incarnation=$4::uuid`,
-        [target.prefix, target.generation, target.uuid, target.incarnation],
-      );
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    }
+      [target.prefix, target.generation, target.uuid, target.incarnation],
+    );
+    if (attempt) await completeDiscoveryReplacement(client, target.prefix, attempt.attempt);
   });
 }
 
@@ -2640,11 +2662,11 @@ type AdvanceDiscoveryOptions = SearchTurnContext & {
   metadataProducers?: DiscoveryMetadataProducers;
   capabilityWitnesses?: DiscoveryCapabilityWitnesses;
   activeCoverage?: ReturnType<typeof createDiscoveryActiveCoverage>;
-  readDefaultHomeCoverage?: (
+  resolveDefaultHomeRegistration?: (
     target: DiscoveryTarget,
     registry: DiscoveryRegistry,
     deadline: number,
-  ) => Promise<boolean>;
+  ) => Promise<DiscoveryHomeRegistration | undefined>;
 };
 
 function readActiveCoverage(pool: Pool, active: DiscoveryGeneration, requiredKinds: readonly string[]) {
@@ -2761,11 +2783,12 @@ async function advanceDiscoveryTurn(
       // Preserve population and replay state with its exact physical copy.
       // Only retiring rows enter the deletion supervisor.
       trace?.start(candidate.generation, 'quarantine-calendar-format');
-      await withSearchConnection(pool, (client) =>
+      await withDiscoveryReplacementLock(pool, prefix, (client) =>
         client.query(
           `UPDATE search.discovery_generation SET state='quarantined'
            WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND incarnation=$3::uuid
-             AND index_uuid IS NOT DISTINCT FROM $4 AND state=$5`,
+             AND index_uuid IS NOT DISTINCT FROM $4 AND state=$5
+             AND NOT EXISTS(SELECT 1 FROM search.discovery_replacement a WHERE (a.prefix,a.generation)=($1,$2))`,
           [prefix, candidate.generation, candidate.incarnation, candidate.uuid, candidate.state],
         ),
       );
@@ -3090,21 +3113,32 @@ async function advanceDiscoveryTurn(
     if (ready.rowCount !== 1) throw new SearchUnavailableError('Discovery activation target changed');
   });
   trace?.step('alias-read');
-  let homeCoverage: 'observed' | 'unproven' | 'unavailable' | undefined;
+  let homeCoverage: 'reserved' | 'unproven' | 'unavailable' | undefined;
   if (!(await discoveryAliasMatches(search, target))) {
-    // Point evidence for the ordinary replacement path. Recovery of an already
-    // switched alias must settle independently, and no observation authorizes a switch.
-    if (trace && previous && options.readDefaultHomeCoverage) {
+    let attempt: Awaited<ReturnType<typeof reserveDiscoveryReplacement>>;
+    if (previous) {
+      let registration: DiscoveryHomeRegistration | undefined;
       const deadline = Date.now() + 250;
-      if (target.uuid && (options.deadline ?? Infinity) > deadline + 1000) {
-        trace.step('default-home-coverage');
+      const previousMatches = await discoveryAliasMatches(search, previous, 'historical');
+      if (
+        previousMatches &&
+        options.resolveDefaultHomeRegistration &&
+        (options.deadline ?? Infinity) > deadline + 1000
+      ) {
+        trace?.step('default-home-coverage');
         try {
-          const observed = await options.readDefaultHomeCoverage({ ...target, uuid: target.uuid }, registry, deadline);
-          homeCoverage = observed ? 'observed' : 'unproven';
+          registration = await options.resolveDefaultHomeRegistration(target, registry, deadline);
         } catch {
           homeCoverage = 'unavailable';
         }
       }
+      attempt = await withDiscoveryReplacementLock(pool, prefix, (client) =>
+        reserveDiscoveryReplacement(client, target, previous, previousMatches, registration),
+      );
+      if (attempt && !previousMatches)
+        throw new SearchUnavailableError('Discovery replacement predecessor alias changed');
+      if (attempt?.hasCoverage) homeCoverage = 'reserved';
+      else homeCoverage ??= 'unproven';
     }
     trace?.step('alias-write');
     await observedWrite(
@@ -3112,7 +3146,15 @@ async function advanceDiscoveryTurn(
         search.request('POST', '/_aliases', {
           actions: [
             ...(previous
-              ? [{ remove: { index: discoveryIndexName(prefix, previous.generation), alias: discoveryAlias(prefix) } }]
+              ? [
+                  {
+                    remove: {
+                      index: discoveryIndexName(prefix, previous.generation),
+                      alias: discoveryAlias(prefix),
+                      ...(attempt ? { must_exist: true } : {}),
+                    },
+                  },
+                ]
               : []),
             { add: { index, alias: discoveryAlias(prefix) } },
           ],

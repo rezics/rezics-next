@@ -10,7 +10,7 @@ WITH input AS NOT MATERIALIZED (
   JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
 )
 SELECT r.id AS registration,b.bootstrap::text,d.read_definition::text AS definition,
-  d.release_digest,c.root AS enrollment_root,r.coverage_generation::text AS receiver_generation
+  d.release_digest,meaning.head AS release_head,c.root AS enrollment_root,r.coverage_generation::text AS receiver_generation
 FROM input i
 JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation)=(0,i.prefix,i.generation)
   AND g.state IN ('reconciling','ready') AND (g.index_uuid,g.incarnation)=(i.uuid,i.allocation)
@@ -32,7 +32,7 @@ JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definiti
 JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(0,d.source_id,d.configuration)
 JOIN core.partition p ON p.partition_no=0 AND p.write_state='active' AND p.epoch=b.owner_epoch AND p.epoch=s.owner_epoch
 JOIN LATERAL (
-  SELECT digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1
+  SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1
 ) meaning ON meaning.digest=d.release_digest
 JOIN search.public_filter_coverage_preparation c ON (c.partition_no,c.registration,c.bootstrap)=(0,r.id,b.bootstrap)
   AND (c.generation,c.root,c.definition,c.consumer)=(b.coverage_generation,b.coverage_root,d.read_definition,r.consumer)

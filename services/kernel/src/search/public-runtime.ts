@@ -51,9 +51,12 @@ import type { FacetAccessObservationPort } from './facet-access-port.ts';
 import { createScopedFacetApplication } from './scoped-facet-application.ts';
 import { createQueryPrivacyConsumer, type QueryPrivacyConsumer } from './query-privacy-consumer.ts';
 import { searchSourcePublicationApplication } from './source-publication-application.ts';
-import { defaultHomeDiscoveryPlan, readDiscoveryHomeEnrollment } from './discovery-candidate-coverage.ts';
+import {
+  defaultHomeDiscoveryPlan,
+  discoveryHomeRegistration,
+  type DiscoveryHomeRegistration,
+} from './discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
-import { withBoundedReadConnection } from '../database/pool.ts';
 
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
   pool: Pool;
@@ -87,11 +90,11 @@ export type DefaultPublicFilterRuntime = Readonly<{
     target: DiscoveryTarget,
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerJob | undefined>;
-  readDefaultHomeCandidateCoverage(
+  resolveDefaultHomeCandidateRegistration(
     target: DiscoveryTarget,
     registry: DiscoveryRegistry,
     context: PublicFilterConsumerContext,
-  ): Promise<Awaited<ReturnType<typeof readDiscoveryHomeEnrollment>>>;
+  ): Promise<DiscoveryHomeRegistration | undefined>;
   publication: SearchGenerationPublication;
   enrollPublication(
     job: GenerationPublicationJob,
@@ -618,7 +621,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         }
       });
     },
-    readDefaultHomeCandidateCoverage(target, registry, context) {
+    resolveDefaultHomeCandidateRegistration(target, registry, context) {
       return track(async () => {
         if (target.prefix !== config.prefix) return;
         const plan = defaultHomeDiscoveryPlan(registry);
@@ -628,12 +631,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         const capture = compileDiscoveryCapture(plan, registry, meaning.release);
         const resolved = await binding.resolve({ source, meaning, capture, readOnly: true }, context);
         if (resolved.status !== 'resolved') return;
-        return withBoundedReadConnection(
-          config.pool,
-          context.deadline,
-          async (client) => readDiscoveryHomeEnrollment(client, target, resolved.definition),
-          { deadlineError: () => new ProblemError('deadline_exceeded'), isUncertainSettledQueryError: () => true },
-        );
+        return discoveryHomeRegistration(target, resolved.definition);
       });
     },
     publication,

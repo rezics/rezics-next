@@ -10,7 +10,7 @@ import { homeDiscoverySelection } from '../content/feed-discovery.ts';
 import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from './discovery.ts';
 
 type CoverageTarget = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
-type HomeRegistration = { registration: string; consumer: string; definition: string };
+export type DiscoveryHomeRegistration = { registration: string; consumer: string; definition: string };
 
 export function defaultHomeDiscoveryPlan(registry: DiscoveryRegistry): DiscoveryConsumerCaptureInput | undefined {
   const { kinds, filter } = homeDiscoverySelection(undefined);
@@ -30,7 +30,7 @@ export function defaultHomeDiscoveryPlan(registry: DiscoveryRegistry): Discovery
 export async function readDiscoveryCandidateCoverage(
   client: Pick<PoolClient, 'query'>,
   target: CoverageTarget,
-  locator: string | HomeRegistration,
+  locator: string | DiscoveryHomeRegistration,
 ) {
   if (!target.uuid) return;
   const pin = typeof locator === 'string' ? undefined : locator;
@@ -39,6 +39,7 @@ export async function readDiscoveryCandidateCoverage(
     bootstrap: string;
     definition: string;
     release_digest: string;
+    release_head: number;
     enrollment_root: string;
     receiver_generation: string;
   }>(candidateCoverage.sql, [
@@ -55,11 +56,10 @@ export async function readDiscoveryCandidateCoverage(
 }
 
 /** Use the exact current Home definition resolved by Source and the installed enrollment identity. */
-export function readDiscoveryHomeEnrollment(
-  client: Pick<PoolClient, 'query'>,
+export function discoveryHomeRegistration(
   target: CoverageTarget,
   definition: Pick<CustodyDefinition, 'source' | 'meaning' | 'readDefinition'>,
-) {
+): DiscoveryHomeRegistration | undefined {
   if (!target.uuid || definition.source.partition !== 0) return;
   const { identity, consumer } = publicFilterRegistrationIdentity(
     {
@@ -71,9 +71,5 @@ export function readDiscoveryHomeEnrollment(
     },
     target.uuid,
   );
-  return readDiscoveryCandidateCoverage(client, target, {
-    registration: identity.id,
-    consumer: encode(consumer),
-    definition: definition.readDefinition,
-  });
+  return { registration: identity.id, consumer: encode(consumer), definition: definition.readDefinition };
 }
