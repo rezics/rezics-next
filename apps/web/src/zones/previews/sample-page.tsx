@@ -143,6 +143,7 @@ export type SampleWork = {
   category: string;
   summary: string;
   intent: string;
+  intents?: readonly string[];
   modes: readonly string[];
   platforms?: readonly string[];
   art?: string;

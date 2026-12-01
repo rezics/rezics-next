@@ -41,6 +41,38 @@ export const Index: Story = {
   parameters: { __id: 'pages-books-catalogue--anonymous-browse' },
 };
 export const Home: Story = {};
+export const HomeReadingDiscovery: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const topicLinks = within(await canvas.findByRole('navigation', { name: 'Browse by topic' }));
+    const reading = canvas.getByRole('region', { name: 'A chapter at a time' });
+    expect(reading.querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', '5:7');
+    const selection = canvas.getByRole('region', { name: 'Families and their cities' });
+    expect(selection.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(3);
+    expect(canvas.queryByRole('heading', { name: 'REZICS Desktop' })).not.toBeInTheDocument();
+
+    await userEvent.click(topicLinks.getByRole('link', { name: 'City life' }));
+    await canvas.findByRole('heading', { name: 'City life', level: 1 });
+    const results = within(canvas.getByRole('list', { name: 'Book results' }));
+    expect(results.getAllByRole('listitem')).toHaveLength(2);
+    await userEvent.click(results.getByRole('link', { name: 'Les Misérables' }));
+    await canvas.findByRole('heading', { name: 'Les Misérables', level: 1 });
+    await userEvent.click(canvas.getByRole('link', { name: 'Back to City life' }));
+    const returned = within(await canvas.findByRole('list', { name: 'Book results' }));
+    await waitFor(() => expect(returned.getByRole('link', { name: 'Les Misérables' }).closest('li')).toHaveFocus());
+    await userEvent.click(canvas.getByRole('link', { name: 'Back to home' }));
+    const city = within(await canvas.findByRole('navigation', { name: 'Browse by topic' })).getByRole('link', {
+      name: 'City life',
+    });
+    await waitFor(() => expect(city).toHaveFocus());
+
+    const guide = await canvas.findByRole('region', { name: 'Explore the classics' });
+    await userEvent.click(within(guide).getByRole('link', { name: 'Explore the classics' }));
+    await canvas.findByRole('heading', { name: 'Explore the classics', level: 1 });
+    expect(canvas.getByText('Follow the Rostovs and Bolkonskys through the Napoleonic wars.')).toBeVisible();
+  },
+};
 export const IndexBookReturn: Story = {
   name: 'Catalogue Book Return',
   tags: ['!dev', 'interaction'],
