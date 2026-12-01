@@ -316,6 +316,14 @@ export async function readOwnerOriginalPrefix(client: Client, accountId: string,
   return rows.map((row) => row.subjectId);
 }
 
+const ownerEntryTruthColumns = (
+  pinProjection: string,
+) => `e.state, e.owner_write_seq::text AS sequence, ${pinProjection} AS pin,
+    c.owner_write_seq::text AS "clearSequence"`;
+const ownerEntryTruthTables = `FROM (VALUES(1)) anchor(n)
+    LEFT JOIN library.entry e ON e.route=$1 AND e.account_id=$2 AND e.subject_id=$3
+    LEFT JOIN library.entry_clear c ON c.route=$1 AND c.account_id=$2 AND c.subject_id=$3`;
+const boundedOwnerPin = 'CASE WHEN octet_length(e.library_profile_pin::text)<=8192 THEN e.library_profile_pin END';
 const ownerOriginalTruthSQL = (
   pinProjection: string,
 ) => `SELECT (EXISTS(SELECT 1 FROM library.entry WHERE route=$1 AND account_id=$2 AND subject_id=$3) OR
@@ -333,49 +341,28 @@ const ownerOriginalTruthSQL = (
       AND x.deleted_at IS NULL AND (x.slot_no IS NULL OR x.assignment_id IS NULL)) AS "labelUnready",
     EXISTS(SELECT 1 FROM library.progress_session WHERE route=$1 AND account_id=$2 AND subject_id=$3 AND state <> 'retired') AS session,
     EXISTS(SELECT 1 FROM library.copy WHERE route=$1 AND account_id=$2 AND subject_id=$3 AND deletion_id IS NULL) AS copy,
-    e.state, e.owner_write_seq::text AS sequence, ${pinProjection} AS pin,
-    c.owner_write_seq::text AS "clearSequence"
-    FROM (VALUES(1)) anchor(n)
-    LEFT JOIN library.entry e ON e.route=$1 AND e.account_id=$2 AND e.subject_id=$3
-    LEFT JOIN library.entry_clear c ON c.route=$1 AND c.account_id=$2 AND c.subject_id=$3`;
+    ${ownerEntryTruthColumns(pinProjection)}
+    ${ownerEntryTruthTables}`;
 
 const OWNER_ORIGINAL_TRUTH_SQL = ownerOriginalTruthSQL('e.library_profile_pin');
 /** Private verification requires a wire-bounded pin. A larger live pin remains unproven. */
-export const BOUNDED_OWNER_ORIGINAL_TRUTH_SQL = ownerOriginalTruthSQL(
-  'CASE WHEN octet_length(e.library_profile_pin::text)<=8192 THEN e.library_profile_pin END',
-);
+export const BOUNDED_OWNER_ORIGINAL_TRUTH_SQL = ownerOriginalTruthSQL(boundedOwnerPin);
+export const BOUNDED_OWNER_ENTRY_WINNER_SQL = `SELECT ${ownerEntryTruthColumns(boundedOwnerPin)}
+    ${ownerEntryTruthTables}`;
 
-/** Native independent supports. Label parent liveness is checked even if directory cleanup is delayed. */
-export async function readOwnerOriginalTruth(
-  client: Client,
-  accountId: string,
-  original: string,
-  options?: { readonly boundedPin: true },
-) {
-  const { rows } = await client.query<{
-    entry: boolean;
-    label: boolean;
-    labelUnready: boolean;
-    session: boolean;
-    copy: boolean;
-    state: string | null;
-    sequence: string | null;
-    clearSequence: string | null;
-    pin: unknown;
-  }>(options?.boundedPin ? BOUNDED_OWNER_ORIGINAL_TRUTH_SQL : OWNER_ORIGINAL_TRUTH_SQL, [...key(accountId), original]);
-  const row = rows[0]!;
+type OwnerEntryTruthRow = {
+  state: string | null;
+  sequence: string | null;
+  clearSequence: string | null;
+  pin: unknown;
+};
+
+function ownerEntryTruth(original: string, row: OwnerEntryTruthRow) {
   const clear: { clear?: { sequence: bigint } } =
     row.clearSequence == null ? {} : { clear: { sequence: BigInt(row.clearSequence) } };
   return {
     original,
     ...clear,
-    presence: row.entry || row.label || row.session || row.copy || (row.labelUnready ? null : false),
-    families: {
-      entry: row.entry,
-      label: row.label || (row.labelUnready ? null : false),
-      session: row.session,
-      copy: row.copy,
-    },
     state:
       row.state === null
         ? null
@@ -386,10 +373,45 @@ export async function readOwnerOriginalTruth(
           },
   };
 }
+
+/** The independent foreign RAW replay already proves the other families. The winner pass reads
+ * the actual Entry, pin and ordered clear from their owning tables. */
+export async function readOwnerEntryWinnerTruth(client: Client, accountId: string, original: string) {
+  const { rows } = await client.query<OwnerEntryTruthRow>(BOUNDED_OWNER_ENTRY_WINNER_SQL, [
+    ...key(accountId),
+    original,
+  ]);
+  return ownerEntryTruth(original, rows[0]!);
+}
+
+/** Native independent supports. Label parent liveness is checked even if directory cleanup is delayed. */
+export async function readOwnerOriginalTruth(
+  client: Client,
+  accountId: string,
+  original: string,
+  options?: { readonly boundedPin: true },
+) {
+  const { rows } = await client.query<
+    OwnerEntryTruthRow & { entry: boolean; label: boolean; labelUnready: boolean; session: boolean; copy: boolean }
+  >(options?.boundedPin ? BOUNDED_OWNER_ORIGINAL_TRUTH_SQL : OWNER_ORIGINAL_TRUTH_SQL, [...key(accountId), original]);
+  const row = rows[0]!;
+  const { state, ...identity } = ownerEntryTruth(original, row);
+  return {
+    ...identity,
+    presence: row.entry || row.label || row.session || row.copy || (row.labelUnready ? null : false),
+    families: {
+      entry: row.entry,
+      label: row.label || (row.labelUnready ? null : false),
+      session: row.session,
+      copy: row.copy,
+    },
+    state,
+  };
+}
 export type OwnerOriginalTruth = Awaited<ReturnType<typeof readOwnerOriginalTruth>>;
 
 /** Clear is reduction evidence, independent of presence. Preserve every original live conflict. */
-export function currentOwnerState(originals: readonly OwnerOriginalTruth[]):
+export function currentOwnerState(originals: readonly ReturnType<typeof ownerEntryTruth>[]):
   | { status: 'unready'; reason: 'unsequenced' | 'unpinned' }
   | {
       status: 'complete';
