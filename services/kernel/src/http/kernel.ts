@@ -656,6 +656,7 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
   });
   payoutRoutes(app, {
     ...dependencies,
+    clock,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   const commercial = commerceRoutes(app, {
