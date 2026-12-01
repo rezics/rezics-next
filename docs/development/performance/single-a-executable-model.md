@@ -18,6 +18,8 @@ The [250 Âµs positive-directory alternative](#a-positive-only-directory-at-250-Â
 
 The Source-aware successor charges that third checkout for all 72 title shapes and charges it again on 79 exact restarts. Its conditional warm result is **47,244 / 9,445 / 6,292** timely originals with 66 clients. One additional device read on every Source checkout exhausts the 150-client issuer at 5.594285 s. Use the successor for sizing a design that returns the current attribution array. [Source-aware model and native discriminator](subject-detail-hydration.md)
 
+The December 1 best-effort closeout retains the verified Detail improvement and the measured limits of the Search and Create candidates. No current four-arm single-A throughput or steady two-lane publication rate was obtained. The ordinary-title and correlated-credit decisions use distinct inputs. [Relationship Search research and native cost limits](relationship-search.md)
+
 ### Which gains survive unrelated catalogue growth?
 
 | Operation | Evidence for the work bound | Remaining deciding constraint |
