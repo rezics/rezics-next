@@ -5307,6 +5307,25 @@ CREATE TABLE library.identity_epoch_foreign_follow_new_account (
 
 
 --
+-- Name: identity_epoch_foreign_follow_new_ack; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_new_ack (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    account_id uuid NOT NULL,
+    binding_digest text NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_check CHECK ((partition_no = (((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_unit_check CHECK ((unit > 0))
+);
+
+
+--
 -- Name: identity_epoch_foreign_follow_new_target; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -5379,13 +5398,35 @@ CREATE TABLE library.identity_epoch_foreign_follow_recipient (
     new_target_position bigint,
     new_target_transaction_id uuid,
     new_target_copy_transaction_id uuid,
+    new_target_copy_xid xid,
+    new_account_ack_epoch integer,
+    new_account_ack_position bigint,
+    new_account_ack_transaction_id uuid,
+    new_account_ack_copy_transaction_id uuid,
     CONSTRAINT identity_epoch_foreign_follow_new_account_shape CHECK ((((new_source_xid IS NULL) AND (new_account_partition IS NULL) AND (new_account_epoch IS NULL) AND (new_account_position IS NULL) AND (new_account_transaction_id IS NULL) AND (new_account_revision IS NULL) AND (new_account_eligible IS NULL) AND (new_copy_transaction_id IS NULL)) OR ((disposition = 'NEW'::text) AND (new_source_xid IS NOT NULL) AND (new_account_partition IS NOT NULL) AND (new_account_partition = (((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)) / 16)) AND (new_account_epoch IS NOT NULL) AND (new_account_epoch > 0) AND (new_account_position IS NOT NULL) AND (new_account_position > 0) AND (new_account_transaction_id IS NOT NULL) AND (new_account_revision IS NOT NULL) AND (new_account_revision > 0) AND (new_account_eligible IS NOT NULL) AND (new_copy_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_shape CHECK ((((new_target_copy_xid IS NULL) AND (new_account_ack_epoch IS NULL) AND (new_account_ack_position IS NULL) AND (new_account_ack_transaction_id IS NULL) AND (new_account_ack_copy_transaction_id IS NULL)) OR ((disposition = 'NEW'::text) AND (new_target_copy_transaction_id IS NOT NULL) AND (new_target_copy_xid IS NOT NULL) AND (new_account_ack_epoch IS NOT NULL) AND (new_account_ack_epoch > 0) AND (new_account_ack_position IS NOT NULL) AND (new_account_ack_position > 0) AND (new_account_ack_transaction_id IS NOT NULL) AND (new_account_ack_copy_transaction_id IS NOT NULL)))),
     CONSTRAINT identity_epoch_foreign_follow_new_target_shape CHECK ((((new_account_copy_xid IS NULL) AND (new_target_partition IS NULL) AND (new_target_epoch IS NULL) AND (new_target_position IS NULL) AND (new_target_transaction_id IS NULL) AND (new_target_copy_transaction_id IS NULL)) OR ((disposition = 'NEW'::text) AND (new_copy_transaction_id IS NOT NULL) AND (new_account_copy_xid IS NOT NULL) AND (new_target_partition IS NOT NULL) AND ((new_target_partition >= 0) AND (new_target_partition <= 4095)) AND (new_target_epoch IS NOT NULL) AND (new_target_epoch > 0) AND (new_target_position IS NOT NULL) AND (new_target_position > 0) AND (new_target_transaction_id IS NOT NULL) AND (new_target_copy_transaction_id IS NOT NULL)))),
     CONSTRAINT identity_epoch_foreign_follow_old_target_shape CHECK ((((source_xid IS NULL) AND (old_target_partition IS NULL) AND (old_target_epoch IS NULL) AND (old_target_position IS NULL) AND (old_target_transaction_id IS NULL) AND (old_copy_transaction_id IS NULL)) OR ((disposition = 'OLD'::text) AND (source_xid IS NOT NULL) AND (old_target_partition IS NOT NULL) AND ((old_target_partition >= 0) AND (old_target_partition <= 4095)) AND (old_target_epoch IS NOT NULL) AND (old_target_epoch > 0) AND (old_target_position IS NOT NULL) AND (old_target_position > 0) AND (old_target_transaction_id IS NOT NULL) AND (old_copy_transaction_id IS NOT NULL)))),
     CONSTRAINT identity_epoch_foreign_follow_recipient_blocked_home_check CHECK (((blocked_home >= 0) AND (blocked_home <= 4095))),
     CONSTRAINT identity_epoch_foreign_follow_recipient_check CHECK ((blocked_home <> partition_no)),
     CONSTRAINT identity_epoch_foreign_follow_recipient_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
     CONSTRAINT identity_epoch_foreign_follow_recipient_reason_check CHECK ((reason = ANY (ARRAY['foreign-owner'::text, 'foreign-target'::text])))
+);
+
+
+--
+-- Name: identity_epoch_foreign_follow_terminal; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_follow_terminal (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    delivery_transaction_id uuid CONSTRAINT identity_epoch_foreign_follow__delivery_transaction_id_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_terminal_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_terminal_unit_check CHECK ((unit > 0))
 );
 
 
@@ -5477,6 +5518,10 @@ CREATE TABLE library.identity_epoch_mapping_follow_original_handoff (
     old_target_dispatch_complete boolean DEFAULT false CONSTRAINT identity_epoch_old_follow_dispatch_nn NOT NULL,
     new_account_dispatch_complete boolean DEFAULT false CONSTRAINT identity_epoch_new_follow_dispatch_nn NOT NULL,
     new_target_dispatch_complete boolean DEFAULT false CONSTRAINT identity_epoch_new_target_dispatch_nn NOT NULL,
+    owner_follow_epoch integer,
+    owner_follow_position bigint,
+    owner_follow_transaction_id uuid,
+    owner_follow_copy_transaction_id uuid,
     CONSTRAINT identity_epoch_foreign_follow_owner_eof_shape CHECK ((((enrollment_xid IS NULL) AND (owner_eof_epoch IS NULL) AND (owner_eof_position IS NULL) AND (owner_eof_transaction_id IS NULL)) OR ((enrollment_xid IS NOT NULL) AND (owner_eof_epoch IS NOT NULL) AND (owner_eof_epoch > 0) AND (owner_eof_position IS NOT NULL) AND (owner_eof_position > 0) AND (owner_eof_transaction_id IS NOT NULL)))),
     CONSTRAINT identity_epoch_mapping_follow_original_h_mapping_position_check CHECK ((mapping_position > 0)),
     CONSTRAINT identity_epoch_mapping_follow_original_hand_mapping_epoch_check CHECK ((mapping_epoch > 0)),
@@ -5484,7 +5529,8 @@ CREATE TABLE library.identity_epoch_mapping_follow_original_handoff (
     CONSTRAINT identity_epoch_mapping_follow_original_handoff_check1 CHECK ((mapping_partition = (((get_byte(uuid_send(original), 10) * 256) + get_byte(uuid_send(original), 11)) / 16))),
     CONSTRAINT identity_epoch_mapping_follow_original_handoff_check2 CHECK ((mapping_partition <> partition_no)),
     CONSTRAINT identity_epoch_mapping_follow_original_handoff_job_epoch_check CHECK ((job_epoch > 0)),
-    CONSTRAINT identity_epoch_mapping_follow_original_handoff_unit_check CHECK ((unit > 0))
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_unit_check CHECK ((unit > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_owner_shape CHECK ((((owner_follow_epoch IS NULL) AND (owner_follow_position IS NULL) AND (owner_follow_transaction_id IS NULL) AND (owner_follow_copy_transaction_id IS NULL)) OR ((owner_follow_epoch IS NOT NULL) AND (owner_follow_epoch > 0) AND (owner_follow_position IS NOT NULL) AND (owner_follow_position > 0) AND (owner_follow_transaction_id IS NOT NULL) AND (owner_follow_copy_transaction_id IS NOT NULL))))
 );
 
 
@@ -8627,6 +8673,14 @@ ALTER TABLE ONLY library.identity_epoch_foreign_follow_new_account
 
 
 --
+-- Name: identity_epoch_foreign_follow_new_ack identity_epoch_foreign_follow_new_ack_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_new_ack
+    ADD CONSTRAINT identity_epoch_foreign_follow_new_ack_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, binding_digest);
+
+
+--
 -- Name: identity_epoch_foreign_follow_new_target identity_epoch_foreign_follow_new_target_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -8648,6 +8702,14 @@ ALTER TABLE ONLY library.identity_epoch_foreign_follow_old_target
 
 ALTER TABLE ONLY library.identity_epoch_foreign_follow_recipient
     ADD CONSTRAINT identity_epoch_foreign_follow_recipient_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, disposition, account_id);
+
+
+--
+-- Name: identity_epoch_foreign_follow_terminal identity_epoch_foreign_follow_terminal_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_follow_terminal
+    ADD CONSTRAINT identity_epoch_foreign_follow_terminal_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit);
 
 
 --
@@ -10483,6 +10545,13 @@ CREATE INDEX identity_epoch_foreign_follow_new_account_pending ON library.identi
 
 
 --
+-- Name: identity_epoch_foreign_follow_new_ack_pending; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_foreign_follow_new_ack_pending ON library.identity_epoch_foreign_follow_recipient USING btree (partition_no, job_id, job_epoch, unit, account_id) WHERE ((disposition = 'NEW'::text) AND (new_account_ack_transaction_id IS NULL));
+
+
+--
 -- Name: identity_epoch_foreign_follow_new_target_pending; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -10507,7 +10576,7 @@ CREATE INDEX identity_epoch_foreign_receiving_pending ON library.identity_epoch_
 -- Name: identity_epoch_mapping_follow_original_dispatch; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX identity_epoch_mapping_follow_original_dispatch ON library.identity_epoch_mapping_follow_original_handoff USING btree (partition_no, job_id, job_epoch, unit) WHERE (NOT new_target_dispatch_complete);
+CREATE INDEX identity_epoch_mapping_follow_original_dispatch ON library.identity_epoch_mapping_follow_original_handoff USING btree (partition_no, job_id, job_epoch, unit) WHERE (owner_follow_transaction_id IS NULL);
 
 
 --

@@ -44,6 +44,34 @@ type Candidate = {
   copy_epoch: number | null;
   copy_position: string | null;
 };
+export function foreignFollowNewTargetBinding(job: IdentityJobRef, input: ForeignFollowNewTargetSource): string {
+  const { account, accountCopy, revision, eligible } = input;
+  const accountBinding = foreignFollowNewAccountBinding(job, input);
+  return createHash('sha256').update(json({ accountBinding, account, accountCopy, revision, eligible })).digest('hex');
+}
+
+export function foreignFollowNewAccountCurrentArgs(job: IdentityJobRef, input: ForeignFollowNewTargetSource) {
+  const { account, accountId, unit, revision, eligible } = input;
+  const { original, terminal } = input.change;
+  return [
+    account.partition,
+    job.jobId,
+    job.epoch.toString(),
+    unit,
+    foreignFollowNewAccountBinding(job, input),
+    routeOf(accountId),
+    accountId,
+    original,
+    routeOf(terminal),
+    terminal,
+    account.epoch,
+    account.position.toString(),
+    account.transactionId,
+    revision,
+    eligible,
+  ];
+}
+
 const observed = new WeakMap<ForeignFollowNewTargetSource, { pool: Pool; job: IdentityJobRef }>();
 
 /** Bind the original's committed account-copy transaction, without relying on the job-home cursor alone. */
@@ -148,30 +176,10 @@ export async function applyForeignFollowNewTarget(
     return false;
   const { run, context } = frame;
   const deadline = context.deadline;
-  const accountBinding = foreignFollowNewAccountBinding(job, input);
   const current = await withMappingFollowWork(frame, accountWork, () =>
     withReadTransaction(
       pool,
-      async (tx) =>
-        (
-          await tx.query(accountCurrent.sql, [
-            account.partition,
-            job.jobId,
-            job.epoch.toString(),
-            unit,
-            accountBinding,
-            accountRoute,
-            accountId,
-            original,
-            targetRoute,
-            terminal,
-            account.epoch,
-            account.position.toString(),
-            account.transactionId,
-            revision,
-            eligible,
-          ])
-        ).rowCount === 1,
+      async (tx) => (await tx.query(accountCurrent.sql, foreignFollowNewAccountCurrentArgs(job, input))).rowCount === 1,
       deadline,
     ),
   );
@@ -196,9 +204,7 @@ export async function applyForeignFollowNewTarget(
     return reopened?.value ?? false;
   }
   const target = partitionOf(targetRoute);
-  const binding = createHash('sha256')
-    .update(json({ accountBinding, account, accountCopy, revision, eligible }))
-    .digest('hex');
+  const binding = foreignFollowNewTargetBinding(job, input);
   const key = [target, job.jobId, job.epoch.toString(), unit, binding];
   const outcome = await withMappingFollowWork(
     frame,
