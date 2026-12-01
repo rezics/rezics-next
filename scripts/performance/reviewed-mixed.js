@@ -15,6 +15,10 @@ new SharedArray('reviewed mixed workload', () => {
       workload.publishedCutSha256 !== published.cutSha256)
     throw new Error('Reviewed mixed publication cut differs');
 
+  for (const key of ['arm', 'commit', 'tree', 'archiveManifestSha256']) {
+    if (!published.armSource?.[key] || workload.armSource?.[key] !== published.armSource[key])
+      throw new Error('Reviewed mixed serving source differs at ' + key);
+  }
   const report = JSON.parse(handleSummary({ metrics: {} }).stdout);
   for (const key of [
     'actorAndSubjectSha256', 'publicCorpusSha256', 'detailReferenceSha256', 'searchOrderSha256',
