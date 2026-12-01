@@ -1,5 +1,5 @@
 import { useLoaderData, useLocation, useParams, useRouter, useRouterState } from '@tanstack/react-router';
-import { ContentEditionPage, type ContentEditionReturnOrigin } from './edition-view';
+import { ContentEditionReader, type ContentEditionReturnOrigin } from './edition-view';
 import {
   useBuyerCurrentOrigin,
   purchaseReaderOriginFromState,
@@ -39,12 +39,12 @@ function EditionComposition({
   onRetry,
 }: {
   editionId: string;
-  page: Parameters<typeof ContentEditionPage>[0]['page'];
+  page: Parameters<typeof ContentEditionReader>[0]['page'];
   retrying: boolean;
   origin: PurchaseReaderOrigin | undefined;
   onRetry: () => void;
 }) {
-  if (!origin) return <ContentEditionPage editionId={editionId} page={page} retrying={retrying} onRetry={onRetry} />;
+  if (!origin) return <ContentEditionReader editionId={editionId} page={page} retrying={retrying} onRetry={onRetry} />;
   return (
     <CurrentPurchaseOriginEdition
       editionId={editionId}
@@ -67,7 +67,7 @@ function CurrentPurchaseOriginEdition({
 }: {
   editionId: string;
   locale: string;
-  page: Parameters<typeof ContentEditionPage>[0]['page'];
+  page: Parameters<typeof ContentEditionReader>[0]['page'];
   retrying: boolean;
   origin: PurchaseReaderOrigin;
   onRetry: () => void;
@@ -89,7 +89,7 @@ function CurrentPurchaseOriginEdition({
     ? { kind: origin.kind, href: purchaseReaderOriginHref(origin) }
     : undefined;
   return (
-    <ContentEditionPage
+    <ContentEditionReader
       editionId={editionId}
       page={page}
       retrying={retrying}
