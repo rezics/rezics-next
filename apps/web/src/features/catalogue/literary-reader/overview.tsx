@@ -85,7 +85,13 @@ export function LiteraryOverviewDestinations({
       <ul className="divide-y divide-border">
         {(hostedReader || shelfType) && (
           <li className="flex flex-wrap gap-x-6">
-            {hostedReader && <HostedBookSubjectReaderLink subjectId={subject} locale={locale} />}
+            {hostedReader && (
+              <HostedBookSubjectReaderLink
+                subjectId={subject}
+                locale={locale}
+                workReturn={literaryAddress({ id: subject, label, locale, view: 'overview', realm, context })}
+              />
+            )}
             {shelfType && <BookShelfLink locale={locale} type={shelfType} />}
           </li>
         )}

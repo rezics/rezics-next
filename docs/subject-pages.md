@@ -163,6 +163,11 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Read a literary work
 
+Hosted Book entry links carry the admitted public work address. A chapter opened from the online Contents tab
+returns to that tab on the same Subject and retains its current window. A chapter opened inside an inline
+published volume returns to the volume's exact membership row in the original literary or manga Contents view.
+The hosted chapter body and hosted Contents kept by the reader retain their own exact addresses.
+
 Book Overview keeps the shelf state and collection shortcut together. Library options disclose progress, copies
 and public collections. More → Book language offers admitted synopsis languages and updates the displayed title
 and synopsis without changing the interface locale. Reviews use unboxed rows, a linked title, a collapsible

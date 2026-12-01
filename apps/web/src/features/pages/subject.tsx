@@ -98,6 +98,7 @@ import { ViewTabs, viewNavigationHref, type ViewTabLabels } from './view-tabs';
 import { ReadingCommunity } from './reading-community';
 import { SubjectPurchaseSlot } from './subject-slots';
 import { BookContentsFormats } from './book-contents-formats';
+import { bookContentsChaptersFragment } from './subject-visit-return';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
   SubjectCommunityContext,
@@ -625,6 +626,11 @@ export function SubjectPage({
         return `${url.pathname}${url.search}${url.hash}`;
       })()
     : '';
+  const bookContentsAddress = view === 'contents' ? currentAddress || mangaReturn || literaryReturn : undefined;
+  const bookContentsReturn = bookContentsAddress
+    ? subjectVisitReturn(`${bookContentsAddress.split('#', 1)[0]}${bookContentsChaptersFragment}`, locale)
+    : undefined;
+  const returningToBookChapters = currentAddress === bookContentsReturn;
   const recipeReturnInput = useMemo(() => parseRecipeCurrentReturn(currentAddress, locale), [currentAddress, locale]);
   const recipeReturn = recipeReturnInput.kind === 'valid' ? recipeReturnInput.value : undefined;
   const recipeReturnState = recipeReturn
@@ -1491,15 +1497,23 @@ export function SubjectPage({
                   )}
                   {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
                     <BookContentsFormats
-                      key={JSON.stringify([bookRead.subject.id, page.context?.id, realm, readingAdmission])}
+                      key={JSON.stringify([
+                        bookRead.subject.id,
+                        page.context?.id,
+                        realm,
+                        readingAdmission,
+                        returningToBookChapters,
+                      ])}
                       subjectId={bookRead.subject.id}
                       locale={locale}
+                      workReturn={bookContentsReturn}
                       onlineFirst={
-                        (bookRead.subject.type === 'schema:Book' ||
+                        returningToBookChapters ||
+                        ((bookRead.subject.type === 'schema:Book' ||
                           bookRead.subject.type === 'schema:PublicationVolume') &&
-                        profileRelationWindows(page).every(
-                          ({ status, rows, next }) => status === 200 && rows.length === 0 && !next,
-                        )
+                          profileRelationWindows(page).every(
+                            ({ status, rows, next }) => status === 200 && rows.length === 0 && !next,
+                          ))
                       }
                       kind={
                         mangaSubject
