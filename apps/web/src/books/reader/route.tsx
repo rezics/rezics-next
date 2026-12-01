@@ -450,33 +450,27 @@ export function HostedBookVisitView({
   ) : null;
   if (visit.state !== 'ready') {
     const search = location?.search;
-    const contents = !!location && (search?.view === 'contents' || (search?.view === undefined && !search?.occurrence));
+    const contents = search && (search.view === 'contents' || (search.view === undefined && !search.occurrence));
     const first =
       location && contents
-        ? withBookCatalogueReturn(
-            hostedBookHref(location.catalogueId, locale, {
-              release: search?.release,
-              occurrence: search?.occurrence,
-              subject: search?.subject,
-              view: 'contents',
-              parent: search?.parent,
-            }),
-            catalogueReturn,
-          )
+        ? hostedBookHref(location.catalogueId, locale, {
+            ...search,
+            view: 'contents',
+            cursor: undefined,
+            returnParent: undefined,
+            returnCursor: undefined,
+          })
         : null;
     const chapter =
-      location && contents && search?.occurrence
-        ? withBookCatalogueReturn(
-            hostedBookHref(location.catalogueId, locale, {
-              release: search.release,
-              occurrence: search.occurrence,
-              subject: search.subject,
-              view: 'chapter',
-              returnParent: search.parent,
-              returnCursor: search.cursor,
-            }),
-            catalogueReturn,
-          )
+      location && contents && search.occurrence
+        ? hostedBookHref(location.catalogueId, locale, {
+            ...search,
+            view: 'chapter',
+            parent: undefined,
+            cursor: undefined,
+            returnParent: search.parent,
+            returnCursor: search.cursor,
+          })
         : null;
     return (
       <section className="mx-auto grid max-w-3xl gap-4 px-4 py-8" lang={locale} data-slot="hosted-book-visit">
@@ -599,22 +593,24 @@ export function HostedBookVisitView({
               ),
             }
           : {})}
-        {...(subjectId && viewer.kind === 'session'
+        {...(viewer.kind === 'session' && (subjectId || visit.address.kind === 'chapter')
           ? {
               renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => {
                 const chapter = page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
                 return (
                   <>
-                    <HostedBookCheckpoint
-                      subjectId={subjectId}
-                      viewer={viewer.subject}
-                      page={page}
-                      position={position}
-                      locale={locale}
-                      isCurrent={isCurrent}
-                      reload={reload}
-                      navigate={navigate}
-                    />
+                    {subjectId && (
+                      <HostedBookCheckpoint
+                        subjectId={subjectId}
+                        viewer={viewer.subject}
+                        page={page}
+                        position={position}
+                        locale={locale}
+                        isCurrent={isCurrent}
+                        reload={reload}
+                        navigate={navigate}
+                      />
+                    )}
                     {chapter && page.kind === 'chapter' && (
                       <>
                         <AccountPassageBookmarks
