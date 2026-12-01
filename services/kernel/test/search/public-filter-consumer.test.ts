@@ -1167,14 +1167,16 @@ test('native refresh controls cover explicit refresh and genuine bulk wait_for c
   }
 }, 600_000);
 
-test('ordinary capture enrolls one bounded group per repair and opens the sealed cut on its next turn', async () => {
+test('ordinary capture enrolls one bounded group per repair and retains one PIT when sealed-cut openers race', async () => {
   const n = await setup();
   try {
     const author = await n.f.create();
     const plan = positive(author);
     const opening = await n.operations.capture({ plan, snapshot: 'pit' }, context());
     if (opening.status !== 'preparing') throw new Error('Expected a retained registration for the new query');
-    const { rows: [cut] } = await n.f.db.pool.query<{ id: string; position: number }>(
+    const {
+      rows: [cut],
+    } = await n.f.db.pool.query<{ id: string; position: number }>(
       'SELECT bootstrap::text AS id, coverage_after AS position FROM semantic.public_filter_bootstrap WHERE read_definition=$1',
       [opening.repair.consumer.readDefinition],
     );
@@ -1183,7 +1185,9 @@ test('ordinary capture enrolls one bounded group per repair and opens the sealed
     while (position < 4096) {
       const step = await capturedStep(n.f.db, () => n.operations.repairStep(opening.repair, context()));
       expect(step.status).toBe('progress');
-      const { rows: [after] } = await n.f.db.pool.query<{ account: number; coverage: number }>(
+      const {
+        rows: [after],
+      } = await n.f.db.pool.query<{ account: number; coverage: number }>(
         'SELECT account_after AS account, coverage_after AS coverage FROM semantic.public_filter_bootstrap WHERE bootstrap=$1',
         [cut.id],
       );
@@ -1193,7 +1197,9 @@ test('ordinary capture enrolls one bounded group per repair and opens the sealed
       expect(after.coverage - position).toBeLessThanOrEqual(16);
       position = after.coverage;
     }
-    const { rows: [enrolled] } = await n.f.db.pool.query(
+    const {
+      rows: [enrolled],
+    } = await n.f.db.pool.query(
       `SELECT count(*)::integer AS homes, count(DISTINCT partition_no)::integer AS distinct_homes,
               bool_and(complete AND receipt IS NOT NULL) AS complete
        FROM semantic.public_filter_home_enrollment WHERE bootstrap=$1`,
@@ -1202,13 +1208,27 @@ test('ordinary capture enrolls one bounded group per repair and opens the sealed
     expect(enrolled).toEqual({ homes: 4096, distinct_homes: 4096, complete: true });
     const bootstrap = '0:' + cut.id;
     expect((await n.binding.recover({ bootstrap }, context())).status).toBe('begun');
-    const continuation = await n.operations.repairStep(opening.repair, context());
-    expect(['progress', 'settled']).toContain(continuation.status);
+    const continuations = await Promise.all([
+      n.operations.repairStep(opening.repair, context()),
+      n.operations.repairStep(opening.repair, context()),
+    ]);
+    expect(continuations.some(({ status }) => status === 'progress' || status === 'settled')).toBe(true);
     const adopted = await n.binding.recover({ bootstrap }, context());
     if (adopted.status !== 'adopted') throw new Error('Expected the original sealed bootstrap to adopt its PIT');
     expect(adopted.bootstrap.id).toBe(bootstrap);
     expect(adopted.queried.snapshot.kind).toBe('pit');
     expect(adopted.queried.consumer).toEqual(opening.repair.consumer);
+    if (adopted.queried.snapshot.kind !== 'pit') throw new Error('Expected a physical PIT');
+    const retained = await n.f.db.pool.query(
+      `SELECT o.observation, p.locator
+       FROM search.public_filter_observation o
+       JOIN search.public_filter_pit p USING (partition_no, observation)
+       WHERE o.partition_no=0 AND o.covered=$1 AND o.state='open' AND p.state='owned'`,
+      [JSON.stringify(adopted.bootstrap.covered)],
+    );
+    expect(retained.rows).toEqual([
+      { observation: adopted.queried.snapshot.observation, locator: adopted.queried.snapshot.pit },
+    ]);
   } finally {
     await n.close();
   }
