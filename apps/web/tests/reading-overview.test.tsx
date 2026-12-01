@@ -316,9 +316,10 @@ test('shelf links preserve admitted names and languages while both literary cons
     <LiteraryOverviewDestinations
       locale="en"
       subject={fixture.identity.id}
+      label={fixture.identity.title}
       hostedReader
       shelfType="schema:Book"
-      views={['contents', 'editions', 'relations']}
+      views={[{ view: 'contents' }, { view: 'editions' }, { view: 'relations' }]}
     />,
   );
   for (const html of [reader, overview]) {
@@ -330,6 +331,47 @@ test('shelf links preserve admitted names and languages while both literary cons
     'href="/en/library?type=schema%3APerson"',
   );
   expect(renderToStaticMarkup(<BookShelfLink locale="en" type="not a Type" />)).toBe('');
+});
+
+test('literary Explore uses one current canonical address and only the supplied counts for each destination', async () => {
+  const { html: page, fixture } = await renderPage('book');
+  const explore = page.match(/<nav [^>]*data-slot="literary-overview-destinations"[^>]*>.*?<\/nav>/s)?.[0];
+  const editions = literaryAddress({
+    id: fixture.identity.id,
+    label: fixture.identity.title,
+    locale: 'en',
+    view: 'editions',
+    context: fixture.page.context,
+  });
+  expect(explore).toContain(`href="${editions}"`);
+
+  const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000804';
+  const context = { id: realm, population: { kind: 'realm' as const, id: realm, title: 'Literary Realm' } };
+  const html = renderToStaticMarkup(
+    <LiteraryOverviewDestinations
+      locale="en"
+      subject={fixture.identity.id}
+      label="The River Cycle"
+      series
+      realm={realm}
+      context={context}
+      views={[
+        { view: 'contents', count: { value: 8, relation: 'exact' } },
+        { view: 'editions', count: { value: 1234, relation: 'lower_bound' } },
+        { view: 'relations' },
+      ]}
+    />,
+  );
+  const path = `/en/subjects/${fixture.identity.id}/the-river-cycle`;
+  const query = `?realm=${realm}&amp;context=${realm}`;
+  expect(html).toContain(`href="${path}/contents${query}#literary-reader"`);
+  expect(html).toContain(`href="${path}/editions${query}#literary-reader"`);
+  expect(html).toContain(`href="${path}/relations${query}"`);
+  expect(html).toContain(m.book_contents_published_volumes());
+  expect(html).toContain('>8</span>');
+  expect(html).toContain('>1,234+</span>');
+  expect(html.match(/tabular-nums/g)).toHaveLength(2);
+  expect(html).not.toMatch(/(?:cursor|node|history)=/);
 });
 
 test('compact Game and Anime readers keep their native facts, natural dates and detailed destinations', async () => {

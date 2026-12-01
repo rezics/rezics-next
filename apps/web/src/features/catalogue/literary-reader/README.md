@@ -13,7 +13,8 @@ uses the native Library's sign-in, preferences and private action lifetimes. Ret
 no shelf handoff; no work mapping replaces the selected Edition or Series identity.
 
 Overview keeps the composition-owned cover, title, synopsis, available rating/review entry and essential facts.
-Its concise destination links start existing full views without a preview node or cursor. Open neutral sections,
+Its concise destination links use the current Subject title and supplied view counts. They open existing full views
+without a preview node or cursor, and name the Series membership view Published volumes. Open neutral sections,
 separators and whitespace carry the hierarchy in both themes; names and long descriptions expand in place.
 The Subject header appears once. Native tabs stay with the page shell.
 Contents and Editions keep the shared Subject identity and tabs, repeat the supplied description for orientation,
