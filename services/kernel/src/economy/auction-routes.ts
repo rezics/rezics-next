@@ -209,7 +209,7 @@ export function economyAuctionRoutes(
     read: (port: EconomyAuctionPort, input: AuctionPageRequest) => Promise<AuctionPageResult>,
   ) {
     return run(ctx, async (port, request) => {
-      const limit = query.limit ?? 20;
+      const limit = Number(query.limit ?? 20);
       const binding: ListCursorBinding = {
         route: 'GET ' + path,
         viewer: request.accountId.toLowerCase(),
