@@ -12,15 +12,7 @@ import {
 import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogTitle,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AuthDepartureDialog } from './auth-departure-dialog';
 import { AuthButton as Button } from './button';
 import { AuthPage } from './frame';
 import { ErrorAlert } from './alert';
@@ -607,44 +599,33 @@ function RenameReview({
           </Button>
         </div>
       </AuthPage>
-      <AlertDialog
+      <AuthDepartureDialog
         open={blocker?.status === 'blocked'}
-        onOpenChange={(open) => {
-          if (!open) stay();
+        title={m.auth_rename_departure_heading()}
+        description={
+          outcome === 'unknown' || attempt.current?.submitted
+            ? m.auth_rename_departure_pending()
+            : m.auth_rename_departure_unsent()
+        }
+        ref={departureDialog}
+        onKeyDownCapture={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            stay();
+          }
         }}
-      >
-        <AlertDialogContent
-          ref={departureDialog}
-          onKeyDownCapture={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              stay();
-            }
-          }}
-          finalFocus={() => {
-            if (focusAfterStay.current) {
-              focusAfterStay.current = false;
-              (input.current ?? reviewFocus.current)?.focus();
-              return false;
-            }
-          }}
-        >
-          <AlertDialogTitle>{m.auth_rename_departure_heading()}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {outcome === 'unknown' || attempt.current?.submitted
-              ? m.auth_rename_departure_pending()
-              : m.auth_rename_departure_unsent()}
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-stay onClick={stay}>
-              {m.auth_rename_stay()}
-            </AlertDialogCancel>
-            <AlertDialogAction data-leave onClick={leave}>
-              {m.auth_rename_leave()}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onStay={stay}
+        onLeave={leave}
+        stayLabel={m.auth_rename_stay()}
+        leaveLabel={m.auth_rename_leave()}
+        finalFocus={() => {
+          if (focusAfterStay.current) {
+            focusAfterStay.current = false;
+            (input.current ?? reviewFocus.current)?.focus();
+            return false;
+          }
+        }}
+      />
     </>
   );
 }
