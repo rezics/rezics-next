@@ -8,6 +8,7 @@ import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueRe
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft } from 'lucide-react';
 import { BookPublicationsList } from './book-publications-list';
+import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
@@ -313,6 +314,7 @@ export function HostedBookVisitView({
   if (chooser) {
     const page = visit.state === 'catalogues' ? visit.page : null;
     const previous = coordinates.catalogues.previous(chooser.cursor);
+    const next = page?.nextCursor;
     const href = (cursor: string | null) => hostedBookSubjectHref(chooser.subjectId, locale, cursor ?? undefined);
     const traverse = (
       event: MouseEvent<HTMLAnchorElement>,
@@ -381,45 +383,37 @@ export function HostedBookVisitView({
             <p className="text-sm text-muted-foreground">{m.book_reader_catalogues_recovery({}, options)}</p>
           </>
         )}
-        {!page || previous || chooser.cursor !== null || page.nextCursor ? (
-          <nav aria-label={m.book_reader_catalogues_heading({}, options)} className="flex min-w-0 flex-wrap gap-3">
-            {!page ? (
-              <Button
-                variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
-                onClick={(event) => {
-                  coordinates.captureCatalogueFocus(null, event.detail === 0);
-                  reload();
-                }}
-              >
-                {m.book_reader_retry({}, options)}
-              </Button>
-            ) : null}
-            {previous ? (
-              <a
-                className={linkClass}
-                href={href(previous.cursor)}
-                onClick={(event) => traverse(event, previous.cursor, 'exact')}
-              >
-                {m.book_reader_catalogues_previous({}, options)}
-              </a>
-            ) : null}
-            {chooser.cursor !== null || !page ? (
-              <a className={linkClass} href={href(null)} onClick={(event) => traverse(event, null, 'first')}>
-                {m.book_reader_catalogues_first({}, options)}
-              </a>
-            ) : null}
-            {page?.nextCursor ? (
-              <a
-                className={linkClass}
-                href={href(page.nextCursor)}
-                onClick={(event) => traverse(event, page.nextCursor, 'next')}
-              >
-                {m.book_reader_catalogues_more({}, options)}
-              </a>
-            ) : null}
-          </nav>
-        ) : null}
+        <ContentsPagination
+          locale={locale}
+          publications
+          label={m.book_reader_catalogues_heading({}, options)}
+          actions={[
+            !page && {
+              kind: 'retry',
+              onClick: (event) => {
+                coordinates.captureCatalogueFocus(null, event.detail === 0);
+                reload();
+              },
+            },
+            previous && {
+              kind: 'previous',
+              href: href(previous.cursor),
+              onClick: (event) => traverse(event, previous.cursor, 'exact'),
+            },
+            (chooser.cursor !== null || !page) && {
+              kind: 'first',
+              href: href(null),
+              onClick: (event) => traverse(event, null, 'first'),
+            },
+            next
+              ? {
+                  kind: 'more',
+                  href: href(next),
+                  onClick: (event) => traverse(event, next, 'next'),
+                }
+              : null,
+          ]}
+        />
       </section>
     );
   }

@@ -1,12 +1,12 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { AnonymousSessionContext, useSession } from '../../session/query';
 import { BookPublicationsList } from './book-publications-list';
 import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
+import { ContentsPagination } from './contents-pagination';
 import type { HostedPage, HostedRead } from './native-api';
 import {
   hostedSubjectChapterHref,
@@ -97,31 +97,18 @@ function WindowControls<T extends { nextCursor: string | null }>({
   if (result.state === 'loading') return null;
   const next = result.state === 'ready' ? result.value.nextCursor : null;
   const failed = result.state !== 'ready';
-  if (!next && !canGoBack && !cursor && !failed) return null;
-  const options = { locale };
   return (
-    <div className="flex flex-wrap gap-1 py-2">
-      {canGoBack ? (
-        <Button type="button" variant="ghost" size="sm" onClick={window.back}>
-          {catalogues ? m.book_reader_catalogues_previous({}, options) : m.book_reader_previous_page({}, options)}
-        </Button>
-      ) : null}
-      {cursor ? (
-        <Button type="button" variant="ghost" size="sm" onClick={window.first}>
-          {catalogues ? m.book_reader_catalogues_first({}, options) : m.book_reader_first_page({}, options)}
-        </Button>
-      ) : null}
-      {failed ? (
-        <Button type="button" variant="outline" size="sm" onClick={window.retry}>
-          {m.book_reader_retry({}, options)}
-        </Button>
-      ) : null}
-      {next ? (
-        <Button type="button" variant="outline" size="sm" onClick={() => window.forward(next)}>
-          {catalogues ? m.book_reader_catalogues_more({}, options) : m.book_reader_more({}, options)}
-        </Button>
-      ) : null}
-    </div>
+    <ContentsPagination
+      locale={locale}
+      publications={catalogues}
+      className="py-2"
+      actions={[
+        canGoBack && { kind: 'previous', onClick: window.back },
+        cursor !== null && { kind: 'first', onClick: window.first },
+        failed && { kind: 'retry', onClick: window.retry },
+        next ? { kind: 'more', onClick: () => window.forward(next) } : null,
+      ]}
+    />
   );
 }
 
