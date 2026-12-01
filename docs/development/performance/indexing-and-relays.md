@@ -2,6 +2,10 @@
 
 [Runtime performance index](README.md) · [Search capability acceptance](../../goals/search.capabilities.md)
 
+## Duplicate public Book inputs across the two ordinary indexes
+
+In the two retained physical indexes, all 3,498 Book pairs had equal values for every field of the ordinary Subject document. Discovery added six fields. The two publishers used different source positions for 3,463 Books, in both possible orders. Both implementations read the native credit-enriched Subject source. A credit edit in another home can change that input at an unchanged Book position. Only two already eligible requests for the same fresh owner read could share the work directly. Each physical writer still owes its own versioned write, settlement and checkpoint. The per-Book schedule does not establish a positive rate of such joint requests. The capacity model credits zero savings until common source-read residence and the first writer's own cost are measured. [Native bodies, source owners and counterexample](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/cross-lane-source/decision.md)
+
 ## Ordinary publication: the resource budget cannot meet the target at observed cost
 
 In the registered diagnostic at 350 offered requests/s, 166 durable Book births were correlated with both index
