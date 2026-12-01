@@ -4,6 +4,7 @@ import {
   HOSTED_READING_POSITION_BLOCK_MAX,
   HOSTED_READING_POSITION_OFFSET_MAX,
   type HostedReadingAddress,
+  type HostedProgressSource,
   type HostedReadingClearInput,
   type HostedReadingDocumentPosition,
   type HostedReadingSaveInput,
@@ -74,6 +75,41 @@ export function parseHostedReadingPosition(value: unknown): HostedReadingDocumen
   )
     throw new ProblemError('invalid_request');
   return { blockId: value.blockId, offset: value.offset as number };
+}
+
+export function validateHostedProgressSource(value: unknown): HostedProgressSource {
+  if (!record(value)) throw new ProblemError('invalid_request');
+  const {
+    catalogueId,
+    publicationRevisionId,
+    occurrenceId,
+    bodyLanguage,
+    targetPostId,
+    targetRevisionId,
+    targetSha256,
+    ...other
+  } = value;
+  if (
+    Object.keys(other).length ||
+    !hostedReadingUuid(catalogueId) ||
+    !hostedReadingUuid(publicationRevisionId) ||
+    !hostedReadingUuid(occurrenceId) ||
+    (bodyLanguage !== undefined && !isHostedReadingBodyLanguage(bodyLanguage)) ||
+    !hostedReadingUuid(targetPostId) ||
+    !hostedReadingUuid(targetRevisionId) ||
+    typeof targetSha256 !== 'string' ||
+    !DIGEST.test(targetSha256)
+  )
+    throw new ProblemError('invalid_request');
+  return {
+    catalogueId,
+    publicationRevisionId,
+    occurrenceId,
+    ...(bodyLanguage === undefined ? {} : { bodyLanguage }),
+    targetPostId,
+    targetRevisionId,
+    targetSha256,
+  };
 }
 
 export function validateHostedReadingSave(value: unknown): HostedReadingSaveInput {

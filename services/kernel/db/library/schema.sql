@@ -6828,6 +6828,7 @@ CREATE TABLE library.progress_session (
     reading_insights_initialized boolean DEFAULT false NOT NULL,
     journal_assessment_presence text DEFAULT 'absent'::text,
     reading_insights_assessment_initialized boolean DEFAULT false CONSTRAINT progress_session_reading_insights_assessment_initializ_not_null NOT NULL,
+    hosted_source jsonb,
     CONSTRAINT progress_session_additional_measures_check CHECK (
 CASE
     WHEN (jsonb_typeof(additional_measures) = 'array'::text) THEN ((jsonb_array_length(additional_measures) <= 7) AND (octet_length((additional_measures)::text) <= 4096) AND ((mode = 'scalar_amount'::text) OR (additional_measures = '[]'::jsonb)))

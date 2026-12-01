@@ -1,5 +1,6 @@
 /** Pure progress-operation bound arithmetic. SQL texts arrive as catalog values; this module imports none of them. */
 
+import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import { BOUND_AXES, declareBound, repeatBound, sumBounds, type Bound } from '@rezics/bounds';
 import {
   SESSION_LIMITS,
@@ -45,6 +46,17 @@ const session = {
   transactionId: uuid,
   additionalMeasures: [],
 };
+const hostedSourceBytes = size({
+  hostedSource: {
+    catalogueId: uuid,
+    publicationRevisionId: uuid,
+    occurrenceId: uuid,
+    bodyLanguage: text(MAX_LANGUAGE_KEY_LENGTH),
+    targetPostId: uuid,
+    targetRevisionId: uuid,
+    targetSha256: 'f'.repeat(64),
+  },
+});
 const sessionBytes = size(session) + 6 * 4096;
 const responseSessionBytes = sessionBytes + size({ measures: [measure] });
 const journalBytes = size({
@@ -127,7 +139,7 @@ function pinBytes(releaseBytes: number) {
 }
 
 function factBytes(releaseBytes: number) {
-  return sessionBytes + size({ libraryProfilePin: null }) + pinBytes(releaseBytes);
+  return sessionBytes + size({ libraryProfilePin: null }) + pinBytes(releaseBytes) + hostedSourceBytes;
 }
 
 function projectedMeaningBytes(releaseBytes: number) {
@@ -553,7 +565,9 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
 
   function sessionPresentationWork(measures: number, sessions = 1): Bound {
     return repeatBound(
-      sessionBytesWork(responseSessionBytes + pinBytes(releaseBytes) + (1 + measures) * 6 * releaseBytes),
+      sessionBytesWork(
+        responseSessionBytes + hostedSourceBytes + pinBytes(releaseBytes) + (1 + measures) * 6 * releaseBytes,
+      ),
       sessions,
     );
   }
