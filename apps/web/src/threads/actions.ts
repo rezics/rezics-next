@@ -50,7 +50,9 @@ export type PostCreated = NonNullable<Awaited<ReturnType<ThreadResource['posts']
 export type CreatedPost = PostCreated['post'];
 export type CurrentPost = NonNullable<Awaited<ReturnType<PostResource['get']>>['data']>['post'];
 export type RevisedPost = NonNullable<Awaited<ReturnType<PostResource['revisions']['post']>>['data']>['post'];
-export type EditFailure = WriteFailure | { ok: false; reason: 'stale'; currentPost?: CurrentPost };
+export type EditFailure =
+  | WriteFailure
+  | { ok: false; reason: 'stale'; currentPost?: CurrentPost; currentTitle?: string };
 
 function validateMediaIds(input: object): string[] | undefined {
   if (!('mediaIds' in input) || input.mediaIds === undefined) return undefined;
@@ -320,6 +322,7 @@ function validateEdit(input: unknown): RevisePostInput {
     title = input.title;
   }
   const visibility = validateRevisionVisibility(input);
+  const readCurrentDiscussionTitle = 'readCurrentDiscussionTitle' in input && input.readCurrentDiscussionTitle === true;
   // Publishing can submit an already reviewed native Text snapshot without changing its bytes.
   const draft = validateDraft(input, visibility === 'published');
   return {
@@ -332,6 +335,7 @@ function validateEdit(input: unknown): RevisePostInput {
     ...(boardId === undefined ? {} : { boardId }),
     ...(title === undefined ? {} : { title }),
     ...(visibility === undefined ? {} : { visibility }),
+    ...(readCurrentDiscussionTitle ? { readCurrentDiscussionTitle } : {}),
   };
 }
 

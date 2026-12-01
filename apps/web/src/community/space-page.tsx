@@ -40,7 +40,7 @@ import { ReadingScheduleEditor, ReadingScheduleView } from './reading-schedule-v
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CommunityManagementContext, type CommunityManagementOperation } from './community-management';
-import { CommunityQueueLinks, useCommunityQueueTargets } from '../moderation/community/entry';
+import { CommunityQueueLinks, useCommunityModerationAdvice } from '../moderation/community/entry';
 import { realmReadingReturn, realmReadingSelection, realmShelfReturn } from './realm-reading-return';
 import type { RealmCompleted, RealmPublicationCompletion } from './realm-community/completion';
 import type { CommunityVisitApplication, RealmShelfTransport } from './contract/visit';
@@ -612,7 +612,7 @@ function SpaceHome({
   );
   const managementReader =
     viewer !== null && currentReader && (!lifetime || lifetime.admission.credentialMode === 'session');
-  const reportTargets = useCommunityQueueTargets({
+  const { targets: reportTargets, banRealmId } = useCommunityModerationAdvice({
     spaceId: spaceRemoved ? undefined : page.space.id,
     realmId: realmRemoved || !readable ? undefined : realmId,
     active: managementReader,
@@ -638,6 +638,11 @@ function SpaceHome({
   });
   const managementRestricted = realmRemoved || orphaned || !readable;
   const nativeManageAdmitted = nativeObservation?.actions.manage === 'admitted' && !orphaned;
+  const nativeBanAdmitted = banRealmId !== null && banRealmId === realmId && !managementRestricted;
+  const showRealmSettings = !nativeObservation || (entered && nativeManageAdmitted);
+  const showRealmBans =
+    !nativeObservation ||
+    (entered && managementReader && !managementRestricted && (nativeBanAdmitted || nativeManageAdmitted));
   // Native home already decides management admission; setup details belong to the opened workspace.
   const setup = useSpaceSetupRead(
     page.space.id,
@@ -649,7 +654,7 @@ function SpaceHome({
     managementReader &&
     (reportTargets.length > 0 ||
       (nativeObservation
-        ? nativeManageAdmitted
+        ? nativeManageAdmitted || nativeBanAdmitted
         : setupAdmitted ||
           admissions['space-lifecycle'] ||
           (!orphaned && admissions['realm-lifecycle']) ||
@@ -892,9 +897,9 @@ function SpaceHome({
               setup={setup}
             />
           ) : null}
-          {viewer && page.realm && (!nativeObservation || (entered && nativeManageAdmitted)) ? (
+          {viewer && page.realm && (showRealmSettings || showRealmBans) ? (
             <div hidden={managementRestricted} inert={managementRestricted} className="min-w-0 space-y-8">
-              {realmAppearance ?? <RealmAppearancePanel realmId={page.realm.id} />}
+              {showRealmSettings ? (realmAppearance ?? <RealmAppearancePanel realmId={page.realm.id} />) : null}
               {entered && nativeManageAdmitted && scheduleHead && readingSchedule ? (
                 <ReadingScheduleEditor
                   key={scheduleHead}
@@ -904,7 +909,11 @@ function SpaceHome({
                   schedule={readingSchedule}
                 />
               ) : null}
-              {realmManagement ?? <RealmBansPanel realmId={page.realm.id} />}
+              {showRealmBans ? (
+                <CommunityManagementContext.Provider value={nativeObservation ? null : management}>
+                  {realmManagement ?? <RealmBansPanel realmId={page.realm.id} />}
+                </CommunityManagementContext.Provider>
+              ) : null}
             </div>
           ) : null}
           <ContainerLifecyclePanel

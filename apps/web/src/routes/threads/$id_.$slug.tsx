@@ -626,7 +626,7 @@ function ThreadPage() {
         { id: updated.thread.id, title: updated.thread.title },
         cursor,
         post,
-        undefined,
+        { token: search.historyReturn, revisionId: search.historyRevision },
         boardReturn,
       );
       if (!current()) throw new Error('Thread reader changed');
@@ -643,8 +643,10 @@ function ThreadPage() {
       const destinationLocation = deLocalizeUrl(new URL(destination, window.location.origin));
       if (destinationLocation.pathname !== location.pathname) {
         operation.navigationPath = destinationLocation.pathname;
+        const hash = destinationLocation.hash || (location.hash.replace(/^#/, '') === 'reply' ? '#reply' : '');
         await router.navigate({
-          to: `${destinationLocation.pathname}${destinationLocation.search}${destinationLocation.hash}`,
+          to: `${destinationLocation.pathname}${destinationLocation.search}${hash}`,
+          replace: true,
         });
         if (
           !operation.navigationAuthorized ||
@@ -806,6 +808,7 @@ export function ThreadReadingPost({
   subjects,
   currentVote,
   review,
+  discussionTitle,
 }: {
   post: ThreadPost;
   pageIndex: number;
@@ -843,6 +846,7 @@ export function ThreadReadingPost({
   subjects: ThreadSubject[];
   currentVote: VoteCitation | undefined;
   review: boolean;
+  discussionTitle?: string | undefined;
 }) {
   const router = useRouter();
   const historyOriginHref = useRouterState({ select: (state) => state.location.publicHref });
@@ -858,6 +862,7 @@ export function ThreadReadingPost({
   const [editSelectionLocked, setEditSelectionLocked] = useState(false);
   const [editCitations, setEditCitations] = useState<VoteCitation[] | undefined>();
   const [editKey, setEditKey] = useState('');
+  const [titleReadback, setTitleReadback] = useState<{ owner: PostCommandLifetime; pending: boolean }>();
   const [restoreError, setRestoreError] = useState('');
   const [existingReviewId, setExistingReviewId] = useState<string>();
   const [, updateIntent] = useState(0);
@@ -954,6 +959,7 @@ export function ThreadReadingPost({
   const intent = lifetime.intent;
   const current = (owner = lifetime, ownerTicket = ticket) => owner.isCurrent(ownerTicket);
   const commandReady = (owner = lifetime, ownerTicket = ticket) => owner.isCommandReady(ownerTicket);
+  const titleReadbackCurrent = titleReadback?.owner === lifetime;
   const feedbackLifetime = useRef(lifetime);
   useEffect(() => {
     setRestoreError('');
@@ -1005,6 +1011,17 @@ export function ThreadReadingPost({
     if (current()) restoreMenuFocus.current = true;
     editOwner.current = undefined;
     setEditing(false);
+  }
+
+  async function refreshRevisedTitle(owner: PostCommandLifetime, ownerTicket: number) {
+    if (!current(owner, ownerTicket)) return;
+    setTitleReadback({ owner, pending: true });
+    try {
+      await onPageRefresh();
+      if (current(owner, ownerTicket)) setTitleReadback(undefined);
+    } catch {
+      if (current(owner, ownerTicket)) setTitleReadback({ owner, pending: false });
+    }
   }
 
   async function refreshCurrentPost(owner = lifetime, ownerTicket = ticket) {
@@ -1332,7 +1349,7 @@ export function ThreadReadingPost({
           }
           reply={{ onReply, disabled: replyPending || !personalReady, label: m.thread_reply_to_post() }}
           overflow={
-            editing ? (
+            editing || titleReadbackCurrent ? (
               <span />
             ) : ownsPost ? (
               <ContentActions
@@ -1395,6 +1412,7 @@ export function ThreadReadingPost({
             reviewSelectionKey={editCitations === undefined ? undefined : JSON.stringify(editCitations)}
             onReviewSelectionLock={setEditSelectionLocked}
             initialBody={post.body}
+            initialTitle={discussionTitle}
             initialMediaIds={post.mediaIds}
             inspectionAdmission={{
               authority: editOwner.current?.lifetime ?? lifetime,
@@ -1407,7 +1425,7 @@ export function ThreadReadingPost({
             idempotencyKey={editKey}
             containerId={post.threadId}
             onCancel={cancelEdit}
-            onSubmit={async ({ body, revisionId, idempotencyKey, mediaIds }) => {
+            onSubmit={async ({ body, title, revisionId, idempotencyKey, mediaIds }) => {
               const owner = editOwner.current;
               if (
                 !owner ||
@@ -1422,6 +1440,8 @@ export function ThreadReadingPost({
                 revisionId,
                 idempotencyKey,
                 mediaIds: [...mediaIds],
+                ...(title === undefined ? {} : { title }),
+                ...(discussionTitle === undefined ? {} : { readCurrentDiscussionTitle: true as const }),
                 ...(editCitations === undefined ? {} : { voteCitations: editCitations }),
                 ...('licence' in post && typeof post.licence === 'string' ? { licence: post.licence } : {}),
               };
@@ -1434,12 +1454,16 @@ export function ThreadReadingPost({
               if (!owner.lifetime.isCurrent(owner.ticket)) return { ok: false, reason: 'unavailable' };
               return result;
             }}
-            onSuccess={(updated) => {
+            onSuccess={(updated, title) => {
               const owner = editOwner.current;
               if (!owner || !owner.lifetime.isCurrent(owner.ticket)) return;
               editOwner.current = undefined;
               setEditing(false);
               if (!owner.lifetime.isCurrent(owner.ticket)) return;
+              if (title !== undefined) {
+                void refreshRevisedTitle(owner.lifetime, owner.ticket);
+                return;
+              }
               onChange(updated);
               if (owner.lifetime.isCurrent(owner.ticket)) void onMutation();
             }}
@@ -1447,6 +1471,11 @@ export function ThreadReadingPost({
         </>
       ) : (
         <>
+          {titleReadbackCurrent && titleReadback?.pending === false ? (
+            <Button type="button" variant="outline" onClick={() => void refreshRevisedTitle(lifetime, ticket)}>
+              {m.thread_post_refresh()}
+            </Button>
+          ) : null}
           <ThreadPostReadingBody
             post={post}
             pageIndex={pageIndex}

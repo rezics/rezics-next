@@ -34,6 +34,10 @@ import { trendingResponse } from './search/trending.ts';
 import { suggestionResponse } from './search/suggestions.ts';
 import { identityIntakeResponse } from './features/catalogue/identity-intake-server.ts';
 import { publicSubjectAdmission, publicSubjectAdmissionPrefix } from './features/pages/public-subject-admission';
+import {
+  desktopPublicChapterAdmission,
+  desktopPublicChapterAdmissionPath,
+} from './books/reader/desktop-public-chapter-admission';
 import { offlineBookOfferPath, offlineBookOfferResponse } from './books/reader/offline-offer.server';
 import { hostedEpubPath, type HostedEpubBinding } from './books/reader/epub-offer';
 import { hostedBookEpubResponse } from './books/reader/epub.server';
@@ -456,6 +460,19 @@ async function fetchRequest(request: Request): Promise<Response> {
       `desktop-public-subject:${request.headers.get('CF-Connecting-IP') ?? ''}`,
     );
     return refused ?? publicSubjectAdmission(request, (locale) => kernelClient(locale));
+  }
+  if (url.pathname === desktopPublicChapterAdmissionPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `desktop-public-book-chapter:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+    );
+    return (
+      refused ??
+      desktopPublicChapterAdmission(request, (locale, signal) =>
+        configuredKernelOrigin() ? createHostedCatalogueApi(kernelClient(locale), null, signal) : undefined,
+      )
+    );
   }
   const sessionEnv = env as Partial<SessionEnv>;
   if (url.pathname === hostedEpubPath) {
