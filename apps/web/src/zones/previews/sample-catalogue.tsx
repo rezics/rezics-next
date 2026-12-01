@@ -1,3 +1,5 @@
+import { EmptyState } from '@rezics/ui/empty-state';
+import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
 import type { ComponentType } from 'react';
 import {
   SampleEntries,
@@ -158,12 +160,12 @@ export function SampleCataloguePage({
         </p>
         {search && <a href={action}>Clear filters</a>}
       </div>
-      {result.total ? <Results entries={entries} /> : <p>No works match these filters.</p>}
-      {result.pages > 1 && (
-        <nav className="zone-sample-pages" aria-label="Result pages">
-          <PageLinks result={result} catalogue={catalogue} visit={visit} />
-        </nav>
+      {result.total ? (
+        <Results entries={entries} />
+      ) : (
+        <EmptyState density="compact" title="No works match these filters." />
       )}
+      {result.pages > 1 && <PageLinks result={result} catalogue={catalogue} visit={visit} />}
     </div>
   );
 }
@@ -184,28 +186,31 @@ function PageLinks({
       ? Array.from({ length: pages }, (_, index) => index + 1)
       : [...new Set([1, Math.max(1, page - 1), page, Math.min(pages, page + 1), pages])];
   return (
-    <>
-      {page > 1 && (
-        <a href={href(page - 1)} aria-label="Previous page">
-          Previous
-        </a>
-      )}
-      {visible.map((number) => (
-        <a
-          key={number}
-          href={href(number)}
-          aria-current={page === number ? 'page' : undefined}
-          aria-label={'Page ' + number}
-        >
-          {number}
-        </a>
-      ))}
-      {page < pages && (
-        <a href={href(page + 1)} aria-label="Next page">
-          Next
-        </a>
-      )}
-    </>
+    <Pagination aria-label="Result pages" className="justify-start">
+      <PaginationContent role="list" className="flex-wrap">
+        {page > 1 && (
+          <PaginationItem>
+            <PaginationLink href={href(page - 1)} aria-label="Previous page" size="default">
+              Previous
+            </PaginationLink>
+          </PaginationItem>
+        )}
+        {visible.map((number) => (
+          <PaginationItem key={number}>
+            <PaginationLink href={href(number)} isActive={page === number} aria-label={`Page ${number}`}>
+              {number}
+            </PaginationLink>
+          </PaginationItem>
+        ))}
+        {page < pages && (
+          <PaginationItem>
+            <PaginationLink href={href(page + 1)} aria-label="Next page" size="default">
+              Next
+            </PaginationLink>
+          </PaginationItem>
+        )}
+      </PaginationContent>
+    </Pagination>
   );
 }
 

@@ -1,7 +1,8 @@
 import { initials } from '@rezics/ui/avatar-initials';
+import { ContentItem } from '@rezics/ui/content-item';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { ArrowLeft, ImageOff, type LucideIcon } from 'lucide-react';
-import { useEffect, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { SecondaryNavigation } from '../../shell/secondary-navigation';
 import './sample-page.css';
@@ -50,15 +51,19 @@ export function sampleDestinationHref(visit: SampleVisit, { path, search, zone }
 }
 
 export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: SamplePage; visit: SampleVisit }) {
+  const content = useRef<HTMLDivElement>(null);
   const search = visit.query.toString();
   useEffect(() => {
+    const root = content.current;
+    const view = root?.ownerDocument.defaultView;
+    if (!root || !view) return;
     const restoreFocus = () => {
-      const anchor = visit.anchor.replace(/^#/, '') || window.location.hash.slice(1);
-      if (/^entry-[a-z0-9-]+$/.test(anchor)) document.getElementById(anchor)?.focus();
+      const anchor = visit.anchor.replace(/^#/, '') || view.location.hash.slice(1);
+      if (/^entry-[a-z0-9-]+$/.test(anchor)) root.querySelector<HTMLElement>(`#${anchor}`)?.focus();
     };
     restoreFocus();
-    window.addEventListener('pageshow', restoreFocus);
-    return () => window.removeEventListener('pageshow', restoreFocus);
+    view.addEventListener('pageshow', restoreFocus);
+    return () => view.removeEventListener('pageshow', restoreFocus);
   }, [visit.path, search, visit.anchor]);
 
   const destinations = zone.menu.map(({ label, links }) => ({
@@ -83,7 +88,7 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
         }}
         trail={[]}
       >
-        <div className="zone-sample-content">{page.render(visit)}</div>
+        <div ref={content} className="zone-sample-content">{page.render(visit)}</div>
       </SecondaryNavigation>
     </section>
   );
@@ -192,25 +197,18 @@ export function SampleArt({ work, eager }: { work: SampleWork; eager?: boolean }
 export function SampleEntries({ entries, ordered = false }: { entries: readonly SampleEntry[]; ordered?: boolean }) {
   const List = ordered ? 'ol' : 'ul';
   return (
-    <List className={ordered ? 'zone-sample-entries zone-sample-entries-ordered' : 'zone-sample-entries'}>
+    <List role="list" className={ordered ? 'zone-sample-entries zone-sample-entries-ordered' : 'zone-sample-entries'}>
       {entries.map(({ work, note, href }) => (
         <li key={work.id} className="zone-sample-entry" id={sampleWorkAnchor(work.id)} tabIndex={-1}>
-          <SampleArt work={work} />
-          <div className="zone-sample-entry-copy">
-            <strong>
-              {href ? (
-                <a href={href} className="hover:underline focus-visible:underline">
-                  {work.title}
-                </a>
-              ) : (
-                work.title
-              )}
-            </strong>
-            <span>
-              {work.creator} · {work.category}
-            </span>
-            <span>{note ?? work.summary}</span>
-          </div>
+          <ContentItem
+            as="div"
+            title={work.title}
+            {...(href === undefined ? {} : { href })}
+            className="items-center"
+            visual={<SampleArt work={work} />}
+            metadata={`${work.creator} · ${work.category}`}
+            preview={note ?? work.summary}
+          />
         </li>
       ))}
     </List>
