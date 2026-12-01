@@ -290,6 +290,14 @@ supplies all three strings through its own boundary.
 
 ## Working preview
 
+The native first-save preview and the acknowledged-draft preview use `StudioDraftPreview` for the region, title
+and working-state notice. Each caller admits its own snapshot and reader lifetime. The acknowledged-draft caller
+also supplies the exact saved provenance and pending-snapshot feedback.
+
+Version Browsing stories mount the installed Studio workbench for both Book and Column. Prepared history
+metadata opens the existing history canvas. The stories use supplied version and save responses and exercise
+the same toolbar, preview return and copy review as Studio.
+
 Decision: working Book/column preview composes the public `PostReadingBody` over `selected.body`; each body,
 saved-source or editor replacement starts a fresh reader visit, including equal-byte reloads and same-document save
 acknowledgements. Title edits preserve that visit. Returning to Write retires reader disclosures, references, wide

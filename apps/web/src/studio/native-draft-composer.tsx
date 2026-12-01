@@ -20,6 +20,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { PostReadingBody } from '../threads/post-reading-body';
 import type { NativeDraftCreate } from './contract';
 import type { StudioController } from './controller';
+import { StudioDraftPreview } from './draft-preview';
 import { workspaceEditorLabels } from './workspace-language';
 import { useAuthoringSelection } from './workbench-region';
 
@@ -345,9 +346,12 @@ export function NativeDraftComposer({
         />
       </section>
       {active && view.mode === 'preview' && previewReady ? (
-        <section className="studio-preview studio-stack" aria-label={m.studio_workspace_preview_region({}, options)}>
-          <h3>{form.title.trim() || m.own_drafts_no_title({}, options)}</h3>
-          <p className="studio-preview-notice">{m.studio_workspace_preview_unsaved({}, options)}</p>
+        <StudioDraftPreview
+          heading="h3"
+          title={form.title.trim() || m.own_drafts_no_title({}, options)}
+          unsaved
+          locale={locale}
+        >
           <PostReadingBody
             document={form.body}
             locale={locale}
@@ -356,7 +360,7 @@ export function NativeDraftComposer({
             visitKey={previewVisitKey}
             wideVisitKey={previewVisitKey}
           />
-        </section>
+        </StudioDraftPreview>
       ) : null}
       <p className="studio-help" role="status">
         {state.operation && ownsCommand

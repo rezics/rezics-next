@@ -56,6 +56,7 @@ import type { HostedDraftPicker } from './hosted-draft-picker';
 import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
 import type { HostedReleaseReaderBinding } from './hosted-release-reader-link';
 import { WorkbenchRegion, useAuthoringSelection, visibleWorkbenchTarget } from './workbench-region';
+import { StudioDraftPreview } from './draft-preview';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../shell/contextual-navigation';
 import { workbenchCopy } from './workbench-copy';
 import './studio.css';
@@ -152,8 +153,9 @@ function StudioWorkbenchVisit({
   );
   const startingBook = starter?.locked() ?? false;
   const [view, setView] = useState<'write' | 'preview'>('write');
-  const [historyOpen, setHistoryOpen] = useState(Boolean(state.historical));
-  const [historyVisited, setHistoryVisited] = useState(Boolean(state.historical));
+  const preparedHistory = Boolean(state.versions || state.historical || state.versionNavigation.staged);
+  const [historyOpen, setHistoryOpen] = useState(preparedHistory);
+  const [historyVisited, setHistoryVisited] = useState(preparedHistory);
   const [returnToAuthoring, setReturnToAuthoring] = useState(false);
   const [focusHistory, setFocusHistory] = useState(false);
   const [draftFilter, setDraftFilter] = useState('');
@@ -1309,13 +1311,7 @@ function WorkingPreview({
     );
   };
   return (
-    <section className="studio-preview studio-stack" aria-label={m.studio_workspace_preview_region({}, options)}>
-      <h2>{title}</h2>
-      <p className="studio-preview-notice">
-        {selected.dirty
-          ? m.studio_workspace_preview_unsaved({}, options)
-          : m.studio_workspace_preview_saved({}, options)}
-      </p>
+    <StudioDraftPreview heading="h2" title={title} unsaved={selected.dirty} locale={locale}>
       <div className="studio-preview-source" role="group" aria-label={m.studio_revision_current({}, options)}>
         <p className="studio-help">
           <time dateTime={source.revision.savedAt} title={source.revision.savedAt}>
@@ -1339,7 +1335,7 @@ function WorkingPreview({
           locale={locale}
         />
       )}
-    </section>
+    </StudioDraftPreview>
   );
 }
 

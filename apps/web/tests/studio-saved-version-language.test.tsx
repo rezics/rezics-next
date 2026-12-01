@@ -12,12 +12,13 @@ const { StudioController } = await import('../src/studio/controller');
 const { StudioVersions } = await import('../src/studio/revisions');
 const { fullDateTime } = await import('../src/threads/byline-time');
 const { m } = await import('../src/paraglide/messages.js');
-const { setLocale, locales } = await import('../src/paraglide/runtime.js');
+const { locales } = await import('../src/paraglide/runtime.js');
+const { setAuthoringFixtureLocale } = await import('./helpers/authoring-mount');
 const catalogues = await Promise.all(
   locales.map((locale) => Bun.file(`${import.meta.dir}/../messages/${locale}.json`).json()),
 );
 afterAll(async () => {
-  setLocale('en', { reload: false });
+  setAuthoringFixtureLocale('en');
   await dom.restore();
 });
 
@@ -115,7 +116,7 @@ const cases = locales.flatMap((locale) => (['book', 'articles'] as const).map((k
 test.each(cases)(
   '%s %s: page, compare exact saved drafts and review clean/dirty draft-only copies',
   async (locale, kind) => {
-    setLocale(locale, { reload: false });
+    setAuthoringFixtureLocale(locale);
     const options = { locale };
     const f = await fixture(kind);
     const loads = spyOn(f.controller, 'loadVersions');
