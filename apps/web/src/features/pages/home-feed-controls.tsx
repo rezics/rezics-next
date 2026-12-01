@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ListFilter } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { HomeFeedFilterSummary, type HomeFeedFilterSummary as Selection } from './home-feed-filter-summary';
 import type { FeedStream } from './home-feed-read';
+
+export const HomeFilterDialogContext = createContext<RefObject<HTMLDivElement | null> | undefined>(undefined);
 
 const focusable = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
 const streamButton =
@@ -132,6 +143,7 @@ export function HomeFeedControls({
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (popup.current?.querySelector('[role="combobox"][aria-expanded="true"]')) return;
         event.preventDefault();
         changeOpen(false, 'restore');
       }
@@ -305,7 +317,7 @@ export function HomeFeedControls({
           </p>
         </div>
         <div ref={panelRef} className="min-h-0 space-y-5 overflow-y-auto overscroll-contain p-4">
-          {children}
+          <HomeFilterDialogContext.Provider value={popup}>{children}</HomeFilterDialogContext.Provider>
         </div>
         <div className="max-h-[35dvh] shrink-0 space-y-2 overflow-y-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <p className="text-sm text-muted-foreground">{context}</p>

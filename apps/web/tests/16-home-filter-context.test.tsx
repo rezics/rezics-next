@@ -1,3 +1,4 @@
+import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -57,6 +58,15 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     DocumentFragment: browser.DocumentFragment,
     MutationObserver: browser.MutationObserver,
     ResizeObserver: browser.ResizeObserver,
+    Event: browser.Event,
+    NodeFilter: browser.NodeFilter,
+    KeyboardEvent: browser.KeyboardEvent,
+    FocusEvent: browser.FocusEvent,
+    MouseEvent: browser.MouseEvent,
+    PointerEvent: browser.PointerEvent,
+    CSS: browser.CSS,
+    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
+    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
     getComputedStyle: browser.getComputedStyle.bind(browser),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
@@ -147,6 +157,7 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
   await render();
   return {
     browser,
+    user,
     host,
     calls,
     signals,
@@ -321,6 +332,50 @@ test('phone and desktop retain immediate meaning, keyboard focus and independent
         await view.close();
       }
     }
+});
+
+test('Home filter dropdowns keep pointer and Escape handling inside their dialog on desktop and phone', async () => {
+  for (const phone of [false, true]) {
+    const view = await surface('en', phone);
+    try {
+      const opener = await view.open();
+      const panel = view.panel();
+      await view.click(m.home_kinds_load());
+      await view.click(m.home_questions_load());
+      const controls = [
+        { label: m.home_kind_label(), field: 'kind', value: kind.id },
+        { label: m.home_question_label(), field: 'ratingQuestionId', value: question.id },
+      ];
+      for (const { label, field, value } of controls) {
+        const section = panel.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+        const trigger = section.querySelector<HTMLButtonElement>('[role=combobox]')!;
+        const openDropdown = async () => {
+          trigger.focus();
+          await act(async () => view.user.keyboard('{ArrowDown}'));
+          expect(trigger.getAttribute('aria-expanded')).toBe('true');
+          const list = view.browser.document.getElementById(trigger.getAttribute('aria-controls')!);
+          expect(list?.getAttribute('role')).toBe('listbox');
+          expect(panel.contains(list as unknown as Node)).toBe(true);
+          return list!;
+        };
+        await openDropdown();
+        await act(async () => view.user.keyboard('{Escape}'));
+        expect(trigger.getAttribute('aria-expanded')).toBe('false');
+        expect(panel.hidden).toBe(false);
+
+        const list = await openDropdown();
+        const option = list.querySelectorAll<HTMLElement>('[role=option]')[1]!;
+        await act(async () => view.user.click(option as unknown as HTMLElement));
+        expect(view.calls.at(-1)).toMatchObject({ [field]: value });
+        expect(view.panel().hidden).toBe(false);
+      }
+      await act(async () => view.user.keyboard('{Escape}'));
+      expect(panel.hidden).toBe(true);
+      expect(view.browser.document.activeElement).toBe(opener);
+    } finally {
+      await view.close();
+    }
+  }
 });
 
 test('clear-all retires pending metadata and replaces once; history, cursor and account visits keep the original owner', async () => {
