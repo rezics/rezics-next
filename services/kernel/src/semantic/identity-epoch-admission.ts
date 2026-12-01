@@ -65,6 +65,8 @@ import { IdentityEpochStoreError } from './contract/identity-errors.ts';
 import { serializeIdentityValue as json } from './identity-core/index.ts';
 import { nativeIdentityCapabilities } from './identity-adapter-bind.ts';
 import { selectIdentityEpochRemainder } from './identity-adapters/identity-epoch-read.ts';
+import { stagedFollowsIdentityAdmissionEnabled } from './selected-follows-adoption-reservation.ts';
+import { assertSelectedFollowsIdentityAdmission } from './selected-follows-identity-admission.ts';
 import type {
   IdentityIntent,
   IdentityJobRef,
@@ -449,6 +451,7 @@ export function createIdentityAdmissionOperations(
     tx: CommandTransaction,
     input: IdentityAdmissionInput & { binding: IdentityReceiptBinding },
     immediate = false,
+    checkFollows = false,
   ) {
     await bindingOps.authorizeIdentityAdmission(tx, input.receipt, input.binding, input.intent);
     const data = identityBindingData(input.binding),
@@ -469,6 +472,8 @@ export function createIdentityAdmissionOperations(
       )
     ).rows[0];
     if (closed?.state === 'closed') throw stale();
+    if (checkFollows && input.receipt.kind === 'subject.merge')
+      await assertSelectedFollowsIdentityAdmission(tx, input.intent, data.sources);
     await assertIdentityGenerationCapacity(tx, home, data.job.jobId);
     await guardIdentityAdmissionReviewedPerson(tx, input);
     const groups = [...new Map(data.sources.map((s) => [s.terminal, s])).values()];
@@ -604,7 +609,7 @@ export function createIdentityAdmissionOperations(
       data = identityBindingData(binding);
     if (data.state === 'accepted') return data.job;
     const admitted = await cmd().runCommand(pool, await commandAuthorityAt(authority, data.home), (tx) =>
-      admitBoundIdentityEpoch(tx, { ...input, binding }),
+      admitBoundIdentityEpoch(tx, { ...input, binding }, false, stagedFollowsIdentityAdmissionEnabled(pool)),
     );
     await bindingOps.acceptIdentityBinding(pool, authority, input, binding);
     return admitted.value;

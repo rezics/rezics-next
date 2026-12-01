@@ -18,7 +18,10 @@ import { currentAcceptance } from './slots.ts';
 
 type AdoptionChange = Pick<CandidateAdoptionOptions, 'context' | 'property' | 'mode' | 'selection' | 'release'>;
 type DecisionChange = Pick<CandidateDecisionOptions, 'context' | 'subject' | 'candidate' | 'decision' | 'expectedHead'>;
-type StagedFollowsReservation = { afterPredicates?: (candidates: readonly string[]) => Promise<void> };
+type StagedFollowsReservation = {
+  afterPredicates?: (candidates: readonly string[]) => Promise<void>;
+  identityAdmission?: true;
+};
 
 const stagedPools = new WeakMap<Pool, StagedFollowsReservation>();
 const unavailable = (tx: CommandTransaction) => new CommandUnavailableError('contention', currentCommand(tx).partition);
@@ -30,6 +33,10 @@ export function installStagedFollowsReservation(pool: Pool, staged: StagedFollow
 
 export function stagedFollowsReservationEnabled(pool: Pool): boolean {
   return stagedPools.has(pool);
+}
+
+export function stagedFollowsIdentityAdmissionEnabled(pool: Pool): boolean {
+  return stagedPools.get(pool)?.identityAdmission === true;
 }
 
 export async function reserveSelectedFollowsAdoption(tx: CommandTransaction, change: AdoptionChange) {

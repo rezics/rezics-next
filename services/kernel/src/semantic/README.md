@@ -880,8 +880,12 @@ native topology and read the slot and Context predicates before writing. The sam
 resulting graph before committing. A Global write includes Contexts registered on other Follows slots, up to
 eight distinct Contexts. Authored creation pins the Global layer. Imported creation pins its installed base
 release and checks selection under the current Global layer. Moderation and contribution restoration check
-scopes where the exact restored statement becomes effective. The witness checks same-key reaccept and
-moderation retries after removal of the opposite edge and retains an admitted identity merge as a negative control.
+scopes where the exact restored statement becomes effective. The staged identity admission check uses the
+native mapping transform and the affected components of the current selected graph in each Context. It
+checks before claiming binding custody and again before reserving the identity home. The witness refuses
+an endpoint merge that closes a two-edge path, checks for absent custody, and retries the same request
+after removing one edge. A successful admission still needs a durable reservation through mapping and
+publication before the staged identity check can enforce the invariant.
 
 A fact is stored once, on the side the release names as canonical. The other side is a read of the inverse, never a second statement, so the two directions cannot disagree. The inverse is served from inbound-edge rows in the target's partition, maintained from the forward statement and rebuildable from it.
 
