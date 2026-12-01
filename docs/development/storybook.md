@@ -120,8 +120,9 @@ catalogue indexes. Publication retries the live revision read while the new Work
 one at a time. If several pushes arrive, a newer pending run can replace an older
 one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
 
-GitHub Actions caches Bun downloads by lockfile and the static Storybook artifact by its build identity and toolchain.
-The build checks the artifact identity before reuse and records the triggering commit in the published `build.json`.
+GitHub Actions installs dependencies from the lockfile and caches the static Storybook artifact by build identity and
+toolchain. The build checks the artifact identity before reuse and records the triggering commit in the published
+`build.json`.
 
 Store the dedicated Cloudflare `CLOUDFLARE_API_TOKEN` as a secret in the repository's `storybook` GitHub environment.
 Allow deployments to that environment from `dev`. Grant the account token **Individual Workers Editor** on
