@@ -17,6 +17,10 @@ const normalize = (sql: string) =>
     .trim();
 
 const equal = (left: string, right: string) => normalize(left) === normalize(right);
+const commandControl = (sql: string, query: IdentityNativeCatalog['time']) =>
+  equal(sql, query.sql) || sql === query.wireSql;
+// Core's compiled JSON codec encodes absent basis and receipts as the JSON null text.
+const absentJson = (value: unknown) => value === null || value === 'null';
 
 function part(values: Partial<LibraryWork> = {}): LibraryWork {
   return {
@@ -250,11 +254,11 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
       /^SET LOCAL statement_timeout = '[1-9][0-9]*ms'$/.test(text)
     )
       return point(0, 0, 0, 0);
-    if (equal(sql, sqlOf(catalog.time))) return point(0, 0, 0, 128);
+    if (commandControl(sql, catalog.time)) return point(0, 0, 0, 128);
     if (equal(sql, sqlOf(catalog.partition))) return point(1, 1, 1, 256, 0, 1);
     if (equal(sql, sqlOf(catalog.account))) return point(1, 1, 0, 64, 0, 1);
-    if (equal(sql, sqlOf(catalog.noEffectFence)) && values[2] === null) return point(1, 1, 1, 64, 0, 1);
-    if (equal(sql, sqlOf(catalog.fence)) && values[3] === null && values[4] === null) {
+    if (commandControl(sql, catalog.noEffectFence) && absentJson(values[2])) return point(1, 1, 1, 64, 0, 1);
+    if (commandControl(sql, catalog.fence) && absentJson(values[3]) && absentJson(values[4])) {
       if (values.length !== expectedBindCount(sql)) return undefined;
       const events = typeof values[1] === 'string' ? JSON.parse(values[1]) : values[1];
       if (

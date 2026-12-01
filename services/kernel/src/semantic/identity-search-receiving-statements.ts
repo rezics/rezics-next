@@ -102,6 +102,7 @@ export function searchOriginalResponseReceiptStatements(receipt: string): readon
     commandTime['~standard'].query.text,
     receipt,
     nativeCommit.sql,
+    "SET LOCAL statement_timeout = '<remaining>ms'",
     commandFence['~standard'].query.text,
     searchReceivingCaptureStatements.next,
     'COMMIT',
