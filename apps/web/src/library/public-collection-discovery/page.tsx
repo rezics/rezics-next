@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { EmptyState } from '@rezics/ui/empty-state';
+import { PublicResultWindow } from '../../search/public-result-window';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import {
   publicCollectionDirectoryHref,
@@ -178,41 +179,46 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
     state.status === 'closed';
   const results =
     state.status === 'ready' ? (
-      <>
-        {state.collections.length > 0 ? (
-          <ul
-            role="list"
-            data-slot="public-collection-discovery-results"
-            className="grid min-w-0 items-start gap-4 xl:grid-cols-2"
-          >
-            {state.collections.map((collection) => (
-              <li key={collection.id} className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6">
-                {renderCollection(collection, locale)}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <EmptyState
-            className="border"
-            density="compact"
-            role="status"
-            title={
-              cursor || state.next
-                ? m.collection_discovery_page_empty({}, options)
-                : filtersApplied
-                  ? m.collection_discovery_filtered_empty({}, options)
-                  : m.collection_discovery_empty({}, options)
-            }
-          />
-        )}
-        <nav aria-label={m.collection_discovery_heading({}, options)} className="flex flex-wrap gap-2">
-          {navigation?.hasPrevious
-            ? control(m.collection_discovery_previous({}, options), 'previous', navigation.previous!, 'previous')
-            : null}
-          {cursor !== undefined ? control(m.collection_discovery_first({}, options), 'first', null, 'first') : null}
-          {state.next ? control(m.collection_discovery_more({}, options), 'next', state.next, 'continuation') : null}
-        </nav>
-      </>
+      <PublicResultWindow
+        locale={locale}
+        headingLevel={2}
+        state={
+          state.collections.length > 0
+            ? {
+                kind: 'results',
+                rows: (
+                  <ul
+                    role="list"
+                    data-slot="public-collection-discovery-results"
+                    className="grid min-w-0 items-start gap-4 xl:grid-cols-2"
+                  >
+                    {state.collections.map((collection) => (
+                      <li key={collection.id} className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6">
+                        {renderCollection(collection, locale)}
+                      </li>
+                    ))}
+                  </ul>
+                ),
+              }
+            : cursor || state.next
+              ? { kind: 'sparse', title: m.collection_discovery_page_empty({}, options) }
+              : {
+                  kind: 'empty',
+                  title: filtersApplied
+                    ? m.collection_discovery_filtered_empty({}, options)
+                    : m.collection_discovery_empty({}, options),
+                }
+        }
+        navigation={
+          <nav aria-label={m.collection_discovery_heading({}, options)} className="flex flex-wrap gap-2">
+            {navigation?.hasPrevious
+              ? control(m.collection_discovery_previous({}, options), 'previous', navigation.previous!, 'previous')
+              : null}
+            {cursor !== undefined ? control(m.collection_discovery_first({}, options), 'first', null, 'first') : null}
+            {state.next ? control(m.collection_discovery_more({}, options), 'next', state.next, 'continuation') : null}
+          </nav>
+        }
+      />
     ) : (
       <div data-state={state.status}>
         <EmptyState

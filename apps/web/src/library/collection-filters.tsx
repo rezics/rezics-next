@@ -20,6 +20,7 @@ import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { SlidersHorizontalIcon } from 'lucide-react';
 import { Refinement, type RefinementData } from '../search/refinement/refinement';
+import { ResultEmptyState } from '../search/result-empty-state';
 import { MAX_CACHED_FACET_PROPERTIES } from '../search/refinement/facet-continuation';
 import {
   createRangeDraftState,
@@ -57,7 +58,8 @@ export function CollectionFilterFeedback({
   emptyWindow = false,
   unavailable = false,
   emptyLabel,
-  buttonClass,
+  addressRejected = false,
+  clearHref,
 }: {
   id: string;
   filter?: FilterDocument | undefined;
@@ -68,64 +70,56 @@ export function CollectionFilterFeedback({
   emptyWindow?: boolean | undefined;
   unavailable?: boolean | undefined;
   emptyLabel: string;
-  buttonClass?: string | undefined;
+  addressRejected?: boolean;
+  clearHref?: string;
 }) {
+  const locale = getLocale();
   const router = useRouter({ warn: false });
-  const rejected = status === 'failed' && ignored.length > 0;
-  const feedback =
-    status === 'unsupported'
+  const malformed = status === 'failed' && ignored.length > 0;
+  const rejected = addressRejected || malformed;
+  const feedback = rejected
+    ? m.collection_filter_address_rejected()
+    : status === 'unsupported'
       ? m.collection_filter_unsupported()
-      : status === 'failed' && !rejected
+      : status === 'failed'
         ? m.collection_filter_failed()
         : status === 'preparing'
           ? `${m.collection_filter_preparing()} ${m.collection_filter_retry_later()}`
           : undefined;
   const emptyTitle =
-    empty && !unavailable && !status && ignored.length === 0
+    empty && !unavailable && !status && !rejected && ignored.length === 0
       ? emptyWindow
         ? m.library_dynamic_page_reader_empty()
         : filter
           ? m.collection_filter_no_match()
           : emptyLabel
       : undefined;
-  const clearFilter = (
-    <a
-      className={buttonClass ?? buttonVariants({ variant: 'outline' })}
-      href={collectionFilterAddress(
-        getLocale(),
-        id,
-        {},
-        {},
-        {},
-        filterType,
-        new URLSearchParams(router?.state.location.searchStr),
-      )}
-    >
-      {m.collection_filter_clear()}
-    </a>
-  );
+  const canClear = rejected || (!unavailable && (status === 'failed' || status === 'unsupported'));
+  const canClearEmpty = emptyTitle !== undefined && filter !== undefined && !emptyWindow;
+  const context = new URLSearchParams(router?.state.location.searchStr);
+  context.delete('cursor');
+  const clearFilter =
+    canClear || canClearEmpty ? (
+      <a
+        className={buttonVariants({ variant: 'outline' })}
+        href={
+          clearHref ??
+          collectionFilterAddress(locale, id, {}, {}, {}, ignored.includes('type') ? undefined : filterType, context)
+        }
+      >
+        {m.collection_filter_clear()}
+      </a>
+    ) : null;
+
   return (
     <>
-      {ignored.length && !rejected ? (
+      {ignored.length > 0 && !malformed ? (
         <p role="status">{m.collection_filter_ignored({ filter: ignored.join(', ') })}</p>
       ) : null}
       {feedback ? (
-        <EmptyState
-          title={feedback}
-          density="compact"
-          role="status"
-          actions={
-            empty && !unavailable && status !== 'preparing' && (filter || status === 'failed') ? clearFilter : null
-          }
-        />
-      ) : null}
-      {emptyTitle ? (
-        <EmptyState
-          title={emptyTitle}
-          density="compact"
-          role="status"
-          actions={filter && !emptyWindow ? clearFilter : null}
-        />
+        <EmptyState title={feedback} density="compact" role={rejected ? 'alert' : 'status'} actions={clearFilter} />
+      ) : emptyTitle ? (
+        <ResultEmptyState locale={locale} headingLevel={2} title={emptyTitle} actions={clearFilter} />
       ) : null}
     </>
   );
