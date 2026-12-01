@@ -7,19 +7,29 @@ import { boardReadingHref, type BoardReadingReturn } from './board-reading';
 
 const navigationOrigin = 'https://rezics.invalid';
 const addressLimit = 131_072;
+export const BOARD_DISCUSSION_QUERY_LIMIT = 256;
 
-export type BoardSearch = { cursor?: string; sort?: 'hot' | 'new'; returnTo?: string };
+export type BoardSearch = { cursor?: string; sort?: 'hot' | 'new'; returnTo?: string; query?: string };
 /** Prepared by the existing route, without a reader, credential or command capability. */
 export type BoardPreparedNavigation = Readonly<{ href: string }>;
 export type BoardRowOccurrence = Readonly<{ section: 'pinned' | 'ordinary'; index: number }>;
 
+export function boardDiscussionQuery(value: unknown): string | undefined {
+  const query = typeof value === 'string' ? value.trim() : '';
+  return query && query.length <= BOARD_DISCUSSION_QUERY_LIMIT && !/[\u0000-\u001f\u007f]/u.test(query)
+    ? query
+    : undefined;
+}
+
 /** The Board route and return consumer use the same search admission. */
 export function boardSearch(search: Record<string, unknown>, locale: string = getLocale()): BoardSearch {
   const cursor = typeof search.cursor === 'string' ? search.cursor : undefined;
-  const sort = boardSortFromSearch(search.sort);
+  const query = boardDiscussionQuery(search.query);
+  const sort = query ? undefined : boardSortFromSearch(search.sort);
   const returnTo = subjectCommunityVisitReturn(search.returnTo, locale);
   return {
     ...(cursor === undefined ? {} : { cursor }),
+    ...(query ? { query } : {}),
     ...(sort ? { sort } : {}),
     ...(returnTo ? { returnTo } : {}),
   };
@@ -27,6 +37,7 @@ export function boardSearch(search: Record<string, unknown>, locale: string = ge
 
 export function boardRequestHref(locale: string, boardId: string, search: BoardSearch): string {
   const query = new URLSearchParams();
+  if (search.query !== undefined) query.set('query', search.query);
   if (search.cursor !== undefined) query.set('cursor', search.cursor);
   if (search.sort !== undefined) query.set('sort', search.sort);
   if (search.returnTo !== undefined) query.set('returnTo', search.returnTo);
@@ -57,11 +68,12 @@ export function admittedBoardReturn(value: unknown): string | undefined {
   const keys = [...url.searchParams.keys()];
   if (
     new Set(keys).size !== keys.length ||
-    keys.some((key) => !['cursor', 'sort', 'returnTo'].includes(key)) ||
+    keys.some((key) => !['query', 'cursor', 'sort', 'returnTo'].includes(key)) ||
     (url.hash && !boardReturnAnchor(url.hash))
   )
     return;
   const search = boardSearch(Object.fromEntries(url.searchParams), match[1]);
+  if (url.searchParams.has('query') && (!search.query || url.searchParams.has('sort'))) return;
   return `${boardRequestHref(match[1]!, match[2]!, search)}${url.hash}`;
 }
 
@@ -78,6 +90,7 @@ export function boardRowReturn(
   const search = boardSearch(Object.fromEntries(url.searchParams), reading.locale);
   if (
     url.pathname !== `/${reading.locale}/boards/${reading.boardId}` ||
+    search.query !== undefined ||
     (search.sort ?? 'active') !== reading.sort ||
     search.cursor !== reading.cursor
   )

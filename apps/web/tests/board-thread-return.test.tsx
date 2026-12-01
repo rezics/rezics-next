@@ -1,4 +1,5 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
+import { getByLabelText, getByRole } from '@testing-library/dom';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
@@ -330,6 +331,87 @@ test('sparse examined pages, failed continuation retry and expired return keep n
   } finally {
     failure = 'none';
     await visit.close();
+  }
+});
+
+test('the mounted Board searches opening posts past a sparse page and returns to the exact older result', async () => {
+  const searchModule = await import('../src/threads/board-discussion-search-read');
+  const query = 'older lantern + dawn';
+  const nextCursor = 'search/+frontier==';
+  const board = { id: boardOpeningId, title: 'Reading room' };
+  const result = { id: duplicate.thread.id, title: 'Second occurrence' };
+  const searchReader = spyOn(searchModule, 'readBoardDiscussionSearchPage').mockImplementation(async ({ data }) => {
+    if (data.cursor === 'retired-search') return { board, state: 'restart' };
+    if (data.cursor === nextCursor) return { board, threads: [result], next: null };
+    return { board, threads: [], next: nextCursor };
+  });
+  try {
+    const visit = await mount(boardRequestHref('en', boardOpeningId, { returnTo: subjectReturn }));
+    try {
+      expect(searchReader).not.toHaveBeenCalled();
+      const input = getByLabelText(visit.host, 'Search opening posts') as HTMLInputElement;
+      const submit = getByRole(visit.host, 'button', { name: 'Search' }) as HTMLButtonElement;
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;
+      const resolved = new Promise<void>((resolve) => {
+        const unsubscribe = visit.router.subscribe('onResolved', () => {
+          unsubscribe();
+          resolve();
+        });
+      });
+      await act(async () => {
+        setter.call(input, `  ${query}  `);
+        input.dispatchEvent(new window.Event('input', { bubbles: true }));
+      });
+      await act(async () => submit.click());
+      await act(async () => resolved);
+      expect(searchReader).toHaveBeenCalledTimes(1);
+      expect(searchReader.mock.calls[0]?.[0].data).toMatchObject({ id: boardOpeningId, query });
+      expect(searchReader.mock.calls[0]?.[0].data.cursor).toBeUndefined();
+      expect(visit.host.textContent).not.toContain(result.title);
+
+      const next = getByRole(visit.host, 'link', { name: 'Next results' }) as HTMLAnchorElement;
+      const continued = new URL(next.href);
+      expect(continued.searchParams.get('query')).toBe(query);
+      expect(continued.searchParams.get('cursor')).toBe(nextCursor);
+      expect(continued.searchParams.get('returnTo')).toBe(subjectReturn);
+      await visit.navigate(continued.pathname + continued.search);
+      expect(searchReader.mock.calls[1]?.[0].data).toMatchObject({ id: boardOpeningId, query, cursor: nextCursor });
+
+      const older = getByRole(visit.host, 'link', { name: result.title }) as HTMLAnchorElement;
+      const thread = new URL(older.href);
+      const origin = thread.searchParams.get('boardReturn')!;
+      const returnUrl = new URL(origin, window.location.origin);
+      expect(returnUrl.pathname).toBe(continued.pathname);
+      expect(Object.fromEntries(returnUrl.searchParams)).toEqual(Object.fromEntries(continued.searchParams));
+      expect(returnUrl.hash).toStartWith(`#board-thread-${result.id}`);
+      await visit.navigate(thread.pathname + thread.search);
+      const back = visit.link(m.board_reading_return());
+      expect(back?.getAttribute('href')).toBe(origin);
+      await visit.navigate(origin);
+      expect(searchReader.mock.calls.at(-1)?.[0].data).toMatchObject({
+        id: boardOpeningId,
+        query,
+        cursor: nextCursor,
+      });
+      expect(getByRole(visit.host, 'link', { name: result.title })).toBeTruthy();
+      expect(document.activeElement?.id).toBe(returnUrl.hash.slice(1));
+
+      await visit.navigate(
+        boardRequestHref('en', boardOpeningId, { query, cursor: 'retired-search', returnTo: subjectReturn }),
+      );
+      const restart = getByRole(visit.host, 'link', { name: m.search_population_restart() }) as HTMLAnchorElement;
+      const restartUrl = new URL(restart.href);
+      expect(restartUrl.searchParams.get('query')).toBe(query);
+      expect(restartUrl.searchParams.get('returnTo')).toBe(subjectReturn);
+      expect(restartUrl.searchParams.has('cursor')).toBe(false);
+      await visit.navigate(restartUrl.pathname + restartUrl.search);
+      expect(searchReader.mock.calls.at(-1)?.[0].data).toMatchObject({ id: boardOpeningId, query });
+      expect(searchReader.mock.calls.at(-1)?.[0].data.cursor).toBeUndefined();
+    } finally {
+      await visit.close();
+    }
+  } finally {
+    searchReader.mockRestore();
   }
 });
 
