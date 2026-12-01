@@ -30,6 +30,15 @@ const mentions = (...accounts: string[]) => ({
   },
 });
 
+type ManagedMutePage = {
+  viewer: { accountId: string };
+  items: {
+    id: string;
+    target: { state: 'available'; threadId: string; title: string | null } | { state: 'withheld' };
+  }[];
+  next: string | null;
+};
+
 test('discussion mute gates exact optional delivery, preserves moderation and retires its private rows', async () => {
   const f = await replyNoticeFixture();
   try {
@@ -37,11 +46,22 @@ test('discussion mute gates exact optional delivery, preserves moderation and re
     const route = routeOf(recipient)!;
     const target = await f.thread();
     const other = await f.thread();
-    const mutePath = `/v1/accounts/${recipient}/notification-mutes/${target.id}`;
+    const listPath = `/v1/accounts/${recipient}/notification-mutes`;
+    const otherAccountPath = `/v1/accounts/${actor}/notification-mutes`;
+    const clearPath = `${listPath}:clear`;
+    const mutePath = `${listPath}/${target.id}`;
     const mute = (muted: boolean) => f.call(recipient, 'PUT', mutePath, { muted });
+    const clear = (muteId: string) => f.call(recipient, 'POST', clearPath, { muteId });
+    const list = (query = '') => f.call(recipient, 'GET', `${listPath}${query}`);
     const reply = createReplyNoticeEffect(f.db.pool, access);
     const deliver = async (postId: string) => reply.run((await f.envelope(postId)).events.find(Boolean)!);
 
+    expect(await f.call(null, 'GET', listPath)).toMatchObject({ status: 401 });
+    expect(await f.call(actor, 'GET', listPath)).toMatchObject({ status: 404 });
+    expect(await list()).toMatchObject({
+      status: 200,
+      value: { viewer: { accountId: recipient }, items: [], next: null },
+    });
     expect(await f.call(actor, 'GET', mutePath)).toMatchObject({ status: 404 });
     expect(await f.call(actor, 'PUT', mutePath, { muted: true })).toMatchObject({ status: 404 });
     expect(await f.call(recipient, 'GET', mutePath)).toMatchObject({ status: 200, value: { muted: false } });
@@ -57,7 +77,57 @@ test('discussion mute gates exact optional delivery, preserves moderation and re
       expect.objectContaining({ kind: 'reply', recipient_id: recipient }),
     ]);
 
-    expect(await mute(false)).toMatchObject({ status: 200, value: { muted: false } });
+    expect(await f.call(recipient, 'PUT', `${listPath}/${other.id}`, { muted: true })).toMatchObject({ status: 200 });
+    const first = await list('?limit=1');
+    expect(first.status).toBe(200);
+    expect(first.headers.get('cache-control')).toBe('private, no-store');
+    const firstPage = first.value as ManagedMutePage;
+    expect(firstPage.viewer).toEqual({ accountId: recipient });
+    expect(firstPage.items).toHaveLength(1);
+    expect(firstPage.next).toEqual(expect.any(String));
+    const next = `&cursor=${encodeURIComponent(firstPage.next!)}`;
+    const second = await list(`?limit=1${next}`);
+    expect(second).toMatchObject({ status: 200, value: { viewer: { accountId: recipient }, next: null } });
+    const secondPage = second.value as ManagedMutePage;
+    expect(secondPage.items).toHaveLength(1);
+
+    const items = [...firstPage.items, ...secondPage.items];
+    const targetMute = items.find((item) => item.target.state === 'available' && item.target.threadId === target.id)!;
+    const otherMute = items.find((item) => item.target.state === 'available' && item.target.threadId === other.id)!;
+    expect(targetMute).toEqual({
+      id: expect.any(String),
+      target: { state: 'available', threadId: target.id, title: 'Reply notices' },
+    });
+    expect(otherMute).toEqual({
+      id: expect.any(String),
+      target: { state: 'available', threadId: other.id, title: 'Reply notices' },
+    });
+    expect(targetMute.id).not.toBe(target.id);
+    expect(otherMute.id).not.toBe(other.id);
+    expect(otherMute.id).not.toBe(targetMute.id);
+
+    const newDevice = await f.newReadClient(recipient);
+    expect(await newDevice(listPath)).toMatchObject({ status: 200, value: { items, next: null } });
+    expect(await newDevice(`${listPath}?limit=1${next}`)).toMatchObject({
+      status: 400,
+      value: { code: 'invalid_cursor' },
+    });
+    expect(await list(`?limit=2${next}`)).toMatchObject({ status: 400, value: { code: 'invalid_cursor' } });
+    expect(await f.call(actor, 'GET', otherAccountPath)).toMatchObject({
+      status: 200,
+      value: { viewer: { accountId: actor }, items: [], next: null },
+    });
+    expect(await f.call(actor, 'GET', `${otherAccountPath}?limit=1${next}`)).toMatchObject({
+      status: 400,
+      value: { code: 'invalid_cursor' },
+    });
+    expect(await f.call(actor, 'POST', clearPath, { muteId: targetMute.id })).toMatchObject({ status: 404 });
+    expect(await clear(otherMute.id)).toMatchObject({ status: 204 });
+    expect(await mute(true)).toMatchObject({ status: 200, value: { muted: true } });
+    expect(await list()).toMatchObject({ status: 200, value: { items: [targetMute], next: null } });
+
+    expect(await clear(targetMute.id)).toMatchObject({ status: 204 });
+    expect(await clear(targetMute.id)).toMatchObject({ status: 204 });
     await deliver(late.id);
     await deliver(mutedPost.id);
     expect(await f.notices(late.id)).toEqual([]);
@@ -68,7 +138,16 @@ test('discussion mute gates exact optional delivery, preserves moderation and re
       expect.objectContaining({ kind: 'reply', recipient_id: recipient }),
     ]);
 
-    await mute(true);
+    expect(await mute(true)).toMatchObject({ status: 200, value: { muted: true } });
+    const remuted = await list();
+    expect(remuted).toMatchObject({ status: 200, value: { next: null } });
+    const remutedPage = remuted.value as ManagedMutePage;
+    expect(remutedPage.items).toHaveLength(1);
+    const replacement = remutedPage.items[0]!;
+    expect(replacement.target).toEqual(targetMute.target);
+    expect(replacement.id).not.toBe(targetMute.id);
+    expect(await clear(targetMute.id)).toMatchObject({ status: 204 });
+    expect(await f.call(recipient, 'GET', mutePath)).toMatchObject({ status: 200, value: { muted: true } });
     await grant(principal, 'moderation:takedown', { route: routeOf(target.firstPost.id)!, id: target.firstPost.id });
     expect(
       await f.call(principal, 'POST', `/v1/posts/${target.firstPost.id}:takeDown`, { reason: 'Opening unavailable' }),
@@ -96,6 +175,20 @@ test('discussion mute gates exact optional delivery, preserves moderation and re
     expect(inbox.value.items).toContainEqual(expect.objectContaining({ kind: 'moderation_decision' }));
     expect(await f.call(recipient, 'GET', mutePath)).toMatchObject({ status: 404 });
     expect(await mute(true)).toMatchObject({ status: 404 });
+    const concealed = await newDevice(listPath);
+    expect(concealed.status).toBe(200);
+    expect(concealed.value).toEqual({
+      viewer: { accountId: recipient },
+      items: [{ id: replacement.id, target: { state: 'withheld' } }],
+      next: null,
+    });
+    const concealedJson = JSON.stringify(concealed.value);
+    expect(concealedJson).not.toContain(target.id);
+    expect(concealedJson).not.toContain(target.firstPost.id);
+    expect(concealedJson).not.toContain('Reply notices');
+    expect(await clear(replacement.id)).toMatchObject({ status: 204 });
+    expect(await clear(replacement.id)).toMatchObject({ status: 204 });
+    expect(await newDevice(listPath)).toMatchObject({ status: 200, value: { items: [], next: null } });
     expect(await mute(false)).toMatchObject({ status: 200, value: { muted: false } });
     expect(
       await f.call(recipient, 'PUT', `/v1/accounts/${recipient}/notification-mutes/${newId(route)}`, { muted: false }),
@@ -103,11 +196,11 @@ test('discussion mute gates exact optional delivery, preserves moderation and re
     expect(
       (
         await f.db.admin.query(
-          'SELECT thread_id FROM content.conversation_notice_mute WHERE route=$1 AND account_id=$2',
+          'SELECT thread_id FROM content.conversation_notice_mute WHERE route=$1 AND account_id=$2 ORDER BY thread_id',
           [route, recipient],
         )
       ).rows,
-    ).toEqual([{ thread_id: target.id }]);
+    ).toEqual([target.id, other.id].sort().map((thread_id) => ({ thread_id })));
 
     const idleRoute = (route + 1) % 65_536;
     await f.db.admin.query(

@@ -1327,6 +1327,18 @@ through the notice redrive horizon. Later publications can deliver using normal 
 Compulsory moderation producers and existing Inbox rows are independent of this send gate. Indexed retention
 elects idle routes with expired cutoffs, and account erasure removes active and cleared rows in bounded pages.
 
+`GET /v1/accounts/{accountId}/notification-mutes?limit=&cursor=` lists active choices for the current
+account. It seeks at most twenty active episode IDs per page, plus one for the continuation. Its encrypted
+cursor binds the account, client, authentication epoch and limit. The list rereads ordinary Thread and
+opening Post authority without loading bodies. An unavailable target stays in the inventory with only
+its independent mute ID and a withheld state. It carries no original thread identity, title or link.
+
+`POST /v1/accounts/{accountId}/notification-mutes:clear` accepts that exact `muteId` and requires current
+account update authority. It checks the active episode under the existing recipient and thread ordering
+and retains the existing cutoff. Repeating a clear succeeds when the episode is already absent. Remuting
+creates a new ID, so an older command cannot clear the replacement. Neither operation changes historical
+notices, subscriptions, or required notification delivery.
+
 Each item contains its installed kind, a current actor projection, current board/thread labels where disclosed, an
 exact target action, a one-item seen action and `unread`. Current actor names come from bounded Accounts identity observations on this
 request; admitted avatar summaries come independently from Content Media; deleted or unavailable actors have the explicit `Former or unavailable account` form. Moderation notices use

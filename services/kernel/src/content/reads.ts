@@ -1535,7 +1535,7 @@ async function disclose(
   subjectScope?: { subjectId: string; placeId: string },
   threadReference = threadDetail,
   beforeFinal?: () => Promise<void>,
-  metadataOnly: false | 'draft' | 'post' = false,
+  metadataOnly: false | 'draft' | 'post' | 'opening' = false,
   retain?: RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>,
   opening?: ScopedOpening,
 ): Promise<Anchored<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | null>> {
@@ -1675,10 +1675,16 @@ async function disclose(
         board: { id: board.value!.id, title: board.value!.title?.slice(0, 512) ?? null, realmId: board.value!.realmId },
       };
     }
-    if (metadataOnly === 'post') {
+    if (metadataOnly === 'post' || metadataOnly === 'opening') {
       const post = current.posts[0];
       const revision = current.revision;
       if (erased || withheld || revision.availability !== 'available') return null;
+      if (
+        metadataOnly === 'opening' &&
+        (current.thread.availability !== 'available' ||
+          (current.thread.visibility !== 'published' && current.thread.visibility !== 'protected'))
+      )
+        return null;
       if (revision.sha256 === null) throw new Error('Live revision is missing its body digest');
       return {
         id: post.id,
@@ -2132,6 +2138,31 @@ export async function readThread(
           | undefined,
       )) as Anchored<ThreadView | null>,
   );
+}
+
+/** Apply the exact Thread and opening checks without reading the document or resolving citations. */
+export async function readThreadOpeningMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  context: ReadContext,
+): Promise<NativePostMetadata | null> {
+  const observed = await withRealmDisclosureScope(() =>
+    disclose(
+      dependencies,
+      threadId,
+      context,
+      undefined,
+      undefined,
+      true,
+      undefined,
+      undefined,
+      true,
+      undefined,
+      'opening',
+    ),
+  );
+  const value = observed.value;
+  return value && 'documentKind' in value && 'sha256' in value ? value : null;
 }
 /** Subject listings use the same final thread, post, board and Access checks as exact thread reads, then
  * confirm the current subject reference and board's current Global/Realm placement in that snapshot. */
