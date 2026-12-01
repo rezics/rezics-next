@@ -10,6 +10,7 @@ import {
   ContentSectionHeader,
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
+import { AccountStaffLinks } from '../accounts/staff-navigation/links';
 import { m } from '../paraglide/messages.js';
 import type { SettingsContentFailureReader } from './ports/content';
 import { useAccounts } from './managed-account-capabilities';
@@ -297,6 +298,7 @@ export function ManagedAccountDetailCard({
                     {m.managed_your_role()} {detail.role === 'owner' ? m.managed_owner() : m.managed_member()}
                   </p>
                 ) : null}
+                <AccountStaffLinks accountId={detail.account.id} />
               </section>
               {detail.operator ? (
                 <section

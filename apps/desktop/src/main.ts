@@ -7,10 +7,13 @@ import { openCollectionExport } from './open-export';
 import {
   externalWebLink,
   isTrustedNavigation,
+  launchLinkFromArguments,
+  parseBookChapterLink,
+  parseLaunchLink,
   parseSubjectLink,
-  subjectLinkFromArguments,
-  type SubjectRoute,
+  type LaunchRoute,
 } from './protocol';
+import { checkPublicBookChapter } from './public-book-chapter';
 import { checkPublicSubjectPin, pinnedSubjectUrl, sameSubjectPin, subjectPinAt } from './public-subject-pin';
 import {
   cancelSubjectChannel,
@@ -49,16 +52,16 @@ app.enableSandbox();
 protocol.registerSchemesAsPrivileged([{ scheme: shellScheme, privileges: { standard: true, secure: true } }]);
 
 let openWindow: ReturnType<typeof start> | undefined;
-let pending = subjectLinkFromArguments(process.argv, origins.webOrigin);
+let pending = launchLinkFromArguments(process.argv, origins.webOrigin);
 
 if (app.requestSingleInstanceLock()) {
   app.on('open-url', (event, url) => {
     event.preventDefault();
-    receive(parseSubjectLink(url, origins.webOrigin));
+    receive(parseLaunchLink(url, origins.webOrigin));
   });
   app.on('second-instance', (_event, args) => {
     if (args.length === 1) openWindow?.();
-    else receive(subjectLinkFromArguments(args, origins.webOrigin));
+    else receive(launchLinkFromArguments(args, origins.webOrigin));
   });
   app.on('activate', () => openWindow?.());
   app.on('window-all-closed', () => {
@@ -79,7 +82,7 @@ if (app.requestSingleInstanceLock()) {
   app.quit();
 }
 
-function receive(route: SubjectRoute | undefined): void {
+function receive(route: LaunchRoute | undefined): void {
   if (!route) return;
   if (openWindow) openWindow(route);
   else pending = route;
@@ -101,7 +104,7 @@ function readDevelopmentOrigins(): typeof productionOrigins {
   return { webOrigin: loopback(value.webOrigin), authOrigin: loopback(value.authOrigin) };
 }
 
-function start(): (route?: SubjectRoute) => void {
+function start(): (route?: LaunchRoute) => void {
   registerShell();
   const webSession = session.fromPartition('persist:rezics-web', { cache: false });
   const productPreferences = {
@@ -327,7 +330,7 @@ function start(): (route?: SubjectRoute) => void {
     });
   }
 
-  function createWindow(requested: SubjectRoute | undefined) {
+  function createWindow(requested: LaunchRoute | undefined) {
     const primary = screen.getPrimaryDisplay();
     const workAreas = [
       primary.workArea,
@@ -362,10 +365,12 @@ function start(): (route?: SubjectRoute) => void {
     window.webContents.on('will-attach-webview', (event) => event.preventDefault());
 
     const restoredPin = requested ? undefined : state.pins?.find((pin) => sameSubjectPin(pin, state.subject));
+    const restoredChapter = requested ? undefined : state.chapter;
     let lastWebsiteUrl = requested?.href ?? (restoredPin ? origins.webOrigin : restoredWebsiteUrl(state));
     let checkpointTimer: NodeJS.Timeout | undefined;
     let committedResponseAdmitted = false;
     let pinCheck: AbortController | undefined;
+    let chapterCheck: AbortController | undefined;
     let pinnedNavigation: { pin: WorkspacePin; restoring: boolean } | undefined;
     let subjectEntry = false;
     let recovery = false;
@@ -396,14 +401,45 @@ function start(): (route?: SubjectRoute) => void {
       state = { ...state, bounds: window.getNormalBounds(), maximized: window.isMaximized() };
       checkpointTimer = setTimeout(persist, 250);
     };
+    const cancelChapterCheck = () => {
+      chapterCheck?.abort();
+      chapterCheck = undefined;
+    };
+    const verifyChapter = async (chapter: string) => {
+      cancelChapterCheck();
+      const check = new AbortController();
+      chapterCheck = check;
+      const outcome = await checkPublicBookChapter(origins.webOrigin, chapter, check.signal);
+      if (chapterCheck !== check || window.isDestroyed()) return;
+      chapterCheck = undefined;
+      return outcome;
+    };
+    const removeChapter = (chapter: string) => {
+      if (state.chapter !== chapter) return;
+      const next = { ...state };
+      delete next.chapter;
+      persist(next);
+    };
+    const rememberChapter = async (chapter: string) => {
+      const outcome = await verifyChapter(chapter);
+      if (outcome === 'public' && state.chapter !== chapter) persist({ ...state, chapter });
+      else if (outcome === 'concealed') removeChapter(chapter);
+    };
     const remember = (url: string) => {
       if (!isTrustedNavigation(url, websiteOnly)) return;
       lastWebsiteUrl = url;
+      const chapter = parseBookChapterLink(url, origins.webOrigin);
+      if (chapter) {
+        void rememberChapter(chapter.chapter);
+        return;
+      }
       const subject = parseSubjectLink(url, origins.webOrigin);
-      if (!subject || (subject.id === state.subject?.id && subject.locale === state.subject.locale)) return;
+      if (!subject || (!state.chapter && subject.id === state.subject?.id && subject.locale === state.subject.locale))
+        return;
       const { id, locale } = subject;
-      state = { ...state, subject: locale ? { id, locale } : { id } };
-      persist();
+      const next = { ...state, subject: locale ? { id, locale } : { id } };
+      delete next.chapter;
+      persist(next);
     };
 
     const cancelPinCheck = () => {
@@ -423,6 +459,7 @@ function start(): (route?: SubjectRoute) => void {
     contents.on('did-start-navigation', (event) => {
       if (!event.isMainFrame) return;
       cancelPinCheck();
+      if (isTrustedNavigation(event.url, origins)) cancelChapterCheck();
       if (!event.isSameDocument && !pinnedNavigation && isTrustedNavigation(event.url, websiteOnly))
         lastWebsiteUrl = event.url;
     });
@@ -449,18 +486,20 @@ function start(): (route?: SubjectRoute) => void {
     });
     contents.on('render-process-gone', () => {
       cancelPinCheck();
+      cancelChapterCheck();
       showRecovery();
     });
     const navigate = (href: string, pin?: WorkspacePin, restoring = false) => {
       if (!isTrustedNavigation(href, origins)) return;
       cancelPinCheck();
+      cancelChapterCheck();
       const visit = pin ? { pin, restoring } : undefined;
       pinnedNavigation = visit;
-      setSubjectEntry(false);
+      if (!restoring) setSubjectEntry(false);
       void contents.loadURL(href).catch(() => {
         if (visit && pinnedNavigation === visit && !contents.isDestroyed()) {
           pinnedNavigation = undefined;
-          if (visit.restoring) navigate(origins.webOrigin);
+          if (visit.restoring) navigate(origins.webOrigin, undefined, true);
           else pinNotice(window, 'The pinned Subject could not be opened.');
           return;
         }
@@ -471,6 +510,7 @@ function start(): (route?: SubjectRoute) => void {
     const hasPin = (pin: WorkspacePin) => state.pins?.some((item) => sameSubjectPin(pin, item));
     const openPin = async (pin: WorkspacePin, restoring = false) => {
       if (!hasPin(pin)) return;
+      if (!restoring) cancelChapterCheck();
       const outcome = await verifyPin(pin);
       if (!outcome || !hasPin(pin)) return;
       if (outcome === 'public') {
@@ -480,9 +520,10 @@ function start(): (route?: SubjectRoute) => void {
       if (outcome === 'concealed') forgetPin(pin, true);
       if (
         restoring ||
+        !contents.getURL() ||
         (outcome === 'concealed' && sameSubjectPin(pin, subjectPinAt(contents.getURL(), origins.webOrigin)))
       )
-        navigate(origins.webOrigin);
+        navigate(origins.webOrigin, undefined, restoring);
       pinNotice(
         window,
         outcome === 'concealed' ? 'This Subject is no longer public.' : 'The pinned Subject could not be checked.',
@@ -553,6 +594,7 @@ function start(): (route?: SubjectRoute) => void {
     });
     window.on('closed', () => {
       cancelPinCheck();
+      cancelChapterCheck();
       contents.close();
       current = undefined;
       actions = undefined;
@@ -567,8 +609,21 @@ function start(): (route?: SubjectRoute) => void {
         window.show();
       })
       .catch(() => {});
-    if (restoredPin) void openPin(restoredPin, true);
-    else retry();
+    const restoreSubject = () => {
+      if (restoredPin) void openPin(restoredPin, true);
+      else navigate(lastWebsiteUrl, undefined, true);
+    };
+    if (restoredChapter) {
+      void verifyChapter(restoredChapter).then((outcome) => {
+        if (outcome === 'public') navigate(origins.webOrigin + restoredChapter, undefined, true);
+        else if (outcome === 'concealed') {
+          removeChapter(restoredChapter);
+          restoreSubject();
+        } else if (outcome === 'unavailable') navigate(origins.webOrigin, undefined, true);
+      });
+    } else {
+      restoreSubject();
+    }
   }
 }
 

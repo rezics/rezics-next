@@ -225,6 +225,8 @@ allows a full-book aggregation. If the read grows with resting order volume, mai
 native transaction as each resting-state change and read the indexed best levels. Recheck Web rendering on desktop
 and mobile using deterministic test assets.
 
+### Timed item auction
+
 Fixed-price Market currently reserves one item generation under one seller-set price and expiry. One purchase claims
 the listing revision before expiry, and the retained trade then prepares the item and funds, escrows, delivers and
 releases proceeds. Its purchase preparation deadline is at or before listing expiry. A timed item auction needs an
@@ -239,11 +241,24 @@ the opening price or reserve, bid increment and tie rule, bidder visibility, bid
 cancellation rules, and what closing does after a grant or item eligibility change. Decide how a no-sale releases
 custody and how losing funds are released. Freeze the chosen rules and fee policy before the first bid.
 
-An admitted test-only auction increment needs a single durable close outcome and participant receipts. Prove two
-competing admitted bidders, bids racing the native close boundary, rejection without protected funds, exact replay
-after restart, one item-generation delivery or a no-sale, and release of losing funds and any unused protection.
-Check exact fees and conservation, private disclosure, and continued settlement of retained work after an interrupted
-close. A depth release can proceed independently while the auction rules are under decision.
+The test increment uses the existing private Economy admission, client actions and marketable item custody.
+Protect the exact item generation before publishing an offer. Competing sale mechanisms share the custody fence
+for that generation. Through close and settlement preparation, the item remains protected until a retained trade
+adopts the reservation or owner work safely releases it. Accept a bid only with its required funds protection and
+command receipt committed together. An exact retry returns the retained result under current request authorization.
+
+Serialize bid acceptance and close on the auction. Read native time at that boundary. A hard close ends bid
+acceptance at the deadline, and a worker may record the outcome later. Persist one close result and the pending
+effects needed to finish it. A winning result binds the exact bid, item generation, protected funds and frozen
+terms. Transfer the protection into settlement without making it spendable in between. Deliver custody before
+releasing seller proceeds. A no-sale or an authorized cancellation releases custody with ownership unchanged.
+Release losing and unused protection using bounded, replay-safe owner work. Recovery reuses retained identities
+after a lost response or worker interruption. Participant receipts distinguish the retained decision from completed
+effects and apply current request authorization on each read.
+
+Prove two admitted bidders, an unfunded bid, bids racing native cutoff, one item delivery or a no-sale, exact
+release of unused protection, and owner recovery after an interrupted close. Verify private receipts, exact fees,
+and conservation at the resulting balances. [Auction acceptance](goals/economy.md#timed-item-auction)
 
 ## Private binary test market
 

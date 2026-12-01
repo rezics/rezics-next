@@ -38,6 +38,7 @@ import { ComposerAttachmentEpisode } from './thread-upload-episode/attachments';
 import { ComposerAttachmentRow } from './thread-upload-episode/attachment-row';
 import { ExistingReviewNotice } from './write-prompts';
 import { ReplyIntent, type ReplyCommand } from './reply-context-intent';
+import { threadTitleCodeUnitLimit } from './authoring-limits';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from './authoring-departure';
 import { EditConflictRecovery } from './edit-conflict-recovery';
 import { SlowModeEligibility } from './slow-mode';
@@ -1615,6 +1616,7 @@ export function postEditFailureText(failure: EditFailure): string {
 
 type InlinePostEditorProps = {
   initialBody: DocumentSnapshot;
+  initialTitle?: string | undefined;
   reviewSelectionKey?: string | undefined;
   onReviewSelectionLock?: (locked: boolean) => void;
   initialMediaIds?: readonly string[];
@@ -1633,19 +1635,21 @@ type InlinePostEditorProps = {
   containerId: string;
   onSubmit: (input: {
     body: DocumentSnapshot;
+    title?: string;
     revisionId: string;
     idempotencyKey: string;
     mediaIds: string[];
   }) => Promise<{ ok: true; post: RevisedPost } | EditFailure>;
   onPublish?: (input: {
     body: DocumentSnapshot;
+    title?: string;
     revisionId: string;
     idempotencyKey: string;
     mediaIds: string[];
   }) => Promise<{ ok: true; post: RevisedPost } | EditFailure>;
   onCancel: () => void;
   onRevisionReplacement?: () => void;
-  onSuccess: (post: RevisedPost) => void;
+  onSuccess: (post: RevisedPost, title?: string) => void;
 };
 
 export function InlinePostEditor(props: InlinePostEditorProps) {
@@ -1658,6 +1662,7 @@ export function InlinePostEditor(props: InlinePostEditorProps) {
 
 function InlinePostEditorContent({
   initialBody,
+  initialTitle,
   initialMediaIds = [],
   reviewSelectionKey,
   onReviewSelectionLock,
@@ -1680,6 +1685,10 @@ function InlinePostEditorContent({
   const locale = getLocale();
   const labels = useMemo(() => editorLabels(), [locale]);
   const [body, setBody] = useState(initialBody);
+  const titleId = useId();
+  const [title, setTitle] = useState(initialTitle);
+  const titleRef = useRef(title);
+  const initialTitleRef = useRef(initialTitle);
   const initialBodyRef = useRef(initialBody);
   const bodyRef = useRef(body);
   const writingRevision = useRef(0);
@@ -1718,13 +1727,16 @@ function InlinePostEditorContent({
       ...(reviewSelectionKey !== undefined ? [reviewSelectionKey] : []),
     ]);
   const uncertainChanged = !editIntent.current.canPrepare(
-    { title: '', body, mediaIds: mediaIdsFromSources(imageSources(body)) },
+    { title: title ?? '', body, mediaIds: mediaIdsFromSources(imageSources(body)) },
     null,
     commandContext(commandAction),
   );
   const ready =
     snapshotPhase === 'ready' &&
     hasDocumentContent(body) &&
+    (title === undefined ||
+      title === initialTitleRef.current ||
+      (title.trim().length > 0 && title.length <= threadTitleCodeUnitLimit)) &&
     !draftHasMediaIssues(failure, body) &&
     !editIntent.current.unresolved &&
     !acknowledged;
@@ -1751,6 +1763,7 @@ function InlinePostEditorContent({
     if (host && hostText(host) !== initialHostText()) liveHostDirtyRef.current = true;
     if (
       reviewSelectionKey !== undefined ||
+      titleRef.current !== initialTitleRef.current ||
       liveHostDirtyRef.current ||
       JSON.stringify(bodyRef.current) !== JSON.stringify(initialBodyRef.current) ||
       snapshotPhaseRef.current !== 'ready' ||
@@ -1761,6 +1774,7 @@ function InlinePostEditorContent({
     return host !== null && hostText(host) !== initialHostText();
   }
   const departureSignature = JSON.stringify([
+    title,
     bodyRef.current,
     reviewSelectionKey,
     revisionId,
@@ -1774,7 +1788,11 @@ function InlinePostEditorContent({
       lifetime.current() &&
       (liveDraftDirty() ||
         !editIntent.current.canPrepare(
-          { title: '', body: bodyRef.current, mediaIds: mediaIdsFromSources(imageSources(bodyRef.current)) },
+          {
+            title: titleRef.current ?? '',
+            body: bodyRef.current,
+            mediaIds: mediaIdsFromSources(imageSources(bodyRef.current)),
+          },
           null,
           commandContext(commandAction),
         )),
@@ -1801,7 +1819,7 @@ function InlinePostEditorContent({
     current: () => lifetime.current() && (inspectionAdmission?.current() ?? true),
     revision: () => writingRevision.current,
     snapshot: () => ({ body: bodyRef.current, phase: snapshotPhaseRef.current }),
-    title: () => null,
+    title: () => titleRef.current ?? null,
     facts: () => ({
       pendingUploads: pendingRef.current,
       attachmentIssues: failure?.reason === 'media-unavailable' ? (failure.media ?? []) : [],
@@ -1988,21 +2006,23 @@ function InlinePostEditorContent({
         setUploadNotice(m.editor_image_limit());
         return;
       }
-      const draft = { title: '', body: bodyRef.current, mediaIds: mediaIdsFromSources(sources) };
+      const draft = { title: titleRef.current ?? '', body: bodyRef.current, mediaIds: mediaIdsFromSources(sources) };
       const submitter = (event?.nativeEvent as SubmitEvent | undefined)?.submitter;
       const action = submitter instanceof HTMLButtonElement && submitter.value === 'publish' ? 'publish' : 'save';
       const sender = action === 'publish' ? onPublish : onSubmit;
       if (!sender || !editIntent.current.canPrepare(draft, null, commandContext(action))) return;
       const command = editIntent.current.prepare(draft, null, commandContext(action));
+      const submittedTitle = titleRef.current === initialTitleRef.current ? undefined : command.title;
       const input = {
         body: command.body,
+        ...(submittedTitle === undefined ? {} : { title: submittedTitle }),
         revisionId,
         idempotencyKey: command.idempotencyKey,
         mediaIds: command.mediaIds,
       };
       delivery = {
         send: () => sender(input),
-        finish: onSuccess,
+        finish: submittedTitle === undefined ? onSuccess : (post) => onSuccess(post, submittedTitle),
         workingRevision: writingRevision.current,
         credential: sessionCsrfToken(),
         locale,
@@ -2046,7 +2066,8 @@ function InlinePostEditorContent({
       }
       editIntent.current.settle(true);
       const acceptedPost = result.post;
-      const submittedBody = editIntent.current.original()!.body;
+      const submitted = editIntent.current.original()!;
+      const submittedBody = submitted.body;
       const complete = () => {
         if (!current() || request.current !== original) return;
         request.current = null;
@@ -2058,6 +2079,11 @@ function InlinePostEditorContent({
         updatePending();
         initialBodyRef.current = submittedBody;
         bodyRef.current = submittedBody;
+        if (initialTitleRef.current !== undefined) {
+          initialTitleRef.current = submitted.title;
+          titleRef.current = submitted.title;
+          setTitle(submitted.title);
+        }
         liveHostDirtyRef.current = false;
         setBody(submittedBody);
         snapshotPhaseRef.current = 'ready';
@@ -2109,6 +2135,12 @@ function InlinePostEditorContent({
     editorPendingRef.current = 0;
     updatePending();
     initialBodyRef.current = current.body;
+    if (initialTitleRef.current !== undefined) {
+      // The exact Post read alone cannot supply its current discussion title.
+      initialTitleRef.current = failure.currentTitle;
+      titleRef.current = failure.currentTitle;
+      setTitle(failure.currentTitle);
+    }
     snapshotPhaseRef.current = 'ready';
     setSnapshotPhase('ready');
     invalidateInspection();
@@ -2141,7 +2173,10 @@ function InlinePostEditorContent({
     <div
       ref={editorRoot}
       className="min-w-0 space-y-4 rounded-xl border border-border/70 bg-card p-5 [overflow-wrap:anywhere]"
-      onBeforeInputCapture={noteLiveHostInput}
+      onBeforeInputCapture={(event) => {
+        if (event.target instanceof HTMLElement && event.target.closest('[contenteditable="true"]'))
+          noteLiveHostInput();
+      }}
       onInputCapture={captureEditorInput}
       onKeyDownCapture={(event) => {
         if (event.key !== 'Escape' || submittingRef.current) return;
@@ -2173,6 +2208,24 @@ function InlinePostEditorContent({
         className="min-w-0 space-y-4 rounded-xl border border-border/60 bg-background/40 p-3 sm:p-4 [overflow-wrap:anywhere]"
         onSubmit={submit}
       >
+        {title === undefined ? null : (
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor={titleId}>{m.thread_title_label()}</Label>
+            <Input
+              id={titleId}
+              value={title}
+              maxLength={threadTitleCodeUnitLimit}
+              autoComplete="off"
+              onChange={(event) => {
+                if (!lifetime.current()) return;
+                const next = event.currentTarget.value;
+                titleRef.current = next;
+                setTitle(next);
+                invalidateInspection();
+              }}
+            />
+          </div>
+        )}
         <p className="text-sm font-medium">{m.thread_reply_body_label()}</p>
         <RichTextEditor
           key={JSON.stringify([revisionId, editorGeneration])}
