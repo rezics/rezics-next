@@ -77,6 +77,10 @@ their own location and cursor. A failed Type List section in a routed Zone retri
 form action, committed visit key, field labels, options and any admitted criteria that need hidden fields. Changing
 that key replaces the draft after Apply or history traversal. Use distinct active field names and omit position
 fields such as `page` and `cursor` from the form. The route owns validation, fixed scopes and clear-filter addresses.
+The mounted public Collection directory uses `CatalogueFilterTextField` for presentation kind, curator and Subject.
+It retains the directory's sort control and identity disclosure. Its form hands submitted values to the existing
+directory selection callback, which validates the operands and commits a cursor-free address. Continuation carries
+that committed selection and order through the existing anonymous Search reader.
 
 `PublicResultWindow` renders the caller's ready rows or a terminal or sparse empty state. Localized copy and
 clear-filter actions can describe the caller's resource. Supply sparse when a next window is reachable. Supply
