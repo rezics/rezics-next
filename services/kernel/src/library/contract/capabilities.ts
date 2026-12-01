@@ -26,6 +26,7 @@ export type IdentityWorkHandle = Readonly<{
 }>;
 
 export type QueryText = Readonly<{ sql: string; params?: readonly string[] }>;
+type CommandQueryText = QueryText & Readonly<{ wireSql: string }>;
 
 export type AuthorizationDecision = Readonly<{
   authorized: boolean;
@@ -193,9 +194,9 @@ export type IdentityNativeCatalog = Readonly<{
   }>[];
   plan: QueryText;
   job: QueryText;
-  time: QueryText;
-  fence: QueryText;
-  noEffectFence: QueryText;
+  time: CommandQueryText;
+  fence: CommandQueryText;
+  noEffectFence: CommandQueryText;
   partition: QueryText;
   account: QueryText;
   commit: QueryText;
