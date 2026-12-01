@@ -48,6 +48,7 @@ test('the configured Board lists and searches public question states through rep
   try {
     const boardId = fixture.board.id as string;
     const disabled = fixture.system.kernel;
+    let beforeFinalBoard: (() => Promise<void>) | undefined;
     const active = createKernel({
       pool: fixture.pool,
       access: fixture.system.access,
@@ -55,14 +56,32 @@ test('the configured Board lists and searches public question states through rep
       tokens: fixture.system.tokenKeys,
       receiptKeys: testReceiptKeys(),
       requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
-      content: readContentConfig({ CONTENT_ACCEPTED_ANSWER_BOARD_ID: boardId }),
+      content: {
+        ...readContentConfig({ CONTENT_ACCEPTED_ANSWER_BOARD_ID: boardId }),
+        async pageDisclosureBarrier({ boardId: currentBoard, threadId }) {
+          if (currentBoard !== boardId || threadId !== undefined) return;
+          const pending = beforeFinalBoard;
+          beforeFinalBoard = undefined;
+          await pending?.();
+        },
+      },
       writeRate: createWriteRateLimiter({ secret: crypto.randomUUID() + crypto.randomUUID() }),
       ratePeer: () => '127.0.0.1',
     });
     const author = fixture.author.bearer;
     const questionText = 'Can I find the navigationfolio manuscript?';
     const alternative = await fixture.thread('published', fromPlainText(questionText));
-    await fixture.reply(alternative.id);
+    const retainedReply = await fixture.reply(alternative.id);
+    // Install the retained-head state produced by a completed author erasure.
+    const marked = await fixture.pool.query(
+      `UPDATE content.post SET author_erased=true
+       WHERE route=$1 AND thread_id=$2 AND post_id=$3 AND head_revision_id=$4
+         AND visibility='published' AND availability='available' AND NOT author_erased`,
+      [routeOf(retainedReply.id), alternative.id, retainedReply.id, retainedReply.revisionId],
+    );
+    expect(marked.rowCount).toBe(1);
+    const retained = await request<{ post: PublicationPost }>(active, `/v1/posts/${retainedReply.id}`, 200);
+    expect(retained.post.revisionId).toBe(retainedReply.revisionId);
     const question = await fixture.thread('published', fromPlainText(questionText));
     const reply = await fixture.reply(question.id);
     const privateOnly = await fixture.thread('published', fromPlainText(questionText));
@@ -106,6 +125,7 @@ test('the configured Board lists and searches public question states through rep
       expect(filtered.questions).toEqual([{ threadId: privateOnly.id, status: 'no-public-replies' }]);
     }
     await statusOnBoth(question.id, 'unaccepted');
+    await statusOnBoth(alternative.id, 'unaccepted');
 
     // A newer row matches only the text and another matches only the status. Neither spends the result limit.
     const search = { query: 'navigationfolio', questionStatus: 'unaccepted', limit: '1' };
@@ -204,6 +224,30 @@ test('the configured Board lists and searches public question states through rep
     expect(continued.questions).toEqual([{ threadId: question.id, status: 'answered' }]);
     expect(continued.next).toBeNull();
     await request(active, path('page', { questionStatus: 'unaccepted', cursor: sparse.next }), 400);
+
+    // Restrict the still-selected revision after the search observes an answered match.
+    const nextHead = await fixture.revise(head, {
+      body: fromPlainText('A public reply survives the late restriction.'),
+    });
+    expect(nextHead.status, JSON.stringify(nextHead.value)).toBe(200);
+    const answeredSearch = { ...search, limit: '20', questionStatus: 'answered' };
+    expect(ids((await read('threads', answeredSearch)).threads)).toEqual([question.id]);
+    beforeFinalBoard = async () => {
+      await fixture.command(
+        `/v1/posts/${reply.id}:restrictRevision`,
+        { revisionId: head.revisionId, mode: 'public', reason: 'Withdraw during the public Board search' },
+        200,
+      );
+    };
+    expect(await request<{ code: string }>(active, path('threads', answeredSearch), 503)).toMatchObject({
+      code: 'dependency_unavailable',
+    });
+    expect(beforeFinalBoard).toBeUndefined();
+    expect((await read('threads', answeredSearch)).questions).toEqual([]);
+    expect((await read('threads', { ...search, limit: '20' })).questions).toContainEqual({
+      threadId: question.id,
+      status: 'unaccepted',
+    });
   } finally {
     await fixture.close();
   }
