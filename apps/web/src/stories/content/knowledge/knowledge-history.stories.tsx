@@ -47,6 +47,7 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   publication: 'available',
   history: 'available',
   compare: 'available',
+  backlinks: 'available',
 };
 type Scenario =
   | 'Revisions'
@@ -57,6 +58,7 @@ type Scenario =
   | 'CrossPageComparison'
   | 'FailedExactRetry'
   | 'WindowEdge'
+  | 'Backlinks'
   | 'DeliberateFocus';
 const olderCursor = 'illustrative +/= exact older request';
 function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations {
@@ -111,6 +113,32 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
     createDocument: async () => ({ state: 'unavailable', status: 503 }),
     revise: async () => ({ state: 'conflict', status: 412 }),
     selectPublication: async () => ({ state: 'unavailable', status: 503 }),
+    ...(scenario === 'Backlinks'
+      ? ({
+          backlinks: {
+            read: async (_address, request) => ({
+              state: 'ready',
+              page: {
+                items:
+                  request.revisionId === revisionA
+                    ? [
+                        {
+                          documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000080',
+                          revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000081',
+                          title: 'The promise in the next scene',
+                          sha256: 'e'.repeat(64),
+                          references: [{ referenceId: 'promise-citation', role: 'cites', sourceBlockId: 'scene' }],
+                          copiedFromTarget: false,
+                        },
+                      ]
+                    : [],
+                next: null,
+              },
+            }),
+            readNotebooks: async () => ({ state: 'ready', page: { kind: 'owned', notebooks: [], next: null } }),
+          },
+        } satisfies Pick<KnowledgePrivateOperations, 'backlinks'>)
+      : {}),
     history: {
       read: async (_address, cursor) => {
         if (scenario === 'DeliberateFocus') await new Promise((resolve) => setTimeout(resolve, 180));
@@ -356,5 +384,20 @@ export const DeliberateFocus: Story = {
     await userEvent.click(title);
     await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionA}` });
     await expect(title).toHaveFocus();
+  },
+};
+export const ExactBacklinks: Story = {
+  args: { scenario: 'Backlinks' },
+  play: async ({ canvasElement }) => {
+    const canvas = await open(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: m.knowledge_backlinks_heading(),
+        description: 'The promise at the end of the scene',
+      }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_backlinks_search() }));
+    await expect(await canvas.findByRole('link', { name: 'The promise in the next scene' })).toBeVisible();
+    await expect(canvas.getByText(m.knowledge_backlinks_source_current())).toBeVisible();
   },
 };
