@@ -12,6 +12,9 @@ URLs. A spoiler flag maps to the released level-one spoiler qualifier.
 | Les Misérables           | [Hapgood translation, Project Gutenberg no. 135](https://www.gutenberg.org/ebooks/135)                        | [Jean Valjean, Gustave Brion, 1862](https://commons.wikimedia.org/wiki/File:Gustave_Brion,_Jean_Valjean,_1862_-_Les_Misérables,_G._Routledge_and_Sons.jpg)        |
 | Ulysses                  | [English text, Project Gutenberg no. 4300](https://www.gutenberg.org/ebooks/4300)                             | [1922 first-edition cover](https://commons.wikimedia.org/wiki/File:Ulysses22.jpg)                                                                                 |
 
+`red-chamber-contents.json` pins the Cheng–Jia chapter index at Wikisource revision 2450685. It preserves
+all 120 chapter labels and the source page coordinates in their published order.
+
 The four graphs cover principal families and documented ties. Add further edges with a verifiable source.
 Keep kinship, marriage, antagonism and coappearance distinct. Record one directed claim per edge and use the
 catalogue's released inverse projection. Each cover record gives its source and rights information.

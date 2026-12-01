@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { act, createElement, Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { KernelClient } from '@rezics/client';
+import { createKernelClient, type KernelClient } from '@rezics/client';
 import type { LibraryProfile } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Release } from '../src/subject/definitions';
@@ -11,6 +11,7 @@ import type { ConfiguredLibraryVisit, VisitProgress } from '../src/library/confi
 import {
   CONFIGURED_PAGE_ROW_CAP,
   CONFIGURED_VISIT_NATIVE_CALLS,
+  observeLibraryWork,
 } from '../src/library/configured-profile-controls/cost';
 import * as start from '../.storybook/react-start';
 
@@ -76,6 +77,28 @@ const { ConfiguredProgressPanel } = await import('../src/library/configured-prof
 const { createGuardedCommand, dispatchGuardedCommand, progressWriteOutcome } =
   await import('../src/library/configured-profile-controls/commands');
 const { m } = await import('../src/paraglide/messages.js');
+
+test('counting an installed client call preserves the exact Library request', async () => {
+  const calls: string[] = [];
+  const requests: Request[] = [];
+  const native = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      requests.push(new Request(input, init));
+      return Response.json({ copies: [], next: null });
+    },
+  });
+  const client = observeLibraryWork(native, (name) => calls.push(name));
+  const response = await client.copies.get({
+    query: { limit: '20', subjectId: id(1) },
+    headers: { authorization: 'Bearer owner-token' },
+  });
+  expect(response.status).toBe(200);
+  expect(calls).toEqual(['copies.get']);
+  expect(requests).toHaveLength(1);
+  expect(new URL(requests[0]!.url).pathname).toBe('/v1/copies');
+  expect(new URL(requests[0]!.url).searchParams.get('subjectId')).toBe(id(1));
+  expect(requests[0]!.headers.get('authorization')).toBe('Bearer owner-token');
+});
 
 const SERIES = id(1);
 const VOLUME = id(2);

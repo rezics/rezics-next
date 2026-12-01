@@ -330,6 +330,27 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/libraryEntries\/([^/]+)\/personal$/,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (!isClassicBookSubject(id) || classicSummary(id).type !== 'schema:Book') return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      if (!libraryEntries.has(id)) return { status: 404, code: 'not_found' };
+      return {
+        status: 200,
+        personalEntry: {
+          subjectId: id,
+          annotationRevision: 0,
+          annotationUpdatedAt: null,
+          note: null,
+          priority: null,
+          sourceObservations: [],
+        },
+      };
+    },
+  },
   ...(['copies', 'progressSessions', 'libraryLabelAssignments'] as const).map((resource): FakeRoute => ({
     method: 'GET',
     path: `/v1/${resource}`,
