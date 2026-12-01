@@ -277,8 +277,13 @@ export function semanticRetention(pool: Pool, options: Readonly<{ clock?: () => 
                   if (prepared.get(work.key)?.history?.state === 'complete') {
                     if (work.kind === 'candidate')
                       await tx.query(
-                        `UPDATE semantic.record_lifecycle SET state='purged',version=version+1
-                       WHERE route=$1 AND subject_id=$2 AND candidate_id=$3`,
+                        `WITH purged AS (
+                          UPDATE semantic.record_lifecycle SET state='purged',version=version+1
+                          WHERE route=$1 AND subject_id=$2 AND candidate_id=$3
+                          RETURNING route,subject_id,candidate_id
+                        ) DELETE FROM semantic.withdrawn_proposal located USING purged
+                        WHERE located.route=purged.route AND located.subject_id=purged.subject_id
+                          AND located.candidate_id=purged.candidate_id`,
                         [work.route, work.owner_id, work.record_id],
                       );
                     else if (work.kind === 'context')

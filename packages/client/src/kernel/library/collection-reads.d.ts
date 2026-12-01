@@ -7,6 +7,7 @@ import type { AccountActor, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { type CollectionPresentation } from './collection-presentation.ts';
 import { type CollectionMetadataHistoryDetail, type CollectionMetadataHistoryPage } from './collection-metadata-history.ts';
+import { type CollectionCopyPreview, type CollectionCopySelection } from './collection-private-copy-input.ts';
 import { type CollectionMemberQuery } from './owner-filter.ts';
 import type { SearchService } from '../search/service-scope.ts';
 import { type CollectionPreview } from './collection-preview.ts';
@@ -35,12 +36,16 @@ export type CollectionView = CollectionPresentation & Partial<CollectionPreview>
     attribution?: ContributionAttribution;
     generation?: string;
     subjectIds?: string[];
+    copiedFrom?: {
+        id: string;
+        title: string;
+    };
 };
 export type CuratedCollectionView = CollectionView & {
     membershipKind: 'curated';
     orderEpoch: number;
 };
-export type SavedDynamicCollectionView = Omit<CollectionView, 'membershipKind' | 'memberCount' | 'orderEpoch' | 'createdAt' | 'updatedAt'> & {
+export type SavedDynamicCollectionView = Omit<CollectionView, 'membershipKind' | 'memberCount' | 'orderEpoch' | 'createdAt' | 'updatedAt' | 'copiedFrom'> & {
     membershipKind: 'dynamic';
     builtinKind?: BuiltinCollectionView['builtinKind'];
 };
@@ -110,6 +115,10 @@ export declare function collectionReadView(value: CollectionResourceView): {
     attribution?: ContributionAttribution;
     generation?: string;
     subjectIds?: string[];
+    copiedFrom?: {
+        id: string;
+        title: string;
+    };
     allowedVisibilityActions?: ("private" | "public" | "unlisted")[];
     membershipKind: 'curated';
     orderEpoch: number;
@@ -157,11 +166,12 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
     readCollection: (viewer: Actor, id: string, deadline?: number, observation?: {
         time: AuthoritativeTime;
         attempt?: CommandAttempt;
-    }, ownerManagement?: boolean) => Promise<CollectionResourceView>;
+    }, ownerManagement?: boolean, includeCopySource?: boolean) => Promise<CollectionResourceView>;
     readCollectionSummary: (viewer: Actor, id: string, deadline: number, work?: AccessWorkAccounting) => Promise<{
         id: string;
         title: string | null;
     }>;
+    readPrivateCopySelection: (viewer: AccountActor, collectionId: string, input: CollectionCopySelection, deadline: number) => Promise<CollectionCopyPreview>;
     readCollectionMetadataHistory: (viewer: Actor, id: string, options?: {
         cursor?: string | null;
         limit?: number;

@@ -32,6 +32,7 @@ import {
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { ProfileSection } from './profile';
 import { ReadingCard } from './reading-card';
 import { BoundCollectionPrivacySection, BoundShelfPreferencesCard } from './adapters/library-view.tsx';
@@ -49,6 +50,7 @@ import { VerificationSection } from './verification';
 import { observeVerificationRead, verificationQueryKey } from './verification-recovery';
 import { AccountSafetyCard, AccountSafetySection } from './account-safety';
 import { ContributionProgressSettings } from '../features/engagement/progression-settings';
+import { ProposalRecoverySettings } from '../features/catalogue/proposal-recovery-view';
 import { ManagedAccountsSection } from './managed-accounts';
 import type { ManagedAccountsIO } from './managed-accounts-read';
 import { SectionsNavigation, settingsSections, type SettingsSection } from './sections-navigation';
@@ -557,7 +559,10 @@ function SettingsSections({
               onReload={() => window.location.reload()}
             />
             {selected === 'account' && (
-              <ContributionProgressSettings accountId={page.accountId} csrfToken={csrfToken} />
+              <>
+                <ContributionProgressSettings accountId={page.accountId} csrfToken={csrfToken} />
+                <ProposalRecoverySettings accountId={page.accountId} csrfToken={csrfToken} locale={getLocale()} />
+              </>
             )}
           </>
         )}

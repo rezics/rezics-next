@@ -12187,6 +12187,19 @@ CREATE TABLE semantic.title_input_home_revision (
 
 
 --
+-- Name: withdrawn_proposal; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.withdrawn_proposal (
+    account_id uuid NOT NULL,
+    purge_after timestamp with time zone NOT NULL,
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    candidate_id uuid NOT NULL
+);
+
+
+--
 -- Name: acceptance_current acceptance_current_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -14483,6 +14496,14 @@ ALTER TABLE ONLY semantic.title_input_home_revision
 
 
 --
+-- Name: withdrawn_proposal withdrawn_proposal_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.withdrawn_proposal
+    ADD CONSTRAINT withdrawn_proposal_pkey PRIMARY KEY (route, subject_id, candidate_id);
+
+
+--
 -- Name: acceptance_current_erasure_key; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -16230,6 +16251,13 @@ CREATE INDEX subject_retention_privacy_pin ON semantic.public_filter_home_enroll
 --
 
 CREATE INDEX term_head_active ON semantic.term_head USING btree (route, subject_id, kind, language) WHERE active;
+
+
+--
+-- Name: withdrawn_proposal_account_page; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX withdrawn_proposal_account_page ON semantic.withdrawn_proposal USING btree (account_id, purge_after, subject_id, candidate_id);
 
 
 --
@@ -20508,6 +20536,14 @@ ALTER TABLE ONLY semantic.subject_source_step_v1
 
 ALTER TABLE ONLY semantic.term_head
     ADD CONSTRAINT term_head_route_subject_id_fkey FOREIGN KEY (route, subject_id) REFERENCES semantic.subject(route, subject_id);
+
+
+--
+-- Name: withdrawn_proposal withdrawn_proposal_route_subject_id_candidate_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.withdrawn_proposal
+    ADD CONSTRAINT withdrawn_proposal_route_subject_id_candidate_id_fkey FOREIGN KEY (route, subject_id, candidate_id) REFERENCES semantic.record_lifecycle(route, subject_id, candidate_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
 
 
 --
