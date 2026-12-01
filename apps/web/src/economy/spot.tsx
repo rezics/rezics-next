@@ -218,10 +218,9 @@ export function SpotView({
               <EconomySection title={m.economy_new_order()}>
                 <SpotOrderForm
                   key={selected.instrument.instrumentId}
-                  instrument={selected.instrument.instrumentId}
+                  instrument={selected.instrument}
                   subject={subject}
                   locale={locale}
-                  minorPerTick={units(selected.instrument.quoteUnitsPerPriceTick)}
                   submit={submit}
                   readAccepted={(order) => readAccepted(selected.instrument.instrumentId, order)}
                 />

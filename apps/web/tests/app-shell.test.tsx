@@ -295,7 +295,8 @@ test('separate native FULL pages supply only Zone and Realm navigation without p
       if (targetType === 'zone') {
         return Response.json({
           follows: [
-            row('zone', 'Independent Zone', { kind: 'zone', zoneId: 'native-zone' }),
+            row('native-zone', 'Independent Zone', { kind: 'zone', zoneId: 'native-zone' }),
+            row('wrong-zone', 'Wrong Zone destination', { kind: 'zone', zoneId: 'another-zone' }),
             row('invalid-zone', 'Space disguised as Zone', { kind: 'space', spaceId: 'space', address: 'space' }),
           ],
         });
@@ -303,6 +304,10 @@ test('separate native FULL pages supply only Zone and Realm navigation without p
       return Response.json({
         follows: [
           row('realm-space', { value: '読書会', language: 'ja' }, { kind: 'realm', realmId: 'native-realm' }),
+          {
+            ...row('wrong-space', 'Mismatched Space', { kind: 'realm', realmId: 'wrong-realm' }),
+            target: { id: 'another-space', type: 'space', label: 'Mismatched Space' },
+          },
           row('ordinary', 'Quiet space', { kind: 'space', spaceId: 'ordinary', address: 'quiet room' }),
           row('misplaced-zone', 'Misplaced Zone', { kind: 'zone', zoneId: 'misplaced-zone' }, 'following', 'zone'),
           row('hidden', null, { kind: 'unavailable' }),
@@ -319,7 +324,7 @@ test('separate native FULL pages supply only Zone and Realm navigation without p
   expect(result).toEqual({
     items: [
       { id: 'realm-space', kind: 'realm', title: '読書会', titleLanguage: 'ja', path: '/realms/native-realm' },
-      { id: 'zone', kind: 'zone', title: 'Independent Zone', path: '/zones/native-zone' },
+      { id: 'native-zone', kind: 'zone', title: 'Independent Zone', path: '/zones/native-zone' },
     ],
     more: true,
   });

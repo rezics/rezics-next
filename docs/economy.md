@@ -155,6 +155,19 @@ Under `market:read`, `GET /v1/economy/market/trades` lists receipts for the curr
 the configured book and item home. Return the same private receipt fields as the individual trade view, with the
 purchase start time for ordering. Include preparing, committing, aborting, completed and aborted trades. Order newest
 first with a stable trade-ID tie break. Bind the bounded continuation to the requesting account and market.
+
+### Read one owned market item
+
+- Touches: The direct account grant, the custody item keyed by home and item ID, at most one active reservation for
+  that item, and the exact listing when its reservation belongs to the configured market.
+- Bound: One item and one current reservation checked through the custody primary key and active-reservation
+  unique index, plus at most one exact listing lookup.
+- Growth check: Hold the target item, holder, reservation and listing fixed while growing unrelated custody items
+  and closed reservations. The indexed probes must keep examining the same target neighborhood. Repeat for a
+  missing ID and a different admitted account.
+
+### Spot orders and fills
+
 Matching follows price-time priority with stable fill identities and protected allocations for partial fills. A bounded
 step can resume before crossing subsequent instructions. A canceled order frees only its unallocated remainder.
 The native worker schedules bounded spot work for the configured book and node. Market settlement also requires the
@@ -182,15 +195,55 @@ in the caller's wallet statements. Page in stable native fill order and bind
 the opaque continuation to the account, book, instrument and order. Keep counterparty and reservation identities
 private. Pending fills stay out of the shared trade feed.
 
-### Read one owned market item
+Before a new placement, the mounted Spot form shows the side, lots, quote minor units per base lot, total base
+quantity, gross quote value at the limit, each policy fee at the limit, the required hold asset and amount, and the
+instrument policy version. Web and Kernel use the same integer calculation. Each fee rounds up per lot. A buy
+reserves the quote value at the limit plus the larger role fee. A sell reserves the base quantity. The matched
+price, role, fees and settlement remain authoritative in the native fills. Only confirmation retains and submits
+the command. An uncertain command keeps its original key and exact terms for retry.
 
-- Touches: The direct account grant, the custody item keyed by home and item ID, at most one active reservation for
-  that item, and the exact listing when its reservation belongs to the configured market.
-- Bound: One item and one current reservation checked through the custody primary key and active-reservation
-  unique index, plus at most one exact listing lookup.
-- Growth check: Hold the target item, holder, reservation and listing fixed while growing unrelated custody items
-  and closed reservations. The indexed probes must keep examining the same target neighborhood. Repeat for a
-  missing ID and a different admitted account.
+## Competitive bidding
+
+Spot already accepts competing fungible buy and sell limits. Its quote shares only the two best resting prices and
+the most recent settled trade. The trade feed reports executions, while the order and fill views belong to the
+requesting account. None currently reports resting quantity at a price. [Spot matcher](../services/kernel/src/economy/exchange/order-book.ts) ·
+[Native quote and trade reads](../services/kernel/src/economy/storage/spot-store.ts) ·
+[Mounted Spot view](../apps/web/src/economy/spot.tsx)
+
+The smallest independently shippable increment is a read-only depth snapshot on the mounted Spot instrument. Under
+current Economy admission and `spot:read`, extend the quote with the five best distinct resting prices per side,
+bids highest first and asks lowest first. Return the price in quote minor units per base lot and the exact sum of
+remaining lots at that price as decimal strings. Read both sides and the revision in the same native snapshot.
+An empty side has no levels. The snapshot includes only aggregate levels and carries no order or participant identities.
+A matched quantity leaves depth with the native match transaction, even while its settlement is pending. Depth
+indicates the displayed revision's liquidity. A new placement still checks current policy, book state and protected funds.
+
+Prove the depth snapshot through the granted route and generated client with same-price orders, more than five
+levels, partial matches before settlement, cancellation, large exact totals, empty sides and denial after revocation.
+Measure the native read with both many price levels and many orders at one hot price. Capping the response still
+allows a full-book aggregation. If the read grows with resting order volume, maintain per-price totals in the same
+native transaction as each resting-state change and read the indexed best levels. Recheck Web rendering on desktop
+and mobile using deterministic test assets.
+
+Fixed-price Market currently reserves one item generation under one seller-set price and expiry. One purchase claims
+the listing revision before expiry, and the retained trade then prepares the item and funds, escrows, delivers and
+releases proceeds. Its purchase preparation deadline is at or before listing expiry. A timed item auction needs an
+offer phase that ends at close plus a settlement window after close. It needs its own close decision and funds
+reservation lifecycle. The existing item custody and trade settlement can serve a retained winner after the new close
+path proves the exact generation and funds protections. [Fixed-price composition](../services/kernel/src/composition/economy-market.ts) ·
+[Listing and trade state](../services/kernel/src/economy/market/trade.ts)
+
+The auction format remains a product decision. The first candidate is one eligible item generation in one test
+asset, a hard close on native time, and the highest fully protected eligible bid paying its accepted amount. Adopt
+the opening price or reserve, bid increment and tie rule, bidder visibility, bidder withdrawal and seller
+cancellation rules, and what closing does after a grant or item eligibility change. Decide how a no-sale releases
+custody and how losing funds are released. Freeze the chosen rules and fee policy before the first bid.
+
+An admitted test-only auction increment needs a single durable close outcome and participant receipts. Prove two
+competing admitted bidders, bids racing the native close boundary, rejection without protected funds, exact replay
+after restart, one item-generation delivery or a no-sale, and release of losing funds and any unused protection.
+Check exact fees and conservation, private disclosure, and continued settlement of retained work after an interrupted
+close. A depth release can proceed independently while the auction rules are under decision.
 
 ## Private binary test market
 

@@ -88,7 +88,10 @@ const spot: SpotViewData = {
           ...trade,
           quoteFeeUnits: '0',
           status: 'settled',
-          statementOperations: { base: 'example-fill-base', quote: 'example-fill-quote' },
+          statementOperations: {
+            base: '5e67d0b6-590f-4f9e-b7c7-9d5aa154b8ba',
+            quote: '5446187a-6c17-426a-8e8f-4b9b2dd49411',
+          },
         },
       ],
       next: null,
@@ -185,7 +188,10 @@ export const PartialFill: Story = {
     await expect(canvas.getByText(m.economy_partially_filled(), { exact: true })).toBeVisible();
     await expect(
       canvas.getByRole('link', { name: m.economy_statement_asset({ asset: 'TEST-CREDIT' }) }),
-    ).toHaveAttribute('href', `/${getLocale()}/economy/wallet?asset=TEST-CREDIT&operation=example-fill-quote`);
+    ).toHaveAttribute(
+      'href',
+      `/${getLocale()}/economy/wallet?asset=TEST-CREDIT&transaction=5446187a-6c17-426a-8e8f-4b9b2dd49411#wallet-statement`,
+    );
   },
 };
 
@@ -196,10 +202,9 @@ export const InterruptedOrder: Story = {
     const received: EconomyCommand[] = [];
     return (
       <SpotOrderForm
-        instrument={instrument.instrumentId}
+        instrument={{ ...instrument, makerFeeBps: '25', takerFeeBps: '50' }}
         subject={subject}
         locale={getLocale()}
-        minorPerTick="5"
         submit={async (command) => {
           received.push(command);
           if (received.length === 1) return { kind: 'uncertain' };
@@ -213,7 +218,23 @@ export const InterruptedOrder: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByLabelText(m.economy_lots()), '5');
-    await userEvent.type(canvas.getByLabelText(new RegExp(m.economy_limit_price())), '575');
+    const price = canvas.getByLabelText(new RegExp(m.economy_limit_price()));
+    await userEvent.type(price, '574');
+    const reviewButton = () => canvas.getByRole('button', { name: m.economy_spot_review_order() });
+    await expect(reviewButton()).toBeDisabled();
+    await userEvent.clear(price);
+    await userEvent.type(price, '575');
+    await userEvent.click(reviewButton());
+    const review = within(canvas.getByRole('region', { name: m.economy_spot_review_order() }));
+    await expect(review.getByRole('heading')).toHaveFocus();
+    await expect(
+      review.getByText(
+        m.economy_amount_and_asset({ amount: formatEconomyAmount(getLocale(), '2890'), asset: 'TEST-CREDIT' }),
+      ),
+    ).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.economy_spot_edit_order() }));
+    await expect(canvas.getByLabelText(m.economy_side())).toHaveFocus();
+    await userEvent.click(reviewButton());
     await userEvent.click(canvas.getByRole('button', { name: m.economy_place_order() }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.economy_command_uncertain());
     await userEvent.click(canvas.getByRole('button', { name: m.economy_retry_order() }));
