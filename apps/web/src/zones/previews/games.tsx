@@ -182,4 +182,4 @@ for (const tab of tabs) {
   );
 }
 
-export const gamesPreview: SampleZone = { name: 'Games', slug: 'games', icon: Gamepad2, menu, pages };
+export const gamesPreview: SampleZone = { name: 'Games', slug: 'games', menu, pages };

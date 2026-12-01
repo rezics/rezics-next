@@ -33,7 +33,6 @@ import {
   SecondaryNavigation,
   secondarySearchLinks,
   type SecondaryCrumb,
-  type SecondaryDestination,
   type SecondaryMenu,
   type ZoneBranding,
 } from '../shell/secondary-navigation';
@@ -58,48 +57,13 @@ import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
+import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
 import { CatalogueContextExpected } from '../features/pages/catalogue-list-context/secondary';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
 
 export { zonePageTitle, zoneRouteHeading } from './zone-title';
 export { readZoneSubjectRoute, zoneSubjectHead, type ZoneSubjectRouteData } from './zone-subject-route-data';
-
-type ZoneNavigationRoute = { route: string; href: string };
-
-function zoneNavigationDestinations(routes: readonly ZoneNavigationRoute[], locale: string, current?: string) {
-  const admitted = new Set(routes.map(({ route }) => route));
-  const children = new Map<string, ZoneNavigationRoute[]>();
-  for (const entry of routes) {
-    if (!entry.route) continue;
-    let parent = entry.route;
-    do {
-      parent = parent.slice(0, Math.max(0, parent.lastIndexOf('/')));
-    } while (parent && !admitted.has(parent));
-    const siblings = children.get(parent) ?? [];
-    siblings.push(entry);
-    children.set(parent, siblings);
-  }
-
-  const link = ({ route, href }: ZoneNavigationRoute, parent: string) => ({
-    href,
-    current: route === current,
-    label: route
-      ? route
-          .slice(parent ? parent.length + 1 : 0)
-          .split('/')
-          .map((part) => zoneRouteHeading(part, locale))
-          .join(' / ')
-      : m.zone_home(),
-  });
-  const branch = (parent: string): SecondaryDestination[] =>
-    (children.get(parent) ?? []).map((entry) => {
-      const landing = link(entry, parent);
-      const subpages = branch(entry.route);
-      return subpages.length ? { label: landing.label, landing, children: subpages } : landing;
-    });
-  return branch('');
-}
 
 export function ZoneShell({
   zone,

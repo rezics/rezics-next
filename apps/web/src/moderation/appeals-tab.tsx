@@ -19,8 +19,9 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { useSession } from '../session/query';
 import { moderationEvidence } from './target-context';
 import { m } from '../paraglide/messages.js';
-import { getLocale, localizeHref } from '../paraglide/runtime.js';
+import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { AppealDate, AppealEvidence } from './appeal-evidence';
 import { AppealResolution } from './appeal-resolution';
 import { appealTarget, loadModerationAppeals, type Appeal } from './appeals-read';
 import {
@@ -39,9 +40,6 @@ import {
   moderationControl,
   moderationLink,
 } from './presentation';
-
-const date = (value: string) =>
-  new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
 const readAppeals = (input: AppealReadInput) => loadModerationAppeals({ data: input });
 /** One explicit Next intent survives the route's keyed native-page replacement. */
@@ -556,35 +554,24 @@ function AppealCard({
             {m.moderation_appeals_tab()} · {appealKind}
           </ContentItemHeading>
           <p className="text-sm text-muted-foreground">
-            {m.moderation_queue_submitted()} <time dateTime={appeal.createdAt}>{date(appeal.createdAt)}</time>
+            {m.moderation_queue_submitted()} <AppealDate value={appeal.createdAt} />
           </p>
         </header>
-        <section aria-labelledby={`${id}-statement`} className="space-y-2">
-          <ContentItemHeading id={`${id}-statement`} level={3} className="text-sm font-semibold">
-            {m.moderation_appeal_reason_label()}
-          </ContentItemHeading>
-          <p className="whitespace-pre-wrap break-words">{appeal.statement}</p>
-        </section>
-        <div className="grid min-w-0 gap-6 border-t pt-5 lg:grid-cols-2">
-          <section aria-labelledby={`${id}-decision`} className="space-y-2">
-            <ContentItemHeading id={`${id}-decision`} level={3} className="text-sm font-semibold">
-              {m.moderation_appeal_decision_label()}
-            </ContentItemHeading>
-            <p className="whitespace-pre-wrap break-words">{appeal.decision.statement}</p>
-          </section>
-          <section aria-labelledby={`${id}-target`} className="space-y-2">
-            <ContentItemHeading id={`${id}-target`} level={3} className="text-sm font-semibold">
-              {m.moderation_current_target_label()}
-            </ContentItemHeading>
-            <Badge variant="outline">{targetKind}</Badge>
-            <blockquote className="min-w-0 border-l-2 pl-3 wrap-anywhere">{moderationTargetContent(target)}</blockquote>
-          </section>
-        </div>
+        <AppealEvidence
+          appeal={appeal}
+          currentTarget={
+            <>
+              <Badge variant="outline">{targetKind}</Badge>
+              <blockquote className="min-w-0 border-l-2 pl-3 wrap-anywhere">
+                {moderationTargetContent(target)}
+              </blockquote>
+            </>
+          }
+        />
         <ModerationActionRegion title={m.moderation_queue_review()}>
           {appeal.decision.appeal ? (
             <p className="text-sm text-muted-foreground">
-              {m.moderation_queue_resolved_at()}{' '}
-              <time dateTime={appeal.decision.appeal.resolvedAt}>{date(appeal.decision.appeal.resolvedAt)}</time>
+              {m.moderation_queue_resolved_at()} <AppealDate value={appeal.decision.appeal.resolvedAt} />
             </p>
           ) : null}
           <AppealResolution

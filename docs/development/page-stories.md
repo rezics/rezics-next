@@ -272,6 +272,12 @@ Decision: Library states with an existing API but no exact story export are `mis
 | apps/web/src/routes/index.tsx | error                   | member    | missing                                                         | missing |
 | apps/web/src/routes/index.tsx | error                   | suspended | missing                                                         | missing |
 
+## apps/web/src/routes/inbox_.notice.tsx
+
+`apps/web/src/stories/account/inbox/notice-details.stories.tsx#Reply` opens the exact notice read using the reply from
+the mixed Inbox fixture. `#ReportOutcome` shows a reporter receipt with unavailable target context and the captured
+Unread return address. Both stories mount the signed-in Inbox Detail route with illustrative native responses.
+
 ## apps/web/src/routes/library/collections.tsx
 
 | Route                                       | State                          | Viewer                          | Desktop                                                                        | Phone                                                                          |

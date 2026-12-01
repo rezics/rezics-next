@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { WorkbenchQueuePage } from '../src/moderation/workbench-queue/window-history';
 import type { WorkbenchSearch } from '../src/moderation/workbench-queue/scope';
+import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -299,9 +300,9 @@ test('Board reports and resolved views expose native Next, Previous, same-window
         queueWindow: { previous: true, refresh: true, first: true },
       }),
     );
-    expect(markup).toContain('Previous');
-    expect(markup).toContain('Next page');
-    expect(markup).toContain('Refresh current window');
-    expect(markup).toContain('First');
+    expect(markup).toContain(m.moderation_workbench_previous());
+    expect(markup).toContain(m.threads_next_page());
+    expect(markup).toContain(m.moderation_workbench_refresh_window());
+    expect(markup).toContain(m.moderation_workbench_first());
   }
 });
