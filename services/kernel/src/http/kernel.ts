@@ -617,7 +617,7 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     workClient,
     access: () => resolveAccess({ actions: actionCatalogue(subjects), realmRoleReader }),
   });
-  withdrawnProposalRoutes(subjects, {
+  withdrawnProposalRoutes(subjects as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     tokens,
     routeKey: dependencies.routeKey,
