@@ -69,7 +69,7 @@ import {
   recordIdentityScopeNativeAssociation,
   recordIdentityScopeDirectoryEnrollment,
 } from './identity-scope-native-association.ts';
-import { IDENTITY_SCOPE_RETIREMENT } from './events.ts';
+import { IDENTITY_SCOPE_PREARM_RECEIVED, IDENTITY_SCOPE_RETIREMENT } from './events.ts';
 import receivingSelectionRead from './identity-receiving-selection-read.sql';
 import receivingLookup from './identity-epoch-store-receiving-lookup.sql';
 import receivingPlan from './identity-epoch-store-receiving-plan.sql';
@@ -2871,6 +2871,22 @@ export async function receiveScopePreparation(
     if (!cancellation && prior && prior.state !== 'active') throw unavailable();
     const transition = cancellation ? prior?.state !== 'cancelled' : !prior;
     const disposition = cancellation ? 'cancelled' : 'unsafe';
+    const inserted = await query(
+      tx,
+      measured,
+      `INSERT INTO semantic.identity_scope_prearm_receipt
+      (partition_no,source_key,scope_id,registration,job_id,job_epoch,directory_transaction,page_id,ordinal,disposition,transaction_id)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING`,
+      [
+        ...a,
+        ticket.locator.directory.transactionId,
+        ticket.locator.pageId,
+        ticket.locator.ordinal,
+        disposition,
+        currentCommand(tx).transactionId,
+      ],
+    );
+    if (inserted.rowCount !== 1) return noEffect(null);
     if (transition) {
       await query(
         tx,
@@ -2893,23 +2909,11 @@ export async function receiveScopePreparation(
         ],
       );
     }
-    await query(
-      tx,
-      measured,
-      `INSERT INTO semantic.identity_scope_prearm_receipt
-      (partition_no,source_key,scope_id,registration,job_id,job_epoch,directory_transaction,page_id,ordinal,disposition,transaction_id)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING`,
-      [
-        ...a,
-        ticket.locator.directory.transactionId,
-        ticket.locator.pageId,
-        ticket.locator.ordinal,
-        disposition,
-        currentCommand(tx).transactionId,
-      ],
-    );
     recordIdentityEpochNativeCommit(tx, cancellation ? 'identity-scope-cancellation' : 'identity-scope-preparation');
-    return { value: null, events: [] };
+    return {
+      value: null,
+      events: [{ type: IDENTITY_SCOPE_PREARM_RECEIVED, data: { captureId: ticket.captureId, disposition } }],
+    };
   });
   // Duplicate deliveries resolve the original receipt, never manufacture a new summary transition.
   return withReadTransaction(pool, async (tx) => {

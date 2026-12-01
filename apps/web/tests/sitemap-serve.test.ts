@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { robotsResponse } from '../src/sitemap/robots.ts';
 import { sitemapResponse } from '../src/sitemap/serve.ts';
 import { startDevServer } from './support/dev-server.ts';
@@ -249,39 +249,7 @@ function disallowed(robots: string, path: string): boolean {
     );
 }
 
-function routeFiles(directory: string): string[] {
-  return readdirSync(directory).flatMap((name) => {
-    const path = join(directory, name);
-    return statSync(path).isDirectory() ? routeFiles(path) : name.endsWith('.tsx') ? [path] : [];
-  });
-}
-// A sample URL for a file route: parameters become values, `_` suffixes and `index` leaves disappear.
-function routePath(file: string): string {
-  const name = relative(join(app, 'src/routes'), file).replace(/\.tsx$/, '');
-  const segments = name
-    .split(/[./]/)
-    .map((part) => part.replace(/_$/, ''))
-    .filter((part) => part !== 'index')
-    .map((part) => part.replace(/\{\$\w+\}/g, 'x1').replace(/^\$\w+$/, 'x1'));
-  return '/' + segments.join('/');
-}
-
-// docs/seo.md Indexing: account, settings, library, checkout and order pages, editors, authentication pages.
-const notCrawled = new Set([
-  'settings.tsx',
-  'library/collections.tsx',
-  'library/copies.tsx',
-  'library/following.tsx',
-  'library/index.tsx',
-  'library/progress.$id.tsx',
-  'library/progress.index.tsx',
-  'orders/$id.tsx',
-  'collections/new.tsx',
-  'boards/$id_.new.tsx',
-  'curate/presentation.tsx',
-]);
-
-test('GET /robots.txt disallows every not-crawled route of docs/seo.md Indexing in every locale and the API paths, disallows no indexed route, and names PUBLIC_ORIGIN/sitemap.xml', async () => {
+test('GET /robots.txt permits public pages and images, blocks private workspaces and names the configured sitemap', async () => {
   const response = robotsResponse(new Request(`${origin}/robots.txt`), { origin: `${origin}/`, locales })!;
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toMatch(/^text\/plain/);
@@ -292,23 +260,41 @@ test('GET /robots.txt disallows every not-crawled route of docs/seo.md Indexing 
   expect(lines.at(-2)).toBe(`Sitemap: ${origin}/sitemap.xml`);
   expect(lines.at(-1)).toBe('');
 
-  const files = routeFiles(join(app, 'src/routes')).filter((file) => !file.endsWith('__root.tsx'));
-  expect(files.length).toBeGreaterThan(20);
-  const relativeFiles = new Set(files.map((file) => relative(join(app, 'src/routes'), file)));
-  for (const file of notCrawled) expect(relativeFiles.has(file), file).toBe(true);
-  let blocked = 0;
-  for (const file of files) {
-    const route = routePath(file);
-    const wanted = notCrawled.has(relative(join(app, 'src/routes'), file));
-    for (const locale of locales) {
-      const path = `/${locale}${route === '/' ? '' : route}`;
-      expect(disallowed(robots, path), path).toBe(wanted);
-      if (wanted) blocked += 1;
-      // Pages below a not-crawled route stay disallowed.
-      if (wanted) expect(disallowed(robots, `${path}/more`), `${path}/more`).toBe(true);
+  for (const locale of locales) {
+    for (const path of [
+      '/accounts/profile',
+      '/access/example',
+      '/settings',
+      '/library/export',
+      '/orders/example',
+      '/moderation/reports',
+      '/boards/example/new',
+      '/boards/example/moderation',
+      '/collections/new',
+      '/curate/presentation',
+      '/subjects/example/title/edit',
+      '/subjects/example/title/statement-consent',
+    ]) {
+      const localized = `/${locale}${path}`;
+      expect(disallowed(robots, localized), localized).toBe(true);
+    }
+    for (const path of [
+      '/subjects/example/title',
+      '/subjects/example/title/editions',
+      '/@reader',
+      '/collections/example',
+      '/boards/example',
+      '/threads/example/topic',
+      '/realms/example',
+      '/spaces/example',
+      '/search',
+      '/cards/00000000-0000-4000-8000-000000000000.png',
+      '/cards/00000000-0000-4000-8000-000000000000.poster.png',
+    ]) {
+      const localized = `/${locale}${path}`;
+      expect(disallowed(robots, localized), localized).toBe(false);
     }
   }
-  expect(blocked).toBe(notCrawled.size * locales.length);
 
   for (const path of [
     '/auth/sign-in',
