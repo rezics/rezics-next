@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { EmptyState } from '@rezics/ui/empty-state';
+import { ResultEmptyState } from './result-empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
@@ -199,29 +200,31 @@ export function DiscoveryResults({
     const options = messageOptions(locale);
     return (
       <div className="space-y-2">
-        <EmptyState
-          title={discoveryMessage(state.status, locale)}
-          headingLevel={3}
-          density="compact"
-          className="border"
-          role={
-            ['unavailable', 'restart', 'closed', 'invalid', 'unsupported', 'denied'].includes(state.status)
-              ? 'alert'
-              : 'status'
-          }
-          busy={state.status === 'loading'}
-          actions={
-            state.status === 'ready' ? (
-              emptyAction
-            ) : restartHref && state.status !== 'loading' ? (
-              <a data-discovery-restart href={restartHref} className={buttonVariants({ variant: 'outline' })}>
-                {state.status === 'restart'
-                  ? m.discovery_restart_action({}, options)
-                  : m.search_facet_retry({}, options)}
-              </a>
-            ) : undefined
-          }
-        />
+        {state.status === 'ready' ? (
+          <ResultEmptyState locale={locale} actions={emptyAction} />
+        ) : (
+          <EmptyState
+            title={discoveryMessage(state.status, locale)}
+            headingLevel={3}
+            density="compact"
+            className="border"
+            role={
+              ['unavailable', 'restart', 'closed', 'invalid', 'unsupported', 'denied'].includes(state.status)
+                ? 'alert'
+                : 'status'
+            }
+            busy={state.status === 'loading'}
+            actions={
+              restartHref && state.status !== 'loading' ? (
+                <a data-discovery-restart href={restartHref} className={buttonVariants({ variant: 'outline' })}>
+                  {state.status === 'restart'
+                    ? m.discovery_restart_action({}, options)
+                    : m.search_facet_retry({}, options)}
+                </a>
+              ) : undefined
+            }
+          />
+        )}
         {state.status === 'ready' && viewerFactsUnavailable(state.page) ? (
           <p role="status" className="text-sm text-muted-foreground">
             {m.discovery_viewer_unavailable({}, options)}

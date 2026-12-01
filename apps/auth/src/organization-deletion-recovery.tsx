@@ -1,13 +1,5 @@
 import type { Ref } from 'react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogTitle,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AuthDepartureDialog } from './auth-departure-dialog';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
 import type { OrganizationDeletionLoad } from './organization-deletion';
@@ -89,30 +81,23 @@ export function OrganizationDeletionDeparturePrompt({
   focus: () => void;
 }) {
   return (
-    <AlertDialog
+    <AuthDepartureDialog
       open={open}
-      onOpenChange={(value) => {
-        if (!value) stay();
-      }}
-    >
-      <AlertDialogContent
-        finalFocus={() => {
-          focus();
-          return false;
-        }}
-      >
-        <AlertDialogTitle>{m.auth_organization_delete_departure_heading()}</AlertDialogTitle>
-        <AlertDialogDescription>
+      title={m.auth_organization_delete_departure_heading()}
+      description={
+        <>
           {unknown
             ? m.auth_organization_delete_recovery_departure()
             : m.auth_organization_delete_departure_description()}{' '}
           {m.auth_account_operation_leave_notice()}
-        </AlertDialogDescription>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={stay}>{m.auth_organization_departure_stay()}</AlertDialogCancel>
-          <AlertDialogAction onClick={leave}>{m.auth_organization_departure_leave()}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </>
+      }
+      onStay={stay}
+      onLeave={leave}
+      finalFocus={() => {
+        focus();
+        return false;
+      }}
+    />
   );
 }
