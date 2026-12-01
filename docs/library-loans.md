@@ -120,10 +120,20 @@ The exact active loan's private controls can download an all-day calendar event 
 loan UID, and the owner's chosen title. Returned and voided loans stay in private history. The copy inventory and
 its loan panel show the exact copy ID. The panel's local label download uses that ID and the admitted Subject title.
 
+The download offers an unchecked option to include the localized `/library/loans/$id` address. The calendar
+URL carries the same site's origin and the exact Loan ID. Credentials, private names, draft fields and page
+filters stay out of the URL. The event keeps its original due day and UID. A visit follows the current Loan,
+so the same reminder opens a renewed due day or a returned or voided record in a fresh session.
+
+The exact page authenticates using the ordinary Web session and reads one native `copy_loan.get` result.
+The Web adapter checks the viewer, locale and requested ID, retires private details and pending commands when
+admission changes, and refreshes the same address explicitly. Read-only and terminal Loans have no Return
+action. The existing Return command uses the revision from the admitted exact read. Its receipt and a later
+read settle independently.
+
 Decision: the `/library/loans` route imports Library `loans-current.tsx`, `loans-query.ts` and `loans-actions.ts` together with Web session/head composition. Loans pages consume the owning Web exposure, query, platform-closed, session and heading entries and Search page text.
 
-Decision: until whole-Kernel declaration emission publishes `copy-loans`, `@rezics/client` overlays the mounted
-GET/POST/PATCH/return contracts and yields when that envelope exists. Web uses only those official types.
+The generated Kernel client supplies both Loan reads and the existing create, extend, return and void commands.
 
 Decision: Web keeps one selected loan operation and one caller-owned command intent, retaining the original
 operation, exact copy/loan revision, Gregorian dates, counterparty text, idempotency key and credential across explicit

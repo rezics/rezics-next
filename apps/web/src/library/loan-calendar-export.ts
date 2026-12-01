@@ -1,7 +1,9 @@
 import type { Loan } from '@rezics/client';
-import { isCalendarDate } from '@rezics/filter';
+import type { Locale } from '../paraglide/runtime.js';
+import { exactLoanHref, loanCalendarDay } from './loans-query';
 
 type CalendarLoan = Pick<Loan, 'id' | 'dueOn' | 'returnedOn' | 'state'>;
+type CalendarLink = { origin: string; locale: Locale };
 
 function summaryLine(title: string) {
   const escaped = title
@@ -9,11 +11,15 @@ function summaryLine(title: string) {
     .replace(/\r\n?|\n/g, '\\n')
     .replace(/\p{Cc}/gu, '')
     .replace(/[,;]/g, '\\$&');
+  return foldContentLine(`SUMMARY:${escaped}`);
+}
+
+function foldContentLine(content: string) {
   const encoder = new TextEncoder();
-  let line = 'SUMMARY:';
-  let bytesOnLine = line.length;
+  let line = '';
+  let bytesOnLine = 0;
   // Fold at UTF-8 character boundaries, counting the continuation space.
-  for (const character of escaped) {
+  for (const character of content) {
     const bytes = encoder.encode(character).length;
     if (bytesOnLine + bytes > 75) {
       line += '\r\n ';
@@ -25,19 +31,33 @@ function summaryLine(title: string) {
   return line;
 }
 
-export function loanCalendarDate(loan: CalendarLoan): string | null {
-  if ((loan.state !== 'due' && loan.state !== 'overdue') || loan.returnedOn !== null || loan.dueOn?.length !== 10)
-    return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(loan.dueOn);
-  if (!match) return null;
-  const year = Number(match[1]);
-  if (year === 0 || !isCalendarDate({ year, month: Number(match[2]), day: Number(match[3]) })) return null;
-  return `${match[1]}${match[2]}${match[3]}`;
+function calendarLoanUrl(id: string, link: CalendarLink) {
+  const path = exactLoanHref(id, link.locale);
+  if (!path) return;
+  try {
+    const origin = new URL(link.origin);
+    if ((origin.protocol !== 'http:' && origin.protocol !== 'https:') || origin.origin !== link.origin) return;
+    const target = new URL(path, origin);
+    if (target.origin === origin.origin && target.pathname === path) return target.href;
+  } catch {
+    return;
+  }
 }
 
-export function loanCalendarEvent(loan: CalendarLoan, title: string, createdAt = new Date()): string | null {
+export function loanCalendarDate(loan: CalendarLoan): string | null {
+  if ((loan.state !== 'due' && loan.state !== 'overdue') || loan.returnedOn !== null) return null;
+  return loanCalendarDay(loan.dueOn)?.replaceAll('-', '') ?? null;
+}
+
+export function loanCalendarEvent(
+  loan: CalendarLoan,
+  title: string,
+  createdAt = new Date(),
+  link?: CalendarLink,
+): string | null {
   const date = loanCalendarDate(loan);
   if (!date || !title.trim()) return null;
+  const url = link && calendarLoanUrl(loan.id, link);
   const stamp = createdAt
     .toISOString()
     .replace(/[-:]/g, '')
@@ -51,6 +71,7 @@ export function loanCalendarEvent(loan: CalendarLoan, title: string, createdAt =
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${date}`,
     summaryLine(title.trim()),
+    ...(url ? [foldContentLine(`URL:${url}`)] : []),
     'CLASS:PRIVATE',
     'TRANSP:TRANSPARENT',
     'END:VEVENT',
@@ -59,8 +80,8 @@ export function loanCalendarEvent(loan: CalendarLoan, title: string, createdAt =
   ].join('\r\n');
 }
 
-export function downloadLoanCalendar(loan: CalendarLoan, title: string) {
-  const text = loanCalendarEvent(loan, title);
+export function downloadLoanCalendar(loan: CalendarLoan, title: string, link?: CalendarLink) {
+  const text = loanCalendarEvent(loan, title, new Date(), link);
   if (!text) return;
   const anchor = document.createElement('a');
   const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
