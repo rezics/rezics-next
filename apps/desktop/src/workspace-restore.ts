@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { isSubjectId, isSubjectLocale } from './protocol';
+import { isBookChapterCheckpoint, isSubjectId, isSubjectLocale } from './protocol';
 
 export type WorkspaceSubject = { id: string; locale?: string };
 export type WorkspacePin = { id: string; locale: string };
@@ -21,6 +21,7 @@ export type WindowBounds = { x: number; y: number; width: number; height: number
 export type WorkspaceState = {
   version: 1;
   subject?: WorkspaceSubject;
+  chapter?: string;
   pins?: WorkspacePin[];
   bounds?: WindowBounds;
   maximized?: boolean;
@@ -120,6 +121,10 @@ function workspaceState(value: unknown): WorkspaceState | undefined {
       if (!isSubjectLocale(value.subject.locale)) return undefined;
       state.subject.locale = value.subject.locale;
     }
+  }
+  if (value.chapter !== undefined) {
+    if (!isBookChapterCheckpoint(value.chapter)) return undefined;
+    state.chapter = value.chapter;
   }
   if (value.pins !== undefined) {
     const pins = workspacePins(value.pins);

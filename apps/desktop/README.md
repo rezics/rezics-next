@@ -35,6 +35,19 @@ and checks the current anonymous Web classification before saving or reopening a
 localized Subject route to Web. Confirmed withdrawal retires the pin. A temporary check failure leaves it
 available for another attempt.
 
+## Open a shared Book chapter
+
+Desktop accepts a complete localized Web chapter URL when it is passed to the app. The registered
+`rezics-desktop://open/` protocol uses the same path and query. A running instance opens it in the
+existing Web view. The hosted Book reader resolves the frozen publication and occurrence, checks
+the selected body and its language, and applies the current viewer's authority.
+
+Desktop can restore the last exact public chapter after restart. It retains the interface locale,
+catalogue, publication, occurrence and exact body coordinates. Desktop asks Web for a fresh
+anonymous admission when saving and restoring that location. Confirmed withdrawal removes it and
+falls back to the saved Subject or the Web home. A temporary check failure opens Home and leaves
+the chapter available for a later restart. Selecting a Subject makes it the next restore location.
+
 ## Build and check
 
 Install the repository's pinned dependencies, then run:
@@ -70,6 +83,9 @@ uses its own desktop profile and running instance.
 The Linux check uses GIO to dispatch the packaged executable through a temporary desktop entry
 in an isolated profile. It checks two actual Web Subject routes, warm and malformed activations,
 and restart restoration. Each release target needs its own installed protocol and packaging check.
+Set `REZICS_DESKTOP_ACCEPT_BOOK_CHAPTERS` to run the optional live chapter witness with exact
+`cold` and `warm` fixtures. Each fixture supplies its relative Web `path` and visible body `text`.
+The fixture owner revokes the warm chapter's native source when the driver reports readiness.
 
 ## Native boundary
 
