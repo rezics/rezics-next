@@ -468,10 +468,12 @@ export function DiscoveryHome({
   data,
   visit,
   renderTabWorks,
+  children,
 }: {
   data: DiscoveryHomeData;
   visit: SampleVisit;
   renderTabWorks?: RenderTabWorks;
+  children?: ReactNode;
 }) {
   const { title, catalogue, featured, daily, overview, categories, spotlight, collection, tabs } = data;
   const shelf = (category: DiscoveryShelf) => (
@@ -483,10 +485,14 @@ export function DiscoveryHome({
       <FeatureCarousel featured={featured} categories={categories} visit={visit} />
       <DailyAndPromo daily={daily} overview={overview} visit={visit} />
       <BrowseTabs tabs={tabs} visit={visit} catalogue={catalogue} renderWorks={renderTabWorks} />
-      {categories.slice(0, 2).map(shelf)}
-      {spotlight && <Spotlight feature={spotlight} visit={visit} catalogue={catalogue} />}
-      {categories.slice(2).map(shelf)}
-      {collection && <CollectionFeature feature={collection} visit={visit} catalogue={catalogue} />}
+      {children ?? (
+        <>
+          {categories.slice(0, 2).map(shelf)}
+          {spotlight && <Spotlight feature={spotlight} visit={visit} catalogue={catalogue} />}
+          {categories.slice(2).map(shelf)}
+          {collection && <CollectionFeature feature={collection} visit={visit} catalogue={catalogue} />}
+        </>
+      )}
     </div>
   );
 }
