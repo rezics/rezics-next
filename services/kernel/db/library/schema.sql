@@ -10106,6 +10106,13 @@ CREATE INDEX follow_count_pair_follower ON library.follow_count_pair USING btree
 
 
 --
+-- Name: follow_count_pair_identity_seek; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX follow_count_pair_identity_seek ON library.follow_count_pair USING btree (route, target_id, original_id, ((((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)) >> 4)), account_id) WHERE (target_type = 'subject'::text);
+
+
+--
 -- Name: follow_count_pair_original; Type: INDEX; Schema: library; Owner: -
 --
 
