@@ -73,6 +73,35 @@ test('rejects malformed or oversized checkpoints and accepts a subsequent valid 
   });
 });
 
+test('accepts only a canonical Book chapter locator alongside the existing Subject and pins', () => {
+  withWorkspace((path) => {
+    const query = new URLSearchParams({
+      view: 'chapter',
+      release: subjectId,
+      occurrence: subjectId,
+      bodyPost: subjectId,
+      bodyRevision: subjectId,
+      bodySha256: 'a'.repeat(64),
+      bodyLanguage: 'zh-Hans',
+    });
+    const chapter = `/fr/books/${subjectId}/read?${query}`;
+    const snapshot: WorkspaceState = {
+      version: 1,
+      subject: { id: subjectId, locale: 'fr' },
+      chapter,
+      bounds,
+      maximized: true,
+      pins: ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko'].map((locale) => ({ id: subjectId, locale })),
+    };
+    writeWorkspaceState(path, snapshot);
+    expect(readWorkspaceState(path)).toEqual(snapshot);
+    for (const invalid of [`https://rezics.com${chapter}`, chapter + '&language=fr', chapter + '#paragraph']) {
+      expect(() => writeWorkspaceState(path, { ...snapshot, chapter: invalid })).toThrow(TypeError);
+      expect(readWorkspaceState(path)).toEqual(snapshot);
+    }
+  });
+});
+
 test('checkpoints up to five exact Subject and locale pins in order with only their identity', () => {
   withWorkspace((path) => {
     const pins = [
