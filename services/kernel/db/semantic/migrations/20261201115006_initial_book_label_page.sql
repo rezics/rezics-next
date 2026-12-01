@@ -1,3 +1,4 @@
+-- migrate:up
 -- Private candidate. Invoke on the one current Serializable writer connection.
 CREATE FUNCTION semantic.write_initial_book_label_page(
   p_route integer, p_subject uuid, p_command uuid, p_language text,
@@ -63,3 +64,6 @@ BEGIN
   RETURN jsonb_build_object('stage','done');
 END;
 $fn$;
+
+-- migrate:down
+DROP FUNCTION semantic.write_initial_book_label_page(integer,uuid,uuid,text,text,timestamptz);

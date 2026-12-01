@@ -1,3 +1,4 @@
+-- migrate:up
 -- The caller owns this Serializable command and its building Source set.
 CREATE FUNCTION semantic.append_initial_book_term(
   p_home integer, p_command uuid, p_set_revision integer, p_members jsonb,
@@ -14,3 +15,6 @@ BEGIN
   UPDATE semantic.partition_subjects SET visible = visible + 1 WHERE partition_no = p_home;
 END;
 $term$;
+
+-- migrate:down
+DROP FUNCTION semantic.append_initial_book_term(integer,uuid,integer,jsonb,integer,uuid,uuid,integer,text);
