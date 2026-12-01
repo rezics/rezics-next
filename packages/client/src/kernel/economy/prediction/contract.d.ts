@@ -35,6 +35,14 @@ export type PredictionPosition = Readonly<{
         payoutTransactionId: string | null;
     }>;
 }>;
+export type PredictionOrderTerms = Readonly<{
+    side: PredictionSide;
+    stake: string;
+    expectedOpposingStake: string;
+}>;
+export type PredictionOrder = PredictionOrderTerms & Readonly<{
+    status: 'waiting' | 'matched' | 'expired';
+}>;
 export type PredictionMarketView = PredictionTerms & Readonly<{
     assetId: string;
     challengeEndsAt: string;
@@ -44,6 +52,9 @@ export type PredictionMarketView = PredictionTerms & Readonly<{
     }>)[];
     resolution: PredictionResolution | null;
     position: PredictionPosition | null;
+    acceptingOrders: boolean;
+    order: PredictionOrder | null;
+    offer: PredictionOrderTerms | null;
 }>;
 export type PredictionFailure = EconomyFailure | 'market_missing' | 'source_denied' | 'recipient_denied' | 'market_closed' | 'challenge_inactive' | 'challenge_pending' | 'evidence_limit' | 'resolution_pending' | 'position_missing';
 export type PredictionResult<T> = Readonly<{
@@ -52,10 +63,15 @@ export type PredictionResult<T> = Readonly<{
 }> | Readonly<{
     kind: PredictionFailure;
 }>;
-export interface PredictionReadPort {
+export interface PredictionParticipantPort {
     readFor(input: Readonly<{
         marketId: string;
         accountId: string;
         deadline?: number;
     }>): Promise<PredictionResult<PredictionMarketView>>;
+    submit(input: PredictionOrderTerms & Readonly<{
+        marketId: string;
+        accountId: string;
+        deadline?: number;
+    }>): Promise<PredictionResult<PredictionOrder>>;
 }

@@ -3140,7 +3140,7 @@
   "economy_prediction_open": "Open",
   "economy_prediction_offer_help": "An order is waiting on {side}. Review what you would commit to the other side.",
   "economy_prediction_opposing_stake": "Required opposing stake",
-  "economy_prediction_order_consent": "Your stake is held only if the exact terms match before trading closes.",
+  "economy_prediction_order_consent": "An unmatched order stays open until cutoff. Your stake is held only if the exact terms match.",
   "economy_prediction_order_expired": "This order expired without a match. Your stake was never held.",
   "economy_prediction_order_matched": "Matched",
   "economy_prediction_order_waiting": "Waiting for an opposing order. Your stake remains available until a match.",
