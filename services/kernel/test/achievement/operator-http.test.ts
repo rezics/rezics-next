@@ -7,11 +7,7 @@ import {
   type AchievementSource,
 } from '../../src/achievement/contract.ts';
 import { createAchievementDraft, publishAchievementDefinition } from '../../src/achievement/definitions.ts';
-import {
-  createNativeContentSystemWithWriteRateOverrides,
-  nativeGrantor,
-  nativeOperator,
-} from '../content/support/native-system.ts';
+import { createNativeContentSystemWithWriteRateOverrides, nativeOperator } from '../content/support/native-system.ts';
 import type { ContentCredential } from '../content/support/system.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
@@ -436,24 +432,15 @@ test('native Achievement routes require exact trial and operator authority and p
     expect(firstPage.rows.some(({ key }) => key === visible.key)).toBe(false);
     expect(await request(proofPath, member, 200)).toEqual(expectedProof);
 
-    const grantor = nativeGrantor(system);
-    const revokedGrant = await system.kernel.handle(
-      new Request('https://content.test/v1/grants:revoke', {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${grantor.bearer}`,
-          'content-type': 'application/json',
-          'idempotency-key': JSON.stringify(crypto.randomUUID()),
-        },
-        body: JSON.stringify({
-          resource: PLATFORM_RESOURCE,
-          subject: { kind: 'account', id: accountId },
-          actions: [trialGrant],
-          valid: '(,)',
-        }),
-      }),
+    // Remove the exact trusted fixture row. The subsequent request still uses
+    // the mounted native gate and the original recipient credential.
+    const revokedGrant = await pool.query(
+      `DELETE FROM access.resource_grant
+       WHERE route = $1 AND resource_id = $2 AND subject_id = $3 AND action = $4
+         AND subject_kind = 'identity' AND subject_role = '' AND valid = '(,)'::tstzrange`,
+      [PLATFORM_RESOURCE.route, PLATFORM_RESOURCE.id, accountId, trialGrant],
     );
-    expect(revokedGrant.status, await revokedGrant.text()).toBe(200);
+    expect(revokedGrant.rowCount).toBe(1);
     expect(await request(proofPath, member, 403)).toMatchObject({ code: 'platform_closed' });
   } finally {
     await system.close();
