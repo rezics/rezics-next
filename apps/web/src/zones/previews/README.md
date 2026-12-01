@@ -6,8 +6,8 @@ tab group defaults to Trending and also includes Popular, New and Updated. Each 
 items in its own authored fixture order and opens that list's full sample route. The tab selection and
 the collection selection are independent URL parameters.
 
-Books uses the same discovery sections with a portrait cover carousel for New arrivals, Serial updates, Short reads and
-Completed picks. Each slide uses the same `CoverCard` as the Books catalogue and opens the relevant catalogue result.
+Books uses the same discovery sections with a portrait cover carousel for New to this Zone, Contents, Read by chapter
+and Completed works. Each slide uses the same `CoverCard` as the Books catalogue and opens the relevant catalogue result.
 
 Topic shelves and the split feature show six items. At wide widths the split feature places its heading
 and action next to two columns of cards. The collection feature centres its heading above its own tabs
@@ -19,9 +19,9 @@ Each sample sets light and dark palettes for the whole shell content pane, inclu
 the centred grid. Cards have their own surface fill and use focus outlines for keyboard navigation.
 The shell header and left rail use the existing site palette. [Reddit community](https://www.reddit.com/r/SoraNoOtoshimono/)
 
-The discovery homes use fictional data and run inside the Web application shell on development-only
-preview routes. The Zone Directory and Realm Directory stories also exercise the installed directory reads
-in their Public Home and Catalogue cases.
+The Books preview uses sourced classic works. The other discovery homes use fictional fixtures. All run inside the Web
+application shell on development-only preview routes. The Zone Directory and Realm Directory stories also exercise
+the installed directory reads in their Public Home and Catalogue cases.
 
 ## Navigation
 
