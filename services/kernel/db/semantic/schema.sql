@@ -4641,6 +4641,30 @@ BEGIN RAISE EXCEPTION 'record_retention_commit_is_immutable'; END; $$;
 
 
 --
+-- Name: preserve_library_pending_scope_claim(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.preserve_library_pending_scope_claim() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND OLD.library_pending_claim_transaction_id IS NOT NULL THEN
+    IF (NEW.library_pending_claim_transaction_id,NEW.library_pending_claim_digest)
+       IS DISTINCT FROM (OLD.library_pending_claim_transaction_id,OLD.library_pending_claim_digest) THEN
+      RAISE EXCEPTION 'identity_scope_pending_claim_immutable' USING ERRCODE='23514';
+    END IF;
+    NEW.library_pending_claim_xid := COALESCE(OLD.library_pending_claim_xid,OLD.xmin);
+  ELSIF NEW.library_pending_claim_transaction_id IS NOT NULL THEN
+    NEW.library_pending_claim_xid := pg_current_xact_id()::xid;
+  ELSE
+    NEW.library_pending_claim_xid := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: public_filter_ack_origin(text, uuid); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -10309,6 +10333,7 @@ CREATE TABLE semantic.identity_scope_completion (
     complete boolean DEFAULT false NOT NULL,
     library_pending_claim_digest text,
     library_pending_claim_transaction_id uuid,
+    library_pending_claim_xid xid,
     CONSTRAINT identity_scope_completion_after_key_check CHECK ((octet_length((after_key)::text) <= 512)),
     CONSTRAINT identity_scope_completion_attempt_check CHECK ((octet_length((attempt)::text) <= 1024)),
     CONSTRAINT identity_scope_completion_library_pending_claim_check CHECK ((((library_pending_claim_digest IS NULL) AND (library_pending_claim_transaction_id IS NULL)) OR ((library_pending_claim_digest IS NOT NULL) AND (library_pending_claim_transaction_id IS NOT NULL) AND (library_pending_claim_digest ~ '^[0-9a-f]{64}$'::text)))),
@@ -18006,6 +18031,13 @@ CREATE TRIGGER identity_scope_consumer_attempt_guard BEFORE INSERT OR DELETE OR 
 --
 
 CREATE TRIGGER identity_scope_consumer_completion_guard BEFORE INSERT OR DELETE OR UPDATE ON semantic.identity_scope_completion FOR EACH ROW EXECUTE FUNCTION semantic.guard_identity_scope_consumer_writer();
+
+
+--
+-- Name: identity_scope_completion identity_scope_pending_claim_provenance; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER identity_scope_pending_claim_provenance BEFORE INSERT OR UPDATE ON semantic.identity_scope_completion FOR EACH ROW EXECUTE FUNCTION semantic.preserve_library_pending_scope_claim();
 
 
 --
