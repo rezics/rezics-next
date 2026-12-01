@@ -58,6 +58,7 @@ import {
   type InboxKindFilter,
   type InboxNoticeSeenAttempt,
   type InboxPage,
+  type InboxPageQuery,
   type InboxSeenAttempt,
   type InboxSelection,
   type NativeInboxFailure,
@@ -419,12 +420,14 @@ export function InboxPageView({
   loadPage,
   acknowledgeNotice,
   historyKey: suppliedHistoryKey,
+  initialAddress = { selection: 'all' },
   content,
   additionalNotices,
 }: {
   loadPage?: InboxPageLoader;
   acknowledgeNotice?: NoticeSeenStoryTransport;
   historyKey?: string;
+  initialAddress?: InboxPageQuery;
   content: InboxContentPort;
   additionalNotices?: ReactNode;
 }) {
@@ -464,11 +467,12 @@ export function InboxPageView({
   if (viewer)
     return (
       <ViewerInboxPage
-        key={episode}
+        key={JSON.stringify([episode, initialAddress.selection, initialAddress.kind, initialAddress.cursor])}
         viewer={viewer}
         csrfToken={csrfToken}
         episode={episode}
         historyKey={historyKey}
+        initialAddress={initialAddress}
         loadPage={loadPage}
         acknowledgeNotice={acknowledgeNotice}
         content={content}
@@ -492,6 +496,7 @@ export function ViewerInboxPage({
   csrfToken,
   episode,
   historyKey,
+  initialAddress,
   loadPage,
   acknowledgeNotice,
   content,
@@ -501,6 +506,7 @@ export function ViewerInboxPage({
   csrfToken: string | null;
   episode: number;
   historyKey: string;
+  initialAddress: InboxPageQuery;
   loadPage?: InboxPageLoader | undefined;
   acknowledgeNotice?: NoticeSeenStoryTransport | undefined;
   content: InboxContentPort;
@@ -529,11 +535,10 @@ export function ViewerInboxPage({
     () => viewer.isCurrent() && inboxViewerCsrfToken(queryClient, viewer) === csrfToken,
     [csrfToken, queryClient, viewer],
   );
-  const [pagination, setPagination] = useState(() =>
-    admittedReturn
-      ? inboxPaginationFor(admittedReturn.selection, episode, 0, admittedReturn.cursor, admittedReturn.kind)
-      : inboxPaginationFor('all', episode),
-  );
+  const [pagination, setPagination] = useState(() => {
+    const address = admittedReturn ?? initialAddress;
+    return inboxPaginationFor(address.selection, episode, 0, address.cursor, address.kind);
+  });
   const boundaryId = useId();
   const boundary = useRef<HTMLHeadingElement>(null);
   const continuation = useRef<{

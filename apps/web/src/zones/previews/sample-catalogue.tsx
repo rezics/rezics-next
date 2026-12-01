@@ -43,7 +43,8 @@ function catalogueWindow(catalogue: SampleCatalogue, query: URLSearchParams) {
   const candidates = platform ? samplePlatformWorks(catalogue.works, platform) : catalogue.works;
   const works = candidates.filter((work) => {
     const text = `${work.title} ${work.creator} ${work.summary}`.toLocaleLowerCase('en');
-    return text.includes(needle) && (!intent || work.intent === intent) && (!mode || work.modes.includes(mode));
+    const matchesIntent = !intent || (work.intents?.includes(intent) ?? work.intent === intent);
+    return text.includes(needle) && matchesIntent && (!mode || work.modes.includes(mode));
   });
   if (sort === 'title') works.sort((left, right) => left.title.localeCompare(right.title, 'en'));
   const pages = Math.max(1, Math.ceil(works.length / pageSize));

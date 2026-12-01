@@ -1000,7 +1000,7 @@ test('cache retirement hides obsolete page disclosure but keeps the dirty reply 
   }
 });
 
-test('a current explicit recovery starts a new bounded read with the original cursor and current credentials', async () => {
+test('a current explicit recovery keeps its cursor and current credentials at the refreshed canonical slug', async () => {
   const threadId = id(140);
   const cursor = 'original-cursor';
   const page = await mountRoute({ threadId, cursor, mode: 'session', session: signedIn() });
@@ -1039,13 +1039,18 @@ test('a current explicit recovery starts a new bounded read with the original cu
     expect(pageReads).toHaveLength(2);
     expect(pageReads[1]!.data).toEqual({ id: threadId, cursor, credentialMode: 'session' });
     await page.rerender();
-    await page.settlePage(1, pageFor(threadId, { privateRead: true, body: 'Fresh current page body' }));
-    expect(personalReads).toHaveLength(2);
-    await page.settlePersonal(1, personalFor(threadId, id(41)));
+    const renamed = pageFor(threadId, { privateRead: true, body: 'Fresh current page body', title: 'Fresh title' });
+    await page.settlePage(1, renamed);
+    await until(() => pageReads.length === 3, 'the read at the refreshed canonical slug');
+    expect(pageReads[2]!.data).toEqual({ id: threadId, cursor, expectedSlug: 'fresh-title', credentialMode: 'session' });
+    await page.settlePage(2, renamed);
+    expect(page.router.state.location.pathname).toBe(`/threads/${threadId}/fresh-title`);
+    expect(page.router.state.location.search).toEqual({ cursor });
     expect(page.host.textContent).toContain('Fresh current page body');
     expect(page.host.textContent).not.toContain(m.thread_post_unavailable());
   } finally {
     removal.resolve(undefined);
+    for (const read of pageReads) read.work.resolve(pageFor(threadId, { privateRead: true }));
     restoreRemove?.();
     await page.dispose();
   }
