@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import recorded from '../../../kernel/recorded/library-collection-members.json';
 import { CollectionMemberList } from '../../../library/collection-editor';
 import { CollectionNoteReader } from '../../../library/collection-note-reader';
-import { CollectionReadMembers } from '../../../library/collection-page';
+import { CollectionReadMembers } from '../../../library/collection-reading';
 import { subjectOf, type CollectionMember } from '../../../library/reads';
 import { m } from '../../../paraglide/messages.js';
 import { Button } from '@rezics/ui/shadcn/button';

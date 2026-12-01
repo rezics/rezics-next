@@ -389,14 +389,7 @@ export function SubjectCommunityRegion({
                         {m.subject_details({}, options)}
                       </summary>
                       <div className="mt-2 space-y-2">
-                        <SubjectCommunityPreview
-                          kind={kind}
-                          thread={thread}
-                          subject={subject}
-                          locale={locale}
-                          reader={null}
-                          reactionsAsOf={reactionsAsOf}
-                        />
+                        <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
                         {!compact && (
                           <a className={actionClass} href={communityBoardHref(locale, thread.boardId, returnTo)}>
                             {m.subject_community_board({}, options)}
@@ -469,15 +462,8 @@ export function SubjectCommunityRegion({
                     {thread.card ? (
                       <CommunityCardPresentation card={thread.card} locale={locale} now={now} href={threadHref} />
                     ) : null}
-                    <SubjectCommunityPreview
-                      kind={kind}
-                      thread={thread}
-                      subject={subject}
-                      locale={locale}
-                      reader={viewerActionsCurrent ? reader : null}
-                      reactionsAsOf={reactionsAsOf}
-                    />
-                    {!compact && interactions}
+                    <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
+                    {interactions}
                     {!compact && (
                       <ListRowControl
                         data-content-item-slot="actions"

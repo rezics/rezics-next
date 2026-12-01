@@ -62,6 +62,10 @@ export type FeedActionBarProps = {
   /** Existing reaction engine presentation; feed cards keep their vote layout unless a caller opts in. */
   reactionPresentation?: 'chips' | 'vote' | 'vote-plain' | undefined;
   reactionStatus?: HomeFeedReactionStatus | undefined;
+  /** The caller could not establish aggregate coverage. Native advice may still admit sign-in. */
+  unavailableReaction?: 'read-only' | 'sign-in' | undefined;
+  /** A matching reader is present, but their selection is unknown. */
+  viewerReactionUnavailable?: boolean;
   plain?: boolean | undefined;
   /** Detail pages retain the existing reply-intent owner. */
   reply?: { onReply(): void; disabled?: boolean; label?: string } | { href: string; public?: boolean } | undefined;
@@ -364,6 +368,8 @@ function ActionVisit({
   signedIn,
   reaction,
   reactionStatus,
+  unavailableReaction,
+  viewerReactionUnavailable = false,
   replyCount,
   reactionPresentation,
   plain,
@@ -624,6 +630,17 @@ function ActionVisit({
             plain={plain}
             presentation={reactionPresentation}
           />
+        ) : unavailableReaction ? (
+          <>
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.subject_reactions_unavailable({}, options)}
+            </p>
+            {unavailableReaction === 'sign-in' && href ? (
+              <a href={signIn} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), actionClass)}>
+                {m.reaction_react({}, options)}
+              </a>
+            ) : null}
+          </>
         ) : engagement ? null : subjectTarget ? (
           subjectReactionFallback(subjectReactionProjection, locale, signedIn, href, onRetry, busy || pageBusy, current)
         ) : (
@@ -652,8 +669,13 @@ function ActionVisit({
               ))
           : null}
       </div>
-      {actions}
+      {engagement && !reply && !library && !children ? null : actions}
       {engagement ? activeOverflow : null}
+      {viewerReactionUnavailable ? (
+        <p role="status" className="basis-full text-sm text-muted-foreground">
+          {m.subject_community_viewer_reaction_unavailable({}, options)}
+        </p>
+      ) : null}
       {layout === 'row'
         ? overflowPending
           ? null

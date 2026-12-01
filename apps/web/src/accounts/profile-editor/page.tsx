@@ -1,16 +1,7 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-  AlertDialogAction,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AccountConfirmationDialog } from '../confirmation-dialog';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { websiteAccountSwitchHref, websiteSignInHref } from '../../session/return-target';
@@ -221,26 +212,20 @@ export function AccountProfileView({
       </header>
       <ProfileCard editor={editor} />
       <PublicViewsCard editor={editor} />
-      <AlertDialog
+      <AccountConfirmationDialog
         open={confirmation !== null}
-        onOpenChange={(open) => {
-          if (!open) editor.cancelConfirmation();
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{m.account_profile_confirm_title()}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {m.account_profile_confirm_text()} <span className="break-all">{accountId}</span>{' '}
-              {confirmation === 'views' ? m.settings_public_activity_heading() : m.settings_profile_heading()}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{m.account_profile_cancel()}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void editor.confirm()}>{m.account_profile_confirm()}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={m.account_profile_confirm_title()}
+        description={
+          <>
+            {m.account_profile_confirm_text()} <span className="break-all">{accountId}</span>{' '}
+            {confirmation === 'views' ? m.settings_public_activity_heading() : m.settings_profile_heading()}
+          </>
+        }
+        cancelLabel={m.account_profile_cancel()}
+        confirmLabel={m.account_profile_confirm()}
+        onCancel={() => editor.cancelConfirmation()}
+        onConfirm={() => void editor.confirm()}
+      />
     </>
   );
 }

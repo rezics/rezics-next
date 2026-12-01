@@ -12,16 +12,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AccountConfirmationDialog } from '../confirmation-dialog';
 import { EllipsisIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -1147,65 +1138,50 @@ function ResourceAccessEditor({
                 ) : null}
               </div>
             ) : null}
-            <AlertDialog
+            <AccountConfirmationDialog
               open={removalReview !== null}
-              onOpenChange={(open) => {
-                if (!open) setRevoke(null);
+              title={m.access_revoke_title()}
+              description={m.access_revoke_description()}
+              cancelLabel={m.access_cancel()}
+              confirmLabel={m.access_revoke()}
+              onCancel={() => setRevoke(null)}
+              onConfirm={() => {
+                if (!removalReview || !page) return;
+                const { kind, subject, role, actions, valid } = removalReview;
+                if (subject.kind === 'realm') return;
+                setRevoke(null);
+                setForm(null);
+                setTransfer(null);
+                void controller.submit({
+                  resourceId: page.resource.id,
+                  operation: 'revoke',
+                  kind,
+                  subject,
+                  role,
+                  actions,
+                  valid,
+                });
               }}
             >
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{m.access_revoke_title()}</AlertDialogTitle>
-                  <AlertDialogDescription>{m.access_revoke_description()}</AlertDialogDescription>
-                </AlertDialogHeader>
-                {removalReview && page ? (
-                  <div className="space-y-3 [overflow-wrap:anywhere]">
-                    <p>
-                      <SubjectName subject={removalReview.subject} page={page} />
-                    </p>
-                    <GrantContents
-                      kind={removalReview.kind}
-                      role={removalReview.role}
-                      actions={removalReview.actions}
-                    />
-                    <p className="text-sm text-muted-foreground">
-                      {m.access_valid_interval({
-                        start: dateLabel(removalReview.startsAt, m.access_no_start()),
-                        end: dateLabel(removalReview.endsAt, m.access_no_end()),
-                      })}
-                    </p>
-                    <details className="text-sm">
-                      <summary>{m.access_identity_valid()}</summary>
-                      <code className="break-all">{removalReview.valid}</code>
-                    </details>
-                  </div>
-                ) : null}
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{m.access_cancel()}</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={() => {
-                      if (!removalReview || !page) return;
-                      const { kind, subject, role, actions, valid } = removalReview;
-                      if (subject.kind === 'realm') return;
-                      setRevoke(null);
-                      setForm(null);
-                      setTransfer(null);
-                      void controller.submit({
-                        resourceId: page.resource.id,
-                        operation: 'revoke',
-                        kind,
-                        subject,
-                        role,
-                        actions,
-                        valid,
-                      });
-                    }}
-                  >
-                    {m.access_revoke()}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+              {removalReview && page ? (
+                <div className="space-y-3 [overflow-wrap:anywhere]">
+                  <p>
+                    <SubjectName subject={removalReview.subject} page={page} />
+                  </p>
+                  <GrantContents kind={removalReview.kind} role={removalReview.role} actions={removalReview.actions} />
+                  <p className="text-sm text-muted-foreground">
+                    {m.access_valid_interval({
+                      start: dateLabel(removalReview.startsAt, m.access_no_start()),
+                      end: dateLabel(removalReview.endsAt, m.access_no_end()),
+                    })}
+                  </p>
+                  <details className="text-sm">
+                    <summary>{m.access_identity_valid()}</summary>
+                    <code className="break-all">{removalReview.valid}</code>
+                  </details>
+                </div>
+              ) : null}
+            </AccountConfirmationDialog>
           </main>
         );
       }}
