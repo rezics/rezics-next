@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { createHash } from 'node:crypto';
-import { noEffect, withSingleCommandAttempt } from '../command/command.ts';
+import { noEffect } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
   identityJobPartition,
@@ -20,6 +20,12 @@ import type { LiveLibrarySource } from './identity-epoch-participant.ts';
 import pick from './identity-mapping-follow-foreign-pick.sql';
 import localCursor from './identity-mapping-follow-foreign-cursor.sql';
 import copyEof from './identity-mapping-follow-foreign-eof.sql';
+import {
+  applyForeignFollowOldTarget,
+  readForeignFollowOldSource,
+  type ForeignFollowOldSource,
+} from './identity-foreign-follow-old.ts';
+import { withMappingFollowWork as turn } from './identity-mapping-follow-work.ts';
 
 type Picked = {
   dispatch_after_unit: number;
@@ -45,7 +51,7 @@ type Delivery = {
   position: string | null;
   transaction_id: string | null;
 };
-type OwnerTurn = 'progress' | 'waiting' | IdentityNativeReceipt;
+type OwnerTurn = 'progress' | 'waiting' | IdentityNativeReceipt | { old: ForeignFollowOldSource };
 
 // One real command per boundary, including Core checkout, callbacks and cleanup.
 // The owner stage reserves one recipient. Reading its current Mapping identity is a point.
@@ -82,25 +88,6 @@ const eofWork: WorkDimensions = {
   statements: 14,
 };
 
-async function turn<T>(
-  source: LiveLibrarySource,
-  bound: WorkDimensions,
-  body: () => Promise<T>,
-  used?: (result: T) => WorkDimensions,
-): Promise<T | null> {
-  if (Object.entries(bound).some(([axis, cost]) => source.work.available(axis as keyof WorkDimensions) < cost))
-    return null;
-  const prepaid = source.work.reserve(bound);
-  prepaid.dispatch();
-  let charged = bound;
-  try {
-    const result = await withSingleCommandAttempt(body);
-    if (used) charged = used(result);
-    return result;
-  } finally {
-    prepaid.settle({ ...charged, nativeRows: bound.nativeRows });
-  }
-}
 const effect = (job: IdentityJobRef, partition: number) => ({
   type: IDENTITY_EPOCH_ADMITTED,
   data: { jobId: job.jobId, epoch: job.epoch.toString(), partition },
@@ -201,6 +188,9 @@ export async function advanceForeignLibraryMappingFollows(
         if (saved && (saved.binding_digest !== binding || !saved.transaction_id || !saved.epoch || !saved.position))
           return noEffect('waiting');
         if (saved?.exhausted) {
+          const pending = await readForeignFollowOldSource(tx, job, selected.unit, change);
+          if (pending === false) return noEffect('waiting');
+          if (pending) return noEffect({ old: pending });
           return noEffect({
             partition: owner,
             epoch: saved.epoch!,
@@ -262,6 +252,7 @@ export async function advanceForeignLibraryMappingFollows(
   );
   if (!applied || applied.value === 'waiting') return false;
   if (applied.value === 'progress') return true;
+  if ('old' in applied.value) return applyForeignFollowOldTarget(pool, job, applied.value.old, source);
 
   // Only a separately committed owner EOF is eligible for the job-home duplicate suppressor.
   const eof = applied.value;

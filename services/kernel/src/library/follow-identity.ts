@@ -86,6 +86,17 @@ async function removeOldPair(tx: FollowIdentityClient, original: string, targetI
   if (removed.rows[0]?.eligible) await changeSupport(tx, targetId, accountId, -1);
 }
 
+/** A target admitted to the pending Mapping predecessor applies the one OLD pair. */
+export async function withdrawMappedFollowPair(
+  tx: FollowIdentityClient,
+  original: string,
+  previousTerminal: string,
+  accountId: string,
+): Promise<void> {
+  await lockTotals(tx, [previousTerminal]);
+  await removeOldPair(tx, original, previousTerminal, accountId);
+}
+
 async function writeNewPair(
   tx: FollowIdentityClient,
   input: { original: string; targetId: string; accountId: string; revision: bigint; eligible: boolean },
@@ -215,8 +226,7 @@ export async function applyFollowIdentityPage(
     }
 
     if (input.disposition === 'OLD') {
-      await lockTotals(tx, [input.previousTerminal]);
-      await removeOldPair(tx, input.original, input.previousTerminal, accountId);
+      await withdrawMappedFollowPair(tx, input.original, input.previousTerminal, accountId);
       continue;
     }
 

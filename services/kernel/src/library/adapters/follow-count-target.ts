@@ -20,7 +20,7 @@ export async function resolveCountDestination(
 ): Promise<CountDestination> {
   return followCountRuntime().destination(deps.pool, key);
 }
-async function lockFollower(tx: CommandTransaction, partition: number, accountId: string) {
+export async function lockFollowCountFollower(tx: CommandTransaction, partition: number, accountId: string) {
   await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`follow-count:${partition}:${accountId}`]);
 }
 
@@ -33,7 +33,7 @@ export async function applyFollowCount(
   const partition = partitionOf(destination.route);
   return (
     await runCommand(deps.pool, { partition, deadline: workStepDeadline() }, async (tx) => {
-      await lockFollower(tx, partition, replacement.accountId);
+      await lockFollowCountFollower(tx, partition, replacement.accountId);
       const fenced = await tx.query(
         'SELECT 1 FROM library.follow_count_terminal_follower WHERE partition_no=$1 AND account_id=$2',
         [partition, replacement.accountId],
@@ -171,7 +171,7 @@ export async function withdrawFollowCountDestination(
     deps.pool,
     { partition: partitionOf(destination.route), deadline: workStepDeadline() },
     async (tx) => {
-      await lockFollower(tx, partitionOf(destination.route), accountId);
+      await lockFollowCountFollower(tx, partitionOf(destination.route), accountId);
       const fence = await tx.query(
         `INSERT INTO library.follow_count_terminal_follower(partition_no,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING account_id`,
         [partitionOf(destination.route), accountId],
