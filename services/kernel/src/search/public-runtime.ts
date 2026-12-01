@@ -587,8 +587,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           scope.metadataKinds,
           active ? undefined : 'population',
         );
+        // Pre-activation Home enrollment waits for the full configured owner set. Book enrollment can use
+        // the catalogue of a reduced allocation, with every owner bound to that allocation still required.
         if (
-          (!active &&
+          (population === 'home' &&
+            !active &&
             Object.keys(producers.metadataProducers).some((kind) => !Object.hasOwn(owners.metadataProducers, kind))) ||
           scope.metadataKinds.some((kind) => !owners.metadataProducers[kind]) ||
           !discoveryCapabilityMatches(scope, scope.capability, owners.capabilityWitnesses)
