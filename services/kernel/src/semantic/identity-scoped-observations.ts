@@ -88,6 +88,7 @@ import {
   withIdentitySourceNoEffectCommand,
   reserveIdentitySourceConsumerNativeWork,
   isLiveIdentitySourceConsumerMaintenance,
+  withIdentitySourceConsumerMaintenance,
   IdentitySourceOriginalUnavailable,
 } from './identity-source-consumer-maintenance.ts';
 import type {
@@ -2438,7 +2439,17 @@ export async function nextIdentityScopeRepairTarget(pool: Pool, partition: numbe
 }
 
 /** Retained fair repair shares the native maintenance queue; workflow arguments contain only a home. */
-export async function registerIdentityScopedObservationWork({ pool, client }: WorkContext): Promise<void> {
+export async function advanceScheduledIdentityScopeRepair(
+  { pool, env }: Pick<WorkContext, 'pool' | 'env'>,
+  key: S.IdentityScopeKey,
+): Promise<S.IdentityScopeRepairResult> {
+  const deadline = Date.now() + 5_000;
+  return withIdentitySourceConsumerMaintenance({ pool, env, independentLibraryReceiver: true }, { deadline }, () =>
+    createIdentityScopedObservations(pool).repair({ key, limit: 1, deadline }),
+  );
+}
+
+export async function registerIdentityScopedObservationWork({ pool, client, env }: WorkContext): Promise<void> {
   const homePage = DBOS.registerStep(() => nextIdentityScopeRepairHomes(pool), {
     name: 'semantic.identityScopes.homes',
   });
@@ -2446,12 +2457,7 @@ export async function registerIdentityScopedObservationWork({ pool, client }: Wo
     async (partition: number) => {
       const selected = await nextIdentityScopeRepairTarget(pool, partition);
       // Release the cursor transaction before native capture/enrollment opens any other home.
-      if (selected)
-        await createIdentityScopedObservations(pool).repair({
-          key: selected,
-          limit: 1,
-          deadline: Date.now() + 5000,
-        });
+      if (selected) await advanceScheduledIdentityScopeRepair({ pool, env }, selected);
     },
     { name: 'semantic.identityScopes.page', retriesAllowed: true, maxAttempts: 3 },
   );

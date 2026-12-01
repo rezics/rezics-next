@@ -1220,8 +1220,10 @@ Partition summaries carry committed scoped reader revisions, never max allocated
 `repair` and `retire` declarations in `identity-scope-types.ts`. Registration retains complete Source capture
 frontiers and inverse enrollment; pre-arm receiving commits the exact attempt obligation and reader revision
 together. The existing maintenance queue revisits one pending scope per selected home, with retained circular
-cursors so an unavailable scope does not prevent another scope's repair. Public structural capture is owned
-by `identity-scoped-public-source.ts`; the opaque handle only locates its committed native records.
+cursors so an unavailable scope does not prevent another scope's repair. Each scheduled turn opens the existing
+Source maintenance frame for that scope's native association and seal revalidation. Its Library plan and page
+keep their separate declared step allowance. Public structural capture is owned by `identity-scoped-public-source.ts`;
+the opaque handle only locates its committed native records.
 
 Library completion pages the original `library/identity-scope-effects.ts` native expected selections, one
 bounded page per step. Caller `records`/`receiving` arrays are optional lookup hints. Each selected committed

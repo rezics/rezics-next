@@ -14,7 +14,11 @@ import { stepOwnerIndex } from '../../src/library/owner-index.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { runOperationalTransaction } from '../../src/command/operational.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { createIdentityScopedObservations } from '../../src/semantic/identity-scoped-observations.ts';
+import {
+  advanceScheduledIdentityScopeRepair,
+  createIdentityScopedObservations,
+  identityScopeAddress,
+} from '../../src/semantic/identity-scoped-observations.ts';
 import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
 import {
   stepIdentityEpochAdmission,
@@ -89,13 +93,17 @@ async function registerCapturedSource(
   const captured = await custody.finishCapture({ ...work(), identity, frontier });
   expect(captured.status).toBe('complete');
   if (captured.status !== 'complete') throw new Error('Native Source capture did not retain its receipt');
+  const sealedFrontier = frontier;
   const observations = createIdentityScopedObservations(f.pool);
   for (let step = 0; step < 100; step++) {
-    const result = await observations.register({
-      key,
-      capture: { kind: 'library', capture: captured.capture, frontier, allowance: work().allowance },
-      deadline: Date.now() + 5000,
-    });
+    const deadline = work().deadline;
+    const result = await withIdentitySourceConsumerMaintenance({ pool: f.pool, env: {} }, { deadline }, () =>
+      observations.register({
+        key,
+        capture: { kind: 'library', capture: captured.capture, frontier: sealedFrontier, allowance: work().allowance },
+        deadline,
+      }),
+    );
     if (result.status === 'registered') return result.observation;
     expect(result.status, 'native capture must enroll through the real Source producer').toBe('pending');
   }
@@ -160,6 +168,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     };
     const key = { source: { kind: 'library' as const, identity }, scopeId: 'collection-source' };
     const registered = await registerCapturedSource(f, key, work);
+    const repair = () => advanceScheduledIdentityScopeRepair({ pool: f.pool, env: {} }, key);
     const job = await prepare(f, original, terminal);
     expect(partitionOf(routeOf(job.jobId)!)).toBe(home);
     const observations = createIdentityScopedObservations(f.pool);
@@ -174,7 +183,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
           [home, route, collectionId, job.jobId],
         )
       ).rows;
-    await observations.repair({ key, limit: 1, deadline: work().deadline });
+    await repair();
     expect(await plan()).toHaveLength(0);
     for (let step = 0; step < 100; step++)
       if ((await stepIdentityEpochAdmission(f.pool, job)).state === 'pending') break;
@@ -189,7 +198,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
       ).rowCount,
     ).toBeGreaterThan(0);
     for (let page = 0; page < 40; page++) {
-      await observations.repair({ key, limit: 1, deadline: work().deadline });
+      await repair();
       if ((await plan())[0]?.state === 'sealed') break;
     }
     expect(await plan()).toMatchObject([
@@ -287,9 +296,40 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     expect((await plan())[0]?.owner_readback).toEqual(matched);
     expect(await receive()).toMatchObject({ state: 'owner-readback-blocked' });
     expect((await plan())[0]?.owner_readback).toEqual(matched);
+    // The installed repair turn must produce the real Semantic scope finish under its own live frame.
+    let ready: IdentityScopeObservation | undefined;
+    for (let turn = 0; turn < 24; turn++) {
+      const result = await repair();
+      if (result.status !== 'repaired') continue;
+      ready = result.observation;
+      break;
+    }
+    if (!ready) throw new Error('Scheduled repair did not restore the exact logical Source scope');
+    expect(ready.captureId).toBe(registered.captureId);
+    expect(ready.committedRevision).toBeGreaterThan(registered.committedRevision);
+    expect(await observations.revalidate({ key, expected: ready, deadline: work().deadline })).toMatchObject({
+      status: 'current',
+      observation: ready,
+    });
+    const scope = identityScopeAddress(key);
     expect(
-      (await identityEpochStore().readJob(f.pool, job))?.participants['library-private-follow-counts'],
-    ).toBeUndefined();
+      (
+        await f.pool.query(
+          `SELECT n.purpose, c.seal->'receipt'->>'transactionId' AS seal_transaction_id
+           FROM semantic.identity_scope_attempt a
+           JOIN semantic.identity_scope_completion c USING(partition_no,source_key,scope_id,registration,job_id,job_epoch)
+           JOIN semantic.identity_epoch_native_commit n ON n.partition_no=a.partition_no
+             AND n.transaction_id=a.transaction_id AND n.xmin=a.xmin AND n.xmin=c.xmin
+           WHERE (a.partition_no,a.source_key,a.scope_id,a.job_id,a.job_epoch)=($1,$2,$3,$4,$5)
+             AND a.state='finished' AND c.complete AND c.capture_id=$6`,
+          [scope.partition, scope.source, scope.scope, job.jobId, job.epoch.toString(), ready.captureId],
+        )
+      ).rows,
+    ).toEqual([{ purpose: 'identity-scope-finish', seal_transaction_id: verification.sealTransactionId }]);
+    expect(await receive()).toMatchObject({ state: 'owner-readback-blocked' });
+    const pending = await identityEpochStore().readJob(f.pool, job);
+    expect(pending?.state).toBe('pending');
+    expect(pending?.participants['library-private-follow-counts']).toBeUndefined();
   } finally {
     await f.close();
   }
