@@ -98,8 +98,9 @@ const markdownParser = new MarkdownParser(
     footnote_reference: {
       node: 'footnoteReference',
       getAttrs: (token) => {
-        const metadata: FootnoteReferenceTokenMetadata = token.meta;
-        return metadata;
+        const label = token.meta?.label;
+        if (typeof label !== 'string') throw new Error('Footnote reference token has no label');
+        return { label };
       },
     },
     spoiler: { mark: 'spoiler' },
