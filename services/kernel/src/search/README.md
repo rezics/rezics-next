@@ -2579,6 +2579,23 @@ lane when its final observation refuses.
 During cold startup, the mixed-generation worker admits the default unfiltered Home root through
 the same native enrollment and durable repair path. A page still requires active allocation, release,
 and current owner evidence.
+
+The worker also enrolls the dependencies of ranked Book text, direct tag membership and dimensionless
+word count. Enrollment has one stable definition per target and release. Its fixed text, routed value
+and range identify the dependency set. A visitor's request executes its own text, tag and bounds
+against its own ranking view. Only a settled population with the matching dependency keys, allocation,
+release and current source checkpoints can serve as its parent. An unresolved native statement on an
+unrelated property can proceed to the keyed writer. Unresolved tag, count or lexical inputs retain
+their repair requirement.
+
+For eligible Book pages the Subject reader fetches the nominated keys' text, language and word count
+in one database snapshot. The relation owner independently checks every requested tag. After that
+lookup, one fresh key batch rechecks the home positions and subject identities. Hydration has its own
+subsequent check. For a single Book kind spanning H homes this replaces up to two complete Source
+reads per home with two page batches. The source limits, current release and filter shape determine
+when the full reader is required. Cold publication, relevance scoring and browser refinement time
+remain separate costs.
+
 Factory shutdown drains those public calls and closes outstanding retained operations before its
 runtime and work client.
 
