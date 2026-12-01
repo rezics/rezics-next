@@ -816,8 +816,8 @@ export async function readIdentityReceivingSelection(
     if (
       routeOf(identity.collectionId) !== identity.route ||
       selection.sourceId !== identity.collectionId ||
-      (!logical && selection.owner !== identity.collectionId) ||
-      identity.receivingEpoch !== selection.job.epoch.toString()
+      (!logical &&
+        (selection.owner !== identity.collectionId || identity.receivingEpoch !== selection.job.epoch.toString()))
     )
       return null;
     const home = partitionOf(identity.route);
