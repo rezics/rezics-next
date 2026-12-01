@@ -7,7 +7,7 @@ import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { FilterError, parseDiscoveryFilter } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
-import { SubjectSummarySchema } from '../semantic/contract/index.ts';
+import { CoverSummarySchema, SubjectSummarySchema } from '../semantic/contract/index.ts';
 import type { ThreadView } from './reads.ts';
 import type { ItemView } from './model.ts';
 import type {
@@ -15,8 +15,7 @@ import type {
   PublicReviewDiscoverySummary,
   PublicSpaceDiscoverySummary,
 } from '../search/index.ts';
-import type { CollectionResourceView } from '../library/adapters/index.ts';
-import { CollectionDiscoverySummarySchema } from '../search/index.ts';
+import { CollectionCuratorSchema, CollectionDiscoverySummarySchema } from '../search/index.ts';
 import { continuePageSchema } from '../library/contract/index.ts';
 import { REACTION_KINDS } from './events.ts';
 import type { ReactionCountFreshness, ViewerReactionKind } from './reads.ts';
@@ -26,6 +25,7 @@ import type { FeedParentContext, FeedReviewContext } from './model.ts';
 import {
   FEED_PAGE_LIMIT,
   type FeedCollectionDiscoverySummary,
+  type FeedFollowingCollectionSummary,
   type FeedItem,
   type FeedPage,
 } from './contract/index.ts';
@@ -279,8 +279,20 @@ function postSummary() {
     ),
   );
 }
-const collectionSummary = t.Unsafe<Pick<CollectionResourceView, 'id' | 'title' | 'description'>>(
-  t.Object({ id: uuid, title: t.String(), description: nullable }, closed),
+const collectionSummary = t.Unsafe<FeedFollowingCollectionSummary>(
+  t.Object(
+    {
+      id: uuid,
+      title: t.String(),
+      description: nullable,
+      curator: CollectionCuratorSchema,
+      presentationKind: nullable,
+      presentationKindSource: t.Union([t.Literal('mixed'), t.Literal('owner')]),
+      cover: CoverSummarySchema,
+      coverSource: t.Union([t.Literal('owner'), t.Literal('member'), t.Literal('none'), t.Literal('pending')]),
+    },
+    closed,
+  ),
 );
 function discoveryCollectionSummary() {
   return memoizedValue(discoveryCollectionSummary, () =>

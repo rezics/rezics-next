@@ -1,6 +1,8 @@
 import type { DocumentImagePresentation } from './document-media.ts';
 import type { SubjectSummary } from '../../semantic/contract/index.ts';
 import type {
+  CollectionCurator,
+  CollectionPresentation,
   ContinuePage,
   ContinueSubject,
   PublicCollectionDiscoverySummary as LibraryCollectionCard,
@@ -198,6 +200,15 @@ export type FeedCollectionDiscoverySummary = Readonly<{
   card: LibraryCollectionCard;
 }>;
 
+export type FeedFollowingCollectionSummary = Readonly<
+  Omit<CollectionPresentation, 'coverMediaId'> & {
+    id: string;
+    title: string;
+    description: string | null;
+    curator: CollectionCurator;
+  }
+>;
+
 export type FeedSubjectDestination = { kind: 'subject'; id: string; title: string | null };
 export type FeedAccountDestination = { kind: 'account'; id: string; title: string | null };
 export type FeedThreadDestination = { kind: 'thread'; id: string; title: string | null };
@@ -284,12 +295,7 @@ export type FeedItem =
       },
       FeedPostDestination
     >
-  | FeedRow<
-      'following',
-      FeedKey<'library', 'collection'>,
-      { id: string; title: string; description: string | null },
-      FeedCollectionDestination
-    >;
+  | FeedRow<'following', FeedKey<'library', 'collection'>, FeedFollowingCollectionSummary, FeedCollectionDestination>;
 
 export type FeedLaneCandidate = Readonly<{
   item: FeedItem | null;
@@ -479,6 +485,16 @@ export type FeedFinishResult = {
 
 export type FeedPersonalActionsPublication = (admitted: readonly FeedItem[]) => Promise<ViewerPersonalActionsPage>;
 
+export type FeedFollowingCuratorPort = Readonly<{
+  /** Native owner observation belongs to source currentness, not the serialized item. */
+  witness(item: FeedItem): string | null | undefined;
+  prepare(
+    items: readonly FeedItem[],
+    languages: readonly string[],
+    deadline: number,
+  ): Promise<((admitted: readonly FeedItem[]) => FeedItem[]) | undefined>;
+}>;
+
 export type FeedFinishPort = Readonly<{
   beginConversation(items: FeedItem[], deadline: number): Promise<Pick<FeedFinishResult, 'rewind' | 'error'>>;
   confirmConversation(items: FeedItem[], deadline: number): Promise<FeedFinishResult>;
@@ -523,6 +539,7 @@ export type FeedApplicationPorts = Readonly<{
   presentation?: FeedPresentationPort;
   discovery?: FeedDiscoveryPort;
   following?: FeedFollowingPort;
+  followingCurators?: FeedFollowingCuratorPort;
   question: FeedQuestionPort;
   admission: FeedAdmissionPort;
   cursor: FeedCursorPort;
