@@ -6123,8 +6123,8 @@ CREATE TABLE library.owner_identity_candidate_support (
     incarnation text NOT NULL,
     role text NOT NULL,
     fact_id uuid NOT NULL,
-    CONSTRAINT owner_identity_candidate_support_check CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
     CONSTRAINT owner_identity_candidate_support_canonical_placement CHECK (((partition_no = (((get_byte(uuid_send(canonical_id), 10) * 256) + get_byte(uuid_send(canonical_id), 11)) >> 4)) OR ((source_id = library.everything_source_id(owner_id)) AND (incarnation = ((source_id)::text || ':everything'::text)) AND (role = ANY (ARRAY['entry'::text, 'label'::text, 'session'::text, 'copy'::text]))))),
+    CONSTRAINT owner_identity_candidate_support_check CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
     CONSTRAINT owner_identity_candidate_support_incarnation_check CHECK (((octet_length(incarnation) >= 1) AND (octet_length(incarnation) <= 128))),
     CONSTRAINT owner_identity_candidate_support_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT owner_identity_candidate_support_role_check CHECK ((role = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text])))
