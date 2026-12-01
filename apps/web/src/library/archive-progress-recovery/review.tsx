@@ -1,3 +1,4 @@
+import { ImportComparison, ImportComparisonSide } from '../../features/import-review/comparison';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -131,39 +132,47 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
             : m.library_archive_present_review_unsupported()}
       </p>
       <p>{m.library_archive_present_new_session()}</p>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        <Fact title={m.library_archive_progress_pair()}>
-          <p>{progressModeLabel(review.current.mode)}</p>
-          <p>
-            {review.current.profile.kind === 'supported'
-              ? m.library_archive_present_profile_supported()
-              : m.library_archive_present_profile_unsupported()}
-          </p>
-        </Fact>
-        <Fact title={m.library_archive_progress_local_count()}>{review.historical.completedUnitCount}</Fact>
-        <Fact title={m.library_archive_progress_episode_count()}>
-          {review.historical.episodeCompletedCount === undefined
-            ? m.library_archive_progress_count_unknown()
-            : review.historical.episodeCompletedCount}
-        </Fact>
-        <Fact title={m.library_archive_present_session_state()}>
-          <p>{progressStateLabel(review.historical.state)}</p>
-          <p className="text-sm text-muted-foreground">{m.library_archive_present_state_help()}</p>
-        </Fact>
-        {edition ? <Fact title={m.library_copy_edition()}>{edition}</Fact> : null}
-        <Fact title={m.library_archive_personal_start_date()}>
-          <p>{review.historical.sourceTimes.startedAt}</p>
-          <p>{timestampEffect}</p>
-        </Fact>
-        <Fact title={m.library_archive_personal_finish_date()}>
-          <p>{review.historical.sourceTimes.completedAt ?? m.library_progress_measure_absent()}</p>
-          {review.historical.sourceTimes.completedAt ? <p>{timestampEffect}</p> : null}
-        </Fact>
-        <Fact title={m.library_updated()}>
-          <p>{review.historical.sourceTimes.lastChangedAt}</p>
-          <p>{timestampEffect}</p>
-        </Fact>
-      </dl>
+      <ImportComparison>
+        <ImportComparisonSide heading={m.library_archive_progress_source()}>
+          <dl className="grid gap-3">
+            <Fact title={m.library_archive_progress_local_count()}>{review.historical.completedUnitCount}</Fact>
+            <Fact title={m.library_archive_progress_episode_count()}>
+              {review.historical.episodeCompletedCount === undefined
+                ? m.library_archive_progress_count_unknown()
+                : review.historical.episodeCompletedCount}
+            </Fact>
+            <Fact title={m.library_archive_present_session_state()}>
+              <p>{progressStateLabel(review.historical.state)}</p>
+              <p className="text-sm text-muted-foreground">{m.library_archive_present_state_help()}</p>
+            </Fact>
+            <Fact title={m.library_archive_personal_start_date()}>
+              <p>{review.historical.sourceTimes.startedAt}</p>
+              <p>{timestampEffect}</p>
+            </Fact>
+            <Fact title={m.library_archive_personal_finish_date()}>
+              <p>{review.historical.sourceTimes.completedAt ?? m.library_progress_measure_absent()}</p>
+              {review.historical.sourceTimes.completedAt ? <p>{timestampEffect}</p> : null}
+            </Fact>
+            <Fact title={m.library_updated()}>
+              <p>{review.historical.sourceTimes.lastChangedAt}</p>
+              <p>{timestampEffect}</p>
+            </Fact>
+          </dl>
+        </ImportComparisonSide>
+        <ImportComparisonSide heading={m.library_archive_progress_pair()}>
+          <dl className="grid gap-3">
+            <Fact title={m.library_progress_mode()}>
+              <p>{progressModeLabel(review.current.mode)}</p>
+              <p>
+                {review.current.profile.kind === 'supported'
+                  ? m.library_archive_present_profile_supported()
+                  : m.library_archive_present_profile_unsupported()}
+              </p>
+            </Fact>
+            {edition ? <Fact title={m.library_copy_edition()}>{edition}</Fact> : null}
+          </dl>
+        </ImportComparisonSide>
+      </ImportComparison>
       {review.measures.length ? (
         <section className="space-y-3" aria-label={m.library_progress_mode_amount()}>
           <h3 className="font-semibold">{m.library_progress_mode_amount()}</h3>

@@ -8,7 +8,7 @@ import { m } from '../../paraglide/messages.js';
 import { readVndbTargetStates } from './server';
 import type { VndbScoreNotice } from './controller';
 import type { VndbBaseline, VndbReviewInput, VndbRow, VndbState } from './contract';
-import { VndbAction, VndbCheck } from './controls';
+import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import { VndbEvidence } from './fields';
 import { VndbScoreReview } from './score-review';
 import { VndbProgressReview } from './progress-review';
@@ -172,7 +172,7 @@ export function VndbRowReview({
                 ? (['progress', 'skip', 'retain'] as const)
                 : (['state', 'skip', 'retain'] as const)
             ).map((choice) => (
-              <VndbAction
+              <ImportAction
                 key={choice}
                 type="button"
                 variant={action === choice ? 'default' : 'outline'}
@@ -187,7 +187,7 @@ export function VndbRowReview({
                     : choice === 'skip'
                       ? m.library_vndb_action_skip()
                       : m.library_vndb_action_retain()}
-              </VndbAction>
+              </ImportAction>
             ))}
           </div>
         </fieldset>
@@ -196,7 +196,7 @@ export function VndbRowReview({
             {row.target ? (
               <div className="space-y-2 rounded-md border p-3">
                 <p className="h-auto break-words text-sm">{m.library_vndb_target_id({ id: row.target.targetId })}</p>
-                <VndbAction
+                <ImportAction
                   type="button"
                   variant="outline"
                   disabled={busy}
@@ -209,7 +209,7 @@ export function VndbRowReview({
                   }}
                 >
                   {row.match.status === 'matched' ? m.library_vndb_use_match() : m.library_vndb_use_reviewed_target()}
-                </VndbAction>
+                </ImportAction>
               </div>
             ) : null}
             <VndbTargetSearch
@@ -255,7 +255,7 @@ export function VndbRowReview({
               <p>{m.library_bangumi_current({ state: baseline.state, revision: baseline.revision })}</p>
             ) : null}
             {baseline && action === 'state' ? (
-              <VndbCheck
+              <ImportCheck
                 id={`${id}-replace`}
                 checked={replace}
                 disabled={busy}
@@ -275,13 +275,13 @@ export function VndbRowReview({
         ) : null}
         {notMappable ? <p>{m.library_vndb_unmappable_help()}</p> : null}
         {action !== 'progress' ? (
-          <VndbAction
+          <ImportAction
             type="button"
             disabled={busy || (action === 'state' && (!targetId || !stateId || loading))}
             onClick={save}
           >
             {m.library_bangumi_save_review()}
-          </VndbAction>
+          </ImportAction>
         ) : null}
       </ImportChoice>
       {row.kind === 'vn' ? (
