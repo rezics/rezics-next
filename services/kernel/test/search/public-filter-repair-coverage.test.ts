@@ -3,6 +3,40 @@ import { compileCurrentFilter } from '../../src/search/current-filter-plan.ts';
 import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery.ts';
 import { hasDispatchableRepairCoverage } from '../../src/search/public-filter-repair-coverage.ts';
 
+test('only unrelated native statements can be unresolved during Book filter repair', () => {
+  const capture: DiscoveryConsumerCaptureInput = {
+    representation: 'discovery-v1',
+    comparator: 'mixed-public-v1',
+    sort: 'relevance',
+    text: { kind: 'term', value: '海風' },
+    size: 21,
+    pageSize: 10,
+    filterDocument: {
+      and: [
+        { type: { in: ['schema:Book'] } },
+        { statement: { property: 'schema:keywords', in: ['tag'] } },
+        { statement: { property: 'schema:wordCount', range: { gte: 100000, unit: '1' } } },
+      ],
+    },
+    overflowProperties: ['schema:keywords', 'schema:wordCount'],
+  };
+  const scope = { capture, mixedPreparation: true, subjectPublication: false };
+  const unresolved = (id: string) => ({ indexed: null, statement: { property: { id } } });
+  const unrelated = unresolved('schema:illustrator');
+  expect(hasDispatchableRepairCoverage([unrelated], scope)).toBe(true);
+  for (const key of [...capture.overflowProperties!, 'schema:name', 'schema:alternateName', 'schema:inLanguage']) {
+    expect(hasDispatchableRepairCoverage([unrelated, unresolved(key)], scope)).toBe(false);
+  }
+  expect(hasDispatchableRepairCoverage([unrelated, { indexed: null }], scope)).toBe(false);
+  expect(hasDispatchableRepairCoverage([unrelated], { ...scope, mixedPreparation: false })).toBe(false);
+  expect(
+    hasDispatchableRepairCoverage([unrelated], {
+      ...scope,
+      capture: { ...capture, filterDocument: { not: capture.filterDocument! } },
+    }),
+  ).toBe(false);
+});
+
 test('all-key Subject publication can dispatch repair while a negated predicate remains unproved', () => {
   const records = [{ indexed: null }];
   const scope = {

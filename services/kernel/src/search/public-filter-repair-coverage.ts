@@ -1,6 +1,7 @@
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import type { PublicFilterProjectionRecord } from '../semantic/public-filter-source-contract.ts';
 import type { PublicCanonicalCaptureInput } from './public-filter-consumer-contract.ts';
+import { bookFilterPredicate } from './book-filter-predicate.ts';
 
 export type RepairCoverageScope = Readonly<{
   capture: PublicCanonicalCaptureInput;
@@ -15,9 +16,19 @@ function usesOnlyTypes(filter: DiscoveryFilterDocument): boolean {
   return 'kind' in filter || 'type' in filter;
 }
 
-/** A complete Source projection can dispatch keyed repair when its capture needs no scalar statement match. */
+const bookInputs = new Set([
+  'schema:keywords',
+  'schema:wordCount',
+  'schema:name',
+  'schema:alternateName',
+  'schema:inLanguage',
+]);
+
+/** Dispatch the keyed writer only after the complete Source stream covers this capture's inputs. */
 export function hasDispatchableRepairCoverage(
-  records: readonly Pick<PublicFilterProjectionRecord, 'indexed'>[],
+  records: readonly (Pick<PublicFilterProjectionRecord, 'indexed'> & {
+    statement?: { property: { id: string } };
+  })[],
   { capture, subjectPublication, mixedPreparation }: RepairCoverageScope,
 ): boolean {
   if (!records.some((row) => row.indexed === null)) return true;
@@ -31,7 +42,17 @@ export function hasDispatchableRepairCoverage(
       capture.textField === undefined &&
       capture.creditQualifiers === undefined &&
       capture.after === undefined &&
-      (filter === undefined || usesOnlyTypes(filter))
+      (filter === undefined ||
+        usesOnlyTypes(filter) ||
+        (bookFilterPredicate(filter) &&
+          (capture.overflowProperties ?? []).every((property) => bookInputs.has(property)) &&
+          records.every(
+            ({ indexed, statement }) =>
+              indexed !== null ||
+              (typeof statement?.property?.id === 'string' &&
+                !!statement.property.id &&
+                !bookInputs.has(statement.property.id)),
+          )))
     );
   }
   return (

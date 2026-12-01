@@ -68,6 +68,9 @@ export async function prepareTerminalDiscoveryWindow(
     slots > 100 ||
     capture.textField ||
     capture.creditQualifiers ||
+    // Statement captures need the published property dependencies. The identity-only
+    // terminal observer cannot accept them, even when the posting list fits the page.
+    capture.overflowProperties?.length ||
     capture.after ||
     capture.rating ||
     capture.sort !== 'relevance' ||
