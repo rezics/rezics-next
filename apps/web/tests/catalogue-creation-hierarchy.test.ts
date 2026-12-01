@@ -35,6 +35,7 @@ test('A contributor starts the actual creation task before alternative editors a
   const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
   const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
   mock.module('cloudflare:workers', () => ({ env: {} }));
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
   const { StoryArcProfile } = await import('../src/features/catalogue/story-arc-profile-view');
   const { catalogueCreateFixture } = await import('../src/kernel/fake/catalogue-create');
@@ -54,12 +55,16 @@ test('A contributor starts the actual creation task before alternative editors a
         createElement(
           QueryClientProvider,
           { client },
-          createElement(CreateSubjectForm, {
-            locale: 'en',
-            session: 'signed-in',
-            transport: generic.transport,
-            onNavigate() {},
-          }),
+          createElement(
+            PageVisitBinding,
+            null,
+            createElement(CreateSubjectForm, {
+              locale: 'en',
+              session: 'signed-in',
+              transport: generic.transport,
+              onNavigate() {},
+            }),
+          ),
         ),
       );
     });
@@ -112,7 +117,11 @@ test('A contributor starts the actual creation task before alternative editors a
         createElement(
           QueryClientProvider,
           { client },
-          createElement(StoryArcProfile, { ...arc.props, locale: 'en', work: arc.work.id }),
+          createElement(
+            PageVisitBinding,
+            null,
+            createElement(StoryArcProfile, { ...arc.props, locale: 'en', work: arc.work.id }),
+          ),
         ),
       );
     });
@@ -246,6 +255,7 @@ test('Creation corrections lead with current human fields, disclose exact failur
       );
     },
   }));
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
   const { ScreenProfile } = await import('../src/features/catalogue/screen-profile-view');
   const { ScreenInitialFields } = await import('../src/features/catalogue/screen-profile-fields');
@@ -263,7 +273,15 @@ test('Creation corrections lead with current human fields, disclose exact failur
   const user = userEvent.setup({ document: window.document });
   let generation = 0;
   const mount = async (element: Parameters<typeof root.render>[0]) => {
-    await act(async () => root.render(createElement(QueryClientProvider, { client, key: ++generation }, element)));
+    await act(async () =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client, key: ++generation },
+          createElement(PageVisitBinding, null, element),
+        ),
+      ),
+    );
     await waitFor(async () => {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 0));

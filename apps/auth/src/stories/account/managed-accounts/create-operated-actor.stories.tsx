@@ -1,5 +1,13 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
-import { AutomatedAccountCreatePage } from '../../../routes/automated.new';
+import {
+  Link,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import { AutomatedAccountCreatePage, Route } from '../../../routes/automated.new';
 import { AuthShell } from '../../../frame';
 import { AUTOMATED_PROFILE, createAutomatedAttempt, saveAutomatedAttempt } from '../../../automated-account-create';
 import { authLocale, reviewParameters, button, waitFor } from '../../support/auth-story';
@@ -105,4 +113,50 @@ export const LostResponse = {
 export const PendingIsNotComplete = {
   render: () => page('pending'),
   play: ({ canvasElement }: { canvasElement: HTMLElement }) => confirm(canvasElement),
+};
+
+function DeparturePage() {
+  const [router] = useState(() => {
+    const root = createRootRoute();
+    const Page = Route.options.component!;
+    const create = createRoute({
+      getParentRoute: () => root,
+      path: '/automated/new',
+      component: () => (
+        <>
+          <Page />
+          <Link to="/" data-story-depart>
+            {m.auth_security_heading()}
+          </Link>
+        </>
+      ),
+    });
+    const destination = createRoute({
+      getParentRoute: () => root,
+      path: '/',
+      component: () => <h1>{m.auth_security_heading()}</h1>,
+    });
+    return createRouter({
+      history: createMemoryHistory({ initialEntries: ['/automated/new'] }),
+      routeTree: root.addChildren([create, destination]),
+    });
+  });
+  return (
+    <Fixture mode="review">
+      <RouterProvider router={router} />
+    </Fixture>
+  );
+}
+
+export const DepartureChoice = {
+  render: () => <DeparturePage />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const confirmation = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#automated-confirm'));
+    confirmation.click();
+    const link = canvasElement.querySelector<HTMLAnchorElement>('[data-story-depart]')!;
+    link.focus();
+    link.click();
+    const stay = await waitFor(() => canvasElement.querySelector<HTMLButtonElement>('dialog[open] [data-stay]'));
+    if (stay !== canvasElement.ownerDocument.activeElement) throw new Error('Departure must focus Stay');
+  },
 };

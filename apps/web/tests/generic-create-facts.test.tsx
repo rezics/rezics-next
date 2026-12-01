@@ -35,6 +35,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
   const testing = createRequire(require.resolve('storybook/test'));
   const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
   const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { withPageVisitHost } = await import('./helpers/subject-render');
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
   const { catalogueCreateFixture, catalogueCreatedId } = await import('../src/kernel/fake/catalogue-create');
   const { createTypes } = await import('../src/features/catalogue/create-subject');
@@ -85,6 +86,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host);
+  const BoundCreateSubjectForm = withPageVisitHost(CreateSubjectForm);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const user = userEvent.setup({ document: window.document, delay: null });
   const canvas = () => within(host);
@@ -94,7 +96,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
         h(
           QueryClientProvider,
           { client: queryClient },
-          h(CreateSubjectForm, { locale: 'en', session: 'signed-in', transport, onNavigate: () => {} }),
+          h(BoundCreateSubjectForm, { locale: 'en', session: 'signed-in', transport, onNavigate: () => {} }),
         ),
       ),
     );
