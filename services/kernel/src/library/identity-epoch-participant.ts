@@ -49,6 +49,7 @@ import {
 } from './identity-native-planner.ts';
 import { bindLibraryIdentityPrepaidWork, libraryIdentityFootprint } from './identity-native-planner-work.ts';
 import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
+import { advanceLibraryIdentityOwnerReadback } from './identity-owner-readback.ts';
 import {
   verifyLibraryScopeEffectsSeal,
   readLibraryScopeEffectsPageWithWork,
@@ -428,6 +429,9 @@ export async function advanceLibraryIdentityNativeScope(
       key.sourceIdentity.collectionId,
       accountId,
       planKey,
+      key.scope === 'collection-source' &&
+        key.sourceIdentity.scope === 'private_builtin' &&
+        key.sourceIdentity.incarnation === `${key.sourceIdentity.collectionId}:everything`,
     ]);
     return noEffect(null);
   });
@@ -1008,6 +1012,8 @@ export type LibraryIdentitySourceProgress = Readonly<{
     | 'manifest-progress'
     | 'source-scopes'
     | 'follow-progress'
+    | 'owner-readback-progress'
+    | 'owner-readback-blocked'
     | 'canonical-progress'
     | 'canonical-blocked'
     | 'owner-handoff'
@@ -1215,11 +1221,11 @@ async function chargedCanonicalCall<T extends { readonly work: CanonicalWork }>(
   return settled.result;
 }
 
-type CanonicalStageState = 'done' | 'progress' | 'blocked';
+type CanonicalStageState = 'done' | 'progress' | 'blocked' | 'owner-readback-blocked';
 
 /** One bounded canonical unit for the job's collections, in saved scope order. Each collection whose head already
- * publishes the observed admitted basis is skipped; the first other collection gets one begin, one page or one
- * publish. A basis that is not admitted, or a store not-ready result, is 'blocked' and never completion.
+ * publishes the observed admitted basis is skipped. Owner readback holds only its own Collection. Any other
+ * eligible Collection can advance one repair unit before the stage reports outstanding holds.
  */
 async function advanceLibraryIdentityCanonicalStage(
   pool: Pool,
@@ -1231,11 +1237,8 @@ async function advanceLibraryIdentityCanonicalStage(
   const collections = await source.run(pool, { partition, deadline }, async (tx) =>
     noEffect(
       (
-        await tx.query<{ source_route: number; source_id: string }>(
-          `SELECT DISTINCT source_route,source_id::text AS source_id
-           FROM library.identity_epoch_participant_scope
-           WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3
-           ORDER BY source_route,source_id::text LIMIT 100`,
+        await tx.query<{ source_route: number | null; source_id: string | null; owner_held: boolean }>(
+          libraryIdentitySQL.canonicalScopes,
           [partition, job.jobId, job.epoch.toString()],
         )
       ).rows,
@@ -1243,6 +1246,7 @@ async function advanceLibraryIdentityCanonicalStage(
   );
   let blocked = false;
   for (const collection of collections.value) {
+    if (collection.source_route === null || collection.source_id === null) continue;
     const ref = { route: collection.source_route, collectionId: collection.source_id, deadline };
     const observed = await chargedCanonicalCall(source.work, (allowance) =>
       observeCanonicalSource(pool, { ...ref, allowance }),
@@ -1273,9 +1277,10 @@ async function advanceLibraryIdentityCanonicalStage(
     const published = await chargedCanonicalCall(source.work, (allowance) =>
       publishCanonicalSourceRepair(pool, { ...ref, allowance, basis: observed.basis, repair: stepped.repair }),
     );
-    if (published.state !== 'published') blocked = true;
-    return published.state === 'published' ? 'progress' : 'blocked';
+    if (published.state === 'published') return 'progress';
+    blocked = true;
   }
+  if (collections.value[0]?.owner_held) return 'owner-readback-blocked';
   return blocked ? 'blocked' : 'done';
 }
 
@@ -1311,32 +1316,38 @@ export async function stepLibraryIdentityEpochWithSource(
     else await applyLibraryPlanEffect(pool, job, row, deadline, work, source.run);
     return { state: 'progress', effectKey: row.effect_key, work: work.receipt() };
   }
-  if (!isPrepaidIdentitySourceConsumerMaintenance(pool)) {
+  const ordinary = !isPrepaidIdentitySourceConsumerMaintenance(pool);
+  if (ordinary) {
     const scope = await advanceRetainedLogicalScope(pool, job, source);
     if (scope && scope.state !== 'unavailable')
       return { state: 'manifest-progress', effectKey: scope.effect?.effectKey ?? null, work: scope.work };
   }
   const status = await source.run(pool, { partition: identityJobPartition(job), deadline }, async (tx) => {
-    const [scopes, handoffs] = await Promise.all([
-      tx.query<{ count: string }>(
-        `SELECT count(*)::text AS count FROM library.identity_epoch_participant_scope
-         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND NOT exhausted`,
-        [identityJobPartition(job), job.jobId, job.epoch.toString()],
-      ),
-      tx.query<{ count: string }>(
-        `SELECT count(*)::text AS count FROM library.identity_epoch_participant_handoff
-         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND NOT resolved`,
-        [identityJobPartition(job), job.jobId, job.epoch.toString()],
-      ),
-    ]);
-    return noEffect({ scopes: BigInt(scopes.rows[0]!.count), handoffs: BigInt(handoffs.rows[0]!.count) });
+    const { rows } = await tx.query<{ scopes: boolean; handoffs: boolean; owner_scanning: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM library.identity_epoch_participant_scope
+         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND NOT exhausted
+       ) AS scopes, EXISTS (
+         SELECT 1 FROM library.identity_epoch_participant_handoff
+         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND NOT resolved
+       ) AS handoffs, CASE WHEN $4::boolean THEN EXISTS (
+         SELECT 1 FROM library.identity_epoch_participant_scope
+         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND exhausted
+           AND owner_readback->>'state'='scanning'
+       ) ELSE false END AS owner_scanning`,
+      [identityJobPartition(job), job.jobId, job.epoch.toString(), ordinary],
+    );
+    return noEffect(rows[0]!);
   });
   if (status.value.scopes) return { state: 'source-scopes', effectKey: null, work: work.receipt() };
   // Follow pages run before canonical and handoff reporting: a blocked or foreign item never stops supported work.
   if (await advanceLibraryIdentityFollowPage(pool, job, deadline, source.run))
     return { state: 'follow-progress', effectKey: null, work: work.receipt() };
+  if (status.value.owner_scanning && (await advanceLibraryIdentityOwnerReadback(pool, job, work)) === 'progress')
+    return { state: 'owner-readback-progress', effectKey: null, work: work.receipt() };
   const canonical = await advanceLibraryIdentityCanonicalStage(pool, job, source);
   if (canonical === 'progress') return { state: 'canonical-progress', effectKey: null, work: work.receipt() };
+  if (canonical === 'owner-readback-blocked') return { state: canonical, effectKey: null, work: work.receipt() };
   if (canonical === 'blocked') return { state: 'canonical-blocked', effectKey: null, work: work.receipt() };
   return {
     state: status.value.handoffs ? 'owner-handoff' : 'closed',
@@ -1403,7 +1414,9 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
       if (
         advanced.state === 'manifest-progress' ||
         advanced.state === 'progress' ||
-        advanced.state === 'follow-progress'
+        advanced.state === 'follow-progress' ||
+        advanced.state === 'owner-readback-progress' ||
+        advanced.state === 'canonical-progress'
       )
         throw new LibraryIdentityWorkAdvanced(`${sixDriverPending} (${advanced.state})`);
       if (advanced.state !== 'closed') throw unavailable(`${sixDriverPending} (${advanced.state})`);

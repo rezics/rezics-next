@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   createNativeLibrarySourceCustody,
@@ -9,6 +9,7 @@ import {
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { nativeSourceIdentity } from '../../src/library/canonical-source-store.ts';
+import { createLibraryIdentityEpochReceiver } from '../../src/library/module.ts';
 import { stepOwnerIndex } from '../../src/library/owner-index.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { runOperationalTransaction } from '../../src/command/operational.ts';
@@ -20,6 +21,10 @@ import {
   cancelIdentityEpochAdmission,
 } from '../../src/semantic/identity-epoch-admission.ts';
 import { readIdentityPrearmTicket } from '../../src/semantic/identity-epoch-prearm-contract.ts';
+import {
+  identitySourceConsumerLibraryWork,
+  withIdentitySourceConsumerMaintenance,
+} from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import type { IdentityScopeKey, IdentityScopeObservation } from '../../src/semantic/identity-scope-types.ts';
 import { epochFixture, digest, release, type EpochFixture } from './support/identity-epoch.ts';
 import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
@@ -125,9 +130,9 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     const { account } = await libraryCutoverInput(f, []);
     const collectionId = builtinCollectionId(account, { kind: 'everything' });
     await f.pool.query(
-      `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
-       VALUES($1,$2,$3,'planned',1,now(),now(),$4)`,
-      [route, account, original, randomUUID()],
+      `INSERT INTO library.entry_clear(route,account_id,subject_id,owner_write_seq,transaction_id)
+       VALUES($1,$2,$3,1,$5),($1,$2,$4,2,$5)`,
+      [route, account, original, terminal, randomUUID()],
     );
     const client = await createWorkClient(f.pool.options.connectionString!, f.pool);
     try {
@@ -161,7 +166,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     const plan = async () =>
       (
         await f.pool.query(
-          `SELECT p.state,p.capture_id,p.source_identity,q.exhausted
+          `SELECT p.state,p.capture_id,p.source_identity,q.exhausted,q.owner_readback,p.generation::text
            FROM library.identity_scope_plan p
            LEFT JOIN library.identity_epoch_participant_scope q ON q.partition_no=$1 AND q.job_id=p.job_id
             AND q.job_epoch=p.job_epoch AND (q.source_route,q.source_id,q.plan_key)=(p.route,p.collection_id,p.plan_key)
@@ -187,9 +192,63 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
       await observations.repair({ key, limit: 1, deadline: work().deadline });
       if ((await plan())[0]?.state === 'sealed') break;
     }
-    expect(await plan()).toEqual([
-      { state: 'sealed', capture_id: registered.captureId, source_identity: identity, exhausted: false },
+    expect(await plan()).toMatchObject([
+      {
+        state: 'sealed',
+        capture_id: registered.captureId,
+        source_identity: identity,
+        exhausted: false,
+        owner_readback: { state: 'scanning' },
+      },
     ]);
+    const receiver = createLibraryIdentityEpochReceiver({
+      pool: f.pool,
+      frame: { libraryWork: identitySourceConsumerLibraryWork },
+    });
+    const receive = () =>
+      withIdentitySourceConsumerMaintenance(
+        { pool: f.pool, env: {}, independentLibraryReceiver: true },
+        { deadline: work().deadline },
+        (context) => receiver.step(job, context),
+      );
+    // Ignore the first committed owner result to exercise ordinary recovery from its saved cursor.
+    for (let turn = 0; turn < 32; turn++) {
+      await receive();
+      if ((await plan())[0]?.owner_readback.fold) break;
+    }
+    const [first, second] = [original, terminal].sort() as [string, string];
+    const saved = (await plan())[0]!;
+    expect(saved).toMatchObject({
+      exhausted: true,
+      owner_readback: {
+        state: 'scanning',
+        fold: {
+          generation: saved.generation,
+          frontier: { canonical: terminal, original: first },
+          winner: { original: first, sequence: first === terminal ? '2' : '1', kind: 'clear' },
+          digest: null,
+        },
+      },
+    });
+    expect(await receive()).toMatchObject({ state: 'owner-readback-progress' });
+    expect((await plan())[0]?.owner_readback).toMatchObject({
+      state: 'scanning',
+      fold: {
+        frontier: { canonical: terminal, original: second },
+        winner: { original: terminal, sequence: '2', kind: 'clear' },
+      },
+    });
+    expect(await receive()).toMatchObject({ state: 'owner-readback-progress' });
+    const readback = {
+      state: 'folded',
+      generation: saved.generation,
+      digest: createHash('sha256')
+        .update(JSON.stringify([null, terminal, [terminal, '2', 'clear']]))
+        .digest('hex'),
+    };
+    expect((await plan())[0]?.owner_readback).toEqual(readback);
+    expect(await receive()).toMatchObject({ state: 'owner-readback-blocked' });
+    expect((await plan())[0]?.owner_readback).toEqual(readback);
     expect(
       (await identityEpochStore().readJob(f.pool, job))?.participants['library-private-follow-counts'],
     ).toBeUndefined();

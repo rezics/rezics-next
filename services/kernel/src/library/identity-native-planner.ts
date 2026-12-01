@@ -946,6 +946,9 @@ async function advanceNativePlan(
             s.collectionId,
             s.accountId,
             locked.plan_key,
+            input.scope === 'collection-source' &&
+              s.scope === 'private_builtin' &&
+              s.incarnation === `${s.collectionId}:everything`,
           ]);
       });
     }
