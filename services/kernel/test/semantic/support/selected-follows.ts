@@ -3,9 +3,14 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { linkProjection } from '../../../src/semantic/links.ts';
 import { withReadTransaction } from '../../../src/semantic/read.ts';
 import { checkRelationIdentityQuotient } from '../../../src/semantic/relation-graph-constraint.ts';
-import { discoverSelectedFollowsInSnapshot } from '../../../src/semantic/selected-follows-observation.ts';
+import { installStagedFollowsReservation } from '../../../src/semantic/selected-follows-adoption-reservation.ts';
+import {
+  discoverSelectedFollowsInSnapshot,
+  SELECTED_FOLLOWS_GRAPH_BUDGET,
+} from '../../../src/semantic/selected-follows-observation.ts';
 import { subjectTarget } from '../../../src/semantic/subject.ts';
 import { partitionOf, routeOf } from '../../../src/route/route.ts';
+import { deadlineFor, withRequestDeadline } from '../../../src/request/deadline.ts';
 import { admitted, awaitPublished, merge, quotedKey, withIdentityHttp } from './identity-operations-http.ts';
 import type { HttpResponse } from '../../../../../specs/semantic-driver.ts';
 
@@ -132,10 +137,20 @@ function operationSucceeded(operation: OperationEvidence): boolean {
   return operation.status === 200 || operation.status === 201;
 }
 
-export async function runSelectedFollowsWitness(): Promise<SelectedFollowsObservation[]> {
+export async function runSelectedFollowsWitness(
+  options: { reserveAdoptions?: boolean; reserveIdentityAdmission?: boolean } = {},
+): Promise<SelectedFollowsObservation[]> {
   const observations: SelectedFollowsObservation[] = [];
 
   await withIdentityHttp(async (driver) => {
+    let waitForCompetingReservation: ((candidate: string) => Promise<void>) | undefined;
+    if (options.reserveAdoptions || options.reserveIdentityAdmission)
+      installStagedFollowsReservation(driver.fixtures.pool, {
+        ...(options.reserveIdentityAdmission ? ({ identityAdmission: true } as const) : {}),
+        async afterPredicates(candidates) {
+          if (candidates.length === 1) await waitForCompetingReservation?.(candidates[0]!);
+        },
+      });
     const follows = bundledRelease.properties[FOLLOWS] as
       | { relation?: { inverse?: string; acyclic?: boolean } }
       | undefined;
@@ -478,7 +493,7 @@ export async function runSelectedFollowsWitness(): Promise<SelectedFollowsObserv
       } else {
         const graph = checkRelationIdentityQuotient({
           ...nativeSelection,
-          budget: { maxEdges: 1024, maxMappings: 64, maxVertices: 64, maxSteps: 4096 },
+          budget: SELECTED_FOLLOWS_GRAPH_BUDGET,
         });
         if (graph.status !== 'clear')
           violations.push(`native Follows graph is ${graph.status}: ${JSON.stringify(graph)}`);
@@ -616,10 +631,22 @@ export async function runSelectedFollowsWitness(): Promise<SelectedFollowsObserv
 
     const concurrentForward = await proposeAndAccept(a, b, driver.globalContext);
     const concurrentReverse = await proposeAndAccept(b, a, driver.globalContext);
+    const reserved = new Set<string>();
+    if (options.reserveAdoptions) {
+      const competing = new Set([concurrentForward.candidate, concurrentReverse.candidate]);
+      const bothReserved = Promise.withResolvers<void>();
+      waitForCompetingReservation = async (candidate) => {
+        if (!competing.has(candidate)) return;
+        reserved.add(candidate);
+        if (reserved.size === competing.size) bothReserved.resolve();
+        else await withRequestDeadline(deadlineFor(2_000), () => bothReserved.promise);
+      };
+    }
     const [concurrentOne, concurrentTwo] = await Promise.all([
       adopt(concurrentForward, 'editor'),
       adopt(concurrentReverse, 'acceptor'),
     ]);
+    waitForCompetingReservation = undefined;
     await drain();
     const concurrent = await capture(
       'concurrently adopted opposite edges on distinct native partitions',
@@ -631,7 +658,7 @@ export async function runSelectedFollowsWitness(): Promise<SelectedFollowsObserv
         concurrentReverse.acceptance,
         concurrentOne,
         concurrentTwo,
-        { partitions: [...partitions].sort((left, right) => left - right) },
+        { partitions: [...partitions].sort((left, right) => left - right), reserved: [...reserved] },
       ],
       [concurrentForward, concurrentReverse],
       {
@@ -705,31 +732,245 @@ export async function runSelectedFollowsWitness(): Promise<SelectedFollowsObserv
     suppressedView.cleanup = [...communityOverlay.cleanup];
     observations.push(globalBase, communityOverlay, suppressedView);
 
+    const firstOverlay = await proposeAndAccept(c, b, community);
+    const proposedGlobal = await proposeAndAccept(b, c, driver.globalContext);
+    const firstOverlaySelection = await adopt(firstOverlay, 'acceptor');
+    const closingGlobal = await adopt(proposedGlobal, 'acceptor');
+    await drain();
+    const globalAfterOverlay = await capture(
+      'Global selection after an overlay on a different holder',
+      community,
+      [firstOverlaySelection, closingGlobal],
+      [firstOverlay, proposedGlobal],
+      { cyclePair: [b, c], requiredEdges: [[c, b]] },
+    );
+    globalAfterOverlay.cleanup = await clearSuccessful(
+      [firstOverlay, proposedGlobal],
+      [firstOverlaySelection, closingGlobal],
+    );
+    observations.push(globalAfterOverlay);
+
+    if (options.reserveAdoptions) {
+      const inheritedDecision = await proposeAndAccept(a, b, driver.globalContext);
+      const opposite = await proposeAndAccept(b, a, community);
+      const chosen = await adopt(inheritedDecision, 'acceptor');
+      const decisionPath = `/v1/subjects/${a}/candidates/${inheritedDecision.candidate}`;
+      const reject = requireStatus(
+        await driver.request(
+          'acceptor',
+          'POST',
+          `${decisionPath}:reject`,
+          { context: community, expected_head: null },
+          idempotencyHeaders(),
+        ),
+        200,
+        'reject the inherited Follows candidate in the Context',
+      );
+      const rejectedHead = (reject.body.acceptance as { head?: unknown } | undefined)?.head;
+      if (typeof rejectedHead !== 'number') throw new Error('Context rejection did not return its native head');
+      const local = await adopt(opposite, 'acceptor');
+      const restoreHeaders = idempotencyHeaders();
+      const restoreDecision = () =>
+        driver.request(
+          'acceptor',
+          'POST',
+          `${decisionPath}:accept`,
+          { context: community, expected_head: rejectedHead },
+          restoreHeaders,
+        );
+      const refused = requireStatus(await restoreDecision(), 409, 'refuse to restore a cycle-closing inherited edge');
+      await drain();
+      const blocked = await capture(
+        'Context reaccept is refused while the opposite edge is selected',
+        community,
+        [
+          chosen,
+          evidence(reject, 'reject inherited candidate'),
+          local,
+          evidence(refused, 'reaccept inherited candidate'),
+        ],
+        [inheritedDecision, opposite],
+        { requiredEdges: [[b, a]], forbiddenEdges: [[a, b]] },
+      );
+      blocked.cleanup = await clearSuccessful([opposite], [local]);
+      observations.push(blocked);
+
+      const restored = requireStatus(
+        await restoreDecision(),
+        200,
+        'retry the same reaccept after removing the opposite edge',
+      );
+      const restoredHead = (restored.body.acceptance as { head?: unknown } | undefined)?.head;
+      if (restoredHead !== rejectedHead + 1) throw new Error('Refused Context reaccept advanced the native head');
+      await drain();
+      const reopened = await capture(
+        'The same Context reaccept restores the inherited edge after removal',
+        community,
+        [evidence(restored, 'retry reaccept of inherited candidate')],
+        [inheritedDecision, opposite],
+        { requiredEdges: [[a, b]], forbiddenEdges: [[b, a]] },
+      );
+      reopened.cleanup = await clearSuccessful([inheritedDecision], [chosen]);
+      observations.push(reopened);
+
+      await driver.grant('steward', ['moderation:hide', 'moderation:takedown'], driver.globalContext);
+      const localRestore = await proposeAndAccept(a, b, community);
+      const globalReverse = await proposeAndAccept(b, a, driver.globalContext);
+      const selectedLocal = await adopt(localRestore, 'acceptor');
+      const moderationPath = `/v1/subjects/${a}/candidates/${localRestore.candidate}`;
+      const hidden = requireStatus(
+        await driver.request(
+          'steward',
+          'POST',
+          `${moderationPath}:hide`,
+          { reason: 'Hide selected edge' },
+          idempotencyHeaders(),
+        ),
+        200,
+        'hide the locally selected Follows candidate',
+      );
+      const selectedReverse = await adopt(globalReverse, 'acceptor');
+      const moderationHeaders = idempotencyHeaders();
+      const restoreHidden = () =>
+        driver.request(
+          'steward',
+          'POST',
+          `${moderationPath}:restore`,
+          { reason: 'Restore selected edge' },
+          moderationHeaders,
+        );
+      const refusedRestore = requireStatus(await restoreHidden(), 409, 'refuse to restore a cycle-closing candidate');
+      await drain();
+      const blockedRestore = await capture(
+        'Candidate restore is refused while its Context would be cyclic',
+        community,
+        [
+          selectedLocal,
+          evidence(hidden, 'hide local Follows'),
+          selectedReverse,
+          evidence(refusedRestore, 'restore local Follows'),
+        ],
+        [localRestore, globalReverse],
+        { requiredEdges: [[b, a]], forbiddenEdges: [[a, b]] },
+      );
+      blockedRestore.cleanup = await clearSuccessful([globalReverse], [selectedReverse]);
+      observations.push(blockedRestore);
+
+      const restoredCandidate = requireStatus(await restoreHidden(), 200, 'retry the same candidate restoration');
+      if (restoredCandidate.body.security_revision !== Number(hidden.body.security_revision) + 1)
+        throw new Error('Refused candidate restoration advanced the native security revision');
+      await drain();
+      const candidateRestored = await capture(
+        'The same candidate restore succeeds after removal of the opposite edge',
+        community,
+        [evidence(restoredCandidate, 'retry local Follows restoration')],
+        [localRestore, globalReverse],
+        { requiredEdges: [[a, b]], forbiddenEdges: [[b, a]] },
+      );
+      candidateRestored.cleanup = await clearSuccessful([localRestore], [selectedLocal]);
+      observations.push(candidateRestored);
+
+      const compactReservations = new Set<string>();
+      waitForCompetingReservation = async (statement) => {
+        compactReservations.add(statement);
+      };
+      const created = requireStatus(
+        await driver.request(
+          'editor',
+          'POST',
+          '/v1/subjects',
+          {
+            type: RELEASE_TYPE,
+            labels: { en: 'Selected follows compact creation' },
+            statements: {
+              [FOLLOWS]: [
+                {
+                  property: { id: FOLLOWS },
+                  value: { type: 'value', content: c },
+                  references: [
+                    {
+                      parts: [
+                        {
+                          property: { id: 'schema:url' },
+                          value: { type: 'value', content: 'https://example.test/selected-follows/compact-creation' },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+          idempotencyHeaders(),
+        ),
+        201,
+        'create a Subject with selected compact Follows',
+      );
+      waitForCompetingReservation = undefined;
+      const birth = (created.body.subject as { id?: unknown } | undefined)?.id;
+      if (typeof birth !== 'string' || routeOf(birth) === null)
+        throw new Error('Compact creation has no routed Subject');
+      subjects.push(birth);
+      partitions.add(partitionOf(routeOf(birth)!));
+      await drain();
+      const birthObservation = await capture(
+        'Compact creation reserves its original selected edge',
+        driver.globalContext,
+        [evidence(created, 'create compact Follows'), { reserved: [...compactReservations] }],
+        [],
+        { requiredEdges: [[birth, c]] },
+      );
+      const nativeBirth =
+        birthObservation.nativeSelection.status === 'observed' &&
+        birthObservation.nativeSelection.edges.find(({ subject, target }) => subject === birth && target === c);
+      if (!nativeBirth || nativeBirth.revision !== 1 || !compactReservations.has(nativeBirth.statement))
+        birthObservation.violations.push('The published compact statement did not pass the native birth reservation');
+      observations.push(birthObservation);
+    }
+
     const pathAB = await proposeAndAccept(a, b, driver.globalContext);
     const pathBC = await proposeAndAccept(b, c, driver.globalContext);
-    const shortcutAC = await proposeAndAccept(a, c, driver.globalContext);
     const pathSelectionAB = await adopt(pathAB, 'acceptor');
     const pathSelectionBC = await adopt(pathBC, 'acceptor');
-    const shortcutSelection = await adopt(shortcutAC, 'acceptor');
+    const selected = [pathSelectionAB, pathSelectionBC];
+    const path = [pathAB, pathBC];
+    const required: [string, string][] = [
+      [a, b],
+      [b, c],
+    ];
+    if (!options.reserveIdentityAdmission) {
+      const shortcut = await proposeAndAccept(a, c, driver.globalContext);
+      selected.push(await adopt(shortcut, 'acceptor'));
+      path.push(shortcut);
+      required.push([a, c]);
+    }
     await drain();
-    const beforeMerge = await capture(
-      'A to B to C path before endpoint merge',
-      driver.globalContext,
-      [pathSelectionAB, pathSelectionBC, shortcutSelection],
-      [pathAB, pathBC, shortcutAC],
-      {
-        requiredEdges: [
-          [a, b],
-          [b, c],
-          [a, c],
-        ],
-      },
-    );
+    const beforeMerge = await capture('A to B to C path before endpoint merge', driver.globalContext, selected, path, {
+      requiredEdges: required,
+    });
     observations.push(beforeMerge);
 
     await driver.grant('acceptor', ['gate:subject_identity']);
-    const mergeAdmission = await merge(driver, [a, c]);
-    const mergeOperations = [evidence(mergeAdmission, 'admit native Subject merge')];
+    const mergeKey = quotedKey();
+    const mergeAdmission = await merge(driver, [a, c], mergeKey);
+    const mergeOperations: unknown[] = [evidence(mergeAdmission, 'admit native Subject merge')];
+    if (options.reserveIdentityAdmission) {
+      requireStatus(mergeAdmission, 409, 'refuse quotient of the two-edge path');
+      const [survivor, redirected] = [a, c].sort();
+      const {
+        rows: [custody],
+      } = await driver.fixtures.pool.query<{ binding: boolean; job: boolean }>(
+        `WITH target AS (SELECT $1::text AS survivor, $2::text AS redirected)
+         SELECT
+           EXISTS (SELECT 1 FROM semantic.identity_epoch_receipt_claim c
+             WHERE c.intent->>'survivor' = target.survivor AND c.intent->>'redirected' = target.redirected) AS binding,
+           EXISTS (SELECT 1 FROM semantic.identity_epoch_job j
+             WHERE j.intent->>'survivor' = target.survivor AND j.intent->>'redirected' = target.redirected) AS job
+         FROM target`,
+        [survivor, redirected],
+      );
+      mergeOperations.push(custody);
+    }
     const mergeAccepted = mergeAdmission.status === 202;
     if (mergeAccepted) {
       const { id } = admitted(mergeAdmission);
@@ -739,23 +980,33 @@ export async function runSelectedFollowsWitness(): Promise<SelectedFollowsObserv
     }
     await drain();
     const afterMerge = await capture(
-      'A to B to C plus shortcut after attempting to merge A and C',
+      options.reserveIdentityAdmission
+        ? 'A to B to C after attempting to merge A and C'
+        : 'A to B to C plus shortcut after attempting to merge A and C',
       driver.globalContext,
       mergeOperations,
-      [pathAB, pathBC, shortcutAC],
-      mergeAccepted
-        ? { cyclePair: [a, b], canonicalTogether: [a, c] }
-        : {
-            requiredEdges: [
-              [a, b],
-              [b, c],
-              [a, c],
-            ],
-          },
+      path,
+      mergeAccepted ? { cyclePair: [a, b], canonicalTogether: [a, c] } : { requiredEdges: required },
     );
     if (!mergeAccepted && afterMerge.endpoints[a]!.canonical === afterMerge.endpoints[c]!.canonical)
       afterMerge.violations.push('the declined merge changed the canonical identities');
     observations.push(afterMerge);
+    if (options.reserveIdentityAdmission) {
+      afterMerge.cleanup = await clearSuccessful([pathBC], [pathSelectionBC]);
+      const retry = await merge(driver, [a, c], mergeKey);
+      const { id } = admitted(retry);
+      const published = await awaitPublished(driver, id);
+      await drain();
+      observations.push(
+        await capture(
+          'The same endpoint merge publishes after removal of the opposite path edge',
+          driver.globalContext,
+          [evidence(retry, 'retry native Subject merge'), evidence(published, 'read published native Subject merge')],
+          path,
+          { requiredEdges: [[a, b]], forbiddenEdges: [[b, c]], canonicalTogether: [a, c] },
+        ),
+      );
+    }
   });
 
   return observations;

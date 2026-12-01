@@ -1,7 +1,9 @@
 import type { CommandTransaction } from '../command/command.ts';
+import { jsonParameter } from '../database/json.ts';
 import { readNativePartitionCoverage, readPartitions } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readContextDefaultsSnapshot } from './context.ts';
+import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { activeRelease, layeredRelease } from './definition-release-read.ts';
 import { readReleasedIdentityMappingsInSnapshot } from './identity-adapters/identity-epoch-read.ts';
 import { relationSlotId } from './item.ts';
@@ -12,6 +14,7 @@ import type {
   RelationGraphScope,
 } from './relation-graph-constraint-contract.ts';
 import compactCount from './selected-follows-compact-count.sql';
+import readRegisteredContexts from './selected-follows-registered-contexts.sql';
 import readSlotKeys from './selected-follows-slot-keys.sql';
 import { effectiveSlotFacts } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
@@ -19,6 +22,13 @@ import { withPublicStatementReader } from './statement-disclosure.ts';
 const FOLLOWS = 'wdt:P155';
 const MAX_SLOTS = 16;
 const MAX_COMPACT_ROWS = 64;
+const MAX_CONTEXTS = 8;
+export const SELECTED_FOLLOWS_GRAPH_BUDGET = Object.freeze({
+  maxEdges: MAX_SLOTS * MAX_COMPACT_ROWS,
+  maxMappings: MAX_SLOTS * 4,
+  maxVertices: MAX_SLOTS * 2,
+  maxSteps: MAX_SLOTS * MAX_COMPACT_ROWS * 2 + MAX_SLOTS * 4,
+});
 
 type FollowSlot = Readonly<{ subject: string; target: string }>;
 
@@ -57,6 +67,37 @@ type FollowsGraphObservation =
       identity: RelationGraphIdentity[];
       coverage: RelationGraphInput['coverage'] & { extent: 'complete'; owners: 'complete' };
     };
+
+async function readNativeFollowsSlots(tx: CommandTransaction) {
+  const { rows } = await tx.query<{
+    route: number;
+    subject: string;
+    slot: string;
+    target: string | null;
+  }>(readSlotKeys.sql, [MAX_SLOTS + 1]);
+  return rows;
+}
+
+/** Global selection can affect a Context registered on any Follows slot. */
+export async function readSelectedFollowsMutationContexts(
+  tx: CommandTransaction,
+  context: string,
+): Promise<readonly string[] | null> {
+  const keys = await readNativeFollowsSlots(tx);
+  if (keys.length > MAX_SLOTS) return null;
+  if (context !== GLOBAL_CONTEXT) return [context];
+  const rows = await readRegisteredContexts.run(tx, {
+    slots: jsonParameter(keys.map(({ route, subject, slot }) => ({ route, holder: subject, id: slot }))),
+    fetch_contexts: MAX_CONTEXTS + 1,
+  });
+  if (rows.length > MAX_CONTEXTS) return null;
+  const contexts = [context];
+  for (const { context_id } of rows) {
+    if (context_id === null || routeOf(context_id) === null) return null;
+    contexts.push(context_id);
+  }
+  return contexts;
+}
 
 /**
  * Read addressed original Follows slots on the caller's native snapshot. An omitted
@@ -155,12 +196,7 @@ export async function discoverSelectedFollowsInSnapshot(
 ): Promise<FollowsGraphObservation> {
   const topology = await readNativePartitionCoverage(tx);
   if (!topology) return { status: 'indeterminate', reason: 'owner-unavailable' };
-  const { rows } = await tx.query<{
-    route: number;
-    subject: string;
-    slot: string;
-    target: string | null;
-  }>(readSlotKeys.sql, [MAX_SLOTS + 1]);
+  const rows = await readNativeFollowsSlots(tx);
   if (rows.length > MAX_SLOTS) return { status: 'indeterminate', reason: 'budget-exhausted' };
 
   const slots: FollowSlot[] = [];
