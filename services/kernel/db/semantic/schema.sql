@@ -16421,6 +16421,13 @@ CREATE TRIGGER discovery_receiver_bootstrap AFTER INSERT OR DELETE OR UPDATE OF 
 
 
 --
+-- Name: public_filter_home_enrollment discovery_receiver_enrollment_retention; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_receiver_enrollment_retention AFTER DELETE OR UPDATE OF partition_no, bootstrap, registration_partition, registration, read_definition, owner_epoch, source_position, native_revision, native_claim_revision, complete, creation_position, native_enqueue_revision, receipt, creation_consumer ON semantic.public_filter_home_enrollment FOR EACH ROW EXECUTE FUNCTION search.lock_discovery_repair_retention_change();
+
+
+--
 -- Name: public_filter_repair_step discovery_receiver_terminal_step; Type: TRIGGER; Schema: semantic; Owner: -
 --
 

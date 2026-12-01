@@ -1111,6 +1111,35 @@ $_$;
 
 
 --
+-- Name: lock_discovery_repair_retention_change(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.lock_discovery_repair_retention_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE prior_observation text; next_observation text; prior_registration text; next_registration text;
+BEGIN
+  IF TG_TABLE_NAME='public_filter_home_enrollment' THEN
+    IF OLD.registration_partition=0 THEN prior_registration:=OLD.registration; END IF;
+    IF TG_OP='UPDATE' AND NEW.registration_partition=0 THEN next_registration:=NEW.registration; END IF;
+    IF prior_registration IS NOT NULL THEN
+      PERFORM pg_advisory_xact_lock_shared(hashtextextended('search.discovery-receiver:'||prior_registration,0));
+    END IF;
+    IF next_registration IS NOT NULL AND next_registration IS DISTINCT FROM prior_registration THEN
+      PERFORM pg_advisory_xact_lock_shared(hashtextextended('search.discovery-receiver:'||next_registration,0));
+    END IF;
+    RETURN NULL;
+  END IF;
+  IF OLD.partition_no=0 THEN prior_observation:=OLD.observation; END IF;
+  IF TG_OP='UPDATE' AND NEW.partition_no=0 THEN next_observation:=NEW.observation; END IF;
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended('search.discovery-receiver:'||r.registration,0))
+  FROM (SELECT DISTINCT o.registration FROM search.public_filter_observation o
+    WHERE o.partition_no=0 AND o.observation IN (prior_observation,next_observation)) r;
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: lose_public_filter_ack_cut(uuid); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -5683,6 +5712,13 @@ CREATE TRIGGER discovery_receiver_preparation AFTER INSERT OR DELETE OR UPDATE O
 --
 
 CREATE TRIGGER discovery_receiver_registration AFTER INSERT OR DELETE OR UPDATE OF partition_no, id, physical_target, consumer, state, coverage_generation ON search.public_filter_registration FOR EACH ROW EXECUTE FUNCTION search.lock_discovery_receiver_change();
+
+
+--
+-- Name: public_filter_repair_verification discovery_receiver_repair_retention; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_receiver_repair_retention AFTER DELETE OR UPDATE OF partition_no, observation, execution, evidence_revision ON search.public_filter_repair_verification FOR EACH ROW EXECUTE FUNCTION search.lock_discovery_repair_retention_change();
 
 
 --
