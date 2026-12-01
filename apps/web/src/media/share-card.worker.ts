@@ -1,6 +1,6 @@
 import { createKernelClient } from '@rezics/client';
 import { env } from 'cloudflare:workers';
-import layout from 'satori/yoga.wasm?module';
+import layout from 'satori/layout.wasm?module';
 import raster from '@resvg/resvg-wasm/index_bg.wasm?module';
 import decodeWebp, { init as initWebp } from '@jsquash/webp/decode.js';
 import webpWasm from '@jsquash/webp/codec/dec/webp_dec.wasm?module';
