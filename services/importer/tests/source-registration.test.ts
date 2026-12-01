@@ -4,15 +4,15 @@ import { convertVndb, converter_revision as vndbRevision } from '@rezics/convers
 import { convertOpenLibrary, converter_revision as openLibraryRevision } from '@rezics/conversion/open-library';
 import { convertWikidata, converter_revision as wikidataRevision } from '@rezics/conversion/wikidata';
 import bangumi from '../../../specs/fixtures/imports/bangumi/subject.json';
-import type { ImportConversionContext } from '../src/import-contract.ts';
+import type { ImportConversionContext } from '../src/api/import-contract.ts';
 import {
   admittedSourceAdmissions,
   bangumiSourceAdmission,
   openLibrarySourceAdmission,
   vndbSourceAdmission,
   wikidataSourceAdmission,
-} from '../src/registration-contract.ts';
-import { bindSourceRegistration } from '../src/source-registry.ts';
+} from '../src/providers/registration-contract.ts';
+import { bindSourceRegistration } from '../src/providers/source-registry.ts';
 
 test('four-provider admissions are declared values bound without acquisition', () => {
   const converters = {

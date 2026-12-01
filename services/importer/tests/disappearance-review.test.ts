@@ -4,8 +4,11 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { parseDisappearanceReviewArgs, runDisappearanceReviewCli } from '../src/disappearance-review-cli.ts';
-import { RunStore, type Run, type SourceProjection } from '../src/run-store.ts';
+import {
+  parseDisappearanceReviewArgs,
+  runDisappearanceReviewCli,
+} from '../src/ops/planning/disappearance-review-cli.ts';
+import { RunStore, type Run, type SourceProjection } from '../src/runtime/run-store.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { DISAPPEARANCE_EVIDENCE_TABLES, RunStore, type Run, type SourceProjection } from '../src/run-store.ts';
+import { DISAPPEARANCE_EVIDENCE_TABLES, RunStore, type Run, type SourceProjection } from '../src/runtime/run-store.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 

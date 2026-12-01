@@ -14,16 +14,16 @@ import {
   seedCrossMedia,
   type CrossMediaPlan,
   type CrossMediaPort,
-} from '../src/cross-media-seed.ts';
-import { acquireBangumiCoverSources } from '../src/showcase-media.ts';
-import { bangumiAppearanceSource } from '../src/cross-media-bindings.ts';
-import { createImportTransport, ImportTransportError } from '../src/import-client.ts';
-import { failedCoverContinuation } from '../src/imports-public-journey.ts';
-import type { ReviewedCataloguePort } from '../src/reviewed-catalogue.ts';
-import { formatSeedError, SeedFinalization } from '../src/seed-cli.ts';
-import { captureShowcaseCommands, ShowcaseJournal } from '../src/showcase-publication.ts';
-import { buildShowcaseManifest, type ShowcaseManifest } from '../src/showcase-manifest.ts';
-import { createSelectedFamilySourceRegistration } from '../src/source-registry.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { acquireBangumiCoverSources } from '../src/dev-fixtures/showcase/showcase-media.ts';
+import { bangumiAppearanceSource } from '../src/dev-fixtures/seed/cross-media-bindings.ts';
+import { createImportTransport, ImportTransportError } from '../src/api/import-client.ts';
+import { failedCoverContinuation } from '../src/dev-fixtures/walk/imports-public-journey.ts';
+import type { ReviewedCataloguePort } from '../src/ops/review/reviewed-catalogue.ts';
+import { formatSeedError, SeedFinalization } from '../src/dev-fixtures/seed/seed-cli.ts';
+import { captureShowcaseCommands, ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
+import { buildShowcaseManifest, type ShowcaseManifest } from '../src/dev-fixtures/showcase/showcase-manifest.ts';
+import { createSelectedFamilySourceRegistration } from '../src/providers/source-registry.ts';
 
 const sourceUrl = 'https://lain.bgm.tv/pic/cover/l/12/34/101.jpg';
 const apiSubject = {

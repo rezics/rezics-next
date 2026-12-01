@@ -3,9 +3,9 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { readDump } from '../src/dumps.ts';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 const sourceItems = readFileSync(
   new URL('../../../specs/fixtures/imports/ledger/wikidata.jsonl', import.meta.url),

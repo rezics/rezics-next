@@ -4,7 +4,7 @@ import bangumi from '../../../specs/fixtures/imports/bangumi/subject.json';
 import vndb from '../../../specs/fixtures/imports/vndb/record.json';
 import wikidata from '../../../specs/fixtures/imports/wikidata/entity.json';
 import { converter_revision as wikidataRevision } from '@rezics/conversion/wikidata';
-import { createSourceRegistration } from '../src/source-registry';
+import { createSourceRegistration } from '../src/providers/source-registry';
 
 test('Wikidata registration consumes the current exported recipe converter revision', () => {
   const registration = createSourceRegistration('wikidata');

@@ -3,7 +3,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
 import { converter_revision } from '../src/cross-media-entities.ts';
 import { mapVndbVocabulary } from '../src/vndb-vocabulary.ts';
-import { createSourceRegistration } from '../../../services/importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../services/importer/src/providers/source-registry.ts';
 import type {
   NativeIdentity,
   ResolvedConcept,
@@ -13,7 +13,7 @@ import type {
 import {
   appearanceRoleSchemeUri,
   characterTraitSchemeUri,
-} from '../../../services/importer/src/vndb-character-traits.ts';
+} from '../../../services/importer/src/dev-fixtures/showcase/vndb/vndb-character-traits.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const native = (n: number, type: string): NativeIdentity => ({ id: id(n), type, releaseDigest: bundledDigest });

@@ -20,7 +20,7 @@ export async function createImportReaderBoundsDriver(): Promise<BoundsProbe> {
     if (measuring && last) samples.push({ ...last, keyEntries });
   };
   try {
-    const bytes = await import('../src/dumps-bytes');
+    const bytes = await import('../src/providers/dumps/dumps-bytes');
     stopRetention = bytes.observeDumpRetention((sample) => {
       last = sample;
       emit();

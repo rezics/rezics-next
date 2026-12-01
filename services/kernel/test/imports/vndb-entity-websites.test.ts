@@ -3,7 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CrossMediaDumpFiles, planCrossMediaSeed, seedCrossMedia } from '../../../importer/src/cross-media-seed.ts';
+import {
+  CrossMediaDumpFiles,
+  planCrossMediaSeed,
+  seedCrossMedia,
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';

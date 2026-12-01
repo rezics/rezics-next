@@ -6,7 +6,7 @@ import {
   type CountedCheck,
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
-import { createImportFetch } from '../src/import-fetch.ts';
+import { createImportFetch } from '../src/api/import-fetch.ts';
 
 const ORIGIN = 'https://api.example.test';
 const BATCH_URL = `${ORIGIN}/v1/subjects:batchWrite`;

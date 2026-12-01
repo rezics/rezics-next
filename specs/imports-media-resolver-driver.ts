@@ -1,5 +1,5 @@
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
-import type { Owner, RecordBindings } from '../services/importer/src/record-bindings.ts';
+import type { Owner, RecordBindings } from '../services/importer/src/runtime/record-bindings.ts';
 
 export const INVALID_MEDIA_RESOLVER_DRIVER =
   'IMPORT_MEDIA_RESOLVER_DRIVER must name a module exporting createMediaResolver';
@@ -41,7 +41,7 @@ export interface MediaResolverOptions {
 export type CreateMediaResolver = (options: MediaResolverOptions) => MediaResolver;
 
 /**
- * TEST ONLY. Exact future services/importer/src/media-resolver.ts adapter:
+ * TEST ONLY. Exact future services/importer/src/runtime/media-resolver.ts adapter:
  * export function createMediaResolver(options: MediaResolverOptions): MediaResolver.
  * IMPORT_MEDIA_RESOLVER_DRIVER exports that production function directly. This
  * loader only forwards supplied dependencies. No lifecycle, journal, key/UUID

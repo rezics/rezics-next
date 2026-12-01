@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'bun:test';
-import { importRequestFailure } from '../../services/importer/src/import-fetch.ts';
+import { importRequestFailure } from '../../services/importer/src/api/import-fetch.ts';
 import {
   cacheDumpAsset,
   fetchVndbDump,

@@ -2,8 +2,8 @@ import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import { join } from 'node:path';
 import { checkBatchWrite, type BatchWriteRequest } from '@rezics/definitions/bulk';
 import type { CommandObservation, CreateImportLedgerDriver } from '../../../specs/imports-ledger-driver.ts';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 /** Only serialization/observation lives here; reconciliation runs in production. */
 export const createImportLedgerDriver: CreateImportLedgerDriver = async (options) => {

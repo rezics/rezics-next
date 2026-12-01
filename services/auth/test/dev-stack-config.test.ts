@@ -488,7 +488,10 @@ test('a failed native opening stops persona setup and names the group, cause and
 
 test('catalogue walks prebuild Web for mounted selections', () => {
   const env = { REZICS_WALK_IMPORT_CATALOGUE: '1' };
-  const entry = relative(process.cwd(), resolve(root, 'services/importer/src/imports-public-journey.ts'));
+  const entry = relative(
+    process.cwd(),
+    resolve(root, 'services/importer/src/dev-fixtures/walk/imports-public-journey.ts'),
+  );
   const journey = ['bun', entry];
   expect(catalogueWalkNeedsWeb([...journey, '--scope', 'operators'], env)).toBe(false);
   expect(catalogueWalkNeedsWeb([...journey, '--reviewed-bootstrap'], env)).toBe(false);

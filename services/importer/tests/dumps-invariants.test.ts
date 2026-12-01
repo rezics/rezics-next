@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import { Database } from 'bun:sqlite';
 import { createImportDumpsDriver } from './dumps-driver';
-import { readDump } from '../src/dumps';
+import { readDump } from '../src/providers/dumps/dumps';
 
 test('boundary instrumentation records failed attempts and restores nested bindings safely', async () => {
   const originalFetch = globalThis.fetch;

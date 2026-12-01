@@ -1,17 +1,17 @@
-export { createImportTransport } from '../src/import-client.ts';
+export { createImportTransport } from '../src/api/import-client.ts';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { sourceDigest } from '@rezics/conversion/support';
 import type { BatchCommand, BatchStatement } from '@rezics/definitions/bulk';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { createImportTransport, ImportTransportError, type ReviewedSubjectRead } from '../src/import-client.ts';
-import { GLOBAL_CONTEXT } from '../src/public-bulk-client.ts';
-import { isImportSourceRecord } from '../src/source-record-runtime.ts';
+import { createImportTransport, ImportTransportError, type ReviewedSubjectRead } from '../src/api/import-client.ts';
+import { GLOBAL_CONTEXT } from '../src/api/public-bulk-client.ts';
+import { isImportSourceRecord } from '../src/api/source-record-runtime.ts';
 import {
   type ImportSourceRecordMetadataCommand,
   type ImportSourceRecordMetadataResult,
   type ImportSourceObservationHead,
-} from '../src/import-contract.ts';
+} from '../src/api/import-contract.ts';
 import { sourceObservation, type SourceObservation } from '../../kernel/src/rating/source-provider.ts';
 
 type ReviewedStatement = ReviewedSubjectRead['subject']['statements'][string][number];

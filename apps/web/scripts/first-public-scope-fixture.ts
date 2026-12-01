@@ -9,9 +9,12 @@ import {
   localClientIds,
   prepareFirstPublicWebGrantor,
 } from '../../../services/auth/scripts/dev-stack.ts';
-import { createAccountTokenProvider } from '../../../services/importer/src/credentials.ts';
-import type { CrossMediaSeedReport } from '../../../services/importer/src/cross-media-seed.ts';
-import { GLOBAL_CONTEXT, grantOrdinaryOwnerActions } from '../../../services/importer/src/ordinary-owner-grants.ts';
+import { createAccountTokenProvider } from '../../../services/importer/src/api/credentials.ts';
+import type { CrossMediaSeedReport } from '../../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import {
+  GLOBAL_CONTEXT,
+  grantOrdinaryOwnerActions,
+} from '../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
 import { parseEnv, readOrdinaryAuthSession, resolveFollowTarget, signup, websiteToken } from './accounts-goal-walk.ts';
 import {
   createStaticZone,

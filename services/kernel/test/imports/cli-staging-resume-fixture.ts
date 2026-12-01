@@ -6,7 +6,7 @@ import { decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import type { BatchWriteRequest } from '@rezics/definitions/bulk';
 import entity from '../../../../specs/fixtures/imports/wikidata/entity.json';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
+import { IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { identitySupport } from './identity-fixture.ts';
 

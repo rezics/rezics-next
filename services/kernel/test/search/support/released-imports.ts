@@ -5,15 +5,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Statement } from '../../../../../specs/semantic-driver.ts';
-import { IMPORTER_SCOPES } from '../../../../importer/src/credentials.ts';
-import { readDump } from '../../../../importer/src/dumps.ts';
+import { IMPORTER_SCOPES } from '../../../../importer/src/api/credentials.ts';
+import { readDump } from '../../../../importer/src/providers/dumps/dumps.ts';
 import type {
   ImportSourceRecordMetadataCommand,
   ImportSourceRecordMetadataResult,
-} from '../../../../importer/src/import-contract.ts';
-import { Importer, type ImportRunResult } from '../../../../importer/src/importer.ts';
-import type { Claim } from '../../../../importer/src/record-bindings.ts';
-import { createSourceRegistration } from '../../../../importer/src/source-registry.ts';
+} from '../../../../importer/src/api/import-contract.ts';
+import { Importer, type ImportRunResult } from '../../../../importer/src/runtime/importer.ts';
+import type { Claim } from '../../../../importer/src/runtime/record-bindings.ts';
+import { createSourceRegistration } from '../../../../importer/src/providers/source-registry.ts';
 import type { SemanticOutcomeDriver } from '../../semantic/outcome-driver.ts';
 import type { WireResponse } from './outcome-supervisor.ts';
 

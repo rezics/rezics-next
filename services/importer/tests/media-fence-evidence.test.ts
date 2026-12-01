@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { convertBangumi } from '@rezics/conversion/bangumi';
-import { createImportTransport } from '../src/import-client.ts';
-import { createMediaResolver } from '../src/media-resolver.ts';
-import { RecordBindings } from '../src/record-bindings.ts';
+import { createImportTransport } from '../src/api/import-client.ts';
+import { createMediaResolver } from '../src/runtime/media-resolver.ts';
+import { RecordBindings } from '../src/runtime/record-bindings.ts';
 
 for (const reply of [
   { fenced: false, securityRevision: 'contradiction' },

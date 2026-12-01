@@ -46,8 +46,11 @@ const pageDataTaskId = 'page-data';
 
 const pageDataSeedProducerFiles = [
   'scripts/datasets/cross-media-seed.ts',
-  'services/importer/src/cross-media-seed.ts',
-  'services/importer/src/showcase-*.ts',
+  'services/importer/src/dev-fixtures/seed/cross-media-seed.ts',
+  'services/importer/src/dev-fixtures/showcase/showcase-*.ts',
+  'services/importer/src/dev-fixtures/showcase/bangumi/showcase-*.ts',
+  'services/importer/src/dev-fixtures/showcase/vndb/showcase-*.ts',
+  'services/importer/src/dev-fixtures/walk/showcase-bangumi-journey.ts',
   'services/importer/tests/showcase-*.test.ts',
   'services/importer/README.md',
   'services/importer/seed-diagnostics.md',
@@ -2112,7 +2115,9 @@ function dockerContainerRunning(name: string): boolean {
 }
 
 function pageDataDatabaseGenerationKey(generation: PageDataDatabaseGeneration): string {
-  return createHash('sha256').update(JSON.stringify(pageDataDatabaseGenerationValue(generation))).digest('hex');
+  return createHash('sha256')
+    .update(JSON.stringify(pageDataDatabaseGenerationValue(generation)))
+    .digest('hex');
 }
 
 function pageDataDatabaseGenerationValue(
@@ -2152,10 +2157,7 @@ function readPageDataDatabaseGenerationRecord(file: string): PageDataDatabaseGen
   return parsed as unknown as PageDataDatabaseGenerationRecord;
 }
 
-function writePageDataDatabaseGenerationRecord(
-  file: string,
-  record: PageDataDatabaseGenerationRecord,
-): void {
+function writePageDataDatabaseGenerationRecord(file: string, record: PageDataDatabaseGenerationRecord): void {
   const temporary = `${file}.tmp`;
   writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
   renameSync(temporary, file);
@@ -2188,11 +2190,7 @@ function pageDataRegularFile(path: string, maximumBytes: number): boolean {
 }
 
 function pageDataSeedRuntimeIdentity(worktree: string, env: NodeJS.ProcessEnv): string | undefined {
-  const inputs = [
-    'services/kernel/.env',
-    '.temp/local-stack/seed.env',
-    '.temp/local-stack/importer.jwk',
-  ];
+  const inputs = ['services/kernel/.env', '.temp/local-stack/seed.env', '.temp/local-stack/importer.jwk'];
   const files: Array<[string, string]> = [];
   for (const relative of inputs) {
     const path = join(worktree, relative);
@@ -2207,7 +2205,9 @@ function pageDataSeedRuntimeIdentity(worktree: string, env: NodeJS.ProcessEnv): 
     0,
   );
   if (environmentBytes > 1024 * 1024) return undefined;
-  return createHash('sha256').update(JSON.stringify({ version: 1, files, environment })).digest('hex');
+  return createHash('sha256')
+    .update(JSON.stringify({ version: 1, files, environment }))
+    .digest('hex');
 }
 
 function pageDataSeedArtifactIdentity(
@@ -2322,8 +2322,8 @@ function validPageDataSeedMarker(
   const artifactIdentity = pageDataSeedArtifactIdentity(artifactFile);
   return Boolean(
     artifactIdentity &&
-      marker.selectedInputIdentity === artifactIdentity.selectedInputIdentity &&
-      marker.artifactDigest === artifactIdentity.artifactDigest,
+    marker.selectedInputIdentity === artifactIdentity.selectedInputIdentity &&
+    marker.artifactDigest === artifactIdentity.artifactDigest,
   );
 }
 
@@ -2335,11 +2335,7 @@ function writePageDataSeedMarker(
   const artifactIdentity = pageDataSeedArtifactIdentity(artifactFile);
   if (!artifactIdentity)
     throw new Error('Page-data seed result is missing valid source digests and selected-input identity');
-  writeFileSync(
-    markerFile,
-    `${JSON.stringify({ ...marker, ...artifactIdentity }, null, 2)}\n`,
-    { mode: 0o600 },
-  );
+  writeFileSync(markerFile, `${JSON.stringify({ ...marker, ...artifactIdentity }, null, 2)}\n`, { mode: 0o600 });
 }
 
 async function runDedicatedPageDataStack(
@@ -2435,8 +2431,7 @@ async function runDedicatedPageDataStack(
       );
       env = stackEnvironment(worktree, config, names, settings.mainCheckout);
       const current = inspectPageDataDatabase(names.database, names.database);
-      if (!current?.running)
-        throw new Error('Dedicated page-data database did not remain running after migrations');
+      if (!current?.running) throw new Error('Dedicated page-data database did not remain running after migrations');
       databaseGeneration = current;
       writePageDataDatabaseGenerationRecord(databaseGenerationFile, {
         version: 1,
@@ -2447,8 +2442,7 @@ async function runDedicatedPageDataStack(
     },
   };
   if ((await preparation.run([databaseStage])) === 'deferred') return deferredPreparation();
-  if (!databaseGeneration?.running)
-    throw new Error('Dedicated page-data database generation was not established');
+  if (!databaseGeneration?.running) throw new Error('Dedicated page-data database generation was not established');
   const databaseGenerationKey = pageDataDatabaseGenerationKey(databaseGeneration);
 
   const searchAndAuthStages: PageDataPreparationStage[] = [
@@ -2652,10 +2646,7 @@ async function runDedicatedPageDataStack(
           path: '.temp/cross-media-seed/showcase.sqlite',
           state: validPageDataSeedMarker(seedMarkerFile, seedArtifactFile, seedMarker)
             ? 'complete'
-            : pageDataRegularFile(
-                  join(worktree, '.temp/cross-media-seed/showcase.sqlite'),
-                  Number.MAX_SAFE_INTEGER,
-                )
+            : pageDataRegularFile(join(worktree, '.temp/cross-media-seed/showcase.sqlite'), Number.MAX_SAFE_INTEGER)
               ? 'retained'
               : 'absent',
         };

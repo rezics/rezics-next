@@ -3,9 +3,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SourceRecord } from '../../../../packages/conversion/src/index.ts';
-import { crossMediaAliases } from '../../../importer/src/cross-media-seed.ts';
-import { createImporter } from '../../../importer/src/importer.ts';
-import { createSelectedFamilySourceRegistration } from '../../../importer/src/source-registry.ts';
+import { crossMediaAliases } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { createImporter } from '../../../importer/src/runtime/importer.ts';
+import { createSelectedFamilySourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
 

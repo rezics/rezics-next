@@ -1,7 +1,11 @@
 import { expect, test } from 'bun:test';
-import { crossMediaAliases, planCrossMediaSeed, type CrossMediaTables } from '../src/cross-media-seed.ts';
+import {
+  crossMediaAliases,
+  planCrossMediaSeed,
+  type CrossMediaTables,
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { converter_revision as crossMediaRevision } from '../../../packages/conversion/src/cross-media-entities.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 const biography = '人物紹介：創作と音楽を研究する。';
 const authoredPerson = {

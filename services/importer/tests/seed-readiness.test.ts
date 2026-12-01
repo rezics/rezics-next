@@ -2,8 +2,12 @@ import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runDevelopmentSeed, seedFailureDetail } from '../../../scripts/datasets/cross-media-seed.ts';
-import { SeedReadinessError, waitForKernelReadiness, type SeedReadinessOptions } from '../src/seed-readiness.ts';
-import { MAX_IMPORT_RESPONSE_BYTES } from '../src/import-fetch.ts';
+import {
+  SeedReadinessError,
+  waitForKernelReadiness,
+  type SeedReadinessOptions,
+} from '../src/dev-fixtures/seed/seed-readiness.ts';
+import { MAX_IMPORT_RESPONSE_BYTES } from '../src/api/import-fetch.ts';
 
 type ReadinessFetch = NonNullable<SeedReadinessOptions['fetch']>;
 function readinessFetch(mock: (...args: Parameters<ReadinessFetch>) => ReturnType<ReadinessFetch>): ReadinessFetch {

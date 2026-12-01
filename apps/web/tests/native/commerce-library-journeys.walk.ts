@@ -25,8 +25,8 @@ import {
   createAccountTokenProvider,
   CredentialServiceError,
   IMPORTER_SCOPES,
-} from '../../../../services/importer/src/credentials.ts';
-import { createImportTransport, ImportTransportError } from '../../../../services/importer/src/import-client.ts';
+} from '../../../../services/importer/src/api/credentials.ts';
+import { createImportTransport, ImportTransportError } from '../../../../services/importer/src/api/import-client.ts';
 import {
   createWalkKernel,
   FIRST_PUBLIC_JOURNEYS,

@@ -5,11 +5,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { Importer, type ImportMediaResolver } from '../src/importer.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { RunStore } from '../src/run-store.ts';
-import { RecordBindings } from '../src/record-bindings.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer, type ImportMediaResolver } from '../src/runtime/importer.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { RunStore } from '../src/runtime/run-store.ts';
+import { RecordBindings } from '../src/runtime/record-bindings.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 const raw = JSON.parse(
   readFileSync(join(import.meta.dir, '../../../specs/fixtures/imports/bangumi/subject.json'), 'utf8'),

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { sqliteEvidence, type Entry } from '../../../specs/imports-vndb-tables-driver.ts';
 import { countedSample, countedViolations, type CountedCheck } from '../../kernel/test/support/growth-counters.ts';
-import { VndbTablesStore } from '../src/vndb-tables.ts';
+import { VndbTablesStore } from '../src/providers/vndb/vndb-tables.ts';
 
 // Official COPY format evidence and hashes are recorded in the immutable driver above.
 const names = ['vn.header', 'vn', 'vn_titles.header', 'vn_titles', 'entry_meta.header', 'entry_meta'];

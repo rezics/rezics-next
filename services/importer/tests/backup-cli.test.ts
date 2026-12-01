@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
-import { parseBackupArgs } from '../src/backup-cli.ts';
-import { ImportSession } from '../src/import-session.ts';
-import type { SourceProjection } from '../src/run-store.ts';
+import { parseBackupArgs } from '../src/ops/backup/backup-cli.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import type { SourceProjection } from '../src/runtime/run-store.ts';
 
 function directory() {
   return mkdtempSync(join(tmpdir(), 'importer-backup-cli-'));

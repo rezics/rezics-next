@@ -3,9 +3,13 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import type { NativeIdentity, SourceVocabularyBindings, SourceVocabularyRow } from '@rezics/conversion';
 import { mapBangumiVocabulary } from '@rezics/conversion/bangumi-vocabulary';
 import { bangumiRecordUrl, converter_revision } from '@rezics/conversion/cross-media-entities';
-import { crossMediaAliases, planCrossMediaSeed, type CrossMediaTables } from '../src/cross-media-seed.ts';
-import { buildBangumiCreatorCreditRows } from '../src/bangumi-creator-credits.ts';
-import { bangumiAppearanceSource } from '../src/cross-media-bindings.ts';
+import {
+  crossMediaAliases,
+  planCrossMediaSeed,
+  type CrossMediaTables,
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { buildBangumiCreatorCreditRows } from '../src/dev-fixtures/showcase/bangumi/bangumi-creator-credits.ts';
+import { bangumiAppearanceSource } from '../src/dev-fixtures/seed/cross-media-bindings.ts';
 
 const id = (n: number, type: string): NativeIdentity => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,

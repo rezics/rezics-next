@@ -16,10 +16,10 @@ import {
   planCrossMediaSeed,
   seedCrossMedia,
   type CrossMediaPort,
-} from '../../../importer/src/cross-media-seed.ts';
-import { createImporter } from '../../../importer/src/importer.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
-import type { ImportTransport, SourceRegistration } from '../../../importer/src/import-contract.ts';
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { createImporter } from '../../../importer/src/runtime/importer.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
+import type { ImportTransport, SourceRegistration } from '../../../importer/src/api/import-contract.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { valueContent } from './type-helpers.ts';

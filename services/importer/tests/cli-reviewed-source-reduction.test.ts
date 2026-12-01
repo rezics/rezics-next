@@ -5,12 +5,12 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SourceRecord } from '@rezics/conversion';
 import { runImportCli } from '../src/cli.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { readArchive } from '../src/archive.ts';
-import { readDump } from '../src/dumps.ts';
-import { DEFAULT_DUMP_CHUNK_BYTES } from '../src/dumps-bytes.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { DEFAULT_VNDB_ARCHIVE_BYTES, VndbTablesStore } from '../src/vndb-tables.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { readArchive } from '../src/providers/dumps/archive.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
+import { DEFAULT_DUMP_CHUNK_BYTES } from '../src/providers/dumps/dumps-bytes.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { DEFAULT_VNDB_ARCHIVE_BYTES, VndbTablesStore } from '../src/providers/vndb/vndb-tables.ts';
 
 // Keep the importer compiler independent of the kernel's native SQL compiler.
 // This URL loads the exact caller bytes at test runtime without starting its world.

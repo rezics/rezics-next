@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '../../../../packages/conversion/src/cross-media-entities.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { openProviderCli, type Candidate } from './provider-cli-native-fixture.ts';
 
 const pinned = JSON.parse(

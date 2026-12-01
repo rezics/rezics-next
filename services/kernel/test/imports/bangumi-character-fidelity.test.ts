@@ -3,9 +3,9 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import type { BatchCommand, Source } from '@rezics/definitions/bulk';
 import type { SourceRecord, SourceVocabularyBindings } from '../../../../packages/conversion/src/index.ts';
 import { converter_revision as entityRevision } from '../../../../packages/conversion/src/cross-media-entities.ts';
-import { crossMediaAliases } from '../../../importer/src/cross-media-seed.ts';
-import { runBangumiCharacterFidelity } from '../../../importer/src/bangumi-character-fidelity.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { crossMediaAliases } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { runBangumiCharacterFidelity } from '../../../importer/src/dev-fixtures/showcase/bangumi/bangumi-character-fidelity.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
 

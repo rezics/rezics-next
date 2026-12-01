@@ -2,18 +2,18 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ImportTransportError, type ReviewedSubjectRead } from '../src/import-client.ts';
-import { GLOBAL_CONTEXT } from '../src/public-bulk-client.ts';
-import { showcaseDigest, type ShowcaseReviewPort } from '../src/showcase-contract.ts';
-import { showcaseAdoptGenerationKey, showcaseReviewActionKey } from '../src/showcase-adoption.ts';
-import { ShowcaseJournal } from '../src/showcase-journal.ts';
+import { ImportTransportError, type ReviewedSubjectRead } from '../src/api/import-client.ts';
+import { GLOBAL_CONTEXT } from '../src/api/public-bulk-client.ts';
+import { showcaseDigest, type ShowcaseReviewPort } from '../src/dev-fixtures/showcase/showcase-contract.ts';
+import { showcaseAdoptGenerationKey, showcaseReviewActionKey } from '../src/dev-fixtures/showcase/showcase-adoption.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-journal.ts';
 import {
   adoptAcceptedReviewedTagSelection,
   completeReviewedSharedTagFlow,
   reviewReviewedTagProperty,
   type ReviewedTagAdoption,
   type ReviewedTagCandidate,
-} from '../src/showcase-tags.ts';
+} from '../src/dev-fixtures/showcase/showcase-tags.ts';
 import { reviewedStatementFixture, reviewedSubjectFixture } from './transport-driver.ts';
 
 const schemeId = '00000000-0000-4000-8000-000000000010';
@@ -83,11 +83,13 @@ function acceptanceReview(target: 'scheme' | 'concept') {
   const selectedStatements = (state: NativeProperty, id: string, property: string, content: string) => {
     const selection = state.adoption?.selection.find((item) => item.candidate === id);
     return selection
-      ? [reviewedStatementFixture(id, selection.rank, {
-          property: { id: property },
-          value: { type: 'value', content },
-          references: [],
-        })]
+      ? [
+          reviewedStatementFixture(id, selection.rank, {
+            property: { id: property },
+            value: { type: 'value', content },
+            references: [],
+          }),
+        ]
       : [];
   };
   const review = {
@@ -252,10 +254,18 @@ test('a failed historical replay stays unknown, then its successful receipt pres
     native.rejectCurrent();
     journal.close();
     journal = new ShowcaseJournal(path);
-    const unavailable = new ImportTransportError(503, undefined, 'temporarily_unavailable', true, undefined, undefined, {
-      method: 'POST',
-      correlationId: 'acceptance-replay-unavailable',
-    });
+    const unavailable = new ImportTransportError(
+      503,
+      undefined,
+      'temporarily_unavailable',
+      true,
+      undefined,
+      undefined,
+      {
+        method: 'POST',
+        correlationId: 'acceptance-replay-unavailable',
+      },
+    );
     native.failNextAcceptance(unavailable);
     await expect(completeReviewedSharedTagFlow({ ...input, journal })).rejects.toBe(unavailable);
     expect(journal.action(action)).toEqual(sealed);

@@ -9,8 +9,8 @@ import {
   showcasePlanRecordDigest,
   showcaseVocabularyExternalId,
   type ShowcaseAcknowledgement,
-} from '../src/showcase-contract.ts';
-import { buildShowcaseManifest, showcasePlanDigest } from '../src/showcase-manifest.ts';
+} from '../src/dev-fixtures/showcase/showcase-contract.ts';
+import { buildShowcaseManifest, showcasePlanDigest } from '../src/dev-fixtures/showcase/showcase-manifest.ts';
 
 test('selected publication digest and empty plan load from the owner-local contract', () => {
   const plan = emptyCrossMediaPlan();

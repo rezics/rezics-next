@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { RunStore, type Run, type SourceProjection } from '../src/run-store.ts';
+import { RunStore, type Run, type SourceProjection } from '../src/runtime/run-store.ts';
 
 const source = 'wikidata';
 const staged = (key: string) => ({

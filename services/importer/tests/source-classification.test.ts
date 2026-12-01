@@ -4,10 +4,10 @@ import { join, resolve } from 'node:path';
 import type { SourceRecord } from '@rezics/conversion';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { createImportTransport } from '../src/import-client.ts';
-import { Importer } from '../src/importer.ts';
-import type { ClassificationAssociation, ImportTransport } from '../src/import-contract.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { createImportTransport } from '../src/api/import-client.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import type { ClassificationAssociation, ImportTransport } from '../src/api/import-contract.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import {
   classificationAssociationKey,
   classificationObservation,
@@ -16,11 +16,11 @@ import {
   classifyClassification,
   parseClassificationReason,
   type IntendedClassification,
-} from '../src/source-classification.ts';
-import { RUN_TABLES, RunStore } from '../src/run-store.ts';
-import { parseClassificationArgs, runClassificationsCli } from '../src/source-classification-cli.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { backupStoppedState, restoreStoppedStateSnapshot } from '../src/state-backup.ts';
+} from '../src/runtime/source-classification.ts';
+import { RUN_TABLES, RunStore } from '../src/runtime/run-store.ts';
+import { parseClassificationArgs, runClassificationsCli } from '../src/ops/recovery/source-classification-cli.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { backupStoppedState, restoreStoppedStateSnapshot } from '../src/ops/backup/state-backup.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000101';
 const registration = createSourceRegistration('vndb');

@@ -3,11 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { admitOpenLibraryDumpSet } from '../src/open-library-dump-set.ts';
-import { readOpenLibraryDumpSet } from '../src/open-library-dump-set-records.ts';
-import { createDumpCounters, observeDumpRetention } from '../src/dumps-bytes.ts';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { admitOpenLibraryDumpSet } from '../src/providers/open-library/open-library-dump-set.ts';
+import { readOpenLibraryDumpSet } from '../src/providers/open-library/open-library-dump-set-records.ts';
+import { createDumpCounters, observeDumpRetention } from '../src/providers/dumps/dumps-bytes.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 const scales = [32, 128, 512] as const;

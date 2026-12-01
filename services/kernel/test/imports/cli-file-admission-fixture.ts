@@ -8,9 +8,12 @@ import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/
 import type { SourceId } from '../../../../packages/conversion/src/index.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { DEFAULT_DUMP_CHUNK_BYTES, DEFAULT_DUMP_RECORD_BYTES } from '../../../importer/src/dumps-bytes.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
-import type { Seal } from '../../../importer/src/run-store.ts';
+import {
+  DEFAULT_DUMP_CHUNK_BYTES,
+  DEFAULT_DUMP_RECORD_BYTES,
+} from '../../../importer/src/providers/dumps/dumps-bytes.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
+import type { Seal } from '../../../importer/src/runtime/run-store.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { openApiRuntime } from './api-runtime.ts';

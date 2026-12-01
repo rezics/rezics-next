@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseCaptureComparisonArgs, runCaptureComparisonCli } from '../src/capture-comparison-cli.ts';
+import { parseCaptureComparisonArgs, runCaptureComparisonCli } from '../src/ops/planning/capture-comparison-cli.ts';
 
 test('capture-comparison help is self-contained and rejects every import-only option', async () => {
   expect(parseCaptureComparisonArgs(['--help'])).toBe('help');

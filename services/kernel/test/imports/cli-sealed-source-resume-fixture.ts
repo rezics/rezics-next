@@ -11,10 +11,10 @@ import { converter_revision as vndbRevision } from '../../../../packages/convers
 import { converter_revision as wikidataRevision } from '../../../../packages/conversion/src/wikidata.ts';
 import entity from '../../../../specs/fixtures/imports/wikidata/entity.json';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES, VNDB_IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
-import type { Importer } from '../../../importer/src/importer.ts';
-import type { Seal } from '../../../importer/src/run-store.ts';
+import { IMPORTER_SCOPES, VNDB_IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
+import type { Importer } from '../../../importer/src/runtime/importer.ts';
+import type { Seal } from '../../../importer/src/runtime/run-store.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { openApiObserver } from './api-observer.ts';

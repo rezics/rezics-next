@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
 import { converter_revision } from '../src/cross-media-entities.ts';
-import { createSourceRegistration } from '../../../services/importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../services/importer/src/providers/source-registry.ts';
 import { vndbPublicTagConceptUri, vndbPublicTagScheme, vndbPublicTagTaxonomy } from '../src/support.ts';
 import { vndbPublicTagParentCommand, vndbPublicTagParentRevision } from '../src/vndb-vocabulary.ts';
 import type { NativeIdentity, ResolvedConcept, ResolvedScheme } from '../src/source-vocabulary.ts';

@@ -4,6 +4,8 @@ The adopted [catalogue editorial journey](research/catalogue-editorial-journey-d
 to the current Subject reader and explains an individual change without inventing a historical Item. Imports
 owns browser binding. Semantic owns these native contracts. Subject creation, proposal, acceptance and adoption
 keep their existing APIs and authority. A selected scalar `schema:name` statement is independent of labels.
+Scripts and agents can use the [on-demand importer](../services/importer/README.md#on-demand-contribution)
+to submit a cited candidate through the same native proposal API.
 
 ## Browser flow: direct generic identity intake
 

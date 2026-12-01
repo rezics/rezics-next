@@ -1,6 +1,6 @@
 import type { BatchWriteRequest } from '@rezics/definitions/bulk';
-import type { ImportConversion } from '../services/importer/src/import-contract.ts';
-import type { ImportRunResult } from '../services/importer/src/importer.ts';
+import type { ImportConversion } from '../services/importer/src/api/import-contract.ts';
+import type { ImportRunResult } from '../services/importer/src/runtime/importer.ts';
 
 /**
  * TEST ONLY. IMPORT_PIPELINE_DRIVER exports createImportPipelineDriver.

@@ -4,10 +4,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { countedSample, countedViolations, type CountedCheck } from '../../kernel/test/support/growth-counters.ts';
-import { BindingInspectionStore } from '../src/binding-inspection-store.ts';
+import { BindingInspectionStore } from '../src/ops/inspection/binding-inspection-store.ts';
 import { runImportCli } from '../src/cli.ts';
-import { RecordBindings, type Owner } from '../src/record-bindings.ts';
-import { RUN_TABLES, RunStore, type SourceProjection } from '../src/run-store.ts';
+import { RecordBindings, type Owner } from '../src/runtime/record-bindings.ts';
+import { RUN_TABLES, RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { createSqliteProbe, type SqliteEvidence } from './support/sqlite-growth.ts';
 
 const SCALES = [32, 128, 512] as const;

@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/cross-media-entities';
-import type { CrossMediaPort } from '../src/cross-media-seed.ts';
-import { CrossMediaDumpFiles } from '../src/cross-media-seed.ts';
+import type { CrossMediaPort } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { CrossMediaDumpFiles } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { importVndbCharacterTraits } from '../src/selected-import.ts';
+import { importVndbCharacterTraits } from '../src/dev-fixtures/seed/selected-import.ts';
 import {
   appearanceRoleConceptUri,
   appearanceRoleSchemeUri,
@@ -19,7 +19,7 @@ import {
   readVndbCharacterVocabularyBindings,
   VNDB_CHARACTER_APPEARANCE_COLUMNS,
   VNDB_CHARACTER_TRAIT_COLUMNS,
-} from '../src/vndb-character-traits.ts';
+} from '../src/dev-fixtures/showcase/vndb/vndb-character-traits.ts';
 
 function authoredTables() {
   const rows: Record<string, Record<string, unknown>[]> = {

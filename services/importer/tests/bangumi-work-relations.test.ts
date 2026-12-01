@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand, BatchWriteResult } from '@rezics/definitions/bulk';
 import { bangumiVocabularyRevision } from '@rezics/conversion/bangumi-vocabulary';
-import { CrossMediaGraph, graphEdgeKey, type GraphEdgeDraft } from '../src/cross-media-bindings.ts';
-import { planCrossMediaSeed, type CrossMediaTables } from '../src/cross-media-seed.ts';
+import { CrossMediaGraph, graphEdgeKey, type GraphEdgeDraft } from '../src/dev-fixtures/seed/cross-media-bindings.ts';
+import { planCrossMediaSeed, type CrossMediaTables } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 
 test('the production seed coalesces reciprocal subject relation rows into one canonical statement', async () => {
   const rows: CrossMediaTables = {

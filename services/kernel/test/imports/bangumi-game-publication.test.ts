@@ -3,14 +3,18 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { converter_revision } from '../../../../packages/conversion/src/bangumi.ts';
-import { crossMediaBangumiRevision } from '../../../importer/src/source-registry.ts';
-import { crossMediaAliases, emptyCrossMediaPlan, seedCrossMedia } from '../../../importer/src/cross-media-seed.ts';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
+import { crossMediaBangumiRevision } from '../../../importer/src/providers/source-registry.ts';
+import {
+  crossMediaAliases,
+  emptyCrossMediaPlan,
+  seedCrossMedia,
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';

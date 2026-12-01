@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { MAX_DUMP_RECORD_BYTES } from '../src/dumps-bytes';
-import { RunStore, type SourceProjection } from '../src/run-store';
+import { MAX_DUMP_RECORD_BYTES } from '../src/providers/dumps/dumps-bytes';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store';
 
 test('sanitized source projections roundtrip without inventing semantic statements', () => {
   const store = new RunStore<SourceProjection>(':memory:', { projectionMode: 'source-record' });

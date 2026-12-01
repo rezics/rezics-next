@@ -10,7 +10,7 @@ import {
   crossMediaAliases,
   planCrossMediaSeed,
   seedCrossMedia,
-} from '../../../importer/src/cross-media-seed.ts';
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';

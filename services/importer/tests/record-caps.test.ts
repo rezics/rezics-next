@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { readDump } from '../src/dumps.ts';
-import * as limits from '../src/dumps-bytes.ts';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
+import * as limits from '../src/providers/dumps/dumps-bytes.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 
 const encoder = new TextEncoder();
 const DEFAULT = 256 * 1024;

@@ -4,11 +4,11 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { join, resolve } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { Invocation } from '../../../specs/imports-cli-driver.ts';
-import { Importer } from '../src/importer.ts';
-import type { ImportProgressObserver, ImportProgressPhase } from '../src/import-contract.ts';
-import type { ImportProgressSink } from '../src/import-progress.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { VndbMaterialization } from '../src/vndb-materialization.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import type { ImportProgressObserver, ImportProgressPhase } from '../src/api/import-contract.ts';
+import type { ImportProgressSink } from '../src/cli/import-progress.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { VndbMaterialization } from '../src/providers/vndb/vndb-materialization.ts';
 import { createImportCliDriver } from './cli-driver.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 

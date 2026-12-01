@@ -3,10 +3,10 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
-import { RUN_TABLES } from '../src/run-store.ts';
+import { RUN_TABLES } from '../src/runtime/run-store.ts';
 import {
   countedSample,
   countedViolations,

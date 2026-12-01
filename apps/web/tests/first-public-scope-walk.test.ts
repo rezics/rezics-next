@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { GLOBAL_CONTEXT } from '../../../services/importer/src/ordinary-owner-grants.ts';
+import { GLOBAL_CONTEXT } from '../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
 import { checkpointWebFixturePersonas, seedCommunityEntities } from '../scripts/first-public-scope-fixture.ts';
 import { selectFirstPublicPaths } from '../scripts/first-public-scope-walk.ts';
 import type { KernelCall } from '../scripts/semantic-first-public-native.ts';

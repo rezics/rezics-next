@@ -3,7 +3,7 @@ import { Database } from 'bun:sqlite';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ImportTransportError } from '../src/import-client.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
 import {
   formatSeedFailure,
   formatSeedRemainingRequest,
@@ -13,7 +13,7 @@ import {
   remainingRequestFromPreparedJournal,
   remainingRequestFromTransport,
   writeSeedRemainingRequest,
-} from '../src/seed-remaining-request.ts';
+} from '../src/dev-fixtures/seed/seed-remaining-request.ts';
 
 const command = {
   key: 'bangumi-episode-type-1',

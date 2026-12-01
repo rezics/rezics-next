@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadReaderBounds, type BoundsProbe, type RetainedSample } from './imports-reader-bounds-driver.ts';
 import type { DumpRecord, DumpSource } from './imports-dumps-driver.ts';
-import type { SourceProjection } from '../services/importer/src/run-store.ts';
+import type { SourceProjection } from '../services/importer/src/runtime/run-store.ts';
 
 const sources: DumpSource[] = ['bangumi', 'vndb', 'openlibrary', 'wikidata'];
 const encoder = new TextEncoder();
@@ -350,7 +350,7 @@ test('three seeded unique-key scales have linear actual byte visits constant buf
 
 test('identical and conflicting duplicates all reach real indexed RunStore staging and seal invalid before transport', async () =>
   scenario(async ({ api, probe }) => {
-    const { RunStore } = await import('../services/importer/src/run-store.ts');
+    const { RunStore } = await import('../services/importer/src/runtime/run-store.ts');
     const directory = await mkdtemp(join(tmpdir(), 'reader-bounds-'));
     try {
       for (const source of sources)

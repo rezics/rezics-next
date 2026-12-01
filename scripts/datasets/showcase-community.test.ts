@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { CrossMediaSeedResult } from '../../services/importer/src/cross-media-seed.ts';
+import type { CrossMediaSeedResult } from '../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { createDevelopmentShowcaseClient, seedDevelopmentCommunity } from './showcase-community.ts';
 
 const accountId = '20000000-0000-7000-8000-000000000001';

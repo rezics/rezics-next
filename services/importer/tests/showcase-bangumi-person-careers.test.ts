@@ -3,9 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
-import { emptyCrossMediaPlan } from '../src/cross-media-seed.ts';
-import { acquireBangumiPersonCareerSources, bangumiPersonCareerAdmission } from '../src/showcase-bangumi-careers.ts';
-import { ShowcaseJournal } from '../src/showcase-publication.ts';
+import { emptyCrossMediaPlan } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import {
+  acquireBangumiPersonCareerSources,
+  bangumiPersonCareerAdmission,
+} from '../src/dev-fixtures/showcase/bangumi/showcase-bangumi-careers.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
 
 test('selected PersonDetail requests preserve archive careers, fill missing fields and replay exact receipts', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'showcase-bangumi-person-careers-'));

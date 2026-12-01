@@ -10,7 +10,7 @@ import type {
   SourceVocabularyInput,
   SourceVocabularyProvider,
 } from '../src/source-vocabulary.ts';
-import { createSourceRegistration } from '../../../services/importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../services/importer/src/providers/source-registry.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const native = (n: number, type: string): NativeIdentity => ({ id: id(n), type, releaseDigest: bundledDigest });

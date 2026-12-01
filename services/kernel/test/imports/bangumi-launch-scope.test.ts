@@ -3,8 +3,8 @@ import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '../../../../packages/conversion/src/bangumi.ts';
 import type { Dump, Run } from '../../../../specs/imports-api-driver.ts';
 import type { Subject } from '../../../../specs/semantic-driver.ts';
-import { readDump } from '../../../importer/src/dumps.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { readDump } from '../../../importer/src/providers/dumps/dumps.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { openApiRuntime, type ApiRuntime } from './api-runtime.ts';
 import { openApiObserver } from './api-observer.ts';
 

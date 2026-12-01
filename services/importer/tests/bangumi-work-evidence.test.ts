@@ -11,8 +11,8 @@ import {
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
-import { createSelectedFamilySourceRegistration, crossMediaBangumiRevision } from '../src/source-registry.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createSelectedFamilySourceRegistration, crossMediaBangumiRevision } from '../src/providers/source-registry.ts';
 import { reviewedSubjectReadbackFixture, sourceRecordMetadataFixture } from './transport-driver.ts';
 
 const targetId = 990401;

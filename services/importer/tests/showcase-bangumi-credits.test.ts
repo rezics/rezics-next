@@ -5,31 +5,31 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand, BatchStatement, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
-import { createImportTransport, type ReviewedSubjectRead } from '../src/import-client.ts';
+import { createImportTransport, type ReviewedSubjectRead } from '../src/api/import-client.ts';
 import {
   crossMediaAliases,
   planCrossMediaSeed,
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
-import { createPublicBulkClient } from '../src/public-bulk-client.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient } from '../src/api/public-bulk-client.ts';
 import {
   createBangumiCreditPreparation,
   currentBangumiCreatorCreditBindings,
   prepareBangumiCreatorCreditBindings,
   writeBangumiStaffVocabularyCommands,
   type BangumiCreditVocabularyResolution,
-} from '../src/showcase-bangumi-credits.ts';
+} from '../src/dev-fixtures/showcase/bangumi/showcase-bangumi-credits.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
   type ShowcaseReviewPort,
-} from '../src/showcase-publication.ts';
-import { relationSlot, type ServedVariantReview } from '../src/showcase-current-reads.ts';
-import { acquireBangumiCoverSources } from '../src/showcase-media.ts';
-import { seedBatchRemainingRequest } from '../src/seed-remaining-request.ts';
+} from '../src/dev-fixtures/showcase/showcase-publication.ts';
+import { relationSlot, type ServedVariantReview } from '../src/dev-fixtures/showcase/showcase-current-reads.ts';
+import { acquireBangumiCoverSources } from '../src/dev-fixtures/showcase/showcase-media.ts';
+import { seedBatchRemainingRequest } from '../src/dev-fixtures/seed/seed-remaining-request.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 const globalContext = '00000000-0000-8000-8000-000000000000';

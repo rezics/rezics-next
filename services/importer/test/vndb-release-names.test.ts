@@ -6,10 +6,10 @@ import type { BatchCommand } from '@rezics/definitions/bulk';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { convertCrossMediaEntity } from '@rezics/conversion/cross-media-entities';
 import { VNDB_DUMP_TABLES } from '../../../scripts/datasets/fetch-dumps.ts';
-import { collectSelectedReleaseTitles, CrossMediaDumpFiles } from '../src/cross-media-seed.ts';
+import { collectSelectedReleaseTitles, CrossMediaDumpFiles } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { vndbReleasePortFixture } from '../tests/support/vndb-release.ts';
-import { planVndbReleaseFidelity } from '../src/vndb-release-fidelity.ts';
-import { importVndbReleaseFidelity } from '../src/selected-import.ts';
+import { planVndbReleaseFidelity } from '../src/dev-fixtures/showcase/vndb/vndb-release-fidelity.ts';
+import { importVndbReleaseFidelity } from '../src/dev-fixtures/seed/selected-import.ts';
 
 /** Authored COPY tables. These are not observed public dump evidence. */
 async function authoredCopy(

@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { showcaseLimits } from '../src/showcase-contract.ts';
-import { GLOBAL_CONTEXT } from '../src/public-bulk-client.ts';
-import { preferCurrentCandidateAcknowledgements, ShowcaseJournal } from '../src/showcase-publication.ts';
+import { showcaseLimits } from '../src/dev-fixtures/showcase/showcase-contract.ts';
+import { GLOBAL_CONTEXT } from '../src/api/public-bulk-client.ts';
+import {
+  preferCurrentCandidateAcknowledgements,
+  ShowcaseJournal,
+} from '../src/dev-fixtures/showcase/showcase-publication.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 

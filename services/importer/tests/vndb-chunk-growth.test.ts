@@ -8,8 +8,12 @@ import {
   type CountedSample,
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
-import { DEFAULT_DUMP_CHUNK_BYTES, MAX_DUMP_CHUNK_BYTES, observeDumpRetention } from '../src/dumps-bytes.ts';
-import { VndbTablesStore } from '../src/vndb-tables.ts';
+import {
+  DEFAULT_DUMP_CHUNK_BYTES,
+  MAX_DUMP_CHUNK_BYTES,
+  observeDumpRetention,
+} from '../src/providers/dumps/dumps-bytes.ts';
+import { VndbTablesStore } from '../src/providers/vndb/vndb-tables.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 const names = ['vn.header', 'vn', 'vn_titles.header', 'vn_titles', 'entry_meta.header', 'entry_meta'];

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { convertCrossMediaEntity } from '@rezics/conversion/cross-media-entities';
 import { bangumiStaffRoleMapping } from '@rezics/conversion/bangumi-vocabulary';
-import { planCrossMediaSeed, type CrossMediaTables } from '../src/cross-media-seed.ts';
+import { planCrossMediaSeed, type CrossMediaTables } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 
 test('selected Game planning preserves type-4 staff occurrences and excludes Game character and voice rows', async () => {
   const rows = [

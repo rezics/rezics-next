@@ -3,16 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import type { ReviewedSubjectRead } from '../src/import-client.ts';
+import type { ReviewedSubjectRead } from '../src/api/import-client.ts';
 import {
   crossMediaAliases,
   planCrossMediaSeed,
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
-import { seedDevelopmentShowcase, type ShowcaseRequest } from '../src/showcase-persona.ts';
-import { ShowcaseJournal } from '../src/showcase-journal.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { seedDevelopmentShowcase, type ShowcaseRequest } from '../src/dev-fixtures/showcase/showcase-persona.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-journal.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 const subjectId = (value: number) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;

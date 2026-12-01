@@ -10,7 +10,7 @@ import {
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
 import { sqliteEvidence, type Entry } from '../../../specs/imports-vndb-tables-driver.ts';
-import { VndbTablesStore } from '../src/vndb-tables.ts';
+import { VndbTablesStore } from '../src/providers/vndb/vndb-tables.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 const SOURCE = 'vndb';

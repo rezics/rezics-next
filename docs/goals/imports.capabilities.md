@@ -1,8 +1,18 @@
 # Imports capability acceptance
 
-Current user cases, native scenarios and evidence limits for the [Imports Goal](imports.md). Source mapping and value fidelity belong to [conversion](../../packages/conversion/README.md); acquisition, journals, publication, media integration and cost belong to [importer](../../services/importer/README.md). Shared Access, Content, Semantic, Definitions, Commerce and Library contracts remain in their [owner documents](imports.md#ownership).
+Acceptance for the [Imports Goal](imports.md). [Conversion](../../packages/conversion/README.md) owns external mappings. [Importer](../../services/importer/README.md) owns acquisition, submission and operator tooling. Shared contracts remain with [their owners](imports.md#ownership).
 
-Authority split: module READMEs hold current contracts and costs; this file holds user outcomes, exact native scenarios, commands and what the evidence does not prove.
+## On-demand contribution acceptance
+
+A contributor selects one external record or local file, identifies the exact REZICS Subject and prepares a change with its evidence URL. An ordinary authorized submission returns a candidate. The candidate retains its citation and caller identity. Exact retry returns the same receipt. The selected catalogue stays at its previous state until a separate editorial selection.
+
+An authorized contributor can report the date shown at an upstream URL. A second contributor can read that report against the same REZICS Subject and separately submit a cited candidate. The report has no catalogue effects. Verify their different authorship, authorization and repeat behavior through the native API.
+
+The [tool tests](../../services/importer/tests/on-demand.test.ts) exercise exact ISBN choices, bounded acquisition and the CLI round trip. The [native journey](../../services/kernel/test/semantic/source-update-reports.test.ts) exercises an independent report, on-demand proposal, candidate inspection and adoption with real Access personas.
+
+## Operator and development acceptance
+
+The workflows below are retained checks for the opt-in provider adapters, fixtures, publication tooling and operator commands. The first-public contribution path above can run against a selectively prepared catalogue.
 
 Decision: reviewed catalogue and selected VNDB release preparation consume `@rezics/definitions/reviewed-vocabulary` through one Importer application; fewest tests pin public-inventory preflight, bound development-status groups and composition install; native/browser/growth stay integration.
 
@@ -10,13 +20,13 @@ Decision: preserve original showcase claim aliases, source bindings and sealed r
 
 Decision: selected-synopsis Sources reads the Subject operation's `selectedSynopsis` contract ([subject pages](../subject-pages.md)) with no separate receiving seam. Retry focus retires on a later pointer press. Native selected-slot/Content proof and publication-to-discovery use independent current reads; public facets retain Search’s count-free continuation contract. Focused selected-synopsis Sources, retry A-B-A/focus, publication current-read and discovery cases pin this written outcome; native/browser/growth remain integration. Decision: catalogue selected-synopsis files own query mapping, closed native response checks, the 2,048-byte via cap and schema:abstract locally, and reuse the existing Sources visit admission instead of private Search page or Web candidate entries; existing focused pins stay, with no extra tests for this boundary. Decision: phone/desktop editor comparison and Sources A-B-A stories use recorded native selected-slot responses and exact citations; Source observation uses the installed observations GET. Decision: the recorded selected-synopsis fixture casts the native subject JSON through unknown because that recording omits sourceRecords; Web typecheck consumer corrections keep existing thread, library and community assertions. Decision: fewest pins are native authored-documents selected-slot kinds, importer current-read pass-through of unchanged/changed/erased/non-disclosable, existing focused Sources/retry/editor tests, and the named phone/desktop recorded-response stories. Decision: native selected-slot erasure is sequential Content DELETE through the same kernel caller; empty 204 is not JSON. Authored create through identity-terminal reports SQL contention as unavailable without mutating the document snapshot; same-key replay then publishes.
 
-## User outcome
+## Operator workflow
 
-Maintainers and community tools import licensed records through ordinary APIs and permissions, inspect omissions, and safely refresh changed or vanished facts. Pure revisioned converters produce proposals. Independent authorized review accepts and adopts them; separate current public reads verify the result. Refresh preserves source identity, existing adoption and unrelated editorial choices.
+For a deliberately invoked batch, operators use source-specific conversion, plan inspection, submission and recovery. Independent authorized review accepts and adopts proposals. Current public reads verify the result. The run preserves source identity, existing adoption and unrelated editorial choices.
 
-## Admitted M1 caller outcomes
+## Retained seed and adapter cases
 
-Completion includes the complete fresh seed; selected media and graph publication; the personal VNDB Library caller; reviewed cross-provider Person identities and credits; typed franchise relations; shared reviewed tags; and both real light-novel series. These are end-to-end obligations through their real callers and APIs. They do not admit additional providers, inferred mappings or optional discovery scenarios.
+These scenarios cover the fresh development seed, selected media and graph publication, the personal VNDB Library caller, reviewed cross-provider Person identities and credits, typed franchise relations, shared reviewed tags, and two real light-novel series. Run affected cases through their real callers and APIs when changing an operator workflow.
 
 - The selected showcase uses the current registered seed roots and selected graph only. It retains exact source keys, citations, source and converter digests, current identity and property reads, independent candidate acceptance/adoption, public readback, and bounded cover acquisition/recovery.
 - Person and credit outcomes require current exact provider identifiers and reviewed role bindings. A name, similar credit or stale adoption never resolves identity.
@@ -24,9 +34,9 @@ Completion includes the complete fresh seed; selected media and graph publicatio
 - Shared tags use the current reviewed Scheme and Concept bindings. Kana weights use a current response for the selected work and tag; COPY vote counts, user notes and private identifiers are excluded. Decision: independent genre/keyword membership streams, exact-zero versus unknown totals, and durable adopt resume of previous-format and later prepared keys before matching acknowledgements; each invocation stays within 32 steps while identity-bound unknown generation-32 delivery survives close/reopen, a later recorded lookback, later head changes and another property's pending prefix; the past-32 continuation case does not pin that recovery; fewest explorer/reading and publisher reopen cases pin this, and native/browser/growth remain integration. Session `/en` startup stays the installed Vite optimizer's; Tags consumes the focused child-relative selectors and start-identity process ownership without copying either algorithm.
 - Personal VNDB Library import follows the [released-state and native-review contract](../../docs/library-import-vndb.md) under Commerce ownership. Private source retention is bounded; progress retention does not infer activity. Its native acceptance is not inferred from catalogue-import tests.
 
-## Required source coverage
+## Provider adapter coverage
 
-Launch sources are Bangumi, VNDB, Open Library and Wikidata. Their grains, formats, revisions, rights, citations and exclusions live in the module contracts. Acceptance uses pinned legal fixtures, not live-provider availability.
+The existing Bangumi, VNDB, Open Library and Wikidata adapters have defined grains, formats, revisions, rights, citations and exclusions in the module contracts. Adapter acceptance uses pinned legal fixtures.
 
 - Bangumi: native identity, Person names, biographies, careers and credits; attributed summaries; separate cover rights; source-site and work evidence; omissions and source fences.
 - VNDB: COPY headers and native keys, source revisions, permitted metadata, bounded associations and reviewed tags; no prose or images.
@@ -120,7 +130,7 @@ These are authored native scenarios, not proof of current execution, upstream ob
 
 Decision: The anime visit shows currently selected TVAnime facts with their citations; archive aliases remain exact und names, and Episode, staff, cast and Character links follow current native relation IDs and return to the originating work.
 
-The focused `bun services/importer/src/showcase-bangumi-journey.ts` driver launches the existing development stack and seed on an approved check host; native read and mounted screenshot evidence stays private. The existing combined driver is `bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/imports-public-journey.ts`. Its persona opens the Personal Library gate needed for source statistic writes. The seed completes on the selected catalogue publication, with the same licensed inputs and independent current reads. Decision: walk-stack `AUTH_JWKS_URL` is the issuer origin; native Auth is only the loopback transport for that document. Decision: ordinary CLI `--auth` admits `http://127.0.0.1` because the walk issuer is HTTP; `--api` still uses the existing loopback `testOrigin` pin. Selected VNDB `entry_meta` pages continue from the last consumed dump offset until selected IDs are found; a stalled page is a release gap, not a raised row cap or an aborted `--dev` seed. Seed dump scan-limit errors use the shared showcase-contract class, including name matching when a duplicate module instance would fail `instanceof`. Decision: reviewed Person admission keeps the HTTP 202 Location bound to the operation identity and polls through `operationAt`; a missing Location is not an admission. Fewest tests pin loopback CLI Auth, walk `--local` recognition, issuer JWKS bindings, duplicate-instance entry_meta continuation, and 202 Location on the existing Person merge transport.
+The focused `bun services/importer/src/dev-fixtures/walk/showcase-bangumi-journey.ts` driver launches the existing development stack and seed on an approved check host; native read and mounted screenshot evidence stays private. The existing combined driver is `bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/dev-fixtures/walk/imports-public-journey.ts`. Its persona opens the Personal Library gate needed for source statistic writes. The seed completes on the selected catalogue publication, with the same licensed inputs and independent current reads. Decision: walk-stack `AUTH_JWKS_URL` is the issuer origin; native Auth is only the loopback transport for that document. Decision: ordinary CLI `--auth` admits `http://127.0.0.1` because the walk issuer is HTTP; `--api` still uses the existing loopback `testOrigin` pin. Selected VNDB `entry_meta` pages continue from the last consumed dump offset until selected IDs are found; a stalled page is a release gap, not a raised row cap or an aborted `--dev` seed. Seed dump scan-limit errors use the shared showcase-contract class, including name matching when a duplicate module instance would fail `instanceof`. Decision: reviewed Person admission keeps the HTTP 202 Location bound to the operation identity and polls through `operationAt`; a missing Location is not an admission. Fewest tests pin loopback CLI Auth, walk `--local` recognition, issuer JWKS bindings, duplicate-instance entry_meta continuation, and 202 Location on the existing Person merge transport.
 
 Decision: concurrent Sources erasure and identity contention stay with Semantic; sequential DELETE alone is not acceptance of that concurrent path. This walk records Tags' independent property continuation on the same handle and does not duplicate that repair. The retained authored-documents cases keep the original concurrent erasure assertions and independent current reads; no serial replacement establishes their acceptance. Decision: a fresh walk isolates its seed and operator journals before persona setup so a rebuilt database cannot replay stale native IDs; operator causes include ImportTransportError status and code. Decision: seed remaining-request evidence is the prepared journal command plus the last method/path/status, including a reviewed-catalogue bootstrap or proposal tuple and problem code. Core owns bounded proposal contention retry through the original deadline. Importer retains the sealed reviewed-catalogue command for exact recovery after retryable failure or lost delivery; a refused command inside a successful HTTP batch is a seed failure. Decision: fewest walk pins are inventory replacement, ordinary owner-grant 201/409 replay, loopback HTTP Auth, licensed VNDB archive/entry_meta continuation, archive-before-run, status-in-cause, remaining-request path including reviewed-catalogue retryable 503, Treaty reply status when Response is omitted, nested no-status TypeError, and unchanged person/credit/books cases; I05 current Character reads use `schema:character` → `wd:Q95074`; native, browser, and phone/desktop evidence remain required. Operator review retries 503/readiness on the same handle and does not add stories. Decision: the retained walk posts account-key sign-in to native Auth with issuer Origin and assertion audience, overrides seed `AUTH_ORIGIN` to that native port, starts Auth pages and Web only after seed, and retries HTTP 503/429 on `sourceFences:check` with the existing batch backoff; Vite must not compile while seed runs. Run the ordinary Bangumi cover import before the bulk seed can spend the same account’s upload quota.
 
@@ -129,7 +139,7 @@ with measured time and safe request diagnostics; route them to the owner of the 
 cover loopback Auth admission, current operator facts and provenance after adoption and reopen, and safe inventory
 return. They do not replace native and browser acceptance.
 
-## First-public catalogue qualification
+## Operator and showcase qualification
 
 Qualify I01–I04 independently using the focused ordinary operator paths. Cover source conversion in the
 provider fixtures and verify actual API behavior in the native operator cases. For I05–I12, use one complete
@@ -140,8 +150,8 @@ Use whole-seed reopen when a change affects the composed seed or publication rep
 Run the operator and catalogue selections on their own admitted stacks.
 
 ```sh
-bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/imports-public-journey.ts --scope operators
-bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/imports-public-journey.ts --scope catalogue
+bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/dev-fixtures/walk/imports-public-journey.ts --scope operators
+bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/dev-fixtures/walk/imports-public-journey.ts --scope catalogue
 ```
 
 Use `--scope all` or omit the scope to run all twelve paths in one session. Append `--reopen-seed` to the catalogue or
@@ -178,7 +188,7 @@ phone and desktop visits. A later shared browser failure preserves completed row
 
 ### Observed walk
 
-The scoped native walk used `bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/imports-public-journey.ts`
+The scoped native walk used `bun services/auth/scripts/dev-stack.ts walk --import-catalogue -- bun services/importer/src/dev-fixtures/walk/imports-public-journey.ts`
 on `86390907e16fa0e8dd1cadf4bbc5b79291b706a4`. It ran on 2026-11-16 from 12:09:33 to 12:30:04 +08:00.
 The native result was 2/12 passing, two failing and eight unreached. I01 was the slowest measured failing row at
 898 ms. The anonymous exposure read showed personal Library as the only open gate.
@@ -199,7 +209,7 @@ Use released controls and actual mappings. Bangumi tag/form and VNDB name/link d
 
 Retain native scenarios for connected source/CLI and media recovery, discovery, statistics and source-only refresh. Retained-metadata cases remain integrated. Three-scale growth covers conversion and API writes with existing statement, row, byte, page, fan-out and command bounds. Local tests and fixtures do not claim native execution, browser completion or physical growth. Unbound commands, current native reads, browser stories and owner-specific growth checks remain pending until the promoted source is observed.
 
-## Acceptance entry points
+## Operator acceptance entry points
 
 Use specs/imports-*.test.ts, specs/imported-field-outcomes.test.ts, conversion tests and importer tests. Native API acceptance remains in services/kernel/test/imports and services/kernel/test/library. The [importer contract](../../services/importer/README.md) gives the bounded source procedures and command modes. Follow the [verification workflow](../development/verification.md); integration records root, native, browser and growth results on the promoted revision.
 

@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { CrossMediaReading } from '../../services/importer/src/cross-media-seed.ts';
-import type { CrossMediaSeedCliOptions } from '../../services/importer/src/cross-media-seed.ts';
-import { ReviewedCatalogueCommandError } from '../../services/importer/src/http.ts';
-import { ShowcaseJournal } from '../../services/importer/src/showcase-publication.ts';
+import type { CrossMediaReading } from '../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import type { CrossMediaSeedCliOptions } from '../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { ReviewedCatalogueCommandError } from '../../services/importer/src/api/http.ts';
+import { ShowcaseJournal } from '../../services/importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import { runDevelopmentSeed, seedDevelopmentCatalogue, seedFailureDetail } from './cross-media-seed.ts';
 import { cacheDumpAsset } from './fetch-dumps.ts';
 import {

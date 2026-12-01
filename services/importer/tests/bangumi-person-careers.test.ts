@@ -3,10 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BatchCommand, BatchWriteResult } from '@rezics/definitions/bulk';
-import { Importer } from '../src/importer.ts';
-import { ImportTransportError } from '../src/import-client.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { createBangumiPersonCareerAdmission, parseBangumiPersonCareerBindings } from '../src/bangumi-person-careers.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import {
+  createBangumiPersonCareerAdmission,
+  parseBangumiPersonCareerBindings,
+} from '../src/dev-fixtures/showcase/bangumi/bangumi-person-careers.ts';
 import { reviewedVocabularySubjectFixture, sourceRecordMetadataFixture } from './transport-driver.ts';
 
 test('ordinary Person refresh follows current career bindings and retains names and source identity', async () => {
