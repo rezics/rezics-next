@@ -316,6 +316,8 @@ workspace typing is the permitted verification and does not establish those outc
 
 `bun run test` runs tests in a private network namespace containing only loopback, so host interface changes do not interrupt browsers.
 Tests needing the host network, such as a container's published port, are named `*.host.test.ts` and run on the host through `bun run test:host`; never put a browser in one.
+In a mixed focused `--private-network` run, explicitly selected host files use the host network. The other
+selected files use the private namespace.
 The host command routes `auth-binding.host.test.ts` through Auth's existing placed database lane. From the repository root,
 run only that fixture with `bun apps/web/scripts/check.ts --auth-binding-host`.
 
