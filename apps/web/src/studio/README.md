@@ -279,8 +279,9 @@ The draft-switch decision stays inside the selected workspace and keeps its deli
 
 Studio owns the selected-workspace coordinate and the classification of writes, local edits and uploads. Threads
 owns the reusable dialog, locale guard, router blocker and browser warning. The account route’s Books link enters
-the router blocker through the same route. Hosted chapter editing participates in the page-wide guard. Its local
-return within the Book task uses its existing chapter lock.
+the router blocker through the same route. Hosted chapter editing also uses the shared decision when returning
+to the Book task. Stay keeps the mounted chapter and its retry. An accepted return retires the chapter and
+restores focus to the opener inside the still-mounted Book outline.
 
 Feed and Discussion owns the shared departure dialog. `DepartureDialog` currently uses registration-level
 messages for the title and provider-level messages for navigation descriptions. An embedded Studio under
@@ -825,7 +826,10 @@ Next explicitly requests the opaque continuation; retry repeats the failed curso
 Loading or failed replacement pages remove the prior outline. History-page replacement, another selection, closing
 inspection/disclosure, Book departure and session replacement retire the old window and discard late results. Only an
 empty initial terminal page means an empty structure or withdrawn release; empty continuable and terminal continuation
-pages remain page observations. Current flags and history listing retain their native metadata behaviour. The native
+pages remain page observations. A keyboard page action or exact-inspector action can focus its settled result,
+including a failure. Pointer activation and subsequent focus or input movement leave orientation with the reader.
+Studio's version and hosted history controls provide taller touch targets on narrow or coarse-pointer displays.
+Current flags and history listing retain their native metadata behaviour. The native
 author-history permission remains authoritative; public release access never grants history discovery.
 
 Sources read before this receiving design: this owner document, `hosted-history.ts`, `hosted-history-view.tsx`,

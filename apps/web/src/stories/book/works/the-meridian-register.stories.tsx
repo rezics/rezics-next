@@ -132,8 +132,14 @@ export const SharedChapterAndStandaloneVolume: Story = {
     await userEvent.keyboard(hasRtlDirection ? '{ArrowLeft}' : '{ArrowRight}');
     await expect(part).toHaveAttribute('aria-expanded', 'true');
     await expect(part).toHaveFocus();
-    const inVolume = exactTarget(await branch.findByRole('link', { name: chapterTitle }));
+    const inlineChapter = await branch.findByRole('link', { name: chapterTitle });
+    const inVolume = exactTarget(inlineChapter);
     await expect(inVolume.post).toBeTruthy();
+    const inlineHref = new URL(inlineChapter.getAttribute('href')!, window.location.origin);
+    const inlineReturn = new URL(inlineHref.searchParams.get('workReturn')!, window.location.origin);
+    await expect(inlineReturn.pathname).toContain(`/subjects/${novelCatalogueStress.id}/`);
+    await expect(inlineReturn.searchParams.has('cursor')).toBe(true);
+    await expect(inlineReturn.searchParams.get('focus')).toMatch(/^series-works:/);
 
     await openFormat(canvas, m.book_contents_web());
     await expand(canvas, catalogueStressVolume(15));
@@ -153,7 +159,19 @@ export const SharedChapterAndStandaloneVolume: Story = {
     await atView(context, 'contents');
     await openFormat(canvas, m.book_contents_web());
     await expand(canvas, catalogueStressPartLabel(1));
-    const standalone = exactTarget(await canvas.findByRole('link', { name: chapterTitle }));
+    const standaloneChapter = await canvas.findByRole('link', { name: chapterTitle });
+    const standalone = exactTarget(standaloneChapter);
     await expect(standalone).toEqual(inVolume);
+    const standaloneHref = new URL(standaloneChapter.getAttribute('href')!, window.location.origin);
+    const standaloneReturn = new URL(standaloneHref.searchParams.get('workReturn')!, window.location.origin);
+    await expect(standaloneReturn.pathname).toContain(`/subjects/${subject.id}/`);
+    await expect(standaloneReturn.hash).toBe('#book-contents-chapters');
+    await userEvent.click(standaloneChapter);
+    await userEvent.click(await canvas.findByRole('link', { name: m.publication_back(), exact: true }));
+    await atView(context, 'contents');
+    await expect(await canvas.findByRole('tab', { name: m.book_contents_web() })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   },
 };

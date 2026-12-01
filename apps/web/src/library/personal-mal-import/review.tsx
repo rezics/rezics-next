@@ -7,7 +7,7 @@ import {
 import { ImportDetails, ImportEmpty } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type { MalOwnVoteReadback, MalPage, MalQuestion } from './contract';
-import { MalAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { malVoteReadKey } from './meaning';
 import { MalRowReview, draftFromRow, draftMatchesReview, type RowDraft } from './row';
 
@@ -74,9 +74,9 @@ export function MalReviewPage({
           ) : questionUnavailable ? (
             <p role="status">{m.library_mal_question_unavailable()}</p>
           ) : null}
-          <MalAction type="button" variant="outline" disabled={busy || questionLoading} onClick={onReadQuestion}>
+          <ImportAction type="button" variant="outline" disabled={busy || questionLoading} onClick={onReadQuestion}>
             {questionLoading ? m.library_mal_reading_question() : m.library_mal_read_question()}
-          </MalAction>
+          </ImportAction>
         </div>
       </ImportDetails>
       {page.rows.length === 0 ? <ImportEmpty /> : null}
@@ -114,13 +114,13 @@ export function MalReviewPage({
       />
       <p className="text-sm text-muted-foreground">{m.library_import_page_confirm_local()}</p>
       <div className="flex flex-wrap gap-3">
-        <MalAction
+        <ImportAction
           type="button"
           disabled={busy || page.canceled || reviewed === 0 || hasUnsavedReview}
           onClick={onConfirm}
         >
           {m.library_mal_continue_confirm()}
-        </MalAction>
+        </ImportAction>
       </div>
       {hasUnsavedReview ? <p role="status">{m.library_mal_review_unsaved()}</p> : null}
     </section>

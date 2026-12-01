@@ -305,6 +305,19 @@ $$;
 
 
 --
+-- Name: guard_prepaid_author_support(); Type: FUNCTION; Schema: commerce; Owner: -
+--
+
+CREATE FUNCTION commerce.guard_prepaid_author_support() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Captured prepaid author support terms are immutable' USING ERRCODE = '23514';
+END;
+$$;
+
+
+--
 -- Name: guard_transaction(); Type: FUNCTION; Schema: commerce; Owner: -
 --
 
@@ -1057,6 +1070,27 @@ CREATE TABLE commerce.payout_statement (
 
 
 --
+-- Name: prepaid_author_support; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.prepaid_author_support (
+    route integer NOT NULL,
+    order_id uuid NOT NULL,
+    buyer_account_id uuid NOT NULL,
+    seller_account_id uuid NOT NULL,
+    beneficiary_account_id uuid NOT NULL,
+    target_subject_id uuid NOT NULL,
+    offer_id uuid NOT NULL,
+    offer_revision integer NOT NULL,
+    transaction_id uuid NOT NULL,
+    term text NOT NULL,
+    CONSTRAINT prepaid_author_support_home CHECK (((route = ((get_byte(uuid_send(order_id), 10) * 256) + get_byte(uuid_send(order_id), 11))) AND (SUBSTRING(uuid_send(order_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(buyer_account_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(offer_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(seller_account_id) FROM 11 FOR 2)) AND (buyer_account_id <> seller_account_id) AND (buyer_account_id <> beneficiary_account_id))),
+    CONSTRAINT prepaid_author_support_offer_revision_check CHECK ((offer_revision >= 1)),
+    CONSTRAINT prepaid_author_support_term_check CHECK ((term = ANY (ARRAY['30-days'::text, '90-days'::text, 'one-year'::text])))
+);
+
+
+--
 -- Name: purchase_order; Type: TABLE; Schema: commerce; Owner: -
 --
 
@@ -1488,6 +1522,14 @@ ALTER TABLE ONLY commerce.payout_statement
 
 ALTER TABLE ONLY commerce.payout_statement
     ADD CONSTRAINT payout_statement_route_creator_account_id_period_currency_key UNIQUE (route, creator_account_id, period, currency);
+
+
+--
+-- Name: prepaid_author_support prepaid_author_support_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.prepaid_author_support
+    ADD CONSTRAINT prepaid_author_support_pkey PRIMARY KEY (route, order_id);
 
 
 --
@@ -1973,6 +2015,13 @@ CREATE TRIGGER payout_statement_guard BEFORE UPDATE ON commerce.payout_statement
 
 
 --
+-- Name: prepaid_author_support prepaid_author_support_guard; Type: TRIGGER; Schema: commerce; Owner: -
+--
+
+CREATE TRIGGER prepaid_author_support_guard BEFORE UPDATE ON commerce.prepaid_author_support FOR EACH ROW EXECUTE FUNCTION commerce.guard_prepaid_author_support();
+
+
+--
 -- Name: purchase_order purchase_order_content_edition_guard; Type: TRIGGER; Schema: commerce; Owner: -
 --
 
@@ -2040,6 +2089,14 @@ CREATE TRIGGER work_subscription_renewal_attempt_guard BEFORE UPDATE ON commerce
 --
 
 CREATE TRIGGER work_subscription_renewal_state_guard BEFORE UPDATE ON commerce.work_subscription_renewal_state FOR EACH ROW EXECUTE FUNCTION commerce.guard_work_subscription_renewal_state();
+
+
+--
+-- Name: prepaid_author_support prepaid_author_support_route_order_id_fkey; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.prepaid_author_support
+    ADD CONSTRAINT prepaid_author_support_route_order_id_fkey FOREIGN KEY (route, order_id) REFERENCES commerce.purchase_order(route, order_id) ON DELETE CASCADE;
 
 
 --

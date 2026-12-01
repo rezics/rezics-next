@@ -1,11 +1,16 @@
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/data';
 import { StatementSummary } from './statement-summary';
 import { statementInput } from './statement-editor';
 import {
+  changedSetFingerprint,
   factOutcome,
+  factLimit,
+  includedChanges,
+  projectChangedSet,
   type ChangedFactView,
   type FactDraft,
   type FactOutcomeKind,
@@ -13,6 +18,100 @@ import {
 } from './subject-facts';
 
 const wrap = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
+const batchAction = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+
+/** A fresh batch needs review of its exact operands and reading. Sealed-only replay keeps its original custody. */
+export function useFactBatchReview(drafts: FactDraft[], read: FactsCurrent | undefined) {
+  const [review, setReview] = useState<{ read: FactsCurrent; fingerprint: string }>();
+  const changed = includedChanges(drafts);
+  const fingerprint = changedSetFingerprint(drafts);
+  const current = !!review && review.read === read && review.fingerprint === fingerprint;
+  const canSubmit = changed.length > 0 && (current || changed.every((draft) => !!draft.command));
+  const render = {};
+  const latest = useRef(render);
+  latest.current = render;
+  return {
+    changed: changed.length,
+    status: review ? (current ? 'current' : 'stale') : 'closed',
+    canSubmit,
+    canSend: () => latest.current === render && canSubmit,
+    open: () => {
+      if (latest.current === render && read && changed.length) setReview({ read, fingerprint });
+    },
+    close: () => setReview(undefined),
+  } as const;
+}
+
+export function FactBatchReviewControls({
+  drafts,
+  read,
+  locale,
+  review,
+  surface,
+  disabled,
+  busy,
+  onSubmit,
+  children,
+  actions,
+}: {
+  drafts: FactDraft[];
+  read: FactsCurrent;
+  locale: string;
+  review: ReturnType<typeof useFactBatchReview>;
+  surface: RefObject<HTMLElement | null>;
+  disabled: boolean;
+  busy: boolean;
+  onSubmit: () => void;
+  children?: ReactNode;
+  actions?: ReactNode;
+}) {
+  const o = { locale: locale as never };
+  return (
+    <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-card p-4 sm:p-5">
+      {review.status !== 'closed' && (
+        <FactsChangedReview
+          items={projectChangedSet(drafts)}
+          read={read}
+          locale={locale}
+          stale={review.status === 'stale'}
+          onJump={(holder) => {
+            const target = [...(surface.current?.querySelectorAll<HTMLElement>('[data-fact-holder]') ?? [])].find(
+              (element) => element.dataset.factHolder === holder,
+            );
+            if (!target) return;
+            review.close();
+            target.focus();
+          }}
+        />
+      )}
+      <FactsResultBoard drafts={drafts} read={read} locale={locale} />
+      <ContentItemHeading level={2} className="text-lg font-semibold">
+        {m.facts_selection({ count: review.changed, limit: factLimit }, o)}
+      </ContentItemHeading>
+      {children}
+      <div className="flex min-w-0 flex-col flex-wrap gap-2 sm:flex-row">
+        <Button
+          type="button"
+          variant="outline"
+          className={batchAction}
+          disabled={disabled || busy || !review.changed}
+          onClick={review.open}
+        >
+          {m.facts_review({}, o)}
+        </Button>
+        <Button
+          type="button"
+          className={batchAction}
+          disabled={disabled || busy || !review.canSubmit}
+          onClick={onSubmit}
+        >
+          {busy ? m.correction_saving({}, o) : m.facts_submit({}, o)}
+        </Button>
+        {actions}
+      </div>
+    </ContentItemFrame>
+  );
+}
 
 export function FactsChangedReview({
   items,

@@ -19,9 +19,9 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { useSession } from '../session/query';
 import { moderationEvidence } from './target-context';
 import { m } from '../paraglide/messages.js';
-import { localizeHref } from '../paraglide/runtime.js';
-import { PageHeading } from '../shell/page-heading';
 import { AppealDate, AppealEvidence } from './appeal-evidence';
+import { BoardModerationHeader } from './board-moderation-header';
+import type { ReportSelection } from './reports-read';
 import { AppealResolution } from './appeal-resolution';
 import { appealTarget, loadModerationAppeals, type Appeal } from './appeals-read';
 import {
@@ -33,13 +33,7 @@ import {
   type PrivateAppealPage,
 } from './appeals-read-model';
 import { moderationTargetContent, type ModerationTarget } from './target-content';
-import {
-  ModerationActionRegion,
-  ModerationReference,
-  ModerationScope,
-  moderationControl,
-  moderationLink,
-} from './presentation';
+import { ModerationActionRegion, ModerationReadNotice, ModerationReference, moderationControl } from './presentation';
 
 const readAppeals = (input: AppealReadInput) => loadModerationAppeals({ data: input });
 /** One explicit Next intent survives the route's keyed native-page replacement. */
@@ -56,7 +50,7 @@ type AppealsPageProps = {
   navigation?: PrivateReaderNavigation;
   onNext?: (cursor: string) => void;
   onRestart?: () => void;
-  reportsSearch?: string;
+  reportSelection?: ReportSelection | undefined;
   continuationFocus?: RefObject<AppealsContinuationFocus | null>;
   read?: (input: AppealReadInput) => Promise<PrivateAppealPage>;
 };
@@ -252,7 +246,7 @@ function AppealsVisit(props: AppealsPageProps) {
           boardId={original.input.boardId}
           {...(original.input.threadId ? { threadId: original.input.threadId } : {})}
           {...(original.input.postId ? { postId: original.input.postId } : {})}
-          {...(props.reportsSearch !== undefined ? { reportsSearch: props.reportsSearch } : {})}
+          reportSelection={props.reportSelection}
           {...(commandCurrent ? { isCurrent: commandCurrent } : {})}
           refreshBlocked={refreshBlocked}
           recoveryControl={recoveryControl}
@@ -323,7 +317,7 @@ function AppealsView({
   refreshBlocked = false,
   onResolutionPending,
   onRestart,
-  reportsSearch,
+  reportSelection,
   isCurrent,
   queueBoundary,
   recoveryControl,
@@ -337,7 +331,7 @@ function AppealsView({
   refreshBlocked?: boolean;
   onResolutionPending?: (appealId: string, pending: boolean) => void;
   onRestart?: () => void;
-  reportsSearch?: string;
+  reportSelection?: ReportSelection | undefined;
   appeals: Appeal[];
   targets: ModerationTarget[];
   next: string | null;
@@ -358,15 +352,6 @@ function AppealsView({
       evidence.some((item) => item && (session.state !== 'signed-in' || session.subject !== item.viewerId)))
   )
     state = 'closed';
-  const filters = [
-    threadId ? `thread=${encodeURIComponent(threadId)}` : '',
-    postId ? `post=${encodeURIComponent(postId)}` : '',
-  ]
-    .filter(Boolean)
-    .join('&');
-  const boardHref = boardId ? localizeHref(`/boards/${encodeURIComponent(boardId)}`) : undefined;
-  const queuePath = boardHref ? `${boardHref}/moderation` : '';
-  const reportsHref = `${queuePath}${reportsSearch ?? `?${filters}`}`;
   const navigateOrdinaryLink = (event: ReactMouseEvent<HTMLAnchorElement>, href: string) => {
     if (
       !router ||
@@ -390,48 +375,27 @@ function AppealsView({
       aria-labelledby={headingId}
       className="mx-auto w-full min-w-0 max-w-5xl space-y-6 text-foreground [overflow-wrap:anywhere]"
     >
-      <header className="space-y-4">
-        {boardHref ? (
-          <a className={moderationLink} href={boardHref} onClick={(event) => navigateOrdinaryLink(event, boardHref)}>
-            {m.moderation_queue_back()}
-          </a>
-        ) : null}
-        {boardId ? (
-          <ModerationScope
-            kind="board"
-            id={boardId}
-            label={evidence.find((item) => item?.board?.id === boardId)?.board?.title}
-            admitted={state === 'ready' && isCurrent?.() !== false}
-          />
-        ) : null}
-        <div className="space-y-2">
-          <PageHeading id={headingId}>{m.moderation_appeals_heading()}</PageHeading>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {postId
-              ? threadId
-                ? m.moderation_appeals_read_post_thread_scope()
-                : m.moderation_appeals_read_post_board_scope()
-              : threadId
-                ? m.moderation_appeals_read_thread_scope()
-                : m.moderation_appeals_read_board_scope()}
-          </p>
-        </div>
-      </header>
-      <nav aria-label={m.moderation_tabs_label()} className="flex min-w-0 flex-wrap gap-2 border-b pb-2">
-        <a
-          className="inline-flex min-h-11 max-w-full items-center border-b-2 border-transparent px-3 hover:underline "
-          href={reportsHref}
-          onClick={(event) => navigateOrdinaryLink(event, reportsHref)}
-        >
-          {m.moderation_reports_tab()}
-        </a>
-        <span
-          aria-current="page"
-          className="inline-flex min-h-11 max-w-full items-center border-b-2 border-primary px-3 font-semibold underline underline-offset-4"
-        >
-          {m.moderation_appeals_tab()}
-        </span>
-      </nav>
+      <BoardModerationHeader
+        boardId={boardId}
+        boardTitle={evidence.find((item) => item?.board?.id === boardId)?.board?.title}
+        threadId={threadId}
+        postId={postId}
+        selection={reportSelection}
+        activeTab="appeals"
+        title={m.moderation_appeals_heading()}
+        headingId={headingId}
+        admitted={state === 'ready' && isCurrent?.() !== false}
+        description={
+          postId
+            ? threadId
+              ? m.moderation_appeals_read_post_thread_scope()
+              : m.moderation_appeals_read_post_board_scope()
+            : threadId
+              ? m.moderation_appeals_read_thread_scope()
+              : m.moderation_appeals_read_board_scope()
+        }
+        onNavigate={navigateOrdinaryLink}
+      />
       <section aria-labelledby={`${headingId}-queue`} className="min-w-0 space-y-5">
         <h2 id={`${headingId}-queue`} className="sr-only">
           {m.moderation_appeals_heading()}
@@ -449,22 +413,19 @@ function AppealsView({
           </div>
         ) : null}
         {state !== 'ready' ? (
-          <ContentItemFrame
-            as="div"
+          <ModerationReadNotice
             role="status"
-            aria-live="polite"
-            aria-busy={state === 'loading'}
-            className="space-y-3 p-4 sm:p-6"
-          >
-            <ContentItemHeading level={2} className="text-base font-semibold">
-              {state === 'loading'
+            busy={state === 'loading'}
+            message={
+              state === 'loading'
                 ? m.moderation_appeals_read_loading()
                 : state === 'unavailable'
                   ? m.moderation_appeals_read_unavailable()
                   : state === 'stale'
                     ? m.moderation_appeals_read_stale()
-                    : m.moderation_appeals_read_closed()}
-            </ContentItemHeading>
+                    : m.moderation_appeals_read_closed()
+            }
+          >
             {state === 'unavailable' && onRetry ? (
               <Button ref={recoveryControl} className={moderationControl} variant="outline" onClick={onRetry}>
                 {m.moderation_appeals_read_retry()}
@@ -475,7 +436,7 @@ function AppealsView({
                 {m.moderation_appeals_read_restart()}
               </Button>
             ) : null}
-          </ContentItemFrame>
+          </ModerationReadNotice>
         ) : appeals.length ? (
           <ol className="space-y-4">
             {appeals.map((appeal) => {

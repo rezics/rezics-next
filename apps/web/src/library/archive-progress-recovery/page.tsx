@@ -1,3 +1,4 @@
+import { ImportFileField } from '../../features/import-review/file-field';
 import { useArchiveRouteLifetime } from '../recovery-lifetime';
 import { useEffect, useReducer, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -15,7 +16,6 @@ import { MappingPanel, Pager } from './mapping-panel';
 import { ProgressWorkspace } from './progress-workspace';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
 
 export { Pager };
 export const action = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
@@ -108,19 +108,16 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
         </Button>
       ) : null}
       <div className="space-y-3">
-        <label className="block space-y-2">
-          <span>{m.library_archive_progress_file()}</span>
-          <Input
-            type="file"
-            accept="application/json,.json"
-            disabled={locked}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = '';
-              if (file) void journey.upload(file);
-            }}
-          />
-        </label>
+        <ImportFileField
+          label={m.library_archive_progress_file()}
+          accept="application/json,.json"
+          disabled={locked}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void journey.upload(file);
+          }}
+        />
         {snap.hasOriginalArchive ? (
           <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.adoptOriginal()}>
             {m.library_archive_recovery_restart_original()}

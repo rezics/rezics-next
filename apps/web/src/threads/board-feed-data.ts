@@ -95,15 +95,6 @@ export function boardPostPhotos(thread: BoardFeedThread, card?: BoardOpeningCard
   return { visible: collect(false), all: collect(true) };
 }
 
-/** An omitted aggregate makes no zero claim. Do not substitute opening-post counts for thread counts. */
-export function boardThreadReactionCount(thread: BoardFeedThread): number | null {
-  if (thread.availability !== 'available' || thread.reactions === undefined) return null;
-  const values = Object.values(thread.reactions);
-  if (!values.every((value) => Number.isSafeInteger(value) && value >= 0)) return null;
-  const total = values.reduce((sum, value) => sum + value, 0);
-  return Number.isSafeInteger(total) ? total : null;
-}
-
 /** Native pinnedThreads order, newest first. Concealed rows leave no title, placeholder or count. */
 export function nativePinnedSection(pinned: unknown): BoardPinnedSection {
   if (pinned === undefined || pinned === null) return { state: 'empty' };

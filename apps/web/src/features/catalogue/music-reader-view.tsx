@@ -8,6 +8,7 @@ import { CandidateValue } from '../pages/data';
 import { linkClass, linkColor, PlainLink, type PageLink, type Stmt } from '../pages/shared';
 import { loadAlbumEditions } from './album-profile-actions';
 import { AlbumProfileEntry } from './album-profile-entry';
+import { SourceRecordList } from './source-record-list';
 import {
   musicReaderVisit,
   moveAlbumEditionWindow,
@@ -147,24 +148,7 @@ export function ProfileSourceList({ sources, locale }: { sources: readonly Profi
         {m.music_reader_source_evidence({}, o)}
       </ContentItemHeading>
       <p className="text-sm text-muted-foreground">{m.music_reader_source_editorial({}, o)}</p>
-      {sources.length ? (
-        <ul className="min-w-0 space-y-2">
-          {sources.map((record) => (
-            <li key={`${record.name}:${record.url}`} className="min-w-0 [overflow-wrap:anywhere]">
-              {record.url.startsWith('https://') || record.url.startsWith('http://') ? (
-                <a href={record.url} className={`${linkClass} ${linkColor} inline-flex max-w-full items-center`}>
-                  {record.name}
-                </a>
-              ) : (
-                <span>{record.name}</span>
-              )}
-              {record.attribution ? <p className="text-sm text-muted-foreground">{record.attribution}</p> : null}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground">{m.music_reader_source_unavailable({}, o)}</p>
-      )}
+      <SourceRecordList sources={sources} empty={m.music_reader_source_unavailable({}, o)} />
     </section>
   );
 }

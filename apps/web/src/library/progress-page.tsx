@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import { progressDecimalIssue } from './progress-decimal-input';
 import { ProgressDecimalInput } from './progress-decimal-input-field';
 import { progressAddressIssue, progressIndexAddress } from './progress-address';
@@ -1320,13 +1321,16 @@ function ProgressIndexPageContent({
               ))}
             </ol>
           ) : (
-            <p className="text-muted-foreground">
-              {cursor || page.next
-                ? m.library_progress_page_empty()
-                : page.emptyKind === 'filtered-empty' || page.subjectId || page.state || page.mode || page.profileId
-                  ? m.library_progress_discovery_empty_filtered()
-                  : m.library_progress_discovery_empty_owner()}
-            </p>
+            <ResultEmptyState
+              locale={getLocale()}
+              title={
+                cursor || page.next
+                  ? m.library_progress_page_empty()
+                  : page.emptyKind === 'filtered-empty' || page.subjectId || page.state || page.mode || page.profileId
+                    ? m.library_progress_discovery_empty_filtered()
+                    : m.library_progress_discovery_empty_owner()
+              }
+            />
           )}
         </>
       }

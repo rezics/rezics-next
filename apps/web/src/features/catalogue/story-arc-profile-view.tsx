@@ -1,3 +1,4 @@
+import { SubjectTermsEntry } from './subject-terms-entry';
 import {
   CatalogueCurrentReading,
   catalogueEditor,
@@ -389,9 +390,12 @@ function StoryArcProfileLive({
               </p>
               {href && (
                 <nav className="flex flex-wrap gap-3" aria-label={m.facts_other_editors({}, o)}>
-                  <a href={`${href}/terms`} className={`${callerTextActionClass} underline`}>
-                    {m.catalogue_terms_title({}, o)}
-                  </a>
+                  <SubjectTermsEntry
+                    id={arc.subject.id}
+                    label={label.text}
+                    locale={locale}
+                    className={`${callerTextActionClass} underline`}
+                  />
                   <a
                     href={`${href}/context-review?${new URLSearchParams({ context: arc.subject.context })}`}
                     className={`${callerTextActionClass} underline`}

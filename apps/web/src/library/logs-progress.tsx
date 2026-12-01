@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import { Exposure, useOperation } from '../kernel/exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { Link, useRouter } from '@tanstack/react-router';
@@ -274,9 +275,10 @@ function PublishedLogs({
           })}
         </ol>
       ) : (
-        <p className="text-muted-foreground">
-          {search.logs || page.next ? m.library_progress_log_reader_page_empty() : m.library_logs_empty()}
-        </p>
+        <ResultEmptyState
+          locale={getLocale()}
+          title={search.logs || page.next ? m.library_progress_log_reader_page_empty() : m.library_logs_empty()}
+        />
       )}
       {(!originating || mounted) && isCurrent() && (search.logs || page.next) ? (
         <Exposure operation="published_log.list">

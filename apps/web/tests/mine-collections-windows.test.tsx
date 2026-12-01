@@ -47,6 +47,9 @@ const globals = {
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
+  MouseEvent: window.MouseEvent,
+  PointerEvent: window.PointerEvent,
+  KeyboardEvent: window.KeyboardEvent,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
@@ -234,8 +237,11 @@ test('the private Collections route retains admitted cursor coordinates across l
     expect(host.querySelector('[data-collection-browse="rows"]')?.textContent).toContain('Collection sparse');
     expect(document.activeElement?.hasAttribute('data-collections-list-region')).toBe(true);
 
-    const previews = host.querySelector<HTMLButtonElement>(`button[aria-label="${m.library_collection_previews()}"]`);
-    if (!previews) throw new Error('Missing preview layout control on the sparse continuation');
+    const layout = host.querySelector<HTMLButtonElement>('[data-slot="layout-select"]');
+    if (!layout) throw new Error('Missing layout control on the sparse continuation');
+    await click(layout);
+    const previews = document.querySelector<HTMLElement>('[data-layout-option="previews"]');
+    if (!previews) throw new Error('Missing preview layout option on the sparse continuation');
     await click(previews);
     expect(router.state.location.search).toEqual({ cursor: 'cursor-a', layout: 'previews' });
 

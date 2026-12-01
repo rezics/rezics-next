@@ -29,6 +29,7 @@ import type { ReporterHistoryFocus } from './reporter-history/focus';
 import { browserObservation } from '../reader/lifetime/index';
 import type { ReporterStatus } from './reporter-status-model';
 import { csrfHeaders } from '../threads/composer';
+import { ModerationReference } from './presentation';
 
 type RetryActivation = { keyboard: boolean; source: HTMLButtonElement };
 type Retry = (activation?: RetryActivation) => void | Promise<void>;
@@ -605,17 +606,8 @@ function ReportReference({ report, isCurrent = alwaysCurrent }: { report: Report
     }
   }
   return (
-    <details className="border-t pt-3">
-      <summary className=" cursor-pointer text-sm font-medium ">{m.reporter_status_reference()}</summary>
-      <div className="space-y-4 py-3">
-        <dl className="space-y-4 text-sm">
-          {reference.map(({ label, value }) => (
-            <div key={label} className="space-y-1">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="select-text break-all font-mono leading-6">{value}</dd>
-            </div>
-          ))}
-        </dl>
+    <ModerationReference fields={reference} stacked>
+      <div className="space-y-4 pb-3">
         <Button
           ref={copyButtonRef}
           variant="outline"
@@ -663,7 +655,7 @@ function ReportReference({ report, isCurrent = alwaysCurrent }: { report: Report
               : null}
         </p>
       </div>
-    </details>
+    </ModerationReference>
   );
 }
 

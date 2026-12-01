@@ -5,16 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AccountConfirmationDialog } from '../confirmation-dialog';
 import { m } from '../../paraglide/messages.js';
 import type { AccessIO, AccessSnapshot, Grant, Identity } from './data';
 import { transferableOwner, type OwnerTransfer } from './owner-transfer.ts';
@@ -244,38 +235,29 @@ function OwnerTransferReview({
           {m.access_cancel()}
         </Button>
       </div>
-      <AlertDialog
-        open={review !== null}
-        onOpenChange={(open) => {
-          if (!open) setReview(null);
-        }}
-      >
-        {review ? (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{m.access_transfer_owner()}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {m.access_transfer_confirm({ source: review.source, recipient: review.target })}{' '}
-                {m.access_transfer_responsibility()}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <IdentityFacts entries={review.facts} />
-            <AlertDialogFooter>
-              <AlertDialogCancel>{m.access_cancel()}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  if (!active.current) return;
-                  active.current = false;
-                  setReview(null);
-                  onConfirm(review.input);
-                }}
-              >
-                {m.access_transfer_owner()}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        ) : null}
-      </AlertDialog>
+      {review ? (
+        <AccountConfirmationDialog
+          open
+          title={m.access_transfer_owner()}
+          description={
+            <>
+              {m.access_transfer_confirm({ source: review.source, recipient: review.target })}{' '}
+              {m.access_transfer_responsibility()}
+            </>
+          }
+          cancelLabel={m.access_cancel()}
+          confirmLabel={m.access_transfer_owner()}
+          onCancel={() => setReview(null)}
+          onConfirm={() => {
+            if (!active.current) return;
+            active.current = false;
+            setReview(null);
+            onConfirm(review.input);
+          }}
+        >
+          <IdentityFacts entries={review.facts} />
+        </AccountConfirmationDialog>
+      ) : null}
     </section>
   );
 }

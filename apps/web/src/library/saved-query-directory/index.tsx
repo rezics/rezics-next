@@ -1,9 +1,9 @@
-import { ContentItem } from '@rezics/ui/content-item';
+import { ResultEmptyState } from '../../search/result-empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { RuleEditLink } from '../collection-rule-editor';
-import { browseCollectionTitle } from '../collection-browser';
+import { CollectionDirectoryRow } from '../collection-browser';
 import type { MineCollection } from '../mine-collections';
 
 export type SavedQueryLayout = 'rows' | 'previews';
@@ -44,6 +44,11 @@ export function SavedQueryDirectory({
   layout: SavedQueryLayout;
 }) {
   const queries = ownedSavedQueries(collections, viewerId);
+  const continuation = next ? (
+    <a href={nextPageHref(next, layout)} className={buttonVariants({ variant: 'outline' })}>
+      {m.library_collection_more()}
+    </a>
+  ) : null;
   return (
     <section aria-labelledby="saved-query-directory-heading" data-saved-query-directory>
       <h2 id="saved-query-directory-heading" className="text-lg font-semibold">
@@ -65,11 +70,7 @@ export function SavedQueryDirectory({
           <a href={currentHref} className={buttonVariants({ variant: 'outline' })}>
             {m.library_collections_retry()}
           </a>
-          {next ? (
-            <a href={nextPageHref(next, layout)} className={buttonVariants({ variant: 'outline' })}>
-              {m.library_collection_more()}
-            </a>
-          ) : null}
+          {continuation}
         </div>
       ) : queries.length ? (
         <>
@@ -77,16 +78,12 @@ export function SavedQueryDirectory({
             {queries.map((collection) => {
               const href = collectionHref(collection.id, currentHref);
               return (
-                <ContentItem
+                <CollectionDirectoryRow
                   key={collection.id}
-                  title={browseCollectionTitle(collection)}
-                  href={href}
-                  data-saved-query-row={collection.id}
-                  trailing={
-                    <a href={href} className={buttonVariants({ variant: 'outline' })}>
-                      {m.library_collection_open()}
-                    </a>
-                  }
+                  collection={collection}
+                  destination={href}
+                  summary={false}
+                  headingLevel={3}
                   actions={
                     canEditRules ? (
                       <RuleEditLink
@@ -102,20 +99,12 @@ export function SavedQueryDirectory({
               );
             })}
           </ul>
-          {next ? (
-            <a href={nextPageHref(next, layout)} className={buttonVariants({ variant: 'outline' })}>
-              {m.library_collection_more()}
-            </a>
-          ) : null}
+          {continuation}
         </>
       ) : (
         <div className="mt-3 space-y-2">
-          <p role="status">{m.library_saved_queries_empty_page()}</p>
-          {next ? (
-            <a href={nextPageHref(next, layout)} className={buttonVariants({ variant: 'outline' })}>
-              {m.library_collection_more()}
-            </a>
-          ) : null}
+          <ResultEmptyState locale={getLocale()} title={m.library_saved_queries_empty_page()} />
+          {continuation}
         </div>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import {
   CatalogueCurrentReading,
   catalogueEditor,
@@ -953,19 +954,16 @@ function ScreenCorrection({
                                     </p>
                                     <ScreenPart part={statement} read={current} locale={locale} />
                                     <ScreenParts parts={statement.qualifiers} read={current} locale={locale} />
-                                    <ol className="min-w-0 space-y-2">
-                                      {statement.references.map((reference, index) => (
-                                        <li
-                                          key={index}
-                                          className="min-w-0 max-w-full border-s-2 ps-3 [overflow-wrap:anywhere]"
-                                        >
-                                          <p className="text-muted-foreground">
-                                            {m.correction_references({}, o)} {index + 1}
-                                          </p>
-                                          <ScreenParts parts={reference.parts} read={current} locale={locale} />
-                                        </li>
-                                      ))}
-                                    </ol>
+                                    <StatementReferenceGroups
+                                      references={statement.references.map((group) => ({
+                                        parts: group.parts.filter(
+                                          (part) => readingName(current, part.property.id, locale).text,
+                                        ),
+                                      }))}
+                                      locale={locale}
+                                      label={(id) => readingName(current, id, locale)}
+                                      value={(part) => <ScreenPart part={part} read={current} locale={locale} />}
+                                    />
                                     {currentVisit && currentVisit.occurrence?.statement !== statement.id ? (
                                       <ScreenProfileEntry
                                         id={id}

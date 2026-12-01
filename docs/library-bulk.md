@@ -45,6 +45,11 @@ the operation identity and its own idempotency key; the default caller is `libra
 outcomes, cancellation and receipt recovery. `services/kernel/test/library/collection-bulk-capture.test.ts` pins
 full continuation capture and the 100-page/10,000-row bounds.
 
+Web's mounted recovery at `/library/operations/$id` owns the bounded result window and cancellation controls.
+The receipt and Undo show admitted empty pages through the shared empty-state presentation. The route test
+exercises retries with the exact capture and credential, and retires late results when address, viewer,
+admission or locale changes.
+
 The original native 64/512/4096 growth, authority, PoolAccess ABA, broad browser review and promoted-main receiving
 remain with their existing acceptance receivers. Focused static accounting and tests do not claim those deferred
 measurements.

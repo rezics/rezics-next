@@ -10,7 +10,6 @@ import {
   useState,
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
 } from 'react';
 import { flushSync } from 'react-dom';
 import { m } from '../paraglide/messages.js';
@@ -57,15 +56,6 @@ function refusalText(failure: ReactionFailure): string {
     default:
       return m.reaction_unavailable();
   }
-}
-
-/** Keeps a post's reaction controls inside the width left by its content. */
-export function ThreadPostActions({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 max-w-full items-center gap-1" data-slot="thread-post-actions">
-      {children}
-    </div>
-  );
 }
 
 // The menu stays open for another choice. A click outside it, such as the pressed chip, closes it
@@ -493,12 +483,16 @@ function ReactionCaller({
     keyboardFocus.current = { commandId: null, element: button, generation, stage: 'selection' };
   }
 
+  const displayLocale = locale ?? getLocale();
+  const options = { locale: displayLocale as Locale };
+  const labels = reactionLabels(failed, displayLocale);
+  const selection = resolved ? resolved.snapshot.value : value;
   return (
     // This labelled group is the stable keyboard target while recovery controls are disabled for reconciliation.
     <div
       ref={focusBoundary}
       role="group"
-      aria-label={m.reaction_reactions({}, { locale: (locale ?? getLocale()) as Locale })}
+      aria-label={labels.reactions}
       tabIndex={-1}
       className="flex min-w-0 flex-wrap items-center gap-2"
       aria-busy={recovering}
@@ -519,15 +513,20 @@ function ReactionCaller({
               ...(subjectCollapse === null ? {} : { collapse: subjectCollapse ?? 2 }),
             }
           : {})}
-        labels={reactionLabels(failed, locale ?? getLocale())}
-        locale={locale ?? getLocale()}
+        labels={labels}
+        locale={displayLocale}
         {...(presentation ? { presentation } : {})}
         readOnly={readOnly}
         optimistic={optimistic}
         onChange={onChange}
-        value={resolved ? resolved.snapshot.value : value}
+        value={selection}
         {...(signedIn || readOnly || signInAllowed === false ? {} : { signInHref: websiteSignInHref(returnTo) })}
       />
+      {readOnly && selection ? (
+        <p className="text-sm text-muted-foreground">
+          {m.subject_community_your_reaction({ reaction: labels[selection] }, options)}
+        </p>
+      ) : null}
       {recovery && !commandRecovery ? (
         <>
           <span role="status">{failed}</span>

@@ -1,14 +1,23 @@
-import { useId } from 'react';
+import { useId, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { realmShelfHeading } from '../realm-reading-return';
 
 /** Local section movement leaves the admitted route and its shelf cursors untouched. */
-export function CommunitySectionNavigation({ catalogueId, current }: { catalogueId: string; current: () => boolean }) {
+export function CommunitySectionNavigation({
+  catalogueId,
+  current,
+  pageRoot,
+}: {
+  catalogueId: string;
+  current: () => boolean;
+  pageRoot: RefObject<HTMLElement | null>;
+}) {
   const headingId = useId();
   const sections = [
     { id: catalogueId, label: m.realm_catalogue_heading() },
-    { id: 'realm-boards-heading', label: m.realm_boards_heading() },
-    { id: 'realm-published-heading', label: m.realm_published_heading() },
+    { id: realmShelfHeading.boards, label: m.realm_boards_heading() },
+    { id: realmShelfHeading.publications, label: m.realm_published_heading() },
   ];
   return (
     <nav
@@ -28,9 +37,9 @@ export function CommunitySectionNavigation({ catalogueId, current }: { catalogue
             size="sm"
             aria-controls={id}
             className="h-auto min-h-6 max-w-full whitespace-normal text-start pointer-coarse:min-h-11"
-            onClick={(event) => {
+            onClick={() => {
               if (!current()) return;
-              const region = event.currentTarget.ownerDocument.getElementById(id);
+              const region = pageRoot.current?.querySelector<HTMLElement>(`[id="${id}"]`);
               region?.focus({ preventScroll: true });
               region?.scrollIntoView({ block: 'start' });
             }}

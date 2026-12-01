@@ -12,7 +12,7 @@ import type { ShelfLayout, ShelfSize } from '../shelf-params';
 import { importLibraryWorkHref } from './navigation';
 import type { ImportLibraryRow } from './presentation';
 import { ImportLibraryVote } from './vote';
-import { VndbAction } from '../personal-list-import/controls';
+import { ImportAction } from '../../features/import-review/controls';
 
 const density: Record<ShelfSize, CoverDensity> = { s: 'small', m: 'medium', l: 'large' };
 
@@ -72,7 +72,7 @@ export function ImportLibraryRows({
     },
   });
   const inspect = (row: ImportLibraryRow, index: number) => (
-    <VndbAction
+    <ImportAction
       type="button"
       variant="outline"
       aria-label={`${m.library_vndb_browse_inspect()}: ${m.library_member_occurrence({ title: row.title, position: index + 1 })}`}
@@ -87,7 +87,7 @@ export function ImportLibraryRows({
       }}
     >
       {m.library_vndb_browse_inspect()}
-    </VndbAction>
+    </ImportAction>
   );
 
   if (layout === 'table') {

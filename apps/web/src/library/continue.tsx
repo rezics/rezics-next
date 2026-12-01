@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useOperation } from '../kernel/exposure';
 import { sharedRatio } from '@rezics/ui/cover';
@@ -285,6 +286,10 @@ export function ContinueSection({
       ) : null}
       {result.state === 'loaded' && result.entries.length > 0 ? (
         <ContinueRow entries={result.entries} locale={locale} density={density} heading={false} />
+      ) : result.state === 'loaded' ? (
+        <div aria-busy={busy}>
+          <ResultEmptyState locale={locale} headingLevel={destination ? 2 : 3} title={message} />
+        </div>
       ) : (
         <div
           className="min-w-0 rounded-lg border border-border p-6 sm:p-8"

@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { CopyEditionPicker } from '../copy-edition-picker';
@@ -474,14 +475,19 @@ export function ArchiveRecoveryReview({
         <h3 id="recovery-selected-occurrences-title" className="font-semibold">
           {m.library_archive_recovery_notes_title()}
         </h3>
-        <ol className="grid max-h-[30rem] gap-3 overflow-auto rounded-lg border p-3">
+        <ImportBatchList ordered className="max-h-[30rem] overflow-auto">
           {[...selected.values()].map((row, index) => (
-            <li key={row.sourceOccurrenceId} className="grid gap-1 border-b pb-3 last:border-0 last:pb-0">
-              <p className="font-medium">
-                {m.library_archive_recovery_occurrence_number({ occurrence: index + 1 })} ·{' '}
-                {(row.sourceSubjectId && targets.get(row.sourceSubjectId)?.title) ||
-                  m.library_archive_present_title_unavailable()}
-              </p>
+            <ImportBatchItem
+              key={row.sourceOccurrenceId}
+              headingLevel={4}
+              title={
+                <>
+                  {m.library_archive_recovery_occurrence_number({ occurrence: index + 1 })} ·{' '}
+                  {(row.sourceSubjectId && targets.get(row.sourceSubjectId)?.title) ||
+                    m.library_archive_present_title_unavailable()}
+                </>
+              }
+            >
               <p className="h-auto whitespace-pre-wrap break-words text-sm">
                 <span className="font-medium">{noteLabel(row)}: </span>
                 {row.note ?? m.library_archive_recovery_note_none()}
@@ -492,9 +498,9 @@ export function ArchiveRecoveryReview({
                   : m.library_archive_recovery_order_unsupported()}
               </p>
               <EvidenceDetails value={row} />
-            </li>
+            </ImportBatchItem>
           ))}
-        </ol>
+        </ImportBatchList>
       </section>
 
       {review ? (

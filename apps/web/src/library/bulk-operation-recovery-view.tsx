@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import { useEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { searchWindowFocus } from '../search/search-window/focus';
@@ -208,15 +209,18 @@ export function LibraryBulkOperationRecoveryView({
           <time dateTime={operation.resultsExpireAt}>{operation.resultsExpireAt}</time>
         </dd>
       </dl>
-      <ol>
-        {read.outcomes.map((outcome) => (
-          <li key={outcome.ordinal}>
-            <span>{outcome.ordinal}</span> <span>{outcome.subjectId}</span> <span>{outcomeLabel(outcome)}</span>
-            {outcome.reason ? <span>{outcome.reason}</span> : null}
-          </li>
-        ))}
-      </ol>
-      {read.outcomes.length === 0 ? <p>{m.library_bulk_recovery_empty()}</p> : null}
+      {read.outcomes.length > 0 ? (
+        <ol>
+          {read.outcomes.map((outcome) => (
+            <li key={outcome.ordinal}>
+              <span>{outcome.ordinal}</span> <span>{outcome.subjectId}</span> <span>{outcomeLabel(outcome)}</span>
+              {outcome.reason ? <span>{outcome.reason}</span> : null}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <ResultEmptyState locale={getLocale()} headingLevel={2} title={m.library_bulk_recovery_empty()} />
+      )}
       <nav className="flex flex-wrap gap-2" aria-label={m.library_bulk_recovery_heading()}>
         {previous ? (
           <Button variant="outline" size="sm" disabled={busy} onClick={(event) => activate(event, previous)}>

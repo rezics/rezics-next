@@ -18,6 +18,7 @@ test('Manga departure retains private siblings and exact retries through recover
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
@@ -157,7 +158,9 @@ test('Manga departure retains private siblings and exact retries through recover
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
+          <PageVisitBinding>
+            <RouterProvider router={router} />
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -189,6 +192,7 @@ test('Manga departure retains private siblings and exact retries through recover
     expect(commands).toHaveLength(0);
     await enter(input('retained relation'), '');
     await click(field(property).querySelector<HTMLElement>('[role="checkbox"]')!);
+    await click(button(m.facts_review()));
     await submit();
     const original = commands[0]!,
       sealed = structuredClone(original);
@@ -232,6 +236,7 @@ test('Manga departure retains private siblings and exact retries through recover
     expect(unload()).toBe(false);
     await stage();
     await enter(input('+192'), '+241');
+    await click(button(m.facts_review()));
     await submit();
     await settle(() => finish({ ok: true, candidate: crypto.randomUUID(), session: 'confirmed' }));
     expect(unload()).toBe(false);
@@ -246,6 +251,7 @@ test('Manga departure retains private siblings and exact retries through recover
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(input('9780000000002')).toBeDefined();
     expect(unload()).toBe(true);
+    await click(button(m.facts_review()));
     await submit();
     const callerLate = finish;
     await settle(() => {

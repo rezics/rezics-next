@@ -433,6 +433,7 @@ export function CoverPreview({ ratio, label, children }: { ratio: CoverRatio; la
           role="list"
           aria-label={label}
           tabIndex={narrow ? 0 : undefined}
+          onKeyDown={narrow ? scrollToCoverRowEdge : undefined}
           data-slot="cover-preview"
           className={cn(
             'grid min-w-0 gap-2',

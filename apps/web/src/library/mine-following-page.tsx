@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import type { FollowingKind } from './following-kind-navigation/address';
 import {
   acceptFollowingWindow,
@@ -14,7 +15,6 @@ import {
 } from './following-kind-navigation/window-history';
 import { Exposure, useOperation } from '../kernel/exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from '@rezics/ui/shadcn/empty';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -729,19 +729,17 @@ function MineFollowingPageState({
           );
         })}
       </ul>
-    ) : !addressRejected && !page.forbidden && page.signedIn ? (
-      <Empty>
-        <EmptyHeader>
-          <EmptyDescription>
-            {firstPageEmpty ? m.library_following_empty() : m.library_following_page_empty()}
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <a href={`/${getLocale()}/search`} className={buttonVariants({ variant: 'outline' })}>
+    ) : !addressRejected && !page.forbidden && page.signedIn && !status ? (
+      <ResultEmptyState
+        locale={locale}
+        headingLevel={2}
+        title={firstPageEmpty ? m.library_following_empty() : m.library_following_page_empty()}
+        actions={
+          <a href={`/${locale}/search`} className={buttonVariants({ variant: 'outline' })}>
             {m.search_heading()}
           </a>
-        </EmptyContent>
-      </Empty>
+        }
+      />
     ) : null;
   const windowNavigation =
     !addressRejected && !page.forbidden && page.signedIn && (nextCursor || restart || navigation?.previous) ? (

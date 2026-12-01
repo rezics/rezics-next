@@ -52,6 +52,20 @@ saved-query result-window navigation. `CollectionMembersStatus` presents prepara
 announcement semantics. Curated reload still uses its active read fence, and dynamic results keep their bounded retry
 and filter feedback.
 
+Both readers put the admitted refinement and list or grid control in the same toolbar. A rejected address has
+one clear action that returns to the first window while preserving display and directory return context. An empty
+later or continuable window keeps recovery with its paging controls. Filtered add, removal and state actions
+use the same command group, with the exact source and current-viewer fence supplied by the reader.
+The public Collection directory uses Search's public result window for admitted rows and honest sparse or empty reads.
+
+Private reading and inventory lists use the same compact empty-result presentation for admitted windows. The owner
+still distinguishes first-use, filtered and continuable empty reads and supplies recovery. Following with an
+unavailable or preparing read keeps the corresponding read status visible until the observation settles.
+
+My Collections and its saved-query section share the Collection directory row. A saved-query row supplies the
+exact result address and owner rule action, while its compact identity omits membership summaries. The directory
+uses the shared layout selector and preserves the current cursor when switching rows and previews.
+
 | Reader task and callers | Existing components and migration |
 | --- | --- |
 | Read a Collection at `/collections/$id` as a visitor or curator, or visit a built-in or saved query | Use the shared header and member status first. Both readers already mount `CollectionReadMembers` with `MemberReadingItem` and `MemberReadingDetail`. Keep the curator workbench and its occurrence IDs, draft order, receipts and Undo with the curated editor. |

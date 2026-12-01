@@ -167,6 +167,3 @@ export function ContentEditionReader({
     </article>
   );
 }
-
-// Pages and the served route consume this same reading region; AppShell owns the one page main.
-export const ContentEditionPage = ContentEditionReader;

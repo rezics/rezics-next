@@ -147,12 +147,18 @@ function waitForHeadingFocus() {
     return document.activeElement === heading ? heading : null;
   }, 'chapter heading focus');
 }
-function button(label: string, exact = true) {
-  const result = [...host.querySelectorAll<HTMLButtonElement>('button')].find((element) =>
+function findReaderButton(label: string, exact = true) {
+  return [...host.querySelectorAll<HTMLButtonElement>('button')].find((element) =>
     exact ? element.textContent === label : element.textContent?.startsWith(label),
   );
+}
+function button(label: string, exact = true) {
+  const result = findReaderButton(label, exact);
   expect(result).toBeDefined();
   return result!;
+}
+function waitForReaderButton(label: string) {
+  return waitForReader(() => findReaderButton(label), label);
 }
 async function click(element: HTMLElement) {
   await act(async () => {
@@ -371,9 +377,9 @@ test('siblings, collapse/reopen and a failed branch leave the exact current chap
     },
   });
   const partButton = () => button(`${m.book_reader_contents()} · Part I · The journey`);
-  await click(partButton());
-  await click(button(`${m.book_reader_contents()} · The observatory`));
-  await click(button(`${m.book_reader_open_chapter()} · Dawn / 黎明`));
+  await click(await waitForReaderButton(`${m.book_reader_contents()} · Part I · The journey`));
+  await click(await waitForReaderButton(`${m.book_reader_contents()} · The observatory`));
+  await click(await waitForReaderButton(`${m.book_reader_open_chapter()} · Dawn / 黎明`));
   // The contents canvas and the chapter's shell navigation are distinct DOM surfaces.
   const article = await waitForChapter('The keeper opened the eastern shutters.');
   const part = partButton();
@@ -444,8 +450,9 @@ test('opening another contents branch does not rerender already revealed chapter
       return null;
     },
   });
-  await click(button(`${m.book_reader_contents()} · Part I · The journey`));
-  await click(button(`${m.book_reader_contents()} · The observatory`));
+  await click(await waitForReaderButton(`${m.book_reader_contents()} · Part I · The journey`));
+  await click(await waitForReaderButton(`${m.book_reader_contents()} · The observatory`));
+  await waitForReaderButton(`${m.book_reader_open_chapter()} · Dawn / 黎明`);
   expect(firstChapterRenders).toBeGreaterThan(0);
   const previous = firstChapterRenders;
   await click(
@@ -453,7 +460,7 @@ test('opening another contents branch does not rerender already revealed chapter
       `${m.book_reader_contents()} · Part II · The coast, the town, and the long way home / 海岸、町、そして帰り道`,
     ),
   );
-  expect(host.textContent).toContain('The harbor at low water / 退潮後的港口');
+  await waitForReaderButton(`${m.book_reader_open_chapter()} · The harbor at low water / 退潮後的港口`);
   expect(firstChapterRenders - previous).toBe(0);
 });
 
@@ -1155,8 +1162,8 @@ test('native host uses the admitted current title with frozen exact targets and 
     },
     visit.address,
   );
+  await waitForChapter('The keeper opened the eastern shutters.');
   expect(host.querySelector('header > p')?.textContent).toBe(title!);
-  expect(host.querySelector('article')?.textContent).toContain('The keeper opened the eastern shutters.');
   const current = await api.catalogue(ids.catalogue, { kind: 'publication' });
   if (current.state !== 'ready') throw new Error('Expected current publication');
   for (const refused of [
@@ -1237,6 +1244,8 @@ test('the default production route reads native contents and exact chapters, the
   const { createRootRoute, createRouter, createMemoryHistory, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
   const { observeHostedBookVisit } = await import('../src/books/reader/visit');
+  const { hostedBookHref } = await import('../src/books/reader/address');
+  const workReturn = `/en/subjects/${ids.author}/the-observatory/contents?node=series-works&cursor=series%2Fpage%3D2#series-works`;
   const actualVisit = { ...(await import('../src/books/reader/native-visit')) };
   const actualRead = { ...(await import('../src/books/reader/native-read')) };
   const book = createIllustrativeHostedBook('failed-page');
@@ -1298,7 +1307,7 @@ test('the default production route reads native contents and exact chapters, the
       ),
     });
     const child = Route.update({ getParentRoute: () => parent, path: '/books/$id/read', id: '/books/$id/read' });
-    const history = createMemoryHistory({ initialEntries: [`/en/books/${ids.catalogue}/read`] });
+    const history = createMemoryHistory({ initialEntries: [hostedBookHref(ids.catalogue, 'en', { workReturn })] });
     const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
     const router = createRouter({
       routeTree: parent.addChildren([child]),
@@ -1322,6 +1331,7 @@ test('the default production route reads native contents and exact chapters, the
       expect(anchor).toBeDefined();
       return anchor!;
     };
+    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
     await click(button(`${m.book_reader_contents()} · Part I · The journey`));
     await click(button(`${m.book_reader_contents()} · The observatory`));
     await click(button(m.book_reader_more()));
@@ -1331,10 +1341,12 @@ test('the default production route reads native contents and exact chapters, the
     const chapterLink = link(`${m.book_reader_open_chapter()} · Dawn, an echo / 再読`);
     expect(new URL(chapterLink.href).searchParams.get('returnParent')).toBe(ids.nested);
     expect(new URL(chapterLink.href).searchParams.get('returnCursor')).toBe(illustrativeBookCursor);
+    expect(new URL(chapterLink.href).searchParams.get('workReturn')).toBe(workReturn);
     await click(chapterLink);
-    expect(host.querySelector('article')?.textContent).toContain('The keeper opened the eastern shutters.');
+    await waitForChapter('The keeper opened the eastern shutters.');
+    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
     expect(sourceReads.at(-1)?.address).toEqual(await book.chapter(true));
-    expect(document.activeElement).toBe(host.querySelector('h1'));
+    await waitForHeadingFocus();
     const beforeBack = sourceReads.length;
     title = undefined;
     await act(async () => {
@@ -1359,6 +1371,7 @@ test('the default production route reads native contents and exact chapters, the
       selection: (await book.chapter(true)).selection,
     });
     expect(document.activeElement?.getAttribute('aria-current')).toBe('location');
+    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
     expect(hostReads).toHaveLength(sourceReads.length - 4); // Branch reads never replace route admission.
     expect(pointReads).toHaveLength(hostReads.length);
     expect(

@@ -4,7 +4,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ImportSourceOutcome } from '../rich-private-entry/source-confirm';
 import type { BangumiOutcome, BangumiRowMeta, BangumiLabelPanelState } from './contract';
-import { BangumiAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { BangumiLabelOutcomes } from './labels';
 import { bangumiOutcomeLabel } from './meaning';
 import { BangumiCurrentFacts, BangumiScoreOutcomeView } from './score';
@@ -50,9 +50,9 @@ function Outcome({
       ) : null}
       {acknowledged && row?.target ? (
         <div className="mt-3 space-y-2">
-          <BangumiAction type="button" variant="outline" disabled={busy} onClick={() => onInspect(outcome.ordinal)}>
+          <ImportAction type="button" variant="outline" disabled={busy} onClick={() => onInspect(outcome.ordinal)}>
             {inspected ? m.library_bangumi_refresh_current() : m.library_bangumi_inspect_current()}
-          </BangumiAction>
+          </ImportAction>
           <BangumiCurrentFacts entry={row.entryReadback} vote={row.voteReadback} />
         </div>
       ) : null}
@@ -124,16 +124,16 @@ export function BangumiResultPage({
         ))}
       </ImportBatchList>
       <div className="flex flex-wrap gap-3">
-        <BangumiAction type="button" variant="outline" disabled={busy} onClick={onReview}>
+        <ImportAction type="button" variant="outline" disabled={busy} onClick={onReview}>
           {m.library_bangumi_return_review()}
-        </BangumiAction>
-        <BangumiAction type="button" variant="outline" disabled={busy} onClick={onRefresh}>
+        </ImportAction>
+        <ImportAction type="button" variant="outline" disabled={busy} onClick={onRefresh}>
           {m.library_bangumi_fresh_read()}
-        </BangumiAction>
+        </ImportAction>
         {canRetry ? (
-          <BangumiAction type="button" disabled={busy} onClick={onRetry}>
+          <ImportAction type="button" disabled={busy} onClick={onRetry}>
             {m.library_bangumi_retry_command()}
-          </BangumiAction>
+          </ImportAction>
         ) : null}
         <a href={`/${locale}/library`} className={buttonVariants({ variant: 'link' })}>
           {m.library_bangumi_return_library()}
