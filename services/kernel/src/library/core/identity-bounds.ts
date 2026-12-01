@@ -234,6 +234,24 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
     );
   }
 
+  function eventFenceBound(sql: string, values: readonly unknown[], eventType: string): Bound | undefined {
+    if (values.length !== expectedBindCount(sql) || !absentJson(values[3]) || !absentJson(values[4])) return undefined;
+    const events = typeof values[1] === 'string' ? JSON.parse(values[1]) : values[1];
+    if (!Array.isArray(events) || events.length !== 1 || events[0]?.type !== eventType) return undefined;
+    return one(sql, values, 2, 2, 1, 64);
+  }
+
+  function sourceWithdrawalFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
+    if (!Array.isArray(values) || !catalog.selectedBindCeiling(sql, values)) return undefined;
+    let value: Bound | undefined;
+    if (commandControl(sql, catalog.fence)) {
+      value = eventFenceBound(sql, values, 'com.rezics.semantic.identity-scope.retirement.v1');
+    } else if (equal(sql, sqlOf(catalog.commit)) && values[2] === 'identity-scope-cancellation') {
+      value = one(sql, values, 2, 2, 1, 64);
+    }
+    return value ? workDimensions(value) : undefined;
+  }
+
   function nativeOperationBound(sql: string, values: readonly unknown[], work?: IdentityWorkHandle): Bound | undefined {
     if (!Array.isArray(values)) return undefined;
     if (catalog.basisQueries.some((item) => equal(item.sql, sql))) return sourceBasisBound(sql, values);
@@ -258,17 +276,8 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
     if (equal(sql, sqlOf(catalog.partition))) return point(1, 1, 1, 256, 0, 1);
     if (equal(sql, sqlOf(catalog.account))) return point(1, 1, 0, 64, 0, 1);
     if (commandControl(sql, catalog.noEffectFence) && absentJson(values[2])) return point(1, 1, 1, 64, 0, 1);
-    if (commandControl(sql, catalog.fence) && absentJson(values[3]) && absentJson(values[4])) {
-      if (values.length !== expectedBindCount(sql)) return undefined;
-      const events = typeof values[1] === 'string' ? JSON.parse(values[1]) : values[1];
-      if (
-        !Array.isArray(events) ||
-        events.length !== 1 ||
-        events[0]?.type !== 'com.rezics.semantic.identity-epoch.admitted.v1'
-      )
-        return undefined;
-      return point(2, 2, 1, 64);
-    }
+    if (commandControl(sql, catalog.fence))
+      return eventFenceBound(sql, values, 'com.rezics.semantic.identity-epoch.admitted.v1');
     if (
       equal(sql, sqlOf(catalog.commit)) &&
       (values[2] === 'library-private-follow-counts' || values[2] === 'identity-scope-registration')
@@ -397,6 +406,7 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
       const value = nativeOperationBound(sql, values, work);
       return value ? workDimensions(value) : undefined;
     },
+    sourceWithdrawalFootprint,
     selectedFootprint(sql: string, values: readonly unknown[]) {
       const value = selectedBound(sql, values);
       return value ? workDimensions(value) : undefined;

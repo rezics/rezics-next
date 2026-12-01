@@ -27,6 +27,7 @@ import insert from './identity-early-tombstone-ticket-insert.sql';
 import readWithdrawal from './identity-early-tombstone-withdrawal-read.sql';
 import readAdoption from './identity-early-tombstone-adoption-read.sql';
 import insertAdoption from './identity-early-tombstone-adoption-insert.sql';
+import { librarySourceWithdrawalFootprint } from './identity-native-bounds.ts';
 import {
   digestLibraryIdentityValue,
   equalLibraryIdentityValue,
@@ -288,7 +289,7 @@ export async function retainLibraryEarlyTombstoneTicket(
           ],
         };
       },
-      libraryEarlyTombstoneFootprint,
+      (sql, values) => libraryEarlyTombstoneFootprint(sql, values) ?? librarySourceWithdrawalFootprint(sql, values),
     );
     if (result === 'withdrawn') return true;
     if (result && 'withdrawal' in result && prior && receiptKey) {
