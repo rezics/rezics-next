@@ -18,20 +18,6 @@ export type ProposalRecoveryRead =
   | { kind: 'ready'; proposals: WithdrawnProposal[]; next: string | null; session?: string }
   | { kind: 'denied' | 'invalid' | 'unavailable' };
 
-type WithdrawnProposalsClient = {
-  accounts: (params: { accountId: string }) => {
-    catalogue: {
-      'withdrawn-proposals': {
-        get: (options: {
-          headers: Record<string, string>;
-          query: { limit: number; cursor?: string };
-          fetch: Pick<RequestInit, 'cache' | 'credentials' | 'redirect'>;
-        }) => Promise<{ status: number; data?: unknown; headers: HeadersInit }>;
-      };
-    };
-  };
-};
-
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -90,9 +76,7 @@ export async function readWithdrawnProposals(
   request: ProposalRecoveryRequest,
 ): Promise<ProposalRecoveryRead> {
   try {
-    const endpoint = (client as unknown as WithdrawnProposalsClient).accounts({ accountId }).catalogue[
-      'withdrawn-proposals'
-    ];
+    const endpoint = client.accounts({ accountId }).catalogue['withdrawn-proposals'];
     const response = await endpoint.get({
       headers: { authorization, ...(request.session ? { 'rezics-session-token': request.session } : {}) },
       query: { limit: pageSize, ...(request.cursor ? { cursor: request.cursor } : {}) },
