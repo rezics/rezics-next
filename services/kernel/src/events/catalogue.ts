@@ -11,7 +11,7 @@ import { FOOTPRINT_EVENTS } from '../footprint/events.ts';
 import { LIBRARY_EVENTS } from '../library/events.ts';
 import { launcherEvents } from '../launcher/events.ts';
 import { RATING_EVENTS } from '../rating/events.ts';
-import { SEMANTIC_EVENTS } from '../semantic/events.ts';
+import { IDENTITY_SCOPE_PREARM_EVENTS, SEMANTIC_EVENTS } from '../semantic/events.ts';
 import { SEARCH_IDENTITY_EVENTS } from '../search/identity-epoch-participant-events.ts';
 
 const UUID = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
@@ -43,6 +43,7 @@ function productEventTypes() {
         ...launcherEvents(),
         ...RATING_EVENTS(),
         ...SEMANTIC_EVENTS,
+        ...IDENTITY_SCOPE_PREARM_EVENTS,
         ...SEARCH_IDENTITY_EVENTS,
         'com.rezics.definitions.published.v1': Type.Object({ digest }, { additionalProperties: false }),
         'com.rezics.definitions.activated.v1': Type.Object(

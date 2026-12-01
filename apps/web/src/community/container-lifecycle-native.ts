@@ -13,7 +13,9 @@ const version = v.pipe(
   v.regex(/^(0|[1-9][0-9]{0,18})$/),
   v.check((value) => /^(0|[1-9][0-9]{0,18})$/.test(value) && BigInt(value) <= 9223372036854775807n),
 );
-const target = v.strictObject({ kind: v.picklist(['space', 'realm']), id });
+export const containerLifecycleTargetSchema = v.strictObject({ kind: v.picklist(['space', 'realm']), id });
+export const lifecycleRestoredRevisionSchema = v.strictObject({ head: id, version });
+const target = containerLifecycleTargetSchema;
 export const lifecycleReadSchema = v.strictObject({ target, contextId: v.optional(v.nullable(id)) });
 export const lifecycleCommandSchema = v.strictObject({
   target,
@@ -59,6 +61,13 @@ function sameLifecycle(a: NativeLifecycle, b: NativeLifecycle) {
   );
 }
 
+function readNativeLifecycle(client: KernelClient, anchor: ContainerTarget, authorization: string) {
+  const auth = { headers: { authorization }, fetch: { cache: 'no-store' } } as const;
+  return anchor.kind === 'space'
+    ? client.spaces({ spaceId: anchor.id }).lifecycle.get(auth)
+    : client.realms({ realmId: anchor.id }).lifecycle.get(auth);
+}
+
 /** Generated mounted methods only. Native flags decide role, remover, clock and platform eligibility. */
 export function nativeContainerLifecycleAdapter(
   client: KernelClient,
@@ -66,11 +75,7 @@ export function nativeContainerLifecycleAdapter(
   locale: string,
 ): ContainerLifecycleAdapter {
   const auth = { headers: { authorization } };
-  async function lifecycle(anchor: ContainerTarget) {
-    return anchor.kind === 'space'
-      ? client.spaces({ spaceId: anchor.id }).lifecycle.get(auth)
-      : client.realms({ realmId: anchor.id }).lifecycle.get(auth);
-  }
+  const lifecycle = (anchor: ContainerTarget) => readNativeLifecycle(client, anchor, authorization);
   async function ordinary(anchor: ContainerTarget): Promise<Observation | null> {
     if (anchor.kind === 'realm') {
       const response = await client.realms({ realmId: anchor.id }).get(auth);
@@ -255,6 +260,82 @@ export function nativeContainerLifecycleAdapter(
         contextId,
         href: `/${locale}/realms/${encodeURIComponent(final.realmId)}`,
       };
+    },
+  };
+}
+
+/** A fresh recovery visit carries only a target. Native advice and the exact command own authorization. */
+export function nativeContainerRecoveryAdapter(
+  client: KernelClient,
+  authorization: string,
+  locale: string,
+): ContainerLifecycleAdapter {
+  const auth = { headers: { authorization }, fetch: { cache: 'no-store' } } as const;
+  const lifecycle = (anchor: ContainerTarget) => readNativeLifecycle(client, anchor, authorization);
+  const commands = nativeContainerLifecycleAdapter(client, authorization, locale);
+  async function ordinaryBinding(anchor: ContainerTarget, head: string) {
+    if (anchor.kind === 'realm') {
+      const read = await client.realms({ realmId: anchor.id }).get(auth);
+      const realm = read.error ? undefined : read.data?.realm;
+      return realm?.realmId === anchor.id && realm.state === 'active' && realm.headRevisionId === head
+        ? realm.contextId
+        : null;
+    }
+    const read = await client.spaces({ spaceId: anchor.id }).get(auth);
+    const space = read.error ? undefined : read.data?.space;
+    return space?.spaceId === anchor.id && space.state === 'active' && space.headRevisionId === head
+      ? space.address
+      : null;
+  }
+  return {
+    async read(anchor) {
+      const response = await lifecycle(anchor);
+      if (response.error || !response.data || !matches(response.data.container, anchor)) return { kind: 'unavailable' };
+      const container = response.data.container;
+      return {
+        kind: 'ready',
+        snapshot: {
+          target: anchor,
+          head: container.headRevisionId,
+          version: container.version,
+          state: container.state,
+          contextId: null,
+          actions: container.state === 'removed' && container.mayRestore ? ['restore'] : [],
+        },
+      };
+    },
+    async change(intent) {
+      if (intent.action !== 'restore' || intent.contextId !== null)
+        return { kind: 'refused', status: 400, code: 'invalid_request' };
+      return commands.change(intent);
+    },
+    async destination(anchor, contextId, restored) {
+      if (contextId !== null || !restored) return { kind: 'unavailable' };
+      const binding = await ordinaryBinding(anchor, restored.head);
+      if (!binding) return { kind: 'unavailable' };
+      if (anchor.kind === 'realm') {
+        const context = await client.contexts({ id: binding }).get(auth);
+        if (context.error || context.data?.context.id !== binding) return { kind: 'unavailable' };
+      } else {
+        const address = await client.spaceAddresses({ address: binding }).get(auth);
+        if (address.error || address.data?.spaceId !== anchor.id) return { kind: 'unavailable' };
+      }
+      const final = await lifecycle(anchor);
+      const container = final.error ? undefined : final.data?.container;
+      if (
+        !container ||
+        !matches(container, anchor) ||
+        container.state !== 'active' ||
+        container.headRevisionId !== restored.head ||
+        container.version !== restored.version
+      )
+        return { kind: 'unavailable' };
+      if ((await ordinaryBinding(anchor, restored.head)) !== binding) return { kind: 'unavailable' };
+      const href =
+        anchor.kind === 'realm'
+          ? `/${locale}/realms/${encodeURIComponent(anchor.id)}`
+          : `/${locale}/spaces/${encodeURIComponent(binding)}`;
+      return { kind: 'available', target: anchor, contextId: null, href };
     },
   };
 }

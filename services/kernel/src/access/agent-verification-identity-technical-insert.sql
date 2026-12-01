@@ -14,11 +14,11 @@ FROM core.partition p JOIN input USING(partition_no)
 JOIN core.agent_identity_inventory i ON i.partition_no=input.partition_no
  AND i.source_route=input.route AND i.source_account_id=input.account_id
  AND i.source_direction=input.direction AND i.source_receipt_id=input.receipt_id
-CROSS JOIN core.history_family_domain d
-WHERE p.write_state='active' AND d.singleton
+JOIN dbos.workflow_writer_fence_domain r ON r.singleton AND r.restore_generation=i.restore_generation
+WHERE p.write_state='active' AND p.moved_to IS NULL
  AND i.state='sealed' AND i.producer_version=1 AND i.conversion_coverage='native-receipt-outbox/v1'
- AND i.native_writer_state='closed' AND i.receiver_epoch=p.epoch AND i.domain_generation=d.generation
+ AND i.native_writer_state='closed' AND i.receiver_epoch=p.epoch AND i.source_epoch=p.epoch
  AND (i.source_digest,i.source_epoch,i.source_position,i.source_transaction_id)=
   (input.source_digest,input.source_epoch,input.source_position,input.source_transaction_id)
-FOR SHARE OF i,p,d
+FOR SHARE OF i,p,r
 RETURNING *;
