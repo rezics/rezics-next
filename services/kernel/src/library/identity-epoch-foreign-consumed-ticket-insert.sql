@@ -1,13 +1,19 @@
+WITH input AS NOT MATERIALIZED (
+  SELECT $1::integer AS home,$2::uuid AS job_id,$3::bigint AS job_epoch,$4::uuid AS generation,
+         $5::bigint AS sequence,$6::uuid AS copy_transaction,$7::jsonb AS source_finish,$8::jsonb AS source_ready,
+         $9::text AS seal_digest,$10::text AS manifest_digest,$11::uuid AS transaction_id
+)
 INSERT INTO library.identity_epoch_foreign_consumed_ticket
  (partition_no,job_id,job_epoch,generation,sequence,copy_transaction_id,
   source_finish,source_ready,seal_digest,driver_manifest_digest,transaction_id)
-SELECT n.partition_no,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,n.transaction_id
-FROM semantic.identity_epoch_native_commit n
-WHERE (n.partition_no,n.transaction_id)=($1,$11)
+SELECT n.partition_no,i.job_id,i.job_epoch,i.generation,i.sequence,i.copy_transaction,
+       i.source_finish,i.source_ready,i.seal_digest,i.manifest_digest,n.transaction_id
+FROM input i,semantic.identity_epoch_native_commit n
+WHERE (n.partition_no,n.transaction_id)=(i.home,i.transaction_id)
   AND n.purpose='library-private-follow-counts' AND n.xmin=pg_current_xact_id()::xid
-  AND $5::bigint=1+COALESCE((
+  AND i.sequence=1+COALESCE((
     SELECT r.sequence FROM library.identity_epoch_foreign_consumed_ticket r
-    WHERE (r.partition_no,r.job_id,r.job_epoch,r.generation)=($1,$2,$3,$4)
+    WHERE (r.partition_no,r.job_id,r.job_epoch,r.generation)=(i.home,i.job_id,i.job_epoch,i.generation)
     ORDER BY r.sequence DESC LIMIT 1
   ),0)
 RETURNING transaction_id;

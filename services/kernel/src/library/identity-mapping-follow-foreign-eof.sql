@@ -1,20 +1,25 @@
 -- The owner EOF was independently read after releasing the original home.
 -- This copy suppresses repeat dispatch. It does not resolve the original handoff.
-WITH admitted AS MATERIALIZED (
+WITH input AS NOT MATERIALIZED (
+  SELECT $1::integer AS home,$2::uuid AS job_id,$3::bigint AS job_epoch,$4::integer AS unit,
+         $5::uuid AS transaction_id,$6::integer AS owner,$7::integer AS eof_epoch,
+         $8::bigint AS eof_position,$9::uuid AS eof_transaction
+), admitted AS MATERIALIZED (
   SELECT j.partition_no,j.job_id,j.epoch
   FROM semantic.identity_epoch_job j
   JOIN semantic.identity_epoch_control c
     ON (c.partition_no,c.pending_job,c.pending_epoch)=(j.partition_no,j.job_id,j.epoch)
-  WHERE (j.partition_no,j.job_id,j.epoch)=($1,$2,$3) AND j.state='pending'
+  CROSS JOIN input i
+  WHERE (j.partition_no,j.job_id,j.epoch)=(i.home,i.job_id,i.job_epoch) AND j.state='pending'
   FOR UPDATE OF j
 )
 UPDATE library.identity_epoch_mapping_follow_original_handoff h
 SET enrollment_xid=COALESCE(h.enrollment_xid,h.xmin),
-    owner_eof_epoch=COALESCE(h.owner_eof_epoch,$7),owner_eof_position=COALESCE(h.owner_eof_position,$8),
-    owner_eof_transaction_id=COALESCE(h.owner_eof_transaction_id,$9),old_target_dispatch_complete=true
-FROM admitted j
-WHERE (h.partition_no,h.job_id,h.job_epoch,h.unit)=(j.partition_no,j.job_id,j.epoch,$4)
-  AND h.transaction_id=$5 AND h.mapping_partition=$6 AND NOT h.old_target_dispatch_complete
+    owner_eof_epoch=COALESCE(h.owner_eof_epoch,i.eof_epoch),owner_eof_position=COALESCE(h.owner_eof_position,i.eof_position),
+    owner_eof_transaction_id=COALESCE(h.owner_eof_transaction_id,i.eof_transaction),old_target_dispatch_complete=true
+FROM admitted j,input i
+WHERE (h.partition_no,h.job_id,h.job_epoch,h.unit)=(j.partition_no,j.job_id,j.epoch,i.unit)
+  AND h.transaction_id=i.transaction_id AND h.mapping_partition=i.owner AND NOT h.old_target_dispatch_complete
   AND (h.owner_eof_transaction_id IS NULL OR
-       (h.owner_eof_epoch,h.owner_eof_position,h.owner_eof_transaction_id)=($7,$8,$9))
+       (h.owner_eof_epoch,h.owner_eof_position,h.owner_eof_transaction_id)=(i.eof_epoch,i.eof_position,i.eof_transaction))
 RETURNING h.unit;

@@ -1,7 +1,9 @@
 -- Mapping owns the immutable ordinal stream. One index seek reads the next original.
 -- A missing applied locator for that next original must remain visible and fail closed.
-WITH completed AS MATERIALIZED (
-  SELECT h.partition_no,h.job_id,h.unit,n.transaction_id,n.epoch,n.position
+WITH input AS NOT MATERIALIZED (
+  SELECT $1::integer AS home,$2::uuid AS job_id,$3::bigint AS job_epoch,$4::integer AS after_unit
+), completed AS MATERIALIZED (
+  SELECT h.partition_no,h.job_id,h.unit,n.transaction_id,n.epoch,n.position,i.after_unit
   FROM semantic.identity_epoch_mapping_head h
   JOIN semantic.identity_epoch_job j USING(partition_no,job_id)
   JOIN semantic.identity_epoch_control control
@@ -16,9 +18,10 @@ WITH completed AS MATERIALIZED (
    AND n.xmin=step.xmin AND n.xmin=h.xmin AND n.purpose='mapping'
   JOIN core.partition own ON own.partition_no=n.partition_no AND own.epoch=n.epoch
    AND own.position>=n.position AND own.write_state='active' AND own.moved_to IS NULL
-  WHERE (j.partition_no,j.job_id,j.epoch)=($1,$2,$3) AND j.state='pending'
+  CROSS JOIN input i
+  WHERE (j.partition_no,j.job_id,j.epoch)=(i.home,i.job_id,i.job_epoch) AND j.state='pending'
     AND h.follow_enrolled_through=h.unit AND h.frontier->'after'->>1='complete'
-    AND $4::integer BETWEEN 0 AND h.unit
+    AND i.after_unit BETWEEN 0 AND h.unit
     AND n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
 )
 SELECT h.unit AS complete_unit,h.transaction_id::text AS complete_transaction,h.epoch AS complete_epoch,
@@ -30,7 +33,7 @@ LEFT JOIN LATERAL (
   SELECT unit,home,follow_original,follow_previous_terminal,follow_terminal
   FROM semantic.identity_epoch_mapping_plan p
   WHERE (p.partition_no,p.job_id)=(h.partition_no,h.job_id)
-    AND p.follow_original IS NOT NULL AND p.unit>$4 AND p.unit<=h.unit
+    AND p.follow_original IS NOT NULL AND p.unit>h.after_unit AND p.unit<=h.unit
   ORDER BY p.unit
   LIMIT 1
 ) p ON true

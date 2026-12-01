@@ -13,7 +13,7 @@ WITH pending AS MATERIALIZED (
   WHERE (j.partition_no,j.job_id,j.epoch)=($1,$2,$3) AND j.state='pending'
   FOR UPDATE OF j
 ), next AS MATERIALIZED (
-  SELECT j.dispatch_after_unit,j.scope_digest,q.*
+  SELECT j.partition_no,j.job_id,j.dispatch_after_unit,j.scope_digest,q.*
   FROM pending j
   CROSS JOIN LATERAL (
     (SELECT h.unit,h.original,h.previous_terminal,h.terminal,h.mapping_partition,h.mapping_epoch,h.mapping_position,
@@ -34,7 +34,7 @@ SELECT x.dispatch_after_unit,x.scope_digest,x.unit,x.original::text,x.previous_t
        x.mapping_partition,x.mapping_epoch,x.mapping_position::text,x.mapping_transaction_id::text,x.transaction_id::text,
        n.transaction_id IS NOT NULL AND r.native_transaction_id IS NOT NULL AS verified
 FROM next x
-LEFT JOIN core.partition own ON own.partition_no=$1 AND own.write_state='active' AND own.moved_to IS NULL
+LEFT JOIN core.partition own ON own.partition_no=x.partition_no AND own.write_state='active' AND own.moved_to IS NULL
 LEFT JOIN semantic.identity_epoch_native_commit n
   ON (n.partition_no,n.transaction_id)=(own.partition_no,x.transaction_id)
   AND n.xmin=x.enrollment_xid AND n.purpose='library-private-follow-counts'
@@ -42,5 +42,5 @@ LEFT JOIN semantic.identity_epoch_native_commit n
   AND n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
 LEFT JOIN semantic.identity_epoch_effect_receipt r
  ON (r.partition_no,r.job_id,r.step,r.effect_key,r.native_partition,r.native_epoch,r.native_position,r.native_transaction_id)
-   =($1,$2,'mapping',x.unit::text,x.mapping_partition,x.mapping_epoch,x.mapping_position,x.mapping_transaction_id)
+   =(x.partition_no,x.job_id,'mapping',x.unit::text,x.mapping_partition,x.mapping_epoch,x.mapping_position,x.mapping_transaction_id)
  AND r.kind='add';
