@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { digestLibraryIdentityValue } from '../../src/library/identity-native-planner.ts';
+import { digestLibraryIdentityValue, libraryIdentityPlanKey } from '../../src/library/identity-native-planner.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   createNativeLibrarySourceCustody,
@@ -43,6 +43,7 @@ import {
   withIdentitySourceConsumerMaintenance,
 } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import type { IdentityScopeKey, IdentityScopeObservation } from '../../src/semantic/identity-scope-types.ts';
+import { withReadStatement } from '../../src/semantic/read.ts';
 import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
 import { epochFixture, digest, release, type EpochFixture } from './support/identity-epoch.ts';
 import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
@@ -682,15 +683,61 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
     }
     expect((await identityEpochStore().readJob(f.pool, job))?.mapping?.state).toBe('complete');
     let ready: IdentityScopeObservation | null = null;
+    let lastRepair: Awaited<ReturnType<typeof advanceScheduledIdentityScopeRepair>> | undefined;
     for (let turn = 0; turn < 120; turn++) {
       const repair = await advanceScheduledIdentityScopeRepair({ pool: f.pool, env: {} }, key);
+      lastRepair = repair;
       if (repair.status === 'repaired' && repair.observation) {
         ready = repair.observation;
         break;
       }
     }
-    expect(ready?.captureId).toBe(registered.captureId);
     const source = identityScopeAddress(key);
+    let readinessDetails: string | undefined;
+    if (ready?.captureId !== registered.captureId) {
+      const progressRead = {
+        text: `SELECT s.state AS "scopeState",s.active,s.revision::text AS "scopeRevision",
+          a.state AS "attemptState",a.revision::text AS "attemptRevision",
+          c.version::text AS "completionVersion",c.complete,c.seal IS NOT NULL AS "completionSealed",
+          c.library_pending_claim_digest IS NOT NULL AS "completionHasClaim",
+          p.state AS "planState",p.phase AS "planPhase",p.driver AS "planDriver",p.version::text AS "planVersion",
+          p.after_subject IS NOT NULL AS "planHasCursor",p.foreign_readback->>'state' AS "rawState",
+          p.foreign_readback->'ownerWinner'->>'state' AS "winnerState"
+        FROM semantic.identity_scope_summary s
+        LEFT JOIN semantic.identity_scope_attempt a
+          ON (a.partition_no,a.source_key,a.scope_id,a.registration,a.job_id,a.job_epoch)
+            =(s.partition_no,s.source_key,s.scope_id,s.registration,$5,$6)
+        LEFT JOIN semantic.identity_scope_completion c
+          ON (c.partition_no,c.source_key,c.scope_id,c.registration,c.job_id,c.job_epoch,c.capture_id)
+            =(s.partition_no,s.source_key,s.scope_id,s.registration,$5,$6,s.capture_id)
+        LEFT JOIN library.identity_scope_plan p
+          ON (p.route,p.collection_id,p.plan_key,p.job_id,p.job_epoch,p.capture_id)
+            =($7,$8,$9,$5,$6,s.capture_id)
+        WHERE (s.partition_no,s.source_key,s.scope_id,s.capture_id)=($1,$2,$3,$4)`,
+        values: [
+          sourceHome,
+          source.source,
+          source.scope,
+          registered.captureId,
+          job.jobId,
+          job.epoch.toString(),
+          route,
+          collectionId,
+          libraryIdentityPlanKey({ job, sourceIdentity: identity, scope: key.scopeId }),
+        ],
+      };
+      const progress = await withReadStatement(f.pool, (client) => client.query(progressRead), Date.now() + 1_000).then(
+        ({ rows }) => rows[0] ?? null,
+        () => 'progress read unavailable',
+      );
+      readinessDetails = JSON.stringify({
+        status: lastRepair?.status,
+        reason: lastRepair && 'reason' in lastRepair ? lastRepair.reason : undefined,
+        statements: lastRepair?.work.statements,
+        progress,
+      });
+    }
+    expect(ready?.captureId, readinessDetails).toBe(registered.captureId);
     const {
       rows: [completed],
     } = await f.pool.query<{ manifest: ForeignLibraryDriverManifest }>(
