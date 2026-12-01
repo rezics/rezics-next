@@ -8,7 +8,11 @@ import {
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
 import type { IdentityFrontier, IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
-import type { IdentitySourceConsumerMaintenanceContext } from '../semantic/identity-source-consumer-maintenance.ts';
+import {
+  identitySourceConsumerLibraryWork,
+  isPrepaidIdentitySourceConsumerMaintenance,
+  type IdentitySourceConsumerMaintenanceContext,
+} from '../semantic/identity-source-consumer-maintenance.ts';
 import type { IdentityScopeKey } from '../semantic/identity-scope-types.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
@@ -18,7 +22,9 @@ import { digestLibraryIdentityValue, libraryIdentityCommand } from './identity-n
 import { libraryIdentityBoundedJobSQL } from './identity-native-planner-projection.ts';
 import { deadlineOf, libraryIdentityFootprint } from './identity-native-planner-work.ts';
 import { consumeForeignLibraryAdmissionTicket, type ConsumedTicketPrefix } from './identity-foreign-consumed-ticket.ts';
-import consumedPrefix from './identity-epoch-foreign-consumed-prefix.sql';
+import positivePrefix from './identity-admitted-directory-positive-prefix.sql';
+import findPositive from './identity-admitted-directory-positive-find.sql';
+import insertPositive from './identity-admitted-directory-positive-insert.sql';
 import ticketOperands from './identity-epoch-foreign-ticket-operands.sql';
 
 type Input = {
@@ -47,6 +53,81 @@ type DirectoryProgress =
   | 'ticket-progress'
   | 'ticket-pending'
   | 'tickets-closed';
+type NativeJSON = Omit<IdentityNativeReceipt, 'position'> & { position: string };
+type Checkpoint = {
+  frontier: IdentityFrontier | null;
+  proven: boolean;
+  transaction_id: string | null;
+  native_epoch: number | null;
+  native_position: string | null;
+};
+type PositiveTail = ConsumedTicketPrefix & {
+  copy_transaction_id: string;
+  epoch: number | null;
+  position: string | null;
+};
+type InputCoverage = Readonly<{
+  generation: string;
+  sequence: string;
+  copyTransactionId: string | null;
+  native: NativeJSON | null;
+}>;
+type PositiveProof = Readonly<{
+  admissionTransaction: string;
+  admissionSeal: NativeJSON;
+  inputDigest: string;
+  inventoryDigest: string;
+  inputEndsDigest: string;
+  inventory: NativeJSON;
+  tickets: string;
+  consumed: readonly InputCoverage[];
+}>;
+type StoredPositive = {
+  proof: PositiveProof;
+  scope_digest: string;
+  transaction_id: string | null;
+  epoch: number | null;
+  position: string | null;
+  proven: boolean;
+};
+
+export type LibraryAdmittedDirectoryPositive = Readonly<{
+  job: IdentityJobRef;
+  scopeDigest: string;
+  proof: PositiveProof;
+  native: IdentityNativeReceipt;
+}>;
+
+function observedPositive(
+  job: IdentityJobRef,
+  prior: StoredPositive | undefined,
+): LibraryAdmittedDirectoryPositive | null {
+  if (!prior?.proven || !prior.transaction_id || !prior.epoch || !prior.position) return null;
+  return {
+    job,
+    scopeDigest: prior.scope_digest,
+    proof: prior.proof,
+    native: {
+      partition: identityJobPartition(job),
+      transactionId: prior.transaction_id,
+      epoch: prior.epoch,
+      position: BigInt(prior.position),
+    },
+  };
+}
+
+/** Job-home evidence that every admitted nonempty slot has its exact positive Source receipt.
+ * The later first-apply and serving owners must independently establish their own closure. */
+export async function readLibraryAdmittedDirectoryPositive(
+  tx: Pick<PoolClient, 'query'>,
+  job: IdentityJobRef,
+): Promise<LibraryAdmittedDirectoryPositive | null> {
+  const [stored] = (
+    await tx.query<StoredPositive>(findPositive.sql, [identityJobPartition(job), job.jobId, job.epoch.toString()])
+  ).rows;
+  return observedPositive(job, stored);
+}
+
 type ReleasedSelection = {
   input: Input;
   inputDigest: string;
@@ -54,7 +135,7 @@ type ReleasedSelection = {
   sequence: string;
   scopeDigest: string;
   jobTransactionId: string;
-  seal: { partition: number; transactionId: string; epoch: number; position: string };
+  seal: NativeJSON;
 };
 type DirectoryPage = {
   empty: boolean;
@@ -137,12 +218,7 @@ export async function advanceLibraryAdmittedDirectory(
     libraryIdentityCommand(pool, work, home, body, context ? ticketDirectoryFootprint : undefined);
   const advance = (released?: readonly ReleasedEvidence[]) =>
     run<DirectoryProgress | ReleasedSelection[] | { consume: ReleasedSelection }>(async (tx) => {
-      const [saved] = (
-        await tx.query<{ frontier: IdentityFrontier | null; proven: boolean }>(
-          libraryAdmittedDirectorySQL.checkpoint,
-          key,
-        )
-      ).rows;
+      const [saved] = (await tx.query<Checkpoint>(libraryAdmittedDirectorySQL.checkpoint, key)).rows;
       if (!saved?.proven) return noEffect('blocked');
       const { rows: inputs } = await tx.query<Input>(libraryAdmittedDirectorySQL.inputs, key.slice(0, 2));
       if (inputs.length < 1 || inputs.length > 2 || inputs.some((input) => !decimal(input.prearm_sequence)))
@@ -170,30 +246,88 @@ export async function advanceLibraryAdmittedDirectory(
       if (!current) return noEffect('blocked');
       if (current.segment === inputs.length) {
         if (!context || !mixedHomes) return noEffect('complete');
-        if (!saved.frontier || saved.frontier.after.length !== 8) return noEffect('ticket-pending');
+        const inputEndsDigest = saved.frontier?.after[7];
+        if (
+          !digest(inputEndsDigest) ||
+          !digest(current.digest) ||
+          current.tickets < 1n ||
+          !admission.seal ||
+          !saved.transaction_id ||
+          !saved.native_epoch ||
+          !saved.native_position ||
+          isPrepaidIdentitySourceConsumerMaintenance(pool) ||
+          identitySourceConsumerLibraryWork(pool, context.identityConsumerWork, context.deadline) !== work
+        )
+          return noEffect('ticket-pending');
+        const consumed: InputCoverage[] = [];
         for (const candidate of inputs) {
           const expected = BigInt(candidate.prearm_sequence) - 1n;
-          const last = (await tx.query<ConsumedTicketPrefix>(consumedPrefix.sql, [...key, candidate.generation]))
-            .rows[0];
-          if (last && (!last.proven || !decimal(last.sequence))) return noEffect('ticket-pending');
+          const [last] = (await tx.query<PositiveTail>(positivePrefix.sql, [...key, candidate.generation])).rows;
+          if (last && (!last.proven || !decimal(last.sequence) || !last.epoch || !last.position))
+            return noEffect('ticket-pending');
           const seen = BigInt(last?.sequence ?? '0');
           if (seen > expected) return noEffect('ticket-pending');
-          if (seen === expected) continue;
-          const sealed = admission.seal;
-          if (!sealed) return noEffect('ticket-pending');
-          return noEffect({
-            consume: {
-              input: candidate,
-              inputDigest,
-              previousDigest: current.digest,
-              sequence: (seen + 1n).toString(),
-              scopeDigest: admission.scope_digest,
-              jobTransactionId: admission.transaction_id,
-              seal: sealed,
-            },
+          if (seen < expected)
+            return noEffect({
+              consume: {
+                input: candidate,
+                inputDigest,
+                previousDigest: current.digest,
+                sequence: (seen + 1n).toString(),
+                scopeDigest: admission.scope_digest,
+                jobTransactionId: admission.transaction_id,
+                seal: admission.seal,
+              },
+            });
+          consumed.push({
+            generation: candidate.generation,
+            sequence: seen.toString(),
+            copyTransactionId: last?.copy_transaction_id ?? null,
+            native: last
+              ? {
+                  partition: home,
+                  transactionId: last.transaction_id,
+                  epoch: last.epoch!,
+                  position: last.position!,
+                }
+              : null,
           });
         }
-        return noEffect('tickets-closed');
+        const proof: PositiveProof = {
+          admissionTransaction: admission.transaction_id,
+          admissionSeal: admission.seal,
+          inputDigest,
+          inventoryDigest: current.digest,
+          inputEndsDigest,
+          inventory: {
+            partition: home,
+            transactionId: saved.transaction_id,
+            epoch: saved.native_epoch,
+            position: saved.native_position,
+          },
+          tickets: current.tickets.toString(),
+          consumed,
+        };
+        const [retained] = (await tx.query<StoredPositive>(findPositive.sql, key)).rows;
+        if (retained) {
+          const observed = observedPositive(job, retained);
+          return noEffect(
+            observed?.scopeDigest === admission.scope_digest && isDeepStrictEqual(observed.proof, proof)
+              ? 'tickets-closed'
+              : 'ticket-pending',
+          );
+        }
+        recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
+        registerCommandCallback(tx, async (id) => {
+          const inserted = await tx.query(insertPositive.sql, [...key, admission.scope_digest, json(proof), id]);
+          if (inserted.rowCount !== 1) throw new ProblemError('dependency_unavailable');
+        });
+        return {
+          value: 'ticket-progress',
+          events: [
+            { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
+          ],
+        };
       }
       const input = inputs[current.segment]!;
       const nextSequence = current.sequence + 1n;
@@ -373,10 +507,17 @@ async function readReleasedDirectoryPage(
   ).rows[0];
 }
 
+const ticketCosts = new Map<string, readonly [number, number]>([
+  [positivePrefix.sql, [5, 256]],
+  [ticketOperands.sql, [1, 4352]],
+  [findPositive.sql, [5, 4608]],
+  [insertPositive.sql, [7, 256]],
+]);
+
 function ticketDirectoryFootprint(sql: string, values: readonly unknown[]) {
-  const resultBytes = sql === consumedPrefix.sql ? 128 : sql === ticketOperands.sql ? 4352 : null;
-  if (resultBytes === null) return undefined;
-  const points = sql === consumedPrefix.sql ? 3 : 1;
+  const cost = ticketCosts.get(sql);
+  if (!cost) return undefined;
+  const [points, resultBytes] = cost;
   return {
     candidateKeys: 0,
     identityMetadataRows: sql === ticketOperands.sql ? 1 : 0,

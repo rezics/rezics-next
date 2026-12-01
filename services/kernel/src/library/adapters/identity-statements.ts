@@ -75,7 +75,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
       nativePoints: 5,
       identityMetadataRows: 5,
       emptySeeks: 5,
-      resultBytes: 2112,
+      resultBytes: 2304,
     },
     libraryAdmittedDirectoryInputs: {
       sql: libraryAdmittedDirectorySQL.inputs,
