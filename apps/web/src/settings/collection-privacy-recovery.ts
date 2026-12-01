@@ -78,7 +78,7 @@ class Observable<State> {
 
 /** An unresolved command never becomes the next draft's command. */
 export class CollectionPrivacyEditor extends Observable<EditorState> {
-  private edits = 0;
+  private readonly collectionId: string;
   private commandRetryAt = 0;
   private currentReadRetryAt = 0;
   constructor(
@@ -101,7 +101,9 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
       },
       isCurrent,
     );
+    this.collectionId = current.id;
   }
+  hasDiscardableDraft = () => this.state.intent !== undefined;
   hasCurrentUpdateAdvice = () => !!this.state.current?.allowedVisibilityActions.length;
   commandRetryDeadline = () => this.commandRetryAt;
   currentReadRetryDeadline = () => this.currentReadRetryAt;
@@ -176,8 +178,14 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
     )
       return;
     if (this.state.readRefusal) return;
-    this.edits++;
-    this.update({ desired, intent: desired === current.visibility ? undefined : desired });
+    const intent = this.state.attempt || desired !== current.visibility ? desired : undefined;
+    this.update({
+      desired,
+      intent,
+      ...(intent === undefined && ['review', 'conflict', 'refused'].includes(this.state.phase)
+        ? { phase: 'idle' as const, failure: undefined, nativeFailure: undefined }
+        : {}),
+    });
     if (this.state.phase === 'idle' || this.state.phase === 'saved') await this.submit();
   }
   async submit() {
@@ -203,7 +211,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
       visibility: this.state.desired,
       idempotencyKey: this.ambient.id(),
     });
-    this.update({ attempt });
+    this.update({ attempt, intent: undefined });
     await this.send(false);
   }
   async retry() {
@@ -228,27 +236,21 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
     const current = this.state.current;
     if (
       !this.live() ||
-      !current ||
-      this.state.attempt ||
+      !this.hasDiscardableDraft() ||
       this.state.phase === 'abandoned' ||
       this.state.phase === 'saving' ||
       this.state.phase === 'reloading'
     )
       return;
+    const { attempt, receipt } = this.state;
     this.update({
-      desired: current.visibility,
+      desired: receipt?.visibility ?? attempt?.visibility ?? current?.visibility ?? this.state.desired,
       intent: undefined,
-      phase: this.state.phase === 'saved' ? 'saved' : 'idle',
-      failure: undefined,
-      nativeFailure: undefined,
+      ...(current && !attempt ? { phase: 'idle' as const, failure: undefined, nativeFailure: undefined } : {}),
     });
   }
-  private laterIntent(original: CollectionVisibility) {
-    return this.state.intent !== undefined && this.state.intent !== original
-      ? this.state.intent
-      : this.state.desired !== original
-        ? this.state.desired
-        : undefined;
+  private draftFor(current: OwnedCollection) {
+    return this.state.intent === current.visibility ? undefined : this.state.intent;
   }
   private async send(recovering: boolean) {
     if (!this.live() || !this.canWrite() || this.commandWaiting() || (recovering && !this.hasCurrentUpdateAdvice()))
@@ -277,6 +279,8 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
             : {
                 attempt: null,
                 receipt: null,
+                desired: this.state.intent ?? attempt.visibility,
+                intent: this.state.intent ?? attempt.visibility,
                 outcomeUnknown: false,
                 phase: answer.reason === 'conflict' ? 'conflict' : 'refused',
                 failure: answer.reason === 'conflict' ? undefined : answer.reason,
@@ -297,7 +301,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
       }
       if (!recovering) {
         this.commandRetryAt = 0;
-        const later = this.laterIntent(receipt.visibility);
+        const later = this.draftFor(receipt);
         this.update({
           current: receipt,
           desired: later ?? receipt.visibility,
@@ -314,6 +318,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
       this.commandRetryAt = 0;
       const readWaiting = this.currentReadWaiting();
       this.update({
+        desired: this.state.intent ?? receipt.visibility,
         phase: readWaiting ? 'readback' : 'reloading',
         receipt: originalReceipt,
         outcomeUnknown: false,
@@ -350,7 +355,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
         this.update({ phase: 'readback', failure: 'unavailable' });
         return;
       }
-      const later = this.laterIntent(attempt.visibility);
+      const later = this.draftFor(current);
       this.update({
         current,
         desired: later ?? current.visibility,
@@ -379,14 +384,8 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
     if (!this.live() || this.currentReadWaiting()) return;
     const current = this.state.current;
     const attempt = this.state.attempt;
-    const collectionId = current?.id ?? attempt?.collectionId;
-    if (
-      !collectionId ||
-      this.state.phase === 'saving' ||
-      this.state.phase === 'reloading' ||
-      this.state.phase === 'abandoned'
-    )
-      return;
+    const collectionId = this.collectionId;
+    if (this.state.phase === 'saving' || this.state.phase === 'reloading' || this.state.phase === 'abandoned') return;
     const generation = ++this.generation;
     const previous = this.state.phase;
     const receipt = this.state.receipt;
@@ -426,6 +425,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
         // Current state is useful advice, but cannot prove the original command applied or did not apply.
         this.update({
           current: read.value,
+          desired: this.state.intent ?? attempt.visibility,
           readRefusal: null,
           phase: 'uncertain',
           outcomeUnknown: true,
@@ -434,7 +434,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
         });
         return;
       }
-      const later = attempt && receipt ? this.laterIntent(attempt.visibility) : this.state.intent;
+      const later = this.draftFor(read.value);
       const desired = later ?? read.value.visibility;
       this.update({
         current: read.value,

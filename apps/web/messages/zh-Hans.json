@@ -11205,6 +11205,8 @@
   "settings_privacy_refresh_list": "刷新列表",
   "settings_privacy_refused": "此可见性更改已被拒绝。请重新加载此收藏集后再选择。",
   "settings_privacy_reload_after_refusal": "成功重新加载后，会显示此收藏集的当前设置。你的本地选择仍会保留，供你查看。",
+  "settings_privacy_discard_choice": "放弃本地选择",
+  "settings_privacy_unsupported_choice": "{visibility}（之前的选择；当前设置不可用）",
   "settings_privacy_reload_discards": "重新加载会更新当前可见性，并保留本地选择供你核对。",
   "settings_privacy_reload_keeps_original": "重新加载会更新当前可见性，但原来的保存仍未解决。",
   "settings_privacy_reload_row": "重新加载收藏集",

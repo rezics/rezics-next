@@ -11205,6 +11205,8 @@
   "settings_privacy_refresh_list": "一覧を更新",
   "settings_privacy_refused": "公開範囲の変更が拒否されました。コレクションを再読み込みしてから選び直してください。",
   "settings_privacy_reload_after_refusal": "再読み込みに成功すると、コレクションの現在の設定が復元されます。ローカルでの選択は確認のために残ります。",
+  "settings_privacy_discard_choice": "ローカルの選択を破棄",
+  "settings_privacy_unsupported_choice": "{visibility}（以前の選択。現在の設定では利用できません）",
   "settings_privacy_reload_discards": "再読み込みすると現在の公開範囲を更新し、ローカルの選択は確認のために残します。",
   "settings_privacy_reload_keeps_original": "再読み込みで現在の公開範囲は更新されますが、元の保存結果は未解決のままです。",
   "settings_privacy_reload_row": "コレクションを再読み込み",

@@ -11205,6 +11205,8 @@
   "settings_privacy_refresh_list": "목록 새로고침",
   "settings_privacy_refused": "이 공개 범위 변경은 거부되었습니다. 다시 선택하기 전에 컬렉션을 다시 불러오세요.",
   "settings_privacy_reload_after_refusal": "다시 불러오기에 성공하면 컬렉션의 현재 설정이 표시됩니다. 로컬 선택은 검토를 위해 남습니다.",
+  "settings_privacy_discard_choice": "로컬 선택 버리기",
+  "settings_privacy_unsupported_choice": "{visibility} (이전 선택, 현재 설정에서 사용할 수 없음)",
   "settings_privacy_reload_discards": "다시 불러오면 현재 공개 범위가 갱신되고, 로컬 선택은 검토를 위해 유지됩니다.",
   "settings_privacy_reload_keeps_original": "다시 불러오면 현재 공개 범위는 갱신되지만, 원래 저장은 확인되지 않은 채로 남습니다.",
   "settings_privacy_reload_row": "컬렉션 다시 불러오기",

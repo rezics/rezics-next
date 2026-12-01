@@ -11205,6 +11205,8 @@
   "settings_privacy_refresh_list": "Actualizar lista",
   "settings_privacy_refused": "Se ha rechazado este cambio de visibilidad. Vuelve a cargar la colección antes de elegir de nuevo.",
   "settings_privacy_reload_after_refusal": "Una recarga correcta restaura los ajustes actuales de la colección. Tu elección local se conserva para revisarla.",
+  "settings_privacy_discard_choice": "Descartar la elección local",
+  "settings_privacy_unsupported_choice": "{visibility} (elección anterior; no disponible con los ajustes actuales)",
   "settings_privacy_reload_discards": "Volver a cargar actualiza la visibilidad actual y conserva tu elección local para revisarla.",
   "settings_privacy_reload_keeps_original": "Volver a cargar actualiza la visibilidad actual, pero mantiene sin resolver el guardado original.",
   "settings_privacy_reload_row": "Volver a cargar la colección",

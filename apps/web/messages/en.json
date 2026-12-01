@@ -11438,6 +11438,8 @@
   "settings_privacy_refresh_list": "Refresh list",
   "settings_privacy_refused": "This visibility change was refused. Reload the Collection before choosing again.",
   "settings_privacy_reload_after_refusal": "A successful reload restores current Collection settings. Your local choice stays for review.",
+  "settings_privacy_discard_choice": "Discard local choice",
+  "settings_privacy_unsupported_choice": "{visibility} (previous choice; unavailable under current settings)",
   "settings_privacy_reload_discards": "Reload updates current visibility and keeps your local choice for review.",
   "settings_privacy_reload_keeps_original": "Reloading updates current visibility but keeps the original save unresolved.",
   "settings_privacy_reload_row": "Reload Collection",

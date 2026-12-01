@@ -11205,6 +11205,8 @@
   "settings_privacy_refresh_list": "Actualiser la liste",
   "settings_privacy_refused": "Ce changement de visibilité a été refusé. Rechargez la collection avant de choisir à nouveau.",
   "settings_privacy_reload_after_refusal": "Un rechargement réussi rétablit les paramètres actuels de la collection. Votre choix local reste à réviser.",
+  "settings_privacy_discard_choice": "Abandonner le choix local",
+  "settings_privacy_unsupported_choice": "{visibility} (choix précédent ; indisponible avec les paramètres actuels)",
   "settings_privacy_reload_discards": "Recharger met à jour la visibilité actuelle et conserve votre choix local pour révision.",
   "settings_privacy_reload_keeps_original": "Le rechargement actualise la visibilité actuelle, mais ne résout pas l’enregistrement initial.",
   "settings_privacy_reload_row": "Recharger la collection",

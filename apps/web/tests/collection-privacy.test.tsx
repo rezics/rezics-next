@@ -1,9 +1,7 @@
-import { selectTrigger, selectValue, selectOptions, chooseSelect } from './support/select';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { QueryClient } from '@tanstack/react-query';
-import { act, createElement, type ReactNode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { act, createElement, type ChangeEvent, type ReactNode } from 'react';
 import type { OwnedCollection } from '../src/settings/preferences';
 import { CollectionPrivacyEditor } from '../src/settings/collection-privacy-recovery';
 import { m } from '../src/paraglide/messages.js';
@@ -26,6 +24,7 @@ const globals = {
   NodeFilter: window.NodeFilter,
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
+  Event: window.Event,
   Element: window.Element,
   Node: window.Node,
   DocumentFragment: window.DocumentFragment,
@@ -43,16 +42,44 @@ const { createRoot } = await import('react-dom/client');
 
 mock.module('../src/kernel/exposure', () => ({ useOperation: () => true }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const session = await import('../src/session/query');
 mock.module('../src/session/query', () => ({
+  ...session,
   sessionQuery: { queryKey: ['session'] },
   exposureQuery: { queryKey: ['exposure'] },
   sessionCsrfToken: () => 'test-token',
   useSession: () => ({ state: 'signed-in', csrfToken: 'test-token' }),
 }));
+const selectModule = { ...(await import('@rezics/ui/shadcn/select')) };
+mock.module('@rezics/ui/shadcn/select', () => ({
+  ...selectModule,
+  // Exercise the row's option labels, admission and edit callback without a positioned popup.
+  Select: ({
+    items,
+    disabled,
+    value,
+    onValueChange,
+  }: {
+    items: { value: string; label: string }[];
+    disabled: boolean;
+    value: string;
+    onValueChange: (value: string) => void;
+  }) =>
+    createElement(
+      'select',
+      {
+        disabled,
+        value,
+        onChange: (event: ChangeEvent<HTMLSelectElement>) => onValueChange(event.currentTarget.value),
+      },
+      items.map((item) => createElement('option', { key: item.value, value: item.value }, item.label)),
+    ),
+}));
 const { CollectionRow, CollectionPrivacyView } = await import('../src/settings/collection-privacy');
 const { SettingsSessionOwner } = await import('../src/settings/settings-session-owner');
 
 afterAll(async () => {
+  mock.module('@rezics/ui/shadcn/select', () => selectModule);
   await window.happyDOM.close();
   for (const [key, descriptor] of previous) {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -66,7 +93,7 @@ async function mounted(content: ReactNode, run: (host: HTMLDivElement) => Promis
   const root = createRoot(host);
   try {
     await act(async () => {
-      root.render(content);
+      root.render(performanceAmbientTree(content));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     await run(host);
@@ -101,21 +128,17 @@ const io = {
   read: async () => ({ ok: false as const, reason: 'unavailable' as const }),
 };
 
-function markup(collection: OwnedCollection) {
-  return renderToStaticMarkup(performanceAmbientTree(createElement(CollectionRow, { collection, io })));
-}
-
-test('visibility options follow native advice and logical built-ins remain read-only', () => {
-  const curated = markup(privateCurated);
-  expect(curated).toMatch(/<option[^>]*value="private" selected="">/);
-  expect(curated).toMatch(/<option[^>]*value="unlisted">/);
-  expect(curated).not.toMatch(/<option[^>]*value="public">/);
-
-  const logical = markup(builtin);
-  expect(logical).toContain('disabled=""');
-  expect(logical).toMatch(/<option[^>]*value="private" selected="">/);
-  expect(logical).not.toMatch(/<option[^>]*value="unlisted">/);
-  expect(logical).not.toMatch(/<option[^>]*value="public">/);
+test('visibility options follow native advice and logical built-ins remain read-only', async () => {
+  await mounted(createElement(CollectionRow, { collection: privateCurated, io }), async (host) => {
+    const select = host.querySelector('select')!;
+    expect(select.value).toBe('private');
+    expect([...select.options].map((option) => option.value)).toEqual(['private', 'unlisted']);
+  });
+  await mounted(createElement(CollectionRow, { collection: builtin, io }), (host) => {
+    const select = host.querySelector('select')!;
+    expect(select.disabled).toBe(true);
+    expect(select.value).toBe('private');
+  });
 });
 
 test('current owner advice remains usable when the retry target already matches', () => {
@@ -162,7 +185,11 @@ test('review keeps a retained unsupported visibility labelled and offers Use cur
       },
     }),
     async (host) => {
-      await chooseSelect(selectTrigger(host), 'unlisted');
+      await act(async () => {
+        const select = host.querySelector('select')!;
+        select.value = 'unlisted';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
       await act(async () => {
         [...host.querySelectorAll('button')]
           .find((button) => button.textContent?.trim() === m.settings_privacy_reload_row())!
@@ -171,9 +198,11 @@ test('review keeps a retained unsupported visibility labelled and offers Use cur
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
       expect(host.textContent).toContain(m.settings_privacy_review_title());
-      const select = selectTrigger(host);
-      expect(selectValue(select)).toBe('unlisted');
-      expect((await selectOptions(select)).some((option) => option.dataset.value === 'unlisted')).toBe(true);
+      const select = host.querySelector('select')!;
+      expect(select.value).toBe('unlisted');
+      expect(select.selectedOptions[0]?.textContent).toBe(
+        m.settings_privacy_unsupported_choice({ visibility: m.settings_privacy_unlisted() }),
+      );
       const save = [...host.querySelectorAll('button')].find(
         (button) => button.textContent?.trim() === m.settings_privacy_save_choice(),
       );

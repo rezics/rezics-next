@@ -11205,6 +11205,8 @@
   "settings_privacy_refresh_list": "Liste aktualisieren",
   "settings_privacy_refused": "Diese Änderung der Sichtbarkeit wurde abgelehnt. Lade die Sammlung neu, bevor du erneut wählst.",
   "settings_privacy_reload_after_refusal": "Nach erfolgreichem Neuladen werden die aktuellen Sammlungseinstellungen wiederhergestellt. Deine lokale Auswahl bleibt zur Prüfung.",
+  "settings_privacy_discard_choice": "Lokale Auswahl verwerfen",
+  "settings_privacy_unsupported_choice": "{visibility} (vorherige Auswahl; mit den aktuellen Einstellungen nicht verfügbar)",
   "settings_privacy_reload_discards": "Neu laden aktualisiert die aktuelle Sichtbarkeit und behält deine lokale Auswahl zur Prüfung.",
   "settings_privacy_reload_keeps_original": "Das Neuladen aktualisiert die aktuelle Sichtbarkeit, lässt den ursprünglichen Speichervorgang aber ungeklärt.",
   "settings_privacy_reload_row": "Sammlung neu laden",

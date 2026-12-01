@@ -358,6 +358,62 @@ test('definite conflict and refusal retain the choice until Use current discards
   }
 });
 
+test('a denied current read keeps the draft and can reload only its exact row', async () => {
+  const current = row('unlisted', 12);
+  const reads: string[] = [];
+  const writes: VisibilityAttempt[] = [];
+  const editor = new CollectionPrivacyEditor(
+    initial,
+    {
+      save: async (input) => {
+        writes.push(input);
+        return { ok: false, reason: 'conflict' };
+      },
+      read: async (id) => {
+        reads.push(id);
+        return reads.length === 1 ? { ok: false, reason: 'forbidden' } : { ok: true, value: current };
+      },
+    },
+    settingsAmbient,
+  );
+  await editor.edit('public');
+  await editor.reload();
+  expect(editor.snapshot()).toMatchObject({ current: null, desired: 'public', phase: 'refused' });
+  expect(editor.hasCurrentUpdateAdvice()).toBe(false);
+  expect(editor.hasDiscardableDraft()).toBe(true);
+  await editor.reload();
+  expect(reads).toEqual([initial.id, initial.id]);
+  expect(editor.snapshot()).toMatchObject({ current, desired: 'public', phase: 'review' });
+  expect(writes).toHaveLength(1);
+});
+
+test('replay readback keeps a later choice even when it matches the original or previously read visibility', async () => {
+  for (const later of ['private', 'public'] as const) {
+    const current = row('unlisted', 9);
+    const commands: VisibilityAttempt[] = [];
+    const editor = new CollectionPrivacyEditor(
+      initial,
+      {
+        save: async (attempt) => {
+          commands.push(attempt);
+          return commands.length === 1 ? { ok: false, reason: 'unavailable' } : { ok: true, collection: receipt };
+        },
+        read: async () => ({ ok: true, value: current }),
+      },
+      settingsAmbient,
+    );
+    await editor.edit('public');
+    const original = editor.snapshot().attempt;
+    await editor.edit('unlisted');
+    await editor.edit(later);
+    await editor.retry();
+    expect(commands).toEqual([original, original]);
+    expect(editor.snapshot()).toMatchObject({ current, desired: later, intent: later, phase: 'review', attempt: null });
+    editor.useCurrent();
+    expect(editor.snapshot()).toMatchObject({ desired: current.visibility, intent: undefined, phase: 'idle' });
+  }
+});
+
 test('pending drafting and unavailable or stale recovery reads never claim saved or lose the original command', async () => {
   const saving = deferred<Awaited<ReturnType<CollectionPrivacyIO['save']>>>();
   const pending = new CollectionPrivacyEditor(
@@ -705,7 +761,7 @@ test('a stalled Save stays uncertain, a replay receipt becomes read-only recover
     expect(editor.snapshot()).toMatchObject({
       current: initial,
       desired: 'public',
-      intent: 'public',
+      intent: undefined,
       phase: 'uncertain',
       attempt: original,
       outcomeUnknown: true,

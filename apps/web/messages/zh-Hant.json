@@ -11205,6 +11205,8 @@
   "settings_privacy_refresh_list": "重新整理清單",
   "settings_privacy_refused": "這項可見性變更已遭拒絕。請重新載入收藏集後再選擇。",
   "settings_privacy_reload_after_refusal": "重新載入成功後，會顯示此收藏集目前的設定。你的本機選擇仍保留供檢查。",
+  "settings_privacy_discard_choice": "捨棄本機選擇",
+  "settings_privacy_unsupported_choice": "{visibility}（先前的選擇；目前設定不支援）",
   "settings_privacy_reload_discards": "重新載入會更新目前的可見性，並保留本機選擇供你核對。",
   "settings_privacy_reload_keeps_original": "重新載入會更新目前可見性，但不會解決原始儲存結果。",
   "settings_privacy_reload_row": "重新載入收藏集",
