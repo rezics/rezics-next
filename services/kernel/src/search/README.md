@@ -2230,11 +2230,15 @@ operation requires the predecessor binding to exist. Recovery consumes the exact
 candidate alias is observed and the native predecessor and candidate changes commit together. The bounded
 publication route and ordinary Discovery publisher share alias custody.
 
-The retained Coverage cut currently records admission evidence. Coverage can become stale after reservation
-while a Privacy append, Terms activation or receiving change commits independently. Requiring it for the alias
-switch and its recovered native completion needs a shared owner invalidation or reservation contract and a
-requalification or rollback path for the ambiguous alias outcome. First install and replacements without a
-Coverage cut still follow existing activation readiness.
+Semantic Terms activation takes exclusive custody of the global release head. A Coverage-bound replacement
+keeps shared custody while issuing and confirming the alias request and while committing native activation.
+After an uncertain alias outcome, a newer Terms head keeps the same physical pair reserved until the current
+default Home Source proves a fresh cut. The current observed alias then determines whether the worker retries
+that pair or commits native activation directly. Recovery preserves the observed binding while it renews custody.
+First install and replacements without a retained Coverage cut use existing readiness.
+
+Privacy appends and receiver mutations can still change Coverage independently. Requiring their currentness
+at the alias and native publication boundaries needs their own reservation or invalidation participation.
 
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;
