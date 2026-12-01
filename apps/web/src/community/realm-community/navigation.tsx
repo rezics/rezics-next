@@ -27,10 +27,10 @@ export function CommunitySectionNavigation({ catalogueId, current }: { catalogue
             variant="outline"
             size="sm"
             aria-controls={id}
-            className="h-auto min-h-6 max-w-full whitespace-normal text-start"
-            onClick={() => {
+            className="h-auto min-h-6 max-w-full whitespace-normal text-start pointer-coarse:min-h-11"
+            onClick={(event) => {
               if (!current()) return;
-              const region = document.getElementById(id);
+              const region = event.currentTarget.ownerDocument.getElementById(id);
               region?.focus({ preventScroll: true });
               region?.scrollIntoView({ block: 'start' });
             }}

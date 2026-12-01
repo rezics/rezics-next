@@ -1,8 +1,9 @@
 import { ContentItem, ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { MediaImage, type MediaImageProps } from '@rezics/ui/media-image';
 import { Button } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { ArrowRight } from 'lucide-react';
-import { useId, type ReactElement } from 'react';
+import { useId, type ReactElement, type ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 
 type DiscoveryText = Readonly<{ text: string; lang?: string }>;
@@ -21,7 +22,7 @@ export type DiscoveryCardProps = Readonly<{
   avatar?: DiscoveryAvatar;
 }> &
   (
-    | Readonly<{ layout: 'row'; href: string }>
+    | Readonly<{ layout: 'row'; href: string; visual?: ReactNode; className?: string }>
     | Readonly<{
         layout: 'tile';
         open: Readonly<{ label: string; link: ReactElement }>;
@@ -65,7 +66,6 @@ function avatarVisual(avatar: DiscoveryAvatar | undefined) {
 export function DiscoveryCard(props: DiscoveryCardProps) {
   const { title, titleDataSlot, introduction, avatar, layout } = props;
   const id = useId();
-  const visual = avatarVisual(avatar);
   const summary = introduction?.text ? (
     <div lang={introduction.lang} data-slot={layout === 'tile' ? 'card-description' : undefined}>
       <p
@@ -89,8 +89,8 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
         {...(titleDataSlot ? { titleDataSlot } : {})}
         headingLevel={3}
         href={props.href}
-        className="items-center"
-        visual={visual}
+        className={cn('items-center', props.className)}
+        visual={props.visual ?? avatarVisual(avatar)}
         preview={summary}
       />
     );
@@ -106,7 +106,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
       className="flex h-full min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 text-sm text-card-foreground ring-1 ring-foreground/10"
     >
       <div className="flex min-w-0 items-center gap-3">
-        {visual}
+        {avatarVisual(avatar)}
         <ContentItemHeading
           id={titleId}
           lang={title.lang}
