@@ -5297,7 +5297,6 @@ CREATE TABLE library.identity_epoch_directory_writer_custody (
 -- Name: identity_epoch_early_tombstone_adoption; Type: TABLE; Schema: library; Owner: -
 --
 
-
 CREATE TABLE library.identity_epoch_early_tombstone_adoption (
     partition_no integer NOT NULL,
     job_id uuid NOT NULL,
@@ -5348,7 +5347,6 @@ CREATE TABLE library.identity_epoch_early_tombstone_ticket (
 --
 -- Name: identity_epoch_early_tombstone_withdrawal; Type: TABLE; Schema: library; Owner: -
 --
-
 
 CREATE TABLE library.identity_epoch_early_tombstone_withdrawal (
     partition_no integer NOT NULL,
@@ -8849,7 +8847,6 @@ ALTER TABLE ONLY library.identity_epoch_directory_writer_custody
 -- Name: identity_epoch_early_tombstone_adoption identity_epoch_early_tombstone_adoption_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
-
 ALTER TABLE ONLY library.identity_epoch_early_tombstone_adoption
     ADD CONSTRAINT identity_epoch_early_tombstone_adoption_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
 
@@ -8865,7 +8862,6 @@ ALTER TABLE ONLY library.identity_epoch_early_tombstone_ticket
 --
 -- Name: identity_epoch_early_tombstone_withdrawal identity_epoch_early_tombstone_withdrawal_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
-
 
 ALTER TABLE ONLY library.identity_epoch_early_tombstone_withdrawal
     ADD CONSTRAINT identity_epoch_early_tombstone_withdrawal_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
