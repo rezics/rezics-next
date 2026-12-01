@@ -87,7 +87,7 @@ function ancestor(cwd: string, earlier: string, later: string): boolean {
 
 const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 
-function requireClean(cwd: string) {
+function requireIdle(cwd: string) {
   const gitDir = git(cwd, 'rev-parse', '--absolute-git-dir').trim();
   const busy = [
     'MERGE_HEAD',
@@ -99,10 +99,13 @@ function requireClean(cwd: string) {
     'BISECT_START',
     'index.lock',
   ];
-  if (
-    busy.some((entry) => exists(join(gitDir, entry))) ||
-    git(cwd, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none')
-  )
+  if (busy.some((entry) => exists(join(gitDir, entry))))
+    throw new Error('Worktree has a Git operation in progress: ' + cwd);
+}
+
+function requireClean(cwd: string) {
+  requireIdle(cwd);
+  if (git(cwd, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none'))
     throw new Error('Worktree has changes or a Git operation in progress: ' + cwd);
 }
 
@@ -245,14 +248,21 @@ function publishedLocalRetirement(root: string, branch: string, tip: string): Or
 function requirePrimary(root: string): string {
   if (worktrees(root)[0]?.path !== root || git(root, 'symbolic-ref', 'HEAD').trim() !== dev)
     throw new Error('Run finish-worktree from the primary dev checkout');
-  requireClean(root);
+  requireIdle(root);
   return refTip(root, dev)!;
 }
 
-function finishWorktree(name: string, updatePrimary: boolean) {
+function advancePrimary(root: string, expected: string, target: string) {
+  if (requirePrimary(root) !== expected) throw new Error('Primary dev changed during closeout; retry');
+  if (target !== expected) git(root, 'merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', target);
+  if (requirePrimary(root) !== target) throw new Error('Primary dev did not reach the approved revision');
+  return target;
+}
+
+function finishWorktree(name: string, retirementOnly: boolean) {
   const invocation = git(process.cwd(), 'rev-parse', '--show-toplevel').trimEnd();
-  const root = updatePrimary ? invocation : worktrees(invocation)[0]!.path;
-  if (updatePrimary) requirePrimary(root);
+  const root = worktrees(invocation)[0]!.path;
+  if (!retirementOnly) requirePrimary(root);
   const valid = gitResult(root, ['check-ref-format', '--branch', name]);
   if (valid.status !== 0 || valid.stdout.trimEnd() !== name || protectedPrefixes.has(name.split('/')[0]!))
     throw new Error('Expected an unprotected local task branch name');
@@ -273,21 +283,27 @@ function finishWorktree(name: string, updatePrimary: boolean) {
     const pendingPath = taskState + '.json';
     const pending = readApproval(pendingPath, root, branch);
     const { approval, linked } = sourceWorktree(root, branch, pending);
-    const localRetirement = updatePrimary ? undefined : publishedLocalRetirement(root, branch, approval.tip);
+    const localRetirement = retirementOnly ? publishedLocalRetirement(root, branch, approval.tip) : undefined;
+    if (retirementOnly && !localRetirement)
+      throw new Error('--no-update-primary only retires tasks already published on dev without a remote task branch');
     if (!localRetirement)
       trainLease = acquireDirectoryLease(join(settings.stateDirectory, 'train.lease'), settings.policy?.leases);
-    const initial = updatePrimary ? requirePrimary(root) : undefined;
+    let primaryTip = localRetirement ? undefined : requirePrimary(root);
     const live = localRetirement ?? fetchDev(root, branch);
     const approvedRemoteTip = pending?.remoteTip === undefined ? live.task : (pending.remoteTip ?? undefined);
     const remoteTip = localRetirement ? undefined : approvedRemoteTip;
     expectRemoteTask(live, remoteTip, branch);
     if (live.task !== undefined && !ancestor(root, live.task, approval.tip))
       throw new Error('Origin task branch differs from the approved source history: ' + branch);
-    if (initial !== undefined && !ancestor(root, initial, live.dev))
+    if (
+      primaryTip !== undefined &&
+      !ancestor(root, primaryTip, live.dev) &&
+      !ancestor(root, primaryTip, approval.tip)
+    )
       throw new Error(
-        'Primary dev has unpublished or divergent commits; closeout will only publish the nominated task',
+        'Primary dev has unpublished or divergent commits outside the nominated task; integrate and review them first',
       );
-    if (!localRetirement && !ancestor(root, approval.tip, live.dev)) {
+    if (primaryTip !== undefined && !ancestor(root, approval.tip, live.dev)) {
       if (!linked) throw new Error('The removed worktree tip is not in published dev; retain its refs');
       if (!ancestor(root, live.dev, approval.tip))
         throw new Error(
@@ -295,23 +311,19 @@ function finishWorktree(name: string, updatePrimary: boolean) {
         );
       if (!sourceWorktree(root, branch, approval).linked)
         throw new Error('The task worktree disappeared before publication');
-      if (initial !== undefined && requirePrimary(root) !== initial)
-        throw new Error('Primary dev changed during integration; retry');
+      primaryTip = advancePrimary(root, primaryTip, approval.tip);
       const beforePush = originRefs(root, branch);
       expectRemoteTask(beforePush, remoteTip, branch);
       if (beforePush.dev !== live.dev) throw new Error('Origin dev changed before publication; retry');
-      git(root, 'push', '--no-follow-tags', '--recurse-submodules=no', 'origin', approval.tip + ':' + dev);
+      if (requirePrimary(root) !== primaryTip) throw new Error('Primary dev changed before publication; retry');
+      git(root, 'push', '--no-follow-tags', '--recurse-submodules=no', 'origin', primaryTip + ':' + dev);
     }
 
     const published = localRetirement ?? fetchDev(root, branch);
     expectRemoteTask(published, remoteTip, branch);
     if (!localRetirement && !ancestor(root, approval.tip, published.dev))
       throw new Error('Origin dev has not confirmed the integration; retain the task');
-    if (initial !== undefined) {
-      if (requirePrimary(root) !== initial) throw new Error('Primary dev changed during publication; retry');
-      if (initial !== published.dev) git(root, 'merge', '--ff-only', '--no-autostash', published.dev);
-      if (requirePrimary(root) !== published.dev) throw new Error('Primary dev did not reach the published revision');
-    }
+    if (primaryTip !== undefined) advancePrimary(root, primaryTip, published.dev);
 
     const source = sourceWorktree(root, branch, approval);
     const beforeRemoval = originRefs(root, branch);
@@ -368,10 +380,10 @@ function finishWorktree(name: string, updatePrimary: boolean) {
 if (import.meta.main) {
   try {
     const args = process.argv.slice(2);
-    const updatePrimary = args[0] !== '--no-update-primary';
-    if (!updatePrimary) args.shift();
+    const retirementOnly = args[0] === '--no-update-primary';
+    if (retirementOnly) args.shift();
     if (args.length !== 1) throw new Error('Usage: bun scripts/finish-worktree.ts [--no-update-primary] <task-branch>');
-    finishWorktree(args[0]!, updatePrimary);
+    finishWorktree(args[0]!, retirementOnly);
   } catch (error) {
     console.error('finish-worktree: ' + (error instanceof Error ? error.message : String(error)));
     process.exitCode = 1;

@@ -4,21 +4,23 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
 
 ## Worktree lifecycle
 
-1. **Branch from current `origin/dev`.** Give each assignment one owner, named branch and linked worktree.
+1. **Branch from current local `dev`.** Confirm it includes the advertised Origin `dev` before starting.
+   Give each assignment one owner, named branch and linked worktree.
    Shared writers need disjoint files and one integration writer. Give source-isolated checks their own checkout.
-2. **Integrate in the task worktree.** Review the handoff, relevant uncommitted work and live `origin/dev`.
+2. **Review in the task worktree.** Review the handoff, relevant uncommitted work, local `dev` and live Origin.
    Review the combined behavior even after a clean merge. Coordinate shared conflicts with affected owners.
 3. **Verify and commit.** Reuse evidence and check only newly affected interactions or conflict resolutions.
    Release the worktree from writers and checks. Follow-up acceptance can run on published `dev`.
-4. **Own publication and closeout.** The task owner publishes directly. Use the landing train when the
-   task is registered there. For other tasks, run `bun run worktree:finish <task-branch>` from the clean
-   primary `dev` checkout. The command publishes the exact reviewed tip by fast-forward, confirms Origin
-   coverage, and removes the task worktree, covered local and published branch refs, and local tracking settings. If the primary
-   checkout is in use, run `bun run worktree:finish --no-update-primary <task-branch>` from either checkout.
-   This publishes and retires the reviewed task without changing the primary checkout. When Origin `dev` already
-   contains the exact tip and Origin has no task branch, local retirement uses only the task's lease. If the task worktree
-   is already gone, retry the same command from the primary checkout. Update and review the task branch if
-   Origin advances first.
+4. **Land on local `dev` and publish that commit.** Use the landing train for registered tasks. For other tasks,
+   run `bun run worktree:finish <task-branch>` from the primary checkout or the nominated task worktree. The
+   command advances local `dev` to the exact reviewed tip before pushing that commit to Origin. Disjoint
+   edits in the primary checkout can stay in place. If incoming changes overlap local edits, finish or move
+   those edits first. If the push fails, retain the local integration and task branch for retry.
+   After Origin confirms coverage, the command removes the task worktree, covered branch refs and local
+   tracking settings. `--no-update-primary` is only for local cleanup when Origin already contains the task
+   and has no task branch. If the task worktree has already closed, retry from the primary checkout.
+   For manual publication, push `dev` from the same repository after the local merge. Install the optional
+   [local pre-push guard](scripts/check-local-dev-push.sh) in the Git hooks directory to reject other dev tips.
    Goal control-plane releases use the [existing publication procedure](docs/development/delivery.md#checkout-and-landing-discipline).
 5. **Record completion.** Record the published commit, outcome and focused checks. Retire task-owned stashes,
    tags, snapshots and recovery refs after verifying coverage and expected old values. Preserve unfinished work
