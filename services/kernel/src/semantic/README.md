@@ -861,6 +861,12 @@ selections. Native enforcement still requires one atomic boundary for the affect
 owners. Native acceptance must cover sequential and concurrent closing edges, inherited edges with local overrides,
 and cycles or self-loops introduced by identity merges.
 
+The [explicit native witness](../../test/semantic/selected-follows-native.witness.ts) captures those cases through
+mounted selection and identity operations. It retains the operation outcomes, original candidate references, and
+independent forward and inverse reads over the three Subjects. In a provisioned Kernel test environment, run
+`bun test ./test/semantic/selected-follows-native.witness.ts` from `services/kernel`. Run it explicitly while the
+atomic boundary is pending so its unresolved outcomes stay visible without failing unrelated routine checks.
+
 A fact is stored once, on the side the release names as canonical. The other side is a read of the inverse, never a second statement, so the two directions cannot disagree. The inverse is served from inbound-edge rows in the target's partition, maintained from the forward statement and rebuildable from it.
 
 Decision: a Person's released `wdt:P106` occupation targeting exactly `skos:Concept` is admitted as a native relation; other classification statements remain descriptive facts.
