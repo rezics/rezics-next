@@ -3921,6 +3921,8 @@
   "home_feed_request": "피드 요청이 올바르지 않습니다.",
   "home_feed_restart": "다시 시작",
   "home_feed_review_cited_units": "인용된 값: {units} 단위",
+  "home_feed_source_preparing": "{source} 소스를 준비하고 있습니다.",
+  "home_feed_source_unavailable": "{source} 소스를 일시적으로 사용할 수 없습니다.",
   "home_feed_sparse": "이 페이지에는 항목이 없습니다. 다음 페이지로 이동하세요.",
   "home_feed_unavailable": "일시적으로 사용할 수 없음",
   "home_filter_context": "선택한 필터가 적용된 {stream}.",

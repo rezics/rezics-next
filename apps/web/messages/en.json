@@ -4132,6 +4132,8 @@
   "home_feed_request": "This feed request is invalid.",
   "home_feed_restart": "Start again",
   "home_feed_review_cited_units": "Cited value: {units} units",
+  "home_feed_source_preparing": "The {source} source is still preparing.",
+  "home_feed_source_unavailable": "The {source} source is temporarily unavailable.",
   "home_feed_sparse": "No items on this page. Continue to the next page.",
   "home_feed_unavailable": "Temporarily unavailable",
   "home_filter_context": "{stream} with your selected filters.",

@@ -3921,6 +3921,8 @@
   "home_feed_request": "动态请求无效。",
   "home_feed_restart": "重新开始",
   "home_feed_review_cited_units": "引用值：{units} 个单位",
+  "home_feed_source_preparing": "{source} 来源正在准备中。",
+  "home_feed_source_unavailable": "{source} 来源暂时不可用。",
   "home_feed_sparse": "本页没有条目。请继续下一页。",
   "home_feed_unavailable": "暂时不可用",
   "home_filter_context": "{stream}，使用你选择的筛选条件。",

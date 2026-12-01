@@ -3921,6 +3921,8 @@
   "home_feed_request": "動態請求無效。",
   "home_feed_restart": "重新開始",
   "home_feed_review_cited_units": "引用值：{units} 個單位",
+  "home_feed_source_preparing": "{source} 來源正在準備中。",
+  "home_feed_source_unavailable": "{source} 來源目前無法使用。",
   "home_feed_sparse": "本頁沒有項目。請繼續下一頁。",
   "home_feed_unavailable": "暫時無法使用",
   "home_filter_context": "{stream}，套用你選取的篩選條件。",

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import type { FeedPage } from '../pages/home-feed-read';
 import type { FeedResultsAvailability, FeedResultsMessages } from './feed-results';
 
 export type FeedEmptyKind =
@@ -101,8 +102,32 @@ export function FeedEmptyState({
 }
 
 /** Shared Home copy for route consumers and visibly prepared recovery stories. */
-export function homeFeedRecoveryMessages(locale: string, context: FeedEmptyContext): FeedResultsMessages {
+export function homeFeedRecoveryMessages(
+  locale: string,
+  context: FeedEmptyContext,
+  sources?: FeedPage['sources'],
+): FeedResultsMessages {
   const options = { locale: locale as Locale };
+  const sourceStatuses = (['discovery', 'following', 'continue'] as const).flatMap((lane) => {
+    const state = sources?.[lane];
+    if (state !== 'preparing' && state !== 'unavailable') return [];
+    const source =
+      lane === 'discovery'
+        ? m.home_feed_discovery({}, options)
+        : lane === 'following'
+          ? m.home_feed_following({}, options)
+          : m.library_continue({}, options);
+    const message =
+      state === 'preparing'
+        ? m.home_feed_source_preparing({ source }, options)
+        : m.home_feed_source_unavailable({ source }, options);
+    return [
+      <span key={lane} className="block" data-home-feed-source-status={lane}>
+        {message}
+      </span>,
+    ];
+  });
+  const partialBody = m.home_empty_partial_body({}, options);
   const empty = {
     discovery: { title: m.home_empty_discovery_title({}, options), description: m.home_feed_empty({}, options) },
     following: {
@@ -114,7 +139,7 @@ export function homeFeedRecoveryMessages(locale: string, context: FeedEmptyConte
   }[context];
   return {
     loading: m.home_feed_loading({}, options),
-    partial: m.home_presentation_partial({}, options),
+    partial: sourceStatuses.length ? sourceStatuses : m.home_presentation_partial({}, options),
     empty: empty.description,
     sparse: m.home_feed_sparse({}, options),
     retry: m.library_follow_retry({}, options),
@@ -131,7 +156,17 @@ export function homeFeedRecoveryMessages(locale: string, context: FeedEmptyConte
     explanations: {
       empty,
       sparse: { title: m.home_empty_sparse_title({}, options), description: m.home_feed_sparse({}, options) },
-      partial: { title: m.home_empty_partial_title({}, options), description: m.home_empty_partial_body({}, options) },
+      partial: {
+        title: m.home_empty_partial_title({}, options),
+        description: sourceStatuses.length ? (
+          <>
+            {partialBody}
+            {sourceStatuses}
+          </>
+        ) : (
+          partialBody
+        ),
+      },
       loading: { title: m.home_feed_loading({}, options), description: m.home_empty_loading_body({}, options) },
       request: { title: m.home_empty_request_title({}, options), description: m.home_feed_request({}, options) },
       auth: { title: m.account_sign_in({}, options), description: m.home_feed_auth({}, options) },
