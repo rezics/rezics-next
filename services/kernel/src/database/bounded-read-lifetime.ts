@@ -33,6 +33,8 @@ export type BoundedReadLifetimeOptions = Readonly<{
   discardOnExpiry?: boolean;
   /** A sequence may have a shorter original deadline for acquiring its first backend. */
   checkoutDeadline?: number;
+  /** Refuse later dispatches on a canceled read while its existing checkout settles normally. */
+  signal?: AbortSignal;
   deadlineError?: () => Error;
   mapError?: (error: unknown) => unknown;
   isUncertainError?: (error: unknown) => boolean;
@@ -169,6 +171,7 @@ export function withBoundedReadLifetime<T>(
   const deadlineError = options.deadlineError ?? (() => new BoundedReadDeadlineError());
   try {
     before(deadline, deadlineError);
+    options.signal?.throwIfAborted();
   } catch (error) {
     return Promise.reject(error);
   }
@@ -230,6 +233,7 @@ export function withBoundedReadLifetime<T>(
     }
     if (retired) throw deadlineError();
     before(deadline, deadlineError);
+    options.signal?.throwIfAborted();
 
     const client = Object.create(raw) as PoolClient;
     // The lease can request disposal, but the checkout owner releases after cleanup.
@@ -284,6 +288,7 @@ export function withBoundedReadLifetime<T>(
         if (retired) throw retiredError();
         if (uncertain) throw uncertainty;
         before(deadline, deadlineError);
+        options.signal?.throwIfAborted();
         dispatched = true;
         activeQueries += 1;
         return Reflect.apply(raw.query, raw, [config]);
