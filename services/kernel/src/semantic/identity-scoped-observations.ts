@@ -1114,7 +1114,7 @@ export async function readForeignLibraryRoleClosure(
     Readonly<{
       registration: string;
       captureId: string;
-      sealDigest: string;
+      sealDigest?: string;
       deadline: number;
     }>,
 ): Promise<Readonly<{
@@ -1152,7 +1152,7 @@ export async function readForeignLibraryRoleClosure(
         input.captureId,
         identity.generation,
         json(key.source),
-        input.sealDigest,
+        input.sealDigest ?? null,
         input.preparation?.pageId ?? null,
         input.preparation?.native.transactionId ?? null,
         input.preparation?.native.epoch ?? null,
@@ -1162,8 +1162,10 @@ export async function readForeignLibraryRoleClosure(
     },
     input.deadline,
   );
-  if (!row?.seal || digest(persistedSeal(row.seal)) !== input.sealDigest) return null;
-  const manifest = readForeignLibraryDriverManifest(row.foreign_driver_manifest, input.sealDigest);
+  if (!row?.seal) return null;
+  const sealDigest = digest(persistedSeal(row.seal));
+  if (input.sealDigest !== undefined && sealDigest !== input.sealDigest) return null;
+  const manifest = readForeignLibraryDriverManifest(row.foreign_driver_manifest, sealDigest);
   if (!manifest) return null;
   return {
     manifest,

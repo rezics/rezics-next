@@ -26,6 +26,7 @@ import {
 } from './scripts/paraglide-vite.ts';
 import { clientModuleSelectorEsm } from './scripts/client-module-esm.ts';
 import { traceWebVitePlugins, webStartupLog, webStartupMode, webStartupTraceId } from './scripts/web-startup.ts';
+import { supervisedWebRestart, webDevRestartEnv } from './scripts/web-dev-restart.ts';
 import { logWebStartupMemory, webStartupMemoryAdmitted } from './tests/native/native-memory.ts';
 import {
   alignViteLockfileHashes,
@@ -598,6 +599,9 @@ export default defineConfig((context) => {
         },
       },
       // Finite checks and catalogue walks prepare messages before starting the Worker.
+      ...(!testRuntime && !context.isPreview && process.env[webDevRestartEnv] === '1' && process.send
+        ? [supervisedWebRestart()]
+        : []),
       devDocumentStylesheet(appRoot),
       {
         name: 'dev-response-compression',

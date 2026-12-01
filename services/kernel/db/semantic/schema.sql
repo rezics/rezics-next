@@ -4497,6 +4497,30 @@ END; $$;
 
 
 --
+-- Name: preserve_library_pending_scope_claim(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.preserve_library_pending_scope_claim() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND OLD.library_pending_claim_transaction_id IS NOT NULL THEN
+    IF (NEW.library_pending_claim_transaction_id,NEW.library_pending_claim_digest)
+       IS DISTINCT FROM (OLD.library_pending_claim_transaction_id,OLD.library_pending_claim_digest) THEN
+      RAISE EXCEPTION 'identity_scope_pending_claim_immutable' USING ERRCODE='23514';
+    END IF;
+    NEW.library_pending_claim_xid := COALESCE(OLD.library_pending_claim_xid,OLD.xmin);
+  ELSIF NEW.library_pending_claim_transaction_id IS NOT NULL THEN
+    NEW.library_pending_claim_xid := pg_current_xact_id()::xid;
+  ELSE
+    NEW.library_pending_claim_xid := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: prevent_fact_mutation(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -4638,30 +4662,6 @@ CREATE FUNCTION semantic.protect_record_retention_commit() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN RAISE EXCEPTION 'record_retention_commit_is_immutable'; END; $$;
-
-
---
--- Name: preserve_library_pending_scope_claim(); Type: FUNCTION; Schema: semantic; Owner: -
---
-
-CREATE FUNCTION semantic.preserve_library_pending_scope_claim() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF TG_OP='UPDATE' AND OLD.library_pending_claim_transaction_id IS NOT NULL THEN
-    IF (NEW.library_pending_claim_transaction_id,NEW.library_pending_claim_digest)
-       IS DISTINCT FROM (OLD.library_pending_claim_transaction_id,OLD.library_pending_claim_digest) THEN
-      RAISE EXCEPTION 'identity_scope_pending_claim_immutable' USING ERRCODE='23514';
-    END IF;
-    NEW.library_pending_claim_xid := COALESCE(OLD.library_pending_claim_xid,OLD.xmin);
-  ELSIF NEW.library_pending_claim_transaction_id IS NOT NULL THEN
-    NEW.library_pending_claim_xid := pg_current_xact_id()::xid;
-  ELSE
-    NEW.library_pending_claim_xid := NULL;
-  END IF;
-  RETURN NEW;
-END;
-$$;
 
 
 --
@@ -9003,6 +9003,8 @@ CREATE TABLE semantic.identity_epoch_mapping_head (
     outputs jsonb NOT NULL,
     transaction_id uuid NOT NULL,
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
+    follow_enrolled_through integer,
+    CONSTRAINT identity_epoch_mapping_head_follow_range CHECK (((follow_enrolled_through IS NULL) OR ((follow_enrolled_through >= 0) AND (follow_enrolled_through <= unit)))),
     CONSTRAINT identity_epoch_mapping_head_frontier_check CHECK (((jsonb_array_length((frontier -> 'after'::text)) <= 8) AND (octet_length((frontier)::text) <= 2048))),
     CONSTRAINT identity_epoch_mapping_head_outputs_check CHECK ((jsonb_array_length(outputs) <= 2)),
     CONSTRAINT identity_epoch_mapping_head_payload_check CHECK ((octet_length((payload)::text) <= 4096)),
@@ -9034,7 +9036,12 @@ CREATE TABLE semantic.identity_epoch_mapping_plan (
     unit integer NOT NULL,
     plan_digest text NOT NULL,
     home integer NOT NULL,
-    erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL
+    erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
+    follow_classified boolean DEFAULT false NOT NULL,
+    follow_original uuid,
+    follow_previous_terminal uuid,
+    follow_terminal uuid,
+    CONSTRAINT identity_epoch_mapping_plan_follow_shape CHECK ((((follow_original IS NULL) AND (follow_previous_terminal IS NULL) AND (follow_terminal IS NULL)) OR (follow_classified AND (follow_original IS NOT NULL) AND (follow_previous_terminal IS NOT NULL) AND (follow_terminal IS NOT NULL) AND (home = (((get_byte(uuid_send(follow_original), 10) * 256) + get_byte(uuid_send(follow_original), 11)) / 16)))))
 );
 
 
@@ -15190,6 +15197,13 @@ CREATE UNIQUE INDEX identity_epoch_mapping_plan_erasure_key ON semantic.identity
 
 
 --
+-- Name: identity_epoch_mapping_plan_follow_originals; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX identity_epoch_mapping_plan_follow_originals ON semantic.identity_epoch_mapping_plan USING btree (partition_no, job_id, unit) WHERE (follow_original IS NOT NULL);
+
+
+--
 -- Name: identity_epoch_mapping_point_custody_erasure_key; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -18059,13 +18073,6 @@ CREATE TRIGGER identity_scope_consumer_completion_guard BEFORE INSERT OR DELETE 
 
 
 --
--- Name: identity_scope_completion identity_scope_pending_claim_provenance; Type: TRIGGER; Schema: semantic; Owner: -
---
-
-CREATE TRIGGER identity_scope_pending_claim_provenance BEFORE INSERT OR UPDATE ON semantic.identity_scope_completion FOR EACH ROW EXECUTE FUNCTION semantic.preserve_library_pending_scope_claim();
-
-
---
 -- Name: identity_scope_consumer_fence identity_scope_consumer_fence_immutable; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -18105,6 +18112,13 @@ CREATE TRIGGER identity_scope_consumer_prearm_guard BEFORE INSERT OR DELETE OR U
 --
 
 CREATE TRIGGER identity_scope_consumer_summary_guard BEFORE INSERT OR DELETE OR UPDATE ON semantic.identity_scope_summary FOR EACH ROW EXECUTE FUNCTION semantic.guard_identity_scope_consumer_writer();
+
+
+--
+-- Name: identity_scope_completion identity_scope_pending_claim_provenance; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER identity_scope_pending_claim_provenance BEFORE INSERT OR UPDATE ON semantic.identity_scope_completion FOR EACH ROW EXECUTE FUNCTION semantic.preserve_library_pending_scope_claim();
 
 
 --

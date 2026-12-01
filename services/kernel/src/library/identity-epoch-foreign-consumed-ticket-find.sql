@@ -1,4 +1,4 @@
-SELECT r.copy_transaction_id,r.source_finish,r.seal_digest,r.driver_manifest_digest,
+SELECT r.copy_transaction_id,r.source_finish,r.source_ready,r.seal_digest,r.driver_manifest_digest,
        n.epoch,n.position::text,n.transaction_id,p.partition_no IS NOT NULL AS proven
 FROM library.identity_epoch_foreign_consumed_ticket r
 LEFT JOIN semantic.identity_epoch_native_commit n

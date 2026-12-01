@@ -30,6 +30,7 @@ import type {
   NativeStepWork,
 } from './identity-epoch-contract.ts';
 import sourceEffect from './identity-epoch-mapping-source.sql';
+import advanceHead from './identity-epoch-mapping-advance-head.sql';
 import inboundEffect from './identity-epoch-mapping-inbound.sql';
 import outboundEffect from './identity-epoch-mapping-outbound.sql';
 import removeInboundEffect from './identity-epoch-mapping-remove-inbound.sql';
@@ -630,7 +631,9 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
         await query(
           tx,
           measured,
-          `INSERT INTO semantic.identity_epoch_mapping_head(partition_no,job_id,unit,frontier,outputs,transaction_id) VALUES($1,$2,0,$3,$4,$5)`,
+          `INSERT INTO semantic.identity_epoch_mapping_head
+           (partition_no,job_id,unit,frontier,outputs,transaction_id,follow_enrolled_through)
+           VALUES($1,$2,0,$3,$4,$5,0)`,
           [
             identityJobPartition(job),
             job.jobId,
@@ -668,11 +671,24 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
       return noEffect(true);
     }
     bindSemanticProducerRoles(tx, mergedRoles(saved.roles, head.payload?.roles));
+    const follow = proposed.action === 'mapping' ? current.change : null;
+    if (proposed.action === 'mapping' && (!follow || hash(follow) !== hash(head.change))) throw stale();
     await query(
       tx,
       measured,
-      `INSERT INTO semantic.identity_epoch_mapping_plan(partition_no,job_id,unit,plan_digest,home) VALUES($1,$2,$3,$4,$5)`,
-      [controlHome, job.jobId, head.unit + 1, digest, proposed.home],
+      `INSERT INTO semantic.identity_epoch_mapping_plan
+      (partition_no,job_id,unit,plan_digest,home,follow_classified,follow_original,follow_previous_terminal,follow_terminal)
+      VALUES($1,$2,$3,$4,$5,true,$6,$7,$8)`,
+      [
+        controlHome,
+        job.jobId,
+        head.unit + 1,
+        digest,
+        proposed.home,
+        follow?.original ?? null,
+        follow?.previousTerminal ?? null,
+        follow?.terminal ?? null,
+      ],
     );
     await query(
       tx,
@@ -809,21 +825,17 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
       ],
     );
     if (recorded.rowCount !== 1) throw stale();
-    await query(
-      tx,
-      measured,
-      `UPDATE semantic.identity_epoch_mapping_head SET unit=$3,frontier=$4,change=$5,payload=$6,outputs=$7,transaction_id=$8 WHERE partition_no=$1 AND job_id=$2`,
-      [
-        controlHome,
-        job.jobId,
-        head.unit + 1,
-        json(payload.frontier),
-        json(payload.change),
-        json(payload.payload),
-        json(payload.outputs),
-        transactionId,
-      ],
-    );
+    const advanced = await query(tx, measured, advanceHead.sql, [
+      controlHome,
+      job.jobId,
+      head.unit + 1,
+      json(payload.frontier),
+      json(payload.change),
+      json(payload.payload),
+      json(payload.outputs),
+      transactionId,
+    ]);
+    if (advanced.rowCount !== 1) throw stale();
     await saveStep(tx, job, saved.scope_digest, payload.frontier, measured);
     return { value: null, events: [wake(job, controlHome)] };
   });

@@ -65,6 +65,7 @@ import type { ForeignLibraryReceivingSource } from './identity-native-planner-ty
 import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
 import { advanceLibraryIdentityOwnerReadback } from './identity-owner-readback.ts';
 import { advanceLibraryAdmittedDirectory } from './identity-admitted-directory.ts';
+import { advanceLibraryMappingFollows } from './identity-mapping-follow-apply.ts';
 import {
   verifyLibraryScopeEffectsSeal,
   readLibraryScopeEffectsPageWithWork,
@@ -1566,20 +1567,21 @@ export async function stepLibraryIdentityEpochWithSource(
   // Follow pages run before canonical and handoff reporting: a blocked or foreign item never stops supported work.
   if (await advanceLibraryIdentityFollowPage(pool, job, deadline, source.run))
     return { state: 'follow-progress', effectKey: null, work: work.receipt() };
+  const mappingFollows = ordinary ? await advanceLibraryMappingFollows(pool, job, source) : 'idle';
+  if (mappingFollows === 'progress') return { state: 'follow-progress', effectKey: null, work: work.receipt() };
   if (status.value.owner_readback && (await advanceLibraryIdentityOwnerReadback(pool, job, work)) === 'progress')
     return { state: 'owner-readback-progress', effectKey: null, work: work.receipt() };
-  if (
-    ordinary &&
-    !status.value.owner_readback &&
-    (await advanceLibraryAdmittedDirectory(pool, job, work)) === 'progress'
-  )
+  const directory =
+    ordinary && !status.value.owner_readback ? await advanceLibraryAdmittedDirectory(pool, job, work, context) : null;
+  if (directory === 'progress' || directory === 'ticket-progress')
     return { state: 'directory-progress', effectKey: null, work: work.receipt() };
   const canonical = await advanceLibraryIdentityCanonicalStage(pool, job, source);
   if (canonical === 'progress') return { state: 'canonical-progress', effectKey: null, work: work.receipt() };
   if (canonical === 'owner-readback-blocked') return { state: canonical, effectKey: null, work: work.receipt() };
   if (canonical === 'blocked') return { state: 'canonical-blocked', effectKey: null, work: work.receipt() };
+  if (directory === 'ticket-pending') return { state: 'source-scopes', effectKey: null, work: work.receipt() };
   return {
-    state: status.value.handoffs ? 'owner-handoff' : 'closed',
+    state: status.value.handoffs || mappingFollows === 'foreign-original' ? 'owner-handoff' : 'closed',
     effectKey: null,
     work: work.receipt(),
   };
