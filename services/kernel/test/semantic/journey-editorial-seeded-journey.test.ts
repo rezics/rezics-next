@@ -17,7 +17,7 @@ const cited = (property: string, content: unknown, source: string) => ({
   references: [citation(source)],
 });
 
-type Statement = { id: string; rank: string; value: { type: string; content?: unknown } };
+type Statement = { id: string; rank: string; value: { type: string; content?: unknown }; references: unknown[] };
 type Candidate = {
   id: string;
   deleted?: true;
@@ -57,12 +57,10 @@ function readSubject(response: HttpResponse): SubjectBody['subject'] {
   return (response.body as SubjectBody).subject;
 }
 
-function languages(subject: SubjectBody['subject']) {
-  return (subject.statements[language] ?? []).map((statement) => ({
-    id: statement.id,
-    rank: statement.rank,
-    content: statement.value.content,
-  }));
+function selectedLanguages(subject: SubjectBody['subject']) {
+  return (subject.statements[language] ?? [])
+    .filter(({ rank }) => rank === 'normal' || rank === 'preferred')
+    .map(({ id, rank, value }) => ({ id, rank, content: value.content }));
 }
 
 async function propose(id: string, content: string, source: string, headers = key(), persona: Persona = 'editor') {
@@ -119,7 +117,7 @@ test('cited competing proposals complete through acceptance, adoption and indepe
     }),
   );
   expect(created.context).toBe(GLOBAL_CONTEXT);
-  const createdEnglish = languages(created);
+  const createdEnglish = selectedLanguages(created);
   expect(createdEnglish).toEqual([{ id: createdEnglish[0]!.id, rank: 'normal', content: 'en' }]);
   const afterCreate = await driver.inspect.revisions(created.id);
   expect(afterCreate).toHaveLength(1);
@@ -144,16 +142,20 @@ test('cited competing proposals complete through acceptance, adoption and indepe
   problem(invalid, 400, 'invalid_request');
 
   const pendingPublic = readSubject(await get('anonymous', `/v1/subjects/${created.id}`));
-  expect(languages(pendingPublic)).toEqual(createdEnglish);
-  expect(pendingPublic.revision).toBe(created.revision);
+  expect(selectedLanguages(pendingPublic)).toEqual(createdEnglish);
+  expect(pendingPublic.revision).toBe(chinese.revision);
 
   const listed = await listCandidates(created.id, 'acceptor');
   const byId = Object.fromEntries(listed.candidates.filter((row) => !row.deleted).map((row) => [row.id, row]));
   expect(byId[japanese.id]?.decision).toBeNull();
   expect(byId[korean.id]?.decision).toBeNull();
   expect(byId[chinese.id]?.decision).toBeNull();
-  expect(byId[japanese.id]?.statement.references).toEqual([citation('https://catalogue.example.test/editorial/ja')]);
-  expect(byId[japanese.id]?.source ?? null).not.toBe(undefined);
+  expect(byId[japanese.id]?.statement.references).toEqual([
+    {
+      hash: expect.any(String),
+      parts: [{ property: { id: 'schema:url', data_type: 'url' }, value: { type: 'value', content: japanese.source } }],
+    },
+  ]);
 
   const paged = await listCandidates(created.id, 'acceptor', 1);
   expect(paged.candidates).toHaveLength(1);
@@ -170,22 +172,60 @@ test('cited competing proposals complete through acceptance, adoption and indepe
       })
     ).status,
   ).toBe(200);
-  expect(
-    (
-      await write('acceptor', `/v1/subjects/${created.id}/candidates/${korean.id}:reject`, {
-        context: GLOBAL_CONTEXT,
-        expected_head: byId[korean.id]?.head ?? null,
-      })
-    ).status,
-  ).toBe(200);
+  const rejectPath = `/v1/subjects/${created.id}/candidates/${korean.id}:reject`;
+  const rejectBody = { context: GLOBAL_CONTEXT, expected_head: byId[korean.id]?.head ?? null };
+  const beforeReject = await driver.inspect.revisions(created.id);
+  problem(await write('editor', rejectPath, rejectBody), 403, 'forbidden');
+  expect(await driver.inspect.revisions(created.id)).toEqual(beforeReject);
+
+  const rejectKey = key();
+  const rejected = await write('acceptor', rejectPath, rejectBody, rejectKey);
+  expect(rejected.status, JSON.stringify(rejected.body)).toBe(200);
+  expect(rejected.body.acceptance).toEqual({
+    context: GLOBAL_CONTEXT,
+    candidate: korean.id,
+    decision: 'reject',
+    head: 1,
+  });
+  const rejectRevision = rejected.body.revision as number;
+  const afterReject = await driver.inspect.revisions(created.id);
+  expect(afterReject).toHaveLength(beforeReject.length + 1);
+  expect(afterReject.at(-1)?.revision).toBe(rejectRevision);
+
+  const replay = await write('acceptor', rejectPath, rejectBody, rejectKey);
+  expect(replay.status, JSON.stringify(replay.body)).toBe(200);
+  expect(replay.body).toEqual(rejected.body);
+  expect(await driver.inspect.revisions(created.id)).toEqual(afterReject);
   const afterDecision = await listCandidates(created.id, 'acceptor');
   const decided = Object.fromEntries(
     afterDecision.candidates.filter((row) => !row.deleted).map((row) => [row.id, row]),
   );
   expect(decided[japanese.id]?.decision).toBe('accepted');
-  expect(decided[korean.id]?.decision).toBe('rejected');
+  expect(decided[korean.id]).toMatchObject({ decision: 'rejected', rank: 'deprecated', head: 1 });
   expect(decided[chinese.id]?.decision).toBeNull();
-  expect(languages(readSubject(await get('anonymous', `/v1/subjects/${created.id}`)))).toEqual(createdEnglish);
+  const afterRejection = readSubject(await get('anonymous', `/v1/subjects/${created.id}`));
+  expect(afterRejection.revision).toBe(rejectRevision);
+  expect(selectedLanguages(afterRejection)).toEqual(createdEnglish);
+  const displayedRejection = afterRejection.statements[language]?.find(({ id }) => id === korean.id);
+  expect(displayedRejection).toMatchObject({
+    id: korean.id,
+    rank: 'deprecated',
+    value: { type: 'value', content: 'ko' },
+    references: byId[korean.id]?.statement.references,
+  });
+  const rejectionDetail = await get('anonymous', `/v1/subjects/${created.id}/revisions/${rejectRevision}`);
+  expect(rejectionDetail.status, JSON.stringify(rejectionDetail.body)).toBe(200);
+  expect(rejectionDetail.body).toMatchObject({
+    revision: { revision: rejectRevision, kind: 'reject' },
+    change: {
+      kind: 'decision',
+      candidate: korean.id,
+      property: language,
+      context: GLOBAL_CONTEXT,
+      verdict: 'reject',
+      head: 1,
+    },
+  });
 
   const adopted = await write('acceptor', `/v1/subjects/${created.id}:adopt`, {
     context: GLOBAL_CONTEXT,
@@ -197,9 +237,8 @@ test('cited competing proposals complete through acceptance, adoption and indepe
   expect(adopted.status, JSON.stringify(adopted.body)).toBe(200);
 
   const publicAfter = readSubject(await get('anonymous', `/v1/subjects/${created.id}`));
-  expect(languages(publicAfter)).toEqual([{ id: japanese.id, rank: 'preferred', content: 'ja' }]);
-  expect(JSON.stringify(publicAfter)).not.toContain(korean.id);
-  expect(JSON.stringify(publicAfter)).not.toContain('ko');
+  expect(selectedLanguages(publicAfter)).toEqual([{ id: japanese.id, rank: 'preferred', content: 'ja' }]);
+  expect(publicAfter.statements[language]?.find(({ id }) => id === korean.id)).toEqual(displayedRejection);
   const ranked = await listCandidates(created.id, 'editor');
   expect(ranked.candidates.find((row) => row.id === japanese.id)?.rank).toBe('preferred');
   expect(ranked.candidates.find((row) => row.id === korean.id)?.decision).toBe('rejected');
@@ -222,10 +261,12 @@ test('cited competing proposals complete through acceptance, adoption and indepe
     expected_head: null,
   });
   expect(suppressed.status, JSON.stringify(suppressed.body)).toBe(200);
-  expect(languages(readSubject(await get('anonymous', `/v1/subjects/${created.id}`)))).toEqual([
+  expect(selectedLanguages(readSubject(await get('anonymous', `/v1/subjects/${created.id}`)))).toEqual([
     { id: japanese.id, rank: 'preferred', content: 'ja' },
   ]);
-  expect(languages(readSubject(await get('anonymous', `/v1/subjects/${created.id}?context=${contextId}`)))).toEqual([]);
+  expect(
+    selectedLanguages(readSubject(await get('anonymous', `/v1/subjects/${created.id}?context=${contextId}`))),
+  ).toEqual([]);
   const labelled = await get('editor', `/v1/contexts/${contextId}`);
   expect(labelled.status, JSON.stringify(labelled.body)).toBe(200);
   const labels = (labelled.body as { context: { labels: Record<string, string> } }).context.labels;
@@ -321,13 +362,13 @@ test('cited competing proposals complete through acceptance, adoption and indepe
   const kinds = (revisions.body as { revisions: { revision: number; kind: string }[] }).revisions.map(
     (row) => row.kind,
   );
-  expect(kinds).toEqual(expect.arrayContaining(['record', 'candidate', 'decision', 'adoption']));
+  expect(kinds).toEqual(expect.arrayContaining(['create', 'propose', 'accept', 'reject', 'adopt']));
   const inspected = await driver.inspect.revisions(created.id);
   expect(inspected.length).toBeGreaterThanOrEqual(kinds.length);
   expect(new Set(inspected.map((row) => row.partition)).size).toBe(1);
   expect(new Set(inspected.map((row) => row.transactionId)).size).toBe(inspected.length);
   const adoptionRevision = (revisions.body as { revisions: { revision: number; kind: string }[] }).revisions.find(
-    (row) => row.kind === 'adoption',
+    (row) => row.kind === 'adopt',
   );
   expect(adoptionRevision).toBeDefined();
   const detail = await get('anonymous', `/v1/subjects/${created.id}/revisions/${adoptionRevision!.revision}`);
@@ -372,5 +413,5 @@ test('anonymous, outsider, delegated editor and suspended bearers keep editorial
   );
   expect(delegatedWrite.status, JSON.stringify(delegatedWrite.body)).toBe(201);
   expect(typeof delegatedWrite.body.candidate).toBe('string');
-  expect(languages(readSubject(await get('anonymous', `/v1/subjects/${created.id}`)))).toEqual([]);
+  expect(selectedLanguages(readSubject(await get('anonymous', `/v1/subjects/${created.id}`)))).toEqual([]);
 }, 180_000);
