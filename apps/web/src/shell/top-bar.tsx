@@ -190,11 +190,29 @@ export function ShellTopActions({
           </a>
         </>
       ) : session === 'unknown' ? (
-        <div data-session-pending role="status" aria-busy="true" className="flex items-center gap-1">
-          <span className="sr-only">{m.candidate_loading()}</span>
-          <Skeleton aria-hidden className="size-7 rounded-md motion-reduce:animate-none" />
-          <Skeleton aria-hidden className="hidden size-7 rounded-md motion-reduce:animate-none md:block" />
-        </div>
+        <>
+          <div
+            data-session-pending
+            role="status"
+            aria-busy="true"
+            className="flex items-center gap-1 [@media(scripting:none)]:hidden"
+          >
+            <span className="sr-only">{m.candidate_loading()}</span>
+            <Skeleton aria-hidden className="size-7 rounded-md motion-reduce:animate-none" />
+            <Skeleton aria-hidden className="hidden size-7 rounded-md motion-reduce:animate-none md:block" />
+          </div>
+          <noscript>
+            <a
+              href={`/${getLocale()}/settings`}
+              className={cn(
+                buttonVariants({ variant: 'ghost' }),
+                'hidden md:inline-flex [@media(display-mode:standalone)]:inline-flex [[data-standalone]_&]:inline-flex',
+              )}
+            >
+              {m.account_menu()}
+            </a>
+          </noscript>
+        </>
       ) : (
         <UnavailableAccountAction signIn={signIn} />
       )}

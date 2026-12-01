@@ -234,6 +234,17 @@ test('the phone You fallback is a settings link, not serialized markup', () => {
   expect(phone).not.toMatch(/contents">[^<]*href="\/en\/settings"/);
 });
 
+test('the pending top bar gives script-free desktop and standalone readers a settings link', () => {
+  const pending = html(<ShellTopActions session="unknown" pathname="/" returnTo="/en" account={null} />);
+  const fallback = pending.match(/<noscript>(<a[^>]*href="\/en\/settings"[^>]*>Account<\/a>)<\/noscript>/)?.[1];
+
+  expect(fallback).toContain('hidden md:inline-flex');
+  expect(fallback).toContain('[@media(display-mode:standalone)]:inline-flex');
+  expect(pending).toMatch(/data-session-pending[^>]*\[@media\(scripting:none\)\]:hidden/);
+  const visitor = html(<ShellTopActions session="signed-out" pathname="/" returnTo="/en" account={null} />);
+  expect(visitor).not.toContain('href="/en/settings"');
+});
+
 test('Create gives the same session feedback on phone and desktop and preserves the admitted localized return', () => {
   const destination = '/en/books?q=The%20Prince&cursor=next%2Fpage';
   const signIn = `/auth/sign-in?return_to=${encodeURIComponent(destination)}`;
