@@ -738,6 +738,18 @@ END $$;
 
 
 --
+-- Name: discovery_replacement_physical_pending(text, bigint, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_replacement_physical_pending(prefix text, generation bigint, physical_target text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $_$
+  SELECT EXISTS (SELECT 1 FROM search.discovery_copy p WHERE (p.prefix,p.generation)=($1,$2) AND NOT p.settled)
+  OR EXISTS (SELECT 1 FROM search.identity_receiving_native_pending p WHERE p.physical_target=$3)
+$_$;
+
+
+--
 -- Name: enqueue_identity_receiving_scope(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -752,18 +764,6 @@ BEGIN
  END IF;
  RETURN NEW;
 END; $$;
-
-
---
--- Name: discovery_replacement_physical_pending(text, bigint, text); Type: FUNCTION; Schema: search; Owner: -
---
-
-CREATE FUNCTION search.discovery_replacement_physical_pending(prefix text, generation bigint, physical_target text) RETURNS boolean
-    LANGUAGE sql STABLE
-    AS $_$
-  SELECT EXISTS (SELECT 1 FROM search.discovery_copy p WHERE (p.prefix,p.generation)=($1,$2) AND NOT p.settled)
-  OR EXISTS (SELECT 1 FROM search.identity_receiving_native_pending p WHERE p.physical_target=$3)
-$_$;
 
 
 --
@@ -1099,18 +1099,6 @@ END $$;
 
 
 --
--- Name: lock_retained_copy_target(integer, text); Type: FUNCTION; Schema: search; Owner: -
---
-
-CREATE FUNCTION search.lock_retained_copy_target(integer, text) RETURNS TABLE(partition_no integer, physical_target text, incarnation text)
-    LANGUAGE sql ROWS 1
-    AS $_$
-  SELECT t.partition_no,t.physical_target,t.incarnation FROM search.public_filter_target t
-  WHERE (t.partition_no,t.physical_target)=($1,$2) FOR SHARE
-$_$;
-
-
---
 -- Name: lock_discovery_repair_retention_change(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -1137,6 +1125,18 @@ BEGIN
     WHERE o.partition_no=0 AND o.observation IN (prior_observation,next_observation)) r;
   RETURN NULL;
 END $$;
+
+
+--
+-- Name: lock_retained_copy_target(integer, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.lock_retained_copy_target(integer, text) RETURNS TABLE(partition_no integer, physical_target text, incarnation text)
+    LANGUAGE sql ROWS 1
+    AS $_$
+  SELECT t.partition_no,t.physical_target,t.incarnation FROM search.public_filter_target t
+  WHERE (t.partition_no,t.physical_target)=($1,$2) FOR SHARE
+$_$;
 
 
 --
@@ -5175,12 +5175,12 @@ ALTER TABLE ONLY search.type_collection_rank_settlement
 CREATE INDEX discovery_copy_generation ON search.discovery_copy USING btree (prefix, generation, route, source_id, kind);
 
 
-
 --
 -- Name: discovery_copy_unsettled; Type: INDEX; Schema: search; Owner: -
 --
 
 CREATE INDEX discovery_copy_unsettled ON search.discovery_copy USING btree (prefix, generation) WHERE (NOT settled);
+
 
 --
 -- Name: discovery_generation_live; Type: INDEX; Schema: search; Owner: -
