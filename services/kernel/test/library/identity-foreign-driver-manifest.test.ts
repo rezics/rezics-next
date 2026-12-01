@@ -25,6 +25,7 @@ test('the private Everything role manifest retains six fixed lanes and their ind
   ]);
   const receipt = {
     role: 'entry' as const,
+    disposition: 'NEW' as const,
     effectKey: 'library-native:' + 'b'.repeat(64),
     accepted: native(3, 10n),
     applied: native(3, 11n),
@@ -41,4 +42,30 @@ test('the private Everything role manifest retains six fixed lanes and their ind
   expect(readForeignLibraryDriverManifest({ ...recorded, drivers: recorded.drivers.slice(1) }, seal)).toBeNull();
   const wrongZero = recorded.drivers.map((role) => (role.driver === 'entry' ? { ...role, effects: '0' } : role));
   expect(readForeignLibraryDriverManifest({ ...recorded, drivers: wrongZero }, seal)).toBeNull();
+});
+
+test('only committed first-apply receipts advance the first-apply fold for their driver', () => {
+  const initial = foreignLibraryDriverManifest(seal);
+  const receipt = {
+    role: 'entry' as const,
+    effectKey: 'library-native:' + 'c'.repeat(64),
+    accepted: native(3, 10n),
+    applied: native(3, 11n),
+    control: native(1, 12n),
+  };
+  const addition = recordForeignLibraryDriverEffect(initial, { ...receipt, disposition: 'NEW' })!;
+  const first = recordForeignLibraryDriverEffect(addition, { ...receipt, disposition: 'first-apply' })!;
+  const entry = first.drivers[1]!;
+  expect(addition.drivers[1]?.firstApplyDigest).toBe(initial.drivers[1]?.firstApplyDigest);
+  expect(entry).toMatchObject({ effects: '2', firstApplyEffects: '1' });
+  expect(entry.firstApplyDigest).not.toBe(initial.drivers[1]?.firstApplyDigest);
+  expect(first.drivers[2]).toBe(addition.drivers[2]);
+  expect(readForeignLibraryDriverManifest(first, seal)).toEqual(first);
+  const withEntry = (value: unknown) => ({
+    ...first,
+    drivers: first.drivers.map((row) => (row === entry ? value : row)),
+  });
+  expect(readForeignLibraryDriverManifest(withEntry({ ...entry, firstApplyEffects: '3' }), seal)).toBeNull();
+  expect(readForeignLibraryDriverManifest(withEntry({ ...entry, firstApplyEffects: '0' }), seal)).toBeNull();
+  expect(readForeignLibraryDriverManifest(withEntry({ ...entry, firstApplyDigest: undefined }), seal)).toBeNull();
 });

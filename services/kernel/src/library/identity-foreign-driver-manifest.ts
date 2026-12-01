@@ -1,10 +1,18 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityReceivingDisposition } from '../semantic/identity-receiving-effects-types.ts';
 
 const drivers = ['member', 'entry', 'label', 'session', 'copy', 'output'] as const;
 type Driver = (typeof drivers)[number];
-type DriverProgress = Readonly<{ driver: Driver; applicable: boolean; effects: string; digest: string }>;
+type DriverProgress = Readonly<{
+  driver: Driver;
+  applicable: boolean;
+  effects: string;
+  digest: string;
+  firstApplyEffects: string;
+  firstApplyDigest: string;
+}>;
 export type ForeignLibraryDriverManifest = Readonly<{ seal: string; drivers: readonly DriverProgress[] }>;
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const hex = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
@@ -25,6 +33,8 @@ export function foreignLibraryDriverManifest(seal: string): ForeignLibraryDriver
       applicable: applicable(driver),
       effects: '0',
       digest: hash(['foreign-library-driver', seal, driver, applicable(driver)]),
+      firstApplyEffects: '0',
+      firstApplyDigest: hash(['foreign-library-driver-first-apply', seal, driver, applicable(driver)]),
     })),
   };
 }
@@ -46,7 +56,11 @@ export function readForeignLibraryDriverManifest(value: unknown, seal: string): 
         row.applicable !== applicable(driver) ||
         !decimal(row.effects) ||
         BigInt(row.effects) > limit ||
-        !hex(row.digest)
+        !hex(row.digest) ||
+        !decimal(row.firstApplyEffects) ||
+        BigInt(row.firstApplyEffects) > BigInt(row.effects) ||
+        !hex(row.firstApplyDigest) ||
+        (row.firstApplyEffects === '0' && row.firstApplyDigest !== initial.drivers[index]?.firstApplyDigest)
       )
         return false;
       return row.effects === '0' ? isDeepStrictEqual(row, initial.drivers[index]) : row.applicable;
@@ -64,6 +78,7 @@ export function recordForeignLibraryDriverEffect(
   manifest: ForeignLibraryDriverManifest,
   input: Readonly<{
     role: Driver;
+    disposition: IdentityReceivingDisposition;
     effectKey: string;
     accepted: IdentityNativeReceipt;
     applied: IdentityNativeReceipt;
@@ -73,16 +88,17 @@ export function recordForeignLibraryDriverEffect(
   const saved = manifest.drivers.find((row) => row.driver === input.role);
   if (!saved?.applicable || BigInt(saved.effects) === limit) return null;
   const effects = (BigInt(saved.effects) + 1n).toString();
-  const digest = hash([
-    saved.digest,
-    effects,
-    input.effectKey,
-    native(input.accepted),
-    native(input.applied),
-    native(input.control),
-  ]);
+  const evidence = [input.effectKey, native(input.accepted), native(input.applied), native(input.control)];
+  const digest = hash([saved.digest, effects, ...evidence]);
+  const firstApply = input.disposition === 'first-apply';
+  const firstApplyEffects = firstApply ? (BigInt(saved.firstApplyEffects) + 1n).toString() : saved.firstApplyEffects;
+  const firstApplyDigest = firstApply
+    ? hash([saved.firstApplyDigest, firstApplyEffects, ...evidence])
+    : saved.firstApplyDigest;
   return {
     ...manifest,
-    drivers: manifest.drivers.map((row) => (row === saved ? { ...row, effects, digest } : row)),
+    drivers: manifest.drivers.map((row) =>
+      row === saved ? { ...row, effects, digest, firstApplyEffects, firstApplyDigest } : row,
+    ),
   };
 }
