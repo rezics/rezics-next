@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -96,34 +97,21 @@ export function StoryArcCreateReview({
                     })}
                   </ul>
                 )}
-                {!!statement.references.length && (
-                  <ol className="mt-2 space-y-2 border-s-2 border-border ps-3 text-sm">
-                    {statement.references.map((group, groupIndex) => {
-                      const reference = identityFact?.references[groupIndex];
-                      return (
-                        <li key={reference?.id ?? `${id}-reference-${groupIndex}`} data-reference-id={reference?.id}>
-                          <ol className="space-y-1">
-                            {group.parts.map((part, partIndex) => {
-                              const partId =
-                                reference?.parts[partIndex] ?? `${id}-reference-${groupIndex}-part-${partIndex}`;
-                              return (
-                                <li key={partId} data-part-id={partId} className="min-w-0">
-                                  <span className="font-medium">
-                                    {definitionText(release.properties[part.property.id]?.labels, locale).text ||
-                                      part.property.id}
-                                  </span>
-                                  <span className="ms-2">
-                                    <PartValue part={part} read={context} locale={locale} />
-                                  </span>
-                                </li>
-                              );
-                            })}
-                          </ol>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
+                <StatementReferenceGroups
+                  references={statement.references}
+                  locale={locale}
+                  label={(property) => definitionText(release.properties[property]?.labels, locale)}
+                  value={(part) => <PartValue part={part} read={context} locale={locale} />}
+                  identity={(group) => {
+                    const reference = identityFact?.references[group];
+                    return {
+                      id: reference?.id,
+                      parts: statement.references[group]!.parts.map(
+                        (_, part) => reference?.parts[part] ?? `${id}-reference-${group}-part-${part}`,
+                      ),
+                    };
+                  }}
+                />
               </li>
             ))}
           </ol>

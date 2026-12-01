@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import type { MouseEvent, ReactNode } from 'react';
@@ -1548,24 +1549,12 @@ function StatementEditorLive({
                     </div>
                   </div>
                 ))}
-                {current.source.references.map((reference, index) => (
-                  <div key={index} className="min-w-0 space-y-2 border-s-2 border-border ps-3">
-                    {reference.parts.map((part, partIndex) => (
-                      <div
-                        key={partIndex}
-                        className="grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3"
-                      >
-                        <span className="min-w-0 text-sm text-muted-foreground">
-                          {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
-                            m.subject_value_unlabelled({}, o)}
-                        </span>
-                        <div className="min-w-0">
-                          <PartValue part={part} read={current} locale={locale} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ))}
+                <StatementReferenceGroups
+                  references={current.source.references}
+                  locale={locale}
+                  label={(id) => pageText(current.release.properties[id]?.labels, locale)}
+                  value={(part) => <PartValue part={part} read={current} locale={locale} />}
+                />
               </ContentItemFrame>
             </section>
           )}

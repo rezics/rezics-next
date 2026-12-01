@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { candidateSession, useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -316,25 +317,12 @@ export function IdentifierOccurrence({
           </div>
         ))}
       </dl>
-      <ol className="space-y-3">
-        {statement.references.map((reference, index) => (
-          <li key={index} className="border-s-2 ps-3">
-            <p>
-              {m.correction_references({}, o)} {index + 1}
-            </p>
-            <dl>
-              {reference.parts.map((part, partIndex) => (
-                <div key={partIndex}>
-                  <dt lang={label(part.property.id).lang}>{label(part.property.id).text}</dt>
-                  <dd>
-                    <CandidateValue snak={part} related={evidence.related} locale={locale} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </li>
-        ))}
-      </ol>
+      <StatementReferenceGroups
+        references={statement.references}
+        locale={locale}
+        label={label}
+        value={(part) => <CandidateValue snak={part} related={evidence.related} locale={locale} />}
+      />
     </article>
   );
 }

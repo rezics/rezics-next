@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -97,7 +98,7 @@ export function LoansPage({
         ? m.library_loans_unavailable()
         : page.items.length
           ? null
-          : address.cursor
+          : address.cursor || page.next
             ? m.library_loans_page_empty()
             : address.direction || address.dueThrough
               ? loansFilterCopy(address.locale).noMatches
@@ -174,7 +175,13 @@ export function LoansPage({
       {address.filter === 'open' ? (
         <p className="text-sm text-muted-foreground">{m.library_loans_select_copy()}</p>
       ) : null}
-      {empty ? <p role="status">{empty}</p> : null}
+      {empty ? (
+        page.inventoryState ? (
+          <p role="status">{empty}</p>
+        ) : (
+          <ResultEmptyState locale={address.locale} title={empty} />
+        )
+      ) : null}
       {page.inventoryState === 'unavailable' ? (
         <Button
           type="button"

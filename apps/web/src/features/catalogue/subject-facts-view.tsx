@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import {
   catalogueEditor,
   useEditorLifetime,
@@ -170,22 +171,12 @@ function SelectedFacts({ property, read, locale }: { property: string; read: Fac
                   </div>
                 ))}
               </dl>
-              <ol className="min-w-0 space-y-3">
-                {statement.references.map((reference, index) => (
-                  <li key={index} className="min-w-0 space-y-1 border-s-2 border-border ps-3 text-sm">
-                    <p className="text-muted-foreground">
-                      {m.correction_references({}, o)} {index + 1}
-                    </p>
-                    <ul className="min-w-0 space-y-1">
-                      {reference.parts.map((part, partIndex) => (
-                        <li key={partIndex} className="min-w-0">
-                          <PartValue part={part} read={read} locale={locale} />
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ol>
+              <StatementReferenceGroups
+                references={statement.references}
+                locale={locale}
+                label={(id) => pageText(read.release.properties[id]?.labels, locale)}
+                value={(part) => <PartValue part={part} read={read} locale={locale} />}
+              />
             </ContentItemFrame>
           </li>
         ))}

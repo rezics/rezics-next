@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { HomeFeedActions } from '../../../features/feed/action-bar';
+import { HomeFeedActions } from '../../../features/feed/home-feed-actions';
 import { FeedResults } from '../../../features/feed/feed-results';
 import { homeFeedItemPresentation } from '../../../features/feed/home-feed-item';
 import { CommunityNativePresentation } from '../../../features/pages/subject-community-card-view';

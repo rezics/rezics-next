@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { EntityPicker } from '@rezics/ui/entity-picker';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
@@ -276,22 +277,12 @@ function StatementReview({
           ))}
         </dl>
       )}
-      {!!statement.references.length && (
-        <ol className="min-w-0 space-y-3">
-          {statement.references.map((reference, index) => (
-            <li key={index} className="min-w-0 border-s-2 border-border ps-3 text-sm">
-              <p className="mb-1 text-muted-foreground">
-                {m.correction_references({}, o)} {index + 1}
-              </p>
-              <ul className="space-y-1">
-                {reference.parts.map((part, partIndex) => (
-                  <li key={partIndex}>{statementValue(part, read, locale, targets)}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      )}
+      <StatementReferenceGroups
+        references={statement.references}
+        locale={locale}
+        label={(id) => pageText(read.release.properties[id]?.labels, locale)}
+        value={(part) => statementValue(part, read, locale, targets)}
+      />
     </div>
   );
 }

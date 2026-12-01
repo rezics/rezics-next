@@ -14,12 +14,10 @@ import {
   type MembershipHistoryKind,
 } from './organization-membership-return';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
 import { AuthButton as Button } from './button';
 import { AuthPage } from './frame';
 import { AuthNativeDepartureDialog } from './auth-native-departure-dialog';
-import { PasswordInput } from './password-input';
+import { PasswordSignInFields } from './password-sign-in-fields';
 import { loadAccountSession } from './account-operations';
 import { MembershipRecoveryView } from './membership-recovery-view';
 import {
@@ -886,30 +884,21 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
 
         {reauth ? (
           <form onSubmit={(event) => void authenticate(event)} className="space-y-4">
-            <Field>
-              <FieldLabel htmlFor="membership-email">{m.auth_login_email()}</FieldLabel>
-              <Input
-                ref={emailInput}
-                id="membership-email"
-                type="email"
-                autoComplete="username"
-                required
-                value={email}
-                disabled={busy}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="membership-password">{m.auth_login_password()}</FieldLabel>
-              <PasswordInput
-                id="membership-password"
-                autoComplete="current-password"
-                required
-                value={password}
-                disabled={busy}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </Field>
+            <PasswordSignInFields
+              email={{
+                ref: emailInput,
+                id: 'membership-email',
+                value: email,
+                disabled: busy,
+                onChange: (event) => setEmail(event.target.value),
+              }}
+              password={{
+                id: 'membership-password',
+                value: password,
+                disabled: busy,
+                onChange: (event) => setPassword(event.target.value),
+              }}
+            />
             <Button type="submit" disabled={busy} aria-busy={busy}>
               {m.auth_members_reauthenticate()}
             </Button>

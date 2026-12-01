@@ -4,6 +4,7 @@ import {
   MAX_LANGUAGE_PREFERENCES_LENGTH,
 } from '@rezics/definitions/language';
 import * as v from 'valibot';
+import { subjectVisitReturn } from '../../features/pages/subject-visit-return';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { hostedId } from './native-api';
 import type { BookAddress, BookContentsAddress } from './source';
@@ -21,6 +22,12 @@ export const bookLanguagePreferenceSchema = v.pipe(
   }),
   v.check((preference) => bookLanguagePreferenceWithinBounds(preference)),
 );
+
+/** A work return is the Subject owner's public destination, separate from an exact chapter or catalogue. */
+export function bookWorkReturn(value: unknown, locale?: Locale): string | undefined {
+  const accepted = subjectVisitReturn(value, locale);
+  return accepted && /^\/[^/]+\/subjects\//.test(accepted) ? accepted : undefined;
+}
 
 const searchSchema = v.pipe(
   v.object({
@@ -44,6 +51,12 @@ const searchSchema = v.pipe(
     cursor: v.optional(cursor),
     returnParent: v.optional(hostedId),
     returnCursor: v.optional(cursor),
+    workReturn: v.optional(
+      v.pipe(
+        v.unknown(),
+        v.transform((value) => bookWorkReturn(value)),
+      ),
+    ),
     // The router JSON-decodes an unquoted query value of 1 before validation.
     catalogueReturn: v.optional(
       v.pipe(
@@ -138,14 +151,20 @@ export function hostedBookAddressHref(
   locale: Locale,
   contentsReturn?: BookContentsAddress | null,
   subjectId?: string,
+  workReturn?: string,
 ) {
   return hostedBookHref(address.publication.id, locale, {
     ...hostedBookSearch(address, contentsReturn),
     ...(subjectId ? { subject: subjectId } : {}),
+    ...(workReturn ? { workReturn } : {}),
   });
 }
 
 /** Subject discovery uses the same route; the path operand is a Subject only in this view. */
-export function hostedBookSubjectHref(subjectId: string, locale: Locale, cursor?: string) {
-  return hostedBookHref(subjectId, locale, { view: 'catalogues', ...(cursor ? { cursor } : {}) });
+export function hostedBookSubjectHref(subjectId: string, locale: Locale, cursor?: string, workReturn?: string) {
+  return hostedBookHref(subjectId, locale, {
+    view: 'catalogues',
+    ...(cursor ? { cursor } : {}),
+    ...(workReturn ? { workReturn } : {}),
+  });
 }

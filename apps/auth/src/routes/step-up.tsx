@@ -1,12 +1,9 @@
 import { createFileRoute, useBlocker, useLocation, useRouter } from '@tanstack/react-router';
 import { WebAuthnAbortService } from '@simplewebauthn/browser';
 import { AuthButton as Button } from '../button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
 import { KeyRound } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { FieldError } from '@rezics/ui/shadcn/field';
-import { PasswordInput } from '../password-input';
+import { PasswordSignInFields } from '../password-sign-in-fields';
 import { m } from '../paraglide/messages.js';
 import { AuthPage } from '../frame';
 import { passkeysSupported } from '../passkeys';
@@ -17,9 +14,7 @@ import { ErrorAlert } from '../alert';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 
 const emailId = 'step-up-email';
-const emailErrorId = 'step-up-email-error';
 const passwordId = 'step-up-password';
-const passwordErrorId = 'step-up-password-error';
 
 function clearStepUpFields() {
   for (const field of document.querySelectorAll<HTMLInputElement>('#step-up-email, #step-up-password'))
@@ -464,47 +459,34 @@ function StepUpForm({
             <form className="auth-login-form" method="post" action="/signin" noValidate onSubmit={submit}>
               <p>{m.auth_step_up_explanation()}</p>
               {page?.continuation === 'authenticate-before-review' ? <p>{m.auth_step_up_review_required()}</p> : null}
-              <Field data-invalid={Boolean(emailError)}>
-                <FieldLabel htmlFor={emailId}>{m.auth_login_email()}</FieldLabel>
-                <Input
-                  ref={emailInput}
-                  id={emailId}
-                  name="email"
-                  type="email"
-                  maxLength={page?.requirements.email_max_length}
-                  autoComplete="username"
-                  value={email}
-                  onChange={(event) => {
+              <PasswordSignInFields
+                email={{
+                  ref: emailInput,
+                  id: emailId,
+                  name: 'email',
+                  maxLength: page?.requirements.email_max_length,
+                  value: email,
+                  onChange: (event) => {
                     emailValue.current = event.target.value;
                     setEmail(event.target.value);
                     setEmailError('');
-                  }}
-                  aria-invalid={emailError ? true : undefined}
-                  aria-describedby={emailError ? emailErrorId : undefined}
-                  readOnly={pending && !passkeyPending}
-                  required
-                />
-                {emailError ? <FieldError id={emailErrorId}>{emailError}</FieldError> : null}
-              </Field>
-              <Field data-invalid={Boolean(passwordError)}>
-                <FieldLabel htmlFor={passwordId}>{m.auth_login_password()}</FieldLabel>
-                <PasswordInput
-                  name="password"
-                  autoComplete="current-password"
-                  required
-                  readOnly={pending && !passkeyPending}
-                  id={passwordId}
-                  value={password}
-                  onChange={(event) => {
+                  },
+                  readOnly: pending && !passkeyPending,
+                }}
+                password={{
+                  id: passwordId,
+                  name: 'password',
+                  value: password,
+                  onChange: (event) => {
                     passwordValue.current = event.target.value;
                     setPassword(event.target.value);
                     setPasswordError('');
-                  }}
-                  aria-invalid={passwordError ? true : undefined}
-                  aria-describedby={passwordError ? passwordErrorId : undefined}
-                />
-                {passwordError ? <FieldError id={passwordErrorId}>{passwordError}</FieldError> : null}
-              </Field>
+                  },
+                  readOnly: pending && !passkeyPending,
+                }}
+                emailError={emailError}
+                passwordError={passwordError}
+              />
               {message ? (
                 <ErrorAlert tabIndex={-1} ref={alert}>
                   {message}

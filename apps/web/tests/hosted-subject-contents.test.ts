@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { bookWorkReturn, parseHostedBookSearch } from '../src/books/reader/address';
 import { illustrativeBookIds as ids } from '../src/books/reader/illustrative-source';
 import type { HostedOccurrence, HostedPage } from '../src/books/reader/native-api';
 import {
@@ -81,5 +82,35 @@ test('two placements carry their independent occurrence and branch but the same 
   for (const key of ['release', 'bodyPost', 'bodyRevision', 'bodySha256']) {
     expect(first.get(key)).toBeTruthy();
     expect(second.get(key)).toEqual(first.get(key));
+  }
+});
+
+test('a valid work return is independent of the exact chapter and bounded branch cursor', () => {
+  const work = `/en/subjects/${ids.author}/the-observatory/contents?node=series-works&cursor=series%2Fpage%3D2#series-works`;
+  const cursor = 'branch:/+page=2';
+  const href = hostedSubjectChapterHref(ids.post, catalogue, chapter, cursor, 'en', work);
+  const search = parseHostedBookSearch(Object.fromEntries(new URL(href, 'https://web.test').searchParams));
+
+  expect(bookWorkReturn(search.workReturn, 'en')).toBe(work);
+  expect(bookWorkReturn(search.workReturn, 'de')).toBeUndefined();
+  expect(search).toMatchObject({
+    subject: ids.post,
+    release: ids.release,
+    occurrence: ids.first,
+    bodyPost: ids.post,
+    bodyRevision: ids.revision,
+    bodySha256: chapter.target.sha256,
+    returnParent: ids.part,
+    returnCursor: cursor,
+  });
+  for (const workReturn of [
+    '//web.test/a',
+    '/en/orders',
+    work.replace('#series-works', '&cursor=duplicate#series-works'),
+  ]) {
+    const rejected = parseHostedBookSearch({ ...search, workReturn });
+    expect(rejected.workReturn).toBeUndefined();
+    expect(rejected.occurrence).toBe(search.occurrence);
+    expect(rejected.returnCursor).toBe(cursor);
   }
 });

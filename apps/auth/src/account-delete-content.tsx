@@ -1,8 +1,7 @@
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthButton as Button } from './button';
 import { AuthDepartureDialog } from './auth-departure-dialog';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
+import { DeletionConfirmationField } from './deletion-confirmation-field';
 import { useCallback, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { m } from './paraglide/messages.js';
@@ -794,34 +793,25 @@ export function DeleteAccountContent({
             <ErrorAlert>{m.auth_account_delete_denied()}</ErrorAlert>
           ) : null}
           {advice?.kind === 'review' && advice.action === 'available' && !requiresAdviceRefresh ? (
-            <Field id="account-delete-confirmation" data-invalid={confirmationError}>
-              <FieldLabel htmlFor="account-delete-input">
-                {m.auth_account_delete_confirmation_prompt({ phrase: confirmationPhrase })}
-              </FieldLabel>
-              <Input
-                ref={confirmationInput}
-                id="account-delete-input"
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                disabled={pending}
-                aria-invalid={confirmationError || undefined}
-                aria-describedby={confirmationError ? 'account-delete-confirmation-error' : undefined}
-                value={confirmation}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  confirmationValue.current = value;
-                  setConfirmation(value);
-                  if (normalizeConfirmation(value) === normalizeConfirmation(confirmationPhrase))
-                    setConfirmationError(false);
-                }}
-              />
-              {confirmationError ? (
-                <FieldError id="account-delete-confirmation-error">
-                  {m.auth_account_delete_confirmation_error()}
-                </FieldError>
-              ) : null}
-            </Field>
+            <DeletionConfirmationField
+              fieldId="account-delete-confirmation"
+              errorId="account-delete-confirmation-error"
+              phrase={confirmationPhrase}
+              invalid={confirmationError}
+              ref={confirmationInput}
+              id="account-delete-input"
+              type="text"
+              spellCheck={false}
+              disabled={pending}
+              value={confirmation}
+              onChange={(event) => {
+                const value = event.target.value;
+                confirmationValue.current = value;
+                setConfirmation(value);
+                if (normalizeConfirmation(value) === normalizeConfirmation(confirmationPhrase))
+                  setConfirmationError(false);
+              }}
+            />
           ) : null}
           {message ? (
             <ErrorAlert tabIndex={-1} ref={alert}>

@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/data';
@@ -88,26 +89,12 @@ export function GameClassificationAssertion({
           );
         })}
       </dl>
-      <ol className="min-w-0 space-y-3">
-        {current.references.map((reference, index) => (
-          <li key={index} className="min-w-0 space-y-1 border-s-2 border-border ps-3 text-sm">
-            <p className="text-muted-foreground">
-              {m.correction_references({}, o)} {index + 1}
-            </p>
-            {reference.parts.length ? (
-              <ul className="min-w-0 space-y-1">
-                {reference.parts.map((part: SnakInput, partIndex: number) => (
-                  <li key={partIndex} className="min-w-0">
-                    <PartValue part={part} read={read} locale={locale} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground">{m.facts_reuse_empty({}, o)}</p>
-            )}
-          </li>
-        ))}
-      </ol>
+      <StatementReferenceGroups
+        references={current.references}
+        locale={locale}
+        label={(id) => pickText(read.release.properties[id]?.labels ?? {}, locale)}
+        value={(part) => <PartValue part={part} read={read} locale={locale} />}
+      />
     </div>
   );
 }
