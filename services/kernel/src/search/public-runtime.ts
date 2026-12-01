@@ -11,6 +11,7 @@ import type { SearchHit, SubjectHit } from './query.ts';
 import { advanceSearchRecovery } from './page-recovery.ts';
 import { collectRetainedUsefulPage, type RetainedUsefulPage } from './useful-page.ts';
 import type { Pool } from 'pg';
+import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { DiscoveryRegistry, DiscoveryConsumerCaptureInput, DiscoveryEngineHit } from './discovery.ts';
 import type { DiscoveryProducerEntry } from './discovery-api.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
@@ -54,10 +55,13 @@ import { searchSourcePublicationApplication } from './source-publication-applica
 import {
   defaultHomeDiscoveryPlan,
   bookFilterPopulationPlan,
-  discoveryHomeRegistration,
-  type DiscoveryHomeRegistration,
+  discoveryCandidateRegistration,
+  readDiscoveryCandidateCoverage,
+  type BookCandidateCoverage,
+  type DiscoveryCandidateRegistration,
 } from './discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
+import { checkDiscoveryShardCheckpoint, observeDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
 
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
   pool: Pool;
@@ -77,6 +81,7 @@ export type BoundPublicRequest = Readonly<{
   operations: PublicFilterConsumerOperations;
   capture: PublicFilterConsumerCapture;
 }>;
+type DiscoveryPopulation = 'home' | 'book-filters';
 export type DefaultPublicFilterRuntime = Readonly<{
   /** Pins the active mixed physical allocation; retained roots must still address that allocation. */
   openDiscovery(
@@ -90,13 +95,18 @@ export type DefaultPublicFilterRuntime = Readonly<{
   prepareDefaultHome(
     target: DiscoveryTarget,
     context: PublicFilterConsumerContext,
-    population?: 'home' | 'book-filters',
+    population?: DiscoveryPopulation,
   ): Promise<PublicFilterConsumerJob | undefined>;
   resolveDefaultHomeCandidateRegistration(
     target: DiscoveryTarget,
     registry: DiscoveryRegistry,
     context: PublicFilterConsumerContext,
-  ): Promise<DiscoveryHomeRegistration | undefined>;
+  ): Promise<DiscoveryCandidateRegistration | undefined>;
+  /** Observe the named Book receipt and physical checkpoint. Publication must revalidate under its own custody. */
+  readBookCandidateCoverage(
+    target: DiscoveryTarget,
+    context: PublicFilterConsumerContext,
+  ): Promise<BookCandidateCoverage>;
   publication: SearchGenerationPublication;
   enrollPublication(
     job: GenerationPublicationJob,
@@ -195,6 +205,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   }).source;
   const sourcePublication = searchSourcePublicationApplication();
   type ActiveRelease = NonNullable<Awaited<ReturnType<typeof sourcePublication.activeRelease>>>;
+  function requestMeaning(context: PublicFilterConsumerContext): Promise<ActiveRelease | null>;
+  function requestMeaning(
+    context: PublicFilterConsumerContext,
+    acceptedRelease: string | undefined,
+  ): Promise<Pick<ActiveRelease, 'digest' | 'release'> | null>;
   async function requestMeaning(context: PublicFilterConsumerContext, acceptedRelease?: string) {
     checkDeadline(context);
     // Native release reads own their short snapshot on the original pool and inherit
@@ -525,6 +540,67 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       },
     };
   }
+  async function discoveryPopulationTarget(
+    target: DiscoveryTarget,
+    context: PublicFilterConsumerContext,
+    population: DiscoveryPopulation,
+    candidateOnly = false,
+  ) {
+    const producers = config.discoveryProducers;
+    if (!producers || target.prefix !== config.prefix) return;
+    const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, target.generation);
+    if (
+      !scope ||
+      scope.state === 'retiring' ||
+      scope.state === 'retired' ||
+      (candidateOnly && scope.state !== 'reconciling' && scope.state !== 'ready') ||
+      scope.generation !== target.generation ||
+      scope.uuid !== target.uuid ||
+      scope.incarnation !== target.incarnation
+    )
+      return;
+    const active = scope.state === 'active';
+    const owners = await resolveDiscoveryOwnerAdapters(
+      producers,
+      scope.metadataKinds,
+      active ? undefined : 'population',
+    );
+    // Pre-activation Home enrollment waits for the full configured owner set. Book uses every owner bound to its copy.
+    if (
+      (population === 'home' &&
+        !active &&
+        Object.keys(producers.metadataProducers).some((kind) => !Object.hasOwn(owners.metadataProducers, kind))) ||
+      scope.metadataKinds.some((kind) => !owners.metadataProducers[kind]) ||
+      !discoveryCapabilityMatches(scope, scope.capability, owners.capabilityWitnesses)
+    )
+      return;
+    const release = await requestMeaning(context);
+    const matches = active ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
+    if (release === null || !(await matches(requestSearch(context), scope))) return;
+    const registry = await nativeDiscoveryRegistry(config.pool, config.routeKey, producers.subjects, {
+      release: release.release,
+      ownerAdapters: owners.ownerAdapters,
+      accounts: producers.accounts,
+      omittedKinds: owners.omittedKinds,
+    });
+    const plan =
+      population === 'home' ? defaultHomeDiscoveryPlan(registry) : bookFilterPopulationPlan(registry, release.release);
+    return plan && { scope, release, registry, plan };
+  }
+
+  async function resolveCandidateRegistration(
+    target: DiscoveryTarget,
+    registry: DiscoveryRegistry,
+    meaning: Pick<ActiveRelease, 'digest' | 'release'>,
+    plan: DiscoveryConsumerCaptureInput,
+    context: PublicFilterConsumerContext,
+  ) {
+    const capture = compileDiscoveryCapture(plan, registry, meaning.release);
+    const resolved = await binding.resolve({ source, meaning, capture, readOnly: true }, context);
+    if (resolved.status !== 'resolved') return;
+    return discoveryCandidateRegistration(target, resolved.definition);
+  }
+
   return {
     openDiscovery(registry, scope, digest, context, queried, enrollmentOnly = false) {
       return track(async () => {
@@ -569,48 +645,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     },
     prepareDefaultHome(target, context, population = 'home') {
       return track(async () => {
-        const producers = config.discoveryProducers;
-        if (!producers || target.prefix !== config.prefix) return;
-        const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, target.generation);
-        if (
-          !scope ||
-          scope.state === 'retiring' ||
-          scope.state === 'retired' ||
-          scope.generation !== target.generation ||
-          scope.uuid !== target.uuid ||
-          scope.incarnation !== target.incarnation
-        )
-          return;
-        const active = scope.state === 'active';
-        const owners = await resolveDiscoveryOwnerAdapters(
-          producers,
-          scope.metadataKinds,
-          active ? undefined : 'population',
-        );
-        // Pre-activation Home enrollment waits for the full configured owner set. Book enrollment can use
-        // the catalogue of a reduced allocation, with every owner bound to that allocation still required.
-        if (
-          (population === 'home' &&
-            !active &&
-            Object.keys(producers.metadataProducers).some((kind) => !Object.hasOwn(owners.metadataProducers, kind))) ||
-          scope.metadataKinds.some((kind) => !owners.metadataProducers[kind]) ||
-          !discoveryCapabilityMatches(scope, scope.capability, owners.capabilityWitnesses)
-        )
-          return;
-        const release = await requestMeaning(context);
-        const matches = active ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
-        if (release === null || !(await matches(requestSearch(context), scope))) return;
-        const registry = await nativeDiscoveryRegistry(config.pool, config.routeKey, producers.subjects, {
-          release: release.release,
-          ownerAdapters: owners.ownerAdapters,
-          accounts: producers.accounts,
-          omittedKinds: owners.omittedKinds,
-        });
-        const plan =
-          population === 'home'
-            ? defaultHomeDiscoveryPlan(registry)
-            : bookFilterPopulationPlan(registry, release.release);
-        if (!plan) return;
+        const candidate = await discoveryPopulationTarget(target, context, population);
+        if (!candidate) return;
+        const { scope, release, registry, plan } = candidate;
         const operations = await create(
           discoveryIndexName(config.prefix, scope.generation),
           release,
@@ -635,10 +672,26 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         if (!plan) return;
         const meaning = await requestMeaning(context);
         if (!meaning) return;
-        const capture = compileDiscoveryCapture(plan, registry, meaning.release);
-        const resolved = await binding.resolve({ source, meaning, capture, readOnly: true }, context);
-        if (resolved.status !== 'resolved') return;
-        return discoveryHomeRegistration(target, resolved.definition);
+        return resolveCandidateRegistration(target, registry, meaning, plan, context);
+      });
+    },
+    readBookCandidateCoverage(target, context) {
+      return track(async (): Promise<BookCandidateCoverage> => {
+        const candidate = await discoveryPopulationTarget(target, context, 'book-filters', true);
+        if (!candidate) return { status: 'unproven' };
+        const { scope, release, registry, plan } = candidate;
+        const named = await resolveCandidateRegistration(scope, registry, release, plan, context);
+        if (!named) return { status: 'unproven' };
+        const proof = await withBoundedReadOnlyTransaction(config.pool, context.deadline, (client) =>
+          readDiscoveryCandidateCoverage(client, scope, named),
+        );
+        if (!proof || proof.release_head !== release.head || proof.release_digest !== release.digest)
+          return { status: 'unproven' };
+        const observed = await observeDiscoveryShardCheckpoint(requestSearch(context), scope);
+        if (!observed) return { status: 'checkpoint-unavailable' };
+        if (!checkDiscoveryShardCheckpoint(scope, proof, named, observed).current)
+          return { status: 'checkpoint-changed' };
+        return { status: 'verified', named, proof };
       });
     },
     publication,

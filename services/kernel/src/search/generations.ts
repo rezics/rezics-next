@@ -47,7 +47,7 @@ import {
   type OpenDiscoveryShardCheckpoint,
 } from './discovery-shard-custody.ts';
 import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
-import type { DiscoveryHomeRegistration } from './discovery-candidate-coverage.ts';
+import type { BookCandidateCoverage, DiscoveryCandidateRegistration } from './discovery-candidate-coverage.ts';
 import {
   completeDiscoveryReplacement,
   currentDiscoveryReplacementCoverage,
@@ -2218,7 +2218,7 @@ async function completeDiscoveryActivation(
   pool: Pool,
   target: DiscoveryGeneration,
   previous: DiscoveryGeneration | undefined,
-  registration?: DiscoveryHomeRegistration,
+  registration?: DiscoveryCandidateRegistration,
   openShardCheckpoint?: OpenDiscoveryShardCheckpoint,
 ) {
   if (!target.capability || !discoveryCapabilityMatches(target, target.capability, target.capability.witnesses))
@@ -2704,7 +2704,8 @@ type AdvanceDiscoveryOptions = SearchTurnContext & {
     target: DiscoveryTarget,
     registry: DiscoveryRegistry,
     deadline: number,
-  ) => Promise<DiscoveryHomeRegistration | undefined>;
+  ) => Promise<DiscoveryCandidateRegistration | undefined>;
+  readBookCandidateCoverage?: (target: DiscoveryTarget, deadline: number) => Promise<BookCandidateCoverage | undefined>;
 };
 
 function readActiveCoverage(pool: Pool, active: DiscoveryGeneration, requiredKinds: readonly string[]) {
@@ -2784,6 +2785,17 @@ async function advanceDiscoveryTurn(
       return undefined;
     }
   };
+  const observeBookCandidate = async (target: DiscoveryGeneration) => {
+    const deadline = Date.now() + 1_000;
+    if (!trace || !options.readBookCandidateCoverage || (options.deadline ?? Infinity) <= deadline + 1_000) return;
+    trace.step('book-candidate-coverage');
+    try {
+      const result = await options.readBookCandidateCoverage(target, deadline);
+      trace.report({ outcome: 'book-candidate-coverage', bookCoverage: result?.status ?? 'unavailable' });
+    } catch {
+      trace.report({ outcome: 'book-candidate-coverage', bookCoverage: 'unavailable' });
+    }
+  };
   let shardReplay: PublicFilterConsumerJob | undefined;
   const enqueueShardRepair = options.enqueueShardRepair;
   const openShardCheckpoint: OpenDiscoveryShardCheckpoint | undefined = enqueueShardRepair
@@ -2817,6 +2829,7 @@ async function advanceDiscoveryTurn(
     if (ready.state !== 'ready') continue;
     trace?.start(ready.generation, 'recover-alias');
     if (await discoveryAliasMatches(search, ready, 'historical')) {
+      if (trace) await observeBookCandidate(ready);
       // A lost alias reply retains the same physical pair, including while a new owner cut prepares.
       trace?.step('recover-active-cas');
       if (!(await completeDiscoveryActivation(pool, ready, active, undefined, openShardCheckpoint))) {
@@ -3186,9 +3199,10 @@ async function advanceDiscoveryTurn(
     );
     if (ready.rowCount !== 1) throw new SearchUnavailableError('Discovery activation target changed');
   });
+  if (trace) await observeBookCandidate(target);
   trace?.step('alias-read');
   let homeCoverage: 'reserved' | 'unproven' | undefined;
-  let registration: DiscoveryHomeRegistration | undefined;
+  let registration: DiscoveryCandidateRegistration | undefined;
   if (!(await discoveryAliasMatches(search, target))) {
     let attempt: Extract<Awaited<ReturnType<typeof reserveDiscoveryReplacement>>, { pending: false }> | undefined;
     if (previous) {

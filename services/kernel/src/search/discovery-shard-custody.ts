@@ -1,6 +1,6 @@
 import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
-import type { DiscoveryHomeRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
+import type { DiscoveryCandidateRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
 import { discoveryIndexName } from './indices.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { decode } from './public-filter-codec.ts';
@@ -11,7 +11,7 @@ type ShardEvidence = Pick<
   NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>,
   'bootstrap' | 'engine_checkpoint' | 'can_replay' | 'retention_current'
 >;
-export type CheckDiscoveryShardCheckpoint = (proof: ShardEvidence, named: DiscoveryHomeRegistration) => boolean;
+export type CheckDiscoveryShardCheckpoint = (proof: ShardEvidence, named: DiscoveryCandidateRegistration) => boolean;
 export type OpenDiscoveryShardCheckpoint = (target: DiscoveryTarget) => Promise<CheckDiscoveryShardCheckpoint>;
 
 export async function observeDiscoveryShardCheckpoint(search: OpenSearch, target: DiscoveryTarget) {
@@ -31,7 +31,7 @@ export async function observeDiscoveryShardCheckpoint(search: OpenSearch, target
 export function checkDiscoveryShardCheckpoint(
   target: DiscoveryTarget,
   proof: ShardEvidence,
-  named: DiscoveryHomeRegistration,
+  named: DiscoveryCandidateRegistration,
   observed: string | undefined,
 ): { current: boolean; repair?: PublicFilterConsumerJob } {
   if (!observed) return { current: false };

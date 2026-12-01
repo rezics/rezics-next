@@ -552,7 +552,10 @@ export function startDiscoveryIndexing(options: {
         registry,
         activeCoverage,
         ...(options.publicPreparation
-          ? { resolveDefaultHomeRegistration: options.publicPreparation.resolveDefaultHomeCandidateRegistration }
+          ? {
+              resolveDefaultHomeRegistration: options.publicPreparation.resolveDefaultHomeCandidateRegistration,
+              readBookCandidateCoverage: options.publicPreparation.readBookCandidateCoverage,
+            }
           : {}),
         ...(options.discoveryShardCheckpoint && options.publicPreparation
           ? { enqueueShardRepair: options.publicPreparation.enqueueRepair }

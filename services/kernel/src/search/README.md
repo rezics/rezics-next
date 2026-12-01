@@ -2237,6 +2237,14 @@ default Home Source proves a fresh cut. The current observed alias then determin
 that pair or commits native activation directly. Recovery preserves the observed binding while it renews custody.
 First install and replacements without a retained Coverage cut use existing readiness.
 
+The Book candidate observation uses the same allocation-scoped registry, released filter plan and native
+registration identity as the background Book enrollment. A candidate can be examined in `reconciling` or `ready`
+without consulting the shared read alias. The observer requires the original Source and receiver receipt on that
+copy, the exact release head and digest, and a matching current engine checkpoint. The opt-in finalization trace
+records this outcome immediately before ordinary alias dispatch and on recovery of an observed alias move. The
+observation supplies a source for the family cutover check. Publication still needs to revalidate under its own
+custody before using it to admit a reader.
+
 Native privacy heads and live pending entries advance a persistent per-home revision in the owner transaction.
 Account and Claim enqueues enter through the same pending table. Coverage admission takes the Terms lock and
 then a short Privacy snapshot lock. Alias dispatch compares the retained revision while Privacy writers can

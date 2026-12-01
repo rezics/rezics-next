@@ -12,7 +12,14 @@ import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from './discove
 import { SEARCH_GLOBAL_CONTEXT } from './global-context.ts';
 
 type CoverageTarget = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
-export type DiscoveryHomeRegistration = { registration: string; consumer: string; definition: string };
+export type DiscoveryCandidateRegistration = { registration: string; consumer: string; definition: string };
+export type BookCandidateCoverage =
+  | { status: 'unproven' | 'checkpoint-unavailable' | 'checkpoint-changed' }
+  | {
+      status: 'verified';
+      named: DiscoveryCandidateRegistration;
+      proof: NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>;
+    };
 
 export function defaultHomeDiscoveryPlan(registry: DiscoveryRegistry): DiscoveryConsumerCaptureInput | undefined {
   const { kinds, filter } = homeDiscoverySelection(undefined);
@@ -61,7 +68,7 @@ export function bookFilterPopulationPlan(
 export async function readDiscoveryCandidateCoverage(
   client: Pick<PoolClient, 'query'>,
   target: CoverageTarget,
-  locator: string | DiscoveryHomeRegistration,
+  locator: string | DiscoveryCandidateRegistration,
 ) {
   if (!target.uuid) return;
   const pin = typeof locator === 'string' ? undefined : locator;
@@ -90,11 +97,11 @@ export async function readDiscoveryCandidateCoverage(
   return proof.rows[0];
 }
 
-/** Use the exact current Home definition resolved by Source and the installed enrollment identity. */
-export function discoveryHomeRegistration(
+/** Use the exact definition resolved by Source and the installed enrollment identity. */
+export function discoveryCandidateRegistration(
   target: CoverageTarget,
   definition: Pick<CustodyDefinition, 'source' | 'meaning' | 'readDefinition'>,
-): DiscoveryHomeRegistration | undefined {
+): DiscoveryCandidateRegistration | undefined {
   if (!target.uuid || definition.source.partition !== 0) return;
   const { identity, consumer } = publicFilterRegistrationIdentity(
     {

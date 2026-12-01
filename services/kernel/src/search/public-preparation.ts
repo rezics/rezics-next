@@ -302,6 +302,10 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         options.runtime.resolveDefaultHomeCandidateRegistration(target, registry, { deadline }),
       );
     },
+    async readBookCandidateCoverage(target: DiscoveryTarget, deadline: number) {
+      if (paused || stopped || deadline <= Date.now()) return;
+      return track(deadline, () => options.runtime.readBookCandidateCoverage(target, { deadline }));
+    },
     initialize(generation: number, signal?: AbortSignal, deadline = deadlineFor(30_000)): Promise<string> {
       return track(deadline, async () => {
         const ensureLive = () => {

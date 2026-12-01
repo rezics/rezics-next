@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { lockDefinitionActivation } from '../semantic/definition-activation-admission.ts';
-import { type DiscoveryHomeRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
+import { type DiscoveryCandidateRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
 import type { DiscoveryGeneration } from './generations.ts';
 import { discoveryAlias, discoveryIndexName } from './indices.ts';
 import { SearchUnavailableError } from './opensearch.ts';
@@ -97,7 +97,7 @@ async function lockDiscoveryReceiverSnapshot(client: PoolClient, registration: s
 async function lockDiscoveryPlacementSnapshot(
   client: PoolClient,
   target: ReplacementCopy,
-  registration: DiscoveryHomeRegistration,
+  registration: DiscoveryCandidateRegistration,
 ) {
   const physicalTarget = discoveryIndexName(target.prefix, target.generation);
   const copy = await client.query<{ locked: boolean }>(tryLockPublicationFence, [physicalTarget]);
@@ -141,7 +141,7 @@ export async function reserveDiscoveryReplacement(
   target: ReplacementCopy,
   previous: ReplacementCopy,
   previousAliasMatches: boolean,
-  registration: DiscoveryHomeRegistration | undefined,
+  registration: DiscoveryCandidateRegistration | undefined,
 ) {
   const retained = await readDiscoveryReplacement(client, target.prefix);
   if (retained) {
@@ -214,7 +214,7 @@ export async function currentDiscoveryReplacementCoverage(
   client: PoolClient,
   target: ReplacementCopy,
   attempt: ReplacementAttempt,
-  registration: DiscoveryHomeRegistration | undefined,
+  registration: DiscoveryCandidateRegistration | undefined,
   phase: 'before-alias' | 'settle',
   checkShardCheckpoint?: CheckDiscoveryShardCheckpoint,
 ) {

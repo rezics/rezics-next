@@ -1,9 +1,13 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import * as accountDiscovery from '../../src/search/account-discovery.ts';
 import * as discoveryOwners from '../../src/search/discovery-owner-registry.ts';
+import * as candidateCoverage from '../../src/search/discovery-candidate-coverage.ts';
+import * as shardCustody from '../../src/search/discovery-shard-custody.ts';
+import * as sourcePublication from '../../src/search/source-publication-binding.ts';
+import * as database from '../../src/database/pool.ts';
 import type { DiscoveryMetadataKind, DiscoveryProducerEntry } from '../../src/search/discovery-api.ts';
 import type { Access } from '../../src/request/access.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
@@ -248,5 +252,133 @@ test('Book enrollment can prepare an allocated catalogue that omits an unrelated
     registry.mockRestore();
     checkPhysical.mockRestore();
     readScope.mockRestore();
+  }
+});
+
+test('Book candidate coverage resolves its exact allocation and requires a matching current engine checkpoint', async () => {
+  const target = { prefix: 'unit-', generation: 4, uuid: 'index-copy', incarnation: 'allocation' };
+  const physicalTarget = indices.discoveryIndexName(target.prefix, target.generation);
+  const scope = {
+    ...target,
+    state: 'ready',
+    metadataKinds: [] as DiscoveryMetadataKind[],
+    capability: { physicalTarget, uuid: target.uuid, incarnation: target.incarnation, witnesses: {} },
+  };
+  const unavailable = { readiness: 'unavailable' as const };
+  const producers: DiscoveryProducerEntry = {
+    subjects: {} as DiscoveryProducerEntry['subjects'],
+    accounts: {} as DiscoveryProducerEntry['accounts'],
+    ownerAdapters: { collection: unavailable, review: unavailable, space: unavailable },
+    metadataProducers: {
+      review: { readiness: async () => 'ready' } as NonNullable<DiscoveryProducerEntry['metadataProducers']['review']>,
+    },
+  };
+  const scopeRead = spyOn(discoveryOwners, 'readDiscoveryScope').mockResolvedValue(scope);
+  const physicalCheck = spyOn(indices, 'discoveryPhysicalTargetMatches').mockResolvedValue(true);
+  const registry = spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockResolvedValue({
+    entries: [{ kind: 'schema:Book', owner: 'semantic' }],
+  } as unknown as Awaited<ReturnType<typeof accountDiscovery.nativeDiscoveryRegistry>>);
+  const installed = sourcePublication.searchSourcePublicationApplication;
+  const source = spyOn(sourcePublication, 'searchSourcePublicationApplication').mockImplementation(() => {
+    const application = installed();
+    return {
+      ...application,
+      createPublicFilterSourceBinding(...args) {
+        const binding = application.createPublicFilterSourceBinding(...args);
+        return {
+          ...binding,
+          async resolve(request, nativeContext) {
+            expect(nativeContext.deadline).toBeGreaterThan(Date.now());
+            expect(request.readOnly).toBe(true);
+            expect(request.capture).toMatchObject({
+              representation: 'discovery-v1',
+              sort: 'relevance',
+              filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, expect.any(Object)] } },
+              overflowProperties: ['schema:keywords', 'schema:wordCount'],
+            });
+            return {
+              status: 'resolved',
+              cost: { ...cost, statements: 0, rows: 0, bytes: 0, engineRequests: 0 },
+              definition: {
+                source: { id: 'source', partition: 0, epoch: 1, configuration: '1' },
+                readDefinition: 'book-definition',
+                meaning: request.meaning,
+                capture: request.capture,
+                dependencyKeys: [],
+              },
+            };
+          },
+        };
+      },
+    };
+  });
+  const client = {} as PoolClient;
+  const transaction = spyOn(database, 'withBoundedReadOnlyTransaction').mockImplementation(
+    async (_pool, _deadline, read) => read(client),
+  );
+  let receiptCurrent = true;
+  const proof = spyOn(candidateCoverage, 'readDiscoveryCandidateCoverage').mockImplementation(
+    async (_client, _target, named) => {
+      if (typeof named === 'string') throw new Error('The native read must name the Book registration');
+      return {
+        registration: named.registration,
+        definition: named.definition,
+        bootstrap: 'original-bootstrap',
+        release_digest: bundledDigest,
+        release_head: 11,
+        enrollment_root: 'enrollment',
+        receiver_generation: '1',
+        receiver_receipt: 'receipt',
+        engine_checkpoint: 'sealed-checkpoint',
+        can_replay: true,
+        retention_current: receiptCurrent,
+      };
+    },
+  );
+  const checkpoint = spyOn(shardCustody, 'observeDiscoveryShardCheckpoint').mockResolvedValue('sealed-checkpoint');
+  const publicRuntime = runtime(producers);
+  const currentRelease = { digest: bundledDigest, head: 11, release: bundledRelease };
+  try {
+    scopeRead.mockResolvedValueOnce({ ...scope, state: 'active' });
+    expect(await publicRuntime.readBookCandidateCoverage(target, context())).toEqual({ status: 'unproven' });
+    expect(await publicRuntime.readBookCandidateCoverage({ ...target, incarnation: 'another' }, context())).toEqual({
+      status: 'unproven',
+    });
+    expect(physicalCheck).not.toHaveBeenCalled();
+
+    activeRelease.mockResolvedValueOnce({ ...currentRelease, head: 12 });
+    expect(await publicRuntime.readBookCandidateCoverage(target, context())).toEqual({ status: 'unproven' });
+    expect(checkpoint).not.toHaveBeenCalled();
+
+    activeRelease.mockResolvedValueOnce(currentRelease);
+    checkpoint.mockResolvedValueOnce('another-checkpoint');
+    expect(await publicRuntime.readBookCandidateCoverage(target, context())).toEqual({ status: 'checkpoint-changed' });
+
+    activeRelease.mockResolvedValueOnce(currentRelease);
+    checkpoint.mockResolvedValueOnce(undefined);
+    expect(await publicRuntime.readBookCandidateCoverage(target, context())).toEqual({
+      status: 'checkpoint-unavailable',
+    });
+
+    activeRelease.mockResolvedValueOnce(currentRelease);
+    receiptCurrent = false;
+    expect(await publicRuntime.readBookCandidateCoverage(target, context())).toEqual({ status: 'checkpoint-changed' });
+    receiptCurrent = true;
+
+    activeRelease.mockResolvedValueOnce(currentRelease);
+    const result = await publicRuntime.readBookCandidateCoverage(target, context());
+    expect(result).toMatchObject({ status: 'verified', proof: { bootstrap: 'original-bootstrap', release_head: 11 } });
+    if (result.status !== 'verified') throw new Error('Expected a verified Book candidate');
+    expect(proof.mock.lastCall).toEqual([client, scope, result.named]);
+    expect(registry.mock.lastCall?.[3]?.ownerAdapters?.review).toEqual({ readiness: 'unavailable' });
+  } finally {
+    await publicRuntime.close();
+    checkpoint.mockRestore();
+    proof.mockRestore();
+    transaction.mockRestore();
+    source.mockRestore();
+    registry.mockRestore();
+    physicalCheck.mockRestore();
+    scopeRead.mockRestore();
   }
 });
