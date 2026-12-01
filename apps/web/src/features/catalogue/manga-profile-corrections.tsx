@@ -1,3 +1,4 @@
+import { SubjectTermsEntry } from './subject-terms-entry';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
@@ -238,9 +239,12 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
             </p>
             <p className="text-sm font-medium">{m.specialist_identity_scope({}, o)}</p>
             <div className="flex min-w-0 flex-wrap gap-3 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:break-words [&>a]:[overflow-wrap:anywhere]">
-              <a className={buttonVariants({ variant: 'outline' })} href={`${href}/terms`}>
-                {m.catalogue_terms_title({}, o)}
-              </a>
+              <SubjectTermsEntry
+                id={subject.id}
+                label={label?.text ?? ''}
+                locale={locale}
+                className={buttonVariants({ variant: 'outline' })}
+              />
               <a className={buttonVariants({ variant: 'outline' })} href={href}>
                 {m.candidate_view_public({}, o)}
               </a>
