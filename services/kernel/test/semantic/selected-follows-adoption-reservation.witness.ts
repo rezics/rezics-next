@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { runSelectedFollowsWitness } from './support/selected-follows.ts';
 
-test('staged native selection guards writes and checks an identity quotient at admission', async () => {
+test('staged native selection guards writes and retains identity scope through publication', async () => {
   const observations = await runSelectedFollowsWitness({ reserveAdoptions: true, reserveIdentityAdmission: true });
   const report = JSON.stringify(observations, null, 2);
   expect(
@@ -41,6 +41,10 @@ test('staged native selection guards writes and checks an identity quotient at a
   const publishedMerge = observations.find(({ name }) => name.startsWith('The same endpoint merge publishes'));
   expect(publishedMerge?.operations, report).toEqual([
     expect.objectContaining({ status: 202 }),
+    expect.objectContaining({ state: 'preparing', vertices: expect.any(Array) }),
+    expect.objectContaining({ status: 503 }),
     expect.objectContaining({ status: 200 }),
+    expect.objectContaining({ state: 'published', vertices: expect.any(Array) }),
+    expect.objectContaining({ status: 409 }),
   ]);
 }, 360_000);

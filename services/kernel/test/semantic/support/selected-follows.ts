@@ -995,13 +995,41 @@ export async function runSelectedFollowsWitness(
       afterMerge.cleanup = await clearSuccessful([pathBC], [pathSelectionBC]);
       const retry = await merge(driver, [a, c], mergeKey);
       const { id } = admitted(retry);
+      const readHold = async () =>
+        (
+          await driver.fixtures.pool.query<{ state: string; vertices: string[] | null }>(
+            'SELECT state, follows_hold::text[] AS vertices FROM semantic.identity_epoch_job WHERE (partition_no,job_id)=($1,$2)',
+            [partitionOf(routeOf(id)!), id],
+          )
+        ).rows[0];
+      const held = await readHold();
+      if (held?.state !== 'preparing' || ![a, b, c].every((vertex) => held.vertices?.includes(vertex)))
+        throw new Error(
+          `Native identity admission did not retain the affected Follows component: ${JSON.stringify(held)}`,
+        );
+      const racingAdoption = await adopt(pathBC, 'acceptor');
+      if (racingAdoption.status !== 503)
+        throw new Error(`Held Follows scope admitted a stale edge: ${JSON.stringify(racingAdoption)}`);
       const published = await awaitPublished(driver, id);
+      const settled = await readHold();
+      if (settled?.state !== 'published' || JSON.stringify(settled.vertices) !== JSON.stringify(held.vertices))
+        throw new Error(`Native publication did not settle the retained Follows scope: ${JSON.stringify(settled)}`);
+      const afterPublication = await adopt(pathBC, 'acceptor');
+      if (afterPublication.status !== 409)
+        throw new Error(`Published quotient did not replace the pending hold: ${JSON.stringify(afterPublication)}`);
       await drain();
       observations.push(
         await capture(
           'The same endpoint merge publishes after removal of the opposite path edge',
           driver.globalContext,
-          [evidence(retry, 'retry native Subject merge'), evidence(published, 'read published native Subject merge')],
+          [
+            evidence(retry, 'retry native Subject merge'),
+            held,
+            racingAdoption,
+            evidence(published, 'read published native Subject merge'),
+            settled,
+            afterPublication,
+          ],
           path,
           { requiredEdges: [[a, b]], forbiddenEdges: [[b, c]], canonicalTogether: [a, c] },
         ),

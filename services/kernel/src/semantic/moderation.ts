@@ -382,6 +382,7 @@ export async function moderateStatement(
           ? await reserveSelectedFollowsCandidateRestore(
               tx,
               property,
+              { subject: options.subject, id: slot },
               options.candidate,
               () => new ModerationConflictError(),
             )

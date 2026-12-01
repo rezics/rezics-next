@@ -102,6 +102,7 @@ async function changeContribution(
           ? await reserveSelectedFollowsCandidateRestore(
               tx,
               located.property,
+              { subject: input.subject, id: located.slot_id },
               input.candidate,
               () => new ContributionLifecycleConflictError(),
             )

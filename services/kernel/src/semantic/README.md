@@ -882,10 +882,13 @@ eight distinct Contexts. Authored creation pins the Global layer. Imported creat
 release and checks selection under the current Global layer. Moderation and contribution restoration check
 scopes where the exact restored statement becomes effective. The staged identity admission check uses the
 native mapping transform and the affected components of the current selected graph in each Context. It
-checks before claiming binding custody and again before reserving the identity home. The witness refuses
-an endpoint merge that closes a two-edge path, checks for absent custody, and retries the same request
-after removing one edge. A successful admission still needs a durable reservation through mapping and
-publication before the staged identity check can enforce the invariant.
+checks before claiming binding custody and again before reserving the identity home. Successful admission
+retains the current and proposed weak graph components and input terminals on that immutable native job.
+Staged selection writes check the original and canonical endpoints of the slot they can add against
+intersecting holds. A hold applies through preparing, pending and cancelling, and leaves the active index
+only at native publication or terminal cancellation. The witness refuses an endpoint merge that closes
+a two-edge path, checks for absent custody, and retries the same request after removing one edge. After
+admission it checks that restoring the edge waits on the hold, then conflicts with the published quotient.
 
 A fact is stored once, on the side the release names as canonical. The other side is a read of the inverse, never a second statement, so the two directions cannot disagree. The inverse is served from inbound-edge rows in the target's partition, maintained from the forward statement and rebuildable from it.
 

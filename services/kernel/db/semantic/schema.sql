@@ -8888,7 +8888,9 @@ CREATE TABLE semantic.identity_epoch_job (
     prearm_phase text DEFAULT 'prearm-open'::text NOT NULL,
     prearm_transaction_id uuid,
     cancellation_transaction_id uuid,
+    follows_hold uuid[],
     CONSTRAINT identity_epoch_job_epoch_check CHECK ((epoch > 0)),
+    CONSTRAINT identity_epoch_job_follows_hold_check CHECK (((follows_hold IS NULL) OR ((cardinality(follows_hold) >= 1) AND (cardinality(follows_hold) <= 40)))),
     CONSTRAINT identity_epoch_job_prearm_phase_check CHECK ((prearm_phase = ANY (ARRAY['prearm-open'::text, 'prearm-sealed'::text, 'claiming'::text]))),
     CONSTRAINT identity_epoch_job_remainder_check CHECK (((remainder_terminal IS NULL) OR (((intent ->> 'kind'::text) = ANY (ARRAY['repoint'::text, 'unmerge'::text])) AND ((remainder_terminal)::text <> (intent ->> 'original'::text))))),
     CONSTRAINT identity_epoch_job_state_check CHECK ((state = ANY (ARRAY['preparing'::text, 'pending'::text, 'cancelling'::text, 'cancelled'::text, 'published'::text])))
@@ -15034,6 +15036,13 @@ CREATE INDEX identity_epoch_home_gate_native_frame ON semantic.identity_epoch_ho
 --
 
 CREATE UNIQUE INDEX identity_epoch_input_erasure_key ON semantic.identity_epoch_input USING btree (partition_no, erasure_key);
+
+
+--
+-- Name: identity_epoch_job_active_follows_hold; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX identity_epoch_job_active_follows_hold ON semantic.identity_epoch_job USING gin (follows_hold) WHERE ((follows_hold IS NOT NULL) AND (state = ANY (ARRAY['preparing'::text, 'pending'::text, 'cancelling'::text])));
 
 
 --
