@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -239,6 +239,42 @@ test('debouncing, retyping and closing fence stale responses even when a produce
   closed();
   await tick();
   expect(calls).toEqual(['old', 'current']);
+});
+
+test('a stalled typeahead settles as unavailable, retries the exact query and drops a late response', async () => {
+  const schedule = globalThis.setTimeout;
+  const timer = spyOn(globalThis, 'setTimeout').mockImplementation(((fn, delay, ...args) =>
+    schedule(fn, delay === 15_000 ? 5 : delay, ...args)) as typeof setTimeout);
+  const stalled = Promise.withResolvers<SuggestionResult>();
+  const failure = Promise.withResolvers<string>();
+  const retry = Promise.withResolvers<SuggestionResult>();
+  const calls: { query: string; locale: string; signal: AbortSignal }[] = [];
+  const load = (query: string, locale: string, signal: AbortSignal) => {
+    calls.push({ query, locale, signal });
+    return calls.length === 1 ? stalled.promise : Promise.resolve(result);
+  };
+  const shown: SuggestionResult[] = [];
+  const cancel = startTypeahead(load, '小王', 'zh-Hans', undefined, (page) => shown.push(page), failure.resolve, 0);
+  try {
+    expect(await failure.promise).toBe('unavailable');
+    expect(calls[0]?.signal.reason).toHaveProperty('name', 'TimeoutError');
+    const cancelRetry = startTypeahead(load, '小王', 'zh-Hans', undefined, retry.resolve, failure.resolve, 0);
+    try {
+      expect(await retry.promise).toEqual(result);
+      stalled.resolve({ ...result, subjects: [] });
+      await tick();
+      expect(shown).toEqual([]);
+      expect(calls.map(({ query, locale }) => ({ query, locale }))).toEqual([
+        { query: '小王', locale: 'zh-Hans' },
+        { query: '小王', locale: 'zh-Hans' },
+      ]);
+    } finally {
+      cancelRetry();
+    }
+  } finally {
+    cancel();
+    timer.mockRestore();
+  }
 });
 
 test('keyboard wrapping and plain GET submission retain current conditions without an old cursor', () => {

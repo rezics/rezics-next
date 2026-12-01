@@ -265,6 +265,8 @@ refinement carries that filter through its existing request bridge. Removing sco
 sibling predicates, clears the cursor and facet fields, and begins a fresh traversal. Changing to a different
 resource identity does the same: prior `f.*` values and the hit cursor cannot travel into the new predicate.
 Header GET and Filters submit follow that retirement. GET scope is authored intent, not access proof.
+Search results, header suggestions and Trending have a 15-second Web read deadline, including response decoding.
+When a read stalls, the current surface offers manual Retry and keeps its executed query or language.
 Search, typeahead and facet refusals consume the same native families, including `503 semantic_not_ready` as
 preparing. Retry keyboard focus binds to the executed request, reader, locale, checkpoint and native page
 observation. Realm catalogue More replaces at most 20 rows; failed continuations keep the admitted window; a native
