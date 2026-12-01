@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 
 /** Long labels wrap on the official control instead of a custom target size. */
@@ -38,20 +39,40 @@ export function ModerationReadNotice({
 
 export type ModerationReferenceField = { label: string; value: ReactNode };
 
+export function ModerationDisclosure({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className={cn('min-w-0 border-t pt-2', className)}>
+      <summary className="w-fit max-w-full cursor-pointer rounded-sm text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        {label}
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 /** References remain selectable without competing with the retained human evidence. */
 export function ModerationReference({
   fields,
   label = m.reporter_status_reference(),
+  stacked = false,
   children,
 }: {
   fields: readonly ModerationReferenceField[];
   label?: string;
+  stacked?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <details className="min-w-0 border-t pt-2">
-      <summary className="cursor-pointer text-sm font-medium">{label}</summary>
-      <dl className="grid min-w-0 gap-4 py-3 text-sm sm:grid-cols-2">
+    <ModerationDisclosure label={label}>
+      <dl className={cn('grid min-w-0 gap-4 py-3 text-sm', stacked ? 'relative z-20' : 'sm:grid-cols-2')}>
         {fields.map((field) => (
           <div key={field.label} className="min-w-0 space-y-1">
             <dt className="text-muted-foreground">{field.label}</dt>
@@ -62,7 +83,7 @@ export function ModerationReference({
         ))}
       </dl>
       {children}
-    </details>
+    </ModerationDisclosure>
   );
 }
 
