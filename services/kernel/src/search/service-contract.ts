@@ -148,6 +148,8 @@ export type SearchServiceContract = Readonly<{
     readContext?: PublicSearchReadContext,
   ) => Promise<(ReleaseSearchChildrenResult & { as_of: string }) | (ReleaseSearchGroupsResult & { as_of: string })>;
   savedCatalogueMembers: SavedCatalogueMembers;
+  /** Read at most eight indexed Edition clues without retaining the title or initiating preparation. */
+  readEditionTitleCandidates?: (title: string, deadline: number) => Promise<{ ids: string[]; complete: boolean }>;
   search: (
     principal: SearchPrincipal,
     request: SearchRequest,

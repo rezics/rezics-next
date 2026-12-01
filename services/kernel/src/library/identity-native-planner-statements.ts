@@ -54,7 +54,7 @@ const ownerOriginalSeek = `SELECT canonical,original FROM (
 
 export const libraryIdentitySQL = Object.freeze({
   pendingSource: pendingSource.sql,
-  labelOriginals: labelOriginals.sql,
+  labelOriginals: labelOriginals['~standard'].query.text,
   labelReferenceEncoding: `SELECT COALESCE(basis->>'labelReferenceEncoding'='${libraryIdentityLabelReferenceEncoding}',false) AS enabled
     FROM library.canonical_source_generation WHERE (route,collection_id,generation)=($1,$2,$3)`,
   oldFacts:

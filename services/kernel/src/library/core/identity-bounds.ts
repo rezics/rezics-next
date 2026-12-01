@@ -118,23 +118,27 @@ function count(value: unknown, max: number): number | undefined {
 function ranged(
   sql: string,
   values: readonly unknown[],
-  limitParameter: number,
+  limit: number | undefined,
   resultBytesPerItem: number,
   candidates: boolean,
   max = 100,
   itemDeclaration?: Bound,
 ): Bound | undefined {
-  const n = count(values[limitParameter - 1], max);
   const query = base(sql, values);
-  if (n === undefined || !query) return undefined;
+  if (limit === undefined || !query) return undefined;
   const item = sumBounds(
     itemDeclaration ?? bound({ candidateKeys: candidates ? 1 : 0, nativeRows: 1 }),
     bound({ bytes: resultBytesPerItem }),
   );
   const tail = bound({ nativeRows: 1, nativePoints: 1, emptySeeks: 1 });
-  const actual = sumBounds(query, repeatBound(item, n), tail);
+  const actual = sumBounds(query, repeatBound(item, limit), tail);
   const ceiling = sumBounds(query, repeatBound(item, max), tail);
   return withinCeiling(actual, ceiling) ? actual : undefined;
+}
+
+/** Standard Query sends this PostgreSQL integer as canonical decimal text. */
+function ownerRawLimit(value: unknown): number | undefined {
+  return typeof value === 'string' && /^(?:[1-9][0-9]?|100)$/.test(value) ? Number(value) : undefined;
 }
 
 function repeatedRows(
@@ -317,7 +321,7 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
       return ranged(
         sql,
         values,
-        6,
+        count(values[5], 100),
         page.output,
         true,
         100,
@@ -360,14 +364,31 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
       return repeatedRows(sql, values, 0, rows, points, metadata, output);
     }
     if (equal(sql, sqlOf(catalog.facts))) {
-      const page = ranged(sql, values, 5, 256, true, 100, bound({ candidateKeys: 1, nativeRows: 32, nativePoints: 2 }));
+      const page = ranged(
+        sql,
+        values,
+        ownerRawLimit(values[4]),
+        256,
+        true,
+        100,
+        bound({ candidateKeys: 1, nativeRows: 32, nativePoints: 2 }),
+      );
       return page && sumBounds(page, bound({ nativeRows: 48, nativePoints: 8, emptySeeks: 8 }));
     }
-    if (equal(sql, sqlOf(catalog.labels))) return ranged(sql, values, 5, 256, true);
+    if (equal(sql, sqlOf(catalog.labels))) return ranged(sql, values, ownerRawLimit(values[4]), 256, true);
+    const labelOriginals = catalog.sqlWork.labelOriginals;
+    if (labelOriginals && equal(sql, labelOriginals.sql))
+      return ranged(sql, values, ownerRawLimit(values[4]), labelOriginals.resultBytes, true);
     for (const declaration of Object.values(catalog.sqlWork)) {
       if (!equal(sql, declaration.sql)) continue;
       if (declaration.rangeLimitParameter !== undefined)
-        return ranged(sql, values, declaration.rangeLimitParameter, declaration.resultBytes, true);
+        return ranged(
+          sql,
+          values,
+          count(values[declaration.rangeLimitParameter - 1], 100),
+          declaration.resultBytes,
+          true,
+        );
       const statement = base(sql, values);
       if (!statement) return undefined;
       return sumBounds(
