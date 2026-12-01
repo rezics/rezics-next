@@ -1518,8 +1518,8 @@ export function createIdentityScopedObservations(
             await query(
               tx,
               measured,
-              `SELECT * FROM semantic.identity_scope_completion
-        WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND job_id=$5 AND job_epoch=$6`,
+              `SELECT version,source_generation,capture_id,attempt,seal,after_key,complete
+        FROM semantic.identity_scope_completion WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND job_id=$5 AND job_epoch=$6`,
               attemptParams(input.key, row, input.job),
             )
           ).rows[0] as Completion | undefined;
@@ -1614,18 +1614,32 @@ export function createIdentityScopedObservations(
         identity.scope === 'private_builtin' &&
         identity.incarnation === `${identity.collectionId}:everything` &&
         input.key.scopeId === 'collection-source' &&
-        identityScopeAddress(input.key).partition === identityJobPartition(input.job) &&
         !isPrepaidIdentitySourceConsumerMaintenance(pool)
       ) {
+        const source = identityScopeAddress(input.key);
+        const sourceRegistration = { key: source.source, registration: row.registration, captureId: row.capture_id };
+        let pendingSourceClaim;
+        if (source.partition !== identityJobPartition(input.job)) {
+          const { readPendingLibrarySourceClaim } = await import('./identity-pending-library-source.ts');
+          const released = await budget.compose((allowance) =>
+            readPendingLibrarySourceClaim(pool, {
+              ...nativeKey,
+              ...sourceRegistration,
+              attempt: input.attempt,
+              allowance,
+              deadline: input.deadline,
+            }),
+          );
+          charge(measured, released.work);
+          if (!released.claim) return pending();
+          pendingSourceClaim = released.claim;
+        }
         const { advanceLibraryIdentityNativePlan } = await import('../library/identity-native-planner.ts');
         const planned = await budget.compose((allowance) =>
           advanceLibraryIdentityNativePlan(pool, {
             ...nativeKey,
-            sourceRegistration: {
-              key: identityScopeAddress(input.key).source,
-              registration: row.registration,
-              captureId: row.capture_id,
-            },
+            sourceRegistration,
+            ...(pendingSourceClaim ? { pendingSourceClaim } : {}),
             allowance,
             deadline: input.deadline,
             limit: 1,

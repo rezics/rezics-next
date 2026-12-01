@@ -1,3 +1,4 @@
+import type { PendingLibrarySourceClaim } from '../semantic/identity-pending-library-source.ts';
 import type { IdentityChange, IdentityFrontier } from '../semantic/identity-epoch-contract.ts';
 import type { LibraryScopeEffectsKey } from './identity-scope-effects.ts';
 import type { CanonicalRawKey } from './canonical-source-store.ts';
@@ -12,6 +13,7 @@ export type LibraryIdentityPlanInput = LibraryScopeEffectsKey &
     limit: number;
     /** Exact existing Source registration selected by the ordinary pre-arm repair. */
     sourceRegistration?: Readonly<{ key: string; registration: string; captureId: string }>;
+    pendingSourceClaim?: PendingLibrarySourceClaim;
   }>;
 export type LibraryIdentityPlanResult = Readonly<{
   status: 'pending' | 'sealed' | 'unavailable';

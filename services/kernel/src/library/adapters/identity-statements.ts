@@ -4,6 +4,7 @@ import { memoizedValue } from '../../memoized.ts';
 import type { IdentityNativeCatalog, IdentitySqlWork } from '../contract/index.ts';
 import { libraryIdentitySQL } from '../identity-native-planner-statements.ts';
 import { libraryAdmittedDirectorySQL } from '../identity-admitted-directory-statements.ts';
+import { pendingLibrarySourceSQL } from '../../semantic/identity-pending-library-source-statements.ts';
 import { BOUNDED_OWNER_ORIGINAL_TRUTH_SQL } from '../owner-index.ts';
 import plan from '../identity-native-planner-read.sql';
 import job from '../identity-native-planner-job.sql';
@@ -125,6 +126,27 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
       emptySeeks: 1,
       resultBytes: 64,
     },
+    ...Object.fromEntries(
+      (
+        [
+          ['source', 7, 7, 640],
+          ['hold', 7, 7, 640],
+          ['copy', 11, 9, 2048],
+          ['ticket', 4, 4, 32],
+          ['retain', 8, 8, 32],
+        ] as const
+      ).map(([name, nativeRows, nativePoints, resultBytes]) => [
+        `pendingLibrarySource:${name}`,
+        {
+          sql: pendingLibrarySourceSQL[name],
+          nativeRows,
+          nativePoints,
+          identityMetadataRows: nativeRows,
+          emptySeeks: nativePoints,
+          resultBytes,
+        },
+      ]),
+    ),
     pendingSource: part('pendingSource', 15, 15, 13, 32, 14),
     labelOriginals: part('labelOriginals', 0, 1, 0, 256, 1, { rangeLimitParameter: 5 }),
     labelReferenceEncoding: part('labelReferenceEncoding', 1, 1, 0, 64),

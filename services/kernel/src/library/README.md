@@ -1288,8 +1288,13 @@ receipts before committing. The checkpoint retains what the input owner proved a
 At the last mixed-home page, the receiver reopens the exact terminal receipt of each admitted input and
 compares their job-home copies in the same closing turn. The final checkpoint retains an ordered confirmation
 digest. Earlier seven-field checkpoints remain valid inventory, including those with no closing confirmation.
-The final cursor represents directory inventory. Each ticket still needs its independent native owner and Source
-closure, including foreign Source custody, before the fixed participant can complete.
+The final cursor represents directory inventory. For a foreign logical Everything Source, scheduled scoped repair
+can separately resolve its active unsafe preparation, the pending job's exact committed copy, and the original
+directory owner's claimed ticket. It releases each snapshot, rereads the job copy, then holds the Source preparation
+again in the Library planner's owner command alongside the complete current RAW capture, account and Collection
+fences. The Source progress row retains the digest and native transaction of that exact pending claim. The claim
+does not allocate a working canonical generation or grant RAW mapping, serving, receiving or fixed participant
+completion. Those stages still need their own native role proofs.
 
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page

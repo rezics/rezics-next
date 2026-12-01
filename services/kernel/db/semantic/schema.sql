@@ -10307,8 +10307,11 @@ CREATE TABLE semantic.identity_scope_completion (
     after_key jsonb,
     version bigint DEFAULT 1 NOT NULL,
     complete boolean DEFAULT false NOT NULL,
+    library_pending_claim_digest text,
+    library_pending_claim_transaction_id uuid,
     CONSTRAINT identity_scope_completion_after_key_check CHECK ((octet_length((after_key)::text) <= 512)),
     CONSTRAINT identity_scope_completion_attempt_check CHECK ((octet_length((attempt)::text) <= 1024)),
+    CONSTRAINT identity_scope_completion_library_pending_claim_check CHECK ((((library_pending_claim_digest IS NULL) AND (library_pending_claim_transaction_id IS NULL)) OR ((library_pending_claim_digest IS NOT NULL) AND (library_pending_claim_transaction_id IS NOT NULL) AND (library_pending_claim_digest ~ '^[0-9a-f]{64}$'::text)))),
     CONSTRAINT identity_scope_completion_seal_check CHECK ((octet_length((seal)::text) <= 4096)),
     CONSTRAINT identity_scope_completion_version_check CHECK ((version > 0))
 );

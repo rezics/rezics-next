@@ -26,6 +26,7 @@ import {
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
 import { withReadTransaction } from '../semantic/read.ts';
+import { retainPendingLibrarySourceClaim } from '../semantic/identity-pending-library-source.ts';
 import {
   isPrepaidIdentitySourceConsumerMaintenance,
   withIdentitySourceNoEffectCommand,
@@ -477,8 +478,34 @@ async function advanceNativePlan(
   if (input.scope !== 'collection-source' || s.scope === 'public_output') return result('unavailable');
   if (registeredCapture && (s.scope !== 'private_builtin' || s.incarnation !== `${s.collectionId}:everything`))
     return result('unavailable');
-  if (home !== identityJobPartition(input.job) || partitionOf(routeOf(s.accountId)!) !== home)
-    return result('unavailable');
+  if (partitionOf(routeOf(s.accountId)!) !== home) return result('unavailable');
+  if (home !== identityJobPartition(input.job)) {
+    const { sourceRegistration, pendingSourceClaim } = input;
+    if (!sourceRegistration || !pendingSourceClaim) return result('unavailable');
+    const status = await libraryIdentityCommand(pool, l, home, async (tx) => {
+      await shareAccount(tx, s.accountId);
+      const basis = await readNativeIdentitySourceBasis(
+        tx,
+        s,
+        { allowance: remainingAllowance(l), deadline: input.deadline, captureId: sourceRegistration.captureId },
+        l,
+      );
+      if (basis.status !== 'current' || !basis.complete) return noEffect('unavailable' as const);
+      const retained = await retainPendingLibrarySourceClaim(tx, pendingSourceClaim, {
+        ...sourceRegistration,
+        job: input.job,
+        sourceIdentity: s,
+        scope: input.scope,
+        deadline: input.deadline,
+        basis: { frontier: basis.frontier, collectionFence: basis.collectionFence, accountFence: basis.accountFence },
+      });
+      return retained === 'retained'
+        ? { value: 'pending' as const, events: [event(input.job)] }
+        : noEffect(retained === 'current' ? ('pending' as const) : ('unavailable' as const));
+    });
+    // Keep ordinary generations untouched until foreign RAW mapping can use the held Source claim.
+    return result(status);
+  }
   const initial = await readNativeCollectionMetadataWithWork(
     pool,
     s,
