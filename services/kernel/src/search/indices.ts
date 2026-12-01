@@ -13,7 +13,12 @@ import {
   discoveryIndexDefinition as nativeDiscoveryDefinition,
   hasDiscoveryDocumentFormat,
 } from './discovery-documents.ts';
-import { calendarIndexDefinition, hasCalendarIndexFormat } from './release-search-calendar.ts';
+import {
+  CALENDAR_INDEX_FORMAT,
+  LEGACY_CALENDAR_INDEX_FORMAT,
+  calendarIndexDefinition,
+  readCalendarIndexFormat,
+} from './release-search-calendar.ts';
 import { creditSearchIndexDefinition, hasCreditIndexFormat } from './credit-search-mapping.ts';
 import { MAX_SUBJECT_GENERATIONS } from './generation-limit.ts';
 
@@ -146,27 +151,29 @@ export async function discoveryIndexUuid(search: OpenSearch, index: string, work
 export type DiscoveryPhysicalIdentity = Readonly<{
   uuid: string;
   incarnation: string | null;
+  calendarFormat: number | null;
   searchTextMapping?: unknown;
 }>;
 
 /** Read both native identity components from one physical index observation. */
-export async function readDiscoveryPhysicalIdentity(
+async function readPhysicalSearchIdentity(
   search: OpenSearch,
   index: string,
   alias?: string,
-  lexical?: { work: SearchRequestWork },
+  options?: { work: SearchRequestWork; lexical?: boolean },
 ): Promise<DiscoveryPhysicalIdentity | null> {
   let response: { status: number; body: unknown };
   try {
     // The alias, its sole physical target and both identity witnesses are observed together.
-    const identity = '*.settings.index.uuid,*.mappings._meta.incarnation,error,status';
-    const fields = lexical
+    const identity =
+      '*.settings.index.uuid,*.mappings._meta.incarnation,*.mappings._meta.calendar_range_format,error,status';
+    const fields = options?.lexical
       ? identity +
         ',*.mappings.properties.search_text.type,*.mappings.properties.search_text.analyzer,*.mappings.properties.search_text.search_analyzer,*.mappings.properties.search_text.search_quote_analyzer'
       : identity;
     response = await search.request<unknown>('GET', `/${alias ?? index}`, undefined, {
       query: { filter_path: alias ? `*.aliases.${alias},${fields}` : fields },
-      ...(lexical && { work: lexical.work }),
+      ...(options && { work: options.work }),
     });
   } catch (error) {
     if (error instanceof OpenSearchError && error.status === 404) return null;
@@ -190,18 +197,36 @@ export async function readDiscoveryPhysicalIdentity(
     throw new SearchUnavailableError('Discovery physical identity is malformed');
   const properties = record(entry.mappings) ? entry.mappings.properties : undefined;
   return {
-    ...(lexical && { searchTextMapping: record(properties) ? properties.search_text : undefined }),
+    ...(options?.lexical && { searchTextMapping: record(properties) ? properties.search_text : undefined }),
     uuid: settings.uuid,
     incarnation: record(mapping) && typeof mapping.incarnation === 'string' ? mapping.incarnation : null,
+    calendarFormat:
+      record(mapping) && typeof mapping.calendar_range_format === 'number' ? mapping.calendar_range_format : null,
   };
+}
+
+export const readDiscoveryPhysicalIdentity = readPhysicalSearchIdentity;
+
+/** Bind the calendar coordinate version to the same physical observation as the native UUID. */
+export async function readCalendarPhysicalIndexUuid(search: OpenSearch, index: string, work?: SearchRequestWork) {
+  const physical = await readPhysicalSearchIdentity(search, index, undefined, work ? { work } : undefined);
+  if (physical?.calendarFormat !== CALENDAR_INDEX_FORMAT)
+    throw new SearchUnavailableError('Search physical calendar coordinates require a rebuilt generation');
+  return physical.uuid;
 }
 
 export async function discoveryPhysicalTargetMatches(
   search: OpenSearch,
   target: Readonly<{ prefix: string; generation: number; uuid: string; incarnation: string }>,
+  mode: 'current' | 'historical' = 'current',
 ): Promise<boolean> {
   const physical = await readDiscoveryPhysicalIdentity(search, discoveryIndexName(target.prefix, target.generation));
-  return physical?.uuid === target.uuid && physical.incarnation === target.incarnation;
+  return (
+    physical?.uuid === target.uuid &&
+    physical.incarnation === target.incarnation &&
+    (physical.calendarFormat === CALENDAR_INDEX_FORMAT ||
+      (mode === 'historical' && physical.calendarFormat === LEGACY_CALENDAR_INDEX_FORMAT))
+  );
 }
 
 async function createIndex(
@@ -261,7 +286,7 @@ export async function readSubjectSortFormat(
 type SubjectMappingObservation = {
   metadata: Record<string, unknown>;
   sortFormat: number | null;
-  calendarFormat: 1;
+  calendarFormat: NonNullable<ReturnType<typeof readCalendarIndexFormat>>;
   creditFormat: 1;
   matchAtoms: boolean;
   activatedAt: string | null;
@@ -272,6 +297,7 @@ export async function readSubjectMapping(
   search: OpenSearch,
   prefix: string,
   generation: number,
+  mode: 'current' | 'historical' = 'current',
 ): Promise<SubjectMappingObservation> {
   const index = subjectIndexName(prefix, generation);
   let response: { status: number; body: unknown };
@@ -299,7 +325,12 @@ export async function readSubjectMapping(
 
   const matchAtoms = matchAtomIndexFormat(mappings);
   if (matchAtoms === 'invalid') throw new SearchUnavailableError('Subject matched text mapping is inconsistent');
-  if (!hasCalendarIndexFormat(mappings) || !hasCreditIndexFormat(mappings))
+  const calendarFormat = readCalendarIndexFormat(mappings);
+  if (
+    calendarFormat === null ||
+    (mode === 'current' && calendarFormat !== CALENDAR_INDEX_FORMAT) ||
+    !hasCreditIndexFormat(mappings)
+  )
     throw new SearchUnavailableError('Subject generation requires the canonical calendar and credited-name mapping');
 
   let sortFormat: number | null = null;
@@ -322,7 +353,7 @@ export async function readSubjectMapping(
   return {
     metadata,
     sortFormat,
-    calendarFormat: 1,
+    calendarFormat,
     creditFormat: 1,
     matchAtoms: matchAtoms === 'attributed',
     activatedAt,
@@ -337,8 +368,10 @@ export async function subjectRebuildFormatCurrent(
   prefix: string,
   generation: number,
 ): Promise<boolean> {
-  const mapping = await readSubjectMapping(search, prefix, generation);
-  return mapping.sortFormat === SUBJECT_SORT_FORMAT && mapping.matchAtoms;
+  const mapping = await readSubjectMapping(search, prefix, generation, 'historical');
+  return (
+    mapping.calendarFormat === CALENDAR_INDEX_FORMAT && mapping.sortFormat === SUBJECT_SORT_FORMAT && mapping.matchAtoms
+  );
 }
 
 /** Admit the canonical calendar mapping, independently of population readiness. */
@@ -346,8 +379,9 @@ export async function readSubjectCalendarMappingFormat(
   search: OpenSearch,
   prefix: string,
   generation: number,
-): Promise<1 | null> {
-  return (await readSubjectMapping(search, prefix, generation)).calendarFormat;
+): Promise<typeof CALENDAR_INDEX_FORMAT> {
+  await readSubjectMapping(search, prefix, generation);
+  return CALENDAR_INDEX_FORMAT;
 }
 
 /** Admit the canonical credited-name mapping on the exact native target. */
@@ -359,7 +393,10 @@ export async function readSubjectCreditMappingFormat(
   return (await readSubjectMapping(search, prefix, generation)).creditFormat;
 }
 
-export async function readSubjectCalendarMappingFormatForIndex(search: OpenSearch, index: string): Promise<1 | null> {
+export async function readSubjectCalendarMappingFormatForIndex(
+  search: OpenSearch,
+  index: string,
+): Promise<typeof CALENDAR_INDEX_FORMAT> {
   const match = /^([a-z0-9][a-z0-9-]{0,47})subjects-g([1-9][0-9]*)$/.exec(index);
   const generation = Number(match?.[2]);
   if (!match || !Number.isSafeInteger(generation))
@@ -381,16 +418,15 @@ export async function readSubjectCalendarFormat(
   search: OpenSearch,
   prefix: string,
   generation: number,
-): Promise<1 | null> {
+): Promise<typeof CALENDAR_INDEX_FORMAT | null> {
   const observed = await readSubjectMapping(search, prefix, generation);
   if (
-    observed.calendarFormat !== 1 ||
-    observed.metadata.calendar_range_ready !== 1 ||
+    observed.metadata.calendar_range_ready !== CALENDAR_INDEX_FORMAT ||
     typeof observed.metadata.calendar_range_incarnation !== 'string'
   )
     return null;
   const incarnation = await readSubjectIndexUuid(search, prefix, generation);
-  return incarnation === observed.metadata.calendar_range_incarnation ? 1 : null;
+  return incarnation === observed.metadata.calendar_range_incarnation ? CALENDAR_INDEX_FORMAT : null;
 }
 
 /** Called only after the generation owner has proved complete population and reconciliation. */
@@ -402,20 +438,17 @@ export async function markSubjectCalendarReady(
 ): Promise<string> {
   const index = subjectIndexName(prefix, generation);
   const before = await readSubjectMapping(search, prefix, generation);
-  if (before.calendarFormat !== 1)
-    throw new SearchUnavailableError('Subject generation does not have the calendar projection');
   const incarnation = await readSubjectIndexUuid(search, prefix, generation);
   if (expectedIncarnation !== undefined && incarnation !== expectedIncarnation)
     throw new SearchUnavailableError('Subject calendar readiness requires the retained physical generation');
   const readyForIncarnation = (metadata: Record<string, unknown>) =>
-    metadata.calendar_range_format === 1 &&
-    metadata.calendar_range_ready === 1 &&
+    metadata.calendar_range_format === CALENDAR_INDEX_FORMAT &&
+    metadata.calendar_range_ready === CALENDAR_INDEX_FORMAT &&
     metadata.calendar_range_incarnation === incarnation;
   if (readyForIncarnation(before.metadata)) return incarnation;
   const metadata = {
     ...before.metadata,
-    calendar_range_format: 1,
-    calendar_range_ready: 1,
+    calendar_range_ready: CALENDAR_INDEX_FORMAT,
     calendar_range_incarnation: incarnation,
   };
   await observedWrite(
@@ -423,7 +456,6 @@ export async function markSubjectCalendarReady(
     async () => {
       const observed = await readSubjectMapping(search, prefix, generation);
       return (
-        observed.calendarFormat === 1 &&
         readyForIncarnation(observed.metadata) &&
         (await readSubjectIndexUuid(search, prefix, generation)) === incarnation
       );
@@ -479,7 +511,7 @@ export async function readSubjectActivationTime(
   prefix: string,
   generation: number,
 ): Promise<number | null> {
-  const activatedAt = (await readSubjectMapping(search, prefix, generation)).activatedAt;
+  const activatedAt = (await readSubjectMapping(search, prefix, generation, 'historical')).activatedAt;
   return activatedAt === null ? null : Date.parse(activatedAt);
 }
 

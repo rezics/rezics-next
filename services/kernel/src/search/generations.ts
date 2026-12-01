@@ -55,6 +55,7 @@ import { discoveryCapabilityWitnesses, SECOND_SCOPE_PUBLIC_METADATA_KINDS } from
 import type { DiscoveryCapabilityWitnesses } from './discovery-readiness.ts';
 import { discardConnection } from '../database/pool.ts';
 import { MAX_SUBJECT_GENERATIONS } from './generation-limit.ts';
+import { CALENDAR_INDEX_FORMAT, LEGACY_CALENDAR_INDEX_FORMAT } from './release-search-calendar.ts';
 import {
   createSubjectIndex,
   observedWrite,
@@ -644,7 +645,7 @@ export async function rebuildSubjects(options: {
           return (
             observed.matchAtoms &&
             isDeepStrictEqual(observed.metadata, activationMetadata) &&
-            observed.metadata.calendar_range_ready === 1 &&
+            observed.metadata.calendar_range_ready === CALENDAR_INDEX_FORMAT &&
             observed.metadata.calendar_range_incarnation === calendarIncarnation &&
             (await readSubjectIndexUuid(search, options.prefix, generation)) === calendarIncarnation
           );
@@ -2161,7 +2162,11 @@ async function restartMetadataReconciliation(pool: Pool, target: DiscoveryTarget
   );
 }
 
-export async function discoveryAliasMatches(search: OpenSearch, target: DiscoveryTarget): Promise<boolean> {
+export async function discoveryAliasMatches(
+  search: OpenSearch,
+  target: DiscoveryTarget,
+  mode: 'current' | 'historical' = 'current',
+): Promise<boolean> {
   let response: { status: number; body: unknown };
   try {
     response = await search.request('GET', `/_alias/${discoveryAlias(target.prefix)}`);
@@ -2175,7 +2180,7 @@ export async function discoveryAliasMatches(search: OpenSearch, target: Discover
   return (
     Object.keys(response.body).length === 1 &&
     Object.hasOwn(response.body, discoveryIndexName(target.prefix, target.generation)) &&
-    (await discoveryPhysicalTargetMatches(search, target))
+    (await discoveryPhysicalTargetMatches(search, target, mode))
   );
 }
 
@@ -2719,7 +2724,7 @@ async function advanceDiscoveryTurn(
   for (const ready of generations) {
     if (ready.state !== 'ready') continue;
     trace?.start(ready.generation, 'recover-alias');
-    if (await discoveryAliasMatches(search, ready)) {
+    if (await discoveryAliasMatches(search, ready, 'historical')) {
       // The alias may have committed after the previous turn lost its response. Preserve the
       // already published copy before evaluating whether today's registry needs a successor.
       trace?.step('recover-active-cas');
@@ -2738,18 +2743,37 @@ async function advanceDiscoveryTurn(
       ? options.activeCoverage(active, requiredKinds)
       : readActiveCoverage(pool, active, requiredKinds));
   }
-  let retiredCapturedTarget = false;
+  let removedCandidate = false;
   for (const candidate of generations) {
-    if (!candidate.uuid || ['active', 'allocated', 'retiring', 'retired', 'quarantined'].includes(candidate.state))
-      continue;
-    if (!(await discoveryPhysicalTargetMatches(search, candidate))) {
+    if (['active', 'retiring', 'retired', 'quarantined'].includes(candidate.state)) continue;
+    const index = discoveryIndexName(prefix, candidate.generation);
+    const physical = await readDiscoveryPhysicalIdentity(search, index);
+    const matches =
+      physical !== null &&
+      physical.incarnation === candidate.incarnation &&
+      (candidate.uuid === null || candidate.uuid === physical.uuid);
+    if (matches && physical.calendarFormat === LEGACY_CALENDAR_INDEX_FORMAT) {
+      // Preserve population and replay state with its exact physical copy.
+      // Only retiring rows enter the deletion supervisor.
+      trace?.start(candidate.generation, 'quarantine-calendar-format');
+      await withSearchConnection(pool, (client) =>
+        client.query(
+          `UPDATE search.discovery_generation SET state='quarantined'
+           WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND incarnation=$3::uuid
+             AND index_uuid IS NOT DISTINCT FROM $4 AND state=$5`,
+          [prefix, candidate.generation, candidate.incarnation, candidate.uuid, candidate.state],
+        ),
+      );
+      trace?.report({ outcome: 'calendar-format-changed' });
+      removedCandidate = true;
+    } else if (candidate.uuid && !matches) {
       trace?.start(candidate.generation, 'retire-physical-target');
       await retireDiscoveryCapability(pool, candidate);
       trace?.report({ outcome: 'physical-target-changed' });
-      retiredCapturedTarget = true;
+      removedCandidate = true;
     }
   }
-  if (retiredCapturedTarget) return;
+  if (removedCandidate) return;
   if (
     generations.length === 0 ||
     generations.every((row) => ['retiring', 'quarantined'].includes(row.state)) ||
@@ -2778,7 +2802,7 @@ async function advanceDiscoveryTurn(
     // A lost allocation response is recovered from one exact physical observation. Expiry leaves
     // the durable allocated row for a later turn; it cannot bind an unobserved UUID or incarnation.
     const physical = await readDiscoveryPhysicalIdentity(search, index);
-    if (!physical || physical.incarnation !== target.incarnation)
+    if (!physical || physical.incarnation !== target.incarnation || physical.calendarFormat !== CALENDAR_INDEX_FORMAT)
       throw allocationFailure ?? new SearchUnavailableError('Discovery allocation identity is unavailable');
     const uuid = physical.uuid;
     await withSearchConnection(pool, (client) =>
@@ -3040,11 +3064,13 @@ async function advanceDiscoveryTurn(
   }
   if (reopenedCuts) return;
   trace?.step('physical-target', observations.length);
-  if (!(await discoveryPhysicalTargetMatches(search, target))) {
+  if (!(await discoveryPhysicalTargetMatches(search, target, 'historical'))) {
     await retireDiscoveryCapability(pool, target);
     trace?.report({ outcome: 'physical-target-changed' });
     return;
   }
+  // Format incompatibility cannot turn an intact physical copy into a retirement.
+  await requireDiscoveryIndexFormat(search, index);
   trace?.step('capability');
   await assertDiscoveryCapabilityBinding(pool, target, metadataProducers);
   const previous = generations.find((row) => row.state === 'active');

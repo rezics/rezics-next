@@ -53,7 +53,12 @@ import { compileFilter } from './filter.ts';
 import { hasPublicBookSearchShape, isBasicSearchText } from './request.ts';
 import { compileText, TEXT_LIMITS, type TextNode } from './text.ts';
 import { assertCompleteSearch } from './complete-search.ts';
-import { subjectIndexName, discoveryIndexName, readSubjectCreditMappingFormatForIndex } from './indices.ts';
+import {
+  subjectIndexName,
+  discoveryIndexName,
+  readCalendarPhysicalIndexUuid,
+  readSubjectCreditMappingFormatForIndex,
+} from './indices.ts';
 import { INDEX_UUID_QUERY, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { admitSearchPayload, requireSearchOverflow } from './query-payload.ts';
 import { SCOPE_HIT_TEMPLATE } from './query-templates.ts';
@@ -1718,17 +1723,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       m.check();
       return;
     }
-    const response = await m.native.request<Record<string, { settings?: { index?: { uuid?: string } } }>>(
-      'GET',
-      `/${target}/_settings`,
-      undefined,
-      { query: INDEX_UUID_QUERY },
-    );
-    if (
-      response.status !== 200 ||
-      Object.keys(response.body).length !== 1 ||
-      response.body[target]?.settings?.index?.uuid !== q.consumer.incarnation
-    )
+    if ((await readCalendarPhysicalIndexUuid(m.native, target)) !== q.consumer.incarnation)
       throw new ConsumerFailure('incarnation_changed');
     m.check();
   }

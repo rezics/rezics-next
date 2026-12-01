@@ -9,6 +9,7 @@ import { createDiscoveryProjection, nativeDiscoveryRegistry } from '../../src/se
 import { resolveDiscoveryOwnerAdapters } from '../../src/search/discovery-owner-registry.ts';
 import { advanceDiscovery, discoveryGenerations } from '../../src/search/generations.ts';
 import { createOpenSearch, SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
+import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
 import {
   createDiscoveryIndex,
   createSubjectIndex,
@@ -186,7 +187,7 @@ test('activation preserves released calendar metadata through a lost mapping res
       ...before.body[index]!.mappings._meta,
       activated_at: activatedAt,
     });
-    expect(await readSubjectCalendarFormat(native, prefix, 1)).toBe(1);
+    expect(await readSubjectCalendarFormat(native, prefix, 1)).toBe(CALENDAR_INDEX_FORMAT);
   } finally {
     await native.request('DELETE', `/${index}`);
   }

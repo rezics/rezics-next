@@ -670,7 +670,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     const calendarFormat = precise
       ? await indexRequest(() => readSubjectCalendarFormat(client, prefix, generation))
       : null;
-    if (precise && calendarFormat !== 1) throw indexNotReady();
+    if (precise && calendarFormat === null) throw indexNotReady();
     const index = subjectIndexName(prefix, generation);
     const indexUuid = await indexRequest(() => discoveryIndexUuid(client, index));
     const physical: CalendarPhysicalIdentity = { generation, indexUuid, incarnation: indexUuid };
@@ -779,7 +779,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       await assertPhysical();
       const population = await sourceRequest(() => source.canonicalNames!.observe({ deadline }));
       const ready = await indexRequest(() => readSubjectCalendarFormat(client, prefix, generation));
-      if (precise && ready !== 1) throw new ReleaseGroupingRestartRequired();
+      if (precise && ready === null) throw new ReleaseGroupingRestartRequired();
       await assertRelease();
       await assertPhysical();
       const epochValue = canonicalize({

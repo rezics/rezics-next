@@ -101,9 +101,19 @@ operands remain in the repair form and are never silently removed. Grouped respo
 matching release previews and standalone releases. Each work expansion has its own sealed child continuation; cards
 retain current summaries, exact recorded date precision and public figures.
 
-Decision: canonical v1 Discovery documents preserve precise calendar and credited-name projections in one
-mapping. Population, replay, reconciliation and continuing native writes use that same model. Publication remains
-behind complete current coverage; existing development indexes require a coordinated native rebuild.
+Decision: Subject and Discovery calendar mapping format 2 uses astronomical years for Wikibase dates and
+preserves precise intervals alongside credited-name projections. The Discovery document identity format remains
+
+1. Population, replay, reconciliation and continuing native writes must use the same coordinate version.
+   Existing format 1 physical indexes require coordinated native rebuilds. Readers check the retained physical UUID
+   and format before using candidates or totals. An old PIT is unavailable even after the alias moves to a complete
+   successor. Subject readiness remains tied to the exact physical UUID and completed population.
+
+Writers must skip format 1 partials and start the successor from fresh population and replay state. Subject
+retains format 1 physical copies for inspection. Discovery quarantines exact format 1 partial allocations and
+preserves their physical copy and checkpoints. Existing generation limits still count retained copies. An
+operator can free capacity after inspecting custody. Coordinate the writer handoff so an older worker cannot
+continue across the publication window.
 
 ## Grouping execution policy
 
