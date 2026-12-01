@@ -88,10 +88,7 @@ export async function loadBoardDiscussionSearch(
     )
       matches.set(thread.id, { id: thread.id, title: thread.title });
   }
-  const questions = receiveBoardQuestions(
-    'questions' in page.data ? page.data.questions : undefined,
-    new Set(matches.keys()),
-  );
+  const questions = receiveBoardQuestions(page.data.questions, new Set(matches.keys()));
   if (!matchesBoardQuestionStatus(questions, data.questionStatus, matches.size)) throw notFound();
   return {
     board: admitted,

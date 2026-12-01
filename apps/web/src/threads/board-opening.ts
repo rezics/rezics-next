@@ -82,16 +82,14 @@ export function receiveBoardOpeningPage(response: BoardPageResponse, now = new D
   // a malformed HTTP response is rejected instead of opening an unbound pin-management visit.
   const pinRevision = response.pinRevision;
   if (!validBoardPinRevision(pinRevision)) throw new Error('Invalid Board page pin revision');
-  const questions =
-    'questions' in response &&
-    receiveBoardQuestions(
-      response.questions,
-      visibleBoardThreadIds(
-        [...openingRows.pinnedThreads, ...openingRows.threads].flatMap(({ thread }) =>
-          thread.boardId === response.board.id && thread.kind === 'discussion' ? [thread] : [],
-        ),
+  const questions = receiveBoardQuestions(
+    response.questions,
+    visibleBoardThreadIds(
+      [...openingRows.pinnedThreads, ...openingRows.threads].flatMap(({ thread }) =>
+        thread.boardId === response.board.id && thread.kind === 'discussion' ? [thread] : [],
       ),
-    );
+    ),
+  );
   return {
     board: response.board,
     community: boardCommunitySource(response.board),
@@ -105,7 +103,7 @@ export function receiveBoardOpeningPage(response: BoardPageResponse, now = new D
       next: response.next,
       rankRefreshedAt: response.rankRefreshedAt,
       pinRevision,
-      ...(questions ? { questions } : {}),
+      ...(questions === undefined ? {} : { questions }),
     },
     authors,
     now,

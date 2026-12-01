@@ -1,9 +1,15 @@
-export const boardQuestionStatuses = ['no-public-replies', 'unaccepted', 'answered'] as const;
-export type BoardQuestionStatus = (typeof boardQuestionStatuses)[number];
-export type BoardQuestion = { threadId: string; status: BoardQuestionStatus };
+import type { BoardPageResponse } from '@rezics/client';
+
+export type BoardQuestion = NonNullable<BoardPageResponse['questions']>[number];
+export type BoardQuestionStatus = BoardQuestion['status'];
+export const boardQuestionStatuses = [
+  'no-public-replies',
+  'unaccepted',
+  'answered',
+] as const satisfies readonly BoardQuestionStatus[];
 
 export function boardQuestionStatus(value: unknown): BoardQuestionStatus | undefined {
-  return value === 'no-public-replies' || value === 'unaccepted' || value === 'answered' ? value : undefined;
+  return boardQuestionStatuses.find((status) => status === value);
 }
 
 /** Receive only statuses for the currently disclosed Board rows. An empty projection still enables the filter. */
