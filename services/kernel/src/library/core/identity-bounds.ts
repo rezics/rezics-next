@@ -274,7 +274,7 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
       return point(0, 0, 0, 0);
     if (commandControl(sql, catalog.time)) return point(0, 0, 0, 128);
     if (equal(sql, sqlOf(catalog.partition))) return point(1, 1, 1, 256, 0, 1);
-    if (equal(sql, sqlOf(catalog.account))) return point(1, 1, 0, 64, 0, 1);
+    if (commandControl(sql, catalog.account)) return point(1, 1, 0, 64, 0, 1);
     if (commandControl(sql, catalog.noEffectFence) && absentJson(values[2])) return point(1, 1, 1, 64, 0, 1);
     if (commandControl(sql, catalog.fence))
       return eventFenceBound(sql, values, 'com.rezics.semantic.identity-epoch.admitted.v1');
