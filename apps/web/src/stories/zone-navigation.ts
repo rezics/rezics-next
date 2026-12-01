@@ -20,10 +20,13 @@ export async function followZoneMenu(canvasElement: HTMLElement, name: string) {
   await userEvent.click(await destinations.findByRole('link', { name }));
 }
 
-export async function followZoneHome(canvasElement: HTMLElement) {
+export async function followZoneHome(
+  canvasElement: HTMLElement,
+  activate: (link: HTMLElement) => Promise<void> = userEvent.click,
+) {
   const home = canvasElement.querySelector<HTMLAnchorElement>(
     '[data-zone-masthead]:not([inert]) a[data-zone-header-title], [data-shell-header]:not([inert]) a[data-zone-header-title]',
   );
   if (!home) throw new Error('The Zone header did not provide its home link.');
-  await userEvent.click(home);
+  await activate(home);
 }

@@ -132,7 +132,12 @@ export function discoveryHomePlay(heading: string, spotlight: string, collection
       const name = tab.textContent!;
       await userEvent.click(tab);
       const panel = within(await main.findByRole('tabpanel', { name }));
-      expect(panel.getAllByRole('listitem')).toHaveLength(12);
+      const cards = panel.getAllByRole('listitem');
+      expect(cards).toHaveLength(12);
+      for (const card of cards) {
+        expect(card).toHaveAttribute('data-discovery-card', 'row');
+        expect(within(card).getByRole('link')).toHaveAccessibleName(within(card).getByRole('heading').textContent!);
+      }
       selections.add(
         panel
           .getAllByRole('listitem')

@@ -9,8 +9,9 @@ The [Search owner](../search/README.md) retains authority over Search controls. 
 The community identity and participation remain in `RealmHomeHeader`. Complete catalogue explains the
 population and offers Browse all works and Explore rating options in scoped Search. The shared top bar
 opens the current Realm search with its readable name and Avatar. The boards and selected publications
-remain their existing native shelves.
-The publication introduction explicitly describes an editorial selection. A publication does not
+remain their existing native shelves. The home section navigation moves focus to the named heading of
+the catalogue, boards, or publications on either route. It preserves the visit URL and independent shelf
+positions. The publication introduction explicitly describes an editorial selection. A publication does not
 establish membership of the complete catalogue; its ordering and continuation are independent of
 Search ordering. Membership of a Realm does not grant management or catalogue authority. The page also mounts
 the shared Search section with its actual Realm identity, released facets and a single 20-row replace window.

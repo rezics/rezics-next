@@ -7,6 +7,7 @@ import {
   type CarouselApi,
 } from '@rezics/ui/shadcn/carousel';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { DiscoveryCard } from '../../discovery/discovery-card';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowRight, Monitor, Pause, Play, type LucideIcon } from 'lucide-react';
 import {
@@ -311,19 +312,21 @@ function Cards({
   limit: number;
 }) {
   return (
-    <ul className="zone-discovery-cards">
+    <ul role="list" className="zone-discovery-cards">
       {shelf.works.slice(0, limit).map((work) => (
-        <li key={work.id}>
-          <a className="zone-discovery-card" href={workHref(visit, shelf, catalogue, work)}>
+        <DiscoveryCard
+          key={work.id}
+          layout="row"
+          className="zone-discovery-card"
+          href={workHref(visit, shelf, catalogue, work)}
+          title={{ text: work.title }}
+          introduction={{ text: work.summary }}
+          visual={
             <span className="zone-discovery-mark" style={featureColors(work)}>
               <SampleArt work={work} />
             </span>
-            <span className="zone-discovery-card-label">
-              <strong>{work.title}</strong>
-              <span>{work.summary}</span>
-            </span>
-          </a>
-        </li>
+          }
+        />
       ))}
     </ul>
   );
