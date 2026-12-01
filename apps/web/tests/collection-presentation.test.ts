@@ -20,7 +20,7 @@ import { collectionStoryMembers, routes } from '../src/kernel/fake/collection-st
 import { routes as pageRoutes, setCollectionStoryMode } from '../src/kernel/fake/collection-page-stories';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionReadMembers } = await import('../src/library/collection-page');
+const { CollectionReadMembers } = await import('../src/library/collection-reading');
 
 const presentations: CollectionListPresentations = {
   'schema:Book': parseListPresentation(definitions.release.types['schema:Book'].listPresentation)!,
@@ -290,7 +290,7 @@ test('presentation choice distinguishes automatic, released owner choice and ret
       onKindChange() {},
     }),
   );
-  expect(html).toContain('value="retired:Type" selected=""');
+  expect(html).toMatch(/<button\b[^>]*role="combobox"[^>]*>/);
   expect(html).toContain(m.library_collection_types_unavailable());
   expect(html).toContain(m.collection_choice_type_unavailable());
   expect(html).not.toContain('>retired:Type<');

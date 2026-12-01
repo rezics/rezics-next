@@ -37,6 +37,7 @@ test('standalone Literary creation reviews evidence, copies references, and retr
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { LiteraryProfile } = await import('../src/features/catalogue/literary-profile-view');
   const { literaryFixture, literaryWorkId } = await import('../src/kernel/fake/catalogue-literary-profile');
@@ -70,12 +71,14 @@ test('standalone Literary creation reviews evidence, copies references, and retr
       }
       root.render(
         <QueryClientProvider client={client}>
-          <CandidateReaderBoundary
-            observed={{ state: 'signed-in', subject, csrfToken: 'token' }}
-            address={`literary-create-review:${subject}`}
-          >
-            {node}
-          </CandidateReaderBoundary>
+          <PageVisitBinding>
+            <CandidateReaderBoundary
+              observed={{ state: 'signed-in', subject, csrfToken: 'token' }}
+              address={`literary-create-review:${subject}`}
+            >
+              {node}
+            </CandidateReaderBoundary>
+          </PageVisitBinding>
         </QueryClientProvider>,
       );
     });

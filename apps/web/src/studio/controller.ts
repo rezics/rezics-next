@@ -332,11 +332,20 @@ export class StudioController {
   ): Promise<boolean> {
     if (!this.current() || this.state.operation) return false;
     const request = new AbortController();
+    const versionLocale = operation === 'versions' || operation === 'revision' ? this.state.versionLocale : null;
+    const current = () => {
+      if (!this.current() || request.signal.aborted || this.request !== request) return false;
+      if (versionLocale === null) return true;
+      const locale = getLocale();
+      if (locale === versionLocale) return true;
+      this.retainVersionLocale(locale);
+      return false;
+    };
     this.request = request;
     this.patch({ operation, busy: workspaceOperationMessage(operation), issue: null, result: null, message: '' });
     try {
       const result = await action(request.signal);
-      if (!this.current() || request.signal.aborted || this.request !== request) return false;
+      if (!current()) return false;
       if (!result.ok) {
         const selected = this.state.selected;
         this.patch({
@@ -350,8 +359,7 @@ export class StudioController {
       apply(result.value);
       return true;
     } catch {
-      if (this.current() && !request.signal.aborted && this.request === request)
-        this.patch({ issue: failure(mutation ? 'uncertain' : 'unavailable') });
+      if (current()) this.patch({ issue: failure(mutation ? 'uncertain' : 'unavailable') });
       return false;
     } finally {
       if (this.request === request) {
@@ -674,12 +682,13 @@ export class StudioController {
     this.retireVersions(locale);
   };
   retireVersions = (locale = this.state.versionLocale) => {
-    if (this.state.operation === 'versions' || this.state.operation === 'revision') {
+    const reading = this.state.operation === 'versions' || this.state.operation === 'revision';
+    if (reading) {
       this.request?.abort();
       this.request = null;
-      this.patch({ busy: null, operation: null });
     }
     this.patch({
+      ...(reading ? { busy: null, operation: null } : {}),
       versions: null,
       versionNavigation: initialVersionNavigation(),
       versionLocale: locale,

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, screen, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { ResourceAccessPage } from '../../../accounts/resource-access/page';
 import { transferOwner, realmOwnerRole } from '../../../accounts/resource-access/owner-transfer.ts';
 import type { AccessSnapshot, AccessState, AccessIO } from '../../../accounts/resource-access/data';
@@ -91,6 +91,7 @@ async function confirm(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole('button', { name: m.access_find_account() }));
   await userEvent.click(canvas.getByRole('button', { name: m.access_transfer_owner() }));
   const dialog = within(await screen.findByRole('alertdialog'));
+  await waitFor(() => expect(dialog.getByRole('button', { name: m.access_cancel() })).toHaveFocus());
   await expect(dialog.getByText(/Mira/)).toHaveTextContent('Aki');
   await userEvent.click(dialog.getByRole('button', { name: m.access_transfer_owner() }));
 }

@@ -277,7 +277,7 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
       ) : (
         <p>{m.library_subject_unavailable()}</p>
       )}
-      {member.note ? (
+      {subject && member.note ? (
         <section className="min-w-0 space-y-2 border-t border-border pt-4">
           <h4 className="font-medium">{m.collection_reading_note()}</h4>
           <p

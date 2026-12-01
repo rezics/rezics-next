@@ -23,6 +23,7 @@ import { QuerySharePreview } from './query-share-preview';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-navigation';
 export { characterPersonQueryOptions } from './character-person-window-query';
 import { DiscoveryResults } from './discovery-results';
+import { ResultEmptyState } from './result-empty-state';
 import {
   type CharacterPersonMode,
   type CharacterPersonSearch,
@@ -415,9 +416,7 @@ export function CharacterPersonSearchPage({
             {m.character_person_apply_changes({}, options)}
           </p>
         ) : sparse ? (
-          <p className="text-sm text-muted-foreground" role="status">
-            {m.character_person_page_empty({}, options)}
-          </p>
+          <ResultEmptyState locale={locale} title={m.character_person_page_empty({}, options)} />
         ) : (
           <DiscoveryResults
             state={state}

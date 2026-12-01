@@ -13,29 +13,6 @@ import { moderationControl } from '../presentation';
 
 const control = moderationControl;
 
-export function WorkbenchHistoryUnavailable({ onReturn, onRetry }: { onReturn: () => void; onRetry?: () => void }) {
-  return (
-    <section className="space-y-3" aria-labelledby="workbench-history-heading">
-      <h2 id="workbench-history-heading" tabIndex={-1} className="text-xl font-semibold">
-        {m.moderation_workbench_history()}
-      </h2>
-      <p role="alert" className="max-w-prose text-muted-foreground">
-        {m.moderation_workbench_history_unavailable()}
-      </p>
-      <div className="flex min-w-0 flex-wrap gap-2">
-        {onRetry ? (
-          <Button type="button" variant="outline" className={control} onClick={onRetry}>
-            {m.moderation_queue_retry()}
-          </Button>
-        ) : null}
-        <Button type="button" className={control} onClick={onReturn}>
-          {m.moderation_workbench_history_return()}
-        </Button>
-      </div>
-    </section>
-  );
-}
-
 function time(value: string) {
   return (
     <time dateTime={value}>
@@ -161,7 +138,7 @@ export function WorkbenchHistory({
           </Button>
         ) : null}
       </div>
-      {windows && page.state !== 'denied' ? (
+      {windows && page.state !== 'denied' && page.state !== 'stale' ? (
         <WorkbenchWindowNavigation label={m.moderation_workbench_history()} windows={windows} onMove={move} />
       ) : null}
       {page.state !== 'ready' ? (

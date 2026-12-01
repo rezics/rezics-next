@@ -13,7 +13,7 @@ import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionReadMembers, CollectionReadingTools } = await import('../src/library/collection-page');
+const { CollectionReadMembers, CollectionReadingTools } = await import('../src/library/collection-reading');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const search = { type: 'work', 'f.genre': 'fiction', 'l.genre': 'Fiction' };
 const directoryReturn = '/en/library/collections?cursor=directory-next&layout=previews';

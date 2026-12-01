@@ -3,6 +3,13 @@
 Search settings exposes the Search owner's browser preference for query operators. It defaults to enabled
 and is available in signed-in, signed-out and session-recovery Settings.
 
+Settings departure and Collection privacy's Stop Tracking decision use the
+[account confirmation dialog](../accounts/confirmation-dialog.tsx), shared with the managed profile editor and
+resource access. Focus starts on the safe action, Escape invokes it and long content scrolls inside the prompt.
+Each caller supplies its decision, confirmation details and callbacks. Settings departure keeps its existing return
+focus and one pending decision across mounted editors. Stop Tracking preserves the distinction between an
+unacknowledged save and a known receipt.
+
 **Decision:** Settings consumes session observation, exposure admission, heading, appearance and subject addresses through a consumer-owned shell port. AppShell binds AppearanceControls, PageHeading, subjectHref and exposure. The adapter binds `sessionQuery` and `useSession` from the session public entry (`session/index.ts`); it does not import shell or kernel leaves. One `adapters/shell.ts` owns that binding and the React provider; a same-basename `.tsx` is not kept because both emit `shell.js`. Platform-closed, session-unavailable, personal-read and heading classifiers are Settings vocabulary. Auth management hrefs live beside trusted issuer URLs. AppearanceControls and subjectHref stay shell/subject leaves rather than new web-app public entries. The installed session query key remains `['session']`. Fewest tests: pin port identity, the public session bindings, bound appearance and the existing display HTML; wrap isolated display renders with the composed port; no extra stories.
 
 **Decision:** Settings recovery consumes explicit `SettingsAmbient` (`now`, `id`, `timer`). `Date.now`, `crypto.randomUUID` and `setTimeout` live only in the named browser/server adapters; root composition binds `createPerformanceAmbient()`. Recovery, retry admission, draft lifetimes and command creation take the capability or an observation. Constructors have no ambient fallback. Original-command identities, absolute Retry-After deadlines, current-reader retirement and deliberate retry stay unchanged. Existing focused suites pin this by passing the adapter; no extra stories. React providers live in `adapters/ambient-view.tsx` so Bun transpile does not collide with `adapters/ambient.ts`.

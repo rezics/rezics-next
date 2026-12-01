@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, screen, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { createKernelClient } from '@rezics/client';
 import { ResourceAccessPage } from '../../../accounts/resource-access/page';
 import {
@@ -235,6 +235,7 @@ export const LostResponse: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.access_grant_actions() }));
     await userEvent.click(await screen.findByText(m.access_revoke(), { selector: '[role="menuitem"], button' }));
     const dialog = within(await screen.findByRole('alertdialog'));
+    await waitFor(() => expect(dialog.getByRole('button', { name: m.access_cancel() })).toHaveFocus());
     await userEvent.click(dialog.getByRole('button', { name: m.access_revoke() }));
     await expect(canvas.getByRole('button', { name: m.access_retry_operation() })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.access_retry_operation() }));

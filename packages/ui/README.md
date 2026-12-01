@@ -321,6 +321,12 @@ keyboard focus and overflows, Home and End jump to the first and last loaded edg
 Native scrolling and the card links and actions retain their own keyboard behavior. Supply cards in product order.
 Keep pagination, recovery, follow-up focus and return addresses beside the feature's data source.
 
+For a finite set, pass `layout="container"` for responsive tracks and `navigation={{ previous, next }}` for
+localized scroll controls. Set `placement: 'before'` when controls precede the shelf. The controls advance to
+adjacent covers in reading order and reflect the current scroll range when the shelf resizes or its items change.
+The default density layout also accepts navigation. Use the existing row without navigation when a feature owns
+its own scrolling controls. A loaded window may still have a separate product continuation action.
+
 `SectionCarousel` combines `ContentSection` with a carousel that requests another page at the trailing scroll edge.
 The caller supplies the collection destination, cursor loader, card renderer and localized labels. The component
 retains up to 50 distinct cards and presents a link to the full collection when continuation ends. Its Work Shelf
