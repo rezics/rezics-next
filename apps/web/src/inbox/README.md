@@ -37,6 +37,11 @@ viewer-scoped native summary and a deliberate retry when that read fails. A vali
 absolute wait on the current viewer; expiry enables that retry and does not fetch. Count, page and acknowledgement
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 
+The notice detail opens one installed exact-notice read for the current viewer and retains the originating filter
+and cursor for Back. A failed read retries only that notice. The detail uses the existing private acknowledgement
+boundary, keeps the original idempotency key after an unknown result and retires the callback when the detail closes
+or the viewer or credential changes. Opening a detail or its destination leaves the unread state alone.
+
 Inbox shows the native reason and links optional kinds to the exact switch in Settings Notifications. Returning
 re-admits the same Inbox filter and cursor and focuses the original row's preference link when still available.
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings

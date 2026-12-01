@@ -67,6 +67,7 @@ import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-no
 import { ConversationMute } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary } from './notice-summary';
+import { inboxNoticeDetailHref } from './inbox-notice-detail';
 import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
 import {
   inboxAcknowledgementRecovery,
@@ -135,6 +136,7 @@ export function InboxRows({
   confirmedNoticeId,
   returnNoticeId,
   onOpenNotice,
+  noticeDetailHref,
   renderConversationMute,
 }: {
   page: Pick<ResolvedInboxPage, 'items' | 'next'>;
@@ -153,6 +155,7 @@ export function InboxRows({
   confirmedNoticeId?: string | null;
   returnNoticeId?: string | null;
   onOpenNotice?: (noticeId: string, destination?: 'preferences') => void;
+  noticeDetailHref?: (noticeId: string) => string;
   renderConversationMute?: (item: ResolvedInboxPage['items'][number]) => ReactNode;
 }) {
   const locale = getLocale();
@@ -368,8 +371,13 @@ export function InboxRows({
                       </span>
                     </Badge>
                   </div>
-                  {chosenAction || conversationMute ? (
+                  {chosenAction || conversationMute || (noticeDetailHref && hasComposedDisclosure) ? (
                     <div data-content-item-slot="actions" className="grid min-w-0 max-w-full justify-items-start gap-1">
+                      {noticeDetailHref && hasComposedDisclosure ? (
+                        <a className="text-sm underline" href={noticeDetailHref(item.id)}>
+                          {m.inbox_notice_detail_heading()}
+                        </a>
+                      ) : null}
                       {chosenAction}
                       {conversationMute}
                     </div>
@@ -1641,6 +1649,13 @@ export function ViewerInboxPage({
                 confirmedNoticeId={noticeConfirmedId}
                 returnNoticeId={returnNoticeId}
                 onOpenNotice={captureNoticeDeparture}
+                noticeDetailHref={(noticeId) =>
+                  inboxNoticeDetailHref(noticeId, {
+                    selection,
+                    ...(kind === undefined ? {} : { kind }),
+                    ...(cursor === undefined ? {} : { cursor }),
+                  })
+                }
                 renderConversationMute={renderConversationMute}
               />
             )
