@@ -50,7 +50,8 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { readPublicCollectionPage } = await import('../src/search/public-collection-directory/read');
 const { PublicCollectionDiscoveryPage } = await import('../src/library/public-collection-discovery/page');
-const { CollectionPage, CollectionReadMembers } = await import('../src/library/collection-page');
+const { CollectionPage } = await import('../src/library/collection-page');
+const { CollectionReadMembers } = await import('../src/library/collection-reading');
 const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
 const { NewCollectionForm } = await import('../src/routes/collections/new');
 const { subjectVisitReturn } = await import('../src/features/pages/subject-visit-navigation');

@@ -382,7 +382,11 @@ function VersionVisit({
   const failed = state.versionNavigation.staged && !state.operation;
   const compareTime = historical ? fullDateTime(historical.savedAt, locale) : '';
   return (
-    <section ref={root} className="studio-stack min-w-0" aria-label={m.studio_revision_region({}, options)}>
+    <section
+      ref={root}
+      className="studio-stack studio-history-recovery min-w-0"
+      aria-label={m.studio_revision_region({}, options)}
+    >
       <div className="studio-section-heading flex-wrap gap-3">
         <h2
           ref={(heading) => {

@@ -20,7 +20,7 @@ import type { SessionEnv } from '../src/session/client';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
 const { loadEditableCollectionPage } = await import('../src/library/collection-load');
-const { CollectionReadMembers } = await import('../src/library/collection-page');
+const { CollectionReadMembers } = await import('../src/library/collection-reading');
 
 const collectionId = '00000000-0000-4000-8000-000000000101';
 const subjectId = '00000000-0000-4000-8000-000000000111';

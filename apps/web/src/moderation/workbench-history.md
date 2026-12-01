@@ -25,7 +25,7 @@ shows only exact-reader current target navigation. It never offers an affected-a
 deadline. Current unavailable/concealed context does not replace an already admitted receipt's retained reason.
 Older decisions without original command receipts have unavailable receipt advice.
 
-Raw empty-with-next pages offer continuation without refill. Stale cursors offer explicit restart. Dependency
+Raw empty-with-next pages offer continuation without refill. Stale cursors show one explicit restart. Dependency
 retry repeats the same search operands. The receiver retains one list page and one exact receipt, and the existing
 workbench owner clears both on session, account, navigation, source or parent replacement. A failed selected read
 cannot substitute a different target from a newer summary. Unknown browser admission withholds private results.
@@ -59,7 +59,7 @@ movement still costs one native 20-row page read and at most one permitted selec
 prefetch, refill, persistence or receipt cache. Native continuations exceeding the 4096-character address boundary
 are unavailable rather than becoming a different browser address.
 
-The connected history stories use the installed page and exact operations with illustrative transport fixtures,
+The connected history stories use the routed Workbench page, shared loader and installed page and exact operations with illustrative transport fixtures,
 including retained/retired reasons, sparse pages, receipt selection and captured queue return. They are not native API
 recordings or execution evidence. Focused regressions pin no-store, the shared prepared authorization and abort signal,
 late page/exact retirement and the independent history path through the installed client. Native, browser, growth and

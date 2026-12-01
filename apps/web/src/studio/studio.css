@@ -598,6 +598,12 @@
   }
 }
 
+@media (max-width: 30rem), (pointer: coarse) {
+  .studio-history-recovery button {
+    min-height: 2.5rem;
+  }
+}
+
 .studio-organization-form {
   inline-size: 100%;
   max-inline-size: 44rem;
