@@ -414,6 +414,7 @@ export function createLibraryCommandRunner(config: {
       kind: string;
       requestKey: string;
       digest: string;
+      deadline?: number;
       prepare: (attempt: CommandAttempt) => Promise<P>;
       authorize: (tx: CommandTransaction, attempt: CommandAttempt, prepared: P) => Promise<void>;
     },
@@ -423,7 +424,13 @@ export function createLibraryCommandRunner(config: {
     try {
       return await runOwnAccount(
         actor,
-        { action: request.action, kind: request.kind, requestKey: request.requestKey, input: null },
+        {
+          action: request.action,
+          kind: request.kind,
+          requestKey: request.requestKey,
+          input: null,
+          ...(request.deadline === undefined ? {} : { deadline: request.deadline }),
+        },
         async () => {
           throw new TypeError('A receipt-only Library command cannot execute a body');
         },
