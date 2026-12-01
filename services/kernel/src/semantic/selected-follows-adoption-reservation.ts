@@ -41,8 +41,8 @@ export function stagedFollowsReservationEnabled(pool: Pool): boolean {
   return stagedPools.has(pool);
 }
 
-export function stagedFollowsIdentityAdmissionEnabled(pool: Pool): boolean {
-  return stagedPools.get(pool)?.identityAdmission === true;
+export function stagedFollowsIdentityAdmissionEnabled(pool: Pool | undefined): boolean {
+  return pool !== undefined && stagedPools.get(pool)?.identityAdmission === true;
 }
 
 export async function reserveSelectedFollowsAdoption(tx: CommandTransaction, change: AdoptionChange, slot: string) {

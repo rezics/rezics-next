@@ -882,8 +882,10 @@ eight distinct Contexts. Authored creation pins the Global layer. Imported creat
 release and checks selection under the current Global layer. Moderation and contribution restoration check
 scopes where the exact restored statement becomes effective. The staged identity admission check uses the
 native mapping transform and the affected components of the current selected graph in each Context. It
-checks before claiming binding custody and again before reserving the identity home. Successful admission
-retains the current and proposed weak graph components and input terminals on that immutable native job.
+checks a Subject receipt before claiming binding custody and again before reserving the identity home.
+The synchronous Subject store uses the same check for a released binding or a fresh same-home admission.
+Successful admission retains the current and proposed weak graph components and input terminals on that
+immutable native job.
 Staged selection writes check the original and canonical endpoints of the slot they can add against
 intersecting holds. A hold applies through preparing, pending and cancelling, and leaves the active index
 only at native publication or terminal cancellation. A live hold pins the Global base definition digest.
