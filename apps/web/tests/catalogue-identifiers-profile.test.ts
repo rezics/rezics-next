@@ -6,6 +6,7 @@ import { reconcileFactSource, SubjectFacts } from '../src/features/catalogue/sub
 import {
   factChanged,
   factLocked,
+  factOutcome,
   sealFacts,
   sendFacts,
   stageFact,
@@ -21,6 +22,7 @@ import {
   identifiersCompetingCandidate,
   identifiersCitation,
 } from '../src/kernel/fake/catalogue-identifiers-profile';
+import { withPageVisitHost } from './helpers/subject-render';
 
 const correctedIsbn = '978-4-00-000001-7';
 
@@ -56,7 +58,7 @@ test('Ordinary identifier evidence editor uses current admitted native fields an
   expect(draft.statement.qualifiers).toEqual(draft.baseline!.qualifiers);
   expect(validateStatement(draft.statement, read.release)).toEqual([]);
   const html = renderToStaticMarkup(
-    createElement(SubjectFacts, {
+    createElement(withPageVisitHost(SubjectFacts), {
       initial: read,
       locale: 'en',
       transport: fixture.transport,
@@ -145,6 +147,7 @@ test('invalid patterns, independent denial and uncertain delivery preserve raw d
   expect(invalidSet[0]?.command).toBeUndefined();
   const url = stageFact(read, 'schema:url', null)!;
   url.statement.value = { type: 'value', content: identifiersCitation };
+  url.statement.references = structuredClone(draft.statement.references);
   const sealed = sealFacts(identifiersSubject, read.release, [draft, url]);
   await sendFacts(sealed, fixture.transport.propose, (property, result) => {
     sealed.find((entry) => entry.property === property)!.result = result;
@@ -170,7 +173,8 @@ test('invalid patterns, independent denial and uncertain delivery preserve raw d
   await sendFacts(uncertain, lost.transport.propose, (_, result) => {
     uncertain[0]!.result = result;
   });
-  expect(uncertain[0]?.result).toEqual({ ok: false, reason: 'uncertain' });
+  expect(uncertain[0]?.result).toEqual({ ok: false, reason: 'unavailable' });
+  expect(factOutcome(uncertain[0]!)).toBe('uncertain');
   expect(factLocked(uncertain[0]!)).toBe(true);
   const retry = sealFacts(identifiersSubject, lost.release, uncertain);
   expect(retry[0]?.command).toEqual(uncertain[0]?.command);
