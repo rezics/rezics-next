@@ -1,6 +1,6 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -8,9 +8,10 @@ import {
   ImportPageCoordinates,
   ImportPageNavigation,
   ImportPageReadRecovery,
+  ImportReviewHeader,
   useImportPageFocus,
 } from '../personal-list-import/page-navigation';
-import { ImportFileInput, ImportJourney, ImportUploadPanel } from '../personal-list-import/presentation';
+import { ImportEmpty, ImportFileField, ImportJourney, ImportUploadPanel } from '../personal-list-import/presentation';
 import { usePersonalImportVisit, type VndbVisit } from '../personal-list-import/visit';
 import { GOODREADS_CSV_BYTES, GOODREADS_MAX_ROWS } from './limits';
 import type { GoodreadsOutcome, GoodreadsPreview, GoodreadsReply, GoodreadsRequest, GoodreadsRow } from './native';
@@ -33,10 +34,8 @@ type Notice =
   | 'uncertain'
   | 'conflict';
 
-function noticeText(notice: Notice) {
+function noticeText(notice: Exclude<Notice, 'file'>) {
   switch (notice) {
-    case 'file':
-      return m.library_vndb_file_read_error();
     case 'size':
       return m.library_goodreads_file_size();
     case 'format':
@@ -101,8 +100,6 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   const [uncertain, setUncertain] = useState(false);
   const [mustRefresh, setMustRefresh] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const fileId = useId();
-  const fileHelpId = useId();
   const pageStatus = useImportPageFocus(revision);
   const stageHeading = useRef<HTMLHeadingElement>(null);
 
@@ -322,7 +319,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         <PageHeading>{m.library_goodreads_title()}</PageHeading>
         <ImportJourney stage={stage} help={m.library_goodreads_private_help()} />
       </header>
-      {notice ? (
+      {notice && notice !== 'file' ? (
         <p role="alert" className="rounded-md border p-3 text-sm">
           {noticeText(notice)}
         </p>
@@ -336,30 +333,26 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
               </Button>
             }
           >
-            <Field>
-              <FieldLabel htmlFor={fileId}>{m.library_goodreads_file()}</FieldLabel>
-              <ImportFileInput
-                id={fileId}
-                accept=".csv,text/csv"
-                aria-describedby={fileHelpId}
-                disabled={busy}
-                onChange={(event) => {
-                  setFile(event.currentTarget.files?.[0] ?? null);
-                  setNotice(null);
-                }}
-              />
-              <p id={fileHelpId} className="text-sm text-muted-foreground">
-                {m.library_goodreads_file_help({ rows: GOODREADS_MAX_ROWS })}
-              </p>
-            </Field>
+            <ImportFileField
+              label={m.library_goodreads_file()}
+              guidance={m.library_goodreads_file_help({ rows: GOODREADS_MAX_ROWS })}
+              accept=".csv,text/csv"
+              disabled={busy}
+              readFailed={notice === 'file'}
+              onChange={(event) => {
+                setFile(event.currentTarget.files?.[0] ?? null);
+                setNotice(null);
+              }}
+            />
           </ImportUploadPanel>
         </form>
       ) : null}
       {page ? (
         <section hidden={stage !== 'review'} className="space-y-4">
-          <p ref={pageStatus} tabIndex={-1} role="status">
-            {m.library_goodreads_page({ shown: page.rows.length, total: page.total })}
-          </p>
+          <ImportReviewHeader
+            statusRef={pageStatus}
+            status={m.library_goodreads_page({ shown: page.rows.length, total: page.total })}
+          />
           <ImportPageNavigation
             position={position}
             hasNext={page.next !== null}
@@ -371,6 +364,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
             onNext={() => read(page.next)}
           />
           {failedAfter !== null ? <ImportPageReadRecovery busy={busy} onRetry={() => read(failedAfter)} /> : null}
+          {page.rows.length === 0 ? <ImportEmpty /> : null}
           <ul className="space-y-3">
             {page.rows.map((row) => (
               <GoodreadsReviewRow
@@ -404,17 +398,16 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
             {m.library_import_confirm()}
           </h2>
           <p className="text-sm text-muted-foreground">{m.library_goodreads_confirm_help()}</p>
-          <ul className="divide-y rounded-md border">
+          <ImportBatchList>
             {confirmation.items.map((item) => (
-              <li key={item.ordinal} className="p-3 [overflow-wrap:anywhere]">
-                <p className="font-medium">{item.title}</p>
+              <ImportBatchItem key={item.ordinal} title={item.title}>
                 <p>
                   {item.edition} · {item.state}
                 </p>
                 <p className="text-sm text-muted-foreground">{m.library_goodreads_edition_id({ id: item.targetId })}</p>
-              </li>
+              </ImportBatchItem>
             ))}
-          </ul>
+          </ImportBatchList>
           <div className="flex flex-wrap gap-2">
             {mustRefresh ? (
               <Button type="button" disabled={busy} onClick={() => read(page?.after ?? null)}>
@@ -438,20 +431,19 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           <h2 ref={stageHeading} tabIndex={-1} className="text-lg font-semibold">
             {m.library_import_results()}
           </h2>
-          <ul className="divide-y rounded-md border">
+          <ImportBatchList>
             {confirmation.items.map((item) => {
               const outcome = outcomes.find((row) => row.ordinal === item.ordinal);
               return (
-                <li key={item.ordinal} className="p-3 [overflow-wrap:anywhere]">
-                  <p className="font-medium">{item.title}</p>
+                <ImportBatchItem key={item.ordinal} title={item.title}>
                   <p>
                     {item.edition} · {item.state}
                   </p>
                   <p>{outcome?.outcome === 'applied' ? m.library_goodreads_applied() : m.library_goodreads_stale()}</p>
-                </li>
+                </ImportBatchItem>
               );
             })}
-          </ul>
+          </ImportBatchList>
           <Button type="button" variant="outline" disabled={busy} onClick={returnToReview}>
             {m.library_anilist_return_review()}
           </Button>

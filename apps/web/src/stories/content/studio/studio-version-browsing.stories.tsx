@@ -374,8 +374,10 @@ export const FailedPreviousRetry: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(m.studio_revision_navigation_failed());
     await expect(canvas.getByRole('heading', { name: m.studio_revision_selected() })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.studio_revision_retry() }));
+    canvas.getByRole('button', { name: m.studio_revision_retry() }).focus();
+    await userEvent.keyboard('[Enter]');
     await canvas.findByText(m.thread_history_page_empty());
+    await expect(canvas.getByRole('heading', { name: m.studio_revision_heading(), level: 2 })).toHaveFocus();
     await expect(canvas.queryByRole('heading', { name: m.studio_revision_selected() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.studio_revision_next() })).toBeEnabled();
   },

@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import { ImportSourceChecks, ImportSourceEvidence } from '../rich-private-entry/source-confirm';
@@ -35,10 +36,9 @@ export function BangumiConfirmPage({
     <section className="space-y-4" data-bangumi-stage="confirm">
       <h2 className="text-xl font-semibold">{m.library_import_confirm()}</h2>
       <p>{m.library_bangumi_confirm_help({ count: ready.length })}</p>
-      <ul className="space-y-3">
+      <ImportBatchList>
         {ready.map((row) => (
-          <li key={row.ordinal} className="rounded-md border p-3" data-bangumi-confirm={row.ordinal}>
-            <p className="font-medium [overflow-wrap:anywhere]">{row.title}</p>
+          <ImportBatchItem key={row.ordinal} data-bangumi-confirm={row.ordinal} title={row.title}>
             <p className="text-sm">
               {bangumiMediumLabel(row.medium)} · {bangumiMatchLabel(row.match, row.choice.skip)}
             </p>
@@ -66,9 +66,9 @@ export function BangumiConfirmPage({
             <ImportDetails>
               <ImportSourceEvidence preview={row.sourcePreview} />
             </ImportDetails>
-          </li>
+          </ImportBatchItem>
         ))}
-      </ul>
+      </ImportBatchList>
       <p className="text-sm text-muted-foreground">{m.library_import_review_help()}</p>
       <ImportSourceChecks
         prefix="bangumi"

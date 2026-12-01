@@ -1,6 +1,7 @@
+import { useImportFileReader } from '../personal-list-import/file-reader';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { useEffect, useId, useRef, useState } from 'react';
-import { ImportDetails, ImportFileInput, ImportUploadPanel } from '../personal-list-import/presentation';
+import { useId, useRef, useState } from 'react';
+import { ImportDetails, ImportFileField, ImportUploadPanel } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import { BANGUMI_FORMAT, BANGUMI_ROWS, BANGUMI_UPLOAD_BYTES } from './contract';
 import { BangumiAction } from './controls';
@@ -21,33 +22,20 @@ export function BangumiUploadForm({
 }) {
   const retainedIdInput = useId();
   const [retainedId, setRetainedId] = useState('');
-  const inputId = useId();
-  const helpId = useId();
   const formatId = useId();
   const attestId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const revision = useRef(0);
-  useEffect(
-    () => () => {
-      revision.current += 1;
-    },
-    [],
-  );
-  function edit() {
-    revision.current += 1;
-    onEdit?.();
-  }
+  const { edit, read, readFailed } = useImportFileReader(onEdit);
   async function submit() {
-    const token = ++revision.current;
-    onEdit?.();
+    if (busy || disabled) return;
+    edit();
     const file = input.current?.files?.[0];
     if (!file) return;
     if (file.size > BANGUMI_UPLOAD_BYTES) {
       onUpload('');
       return;
     }
-    const upload = await file.text();
-    if (token === revision.current) onUpload(upload);
+    await read(file, onUpload);
   }
   return (
     <form
@@ -69,9 +57,6 @@ export function BangumiUploadForm({
         <p id={formatId} className="text-sm text-muted-foreground">
           {m.library_bangumi_format({ format: BANGUMI_FORMAT })}
         </p>
-        <p id={helpId} className="text-sm text-muted-foreground">
-          {m.library_bangumi_guidance({ size: Math.floor(BANGUMI_UPLOAD_BYTES / 1024), rows: BANGUMI_ROWS })}
-        </p>
       </ImportDetails>
       <ImportUploadPanel
         action={
@@ -80,19 +65,16 @@ export function BangumiUploadForm({
           </BangumiAction>
         }
       >
-        <Field>
-          <FieldLabel htmlFor={inputId} className="items-center">
-            {m.library_bangumi_file_label()}
-          </FieldLabel>
-          <ImportFileInput
-            ref={input}
-            id={inputId}
-            onChange={edit}
-            accept="application/json,.json"
-            aria-describedby={`${attestId} ${formatId} ${helpId}`}
-            disabled={busy || disabled}
-          />
-        </Field>
+        <ImportFileField
+          label={m.library_bangumi_file_label()}
+          guidance={m.library_bangumi_guidance({ size: Math.floor(BANGUMI_UPLOAD_BYTES / 1024), rows: BANGUMI_ROWS })}
+          ref={input}
+          onChange={edit}
+          accept="application/json,.json"
+          aria-describedby={`${attestId} ${formatId}`}
+          disabled={busy || disabled}
+          readFailed={readFailed}
+        />
       </ImportUploadPanel>
       {onReopen ? (
         <ImportDetails title={m.library_import_retained()}>

@@ -35,6 +35,11 @@ import {
 import { ExactVersionDetails, StudioRevisionConflict, StudioVersions } from './revisions';
 import { revisionConflictCopy } from './revision-conflict-copy';
 import { StudioPublication } from './publication';
+import {
+  AuthoringDepartureBoundary,
+  useAuthoringDeparture,
+  type AuthoringLocation,
+} from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
 import { HostedInventoryVisit, hostedOwnerBookHref } from './hosted-inventory';
@@ -76,7 +81,7 @@ export type StudioWorkspaceProps = {
   presentation?: StudioPresentation;
   /** Route-owned preparation links belong beside the deliberate publication controls. */
   publicationTools?: ReactNode;
-  /** Lets the mounted composition guard internal route navigation as well as browser departure. */
+  /** Lets a containing Book task guard its in-place return from chapter editing. */
   onDepartureRiskChange?: (atRisk: boolean) => void;
 };
 
@@ -92,8 +97,37 @@ function StudioVisit(props: StudioWorkspaceProps) {
   return <StudioWorkbench {...props} controller={controller} />;
 }
 
+function studioNavigationContext({ pathname, search }: AuthoringLocation) {
+  const path = pathname.replace(/\/$/, '');
+  if (!path.endsWith('/studio')) return pathname;
+  return JSON.stringify([
+    path,
+    search.catalogueId,
+    search.postId,
+    search.books,
+    search.append,
+    search.points,
+    search.prepare,
+    search.stageId,
+    search.ownerAccount,
+    search.ownerEpoch,
+    search.cursor,
+    search.draftCursor,
+  ]);
+}
+
+type WorkbenchProps = StudioWorkspaceProps & { controller: StudioController };
+
 /** The installed workbench can also resume an already prepared visit without duplicating its view. */
-export function StudioWorkbench({
+export function StudioWorkbench(props: WorkbenchProps) {
+  return (
+    <AuthoringDepartureBoundary sessionBound={false} navigationMessages={workbenchCopy[getLocale()].departure}>
+      <StudioWorkbenchVisit {...props} />
+    </AuthoringDepartureBoundary>
+  );
+}
+
+function StudioWorkbenchVisit({
   controller,
   input,
   port,
@@ -104,7 +138,7 @@ export function StudioWorkbench({
   presentation = {},
   publicationTools,
   onDepartureRiskChange,
-}: StudioWorkspaceProps & { controller: StudioController }) {
+}: WorkbenchProps) {
   const chapterOnly = input.profile.kind === 'book' && input.profile.structure === null;
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const [starter] = useState(() =>
@@ -220,16 +254,49 @@ export function StudioWorkbench({
       : undefined);
   const unresolved = controller.hasUnresolvedCommand();
   const pendingDraftBlock = controller.hasPendingDraftBlock();
-  const atRisk = Boolean(
-    organization.dirty ||
-    organization.pending ||
-    nativeDraftRisk ||
-    selected?.dirty ||
-    selected?.snapshotPending ||
-    selected?.uploading ||
-    state.operation ||
-    unresolved ||
-    startingBook,
+  const disconnect = useRef<(() => void) | null>(null);
+  function unresolvedDeparture() {
+    const { operation } = controller.snapshot();
+    const bookStartState = starter?.snapshot();
+    const writing =
+      operation === 'create' ||
+      operation === 'native-create' ||
+      operation === 'save' ||
+      operation === 'reapply-block' ||
+      operation === 'organize' ||
+      operation === 'publish' ||
+      operation === 'withdraw';
+    return Boolean(
+      writing ||
+      controller.hasUnresolvedCommand() ||
+      organization.pending ||
+      (starter?.locked() && bookStartState?.kind !== 'ready'),
+    );
+  }
+  function departureRisk() {
+    const draft = controller.snapshot().selected;
+    return (
+      port.isCurrent() &&
+      Boolean(
+        organization.dirty ||
+        nativeDraftRisk ||
+        draft?.dirty ||
+        draft?.snapshotPending ||
+        draft?.uploading ||
+        unresolvedDeparture(),
+      )
+    );
+  }
+  const atRisk = departureRisk();
+  useAuthoringDeparture(
+    departureRisk,
+    unresolvedDeparture,
+    input.visitKey,
+    undefined,
+    () => disconnect.current?.(),
+    undefined,
+    undefined,
+    studioNavigationContext,
   );
   const blocked = Boolean(state.operation) || unresolved || startingBook;
   const canImportOutline = Boolean(
@@ -274,9 +341,20 @@ export function StudioWorkbench({
     [navigationFocus],
   );
 
-  useEffect(() => controller.connect(), [controller]);
-  useEffect(() => starter?.connect(), [starter]);
-  useEffect(() => draftPicker?.connect(), [draftPicker]);
+  useEffect(() => {
+    const closeController = controller.connect();
+    const closeStarter = starter?.connect();
+    const closePicker = draftPicker?.connect();
+    const close = () => {
+      if (disconnect.current !== close) return;
+      disconnect.current = null;
+      closeController();
+      closeStarter?.();
+      closePicker?.();
+    };
+    disconnect.current = close;
+    return close;
+  }, [controller, starter, draftPicker]);
   useEffect(() => {
     if (!state.operation) draftPicker?.retainSelection(selected?.source ?? null);
   }, [draftPicker, selected?.source, state.operation]);
@@ -284,15 +362,6 @@ export function StudioWorkbench({
     onDepartureRiskChange?.(atRisk);
     return () => onDepartureRiskChange?.(false);
   }, [atRisk, onDepartureRiskChange]);
-  useEffect(() => {
-    if (!atRisk) return;
-    const preventDeparture = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', preventDeparture);
-    return () => window.removeEventListener('beforeunload', preventDeparture);
-  }, [atRisk]);
   useEffect(() => {
     const save = (event: KeyboardEvent) => {
       if (

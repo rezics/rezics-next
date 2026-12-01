@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { useState } from 'react';
 import { ImportDetails, ImportEmpty, ImportReturn } from './presentation';
 import { m } from '../../paraglide/messages.js';
@@ -103,28 +104,29 @@ export function VndbResultPage({
       <p className="text-sm text-muted-foreground">{m.library_vndb_no_rollback()}</p>
       {!snap.reviewCurrent ? <p role="status">{m.library_vndb_review_withdrawn()}</p> : null}
       {rows.length === 0 ? <ImportEmpty results /> : null}
-      <ul className="space-y-3">
+      <ImportBatchList>
         {rows.map((effect) => (
-          <li
+          <ImportBatchItem
             key={`${effect.ordinal}:${effect.kind}:${effect.reviewId}`}
-            className="min-w-0 rounded-md border p-3"
+            title={
+              <>
+                {title.get(effect.ordinal) ?? `#${effect.ordinal + 1}`} ·{' '}
+                {effect.kind === 'score' ? m.library_vndb_score_effect() : m.library_vndb_entry_state_effect()}
+              </>
+            }
             data-vndb-result={effect.status === 'uncertain' || effect.status === 'refused' ? 'pending' : effect.status}
             data-vndb-row={effect.ordinal}
             data-vndb-effect={effect.settled ? undefined : effect.kind}
             data-vndb-review-id={effect.settled ? undefined : effect.reviewId}
           >
-            <p className="break-words font-medium">
-              {title.get(effect.ordinal) ?? `#${effect.ordinal + 1}`} ·{' '}
-              {effect.kind === 'score' ? m.library_vndb_score_effect() : m.library_vndb_entry_state_effect()}
-            </p>
             <p>{resultLabel(effect.status)}</p>
             <ImportDetails>
               <p>{m.library_vndb_effect_review_id({ id: effect.reviewId })}</p>
             </ImportDetails>
             {renderTarget(effect.targetId)}
-          </li>
+          </ImportBatchItem>
         ))}
-      </ul>
+      </ImportBatchList>
     </VndbStage>
   );
 }

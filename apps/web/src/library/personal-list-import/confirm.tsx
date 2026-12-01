@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails } from './presentation';
 import { m } from '../../paraglide/messages.js';
 import type { VndbJourneySnapshot } from './controller';
@@ -46,14 +47,13 @@ export function VndbConfirmPage({
     >
       <h2 className="text-xl font-semibold">{m.library_vndb_confirm_title()}</h2>
       <p>{m.library_vndb_effect_count({ count: snap.selectedEffects })}</p>
-      <ul className="space-y-3">
+      <ImportBatchList>
         {snap.selection.map((row) => {
           const value = row.scoreDecision;
           const score =
             value && 'action' in value && (value.action === 'vote' || value.action === 'clear') ? value : null;
           return (
-            <li key={row.ordinal} className="min-w-0 rounded-md border p-3" data-vndb-confirm={row.ordinal}>
-              <p className="break-words font-medium">{row.title}</p>
+            <ImportBatchItem key={row.ordinal} title={row.title} data-vndb-confirm={row.ordinal}>
               {row.identifier ? (
                 <p className="break-words text-sm">{m.library_vndb_identifier({ value: row.identifier.value })}</p>
               ) : null}
@@ -103,10 +103,10 @@ export function VndbConfirmPage({
                   </li>
                 ))}
               </ul>
-            </li>
+            </ImportBatchItem>
           );
         })}
-      </ul>
+      </ImportBatchList>
     </VndbStage>
   );
 }

@@ -176,7 +176,7 @@ test('exact comparison readers own independent IDs/disclosures; stale copy revie
   }
 });
 
-test('keyboard page movement orients locally; focus moved elsewhere and hidden tabs cancel late orientation', async () => {
+test('keyboard page movement offers exact Retry and only orients while it owns focus', async () => {
   const f = await fixture();
   const elsewhere = document.body.appendChild(document.createElement('button'));
   const inspection = spyOn(f.controller, 'inspectVersion');
@@ -189,8 +189,10 @@ test('keyboard page movement orients locally; focus moved elsewhere and hidden t
     });
     expect(document.activeElement).toBe(getByRole(f.host, 'heading', { name: 'Selected version', exact: true }));
     let resolve!: (value: StudioResult<StudioPage<StudioRevisionHeader>>) => void;
-    f.port.versions = () =>
+    const attempts: (string | null)[] = [];
+    f.port.versions = ({ cursor }) =>
       new Promise((done) => {
+        attempts.push(cursor);
         resolve = done;
       });
     const next = () => getByRole(f.host, 'button', { name: 'Next versions page' }) as HTMLButtonElement;
@@ -206,6 +208,26 @@ test('keyboard page movement orients locally; focus moved elsewhere and hidden t
     await request();
     await finish();
     expect(document.activeElement).toBe(getByRole(f.host, 'heading', { name: 'Versions', exact: true }));
+    await request();
+    await act(async () => {
+      resolve({ ok: false, error: { kind: 'unavailable', message: 'Try this page again.' } });
+    });
+    const retry = getByRole(f.host, 'button', { name: /retry/i });
+    expect(document.activeElement).toBe(retry);
+    await act(async () => retry.click());
+    await finish();
+    expect(attempts.slice(-2)).toEqual(['next', 'next']);
+    expect(document.activeElement).toBe(getByRole(f.host, 'heading', { name: 'Versions', exact: true }));
+    for (const interrupt of [
+      () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })),
+      () => document.dispatchEvent(new Event('pointermove')),
+      () => window.dispatchEvent(new Event('blur')),
+    ]) {
+      await request();
+      interrupt();
+      await finish();
+      expect(document.activeElement).not.toBe(f.host.querySelector('h2'));
+    }
     await request();
     elsewhere.focus();
     await finish();
