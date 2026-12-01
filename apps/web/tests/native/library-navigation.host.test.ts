@@ -116,6 +116,61 @@ test('Library follows a curated and real built-in Collection, and reloads the ex
   expect(calls.some(({ url, method }) => method === 'GET' && url.startsWith('/v1/libraryPins?limit=8'))).toBe(true);
   expect(calls.filter(({ url }) => url.startsWith('/v1/collections?curatorAccountId=')).length).toBeGreaterThan(0);
   expect(calls.filter(({ url, method }) => method === 'PUT' && url.startsWith('/v1/follows/'))).toHaveLength(2);
+
+  const openedProgress = await native.kernel(
+    '/v1/platform/exposure/reading_progress:open',
+    { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
+    'governor',
+  );
+  expect(openedProgress.status).toBe(200);
+  const subjectId = fixture.memberSubject.id;
+  const entryPath = `/v1/libraryEntries/${encodeURIComponent(subjectId)}`;
+  const entry = await native.kernel(entryPath, {}, 'bob');
+  expect(entry.status).toBe(200);
+  const { libraryEntry } = (await entry.json()) as {
+    libraryEntry: { subjectId: string; state: string; revision: number };
+  };
+  expect(libraryEntry.subjectId).toBe(subjectId);
+
+  const initialShelf = new URLSearchParams({ orderBy: 'lastActivity', state: libraryEntry.state });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${native.web}/en/library?${initialShelf}`, { waitUntil: 'domcontentloaded' });
+  await page.locator('html[data-hydrated]').waitFor();
+  await page.getByRole('link', { name: 'All Collections', exact: true }).waitFor();
+
+  const list = page
+    .getByRole('group', { name: 'Layout', exact: true })
+    .getByRole('button', { name: 'List', exact: true });
+  await list.click();
+  await page.waitForURL((url) => url.searchParams.get('layout') === 'list');
+  const sort = page.getByRole('combobox', { name: 'Sort by', exact: true });
+  await sort.click();
+  await page.getByRole('option', { name: 'Date added', exact: true }).click();
+  await page.getByRole('button', { name: 'Apply sort', exact: true }).click();
+  const isSavedShelf = (url: URL) =>
+    url.pathname === '/en/library' &&
+    url.searchParams.get('layout') === 'list' &&
+    url.searchParams.get('orderBy') === 'createdAt' &&
+    url.searchParams.get('state') === libraryEntry.state;
+  await page.waitForURL(isSavedShelf);
+
+  const title = 'Native library member';
+  const { subjectHref } = await import('../../src/subject/subject-href.ts');
+  const subjectPath = subjectHref({ id: subjectId, label: title }, 'en').href;
+  const shelfRow = page.getByRole('link', { name: title, exact: true }).and(page.locator(`a[href="${subjectPath}"]`));
+  await shelfRow.click();
+  await page.waitForURL((url) => url.pathname === subjectPath);
+  await page.getByRole('heading', { name: title, exact: true }).waitFor();
+  await page.goBack({ waitUntil: 'domcontentloaded' });
+  await page.waitForURL(isSavedShelf);
+  await shelfRow.waitFor({ state: 'visible' });
+  expect(await list.getAttribute('aria-pressed')).toBe('true');
+  expect((await sort.innerText()).trim()).toBe('Date added');
+  const listTarget = await list.boundingBox();
+  expect(listTarget && Math.min(listTarget.height, listTarget.width)).toBeGreaterThanOrEqual(44);
+  const returnedEntry = await native.kernel(entryPath, {}, 'bob');
+  expect(returnedEntry.status).toBe(200);
+  expect(await returnedEntry.json()).toMatchObject({ libraryEntry });
 });
 
 test('native dynamic Collection pages preserve preparing, empty and denied states without leaking private facts', async () => {
