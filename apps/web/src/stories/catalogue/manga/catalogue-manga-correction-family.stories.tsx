@@ -193,6 +193,8 @@ async function editPages(canvasElement: HTMLElement) {
     canvas.getByRole('heading', { level: 2, name: m.facts_selection({ count: 1, limit: 12 }, options()) }),
   ).toBeVisible();
   await expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(0);
+  await userEvent.click(canvas.getByRole('button', { name: m.facts_review({}, options()) }));
+  await expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(0);
   await userEvent.click(await enabled(canvas.getByRole('button', { name: m.facts_submit({}, options()) })));
   return pages;
 }
@@ -307,7 +309,8 @@ export const IndependentMounts: Story = {
     const input = pages.getByRole('textbox', { name: m.correction_amount({}, options()) });
     await userEvent.clear(input);
     await userEvent.type(input, '+196');
-    await expect(first.getByRole('button', { name: m.facts_submit({}, options()) })).toBeEnabled();
+    await expect(first.getByRole('button', { name: m.facts_review({}, options()) })).toBeEnabled();
+    await expect(first.getByRole('button', { name: m.facts_submit({}, options()) })).toBeDisabled();
     await expect(within(mounts[1]!).getByRole('button', { name: m.facts_submit({}, options()) })).toBeDisabled();
     const secondRegion = within(mounts[1]!).getByRole('region', { name: name('schema:numberOfPages') });
     const other = within(secondRegion);

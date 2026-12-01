@@ -67,6 +67,7 @@ import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-no
 import { ConversationMute } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary } from './notice-summary';
+import { NoticeAcknowledgement } from './notice-acknowledgement';
 import { inboxNoticeDateFormat } from './notice-time';
 import { inboxNoticeDetailHref } from './inbox-notice-detail';
 import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
@@ -218,41 +219,28 @@ export function InboxRows({
           const readState = item.unread ? m.inbox_notice_unread() : m.inbox_notice_read();
           const date = exactDate.format(new Date(item.createdAt));
           const context = item.context ?? inboxTargetContext(item.target);
+          const retryNotice = uncertainNoticeId === item.id;
+          const noticePending = pendingNoticeId === item.id;
           const chosenAction =
-            onMarkSeen && (item.unread || uncertainNoticeId === item.id) ? (
-              uncertainNoticeId === item.id ? (
-                <div className="min-w-0 max-w-full space-y-1">
-                  <p role="status" className="wrap-anywhere">
-                    {noticeFailure ? acknowledgementFailureMessage(noticeFailure) : m.inbox_notice_seen_unknown()}
-                  </p>
-                  {noticeWaiting ? <p className="wrap-anywhere">{m.settings_retry_wait()}</p> : null}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
-                    data-inbox-notice-action="true"
-                    disabled={
-                      pendingNoticeId === item.id || loading || noticeWaiting || noticeRetryBlocked || !onRetrySeen
-                    }
-                    onClick={onRetrySeen}
-                  >
-                    {m.inbox_notice_seen_retry()}
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
-                  data-inbox-notice-action="true"
-                  disabled={
-                    acknowledgementBlocked || loading || (pendingNoticeId !== null && pendingNoticeId !== undefined)
-                  }
-                  onClick={() => onMarkSeen(item.id)}
-                >
-                  {pendingNoticeId === item.id ? m.inbox_notice_marking_seen() : m.inbox_notice_mark_seen()}
-                </Button>
-              )
+            onMarkSeen && (item.unread || retryNotice) ? (
+              <NoticeAcknowledgement
+                state={noticePending ? 'pending' : retryNotice ? 'retry' : 'ready'}
+                message={
+                  retryNotice
+                    ? noticeFailure
+                      ? acknowledgementFailureMessage(noticeFailure)
+                      : m.inbox_notice_seen_unknown()
+                    : undefined
+                }
+                waiting={retryNotice && noticeWaiting}
+                disabled={
+                  loading ||
+                  (retryNotice
+                    ? noticeRetryBlocked
+                    : acknowledgementBlocked || (pendingNoticeId !== null && pendingNoticeId !== undefined))
+                }
+                onActivate={retryNotice ? onRetrySeen : () => onMarkSeen(item.id)}
+              />
             ) : null;
           const primaryLinkLabel = [text, context, actor.label, kind, reason?.text, readState, date]
             .filter(Boolean)

@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { ImportChoice, ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type { AniListRow, AniListRowMeta, AniListScoreFormat } from './contract';
-import { AniListAction, AniListCheck } from './controls';
+import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import { AniListEvidencePanel } from './fields';
 import {
   aniListCanChooseTarget,
@@ -174,7 +174,7 @@ export function AniListRowReview({
             onChange={(target) => update({ ...draft, target })}
           />
         ) : null}
-        <AniListCheck
+        <ImportCheck
           id={`${base}-skip`}
           checked={draft.skip}
           disabled={busy || started}
@@ -182,7 +182,7 @@ export function AniListRowReview({
           onToggle={(skip) => update({ ...draft, skip, replace: skip ? false : draft.replace, applyStatus: !skip })}
         />
         {!draft.skip && !started ? (
-          <AniListCheck
+          <ImportCheck
             id={`${base}-status`}
             checked={draft.applyStatus}
             disabled={busy}
@@ -191,7 +191,7 @@ export function AniListRowReview({
           />
         ) : null}
         {replaceable && !draft.skip && !started ? (
-          <AniListCheck
+          <ImportCheck
             id={`${base}-replace`}
             checked={draft.replace}
             disabled={busy || !reviewed}
@@ -332,13 +332,13 @@ export function AniListRowReview({
           ) : null}
         </section>
       ) : null}
-      <AniListAction
+      <ImportAction
         type="button"
         disabled={busy || started || (draft.scoreAction === 'vote' && draft.scoreUnits === null)}
         onClick={() => onSave(draft)}
       >
         {m.library_anilist_save_review()}
-      </AniListAction>
+      </ImportAction>
       {children}
       <ImportDetails>
         {meta?.groupLabel ? (

@@ -133,7 +133,7 @@ export const SignedOut: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: new RegExp(`^${m.reaction_upvote()}\\s`) })).toHaveAttribute(
       'href',
-      `/${getLocale()}/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/threads/prepared/reading`)}`,
+      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/threads/prepared/reading`)}`,
     );
     await expect(canvas.queryByRole('button', { name: m.report_action() })).toBeNull();
   },

@@ -1,8 +1,6 @@
-import { FileDropzone } from '@rezics/ui/file-dropzone';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { importLibraryReturnHref } from '../showcase-import-return/navigation';
@@ -47,48 +45,6 @@ export function ImportUploadPanel({ children, action }: { children: ReactNode; a
       <FormFields className="sm:grid-cols-1">{children}</FormFields>
       <FormActions>{action}</FormActions>
     </FormSection>
-  );
-}
-
-export function ImportFileField({
-  label,
-  guidance,
-  readFailed,
-  'aria-describedby': describedBy,
-  ...inputProps
-}: Omit<ComponentProps<'input'>, 'id' | 'type' | 'className' | 'multiple' | 'aria-invalid'> & {
-  label: string;
-  guidance: string;
-  readFailed?: boolean;
-}) {
-  const id = useId();
-  const guidanceId = `${id}-guidance`;
-  const errorId = `${id}-read-error`;
-  return (
-    <Field>
-      <FieldLabel htmlFor={id} className="items-center">
-        {label}
-      </FieldLabel>
-      <FileDropzone
-        {...inputProps}
-        id={id}
-        aria-describedby={[describedBy, guidanceId, readFailed && errorId].filter(Boolean).join(' ')}
-        aria-invalid={readFailed || undefined}
-        help={m.library_import_file_choose_or_drop()}
-        dropErrors={{
-          singleFile: m.library_import_file_drop_one(),
-          unsupportedType: m.library_import_file_wrong_type(),
-        }}
-      />
-      <p id={guidanceId} className="text-sm text-muted-foreground">
-        {guidance}
-      </p>
-      {readFailed ? (
-        <p id={errorId} role="alert" className="text-sm text-destructive">
-          {m.library_vndb_file_read_error()}
-        </p>
-      ) : null}
-    </Field>
   );
 }
 

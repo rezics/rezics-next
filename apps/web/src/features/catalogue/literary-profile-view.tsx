@@ -1,3 +1,4 @@
+import { SubjectTermsEntry } from './subject-terms-entry';
 import {
   CatalogueCurrentReading,
   catalogueEditor,
@@ -1018,12 +1019,12 @@ function LiteraryCorrection({
               <p className="text-sm font-medium">{m.specialist_identity_scope({}, o)}</p>
               <p className="text-muted-foreground">{m.literary_intro({}, o)}</p>
               <p className="text-sm text-muted-foreground">{m.literary_grain({}, o)}</p>
-              <a
-                href={`${href}/terms`}
+              <SubjectTermsEntry
+                id={subject.id}
+                label={title.text}
+                locale={locale}
                 className={buttonVariants({ variant: 'outline', className: `${wrappingLink} ${keyboardFocus}` })}
-              >
-                {m.catalogue_terms_title({}, o)}
-              </a>
+              />
             </section>
             <nav className="flex min-w-0 flex-wrap gap-3">
               {visit && (

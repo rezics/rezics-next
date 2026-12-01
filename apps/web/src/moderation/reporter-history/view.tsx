@@ -17,6 +17,7 @@ import {
 import type { ReporterHistoryEntry, ReporterHistoryPage as HistoryPage, ReporterHistoryQuery } from './model';
 import { reporterHistoryStatusHref } from './navigation';
 import type { ReporterHistoryFocus } from './focus';
+import { ModerationReference } from '../presentation';
 import { browserObservation, sessionQueryKey } from '../../reader/lifetime/index';
 
 const idleSubscribe = () => () => {};
@@ -528,28 +529,15 @@ function HistoryEntry({
 
 function HistoryReference({ entry }: { entry: ReporterHistoryEntry }) {
   return (
-    <details className="text-sm">
-      <summary className="w-fit cursor-pointer font-medium">{m.reporter_status_reference()}</summary>
-      <dl className="relative z-20 space-y-3 pb-2">
-        <div>
-          <dt className="text-muted-foreground">{m.reporter_status_report_id()}</dt>
-          <dd className="select-text break-all font-mono leading-6">{entry.id}</dd>
-        </div>
-        {entry.targetSummary.state === 'available' ? (
-          <div>
-            <dt className="text-muted-foreground">{m.reporter_status_target()}</dt>
-            <dd className="select-text break-all font-mono leading-6">
-              {entry.target.kind} {entry.target.id}
-            </dd>
-          </div>
-        ) : null}
-        {entry.revisionId ? (
-          <div>
-            <dt className="text-muted-foreground">{m.reporter_status_revision()}</dt>
-            <dd className="select-text break-all font-mono leading-6">{entry.revisionId}</dd>
-          </div>
-        ) : null}
-      </dl>
-    </details>
+    <ModerationReference
+      stacked
+      fields={[
+        { label: m.reporter_status_report_id(), value: entry.id },
+        ...(entry.targetSummary.state === 'available'
+          ? [{ label: m.reporter_status_target(), value: `${entry.target.kind} ${entry.target.id}` }]
+          : []),
+        ...(entry.revisionId ? [{ label: m.reporter_status_revision(), value: entry.revisionId }] : []),
+      ]}
+    />
   );
 }

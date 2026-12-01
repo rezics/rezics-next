@@ -223,12 +223,18 @@ occurrence and branch actions. Disclosure adds no requests of its own.
 Inline chapter links carry the immutable publication, occurrence, Post revision and digest plus the originating
 branch parent and cursor. A chapter shared across a series and a volume keeps two occurrence IDs. The volume's
 standalone and nested Contents callers use the same volume placement. The reader's Contents action returns to the
-exact branch window. Browser Back returns to the Subject page. An explicit link back to the exact Subject Details
-view or expanded volume would require the Subject Details owner (#05) to supply its admitted public visit address
-to `BookContentsFormats` and the literary and Manga `VolumeContents` callers. The Book reader (#09) would carry it
-independently of `returnParent`, `returnCursor` and chooser return. The reader consumes the Shell context-navigation
-port (#02) and the Library checkpoint port (#07). Studio (#10) supplies exact public release links from its existing
-publication surface.
+exact branch window. Browser Back returns to the Subject page. For an explicit Back to work link, Subject Details
+supplies the admitted public visit address as `workReturn` on `BookContentsFormats`, `VolumeContents` and
+`HostedBookSubjectReaderLink`. The reader admits the address through the existing Subject return grammar for the
+current locale. It carries that address across online navigation independently of `returnParent`, `returnCursor`
+and chooser return. The originating view can restore its own window and focus. An invalid work return is discarded
+and the exact chapter can still open. Studio supplies exact public release links from its publication surface. The
+reader uses Shell context navigation and Library checkpoints through their installed ports.
+
+[ContentsPagination](contents-pagination.tsx) renders Previous, First, More and Retry for the reader outline,
+the inline Subject tree and both publication choosers. The route supplies links with exact continuation addresses.
+Inline windows supply buttons and retain their existing load, retry and focus ownership. The reader outline keeps
+its requesting-row focus marker. The controls wrap and use a 44-pixel minimum target height on narrow screens.
 
 ## Controls and progress
 

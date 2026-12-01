@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -471,18 +472,18 @@ function CharacterProfileLive({
                                   />
                                 </p>
                               ))}
-                              {statement.references.map((reference, index) => (
-                                <div key={index} className="border-s-2 border-border ps-3 text-sm">
-                                  {reference.parts.map((part, at) => (
-                                    <PartValue
-                                      key={at}
-                                      part={part}
-                                      read={{ release: current.release, public: character }}
-                                      locale={locale}
-                                    />
-                                  ))}
-                                </div>
-                              ))}
+                              <StatementReferenceGroups
+                                references={statement.references}
+                                locale={locale}
+                                label={(id) => pageText(current.release.properties[id]?.labels, locale)}
+                                value={(part) => (
+                                  <PartValue
+                                    part={part}
+                                    read={{ release: current.release, public: character }}
+                                    locale={locale}
+                                  />
+                                )}
+                              />
                             </div>
                           ))}
                         </dd>

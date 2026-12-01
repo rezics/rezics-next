@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -53,22 +54,13 @@ function AssertionReadout({
       <section className="space-y-2" aria-label={m.sources_citations({}, o)}>
         <h4 className="font-medium">{m.sources_citations({}, o)}</h4>
         {draft.statement.references.length ? (
-          draft.statement.references.map((reference, index) => (
-            <div key={index} className="space-y-2 border-s-2 border-border ps-3">
-              {reference.parts.length ? (
-                reference.parts.map((snak, at) => (
-                  <div key={at}>
-                    <p lang={labels[snak.property.id]?.lang ?? undefined} className="text-muted-foreground">
-                      {labels[snak.property.id]?.text || m.subject_value_unlabelled({}, o)}
-                    </p>
-                    <CandidateValue snak={snak} related={draft.related} locale={locale} />
-                  </div>
-                ))
-              ) : (
-                <p>{m.value_reference_unavailable({}, o)}</p>
-              )}
-            </div>
-          ))
+          <StatementReferenceGroups
+            references={draft.statement.references}
+            locale={locale}
+            label={(id) => labels[id] ?? { text: id }}
+            value={(part) => <CandidateValue snak={part} related={draft.related} locale={locale} />}
+            emptyGroup={m.value_reference_unavailable({}, o)}
+          />
         ) : (
           <p>{m.sources_no_citations({}, o)}</p>
         )}

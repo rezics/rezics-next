@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import { admitMineCollectionsAddress, type MineCollectionsAddressError } from './mine-collections-address';
 import { MineCollectionsAddressRecovery } from './mine-collections-address-recovery';
 import { Exposure, useOperation, useOperationAdmission } from '../kernel/exposure';
@@ -473,16 +474,15 @@ export function MineCollectionsPageView({
                 <PinControl collectionId={collection.id} pins={pins} mode="collection" origin={pinsOrigin} />
               )}
             />
-          ) : page.collections.length === 0 ? (
+          ) : page.collections.length ? null : firstPageEmpty ? (
             <EmptyState
-              title={firstPageEmpty ? m.library_collections_empty() : m.library_collections_page_empty()}
-              density={firstPageEmpty ? 'page' : 'compact'}
+              title={m.library_collections_empty()}
               role="status"
-              {...(firstPageEmpty
-                ? { description: canCreate ? m.library_collections_start() : m.library_collections_start_unavailable() }
-                : {})}
+              description={canCreate ? m.library_collections_start() : m.library_collections_start_unavailable()}
             />
-          ) : null}
+          ) : (
+            <ResultEmptyState locale={getLocale()} headingLevel={2} title={m.library_collections_page_empty()} />
+          )}
         </div>
       )}
       {loaded && (canPrevious || canFirst || page.next) ? (

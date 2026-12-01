@@ -2,7 +2,7 @@ import { ImportBatchItem, ImportBatchList } from '../../features/import-review/b
 import { ImportDetails } from './presentation';
 import { m } from '../../paraglide/messages.js';
 import type { VndbJourneySnapshot } from './controller';
-import { VndbAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { VndbStage } from './vndb-workspace';
 import { vndbProgressReview } from './progress-copy';
 
@@ -36,12 +36,17 @@ export function VndbConfirmPage({
       actions={
         <div className="min-w-0 space-y-3">
           <p className="text-sm text-muted-foreground">{m.library_vndb_no_rollback()}</p>
-          <VndbAction type="button" variant="outline" disabled={busy} onClick={onBack}>
+          <ImportAction type="button" variant="outline" disabled={busy} onClick={onBack}>
             {m.library_bangumi_return_review()}
-          </VndbAction>
-          <VndbAction type="button" disabled={busy || snap.selectedEffects === 0} onClick={onConfirm} aria-busy={busy}>
+          </ImportAction>
+          <ImportAction
+            type="button"
+            disabled={busy || snap.selectedEffects === 0}
+            onClick={onConfirm}
+            aria-busy={busy}
+          >
             {m.library_vndb_apply_selection({ count: snap.selectedEffects })}
-          </VndbAction>
+          </ImportAction>
         </div>
       }
     >

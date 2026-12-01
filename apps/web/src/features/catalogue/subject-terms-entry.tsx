@@ -9,20 +9,28 @@ export function SubjectTermsEntry({
   label,
   locale,
   origin,
+  publicHref,
+  className,
 }: {
   id: string;
   label: string;
   locale: string;
   origin?: Parameters<typeof catalogueEntries.terms>[0]['origin'];
+  /** Use the caller's exact public Subject base when it supplies one. */
+  publicHref?: string | undefined;
+  className?: string;
 }) {
   const entry = catalogueEntries.terms({ id, label, locale, ...(origin ? { origin } : {}) });
   return (
     <a
-      href={entry.href}
-      className={cn(
-        buttonVariants({ variant: 'outline', size: 'sm' }),
-        'h-auto min-h-6 max-w-full shrink whitespace-normal text-center [overflow-wrap:anywhere]',
-      )}
+      href={publicHref === undefined || origin ? entry.href : `${publicHref}/terms`}
+      className={
+        className ??
+        cn(
+          buttonVariants({ variant: 'outline', size: 'sm' }),
+          'h-auto min-h-6 max-w-full shrink whitespace-normal text-center [overflow-wrap:anywhere]',
+        )
+      }
     >
       {entry.label}
     </a>

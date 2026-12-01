@@ -198,11 +198,14 @@ export const RenameConflict: Story = {
 export const Undo: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths['library-labels']} labelsFixture="undo" />,
   play: async (context) => {
-    const view = within(context.canvasElement);
     const confirmation = await openAction(context, 'delete');
     await userEvent.click(confirmation.getByRole('button', { name: m.library_label_delete() }));
-    await expect(await view.findByRole('status')).toHaveTextContent(m.library_label_deleted({ name: 'Winter reads' }));
-    await expect(within(view.getByRole('status')).getByRole('button', { name: m.library_label_undo() })).toBeEnabled();
+    const undo = await waitFor(() => {
+      const form = context.canvasElement.querySelector<HTMLFormElement>('form[role="status"]');
+      expect(form).toHaveTextContent(m.library_label_deleted({ name: 'Winter reads' }));
+      return form!;
+    });
+    await expect(within(undo).getByRole('button', { name: m.library_label_undo() })).toBeEnabled();
   },
 };
 

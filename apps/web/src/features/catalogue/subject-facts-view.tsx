@@ -1,3 +1,5 @@
+import { SubjectTermsEntry } from './subject-terms-entry';
+import { StatementReferenceGroups } from './statement-reference-groups';
 import {
   catalogueEditor,
   useEditorLifetime,
@@ -170,22 +172,12 @@ function SelectedFacts({ property, read, locale }: { property: string; read: Fac
                   </div>
                 ))}
               </dl>
-              <ol className="min-w-0 space-y-3">
-                {statement.references.map((reference, index) => (
-                  <li key={index} className="min-w-0 space-y-1 border-s-2 border-border ps-3 text-sm">
-                    <p className="text-muted-foreground">
-                      {m.correction_references({}, o)} {index + 1}
-                    </p>
-                    <ul className="min-w-0 space-y-1">
-                      {reference.parts.map((part, partIndex) => (
-                        <li key={partIndex} className="min-w-0">
-                          <PartValue part={part} read={read} locale={locale} />
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ol>
+              <StatementReferenceGroups
+                references={statement.references}
+                locale={locale}
+                label={(id) => pageText(read.release.properties[id]?.labels, locale)}
+                value={(part) => <PartValue part={part} read={read} locale={locale} />}
+              />
             </ContentItemFrame>
           </li>
         ))}
@@ -1146,9 +1138,13 @@ function SubjectFactsLive({
               aria-label={m.facts_other_editors({}, o)}
               className="flex min-w-0 flex-wrap gap-2 pb-3 [&_a]:h-auto [&_a]:min-h-10 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:break-words"
             >
-              <a className={buttonVariants({ variant: 'outline' })} href={`${href}/terms`}>
-                {m.catalogue_terms_title({}, o)}
-              </a>
+              <SubjectTermsEntry
+                id={current.public.subject.id}
+                label={label}
+                locale={locale}
+                publicHref={profile?.publicHref}
+                className={buttonVariants({ variant: 'outline' })}
+              />
               <a className={buttonVariants({ variant: 'outline' })} href={`${href}/relation-edit`}>
                 {m.relation_title({}, o)}
               </a>

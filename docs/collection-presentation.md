@@ -27,7 +27,8 @@ Inspect names the exact occurrence and moves keyboard focus into its single name
 return focus to that occurrence's opener. Native page/observation, address, viewer, locale, layout or row replacement
 retires the detail without returning focus; a retired clipboard result changes no current reading. Filtered
 projections without occurrence IDs use local display keys and return to their bounded page, without invented notes
-or occurrence fragments. Existing caller ownership continues to retire navigation-return focus effects.
+or occurrence fragments. An unavailable occurrence may preserve its position and placeholder. Opening its detail
+keeps the subject destination, facts and note concealed. Existing caller ownership continues to retire navigation-return focus effects.
 
 The Collection reader can hide finished books on the loaded page when its current private viewer projection
 confirms at least one finished occurrence. It keeps the original numbering, cursor and membership. The switch
@@ -50,6 +51,16 @@ those values and owns destinations, capability checks and recovery. A focusable 
 saved-query result-window navigation. `CollectionMembersStatus` presents preparation and read failures with the same
 announcement semantics. Curated reload still uses its active read fence, and dynamic results keep their bounded retry
 and filter feedback.
+
+Both readers put the admitted refinement and list or grid control in the same toolbar. A rejected address has
+one clear action that returns to the first window while preserving display and directory return context. An empty
+later or continuable window keeps recovery with its paging controls. Filtered add, removal and state actions
+use the same command group, with the exact source and current-viewer fence supplied by the reader.
+The public Collection directory uses Search's public result window for admitted rows and honest sparse or empty reads.
+
+Private reading and inventory lists use the same compact empty-result presentation for admitted windows. The owner
+still distinguishes first-use, filtered and continuable empty reads and supplies recovery. Following with an
+unavailable or preparing read shows its read status; it makes no empty-list claim while observation is unsettled.
 
 | Reader task and callers | Existing components and migration |
 | --- | --- |

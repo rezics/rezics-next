@@ -86,7 +86,7 @@ function ToolbarExample(args: ToolbarProps) {
 }
 
 const meta = {
-  title: 'Data Display/Shelves/Toolbar',
+  title: 'Data Display/Shelves/Shelf Toolbar',
   id: 'data-display-shelf-page',
   component: ShelfToolbar,
   decorators: [withSurface],

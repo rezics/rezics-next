@@ -4,7 +4,7 @@ import { m } from '../../paraglide/messages.js';
 import { normalizeSessionObservation } from '../../session/browser-state';
 import { browserObservation, type BrowserObservationSnapshot } from '../../session';
 import { SignInPrompt } from '../../threads/write-prompts';
-import { ThreadReactions, type ThreadReactionsProps } from '../../threads/thread-reactions';
+import type { ThreadReactionsProps } from '../../threads/thread-reactions';
 import { ThreadWatch, type ThreadWatchProps } from '../../threads/thread-watch';
 import type { CommunityReactionFreshness, CommunityThread } from './subject-community';
 import { useSubjectCommunityLifetime } from './subject-community-lifetime';
@@ -73,6 +73,8 @@ export function SubjectCommunityInteractions({
     observation.observation.subject === reader,
   );
   const advice = thread.actions;
+  const counts = reactionsAsOf === null ? undefined : thread.reactions;
+  const viewerReaction = sessionMatches ? thread.viewerReaction : undefined;
   const watchAdvice = advice?.watch;
   const currentWatch = watchAdvice?.state === 'current' ? watchAdvice : null;
   const watchAdviceState =
@@ -82,10 +84,9 @@ export function SubjectCommunityInteractions({
   const canReact =
     !compact &&
     advice?.reaction === 'available' &&
-    reader !== null &&
     sessionMatches &&
-    thread.reactions !== undefined &&
-    thread.viewerReaction !== undefined &&
+    counts !== undefined &&
+    viewerReaction !== undefined &&
     reactionsAsOf !== null;
   const canWatch = !compact && currentWatch !== null && reader !== null && sessionMatches;
   const canShowWatchAdvice = !compact && watchAdviceState !== undefined && reader !== null && sessionMatches;
@@ -106,30 +107,37 @@ export function SubjectCommunityInteractions({
   const readAuthority = useMemo(() => Object.freeze({}), [lifetime.key]);
   const options = { locale: locale as never };
   const replyHref = `${href}${href.includes('#') ? '' : '#reply'}`;
-  const reactionSignIn = advice?.reaction === 'sign_in_required' && reader === null;
+  const reactionSignIn =
+    (review || !compact) && advice?.reaction === 'sign_in_required' && reader === null && session.state !== 'signed-in';
   const watchSignIn = !compact && advice?.watch?.state === 'sign_in_required' && reader === null;
   const showReply =
-    (advice?.reply === 'available' && reader !== null && sessionMatches) ||
-    (advice?.reply === 'sign_in_required' && reader === null);
+    !compact &&
+    ((advice?.reply === 'available' && sessionMatches) ||
+      (advice?.reply === 'sign_in_required' && reader === null && session.state !== 'signed-in'));
   const showOverflow = advice?.overflow === true;
 
-  const countsKnown = reactionsAsOf !== null && thread.reactions !== undefined;
   const replyCount = review ? subjectReviewReplyCount(thread) : undefined;
   const target = { kind: 'thread' as const, id: thread.id };
-  const reaction = canReact
-    ? {
-        target,
-        counts: thread.reactions!,
-        value: thread.viewerReaction!,
-        personalReady: true,
-        reactionOrigin: lifetime,
-        readAuthority,
-        queueChanges: false,
-        settleWithRead: true,
-        sourceWatermark: reactionsAsOf!,
-        ...(preparedTransport ? { preparedTransport } : {}),
-      }
-    : undefined;
+  const reaction =
+    counts === undefined
+      ? undefined
+      : {
+          target,
+          counts,
+          value: viewerReaction ?? null,
+          personalReady: canReact,
+          readOnly: !canReact && !reactionSignIn,
+          ...(canReact
+            ? {
+                reactionOrigin: lifetime,
+                readAuthority,
+                queueChanges: false,
+                settleWithRead: true,
+                sourceWatermark: reactionsAsOf,
+                ...(preparedTransport ? { preparedTransport } : {}),
+              }
+            : {}),
+        };
   const watch = canWatch ? (
     <ThreadWatch
       threadId={thread.id}
@@ -174,67 +182,33 @@ export function SubjectCommunityInteractions({
       )
     ) : undefined;
 
-  if (review) {
-    const publicReaction = countsKnown
-      ? {
-          target,
-          counts: thread.reactions!,
-          value: sessionMatches ? (thread.viewerReaction ?? null) : null,
-          readOnly: !reactionSignIn,
-        }
-      : undefined;
-    const privateControls = canReact || canWatch || canShowWatchAdvice || (showReply && sessionMatches && !compact);
-    return (
-      <div data-slot={privateControls ? 'community-actions' : undefined}>
-        <FeedActionBar
-          locale={locale}
-          href={href}
-          title={thread.title ?? m.threads_untitled({}, options)}
-          signedIn={sessionMatches}
-          reaction={reaction ?? publicReaction}
-          reactionPresentation="vote-plain"
-          replyCount={replyCount}
-          reply={
-            replyCount
-              ? { href: !compact && showReply && sessionMatches ? replyHref : href, public: true }
-              : !compact && showReply
-                ? { href: replyHref }
-                : undefined
-          }
-          replyUnavailable={compact || !showReply}
-          overflow={overflow}
-          allowGuestOverflow
-          layout="engagement"
-        >
-          {watch}
-        </FeedActionBar>
-        {!countsKnown && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.subject_reactions_unavailable({}, options)}
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  if (!showReply && !canReact && !reactionSignIn && !canWatch && !canShowWatchAdvice && !watchSignIn && !showOverflow)
-    return null;
+  const privateControls = canReact || canWatch || canShowWatchAdvice || (showReply && sessionMatches);
   return (
-    <div data-slot="community-actions" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      {showReply && advice?.reply === 'available' ? (
-        <a className={actionClass} href={replyHref}>
-          {m.feed_action_reply({}, options)}
-        </a>
-      ) : showReply ? (
-        <SignInPrompt returnTo={replyHref} label={m.feed_action_reply({}, options)} compact />
-      ) : null}
-      {reaction ? (
-        <ThreadReactions {...reaction} signedIn returnTo={replyHref} presentation="chips" locale={locale} />
-      ) : reactionSignIn ? (
-        <SignInPrompt returnTo={replyHref} label={m.reaction_react({}, options)} compact />
-      ) : null}
-      {watch}
-      {overflow}
+    <div data-slot={privateControls ? 'community-actions' : undefined}>
+      <FeedActionBar
+        locale={locale}
+        href={review ? href : replyHref}
+        title={thread.title ?? m.threads_untitled({}, options)}
+        signedIn={sessionMatches}
+        reaction={reaction}
+        unavailableReaction={reaction ? undefined : reactionSignIn ? 'sign-in' : 'read-only'}
+        viewerReactionUnavailable={sessionMatches && viewerReaction === undefined}
+        reactionPresentation="vote-plain"
+        replyCount={replyCount}
+        reply={
+          replyCount
+            ? { href: showReply && sessionMatches ? replyHref : href, public: true }
+            : showReply
+              ? { href: replyHref }
+              : undefined
+        }
+        replyUnavailable={!showReply}
+        overflow={overflow}
+        allowGuestOverflow
+        layout="engagement"
+      >
+        {watch}
+      </FeedActionBar>
     </div>
   );
 }

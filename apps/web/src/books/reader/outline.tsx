@@ -4,6 +4,7 @@ import { m } from '../../paraglide/messages.js';
 import type { BookReader } from './reader-state';
 import type { BookDestination } from './hosted-book-reader';
 import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
+import { ContentsPagination } from './contents-pagination';
 import { BOOK_OUTLINE_WINDOW_SIZE } from './outline-state';
 import { sameSelection, type BookContentsAddress, type BookPage, type BookSelection } from './source';
 import { useShellContextNavigationSelection } from '../../shell/contextual-navigation';
@@ -281,43 +282,31 @@ const OutlineBranch = memo(function BookOutlineBranchView({
           </p>
         </div>
       ) : null}
-      {visibleStart > 0 || retry || cachedNext || more?.state === 'more' ? (
-        <div className="flex flex-wrap gap-2">
-          {visibleStart > 0 ? (
-            <Button
-              variant="ghost"
-              className={control}
-              disabled={busy}
-              onClick={(event) => showWindow(visibleStart - BOOK_OUTLINE_WINDOW_SIZE, event.detail === 0)}
-            >
-              {m.book_reader_previous_page({}, options)}
-            </Button>
-          ) : null}
-          {retry ? (
-            <Button
-              variant="outline"
-              className={control}
-              data-branch-result
-              onClick={(event) => request(parent, () => reader.retryBranch(parent), event.detail === 0)}
-            >
-              {m.book_reader_retry({}, options)}
-            </Button>
-          ) : cachedNext || more?.state === 'more' ? (
-            <Button
-              variant="ghost"
-              className={control}
-              disabled={busy}
-              data-branch-result
-              onClick={(event) => {
-                if (cachedNext) showWindow(visibleEnd, event.detail === 0);
-                else request(parent, () => reader.moreBranch(parent), event.detail === 0);
-              }}
-            >
-              {m.book_reader_more({}, options)}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      <ContentsPagination
+        locale={options.locale}
+        actions={[
+          visibleStart > 0 && {
+            kind: 'previous',
+            disabled: busy,
+            onClick: (event) => showWindow(visibleStart - BOOK_OUTLINE_WINDOW_SIZE, event.detail === 0),
+          },
+          retry
+            ? {
+                kind: 'retry',
+                branchResult: true,
+                onClick: (event) => request(parent, () => reader.retryBranch(parent), event.detail === 0),
+              }
+            : (cachedNext || more?.state === 'more') && {
+                kind: 'more',
+                disabled: busy,
+                branchResult: true,
+                onClick: (event) => {
+                  if (cachedNext) showWindow(visibleEnd, event.detail === 0);
+                  else request(parent, () => reader.moreBranch(parent), event.detail === 0);
+                },
+              },
+        ]}
+      />
       {!retry && !cachedNext && more?.state !== 'more' && !busy && branch.page ? (
         <p
           tabIndex={-1}
