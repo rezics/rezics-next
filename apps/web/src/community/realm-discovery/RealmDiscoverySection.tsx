@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react';
 import { CircleHelp } from 'lucide-react';
-import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
+import { PublicResultWindow } from '../../search/public-result-window';
 import { initials } from '../../threads/initials';
 import type { RealmDiscoverySectionProps } from './index';
 
@@ -63,41 +63,47 @@ export function RealmDiscoverySection({
       </header>
       {state.kind === 'ready' ? (
         <>
-          {state.realms.length > 0 ? (
-            <ul className="space-y-1">
-              {state.realms.map((realm) => (
-                <DiscoveryCard
-                  key={realm.realmId}
-                  layout="row"
-                  title={{ text: realm.name }}
-                  titleDataSlot="realm-discovery-title"
-                  href={`/${language}/realms/${encodeURIComponent(realm.realmId)}`}
-                  introduction={{ text: realm.description }}
-                  avatar={{
-                    initials: initials(realm.name),
-                    fallbackDataSlot: 'realm-discovery-initials',
-                    ...(realm.avatar && {
-                      image: {
-                        media: realm.avatar.id,
-                        width: realm.avatar.width,
-                        height: realm.avatar.height,
-                        variants: realm.avatar.variants,
-                        placeholder: realm.avatar.placeholder,
-                        focalPoint: realm.avatar.focalPoint,
-                      },
-                    }),
-                  }}
-                />
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              density="compact"
-              headingLevel={3}
-              role="status"
-              title={state.next === null ? terminalEmpty({}, options) : m.realm_discovery_page_empty({}, options)}
-            />
-          )}
+          <PublicResultWindow
+            locale={language}
+            state={
+              state.realms.length
+                ? {
+                    kind: 'results',
+                    rows: (
+                      <ul className="space-y-1">
+                        {state.realms.map((realm) => (
+                          <DiscoveryCard
+                            key={realm.realmId}
+                            layout="row"
+                            title={{ text: realm.name }}
+                            titleDataSlot="realm-discovery-title"
+                            href={`/${language}/realms/${encodeURIComponent(realm.realmId)}`}
+                            introduction={{ text: realm.description }}
+                            avatar={{
+                              initials: initials(realm.name),
+                              fallbackDataSlot: 'realm-discovery-initials',
+                              ...(realm.avatar && {
+                                image: {
+                                  media: realm.avatar.id,
+                                  width: realm.avatar.width,
+                                  height: realm.avatar.height,
+                                  variants: realm.avatar.variants,
+                                  placeholder: realm.avatar.placeholder,
+                                  focalPoint: realm.avatar.focalPoint,
+                                },
+                              }),
+                            }}
+                          />
+                        ))}
+                      </ul>
+                    ),
+                  }
+                : {
+                    kind: state.next === null ? 'empty' : 'sparse',
+                    title: state.next === null ? terminalEmpty({}, options) : m.realm_discovery_page_empty({}, options),
+                  }
+            }
+          />
           {state.next !== null && onNext && !retry ? (
             <Button data-realm-page-action variant="outline" disabled={pending} onClick={onNext}>
               {m.realm_discovery_continue({}, options)}
