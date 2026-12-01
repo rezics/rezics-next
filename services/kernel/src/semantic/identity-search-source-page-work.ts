@@ -21,6 +21,7 @@ import mappingCurrent from './identity-terminal-closure-current.sql';
 import { erasedStatementAgentsSql, STATEMENT_AGENT_PAGE } from './search-statement-attribution.ts';
 import projectionSubjects from './search-source-subjects.sql';
 import relatedVisibility from './read-subject-related-states.sql';
+import searchVisibility from './search-source-visibility.sql';
 import provenance from './scope-leaf-selection-provenance.sql';
 import sourceFencesRead from '../content/read-source-fences.sql';
 import { readCanonicalStatementsSql } from './identity-search-index-statements.ts';
@@ -158,34 +159,40 @@ export function identitySearchSourcePageCosts(): readonly PageCost[] {
               : permissionWork;
         },
       }),
-      declare(relatedVisibility.sql, ['{65535,65535}', `{${maxId},${maxId}}`], (values) => {
-        const [rawRoutes, rawSubjects] = values;
-        const routes = textArray(rawRoutes);
-        const subjects = textArray(rawSubjects);
-        if (
-          values.length !== 2 ||
-          !routes ||
-          !subjects ||
-          subjects.length < 1 ||
-          subjects.length > 2 ||
-          routes.length !== subjects.length ||
-          subjects.some((id, index) => {
-            const route = routeOf(id);
-            return route === null || String(route) !== routes[index];
-          })
-        )
-          return undefined;
-        return Object.freeze({
-          candidateKeys: 0,
-          identityMetadataRows: 0,
-          nativeRows: subjects.length,
-          nativePoints: subjects.length,
-          witnessKeys: 0,
-          statements: 1,
-          bytes: 2048,
-          emptySeeks: subjects.length,
-        });
-      }),
+      // The Search view also seeks the personal-Agent erasure row.
+      ...[
+        { query: relatedVisibility, pointsPerSubject: 1 },
+        { query: searchVisibility, pointsPerSubject: 2 },
+      ].map(({ query, pointsPerSubject }) =>
+        declare(query.sql, ['{65535,65535}', `{${maxId},${maxId}}`], (values) => {
+          const [rawRoutes, rawSubjects] = values;
+          const routes = textArray(rawRoutes);
+          const subjects = textArray(rawSubjects);
+          if (
+            values.length !== 2 ||
+            !routes ||
+            !subjects ||
+            subjects.length < 1 ||
+            subjects.length > 2 ||
+            routes.length !== subjects.length ||
+            subjects.some((id, index) => {
+              const route = routeOf(id);
+              return route === null || String(route) !== routes[index];
+            })
+          )
+            return undefined;
+          return Object.freeze({
+            candidateKeys: 0,
+            identityMetadataRows: 0,
+            nativeRows: pointsPerSubject * subjects.length,
+            nativePoints: pointsPerSubject * subjects.length,
+            witnessKeys: 0,
+            statements: 1,
+            bytes: 2048,
+            emptySeeks: subjects.length,
+          });
+        }),
+      ),
       declare(
         bindSemanticProducerRolesSql,
         [maxHome, maxId, Array(8).fill(maxId), Array(8).fill('acting-human')],

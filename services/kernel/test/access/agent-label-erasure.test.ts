@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { releaseDigest } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -22,7 +23,13 @@ import {
   stepIdentityEpochAdmission,
 } from '../../src/semantic/identity-epoch-admission.ts';
 import { readItemDetails, readLabels } from '../../src/semantic/public-subject-facts.ts';
+import { publicFilterSource } from '../../src/semantic/public-filter-source.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
+import {
+  prepareRetainedIdentitySourceProjections,
+  readIdentitySourceProjection,
+} from '../../src/semantic/search-source.ts';
+import { systemClock } from '../../src/clock.ts';
 import { installStagedFollowsReservation } from '../../src/semantic/selected-follows-adoption-reservation.ts';
 import { discoverSelectedFollowsInSnapshot } from '../../src/semantic/selected-follows-observation.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
@@ -156,6 +163,53 @@ async function tombstone(accountId: string, authnEpoch = 1) {
   );
   return lastEvent(accountId, 'com.rezics.access.account-tombstoned.v1');
 }
+
+test('Search preparation and retained Source agree on a tombstoned Agent before label erasure', async () => {
+  const account = await seed();
+  const other = await seed();
+  const original = accountAgentId(account.id);
+  const terminal = accountAgentId(other.id);
+  const config = {
+    pool,
+    routeKey,
+    access: admittedAccess({ actions: new Map([['subject:read', { anonymous: true }]]) }),
+    clock: systemClock,
+  };
+  const job = { jobId: newId(route), epoch: 1n };
+  const release = releaseDigest(bundledRelease);
+  const retain = async (terminal: string) => {
+    const deadline = Date.now() + 5000;
+    const verify = await prepareRetainedIdentitySourceProjections(config, {
+      job,
+      original,
+      terminal,
+      release,
+      originalSupport: null,
+      terminalSupport: null,
+      deadline,
+    });
+    if (!verify) throw new Error('Missing retained Search Source verifier');
+    return withReadTransaction(pool, verify, deadline);
+  };
+  expect(await retain(original)).toBeNull();
+  await tombstone(account.id);
+  expect(
+    await readIdentitySourceProjection(config, publicFilterSource(config), {
+      job,
+      original,
+      terminal: original,
+      meaning: { digest: release, release: bundledRelease },
+      frontier: null,
+      inputLimit: 1,
+      context: { deadline: Date.now() + 5000 },
+    }),
+  ).toMatchObject({ status: 'projected', projection: null });
+  expect((await retain(original))?.has(partitionOf(route))).toBe(true);
+  expect(await retain(terminal)).toBeNull();
+  await tombstone(other.id);
+  expect((await retain(terminal))?.has(partitionOf(route))).toBe(true);
+  expect(await labels(original)).toEqual({ en: account.name });
+});
 
 test("deleting an account erases its agent node's label with nothing left in history revisions or events", async () => {
   const account = await seed();
