@@ -449,6 +449,7 @@ nativeTest(
       await expectPage(proceeds).toHaveCount(1);
       await expectPage(proceeds.getByText(settledSale.statementOperations.quote, { exact: true })).toBeVisible();
       await expectPage(fact(proceeds, 'Posted change')).toHaveText('88');
+      await sellerSession.context.close();
 
       await stack.authPersona('alice', 'renew');
       const otherAccountFill = await stack.kernel(`${ordersPath}/${sellId}/fills`, {}, 'alice');
@@ -474,5 +475,8 @@ nativeTest(
     } finally {
       await pool.end();
     }
+    // Stop Auth while Web is still serving, then join the Web fixture's own bounded shutdown.
+    await auth.stop();
+    await stack.stop();
   },
 );
