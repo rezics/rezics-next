@@ -356,8 +356,18 @@ async function minimizePayload(
   }
   const where = 'route BETWEEN $1 AND $2 AND erasure_key=$3';
   if (store === 'candidate') {
+    // Discard this account's private directory entry even when public attribution is retained.
     const candidate = (
-      await tx.query(`SELECT route,subject_id,candidate_id,slot_id FROM semantic.candidate WHERE ${where}`, values)
+      await tx.query(
+        `WITH candidate AS MATERIALIZED (
+          SELECT route,subject_id,candidate_id,slot_id FROM semantic.candidate WHERE ${where}
+        ), cleared AS (
+          DELETE FROM semantic.withdrawn_proposal located USING candidate
+          WHERE located.route=candidate.route AND located.subject_id=candidate.subject_id
+            AND located.candidate_id=candidate.candidate_id AND located.account_id=$4
+        ) SELECT * FROM candidate`,
+        [...values, accountId],
+      )
     ).rows[0];
     if (!candidate) return;
     const nativeKey = [candidate.route, candidate.subject_id, candidate.candidate_id, candidate.slot_id];

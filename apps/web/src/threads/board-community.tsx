@@ -24,6 +24,7 @@ import type { CommunityBoardPage } from './board-feed-data';
 import type { BoardSort } from './board-sort';
 import { boardRequestHref } from './board-navigation';
 import type { BoardPreparedNavigation } from './board-navigation';
+import type { BoardQuestionStatus } from './board-question-status';
 
 const actionControlLayout =
   '[&_a]:max-w-full [&_a]:whitespace-normal [&_button]:max-w-full [&_button]:whitespace-normal [&_svg]:shrink-0';
@@ -80,6 +81,7 @@ export function BoardCommunity({
   page: initialPage,
   sort,
   cursor,
+  questionStatus,
   participation,
   start,
   watch,
@@ -92,6 +94,7 @@ export function BoardCommunity({
   page: CommunityBoardPage;
   sort: BoardSort;
   cursor?: string;
+  questionStatus?: BoardQuestionStatus;
   participation?: ReactNode | ((page: CommunityBoardPage) => ReactNode);
   start?: ReactNode | ((page: CommunityBoardPage) => ReactNode);
   watch?: ReactNode;
@@ -200,6 +203,7 @@ export function BoardCommunity({
           authors={authors}
           now={now}
           {...(cursor === undefined ? {} : { cursor })}
+          {...(questionStatus === undefined ? {} : { questionStatus })}
         />
         <aside className="hidden min-w-0 xl:block" aria-labelledby={aboutHeadingId}>
           <ContentItemFrame
@@ -277,7 +281,12 @@ export function BoardCommunityStatus({
 }: {
   state: 'loading' | 'error' | 'closed' | 'restart';
   onRetry?: () => void;
-  restart?: { boardId: string; sort: BoardSort; returnTo?: string | undefined };
+  restart?: {
+    boardId: string;
+    sort: BoardSort;
+    returnTo?: string | undefined;
+    questionStatus?: BoardQuestionStatus | undefined;
+  };
 }) {
   return (
     <section className="w-full max-w-6xl rounded-2xl bg-card px-4 py-6 sm:px-8 sm:py-8" aria-busy={state === 'loading'}>
@@ -304,6 +313,7 @@ export function BoardCommunityStatus({
           href={boardRequestHref(getLocale(), restart.boardId, {
             ...(restart.sort === 'active' ? {} : { sort: restart.sort }),
             ...(restart.returnTo ? { returnTo: restart.returnTo } : {}),
+            ...(restart.questionStatus ? { questionStatus: restart.questionStatus } : {}),
           })}
           className={buttonVariants({
             variant: 'outline',

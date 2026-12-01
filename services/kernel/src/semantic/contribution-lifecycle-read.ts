@@ -32,6 +32,65 @@ export type ContributionLifecycleView = {
 };
 const listed = <T>(value: T | T[] | null): T[] => (value === null ? [] : Array.isArray(value) ? value : [value]);
 
+type LifecycleLocator = { subject: string; candidate: string; property?: string; originalAuthor?: string };
+
+/** Shared disclosure floor for the exact read and the author's private directory. */
+export async function observeContributionLifecycle(
+  client: PoolClient,
+  routeKey: Uint8Array,
+  input: LifecycleLocator,
+  authorize: (client: PoolClient) => Promise<boolean>,
+) {
+  const route = routeOf(input.subject);
+  if (route === null || routeOf(input.candidate) !== route) throw new ContributionLifecycleNotFoundError();
+  const parameters = { route, subject_id: input.subject, candidate_id: input.candidate };
+  const subject = await readSubject.run(client, parameters);
+  if (
+    !subject ||
+    subject.visibility !== 'visible' ||
+    !(await authorize(client)) ||
+    (await redirectOf(client, input.subject))
+  )
+    throw new ContributionLifecycleNotFoundError();
+  const located = await readLocator.run(client, parameters);
+  if (!located?.property || !located.slot_id || (input.property !== undefined && located.property !== input.property))
+    throw new ContributionLifecycleNotFoundError();
+  const hidden = listed(
+    await readHidden.run(client, {
+      ...parameters,
+      candidate_ids: [input.candidate],
+      ...(await statementAudience(client)),
+    }),
+  );
+  if (hidden.length) throw new ContributionLifecycleNotFoundError();
+  // Both compact and expanded identities retain the original revision's author witness.
+  const owner = await readOwner.run(client, {
+    ...parameters,
+    revision: located.revision,
+  });
+  if (!owner?.visible || (input.originalAuthor !== undefined && owner.account_id !== input.originalAuthor))
+    throw new ContributionLifecycleNotFoundError();
+  // Provenance is needed only for source disclosure. Bound it before hydration and
+  // fail closed if it cannot be inspected; withheld provenance is never absent provenance.
+  const sourceParameters = {
+    routes: [route],
+    subjects: [input.subject],
+    candidates: [input.candidate],
+    max_bytes: 16_384,
+  };
+  const sources = await client.query<{ source: CandidateSource | null; source_bytes: number }>(
+    provenance.sql,
+    provenance.params.map((name) => sourceParameters[name as keyof typeof sourceParameters]),
+  );
+  const source = sources.rows[0];
+  if (!source || (source.source_bytes > 0 && source.source === null)) throw new ContributionLifecycleNotFoundError();
+  if ((await fencedIds(client, routeKey, [{ id: input.candidate, source: source.source }])).size)
+    throw new ContributionLifecycleNotFoundError();
+  const state = await readState.run(client, parameters);
+  if (state && !['active', 'deleted'].includes(state.state)) throw new ContributionLifecycleNotFoundError();
+  return { located: { ...located, property: located.property, slot_id: located.slot_id }, subject, state };
+}
+
 /** Exact metadata only. The normal candidate audience, author-account and source witnesses apply to tombstones too. */
 export async function readContributionLifecycle(
   deps: { pool: Pool; access: Access; bindings: ViewerActionBindings; clock: () => Date; routeKey: Uint8Array },
@@ -50,52 +109,7 @@ export async function readContributionLifecycle(
     throw new ContributionLifecycleNotFoundError();
   const route = subjectRoute;
   const parameters = { route, subject_id: input.subject, candidate_id: input.candidate };
-  async function observe(client: PoolClient) {
-    const subject = await readSubject.run(client, parameters);
-    if (
-      !subject ||
-      subject.visibility !== 'visible' ||
-      !(await input.authorize(client)) ||
-      (await redirectOf(client, input.subject))
-    )
-      throw new ContributionLifecycleNotFoundError();
-    const located = await readLocator.run(client, parameters);
-    if (!located || located.property !== input.property || !located.slot_id)
-      throw new ContributionLifecycleNotFoundError();
-    const hidden = listed(
-      await readHidden.run(client, {
-        ...parameters,
-        candidate_ids: [input.candidate],
-        ...(await statementAudience(client)),
-      }),
-    );
-    if (hidden.length) throw new ContributionLifecycleNotFoundError();
-    // Both compact and expanded identities retain the original revision's author witness.
-    const owner = await readOwner.run(client, {
-      ...parameters,
-      revision: located.revision,
-    });
-    if (!owner?.visible) throw new ContributionLifecycleNotFoundError();
-    // Provenance is needed only for source disclosure. Bound it before hydration and
-    // fail closed if it cannot be inspected; withheld provenance is never absent provenance.
-    const sourceParameters = {
-      routes: [route],
-      subjects: [input.subject],
-      candidates: [input.candidate],
-      max_bytes: 16_384,
-    };
-    const sources = await client.query<{ source: CandidateSource | null; source_bytes: number }>(
-      provenance.sql,
-      provenance.params.map((name) => sourceParameters[name as keyof typeof sourceParameters]),
-    );
-    const source = sources.rows[0];
-    if (!source || (source.source_bytes > 0 && source.source === null)) throw new ContributionLifecycleNotFoundError();
-    if ((await fencedIds(client, deps.routeKey, [{ id: input.candidate, source: source.source }])).size)
-      throw new ContributionLifecycleNotFoundError();
-    const state = await readState.run(client, parameters);
-    if (state && !['active', 'deleted'].includes(state.state)) throw new ContributionLifecycleNotFoundError();
-    return { located, subject, state };
-  }
+  const observe = (client: PoolClient) => observeContributionLifecycle(client, deps.routeKey, input, input.authorize);
   const first = await withReadTransaction(deps.pool, observe, input.deadline);
   const resource = contributionAuthorResource(input.subject, first.located.revision);
   let actions: ContributionLifecycleView['actions'] = { state: 'unavailable' };
@@ -184,7 +198,7 @@ export async function readContributionLifecycle(
       // Read only selection metadata. A tombstone never causes statement payload hydration.
       let selected = false;
       if (current.state?.state !== 'deleted') {
-        const slot = current.located.slot_id!;
+        const slot = current.located.slot_id;
         const operation = await readSlotOperation.run(client, { ...parameters, slot_id: slot });
         if (operation?.operation === 'expand') {
           const adoption = await latestAdoption(client, input.subject, input.property, GLOBAL_CONTEXT, slot);

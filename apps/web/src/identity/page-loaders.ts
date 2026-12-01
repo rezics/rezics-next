@@ -3,10 +3,15 @@ import { notFound } from '@tanstack/react-router';
 import type { VerificationConfig } from '../report/turnstile';
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../kernel/credential';
-import { receiveBoardOpeningPage, type ReceivedBoardOpeningPage } from '../threads/board-opening';
+import {
+  boardOpeningMatchesQuestionStatus,
+  receiveBoardOpeningPage,
+  type ReceivedBoardOpeningPage,
+} from '../threads/board-opening';
 import { readThreadSubjects, type ThreadSubject } from '../threads/subjects';
 import { loadThreadPage, type LoadedThreadPage, type ThreadSlugRedirect } from '../threads/thread-page';
-import { BoardPageCursorError, isInvalidBoardCursor } from '../threads/board-reading';
+import { BoardPageCursorError, boardProblemCode, isInvalidBoardCursor } from '../threads/board-reading';
+import type { BoardQuestionStatus } from '../threads/board-question-status';
 import { readPageAuthors, type PageAuthors } from './read';
 
 export type BoardPageAuthor = Extract<
@@ -14,7 +19,7 @@ export type BoardPageAuthor = Extract<
   { state: 'available' }
 >;
 export type BoardPageAuthors = Record<string, BoardPageAuthor> | null;
-export type PageInput = { id: string; cursor?: string; sort?: 'hot' | 'new' };
+export type PageInput = { id: string; cursor?: string; sort?: 'hot' | 'new'; questionStatus?: BoardQuestionStatus };
 
 function checkRead<T>(
   result: { error?: unknown; status?: number; data?: T | null },
@@ -38,19 +43,24 @@ export async function loadBoardPageWithAuthors(
   const now = new Date().toISOString();
   const sort: 'new' | 'active' | 'hot' = data.sort ?? 'active';
   const query = {
-    query: { ...(data.cursor === undefined ? {} : { cursor: data.cursor }), sort },
+    query: {
+      ...(data.cursor === undefined ? {} : { cursor: data.cursor }),
+      ...(data.questionStatus === undefined ? {} : { questionStatus: data.questionStatus }),
+      sort,
+    },
     ...(authorization ? { headers: { authorization } } : {}),
   };
-  const response = checkRead<BoardPageResponse>(
-    await client.boards({ id: data.id }).page.get(query),
-    'board opening page',
-    {
-      boardId: data.id,
-      ...(data.sort === undefined ? {} : { sort: data.sort }),
-    },
-  );
+  const result = await client.boards({ id: data.id }).page.get(query);
+  if (data.questionStatus && result.status === 400 && boardProblemCode(result.error) === 'invalid_request')
+    throw notFound();
+  const response = checkRead<BoardPageResponse>(result, 'board opening page', {
+    boardId: data.id,
+    ...(data.sort === undefined ? {} : { sort: data.sort }),
+  });
   if (response.board.id !== data.id) throw notFound();
-  return receiveBoardOpeningPage(response, now);
+  const page = receiveBoardOpeningPage(response, now);
+  if (!boardOpeningMatchesQuestionStatus(page, data.questionStatus)) throw notFound();
+  return page;
 }
 
 type ThreadPageInput = PageInput & { expectedSlug?: string; post?: string; expectedReaderSubject?: string };

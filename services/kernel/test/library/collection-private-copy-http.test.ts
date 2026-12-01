@@ -59,7 +59,7 @@ test('a public Collection subset becomes an independent private copy with curren
     const staleSelection = { sourceRevision: beforeChange.revision, memberIds: [last.id, duplicate.id, first.id] };
     const stalePreview = await result<CopyPreview>(await fixture.send(bob.bearer, 'POST', previewPath, staleSelection));
     const sourceTitle = 'Alice’s revised public reading list';
-    const { collection: currentSource } = await result<CollectionDetail>(
+    const { collection: revisedSource } = await result<CollectionDetail>(
       await fixture.send(alice.bearer, 'PATCH', sourcePath, { revision: beforeChange.revision, title: sourceTitle }),
     );
     expect(
@@ -72,6 +72,10 @@ test('a public Collection subset becomes an independent private copy with curren
         409,
       ),
     ).toMatchObject({ code: 'conflict' });
+    const { collection: currentSource } = await result<CollectionDetail>(
+      await fixture.send(alice.bearer, 'GET', sourcePath),
+    );
+    expect(currentSource.revision).toBe(revisedSource.revision);
     const selection = { ...staleSelection, sourceRevision: currentSource.revision };
     const tooManyIds = Array.from({ length: 11 }, () => newId(routeOf(source.id)!));
     expect(
