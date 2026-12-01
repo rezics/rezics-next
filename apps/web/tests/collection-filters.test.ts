@@ -113,6 +113,22 @@ test('rendered Collection filter feedback reports ignored and unsupported filter
   expect(emptyFiltered).not.toContain(m.library_collection_empty());
   expect(emptyFiltered).toContain(m.collection_filter_clear());
 
+  const rejected = renderToStaticMarkup(
+    createElement(CollectionFilterFeedback, {
+      id: 'collection',
+      ignored: ['type'],
+      status: 'failed',
+      empty: false,
+      emptyLabel: m.library_collection_empty(),
+      clearHref: '/en/collections/collection?layout=grid&returnTo=%2Fen%2Flibrary%2Fcollections',
+    }),
+  );
+  expect(rejected).toContain('role="alert"');
+  expect(rejected).toContain(m.collection_filter_address_rejected());
+  expect(rejected).not.toContain(m.library_collection_empty());
+  expect(rejected.match(/href="/g)).toHaveLength(1);
+  expect(rejected).toContain('layout=grid&amp;returnTo=%2Fen%2Flibrary%2Fcollections');
+
   const noMatch = renderToStaticMarkup(
     createElement(CollectionFilterFeedback, {
       id: 'collection',

@@ -10,7 +10,7 @@ import { AuthButton as Button } from './button';
 import { AuthPage } from './frame';
 import { AuthValidatedDeparture } from './auth-native-departure-dialog';
 import { ErrorAlert } from './alert';
-import { PasswordInput } from './password-input';
+import { PasswordSignInFields } from './password-sign-in-fields';
 import { loadAccountSession, type AccountSessionResult } from './account-operations';
 import { m } from './paraglide/messages.js';
 import {
@@ -1107,29 +1107,20 @@ export function OperatorTransferPage({
         {needsProof && !invalidContinuation ? (
           <form className="auth-login-form" onSubmit={authenticate} method="post" action="/signin">
             <p>{m.auth_transfer_step_up()}</p>
-            <Field>
-              <FieldLabel htmlFor="transfer-email">{m.auth_login_email()}</FieldLabel>
-              <Input
-                id="transfer-email"
-                type="email"
-                autoComplete="username"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                readOnly={pending}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="transfer-password">{m.auth_login_password()}</FieldLabel>
-              <PasswordInput
-                id="transfer-password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                readOnly={pending}
-              />
-            </Field>
+            <PasswordSignInFields
+              email={{
+                id: 'transfer-email',
+                value: email,
+                onChange: (event) => setEmail(event.target.value),
+                readOnly: pending,
+              }}
+              password={{
+                id: 'transfer-password',
+                value: password,
+                onChange: (event) => setPassword(event.target.value),
+                readOnly: pending,
+              }}
+            />
             <Button type="submit" disabled={pending} aria-busy={pending}>
               {m.auth_step_up_heading()}
             </Button>

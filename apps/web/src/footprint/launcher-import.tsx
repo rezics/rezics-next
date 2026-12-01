@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
+import { ImportFileField } from '../features/import-review/file-field';
 import { useEffect, useRef, useState } from 'react';
 import { FootprintSubjectPicker, type ProgressPickerSubject } from './subject-picker';
 import { m } from '../paraglide/messages.js';
@@ -130,20 +130,17 @@ export function LauncherImport({
   return (
     <details className="space-y-3 rounded-lg border p-3">
       <summary className="cursor-pointer font-medium">{m.footprint_import_launcher()}</summary>
-      <label className="grid gap-1">
-        {m.footprint_choose_export()}
-        <Input
-          type="file"
-          accept=".jsonl,application/x-ndjson"
-          disabled={busy}
-          onChange={(event) => {
-            setFile(event.target.files?.[0] ?? null);
-            setCount(0);
-            setFailure(false);
-            setComplete(false);
-          }}
-        />
-      </label>
+      <ImportFileField
+        label={m.footprint_choose_export()}
+        accept=".jsonl,application/x-ndjson"
+        disabled={busy}
+        onChange={(event) => {
+          setFile(event.target.files?.[0] ?? null);
+          setCount(0);
+          setFailure(false);
+          setComplete(false);
+        }}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <FootprintSubjectPicker
           label={m.footprint_software()}

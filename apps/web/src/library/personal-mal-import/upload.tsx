@@ -1,10 +1,10 @@
+import { ImportFileField } from '../../features/import-review/file-field';
 import { useImportFileReader } from '../personal-list-import/file-reader';
-import { ImportDetails, ImportFileField, ImportUploadPanel } from '../personal-list-import/presentation';
-import { useId, useRef } from 'react';
+import { ImportUploadPanel } from '../personal-list-import/presentation';
+import { useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { MAL_ROWS, MAL_UPLOAD_BYTES, MAL_UPLOADS } from './contract';
-import { MalAction } from './controls';
-import { Input } from '@rezics/ui/shadcn/input';
+import { ImportAction } from '../../features/import-review/controls';
 
 export function MalUploadForm({
   busy,
@@ -39,9 +39,9 @@ export function MalUploadForm({
       <p className="max-w-prose">{m.library_mal_intro()}</p>
       <ImportUploadPanel
         action={
-          <MalAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
+          <ImportAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
             {busy ? m.library_mal_uploading() : m.library_mal_upload()}
-          </MalAction>
+          </ImportAction>
         }
       >
         <ImportFileField
@@ -55,43 +55,9 @@ export function MalUploadForm({
           onChange={edit}
           accept=".xml,text/xml,application/xml"
           disabled={busy || disabled}
-          readFailed={readFailed}
+          error={readFailed ? m.library_vndb_file_read_error() : undefined}
         />
       </ImportUploadPanel>
     </form>
-  );
-}
-
-/** Reopen finite native evidence without another file or provider request. The handle stays private. */
-export function MalRetainedUpload({ busy, onOpen }: { busy: boolean; onOpen: (id: string) => void }) {
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <ImportDetails title={m.library_import_retained()}>
-      <p>{m.library_import_reopen_help()}</p>
-      <form
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (input.current?.reportValidity()) onOpen(input.current.value);
-        }}
-      >
-        <label className="block" htmlFor={id}>
-          {m.library_mal_label_upload_id()}
-        </label>
-        <Input
-          ref={input}
-          id={id}
-          className="w-full min-w-0"
-          required
-          pattern="[0-9a-fA-F-]{36}"
-          autoComplete="off"
-          disabled={busy}
-        />
-        <MalAction type="submit" disabled={busy}>
-          {m.library_mal_label_reopen()}
-        </MalAction>
-      </form>
-    </ImportDetails>
   );
 }

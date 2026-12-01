@@ -6,7 +6,7 @@ import { m } from '../../paraglide/messages.js';
 import type { MalAssignment, MalLabelReview, MalLabelSelection, MalPreviewRow } from './contract';
 import { malReviewedLabelStatus, malTagEvidenceLabel } from './meaning';
 import { useMalImportPort } from './port';
-import { MalAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { Input } from '@rezics/ui/shadcn/input';
 
 /** Render only the native evidence projection. Never tokenize a display value or XML here. */
@@ -214,9 +214,9 @@ export function MalCurrentAssignments({ subjectId, disabled = false }: { subject
       aria-label={m.library_mal_label_current()}
     >
       <h4 className="font-medium">{m.library_mal_label_current()}</h4>
-      <MalAction type="button" variant="outline" disabled={disabled || busy} onClick={() => void read()}>
+      <ImportAction type="button" variant="outline" disabled={disabled || busy} onClick={() => void read()}>
         {failed ? m.library_import_page_retry() : m.library_anilist_labels_read()}
-      </MalAction>
+      </ImportAction>
       {failed ? <p role="status">{m.library_import_page_read_failed()}</p> : null}
       {current === null && !failed ? (
         <p>{m.library_anilist_labels_read_pending()}</p>

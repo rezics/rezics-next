@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import {
   useEffect,
   useLayoutEffect,
@@ -1004,13 +1005,17 @@ export function LabelsPageView({
           })}
         </ul>
       ) : !feedback || feedback.ok || feedback.operation ? (
-        <p className="text-muted-foreground">
-          {cursor !== undefined
-            ? m.library_labels_page_empty()
-            : page.query
-              ? m.library_subject_label_no_results()
-              : m.library_labels_empty()}
-        </p>
+        <ResultEmptyState
+          locale={getLocale()}
+          headingLevel={2}
+          title={
+            cursor !== undefined || page.next
+              ? m.library_labels_page_empty()
+              : page.query
+                ? m.library_subject_label_no_results()
+                : m.library_labels_empty()
+          }
+        />
       ) : null}
       {hydrated &&
       action &&

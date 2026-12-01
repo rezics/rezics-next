@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
+import { FeedActionBar } from '../../src/features/feed/action-bar';
 import { SubjectHeaderActions } from '../../src/features/pages/subject-reactions-view';
 import { setLocale, type Locale } from '../../src/paraglide/runtime.js';
-import { ThreadPostActions, ThreadReactions } from '../../src/threads/thread-reactions';
 
 const query = new URLSearchParams(window.location.search);
 const locale = query.get('locale') ?? 'en';
@@ -36,15 +36,17 @@ function ReactionLayout() {
       </header>
       <section aria-label="Thread post" className="mt-12 min-w-0 max-w-full">
         <h2 className="text-xl font-semibold">A post with reactions</h2>
-        <ThreadPostActions>
-          <ThreadReactions
-            counts={threadCounts}
-            returnTo={`/${locale}/threads/thread-1`}
-            signedIn={signedIn}
-            target={{ kind: 'post', id: 'post-1' }}
-            value={signedIn ? 'sad' : null}
-          />
-        </ThreadPostActions>
+        <FeedActionBar
+          layout="detail"
+          plain
+          locale={locale}
+          title="A post with reactions"
+          href={`/${locale}/threads/thread-1?post=post-1#post-post-1`}
+          signedIn={signedIn}
+          reaction={{ counts: threadCounts, target: { kind: 'post', id: 'post-1' }, value: signedIn ? 'sad' : null }}
+          replyUnavailable
+          overflowPending
+        />
       </section>
     </main>
   );

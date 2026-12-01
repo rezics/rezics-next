@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { VndbScoreNotice } from './controller';
 import type { VndbReviewInput, VndbRow } from './contract';
-import { VndbAction, VndbCheck } from './controls';
+import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 
 type ScoreReview = Extract<VndbReviewInput, { action: 'score' }>;
 
@@ -202,7 +202,7 @@ export function VndbScoreReview({
         <fieldset className="space-y-3" disabled={busy}>
           <legend className="font-medium">{m.library_vndb_score_choose()}</legend>
           <div className="flex flex-wrap gap-2">
-            <VndbAction
+            <ImportAction
               type="button"
               variant={choice === 'vote' ? 'default' : 'outline'}
               aria-pressed={choice === 'vote'}
@@ -215,8 +215,8 @@ export function VndbScoreReview({
               disabled={!sourceSupported}
             >
               {m.library_vndb_score_use_candidate()}
-            </VndbAction>
-            <VndbAction
+            </ImportAction>
+            <ImportAction
               type="button"
               variant={choice === 'clear' ? 'default' : 'outline'}
               aria-pressed={choice === 'clear'}
@@ -229,7 +229,7 @@ export function VndbScoreReview({
               disabled={!currentSet}
             >
               {m.library_vndb_score_clear()}
-            </VndbAction>
+            </ImportAction>
           </div>
           {choice === 'vote' && question ? (
             <Field>
@@ -260,7 +260,7 @@ export function VndbScoreReview({
             </Field>
           ) : null}
           {currentSet ? (
-            <VndbCheck
+            <ImportCheck
               id={`${id}-replace`}
               checked={replace}
               disabled={busy || choice !== 'vote'}
@@ -272,7 +272,7 @@ export function VndbScoreReview({
             />
           ) : null}
           {choice ? (
-            <VndbCheck
+            <ImportCheck
               id={`${id}-consent`}
               checked={consent}
               label={
@@ -283,9 +283,9 @@ export function VndbScoreReview({
               onToggle={setConsent}
             />
           ) : null}
-          <VndbAction type="button" disabled={!canReview || !consent || busy} onClick={review}>
+          <ImportAction type="button" disabled={!canReview || !consent || busy} onClick={review}>
             {m.library_vndb_score_save_review()}
-          </VndbAction>
+          </ImportAction>
         </fieldset>
       ) : null}
     </section>

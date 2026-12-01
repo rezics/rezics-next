@@ -26,6 +26,7 @@ export type PrivateDiaryReadingLoadResult =
 import { diarySearch, sameDiaryAddress, safeReturnTo, type DiaryAddress } from './address';
 import { ReportedYearPanel } from './year-summary';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { Input } from '@rezics/ui/shadcn/input';
 
 export function PrivateDiaryPage({
@@ -111,6 +112,7 @@ export function PrivateDiaryPage({
           yearSummary?.kind === 'ready' &&
           page.currentness?.revision !== yearSummary.value.currentness.revision)));
   const visiblePage = currentPage ? page : null;
+  const showFirstUse = visiblePage && !address.cursor && !visiblePage.next && address.year === undefined;
   const pageRefusal =
     authorizedLoad?.diary.kind === 'denied' || authorizedLoad?.diary.kind === 'closed'
       ? authorizedLoad.diary.kind
@@ -418,13 +420,14 @@ export function PrivateDiaryPage({
                   {m.library_diary_occurrences()}
                 </h2>
                 {visiblePage.occurrences.length === 0 ? (
-                  <div className="min-w-0 space-y-3 rounded-xl border border-dashed p-6 sm:p-8">
-                    <p className="font-medium">{m.library_diary_page_empty()}</p>
-                    {!address.cursor && !visiblePage.next && address.year === undefined ? (
-                      <>
-                        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-                          {m.library_history_first_use()}
-                        </p>
+                  <EmptyState
+                    title={m.library_diary_page_empty()}
+                    headingLevel={3}
+                    density="compact"
+                    role="status"
+                    description={showFirstUse ? m.library_history_first_use() : null}
+                    actions={
+                      showFirstUse ? (
                         <Link
                           to="/library"
                           className={buttonVariants({
@@ -434,9 +437,9 @@ export function PrivateDiaryPage({
                         >
                           {m.library_history_open_library()}
                         </Link>
-                      </>
-                    ) : null}
-                  </div>
+                      ) : null
+                    }
+                  />
                 ) : (
                   <div className="min-w-0 space-y-7">
                     {chronologicalGroups(visiblePage.occurrences, (row) => row.recordedStartedAt).map((group) => (

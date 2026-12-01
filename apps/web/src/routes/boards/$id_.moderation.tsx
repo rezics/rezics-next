@@ -161,7 +161,7 @@ function ModerationReportsRoute() {
       input={appealInput}
       navigation={reportNavigation}
       active={latestSearch.tab === 'appeals' && appealPage.navigationKey === appealNavigationKey}
-      reportsSearch={`?${new URLSearchParams({ ...selection, ...(thread ? { thread } : {}), ...(post ? { post } : {}) })}`}
+      reportSelection={selection}
       onNext={onNext}
       continuationFocus={continuationFocus}
       onRestart={() =>
@@ -215,6 +215,7 @@ function ModerationReportsPending() {
         targets={[]}
         next={null}
         state="loading"
+        reportSelection={selection}
         {...(thread ? { threadId: thread } : {})}
         {...(post ? { postId: post } : {})}
       />
@@ -298,7 +299,7 @@ function ModerationReportsError({ reset, error }: ErrorComponentProps) {
             search: { ...selection, tab: 'appeals', ...(thread ? { thread } : {}), ...(post ? { post } : {}) },
           });
         }}
-        reportsSearch={`?${new URLSearchParams({ ...selection, ...(thread ? { thread } : {}), ...(post ? { post } : {}) })}`}
+        reportSelection={selection}
       />
     );
   }

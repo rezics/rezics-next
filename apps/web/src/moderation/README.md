@@ -59,6 +59,10 @@ target. Each caller supplies current target context from its own admitted read. 
 History share the Previous, Refresh and First page controls. The queue shows Next with a continuation and names
 the particular movement available for retry. History keeps Next with its receipt list and retries the current read.
 
+Board Reports and Appeals use the same scope header and navigation. Either tab can return to the captured report
+filters and discussion while that tab is loading or recovering. Sibling tabs start without the other tab's cursor.
+The Board readers and exact Workbench report and appeal use the same status notice with their own recovery actions.
+
 ## Workbench queue and scope
 
 An authorized signed-in moderator enters `/moderation/workbench`. The workbench reads one selected Board, Space,

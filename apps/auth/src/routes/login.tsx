@@ -1,11 +1,9 @@
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 import { AuthButton as Button } from '../button';
-import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
 import { KeyRound } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
-import { PasswordInput } from '../password-input';
+import { PasswordSignInFields } from '../password-sign-in-fields';
 import { m } from '../paraglide/messages.js';
 import { AuthPage } from '../frame';
 import { AuthActions, AuthHelp, AuthTask, AuthTaskSection } from '../auth-task-view';
@@ -38,9 +36,7 @@ import { selectAccountOperationStepUp } from '../account-operation-step-up';
 import { selectOrganizationDeleteStepUp } from '../organization-delete-step-up';
 
 const emailId = 'login-email';
-const emailErrorId = 'login-email-error';
 const passwordId = 'login-password';
-const passwordErrorId = 'login-password-error';
 
 export const Route = createFileRoute('/login')({
   head: () => ({ meta: [{ title: `${m.auth_login_heading()} · REZICS` }] }),
@@ -493,44 +489,32 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
                   {message}
                 </ErrorAlert>
               ) : null}
-              <Field data-invalid={Boolean(emailError)}>
-                <FieldLabel htmlFor={emailId}>{m.auth_login_email()}</FieldLabel>
-                <Input
-                  ref={emailInput}
-                  id={emailId}
-                  name="email"
-                  type="email"
-                  autoComplete={passkeySupport === 'autofill' ? 'username webauthn' : 'username'}
-                  value={email}
-                  onChange={(event) => {
+              <PasswordSignInFields
+                email={{
+                  ref: emailInput,
+                  id: emailId,
+                  name: 'email',
+                  autoComplete: passkeySupport === 'autofill' ? 'username webauthn' : 'username',
+                  value: email,
+                  onChange: (event) => {
                     setEmail(event.target.value);
                     setEmailError('');
-                  }}
-                  aria-invalid={emailError ? true : undefined}
-                  aria-describedby={emailError ? emailErrorId : undefined}
-                  readOnly={pending}
-                  required
-                />
-                {emailError ? <FieldError id={emailErrorId}>{emailError}</FieldError> : null}
-              </Field>
-              <Field data-invalid={Boolean(passwordError)}>
-                <FieldLabel htmlFor={passwordId}>{m.auth_login_password()}</FieldLabel>
-                <PasswordInput
-                  name="password"
-                  autoComplete="current-password"
-                  required
-                  readOnly={pending}
-                  id={passwordId}
-                  value={password}
-                  onChange={(event) => {
+                  },
+                  readOnly: pending,
+                }}
+                password={{
+                  id: passwordId,
+                  name: 'password',
+                  value: password,
+                  onChange: (event) => {
                     setPassword(event.target.value);
                     setPasswordError('');
-                  }}
-                  aria-invalid={passwordError ? true : undefined}
-                  aria-describedby={passwordError ? passwordErrorId : undefined}
-                />
-                {passwordError ? <FieldError id={passwordErrorId}>{passwordError}</FieldError> : null}
-              </Field>
+                  },
+                  readOnly: pending,
+                }}
+                emailError={emailError}
+                passwordError={passwordError}
+              />
               <div className="grid min-w-0 items-start gap-4 border-t border-border pt-4 sm:grid-cols-2">
                 <section aria-label={m.auth_login_password()} className="grid min-w-0 content-start gap-3">
                   <h3 className="text-base font-medium">{m.auth_login_password()}</h3>

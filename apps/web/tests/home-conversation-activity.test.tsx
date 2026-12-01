@@ -6,7 +6,7 @@ import { homeFeedItemPresentation } from '../src/features/feed/home-feed-item';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { HomeFeedActions } = await import('../src/features/feed/action-bar');
+const { HomeFeedActions } = await import('../src/features/feed/home-feed-actions');
 
 function card(activity: unknown) {
   const item = homeFeedStoryPage('en', true, 'mixed').feedItems.find((candidate) => candidate.key.owner === 'content')!;

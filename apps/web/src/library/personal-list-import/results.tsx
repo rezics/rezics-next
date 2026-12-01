@@ -7,7 +7,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { withSubjectVisitReturn } from '../../features/pages/showcase-work';
 import { importLibraryReturnHref } from '../showcase-import-return/navigation';
 import type { VndbJourneySnapshot } from './controller';
-import { VndbAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { VndbPendingReview } from './pending';
 import { vndbResultRows, type VndbResultRow } from './result-export';
 import { VndbStage } from './vndb-workspace';
@@ -64,28 +64,28 @@ export function VndbResultPage({
       actions={
         <div className="min-w-0 space-y-3">
           {onDownload && rows.length > 0 ? (
-            <VndbAction type="button" variant="outline" onClick={() => setDownloadFailed(!onDownload(rows))}>
+            <ImportAction type="button" variant="outline" onClick={() => setDownloadFailed(!onDownload(rows))}>
               {m.library_vndb_download_results()}
-            </VndbAction>
+            </ImportAction>
           ) : null}
           {downloadFailed ? <p role="status">{m.library_vndb_download_results_failed()}</p> : null}
           {snap.stopped === 'deadline' ? (
-            <VndbAction type="button" disabled={busy} onClick={onResume}>
+            <ImportAction type="button" disabled={busy} onClick={onResume}>
               {m.library_vndb_resume()}
-            </VndbAction>
+            </ImportAction>
           ) : null}
-          <VndbAction
+          <ImportAction
             type="button"
             variant="outline"
             disabled={busy || !snap.reviewCurrent || !!snap.retryCommand}
             onClick={onReview}
           >
             {m.library_bangumi_return_review()}
-          </VndbAction>
+          </ImportAction>
           {snap.uploadId ? (
-            <VndbAction type="button" variant="outline" disabled={busy || !!snap.retryCommand} onClick={onDiscard}>
+            <ImportAction type="button" variant="outline" disabled={busy || !!snap.retryCommand} onClick={onDiscard}>
               {m.library_bangumi_discard()}
-            </VndbAction>
+            </ImportAction>
           ) : null}
           <ImportReturn />
         </div>

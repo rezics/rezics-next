@@ -11,7 +11,7 @@ import type {
   MalScoreReviewInput,
 } from './contract';
 import { standardMalQuestion } from './contract';
-import { MalAction, MalCheck } from './controls';
+import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import {
   admittedFields,
   malKindLabel,
@@ -261,7 +261,7 @@ export function MalRowReview({
             onChange={(value) => onChange({ ...draft, target: value })}
           />
         ) : null}
-        <MalCheck
+        <ImportCheck
           id={`${base}-skip`}
           checked={draft.skip}
           disabled={busy}
@@ -283,7 +283,7 @@ export function MalRowReview({
           }
         />
         {row.review?.conflict || row.match === 'already-matched' ? (
-          <MalCheck
+          <ImportCheck
             id={`${base}-replace`}
             checked={draft.replace}
             disabled={busy || draft.skip}
@@ -292,7 +292,7 @@ export function MalRowReview({
           />
         ) : null}
         {admitted.includes('status') ? (
-          <MalCheck
+          <ImportCheck
             id={`${base}-status`}
             checked={draft.fields.includes('status')}
             disabled={busy || draft.skip}
@@ -417,7 +417,7 @@ export function MalRowReview({
                         </SelectContent>
                       </Select>
                     </Field>
-                    <MalCheck
+                    <ImportCheck
                       id={`${base}-replace-vote`}
                       checked={draft.score.replaceCurrent === true}
                       disabled={busy}
@@ -437,14 +437,14 @@ export function MalRowReview({
               </fieldset>
             ) : null}
             {target ? (
-              <MalAction
+              <ImportAction
                 type="button"
                 variant="outline"
                 disabled={busy || (!question && !reviewedQuestion)}
                 onClick={onReadCurrent}
               >
                 {m.library_mal_read_current_vote()}
-              </MalAction>
+              </ImportAction>
             ) : null}
           </section>
         ) : null}
@@ -462,13 +462,13 @@ export function MalRowReview({
         }
       />
 
-      <MalAction
+      <ImportAction
         type="button"
         disabled={busy || (draft.score?.action === 'adopt' && draft.score.units === undefined)}
         onClick={() => onSave(draft)}
       >
         {m.library_mal_save_review()}
-      </MalAction>
+      </ImportAction>
       <ImportDetails>
         <dl className="grid gap-3 sm:grid-cols-2">
           <Fact label={m.library_mal_status()} value={malValueLabel(row.status)} />
