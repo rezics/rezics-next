@@ -13,6 +13,8 @@ logical growth; its baseline counts are not current runtime measurements.
 | [Capacity and measurement](capacity.md)                        | CPU and admission budgets, stage accounting, load shaping, paired acceptance                              |
 | [Feasible serving design](feasible-design.md)                  | Work backwards from the capacity target to admissible per-operation resource demand and owner proofs      |
 | [Serving design derivation](serving-design-derivation.md)      | Compare native set reads and materialized proofs, including tails, burst, maintenance and crash recovery   |
+| [Engineering precedents](engineering-precedents.md) | Which measured costs the published approaches can remove and how to test the transfer |
+| [OpenSearch qualification](opensearch-qualification.md) | Historical engine pins, analyzer compatibility and measurement scope |
 | [PostgreSQL qualification](postgres-qualification.md)          | Stable-version verification and measured database tuning                                                  |
 | [Single-host work bounds](single-a-work-bounds.md)             | Exact sparse top-k, selective postings, equal-score buckets and their cost alongside writes and publication |
 | [Executable single-A model](single-a-executable-model.md)      | Reproduce a conditional 750/150/100 operating point, its publication cycle and the first native rejection thresholds |

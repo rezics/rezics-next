@@ -93,7 +93,7 @@ derived before implementation; use the prescribed Auth scales above where applic
 not only calls, and observe projection or worker work within its operation context. Report independently owned
 background work separately.
 
-First-public capacity acceptance on the assigned host requires at least 2,000 indexed database reads/s,
+First-public capacity acceptance on single host A requires at least 2,000 indexed database reads/s,
 500 durable database commits/s, and 1,000 successful mixed API requests/s. The initial reference ranges
 are 2,000–15,000 indexed reads/s, 500–5,000 durable commits/s, and 1,000–8,000 successful mixed requests/s.
 After meeting these floors, advance toward 5,000–20,000 successful mixed requests/s.
@@ -105,6 +105,42 @@ For the current mix, 1,000 useful requests/s requires 750 exact detail reads, 15
 and 100 unique committed creates per second. Record successful throughput and p95/p99 by route, missed
 arrivals, retries, and indexing freshness. Search's [cold publication acceptance](search.capabilities.md)
 applies independently.
+
+### Large-data acceptance
+
+This is a release criterion, not a follow-on optimization. The single-A throughput result and the
+[architecture's 1B and 3B logical-record scenarios](../architecture.md#first-release-growth) prove different
+things, and neither substitutes for the other. Do not credit B or warm shared edge API cache to single-A
+throughput. The first-release population scenarios are not a promise that all their data fits on A; pin the
+physical placement and workload for each scenario.
+
+1. **Bound native work.** With page, bytes and actual dependency neighborhood held fixed, independently
+   grow unrelated population, retained history, partition size and partition count. Ordinary exact point
+   and indexed cursor operations may pay accounted index descent; reject an unexplained population-sized
+   scan, sort, prefix replay, authorization expansion, or shard fanout. Vary relevant fanout, skew and
+   authorization selectivity separately to find the legitimate cost boundary. Require empty, denied,
+   sparse/deep and hot-key controls, and derive query-specific exceptions for exact global analytics.
+2. **Find the physical capacity knee.** Run the same useful workload at several named storage/working-set
+   sizes, including around the memory-residency boundary of the actual configuration and beyond it.
+   Test ordinary hot traffic and deliberately non-resident access, with concurrent durable commit,
+   indexing/refresh/merge and normal maintenance; include per-shard skew and catch-up after restart.
+   Pin data mix, fanout, resident bytes, free space and device limits. Report correct operations/s,
+   p95/p99, missed work, CPU/memory, disk IO and queue age/drain. Predeclare the target or
+   deployment-specific envelope for each scenario; a fully resident fixture is a baseline only.
+3. **Keep the claim honest.** At 1B/3B report what was actually run, what was derived from matched
+   physical evidence, and unmeasured gaps. An estimate must show sensitivity to skew, locality,
+   amplification and shared resources. It cannot be marked as full-scale qualification. Any
+   unbounded ordinary-path cost, unexplained throughput collapse in the declared envelope, or
+   unstable required worker queue leaves the relevant acceptance open. Preserve authorization,
+   ordering, recency, provenance and durable acknowledgement across changes.
+
+Prioritize physical work removal, not hidden work: for distributed list/rank paths explain what
+routes the request to the affected partitions or what admissible bound excludes others. If exact
+results genuinely depend on every partition, price that fanout, or use a maintained semantic
+index/proof or explicitly bounded execution path. Do not silently replace an exact result with
+stale, truncated or approximate data.
+
+### Workloads and scoring
 
 Do not use the mixed write stress workload as a product traffic forecast. In particular, 100 unique Book
 creates/s is an explicit write stress budget, not an estimate of activity at 400 simultaneous users. Do not
