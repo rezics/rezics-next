@@ -65,7 +65,7 @@ export type ProgressDiscoveryFilter = {
 export type ProgressDiscoveryAfter = { startedAt: string; sessionId: string };
 type SessionResult = Omit<
   NonNullable<Awaited<ReturnType<typeof sessionRead.run>>>,
-  'mode' | 'unit' | 'state' | 'libraryProfilePin'
+  'mode' | 'unit' | 'state' | 'libraryProfilePin' | 'hostedSource'
 > & {
   mode: string;
   unit: string;
