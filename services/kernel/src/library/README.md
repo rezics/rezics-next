@@ -1245,8 +1245,9 @@ For logical Everything, ordinary maintenance advances one `(canonical, original)
 per call. The existing Source scope row retains the current group's highest ordered entry or clear and a digest of
 completed groups. The Source, admitted job and committed seal are checked in the transaction that advances the
 cursor. Unsequenced state, a live winner without a pin and a lost Source fence leave the cursor pending. A folded
-nonempty generation awaits independent canonical publication and readback against the digest. Full owner proof
-also verifies label parent truth through `readOwnerOriginalTruth`.
+nonempty generation holds canonical publication for that Collection until independent readback can compare the
+digest. Other eligible Collections can continue their canonical repairs while the fixed participant remains
+pending. Full owner proof also verifies label parent truth through `readOwnerOriginalTruth`.
 
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page

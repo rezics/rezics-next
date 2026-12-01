@@ -80,13 +80,32 @@ export const libraryIdentitySQL = Object.freeze({
         SELECT source_route,source_id,owner_id,plan_key,owner_readback
         FROM library.identity_epoch_participant_scope
         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND exhausted
-          AND owner_readback->>'state' IN ('scanning','folded')
-        ORDER BY (owner_readback->>'state') DESC,source_route,source_id,plan_key LIMIT 1 FOR UPDATE
+          AND owner_readback->>'state'='scanning'
+        ORDER BY source_route,source_id,plan_key LIMIT 1 FOR UPDATE
       )
       SELECT s.plan_key,s.owner_readback,p.source_identity,p.scope
       FROM pending s JOIN library.identity_scope_plan p
         ON (p.route,p.collection_id,p.plan_key)=(s.source_route,s.source_id,s.plan_key)
        AND p.job_id=$2 AND p.job_epoch=$3 AND p.account_id=s.owner_id`,
+  canonicalScopes: `SELECT eligible.source_route,eligible.source_id,held.owner_held
+      FROM (SELECT EXISTS (
+        SELECT 1 FROM library.identity_epoch_participant_scope h
+        WHERE h.partition_no=$1 AND h.job_id=$2 AND h.job_epoch=$3 AND h.exhausted
+          AND h.owner_readback->>'state' IN ('scanning','folded')
+      ) AS owner_held) held
+      LEFT JOIN LATERAL (
+        SELECT DISTINCT s.source_route,s.source_id
+        FROM library.identity_epoch_participant_scope s
+        WHERE s.partition_no=$1 AND s.job_id=$2 AND s.job_epoch=$3
+          AND (NOT held.owner_held OR NOT EXISTS (
+            SELECT 1 FROM library.identity_epoch_participant_scope h
+            WHERE (h.partition_no,h.job_id,h.job_epoch,h.source_route,h.source_id)=
+                  (s.partition_no,s.job_id,s.job_epoch,s.source_route,s.source_id)
+              AND h.exhausted AND h.owner_readback->>'state' IN ('scanning','folded')
+          ))
+        ORDER BY s.source_route,s.source_id LIMIT 100
+      ) eligible ON true
+      ORDER BY eligible.source_route,eligible.source_id`,
   advanceOwnerReadback: `UPDATE library.identity_epoch_participant_scope SET owner_readback=$7::jsonb
         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5 AND plan_key=$6
           AND exhausted AND owner_readback->>'state'='scanning' RETURNING plan_key`,
