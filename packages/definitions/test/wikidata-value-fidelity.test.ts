@@ -86,3 +86,18 @@ test('exact quantity schema and pinned Gregorian time releases retain their hist
     if (definition.datatype === 'time') definition.value = structuredClone(oldTimeSchema);
   expect(validateRelease(historical)).toEqual([]);
 });
+
+test('portable Gregorian leap validation uses astronomical years without changing the stored historical date', () => {
+  const date = { precision: 11, calendarmodel: gregorian, timezone: 60, before: 1, after: 2 };
+  for (const time of ['-0001-02-29T00:00:00Z', '-0005-02-29T00:00:00Z']) {
+    const input = statement({ ...date, time });
+    expect(checkStatementInput(input, release).violations).toEqual([]);
+    expect(input.value.content).toEqual({ ...date, time });
+  }
+  expect(checkStatementInput(statement({ ...date, time: '-0004-02-29T00:00:00Z' }), release).violations).toContainEqual(
+    {
+      pointer: '/statement/value/content/time',
+      code: 'invalid_format',
+    },
+  );
+});

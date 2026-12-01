@@ -50,14 +50,13 @@ import {
   ensureSubjectActivationMetadata,
   ensureSubjectRatingMapping,
   observedWrite,
-  readSubjectCalendarMappingFormat,
-  readSubjectCreditMappingFormat,
-  readSubjectActivationTime,
+  readSubjectMapping,
   subjectGenerations,
   subjectIndexName,
   subjectAlias,
   upgradeSearchRefreshInterval,
 } from './indices.ts';
+import { CALENDAR_INDEX_FORMAT } from './release-search-calendar.ts';
 import { createSubjectIndexer } from './indexer.ts';
 import { createSearchWriterGuard } from './writer-guard.ts';
 import { advanceTypeCollectionRank } from './type-collection-rank-publication.ts';
@@ -194,8 +193,20 @@ export async function startSearchIndexing(options: {
           throw new SearchUnavailableError('Subject generation allocation could not be observed');
       }
 
+      const mappings = new Map(
+        await Promise.all(
+          state.generations.map(
+            async (generation) =>
+              [generation, await readSubjectMapping(search, options.prefix, generation, 'historical')] as const,
+          ),
+        ),
+      );
+      const calendarCurrent = (generation: number) =>
+        mappings.get(generation)?.calendarFormat === CALENDAR_INDEX_FORMAT;
+      const recoveringLegacyPartial =
+        state.active === null && state.generations.some((generation) => !calendarCurrent(generation));
       const confirmedRatingMappings = new Set<number>();
-      if (!options.publicPreparation && state.active === null) {
+      if (!options.publicPreparation && state.active === null && !recoveringLegacyPartial) {
         if (state.generations.length !== 1 || state.generations[0] !== 1)
           throw new SearchUnavailableError('Subject bootstrap activation is unavailable');
         await ensureSubjectRatingMapping(search, options.prefix, 1);
@@ -218,11 +229,12 @@ export async function startSearchIndexing(options: {
         state = await subjectGenerations(search, options.prefix);
         if (state.active !== 1 || !state.generations.includes(1))
           throw new SearchUnavailableError('Subject bootstrap activation is unavailable');
+        mappings.set(1, await readSubjectMapping(search, options.prefix, 1));
       }
 
       if (options.publicPreparation) {
         for (const generation of state.generations)
-          if (state.active === null || generation > state.active)
+          if (calendarCurrent(generation) && (state.active === null || generation > state.active))
             await turn.call(() => options.publicPreparation!.initialize(generation, turn.signal, turn.deadline));
         if (stopped) return;
         await turn.call(() => options.publicPreparation!.discover(turn.deadline));
@@ -242,24 +254,24 @@ export async function startSearchIndexing(options: {
             if (Number.isFinite(parsed)) activatedAt = parsed;
           }
         } else {
-          const observed = await readSubjectActivationTime(search, options.prefix, state.active);
-          if (observed === null) throw new SearchUnavailableError('Active Subject generation metadata is unavailable');
-          activatedAt = observed;
+          const observed = mappings.get(state.active)?.activatedAt;
+          if (!observed) throw new SearchUnavailableError('Active Subject generation metadata is unavailable');
+          activatedAt = Date.parse(observed);
         }
       }
 
-      if (!options.publicPreparation && state.active === null)
-        throw new SearchUnavailableError('Subject bootstrap activation is unavailable');
-
       const liveGenerations = state.generations.filter((generation) => {
+        if (!calendarCurrent(generation)) return false;
         if (state.active === null) return true;
         if (generation >= state.active) return true;
         if (activatedAt === undefined) return true;
         return Date.now() < activatedAt + retireAfterMs;
       });
-      for (const generation of liveGenerations) pendingRetirements.delete(generation);
       for (const generation of state.generations) {
-        if (!liveGenerations.includes(generation)) pendingRetirements.add(generation);
+        // Legacy allocations can have a publication stamp from an interrupted alias switch.
+        // Retain their copies and checkpoints until an operator establishes their custody.
+        if (calendarCurrent(generation) && !liveGenerations.includes(generation)) pendingRetirements.add(generation);
+        else pendingRetirements.delete(generation);
       }
 
       if (!currentGenerations || liveGenerations.join(',') !== currentGenerations.join(',')) {
@@ -273,8 +285,6 @@ export async function startSearchIndexing(options: {
         if (stopped) return;
         const prepared = await Promise.allSettled(
           liveGenerations.map(async (generation) => {
-            await readSubjectCalendarMappingFormat(search, options.prefix, generation);
-            await readSubjectCreditMappingFormat(search, options.prefix, generation);
             await upgradeSearchRefreshInterval(search, options.prefix, generation, 'subject');
             return createSubjectIndexer({
               pool: options.pool,
@@ -308,26 +318,29 @@ export async function startSearchIndexing(options: {
         currentGenerations = undefined;
         if (stopped) return;
         turn.check();
-        const next = outsideSearchTurn(() =>
-          startRelays(options.pool, relays, {
-            // A replacement must inherit intent before its first partition scan can run.
-            paused,
-            ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
-            ...(observeSubjectSchedule ? { observeSchedule: observeSubjectSchedule } : {}),
-            ...(observeSubjectProjection ? { observeProjection: observeSubjectProjection } : {}),
-            ...(maxSubjectTransportHomes === undefined ? {} : { maxTransportHomes: maxSubjectTransportHomes }),
-            concurrency: fixtureDurableReady
-              ? 1
-              : (options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES)),
-          }),
-        );
+        const next =
+          relays.length === 0
+            ? undefined
+            : outsideSearchTurn(() =>
+                startRelays(options.pool, relays, {
+                  // A replacement must inherit intent before its first partition scan can run.
+                  paused,
+                  ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
+                  ...(observeSubjectSchedule ? { observeSchedule: observeSubjectSchedule } : {}),
+                  ...(observeSubjectProjection ? { observeProjection: observeSubjectProjection } : {}),
+                  ...(maxSubjectTransportHomes === undefined ? {} : { maxTransportHomes: maxSubjectTransportHomes }),
+                  concurrency: fixtureDurableReady
+                    ? 1
+                    : (options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES)),
+                }),
+              );
         current = next;
         currentGenerations = liveGenerations;
       }
 
       // Native retained-copy custody must drain before default retirement can delete an exact target.
       if (options.publicPreparation) {
-        if (!paused && state.active !== null)
+        if (!paused && state.active !== null && calendarCurrent(state.active))
           await turn.call(() =>
             advanceTypeCollectionRank({
               pool: options.pool,

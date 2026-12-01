@@ -125,7 +125,7 @@ test('the source marks descriptive facets and excludes relation statements', asy
   expect(indexed.get(recipe.id)!.statements.find(({ property }) => property === 'schema:datePublished')).toEqual({
     property: 'schema:datePublished',
     value: '-0500-00-00T00:00:00Z',
-    facet: { kind: 'time', year: -500 },
+    facet: { kind: 'time', year: -499 },
   });
   expect(indexed.get(recipe.id)!.statements.find(({ property }) => property === 'schema:recipeYield')).toEqual({
     property: 'schema:recipeYield',

@@ -133,7 +133,14 @@ export function pendingFacts(
   );
   for (const { property, value, facet } of subject.statements) {
     const entry = facet && kept.get(property);
-    if (!facet || facet.kind === 'quantity-unproven' || !entry || entry.values.length === FACTS_PER_PROPERTY) continue;
+    if (
+      !facet ||
+      facet.kind === 'quantity-unproven' ||
+      facet.kind === 'time-unproven' ||
+      !entry ||
+      entry.values.length === FACTS_PER_PROPERTY
+    )
+      continue;
     const fact: Pending =
       facet.kind === 'item'
         ? { kind: 'item', id: value }

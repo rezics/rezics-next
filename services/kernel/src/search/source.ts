@@ -44,7 +44,12 @@ type QuantityFacetValue =
  * A quantity without an exact point projection preserves its unit as current evidence.
  * A code value is the statement `value`.
  */
-export type FacetValue = { kind: 'item' } | { kind: 'code' } | ({ kind: 'time' } & CalendarDate) | QuantityFacetValue;
+export type FacetValue =
+  | { kind: 'item' }
+  | { kind: 'code' }
+  | ({ kind: 'time' } & CalendarDate)
+  | { kind: 'time-unproven' }
+  | QuantityFacetValue;
 
 /** One adopted statement value. The semantic source fills `facet` and `qualifiers`. */
 export type IndexedStatement = {

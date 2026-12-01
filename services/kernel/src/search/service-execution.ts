@@ -61,7 +61,7 @@ import {
   subjectGenerations,
   subjectIndexName,
 } from './indices.ts';
-import type { CalendarPhysicalIdentity } from './release-search-calendar.ts';
+import { CALENDAR_INDEX_FORMAT, type CalendarPhysicalIdentity } from './release-search-calendar.ts';
 import type { ReleaseSearchCandidateReservation } from './release-search-native-stream.ts';
 import {
   RELEASE_GROUPING_LIMITS,
@@ -670,7 +670,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     const calendarFormat = precise
       ? await indexRequest(() => readSubjectCalendarFormat(client, prefix, generation))
       : null;
-    if (precise && calendarFormat !== 1) throw indexNotReady();
+    if (precise && calendarFormat === null) throw indexNotReady();
     const index = subjectIndexName(prefix, generation);
     const indexUuid = await indexRequest(() => discoveryIndexUuid(client, index));
     const physical: CalendarPhysicalIdentity = { generation, indexUuid, incarnation: indexUuid };
@@ -779,7 +779,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       await assertPhysical();
       const population = await sourceRequest(() => source.canonicalNames!.observe({ deadline }));
       const ready = await indexRequest(() => readSubjectCalendarFormat(client, prefix, generation));
-      if (precise && ready !== 1) throw new ReleaseGroupingRestartRequired();
+      const calendarReady = ready === CALENDAR_INDEX_FORMAT;
+      if (precise && !calendarReady) throw new ReleaseGroupingRestartRequired();
       await assertRelease();
       await assertPhysical();
       const epochValue = canonicalize({
@@ -787,14 +788,14 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         releaseHead: releaseHead ?? null,
         physical,
         population,
-        calendarReady: ready === 1,
+        calendarReady,
       });
       if (epochValue === undefined) throw new ReleaseGroupingUnavailable();
       return {
         releaseDigest,
         physical,
         epoch: createHash('sha256').update(epochValue).digest('hex'),
-        calendarReadyFor: ready === 1 ? physical : null,
+        calendarReadyFor: calendarReady ? physical : null,
       };
     };
     const relationRelease = async () => {

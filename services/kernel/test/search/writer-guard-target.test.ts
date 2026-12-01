@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-participant-physical.ts';
 import { createSubjectIndex } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
+import { CALENDAR_INDEX_FORMAT, LEGACY_CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
 import { writeIndexActions } from '../../src/search/write-actions.ts';
 
 const index = 'guard-subjects-g1';
@@ -32,6 +33,28 @@ test('writer requires its native allocation alias and rejects legacy, ambiguous 
     { [`${alias}\n`]: { is_write_index: true } },
   ])
     await expect(readSearchWriterPhysicalTarget(engine(metadata(aliases)), index)).rejects.toThrow();
+});
+
+test('calendar writer admission distinguishes current writes from legacy physical custody', async () => {
+  const identity = { incarnation: 'uuid', writeAlias: alias };
+  const physical = (calendarFormat: number) =>
+    engine({
+      [index]: {
+        settings: { index: { uuid: identity.incarnation } },
+        aliases: { [alias]: { is_write_index: true } },
+        mappings: { _meta: { calendar_range_format: calendarFormat } },
+      },
+    });
+  const legacy = physical(LEGACY_CALENDAR_INDEX_FORMAT);
+  expect(await readSearchWriterPhysicalTarget(legacy, index)).toEqual(identity);
+  expect(await readSearchWriterPhysicalTarget(legacy, index, 'calendar')).toEqual({
+    ...identity,
+    calendarCurrent: false,
+  });
+  expect(await readSearchWriterPhysicalTarget(physical(CALENDAR_INDEX_FORMAT), index, 'calendar')).toEqual({
+    ...identity,
+    calendarCurrent: true,
+  });
 });
 
 test('physical allocation installs a new write alias atomically on every creation attempt', async () => {

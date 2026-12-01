@@ -15,6 +15,7 @@ import {
   readSearchWriterPhysicalTarget,
 } from '../../src/search/identity-epoch-participant-physical.ts';
 import { createOpenSearch, OpenSearchError, type OpenSearch } from '../../src/search/opensearch.ts';
+import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
 
 const url = process.env.OPENSEARCH_URL;
 if (!url) throw new Error('OPENSEARCH_URL must name the native test node');
@@ -139,7 +140,10 @@ test('a fresh Discovery physical read observes replacement and the original miss
     const original = await readDiscoveryPhysicalIdentity(client, index);
     expect(original?.incarnation).toBe(allocation);
     expect(calls[0]!.body).toEqual({
-      [index]: { settings: { index: { uuid: original!.uuid } }, mappings: { _meta: { incarnation: allocation } } },
+      [index]: {
+        settings: { index: { uuid: original!.uuid } },
+        mappings: { _meta: { incarnation: allocation, calendar_range_format: CALENDAR_INDEX_FORMAT } },
+      },
     });
     await search.request('DELETE', '/' + index);
     expect(await readDiscoveryPhysicalIdentity(client, index)).toBeNull();

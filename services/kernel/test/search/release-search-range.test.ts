@@ -4,7 +4,11 @@ import { compileFilter } from '../../src/search/filter.ts';
 import { holdsCurrentStatements } from '../../src/search/current-leaf.ts';
 import { compileCurrentFilter } from '../../src/search/current-filter-plan.ts';
 import { documentActions } from '../../src/search/document.ts';
-import { calendarIndexDefinition, hasCalendarIndexFormat } from '../../src/search/release-search-calendar.ts';
+import {
+  CALENDAR_INDEX_FORMAT,
+  calendarIndexDefinition,
+  hasCalendarIndexFormat,
+} from '../../src/search/release-search-calendar.ts';
 import { subjectIndexDefinition } from '../../src/search/indices.ts';
 import { subjectPartition, type IndexedStatement } from '../../src/search/source.ts';
 
@@ -19,7 +23,7 @@ const statement = (date?: CalendarDate): IndexedStatement => ({
 
 test('candidate overlap is same-statement and cannot run on an unprepared year-only generation', () => {
   expect(() => compileFilter(filter, { prefix: 'f' })).toThrow('requires a prepared physical generation');
-  const compiled = compileFilter(filter, { prefix: 'f', calendarFormat: 1 });
+  const compiled = compileFilter(filter, { prefix: 'f', calendarFormat: CALENDAR_INDEX_FORMAT });
   expect(compiled.query).toEqual({
     nested: {
       path: 'facts',
@@ -48,7 +52,7 @@ test('candidate overlap is same-statement and cannot run on an unprepared year-o
 });
 
 test('canonical projection retains precision and distinct dates and requires complete mapping fields', () => {
-  const id = '00000000-0000-4000-8000-000000000001';
+  const id = '018f0000-0000-7000-8000-000000000001';
   const snapshot = {
     partition: subjectPartition(id),
     position: 1n,

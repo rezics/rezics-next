@@ -91,7 +91,12 @@ export declare function validatePublicFilterRepairWriterEvidence(index: string, 
 export declare function readPublicFilterRepairPhysicalTarget(db: Pick<Pool, 'query'>, search: OpenSearch, index: string): Promise<Readonly<{
     incarnation: string;
     writeAlias: string;
-}>>;
+    calendarCurrent?: boolean;
+}> | {
+    incarnation: string;
+    allocation: string;
+    writeAlias: string;
+}>;
 export declare function verifyPublicFilterRepairWriterReceipt(db: Pick<Pool, 'query'>, search: OpenSearch, index: string, receipt: PublicFilterRepairWriterReceipt): Promise<void>;
 export declare function verifyDiscoveryRepairWriterReceipts(db: Pick<Pool, 'query'>, search: OpenSearch, index: string, receipts: readonly DiscoveryRepairWriterReceipt[]): Promise<void>;
 /** Read the exact physical winners after native receipt and writer checks. */

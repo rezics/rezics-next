@@ -30,12 +30,16 @@ export function isCalendarDate(value: unknown): value is CalendarDate {
   );
 }
 
-/** Portable Semantic time content. Unsupported or incomplete evidence has no date projection. */
+/** Project the stored Wikibase historical year onto the astronomical calendar used by Search. */
 export function readNativeCalendarDate(content: unknown): CalendarDate | undefined {
   if (!object(content) || content.calendarmodel !== GREGORIAN || typeof content.time !== 'string') return;
+  if ([content.timezone, content.before, content.after].some((value) => value !== undefined && value !== 0)) return;
   const match = /^([+-][0-9]{4,})-([0-9]{2})-([0-9]{2})T00:00:00Z$/.exec(content.time);
   if (!match) return;
-  const year = Number(match[1]);
+  const historicalYear = Number(match[1]);
+  if (!Number.isSafeInteger(historicalYear) || historicalYear === 0) return;
+  // Normalize before checking Gregorian leap days. In Wikibase, -0001 is 1 BCE.
+  const year = historicalYear < 0 ? historicalYear + 1 : historicalYear;
   const month = Number(match[2]);
   const day = Number(match[3]);
   let date: CalendarDate;

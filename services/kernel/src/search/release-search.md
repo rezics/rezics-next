@@ -17,6 +17,16 @@ declare Gregorian calendar and precision 9, 10 or 11 with the corresponding zero
 malformed or unsafe-integer years retain their raw statement text but have no filterable date projection.
 Missing values and unknown snaks do not acquire a date.
 
+Native timezone offsets and before/after uncertainty remain on the stored value. Concrete times that lack a
+supported Gregorian projection leave both date-range and year-range comparisons unproven under either polarity.
+This includes admitted Julian dates, nonzero adjustments and values outside the supported coordinate range.
+They supply no indexed or displayed calendar coordinates.
+
+Semantic stores the original Wikibase historical year. Search converts BCE to astronomical numbering before
+Gregorian validation, so the stored year `-0001` projects as `0`. A zero year in native time content is
+invalid. Astronomical year zero remains valid in Search endpoints and projected facts.
+[Wikibase JSON time format](https://doc.wikimedia.org/Wikibase/master/php/docs_topics_json.html#time)
+
 Decision: Search result metadata and list facts display exactly the recorded Gregorian components in the reader's
 locale, retaining signed astronomical years; malformed dates have no display projection. Client fact declarations
 preserve optional month/day. Year-only consumers may still request a year, but result cards do not discard precision.
@@ -40,6 +50,8 @@ Gregorian leap rules apply to astronomical years, including zero and negative ye
 The comparison keys bias safe-integer astronomical years into fixed-width strings followed by month/day.
 Lexical ordering preserves chronological ordering without a fabricated timestamp or multiplication overflow.
 These keys are derived interval edges, not native time values or display labels.
+Subject and mixed Discovery populations built with the historical year in their Search documents need a
+fenced rebuild before they can answer queries using the corrected coordinates.
 
 ## Typed range primitives
 
@@ -94,9 +106,26 @@ operands remain in the repair form and are never silently removed. Grouped respo
 matching release previews and standalone releases. Each work expansion has its own sealed child continuation; cards
 retain current summaries, exact recorded date precision and public figures.
 
-Decision: canonical v1 Discovery documents preserve precise calendar and credited-name projections in one
-mapping. Population, replay, reconciliation and continuing native writes use that same model. Publication remains
-behind complete current coverage; existing development indexes require a coordinated native rebuild.
+Decision: Subject and Discovery calendar mapping format 2 uses astronomical years for Wikibase dates and
+preserves precise intervals alongside credited-name projections. The Discovery document identity format remains
+
+1. Population, replay, reconciliation and continuing native writes must use the same coordinate version.
+   Existing format 1 physical indexes require coordinated native rebuilds. Readers check the retained physical UUID
+   and format before using candidates or totals. An old PIT is unavailable even after the alias moves to a complete
+   successor. Subject readiness remains tied to the exact physical UUID and completed population.
+
+Writers must skip format 1 partials and start the successor from fresh population and replay state. Subject
+retains format 1 physical copies for inspection. Discovery quarantines exact format 1 partial allocations and
+preserves their physical copy and checkpoints. Existing generation limits still count retained copies. An
+operator can free capacity after inspecting custody. Coordinate the writer handoff so an older worker cannot
+continue across the publication window.
+
+Use a maintenance window for an in-place cutover. For continuous service, keep the format 1 reader deployment on
+its existing prefix while qualifying format 2 on a separate `KERNEL_SEARCH_PREFIX`. Route Search traffic to the
+new readers after both Subject and Discovery publish complete successors and serve an exact BCE query. Qualify
+replay and erasure for both prefixes and keep the original custody until its retained operations drain. Retained
+Canonical Identity receipts and deletes use their exact allocation and write alias. Fresh native index dispatch
+of a canonical document also requires format 2.
 
 ## Grouping execution policy
 

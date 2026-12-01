@@ -531,7 +531,7 @@ export function normalizeSourceStatement(
   else if (definition?.datatype === 'time') {
     const content = sourceObject(body.value) && sourceObject(body.value.content) ? body.value.content : undefined;
     const date = readNativeCalendarDate(content);
-    if (date) statement.facet = { kind: 'time', ...date };
+    statement.facet = date ? { kind: 'time', ...date } : { kind: 'time-unproven' };
   } else if (definition?.datatype === 'quantity') {
     const content = sourceObject(body.value) && sourceObject(body.value.content) ? body.value.content : undefined;
     if (content && typeof content.amount === 'string' && typeof content.unit === 'string')

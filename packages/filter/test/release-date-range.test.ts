@@ -103,7 +103,8 @@ test('native zero components and precision must agree; unsupported evidence rema
     time: '-0500-00-00T00:00:00Z',
     precision: 9,
   };
-  expect(readNativeCalendarDate(native)).toEqual({ year: -500 });
+  expect(readNativeCalendarDate(native)).toEqual({ year: -499 });
+  expect(readNativeCalendarDate({ ...native, timezone: 0, before: 0, after: 0 })).toEqual({ year: -499 });
   expect(readNativeCalendarDate({ ...native, time: '+2024-02-00T00:00:00Z', precision: 10 })).toEqual({
     year: 2024,
     month: 2,
@@ -116,9 +117,25 @@ test('native zero components and precision must agree; unsupported evidence rema
   for (const change of [
     { precision: 11 },
     { precision: undefined },
+    { timezone: 60 },
+    { before: 1 },
+    { after: 1 },
     { calendarmodel: 'Julian' },
     { time: '+2024-01-01T00:00:00Z' },
     { time: '+2024-00-00T00:00:00Zjunk' },
   ])
     expect(readNativeCalendarDate({ ...native, ...change })).toBeUndefined();
+});
+
+test('native BCE uses historical coordinates while endpoints use the astronomical calendar', () => {
+  const calendarmodel = 'http://www.wikidata.org/entity/Q1985727';
+  const native = (time: string, precision: number) => readNativeCalendarDate({ time, precision, calendarmodel });
+  expect(native('-0001-00-00T00:00:00Z', 9)).toEqual({ year: 0 });
+  expect(native('-0001-02-29T00:00:00Z', 11)).toEqual({ year: 0, month: 2, day: 29 });
+  expect(native('-0005-02-29T00:00:00Z', 11)).toEqual({ year: -4, month: 2, day: 29 });
+  expect(native('-0004-02-29T00:00:00Z', 11)).toBeUndefined();
+  expect(native('+0000-00-00T00:00:00Z', 9)).toBeUndefined();
+  expect(native('-0000-00-00T00:00:00Z', 9)).toBeUndefined();
+  expect(readCalendarDate('0000-02-29')).toEqual({ year: 0, month: 2, day: 29 });
+  expect(readCalendarDate('-0004-02-29')).toEqual({ year: -4, month: 2, day: 29 });
 });
