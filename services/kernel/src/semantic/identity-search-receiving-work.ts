@@ -82,7 +82,7 @@ type QueryLifetime = {
 const queryLifetimes = new AsyncLocalStorage<QueryLifetime>();
 const originalResponseAttempts = new AsyncLocalStorage<{
   lifetime: QueryLifetime;
-  rolledBackFailure?: Error;
+  rolledBackFailure?: Error | undefined;
 }>();
 const queryPools = new WeakSet<Pool>();
 const queryClients = new WeakSet<PoolClient>();
