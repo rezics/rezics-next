@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient, type KernelClient, type LoanMutation } from '@rezics/client';
-import { extendLoan, loadLoansPage, returnLoan, submitLoan, voidLoan } from '../src/library/loans-read';
+import { extendLoan, loadExactLoan, loadLoansPage, returnLoan, submitLoan, voidLoan } from '../src/library/loans-read';
 
 const client = {} as KernelClient;
 const request = new Request('https://site.test/en/library/loans');
@@ -191,4 +191,58 @@ test('the private loader admits a voided loan only in History', async () => {
   expect(open).toMatchObject({ inventoryState: 'unavailable', items: [] });
   const history = await loadLoansPage(kernel, authorized, {}, { filter: 'history' });
   expect(history.items.map((item) => item.loan)).toEqual([loan]);
+});
+
+test('the exact loan client reads a private point, accepts terminal history and conceals a missing loan', async () => {
+  const id = mutation.loan.id;
+  const item = {
+    loan: mutation.loan,
+    copy: {
+      id: mutation.loan.copyId,
+      state: 'deleted',
+      revision: null,
+      kind: null,
+      status: null,
+      context: { state: 'missing' },
+    },
+  } as const;
+  let response: { item: { loan: LoanMutation['loan']; copy: typeof item.copy }; boundary: LoanMutation['boundary'] } = {
+    item,
+    boundary: mutation.boundary,
+  };
+  let status = 200;
+  let requests = 0;
+  const kernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const sent = new Request(input, init);
+      requests++;
+      expect(sent.method).toBe('GET');
+      expect(new URL(sent.url).pathname).toBe(`/v1/copy-loans/${id}`);
+      expect(new URL(sent.url).search).toBe('');
+      expect(sent.headers.get('authorization')).toBe('Bearer owner');
+      expect(sent.cache).toBe('no-store');
+      expect(sent.redirect).toBe('manual');
+      return Response.json(response, { status });
+    }) as typeof fetch,
+  });
+  expect(await loadExactLoan(kernel, authorized, {}, id + '\n')).toEqual({ state: 'unavailable' });
+  expect(await loadExactLoan(kernel, request, {}, id)).toEqual({ state: 'forbidden' });
+  expect(requests).toBe(0);
+  expect(await loadExactLoan(kernel, authorized, {}, id.toUpperCase())).toEqual({
+    state: 'ready',
+    item,
+    boundary: mutation.boundary,
+  });
+  response = { ...response, item: { ...item, loan: { ...item.loan, id: mutation.loan.copyId } } };
+  expect(await loadExactLoan(kernel, authorized, {}, id)).toEqual({ state: 'unavailable' });
+  response = {
+    ...response,
+    item: { ...item, loan: { ...item.loan, actions: { ...item.loan.actions, return: { allowed: true } } } },
+  };
+  expect(await loadExactLoan(kernel, authorized, {}, id)).toEqual({ state: 'unavailable' });
+  status = 404;
+  expect(await loadExactLoan(kernel, authorized, {}, id)).toEqual({ state: 'forbidden' });
+  status = 409;
+  expect(await loadExactLoan(kernel, authorized, {}, id)).toEqual({ state: 'unavailable' });
+  expect(requests).toBe(5);
 });

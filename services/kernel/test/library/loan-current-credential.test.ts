@@ -49,6 +49,8 @@ test('current owner reads every page shape; a floor advance during enrichment de
 
   const pageReady = deferred();
   const enrichment = deferred();
+  const exact = await loans.readLoanWithObservation(owner, openLoanId);
+  expect(exact.item.loan.id).toBe(openLoanId);
   const delayedResponse = (async () => {
     const page = await loans.listLoans(owner, { filter: 'open', limit: 20 });
     pageReady.resolve();
@@ -63,6 +65,7 @@ test('current owner reads every page shape; a floor advance during enrichment de
   ]);
   enrichment.resolve();
   await expect(delayedResponse).rejects.toBeInstanceOf(GrantDeniedError);
+  await expect(exact.revalidate()).rejects.toBeInstanceOf(GrantDeniedError);
 
   const currentOwner = { ...owner, authnEpoch: 2 };
   for (const [filter, expectedId] of [
@@ -88,6 +91,16 @@ test('current owner reads every page shape; a floor advance during enrichment de
         headers: { authorization: `Bearer ${bearer}` },
       }),
     );
+  const getLoan = (bearer: string) =>
+    native.handle(
+      new Request(`http://kernel.test/v1/copy-loans/${openLoanId}`, {
+        headers: { authorization: `Bearer ${bearer}` },
+      }),
+    );
+  expect((await getLoan(currentBearer)).status).toBe(200);
+  const retiredPoint = await getLoan(native.owner.bearer);
+  expect(retiredPoint.status).not.toBe(200);
+  expect(await retiredPoint.text()).not.toContain('Open counterparty');
   for (const filter of ['open', 'history'] as const) {
     const current = await getLoans(currentBearer, filter);
     expect(current.status).toBe(200);
