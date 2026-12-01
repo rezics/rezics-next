@@ -2640,6 +2640,11 @@ type AdvanceDiscoveryOptions = SearchTurnContext & {
   metadataProducers?: DiscoveryMetadataProducers;
   capabilityWitnesses?: DiscoveryCapabilityWitnesses;
   activeCoverage?: ReturnType<typeof createDiscoveryActiveCoverage>;
+  readDefaultHomeCoverage?: (
+    target: DiscoveryTarget,
+    registry: DiscoveryRegistry,
+    deadline: number,
+  ) => Promise<boolean>;
 };
 
 function readActiveCoverage(pool: Pool, active: DiscoveryGeneration, requiredKinds: readonly string[]) {
@@ -2696,7 +2701,7 @@ export async function advanceDiscovery(options: AdvanceDiscoveryOptions) {
     return await withSearchTurn(context, (turn) => {
       if (process.env.REZICS_MIXED_HOME_TIMING === '1')
         trace = discoveryFinalizationTrace(options.prefix, turn.deadline);
-      return advanceDiscoveryTurn({ ...options, search: turn.search(options.search) }, trace);
+      return advanceDiscoveryTurn({ ...options, deadline: turn.deadline, search: turn.search(options.search) }, trace);
     });
   } catch (error) {
     trace?.report({ outcome: 'error', error: discoveryFailureObservation(error) });
@@ -3085,7 +3090,22 @@ async function advanceDiscoveryTurn(
     if (ready.rowCount !== 1) throw new SearchUnavailableError('Discovery activation target changed');
   });
   trace?.step('alias-read');
+  let homeCoverage: 'observed' | 'unproven' | 'unavailable' | undefined;
   if (!(await discoveryAliasMatches(search, target))) {
+    // Point evidence for the ordinary replacement path. Recovery of an already
+    // switched alias must settle independently, and no observation authorizes a switch.
+    if (trace && previous && options.readDefaultHomeCoverage) {
+      const deadline = Date.now() + 250;
+      if (target.uuid && (options.deadline ?? Infinity) > deadline + 1000) {
+        trace.step('default-home-coverage');
+        try {
+          const observed = await options.readDefaultHomeCoverage({ ...target, uuid: target.uuid }, registry, deadline);
+          homeCoverage = observed ? 'observed' : 'unproven';
+        } catch {
+          homeCoverage = 'unavailable';
+        }
+      }
+    }
     trace?.step('alias-write');
     await observedWrite(
       () =>
@@ -3106,7 +3126,7 @@ async function advanceDiscoveryTurn(
   }
   trace?.step('active-cas');
   await completeDiscoveryActivation(pool, target, previous);
-  trace?.report({ outcome: 'active' });
+  trace?.report({ outcome: 'active', homeCoverage });
 }
 
 /** Shared native keyed observations for publication; no census or prepared output is completeness evidence. */

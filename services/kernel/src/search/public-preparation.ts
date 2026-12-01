@@ -292,6 +292,16 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         }
       });
     },
+    async readDefaultHomeCandidateCoverage(
+      target: DiscoveryTarget,
+      registry: Parameters<DefaultPublicFilterRuntime['readDefaultHomeCandidateCoverage']>[1],
+      deadline: number,
+    ) {
+      if (paused || stopped || deadline <= Date.now()) return false;
+      return Boolean(
+        await track(deadline, () => options.runtime.readDefaultHomeCandidateCoverage(target, registry, { deadline })),
+      );
+    },
     initialize(generation: number, signal?: AbortSignal, deadline = deadlineFor(30_000)): Promise<string> {
       return track(deadline, async () => {
         const ensureLive = () => {
