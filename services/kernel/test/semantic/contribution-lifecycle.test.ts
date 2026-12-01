@@ -27,6 +27,7 @@ const {
   adopt,
   current,
   revisions,
+  caughtUp,
   setNow,
 } = fixture;
 const day = 86_400_000;
@@ -55,6 +56,7 @@ test('owner lists and restores withdrawn proposals while public Changes retains 
   const ownerPath = recovery(accounts.owner);
   const outsiderPath = recovery(accounts.stranger);
   const readSelection = async () => {
+    await caughtUp(subject);
     const result = await call('GET', subjectPath);
     status(result, 200);
     return result.body.subject.statements['schema:url'];
