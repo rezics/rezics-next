@@ -30,6 +30,11 @@ import {
   retainForeignFollowNewAccount,
   type ForeignFollowNewSource,
 } from './identity-foreign-follow-new-account.ts';
+import {
+  applyForeignFollowNewTarget,
+  readForeignFollowNewTargetSource,
+  type ForeignFollowNewTargetSource,
+} from './identity-foreign-follow-new-target.ts';
 import { withMappingFollowWork as turn } from './identity-mapping-follow-work.ts';
 
 type Picked = {
@@ -61,7 +66,8 @@ type OwnerTurn =
   | 'waiting'
   | IdentityNativeReceipt
   | { old: ForeignFollowOldSource }
-  | { nextAccount: ForeignFollowNewSource };
+  | { nextAccount: ForeignFollowNewSource }
+  | { nextTarget: ForeignFollowNewTargetSource };
 
 // One real command per boundary, including Core checkout, callbacks and cleanup.
 // The owner stage reserves one recipient. Reading its current Mapping identity is a point.
@@ -204,6 +210,9 @@ export async function advanceForeignLibraryMappingFollows(
           const account = await readForeignFollowNewAccountSource(tx, job, selected.unit, change);
           if (account === false) return noEffect('waiting');
           if (account) return noEffect({ nextAccount: account });
+          const target = await readForeignFollowNewTargetSource(tx, job, selected.unit, change);
+          if (target === false) return noEffect('waiting');
+          if (target) return noEffect({ nextTarget: target });
           return noEffect({
             partition: owner,
             epoch: saved.epoch!,
@@ -268,6 +277,7 @@ export async function advanceForeignLibraryMappingFollows(
   if ('old' in applied.value) return applyForeignFollowOldTarget(pool, job, applied.value.old, source);
   if ('nextAccount' in applied.value)
     return retainForeignFollowNewAccount(pool, job, applied.value.nextAccount, source);
+  if ('nextTarget' in applied.value) return applyForeignFollowNewTarget(pool, job, applied.value.nextTarget, source);
 
   // Only a separately committed owner EOF is eligible for the job-home duplicate suppressor.
   const eof = applied.value;

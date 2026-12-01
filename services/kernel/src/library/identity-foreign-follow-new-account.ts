@@ -24,6 +24,13 @@ export type ForeignFollowNewSource = Readonly<{
   source: IdentityNativeReceipt;
 }>;
 
+export function foreignFollowNewAccountBinding(job: IdentityJobRef, input: ForeignFollowNewSource): string {
+  const { unit, accountId, change, source } = input;
+  return createHash('sha256')
+    .update(json({ job, unit, accountId, change, source, disposition: 'NEW' }))
+    .digest('hex');
+}
+
 const observed = new WeakMap<ForeignFollowNewSource, { pool: Pool; job: IdentityJobRef }>();
 type Replacement = Pick<IdentityNativeReceipt, 'epoch' | 'position' | 'transactionId'> & {
   revision: string;
@@ -110,9 +117,7 @@ export async function retainForeignFollowNewAccount(
   const accountHome = partitionOf(accountRoute);
   const { run, context } = frame;
   const deadline = context.deadline;
-  const binding = createHash('sha256')
-    .update(json({ job, unit, accountId, change, source, disposition: 'NEW' }))
-    .digest('hex');
+  const binding = foreignFollowNewAccountBinding(job, input);
   const key = [accountHome, job.jobId, job.epoch.toString(), unit, binding];
   const staged = await withMappingFollowWork(
     frame,
