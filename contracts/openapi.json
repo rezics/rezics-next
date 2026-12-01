@@ -180193,6 +180193,203 @@
                               "summary": {
                                 "additionalProperties": false,
                                 "properties": {
+                                  "cover": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "credit": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "license": {
+                                            "type": "string"
+                                          },
+                                          "obligations": {
+                                            "items": {
+                                              "type": "string"
+                                            },
+                                            "type": "array"
+                                          },
+                                          "rightsHolder": {
+                                            "type": "string"
+                                          },
+                                          "via": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "url": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "name",
+                                              "url"
+                                            ],
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "rightsHolder",
+                                          "via",
+                                          "license",
+                                          "obligations"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "focalPoint": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "x": {
+                                            "type": "number"
+                                          },
+                                          "y": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "x",
+                                          "y"
+                                        ],
+                                        "type": [
+                                          "object",
+                                          "null"
+                                        ]
+                                      },
+                                      "height": {
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "media": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "placeholder": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "color": {
+                                            "type": "string"
+                                          },
+                                          "thumbhash": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "thumbhash",
+                                          "color"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "variants": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "format": {
+                                              "enum": [
+                                                "avif",
+                                                "webp"
+                                              ],
+                                              "type": "string"
+                                            },
+                                            "width": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "format",
+                                            "width"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "type": "array"
+                                      },
+                                      "width": {
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "media",
+                                      "width",
+                                      "height",
+                                      "placeholder",
+                                      "variants",
+                                      "focalPoint",
+                                      "credit"
+                                    ],
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ]
+                                  },
+                                  "coverSource": {
+                                    "enum": [
+                                      "owner",
+                                      "member",
+                                      "none",
+                                      "pending"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "curator": {
+                                    "anyOf": [
+                                      {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "destination": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "id": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          },
+                                          "label": {
+                                            "maxLength": 160,
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "state": {
+                                            "const": "available",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "state",
+                                          "id",
+                                          "label",
+                                          "destination"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "reason": {
+                                            "enum": [
+                                              "deidentified",
+                                              "withheld",
+                                              "native_projection"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "state": {
+                                            "const": "unavailable",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "state",
+                                          "reason"
+                                        ],
+                                        "type": "object"
+                                      }
+                                    ]
+                                  },
                                   "description": {
                                     "type": [
                                       "string",
@@ -180203,6 +180400,19 @@
                                     "format": "uuid",
                                     "type": "string"
                                   },
+                                  "presentationKind": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "presentationKindSource": {
+                                    "enum": [
+                                      "mixed",
+                                      "owner"
+                                    ],
+                                    "type": "string"
+                                  },
                                   "title": {
                                     "type": "string"
                                   }
@@ -180210,7 +180420,12 @@
                                 "required": [
                                   "id",
                                   "title",
-                                  "description"
+                                  "description",
+                                  "curator",
+                                  "presentationKind",
+                                  "presentationKindSource",
+                                  "cover",
+                                  "coverSource"
                                 ],
                                 "type": "object"
                               }

@@ -21,11 +21,11 @@ text, explicit empty descriptions and unavailable descriptions. A Collection car
 presentation and preview states; a Space shows its disclosed carrier or an unavailable carrier. A Space's disclosed
 Realm title remains carrier context; following is neither Realm membership nor an access grant.
 
-Decision: Home public-owner cards keep exact owner navigation usable. Discovery Collection curator, presentation,
+Home public-owner cards keep exact owner navigation usable. Discovery Collection curator, presentation,
 cover and preview come from the installed Library card. Following Collection activity carries the admitted
 Library cover and presentation fields, plus a public curator observation for that exact occurrence.
 
-The native Collection summary carries `id`, `title`, nullable `description` and Search's complete closed `card`,
+The native Discovery Collection summary carries `id`, `title`, nullable `description` and Search's complete closed `card`,
 including admitted curator, cover, presentation and preview completeness; Home shares its schema through Search's
 public schema-only entry. Web receives it from the installed client. Space adds
 `address`, optional `summary` and optional nullable `realm: {id,title}`. These fields do not distinguish withheld
