@@ -526,6 +526,67 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
   }
 }, 120000);
 
+test('Library directory inventory replays copied tickets and EOF across released input homes', async () => {
+  const f = await epochFixture();
+  try {
+    const original = (await f.create('Foreign directory original', 0xac10)).id;
+    const terminal = (await f.create('Foreign directory survivor', 0xad20)).id;
+    await observe(f, original);
+    await observe(f, terminal);
+    const job = await prepare(f, original, terminal);
+    const home = partitionOf(routeOf(job.jobId)!);
+    for (let turn = 0; turn < 100; turn++)
+      if ((await stepIdentityEpochAdmission(f.pool, job)).state === 'pending') break;
+    expect((await identityEpochStore().readJob(f.pool, job))?.state).toBe('pending');
+    const { rows: copies } = await f.pool.query<{
+      generation: string;
+      sequence: string;
+      transactionId: string;
+      directory_partition: number;
+      empty: boolean;
+    }>(
+      `SELECT c.generation::text,c.sequence::text,c.transaction_id::text AS "transactionId",
+          c.directory_partition,c.empty
+       FROM semantic.identity_epoch_input i JOIN semantic.identity_epoch_prearm_custody c USING(partition_no,job_id,generation)
+       WHERE (i.partition_no,i.job_id)=($1,$2) ORDER BY i.terminal,c.sequence`,
+      [home, job.jobId],
+    );
+    expect(copies.some((row) => row.directory_partition !== home && !row.empty)).toBe(true);
+    expect(copies.some((row) => row.directory_partition !== home && row.empty)).toBe(true);
+    const receiver = createLibraryIdentityEpochReceiver({
+      pool: f.pool,
+      frame: { libraryWork: identitySourceConsumerLibraryWork },
+    });
+    const receive = () =>
+      withIdentitySourceConsumerMaintenance(
+        { pool: f.pool, env: {}, independentLibraryReceiver: true },
+        { deadline: Date.now() + 5000 },
+        (context) => receiver.step(job, context),
+      );
+    await receive(); // Lose the first receiver result.
+    for (let turn = 1; turn < copies.length; turn++)
+      expect(await receive()).toMatchObject({ state: 'directory-progress' });
+    const { rows: progress } = await f.pool.query(
+      `SELECT frontier FROM semantic.identity_epoch_step
+       WHERE (partition_no,job_id,job_epoch)=($1,$2,$3) AND step='library-private-follow-counts'
+         AND state='more' AND frontier->'after'->>0='library-prearm-directory'
+       ORDER BY (frontier->'after'->>3)::numeric`,
+      [home, job.jobId, job.epoch.toString()],
+    );
+    expect(progress.map(({ frontier }) => frontier.after[6])).toEqual(
+      copies.map(({ generation, sequence, transactionId }) =>
+        digestLibraryIdentityValue({ generation, sequence, transactionId }),
+      ),
+    );
+    expect(progress.at(-1)?.frontier.segment).toBe(2);
+    expect(
+      (await identityEpochStore().readJob(f.pool, job))?.participants['library-private-follow-counts'],
+    ).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+}, 120000);
+
 test('Real pending identity claims commit only after complete native scope pre-arm custody so two unchanged local Source probes detect relevant claims without disjoint blocking', async () => {
   const f = await epochFixture();
   try {
