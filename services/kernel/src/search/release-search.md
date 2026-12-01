@@ -115,6 +115,13 @@ preserves their physical copy and checkpoints. Existing generation limits still 
 operator can free capacity after inspecting custody. Coordinate the writer handoff so an older worker cannot
 continue across the publication window.
 
+Use a maintenance window for an in-place cutover. For continuous service, keep the format 1 reader deployment on
+its existing prefix while qualifying format 2 on a separate `KERNEL_SEARCH_PREFIX`. Route Search traffic to the
+new readers after both Subject and Discovery publish complete successors and serve an exact BCE query. Qualify
+replay and erasure for both prefixes and keep the original custody until its retained operations drain. Retained
+Canonical Identity receipts and deletes use their exact allocation and write alias. Fresh native index dispatch
+of a canonical document also requires format 2.
+
 ## Grouping execution policy
 
 Decision: grouped release searches expose work-name and relevance order, defaulting to work-name; rating order is not supported.

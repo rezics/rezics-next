@@ -1,4 +1,5 @@
 import { INDEX_UUID_QUERY, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
+import { CALENDAR_INDEX_FORMAT } from './release-search-calendar.ts';
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -22,16 +23,22 @@ export async function readIdentityIndexIncarnation(search: OpenSearch, index: st
 export async function readSearchWriterPhysicalTarget(
   search: OpenSearch,
   index: string,
+  mode: 'custody' | 'calendar' = 'custody',
 ): Promise<
   Readonly<{
     incarnation: string;
     writeAlias: string;
+    calendarCurrent?: boolean;
   }>
 > {
   if (/^[a-z0-9][a-z0-9-]{0,127}subjects-g[1-9][0-9]*$/.exec(index)?.[0] !== index)
     throw new TypeError('Identity writer requires a physical subject index');
   const response = await search.request('GET', `/${index}`, undefined, {
-    query: { filter_path: '*.settings.index.uuid,*.aliases,error,status' },
+    query: {
+      filter_path:
+        '*.settings.index.uuid,*.aliases,error,status' +
+        (mode === 'calendar' ? ',*.mappings._meta.calendar_range_format' : ''),
+    },
   });
   const fail = () => new SearchUnavailableError('Native Search writer allocation is unavailable');
   if (response.status !== 200 || !record(response.body) || Object.keys(response.body).length !== 1) throw fail();
@@ -51,5 +58,12 @@ export async function readSearchWriterPhysicalTarget(
     throw fail();
   const alias = target.aliases[writeAlias];
   if (!record(alias) || alias.is_write_index !== true || Object.keys(alias).length !== 1) throw fail();
-  return { incarnation, writeAlias };
+  const metadata = record(target.mappings) ? target.mappings._meta : undefined;
+  return {
+    incarnation,
+    writeAlias,
+    ...(mode === 'calendar' && {
+      calendarCurrent: record(metadata) && metadata.calendar_range_format === CALENDAR_INDEX_FORMAT,
+    }),
+  };
 }
