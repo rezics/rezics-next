@@ -11,9 +11,11 @@ import {
 } from '../src/library/collection-load';
 import { admitsCollectionOperation, readCollectionViewerActions } from '../src/library/collection-records';
 import { collectionMemberRatio, collectionPageAddress } from '../src/library/collection-presentation';
+import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionReadMembers } = await import('../src/library/collection-page');
+const { CollectionMemberOccurrenceDetails } = await import('../src/library/collection-member-details');
+const { CollectionReadMembers } = await import('../src/library/collection-reading');
 const { CollectionMembersStatus } = await import('../src/library/collection-members-status');
 
 const id = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
@@ -78,11 +80,23 @@ test('Collection read page has real owner actions, readable member rows and comp
         cover: null,
       },
     },
-    { id: 'hidden', note: null, subject: null },
+    { id: 'hidden', note: 'A withheld occurrence note', subject: null },
   ];
   const html = renderToStaticMarkup(createElement(CollectionReadMembers, { members, onCopy: () => {} }));
-  expect(html.match(/data-slot="member-list-row-title"/g)).toHaveLength(2);
+  expect(html.match(/data-slot="member-list-row-title"/g)).toHaveLength(3);
   expect(html.match(/data-slot="list-row-link"/g)).toHaveLength(2);
+  const unavailableRow = html.match(/<li\b[^>]*data-collection-member-id="hidden"[^>]*>.*?<\/li>/s)?.[0];
+  expect(unavailableRow).toContain('data-collection-occurrence-availability="unavailable"');
+  expect(unavailableRow).toContain(m.library_subject_unavailable());
+  expect(unavailableRow).not.toContain('href=');
+  expect(html).not.toContain('A withheld occurrence note');
+  const unavailableDetail = renderToStaticMarkup(
+    createElement(CollectionMemberOccurrenceDetails, { member: members[2]!, onCopy() {} }),
+  );
+  expect(unavailableDetail).toContain(m.library_subject_unavailable());
+  expect(unavailableDetail).not.toContain('A withheld occurrence note');
+  expect(unavailableDetail).not.toContain('data-copy-reference');
+  expect(unavailableDetail).not.toContain('href=');
   expect(html).toContain('First occurrence');
   expect(html).toContain('Second occurrence');
   expect(html).not.toContain('Type:');
