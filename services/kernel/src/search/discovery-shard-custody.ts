@@ -9,7 +9,7 @@ import { readRepairWinnerCheckpointDigest } from './public-filter-repair-checkpo
 
 type ShardEvidence = Pick<
   NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>,
-  'bootstrap' | 'engine_checkpoint' | 'can_replay'
+  'bootstrap' | 'engine_checkpoint' | 'can_replay' | 'retention_current'
 >;
 export type CheckDiscoveryShardCheckpoint = (proof: ShardEvidence, named: DiscoveryHomeRegistration) => boolean;
 export type OpenDiscoveryShardCheckpoint = (target: DiscoveryTarget) => Promise<CheckDiscoveryShardCheckpoint>;
@@ -35,7 +35,7 @@ export function checkDiscoveryShardCheckpoint(
   observed: string | undefined,
 ): { current: boolean; repair?: PublicFilterConsumerJob } {
   if (!observed) return { current: false };
-  if (observed === proof.engine_checkpoint) return { current: true };
+  if (observed === proof.engine_checkpoint && proof.retention_current) return { current: true };
   const index = discoveryIndexName(target.prefix, target.generation);
   if (!proof.can_replay) return { current: false };
   const consumer = decode<PublicFilterConsumer>(named.consumer);
