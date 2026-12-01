@@ -44,7 +44,7 @@ test('list GET and point PUT/GET/DELETE bind distinct Eden callables and recover
         expect(url.searchParams.get('view')).toBe('BASIC');
         return Response.json({ follow: edge });
       }
-      expect(next.headers.get('idempotency-key')).toBe(idempotencyKey);
+      expect(next.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
       return Response.json({ follow: { ...edge, state: next.method === 'DELETE' ? 'unfollowed' : 'following' } });
     },
   });
