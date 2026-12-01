@@ -9,7 +9,12 @@ import {
 } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
-import type { IdentityEpochStep, IdentityJobRef, IdentityStepProgress } from '../semantic/identity-epoch-contract.ts';
+import type {
+  IdentityEpochStep,
+  IdentityJobRef,
+  IdentityNativeReceipt,
+  IdentityStepProgress,
+} from '../semantic/identity-epoch-contract.ts';
 import { LibraryIdentityWorkAdvanced } from '../semantic/contract/identity-errors.ts';
 import {
   bindSemanticProducerRoles,
