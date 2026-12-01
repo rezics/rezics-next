@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails, ImportEmpty, ImportReturn, ImportTarget } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type { SourceAdmissionOutcome } from '../rich-private-entry/admission';
@@ -57,8 +58,11 @@ function Outcome({
   const reviewedScore = row?.review?.score;
   const targetId = row?.review?.target ?? row?.target;
   return (
-    <li className="rounded-md border p-3" data-mal-outcome={outcome.status} data-mal-row={outcome.row}>
-      <p className="h-auto font-medium [overflow-wrap:anywhere]">{titles.get(outcome.row) ?? `#${outcome.row + 1}`}</p>
+    <ImportBatchItem
+      data-mal-outcome={outcome.status}
+      data-mal-row={outcome.row}
+      title={titles.get(outcome.row) ?? `#${outcome.row + 1}`}
+    >
       <ImportTarget target={targetId} />
       <p>{m.library_mal_row_outcome({ status: malOutcomeLabel(outcome.status) })}</p>
       <p className="text-sm">
@@ -141,7 +145,7 @@ function Outcome({
         <MalCurrentAssignments subjectId={targetId} disabled={busy} />
       ) : null}
       <ImportSourceOutcome outcome={admission} />
-    </li>
+    </ImportBatchItem>
   );
 }
 
@@ -180,7 +184,7 @@ export function MalResultPage({
       <h2 className="text-xl font-semibold">{m.library_import_results()}</h2>
       {result.outcomes.length === 0 && result.remaining.length === 0 ? <ImportEmpty results /> : null}
       {result.stopped ? <p role="status">{m.library_mal_stopped()}</p> : <p role="status">{m.library_mal_partial()}</p>}
-      <ul className="space-y-3">
+      <ImportBatchList>
         {result.outcomes.map((outcome) => {
           const row = rowByIndex.get(outcome.row);
           const target = row?.review?.target;
@@ -204,17 +208,16 @@ export function MalResultPage({
           );
         })}
         {result.remaining.map((row) => (
-          <li
+          <ImportBatchItem
             key={`remaining-${row}`}
-            className="rounded-md border p-3"
             data-mal-outcome="unattempted"
             data-mal-row={row}
+            title={titles.get(row) ?? `#${row + 1}`}
           >
-            <p className="h-auto font-medium [overflow-wrap:anywhere]">{titles.get(row) ?? `#${row + 1}`}</p>
             <p>{m.library_mal_result_unattempted()}</p>
-          </li>
+          </ImportBatchItem>
         ))}
-      </ul>
+      </ImportBatchList>
       <div className="flex flex-wrap gap-3">
         <MalAction type="button" variant="outline" disabled={busy} onClick={onReview}>
           {m.library_mal_return_review()}

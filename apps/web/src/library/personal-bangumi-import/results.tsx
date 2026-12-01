@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportEmpty, ImportTarget } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -25,8 +26,11 @@ function Outcome({
   const acknowledged = outcome.status === 'applied' || outcome.score?.status === 'applied';
   const inspected = !!row?.entryReadback || !!row?.voteReadback;
   return (
-    <li className="rounded-md border p-3" data-bangumi-outcome={outcome.status} data-bangumi-row={outcome.ordinal}>
-      <p className="h-auto font-medium [overflow-wrap:anywhere]">{row?.title ?? `#${outcome.ordinal + 1}`}</p>
+    <ImportBatchItem
+      data-bangumi-outcome={outcome.status}
+      data-bangumi-row={outcome.ordinal}
+      title={row?.title ?? `#${outcome.ordinal + 1}`}
+    >
       <ImportTarget target={row?.target} />
       <p>{bangumiOutcomeLabel(outcome.status)}</p>
       {outcome.applied.length ? (
@@ -54,7 +58,7 @@ function Outcome({
       ) : null}
       {labels ? <BangumiLabelOutcomes panel={labels} /> : null}
       <ImportSourceOutcome outcome={row?.sourceAdmission ?? null} />
-    </li>
+    </ImportBatchItem>
   );
 }
 
@@ -97,7 +101,7 @@ export function BangumiResultPage({
         <p role="status">{m.library_bangumi_partial()}</p>
       )}
       <p className="text-sm text-muted-foreground">{m.library_bangumi_erasure_limit()}</p>
-      <ul className="space-y-3">
+      <ImportBatchList>
         {outcomes.map((outcome) => (
           <Outcome
             key={outcome.ordinal}
@@ -109,19 +113,16 @@ export function BangumiResultPage({
           />
         ))}
         {remaining.map((ordinal) => (
-          <li
+          <ImportBatchItem
             key={`remaining-${ordinal}`}
-            className="rounded-md border p-3"
             data-bangumi-outcome="unattempted"
             data-bangumi-row={ordinal}
+            title={rowsByOrdinal.get(ordinal)?.title ?? `#${ordinal + 1}`}
           >
-            <p className="h-auto font-medium [overflow-wrap:anywhere]">
-              {rowsByOrdinal.get(ordinal)?.title ?? `#${ordinal + 1}`}
-            </p>
             <p>{m.library_bangumi_result_unattempted()}</p>
-          </li>
+          </ImportBatchItem>
         ))}
-      </ul>
+      </ImportBatchList>
       <div className="flex flex-wrap gap-3">
         <BangumiAction type="button" variant="outline" disabled={busy} onClick={onReview}>
           {m.library_bangumi_return_review()}

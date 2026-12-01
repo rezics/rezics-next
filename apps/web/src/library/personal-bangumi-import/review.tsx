@@ -1,4 +1,4 @@
-import { ImportPageNavigation, useImportPageFocus } from '../personal-list-import/page-navigation';
+import { ImportPageNavigation, ImportReviewHeader, useImportPageFocus } from '../personal-list-import/page-navigation';
 import { ImportEmpty } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type { BangumiJourneySnapshot } from './controller';
@@ -44,18 +44,15 @@ export function BangumiReviewPage({
   const reviewed = snap.meta.filter((row) => row.reviewToken).length;
   return (
     <section className="space-y-6" data-bangumi-stage="review">
-      <h2 className="text-xl font-semibold">{m.library_import_review()}</h2>
-      <p className="text-sm text-muted-foreground">{m.library_import_review_help()}</p>
-      <p
-        ref={pageStatus}
-        role="status"
-        tabIndex={-1}
-        className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {snap.count === 0
-          ? m.library_import_retained_page({ shown: snap.page.length })
-          : m.library_bangumi_page_status({ shown: snap.page.length, total: snap.count, after: snap.after + 1 })}
-      </p>
+      <ImportReviewHeader
+        statusRef={pageStatus}
+        help={m.library_import_review_help()}
+        status={
+          snap.count === 0
+            ? m.library_import_retained_page({ shown: snap.page.length })
+            : m.library_bangumi_page_status({ shown: snap.page.length, total: snap.count, after: snap.after + 1 })
+        }
+      />
       {snap.cancelled ? <p role="status">{m.library_bangumi_canceled()}</p> : null}
       {snap.page.length === 0 ? <ImportEmpty /> : null}
       <ul className="space-y-6">

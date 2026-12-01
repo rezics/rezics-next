@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -59,7 +60,7 @@ export function MalConfirmPage({
     <section className="space-y-4" data-mal-stage="confirm">
       <h2 className="text-xl font-semibold">{m.library_import_confirm()}</h2>
       <p>{m.library_mal_confirm_help({ count: ready.length })}</p>
-      <ul className="space-y-3">
+      <ImportBatchList>
         {ready.map((row) => {
           const review = row.review!;
           const draft = drafts[row.index];
@@ -96,8 +97,7 @@ export function MalConfirmPage({
             target && questionId ? voteReadbacks.get(malVoteReadKey(row.index, target, questionId)) : undefined;
           const currentVote = currentVoteLabel(row, score, nativeQuestion?.id, readback);
           return (
-            <li key={row.index} className="rounded-md border p-3">
-              <p className="h-auto font-medium [overflow-wrap:anywhere]">{row.title}</p>
+            <ImportBatchItem key={row.index} title={row.title}>
               <p className="text-sm">
                 {malKindLabel(row.kind)} · {malMatchLabel(row.match, review.skip)}
               </p>
@@ -173,10 +173,10 @@ export function MalConfirmPage({
               <ImportDetails title={m.library_mal_source_evidence_label()}>
                 <ImportSourceEvidence preview={row.sourcePreview ?? malSourcePreview(row)} />
               </ImportDetails>
-            </li>
+            </ImportBatchItem>
           );
         })}
-      </ul>
+      </ImportBatchList>
       <p className="text-sm text-muted-foreground">{m.library_mal_not_vote()}</p>
       <ImportSourceChecks
         prefix="mal"
