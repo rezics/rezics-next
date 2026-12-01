@@ -203,6 +203,20 @@ export function createNativeEconomyMarket(pool: Pool, config: MarketConfig & { b
   const port: EconomyMarketPort = {
     bookId,
     itemHomeId,
+    readOwnedItem: (input) =>
+      request(input, async (_, { item, market }, accountId) => {
+        const { itemId } = input;
+        const owned = await item.readHeldItemListingState({ itemId, holderId: accountId, bookId });
+        if (!owned) throw new ProblemError('not_found');
+        const { generation, marketable, reserved, listingId } = owned;
+        const listing = listingId && /^[0-9a-f]{64}$/.test(listingId) ? await market.readListing(listingId) : null;
+        const bound =
+          listing?.item.homeId === itemHomeId &&
+          listing.item.itemId === itemId &&
+          listing.item.holderId === accountId &&
+          listing.item.generation === BigInt(generation);
+        return { itemId, generation, marketable, reserved, listing: bound ? listingView(listing) : null };
+      }),
     readListing: (input) =>
       request(input, async (_, { market }, accountId) => {
         const listing = await market.readListing(input.listingId);

@@ -27,6 +27,7 @@ const itemHomeId = `http-items:${crypto.randomUUID()}`;
 const marketScope = ['market:read', 'market:list', 'market:buy', 'market:cancel'];
 const base = '/v1/economy/market';
 const tradePath = `${base}/trades`;
+const itemPath = (itemId: string) => `${base}/items/${itemId}`;
 const assetId = 'test-market-credit';
 const price = '9007199254740993';
 let signer: (account: string, scopes: readonly string[]) => Promise<string>;
@@ -141,11 +142,26 @@ const listingCommand = (itemId: string, key: string, amount = price) => ({
 });
 const operation = (key: string, revision = '0') => ({ key, body: { revision } });
 
+async function marketOperations(token: string, accountId: string) {
+  const response = await app.handle(
+    new Request('http://kernel.test/v1/viewerActions', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ resources: [{ type: 'access.account', id: accountId }] }),
+    }),
+  );
+  expect(response.status).toBe(200);
+  const { resources } = await response.json();
+  const account = resources.find((resource: { id: string }) => resource.id === accountId);
+  return account?.viewerActions?.flatMap((action: { operations: string[] }) => action.operations) ?? [];
+}
+
 test('private market trades a separately eligible published release and recovers its native item delivery', async () => {
   const sellerToken = await signer(seller, marketScope);
   const buyerToken = await signer(buyer, marketScope);
   const viewerToken = await signer(viewer, marketScope);
   const readOnly = await signer(seller, ['market:read']);
+  const writeOnly = await signer(seller, ['market:list', 'market:cancel']);
   const ordinaryToken = await signer(ordinary, marketScope);
   const listingRequest = listingCommand('first-item', 'listing');
   const release = { packageId: 'fixtures.open-game', releaseId: '1.0.0' };
@@ -174,6 +190,7 @@ test('private market trades a separately eligible published release and recovers
   // The admitted seller needs a separate eligibility decision for this published release and item.
   expect(await native.custody.registerReleaseItem(registration)).toEqual({ kind: 'not_eligible' });
   expect(await intake.item.registerReleaseItem(registration)).toEqual({ kind: 'not_eligible' });
+  expect((await request(itemPath(registration.itemId), sellerToken)).status).toBe(404);
   expect((await request(`${base}/listings`, sellerToken, listingRequest)).status).toBe(404);
   eligibleItem = registration.itemId;
   expect(
@@ -196,11 +213,30 @@ test('private market trades a separately eligible published release and recovers
   eligibleItem = registration.itemId;
 
   const paths = Object.entries(openApiDocument(app).paths).filter(([path]) => path.startsWith(`${base}/`));
-  expect(paths).toHaveLength(6);
+  expect(paths).toHaveLength(7);
+  expect(openApiDocument(app).paths[`${base}/items/{itemId}`]?.get).toMatchObject({
+    operationId: 'market.read_owned_item',
+    'x-action': 'market:read',
+  });
   for (const [, path] of paths)
     for (const entry of Object.values(path)) {
       expect(entry).toMatchObject({ 'x-exposure': 'gate:economy', security: [{ bearerAuth: [] }] });
     }
+  const ownedPath = itemPath(registration.itemId);
+  const unreserved = { itemId: registration.itemId, generation: '1', marketable: true, reserved: false, listing: null };
+  const owned = await request(ownedPath, readOnly);
+  expect(owned.status).toBe(200);
+  expect(owned.headers.get('cache-control')).toBe('private, no-store');
+  expect(await owned.json()).toEqual(unreserved);
+  expect((await request(ownedPath)).status).toBe(403);
+  expect((await request(ownedPath, ordinaryToken)).status).toBe(403);
+  expect((await request(ownedPath, writeOnly)).status).toBe(403);
+  expect((await request(ownedPath, sellerToken, undefined, closedApp)).status).toBe(503);
+  expect((await request(`${ownedPath}?holderId=${seller}`, viewerToken)).status).toBe(404);
+  expect(await marketOperations(sellerToken, seller)).toEqual(
+    expect.arrayContaining(['market.read_owned_item', 'market.list', 'market.cancel']),
+  );
+  expect(await marketOperations(ordinaryToken, ordinary)).not.toContain('market.read_owned_item');
   expect((await request(`${base}/listings`, undefined, listingRequest)).status).toBe(403);
   expect((await request(`${base}/listings`, ordinaryToken, listingRequest)).status).toBe(403);
   expect((await request(`${base}/listings`, readOnly, listingRequest)).status).toBe(403);
@@ -238,10 +274,18 @@ test('private market trades a separately eligible published release and recovers
     revision: '0',
     status: 'open',
   });
+  expect(await (await request(ownedPath, sellerToken)).json()).toMatchObject({
+    ...unreserved,
+    reserved: true,
+    listing: { listingId, amount: price, revision: '0', status: 'open' },
+  });
+  expect((await request(ownedPath, buyerToken)).status).toBe(404);
 
   await revoke(seller);
   expect((await request(`${listingPath}/purchases`, buyerToken, operation('buy'))).status).toBe(404);
   expect((await request(listingPath, sellerToken)).status).toBe(403);
+  expect((await request(ownedPath, sellerToken)).status).toBe(403);
+  expect(await marketOperations(sellerToken, seller)).not.toContain('market.read_owned_item');
   const unbought = await db.admin.query('SELECT count(*)::int AS n FROM economy.market_trade WHERE book_id=$1', [
     bookId,
   ]);
@@ -259,6 +303,11 @@ test('private market trades a separately eligible published release and recovers
   expect((await request(`${base}/trades/${tradeId}`, viewerToken)).status).toBe(404);
   expect((await request(`${base}/trades/${tradeId}`, ordinaryToken)).status).toBe(403);
   expect((await request(`${base}/trades/${tradeId}`, sellerToken)).status).toBe(200);
+  expect(await (await request(ownedPath, sellerToken)).json()).toMatchObject({
+    ...unreserved,
+    reserved: true,
+    listing: { listingId, revision: '1', status: 'purchased' },
+  });
 
   // The item home delivers after escrow, then loses its acknowledgement to the market worker.
   expect(await native.sweep(8)).toMatchObject({
@@ -304,7 +353,7 @@ test('private market trades a separately eligible published release and recovers
     value: { decisions: [], acknowledged: [], retry: [] },
   });
   expect(await deliver()).toEqual({ kind: 'unproved_work' });
-  expect(await (await request(`${base}/trades/${tradeId}`, buyerToken)).json()).toEqual({
+  const receipt = {
     tradeId,
     listingId,
     status: 'completed',
@@ -312,8 +361,15 @@ test('private market trades a separately eligible published release and recovers
     amount: price,
     fee: '2251799813685248',
     sellerNet: '6755399441055745',
-  });
+  };
+  // Both participants read the settled test-credit receipt. Only the buyer now owns the actual copy.
+  expect((await request(ownedPath, sellerToken)).status).toBe(404);
+  expect(await (await request(ownedPath, buyerToken)).json()).toEqual({ ...unreserved, generation: '2' });
+  expect((await request(`${tradePath}/${tradeId}`, viewerToken)).status).toBe(404);
   for (const token of [buyerToken, sellerToken]) {
+    const exact = await request(`${tradePath}/${tradeId}`, token);
+    expect(exact.status).toBe(200);
+    expect(await exact.json()).toEqual(receipt);
     const audit = await request(tradePath, token);
     expect(audit.status).toBe(200);
     expect(audit.headers.get('cache-control')).toBe('private, no-store');
@@ -454,6 +510,7 @@ test('participants page private receipts by exact start time and trade ID within
 test('listing cancellation stays with the current seller and replays without another custody release', async () => {
   const sellerToken = await signer(seller, marketScope);
   const viewerToken = await signer(viewer, marketScope);
+  const ownedPath = itemPath('second-item');
   expect(await native.custody.register({ itemId: 'second-item', holderId: seller, marketable: true })).toMatchObject({
     kind: 'ok',
   });
@@ -461,6 +518,10 @@ test('listing cancellation stays with the current seller and replays without ano
   expect(posted.status).toBe(200);
   const { listingId } = (await posted.json()) as { listingId: string };
   const listingPath = `${base}/listings/${listingId}`;
+  expect(await (await request(ownedPath, sellerToken)).json()).toMatchObject({
+    reserved: true,
+    listing: { listingId, revision: '0', status: 'open' },
+  });
   expect((await request(`${listingPath}/cancel`, viewerToken, operation('cancel'))).status).toBe(404);
   expect(await (await request(`${listingPath}/cancel`, sellerToken, operation('cancel'))).json()).toEqual({
     listingId,
@@ -470,9 +531,57 @@ test('listing cancellation stays with the current seller and replays without ano
   });
   expect((await request(`${listingPath}/cancel`, sellerToken, operation('different'))).status).toBe(422);
   expect((await request(listingPath, viewerToken)).status).toBe(404);
+  expect(await (await request(ownedPath, sellerToken)).json()).toMatchObject({
+    reserved: true,
+    listing: { listingId, revision: '1', status: 'cancelled' },
+  });
   expect((await native.sweep(8)).acknowledged).toEqual([`market:cancel:${listingId}`]);
   expect((await native.sweep(8)).acknowledged).toEqual([]);
+  expect(await (await request(ownedPath, sellerToken)).json()).toMatchObject({ reserved: false, listing: null });
   expect(await (await request(listingPath, sellerToken)).json()).toMatchObject({ status: 'cancelled' });
+});
+
+test('an owner reads exact market eligibility and a hold without learning another book or item home', async () => {
+  const token = await signer(seller, marketScope);
+  const itemId = 'unmarketable-item';
+  const otherItem = 'held-in-another-book';
+  const otherBook = `book:${crypto.randomUUID()}`;
+  const otherHome = `items:${crypto.randomUUID()}`;
+  const remote = marketFor({ bookId, itemHomeId: otherHome });
+  expect(await remote.custody.register({ itemId, holderId: seller, marketable: true })).toMatchObject({ kind: 'ok' });
+  expect((await request(itemPath(itemId), token)).status).toBe(404);
+  expect(await native.custody.register({ itemId, holderId: seller, marketable: false })).toMatchObject({ kind: 'ok' });
+  expect(await (await request(itemPath(itemId), token)).json()).toEqual({
+    itemId,
+    generation: '1',
+    marketable: false,
+    reserved: false,
+    listing: null,
+  });
+  expect(await native.custody.register({ itemId: otherItem, holderId: seller, marketable: true })).toMatchObject({
+    kind: 'ok',
+  });
+  expect(
+    await native.custody.reserveListing({
+      itemId: otherItem,
+      bookId: otherBook,
+      listingId: 'existing-hold',
+      holderId: seller,
+      generation: 1n,
+      reservationId: 'existing-hold',
+      protectedUntil: BigInt(Date.now()) + 60_000n,
+    }),
+  ).toMatchObject({ kind: 'ok' });
+  const owned = { itemId: otherItem, generation: '1', marketable: true, reserved: true, listing: null };
+  expect(await (await request(itemPath(otherItem), token)).json()).toEqual(owned);
+
+  // An expired, unprepared reservation no longer blocks a new listing.
+  const aged = await db.admin.query(
+    'UPDATE economy.market_item_listing SET protected_until = 1 WHERE home_id = $1 AND book_id = $2 AND listing_id = $3',
+    [itemHomeId, otherBook, 'existing-hold'],
+  );
+  expect(aged.rowCount).toBe(1);
+  expect(await (await request(itemPath(otherItem), token)).json()).toEqual({ ...owned, reserved: false });
 });
 
 test('market configuration has no default and requires complete owner and fee bindings', () => {

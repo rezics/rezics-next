@@ -11,6 +11,9 @@ export type EconomyAdmission = {
   spot: boolean;
   items: boolean;
   buyItem: boolean;
+  readOwnedItem: boolean;
+  listItem: boolean;
+  cancelListing: boolean;
   prediction: boolean;
   placePrediction?: boolean;
   place: boolean;
@@ -46,6 +49,9 @@ async function admission(client: KernelClient, subject: string): Promise<Economy
     spot: operations.has('spot.list_instruments'),
     items: operations.has('market.read_listings'),
     buyItem: operations.has('market.buy'),
+    readOwnedItem: operations.has('market.read_owned_item'),
+    listItem: operations.has('market.list'),
+    cancelListing: operations.has('market.cancel'),
     prediction: operations.has('prediction.read_market'),
     ...(operations.has('prediction.place_order') ? { placePrediction: true } : {}),
     place: operations.has('spot.place_order'),
@@ -103,6 +109,32 @@ async function items(client: KernelClient, search: MarketSearch) {
   return { listings, trades, selected };
 }
 
+function missingRecord(error: unknown) {
+  if (error instanceof EconomyReadFailure && error.status === 404) return null;
+  throw error;
+}
+
+async function seller(client: KernelClient, search: MarketSearch) {
+  if (!search.item) return { ownedItem: { kind: 'none' }, cancelledListing: null } as const;
+  const market = client.economy.market;
+  const item = await market.items({ itemId: search.item }).get({ fetch }).then(resultData).catch(missingRecord);
+  if (!item || item.itemId !== search.item) return { ownedItem: { kind: 'missing' }, cancelledListing: null } as const;
+  const listing =
+    search.cancelledListing && item.listing?.listingId !== search.cancelledListing
+      ? await market
+          .listings({ listingId: search.cancelledListing })
+          .get({ fetch })
+          .then(resultData)
+          .catch(missingRecord)
+      : null;
+  // A cancelled listing is visible only to its seller. An open listing is visible to every admitted buyer.
+  const cancelledListing =
+    listing?.status === 'cancelled' && listing.itemId === item.itemId && listing.listingId === search.cancelledListing
+      ? listing
+      : null;
+  return { ownedItem: { kind: 'ready', item }, cancelledListing } as const;
+}
+
 async function prediction(client: KernelClient, marketId: string) {
   return resultData(await client.economy.prediction({ marketId }).get({ fetch }));
 }
@@ -111,11 +143,12 @@ export type PredictionViewData = Awaited<ReturnType<typeof prediction>>;
 export type WalletViewData = Awaited<ReturnType<typeof wallet>>;
 export type SpotViewData = Awaited<ReturnType<typeof spot>>;
 export type ItemViewData = Awaited<ReturnType<typeof items>>;
+export type SellerViewData = Awaited<ReturnType<typeof seller>>;
 export type EconomyPage =
   | { kind: 'wallet'; admission: EconomyAdmission; data: WalletViewData }
   | { kind: 'spot'; admission: EconomyAdmission; data: SpotViewData }
   | { kind: 'prediction'; admission: EconomyAdmission; data: PredictionViewData }
-  | { kind: 'items'; admission: EconomyAdmission; data: ItemViewData }
+  | { kind: 'items'; admission: EconomyAdmission; data: ItemViewData; seller: SellerViewData | null }
   | { kind: 'denied' | 'missing' | 'unavailable' };
 
 export async function readEconomy(
@@ -136,7 +169,11 @@ export async function readEconomy(
     }
     if (destination.search.panel === 'items' || (!allowed.spot && allowed.items)) {
       if (!allowed.items) return { kind: 'denied' };
-      return { kind: 'items', admission: allowed, data: await items(client, destination.search) };
+      const [data, owned] = await Promise.all([
+        items(client, destination.search),
+        allowed.readOwnedItem ? seller(client, destination.search) : null,
+      ]);
+      return { kind: 'items', admission: allowed, data, seller: owned };
     }
     if (!allowed.spot) return { kind: 'denied' };
     return { kind: 'spot', admission: allowed, data: await spot(client, destination.search) };
@@ -153,9 +190,12 @@ export async function runEconomyCommand(client: KernelClient, command: EconomyCo
     const result = await sendCommand(client, command);
     if (!result.error && result.data) {
       if ('tradeId' in result.data) return { kind: 'accepted', id: result.data.tradeId };
+      if ('listingId' in result.data) return { kind: 'accepted', id: result.data.listingId };
       if ('orderId' in result.data) return { kind: 'accepted', id: result.data.orderId };
       if (command.kind === 'place-prediction') return { kind: 'accepted', id: command.market };
     }
+    if (result.status === 404 && (command.kind === 'list-item' || command.kind === 'cancel-listing'))
+      return { kind: 'rejected' };
     if ([401, 403, 404].includes(result.status)) return { kind: 'denied' };
     if ([409, 422].includes(result.status)) return { kind: 'conflict' };
     if (result.status === 400) return { kind: 'rejected' };
@@ -166,6 +206,20 @@ export async function runEconomyCommand(client: KernelClient, command: EconomyCo
 }
 
 function sendCommand(client: KernelClient, command: EconomyCommand) {
+  if (command.kind === 'list-item') {
+    return client.economy.market.listings.post(
+      { itemId: command.item, generation: command.generation, assetId: command.asset, amount: command.amount },
+      { headers: { 'idempotency-key': JSON.stringify(command.key) }, fetch },
+    );
+  }
+  if (command.kind === 'cancel-listing') {
+    return client.economy.market
+      .listings({ listingId: command.listing })
+      .cancel.post(
+        { revision: command.revision },
+        { headers: { 'idempotency-key': JSON.stringify(command.key) }, fetch },
+      );
+  }
   if (command.kind === 'buy-item') {
     return client.economy.market
       .listings({ listingId: command.listing })

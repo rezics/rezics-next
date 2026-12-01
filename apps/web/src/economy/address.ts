@@ -17,10 +17,12 @@ export type MarketSearch = {
   listings?: string;
   receipts?: string;
   receipt?: string;
+  item?: string;
+  cancelledListing?: string;
 };
 export type EconomyDestination = { kind: 'wallet'; search: WalletSearch } | { kind: 'market'; search: MarketSearch };
 
-const assetId = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+const nativeId = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const transactionId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const marketId = /^[a-f0-9]{64}$/;
 const spotId = /^[A-Za-z0-9_-]{1,64}$/;
@@ -39,8 +41,12 @@ export function isMarketId(value: unknown): value is string {
   return typeof value === 'string' && marketId.test(value);
 }
 
+export function isNativeEconomyId(value: unknown): value is string {
+  return typeof value === 'string' && nativeId.test(value);
+}
+
 export function isPredictionMarketId(value: unknown): value is string {
-  return typeof value === 'string' && assetId.test(value);
+  return isNativeEconomyId(value);
 }
 
 function cursor(value: unknown) {
@@ -49,10 +55,10 @@ function cursor(value: unknown) {
 
 export function walletSearch(value: Record<string, unknown>): WalletSearch {
   const { asset, after, before, operation, transaction } = value;
-  const walletAsset = typeof asset === 'string' && assetId.test(asset) ? asset : undefined;
+  const walletAsset = isNativeEconomyId(asset) ? asset : undefined;
   return {
     ...(walletAsset ? { asset: walletAsset } : {}),
-    ...(typeof after === 'string' && assetId.test(after) ? { after } : {}),
+    ...(isNativeEconomyId(after) ? { after } : {}),
     ...(isPositiveUnits(before) ? { before } : {}),
     ...(typeof operation === 'string' && operation.length <= 255 && operation ? { operation } : {}),
     ...(walletAsset && typeof transaction === 'string' && transactionId.test(transaction) ? { transaction } : {}),
@@ -69,7 +75,13 @@ export function marketSearch(value: Record<string, unknown>): MarketSearch {
   const search: MarketSearch = panel === 'items' ? { panel } : {};
   if (isSpotId(instrument)) search.instrument = instrument;
   if (search.instrument && isSpotId(order)) search.order = order;
-  if (panel === 'items' && isMarketId(value.receipt)) search.receipt = value.receipt;
+  if (panel === 'items') {
+    if (isMarketId(value.receipt)) search.receipt = value.receipt;
+    if (isNativeEconomyId(value.item)) {
+      search.item = value.item;
+      if (isMarketId(value.cancelledListing)) search.cancelledListing = value.cancelledListing;
+    }
+  }
   for (const name of ['instruments', 'orders', 'fills', 'trades', 'listings', 'receipts'] as const) {
     const position = value[name];
     if (typeof position === 'string' && cursor(position)) search[name] = position;

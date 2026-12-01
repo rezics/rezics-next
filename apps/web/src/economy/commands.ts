@@ -1,4 +1,4 @@
-import { isMarketId, isPositiveUnits, isPredictionMarketId, isSpotId } from './address';
+import { isMarketId, isNativeEconomyId, isPositiveUnits, isPredictionMarketId, isSpotId } from './address';
 
 type OrderSide = 'buy' | 'sell';
 
@@ -12,6 +12,8 @@ export type PlaceOrder = {
 };
 export type CancelOrder = { kind: 'cancel'; instrument: string; order: string };
 export type BuyItem = { kind: 'buy-item'; listing: string; revision: string; key: string };
+type ListItem = { kind: 'list-item'; item: string; generation: string; asset: string; amount: string; key: string };
+type CancelListing = { kind: 'cancel-listing'; item: string; listing: string; revision: string; key: string };
 type PlacePrediction = {
   kind: 'place-prediction';
   market: string;
@@ -19,24 +21,53 @@ type PlacePrediction = {
   stake: string;
   expectedOpposingStake: string;
 };
-export type EconomyCommand = PlaceOrder | CancelOrder | BuyItem | PlacePrediction;
+export type SellerCommand = ListItem | CancelListing;
+type RetainedCommand = PlaceOrder | BuyItem | SellerCommand;
+export type EconomyCommand = RetainedCommand | CancelOrder | PlacePrediction;
 export type CommandOutcome =
   | { kind: 'accepted'; id: string }
   | { kind: 'denied' | 'rejected' | 'conflict' | 'uncertain' };
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
+function isCommandKey(value: unknown): value is string {
+  return typeof value === 'string' && uuid.test(value);
+}
+
+function isRevision(value: unknown): value is string {
+  return value === '0' || isPositiveUnits(value);
+}
+
+function readSellerCommand(value: object, kind: SellerCommand['kind']): SellerCommand | null {
+  if (!('item' in value) || !isNativeEconomyId(value.item) || !('key' in value) || !isCommandKey(value.key))
+    return null;
+  const { item, key } = value;
+  if (kind === 'cancel-listing') {
+    return 'listing' in value && isMarketId(value.listing) && 'revision' in value && isRevision(value.revision)
+      ? { kind, item, key, listing: value.listing, revision: value.revision }
+      : null;
+  }
+  return 'asset' in value &&
+    isNativeEconomyId(value.asset) &&
+    'generation' in value &&
+    isPositiveUnits(value.generation) &&
+    'amount' in value &&
+    isPositiveUnits(value.amount)
+    ? { kind, item, key, asset: value.asset, generation: value.generation, amount: value.amount }
+    : null;
+}
+
 export function readCommand(value: unknown): EconomyCommand | null {
   if (!value || typeof value !== 'object' || !('kind' in value)) return null;
+  if (value.kind === 'list-item' || value.kind === 'cancel-listing') return readSellerCommand(value, value.kind);
   if (
     value.kind === 'buy-item' &&
     'listing' in value &&
     isMarketId(value.listing) &&
     'revision' in value &&
-    (value.revision === '0' || isPositiveUnits(value.revision)) &&
+    isRevision(value.revision) &&
     'key' in value &&
-    typeof value.key === 'string' &&
-    uuid.test(value.key)
+    isCommandKey(value.key)
   )
     return { kind: 'buy-item', listing: value.listing, revision: value.revision, key: value.key };
   if (
@@ -64,8 +95,7 @@ export function readCommand(value: unknown): EconomyCommand | null {
   if (
     value.kind === 'place' &&
     'key' in value &&
-    typeof value.key === 'string' &&
-    uuid.test(value.key) &&
+    isCommandKey(value.key) &&
     'side' in value &&
     (value.side === 'buy' || value.side === 'sell') &&
     'price' in value &&
@@ -85,16 +115,17 @@ export function readCommand(value: unknown): EconomyCommand | null {
 }
 
 /** Keep one exact unacknowledged command of each kind per viewer across tab reloads. */
-export function pendingCommand<Kind extends 'place' | 'buy-item'>(subject: string, kind: Kind, storage?: Storage) {
-  type Command = Extract<PlaceOrder | BuyItem, { kind: Kind }>;
+export function pendingCommand<Kind extends RetainedCommand['kind']>(subject: string, kind: Kind, storage?: Storage) {
+  type Command = Extract<RetainedCommand, { kind: Kind }>;
   const key = `rezics:economy:${kind}:${subject}`;
+  const matches = (command: EconomyCommand | null): command is Command => command?.kind === kind;
   return {
     read(): Command | null {
       try {
         const text = (storage ?? window.sessionStorage).getItem(key);
         if (!text) return null;
         const command = readCommand(JSON.parse(text));
-        return command?.kind === kind ? (command as Command) : null;
+        return matches(command) ? command : null;
       } catch {
         return null;
       }

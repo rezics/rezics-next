@@ -137,6 +137,16 @@ The item home accepts intake only with a published exact Launcher package and re
 commit and license, and a matching custody decision. The source snapshot follows the copy through ownership
 generations. Launcher withdrawal prevents new intake once the exact release ceases to be published. An accepted
 trade completes from its retained custody decision and ledger reservations. Free release installation uses Launcher.
+
+In the private Web Item Market, a seller enters the exact custody item ID. Under `market:read`,
+`GET /v1/economy/market/items/:itemId` returns the current holder's generation, marketability, and reservation state.
+It includes the active reservation's listing when it binds that holder and generation in the configured market.
+The read checks current direct Economy admission. Missing items and items held by another account have the same result.
+The seller submits the current generation, payment asset ID and exact integer price under `market:list`. To cancel
+an open listing, the seller submits its exact listing ID and revision under `market:cancel`. The market checks
+the current custody and listing state on each command. A retry retains the original command key and operands.
+The seller's trade receipt remains available through the private trade views after ownership transfers.
+
 Under `market:read`, `GET /v1/economy/market/listings` lists open, unexpired published offers in the configured book
 and item home. Return the terms a buyer can see on the individual listing, ordered by earliest expiry with a stable
 listing-ID tie break. Bind the bounded continuation to the requesting account and market. A purchase rechecks the
@@ -145,6 +155,19 @@ Under `market:read`, `GET /v1/economy/market/trades` lists receipts for the curr
 the configured book and item home. Return the same private receipt fields as the individual trade view, with the
 purchase start time for ordering. Include preparing, committing, aborting, completed and aborted trades. Order newest
 first with a stable trade-ID tie break. Bind the bounded continuation to the requesting account and market.
+
+### Read one owned market item
+
+- Touches: The direct account grant, the custody item keyed by home and item ID, at most one active reservation for
+  that item, and the exact listing when its reservation belongs to the configured market.
+- Bound: One item and one current reservation checked through the custody primary key and active-reservation
+  unique index, plus at most one exact listing lookup.
+- Growth check: Hold the target item, holder, reservation and listing fixed while growing unrelated custody items
+  and closed reservations. The indexed probes must keep examining the same target neighborhood. Repeat for a
+  missing ID and a different admitted account.
+
+### Spot orders and fills
+
 Matching follows price-time priority with stable fill identities and protected allocations for partial fills. A bounded
 step can resume before crossing subsequent instructions. A canceled order frees only its unallocated remainder.
 The native worker schedules bounded spot work for the configured book and node. Market settlement also requires the

@@ -17,6 +17,14 @@ export const Route = createFileRoute('/economy/market')({
   head: ({ match }) =>
     pageHead({ title: m.economy_market(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: function EconomyMarketRoute() {
-    return <EconomyCurrent destination={{ kind: 'market', search: Route.useSearch() }} locale={getLocale()} />;
+    const search = Route.useSearch();
+    const navigate = Route.useNavigate();
+    return (
+      <EconomyCurrent
+        destination={{ kind: 'market', search }}
+        locale={getLocale()}
+        navigateMarket={(next) => void navigate({ search: next })}
+      />
+    );
   },
 });
