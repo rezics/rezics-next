@@ -126,12 +126,11 @@ export async function retainLibraryEarlyTombstoneTicket(
     sequence,
     context,
   } = input;
+  if (scope !== 'collection-source' || sourceIdentity.scope !== 'private_builtin') return false;
   const home = identityJobPartition(job);
   const accountRoute = routeOf(sourceIdentity.accountId);
   const collectionRoute = routeOf(sourceIdentity.collectionId);
   if (
-    scope !== 'collection-source' ||
-    sourceIdentity.scope !== 'private_builtin' ||
     sourceIdentity.incarnation !== `${sourceIdentity.collectionId}:everything` ||
     sourceIdentity.collectionId !== builtinCollectionId(sourceIdentity.accountId, { kind: 'everything' }) ||
     accountRoute === null ||
