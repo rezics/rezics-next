@@ -28,8 +28,10 @@ export function shellFollowDestination(follow: FollowEdge): ShellCommunity | nul
     !target ||
     !('label' in target) ||
     !target.label ||
+    target.id !== follow.targetId ||
     !destination ||
     (destination.kind !== 'realm' && destination.kind !== 'zone') ||
+    (destination.kind === 'zone' && destination.zoneId !== follow.targetId) ||
     follow.targetType !== (destination.kind === 'zone' ? 'zone' : 'space')
   )
     return null;
