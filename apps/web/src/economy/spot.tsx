@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { economyHref, walletStatementEntryHref, type MarketSearch } from './address';
 import { formatEconomyAmount } from './amount';
@@ -12,6 +12,89 @@ type Selection = NonNullable<SpotViewData['selected']>;
 type Order = NonNullable<Selection['order']>;
 type Fill = NonNullable<Selection['fills']>['fills'][number];
 type Instrument = Selection['instrument'];
+type Quote = Selection['quote'];
+
+function SpotDepthSide({
+  title,
+  empty,
+  levels,
+  locale,
+  unitsId,
+}: {
+  title: string;
+  empty: string;
+  levels: Quote['bids'];
+  locale: string;
+  unitsId: string;
+}) {
+  return (
+    <table aria-describedby={unitsId} className="w-full min-w-0 table-fixed text-sm">
+      <caption className="pb-2 text-start font-semibold">{title}</caption>
+      <thead className="border-b text-muted-foreground">
+        <tr>
+          <th scope="col" className="w-2/5 py-1.5 pe-2 text-start font-normal">
+            {m.economy_spot_depth_price()}
+          </th>
+          <th scope="col" className="py-1.5 text-end font-normal">
+            {m.economy_spot_depth_remaining_lots()}
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y">
+        {levels.length === 0 ? (
+          <tr>
+            <td colSpan={2} className="py-2 text-muted-foreground">
+              {empty}
+            </td>
+          </tr>
+        ) : (
+          levels.map(({ price, remainingLots }) => (
+            <tr key={price} className="tabular-nums">
+              <td className="wrap-anywhere py-1.5 pe-2 align-top">{formatEconomyAmount(locale, price)}</td>
+              <td className="wrap-anywhere py-1.5 text-end align-top">{formatEconomyAmount(locale, remainingLots)}</td>
+            </tr>
+          ))
+        )}
+      </tbody>
+    </table>
+  );
+}
+
+function SpotDepth({ quote, quoteAssetId, locale }: { quote: Quote; quoteAssetId: string; locale: string }) {
+  const titleId = useId();
+  const unitsId = useId();
+  return (
+    <section aria-labelledby={titleId} className="space-y-2 border-t pt-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 id={titleId} className="font-semibold">
+          {m.economy_spot_depth_heading()}
+        </h3>
+        <p className="wrap-anywhere text-sm text-muted-foreground tabular-nums">
+          {m.economy_spot_depth_revision({ revision: formatEconomyAmount(locale, quote.revision) })}
+        </p>
+      </div>
+      <p id={unitsId} className="wrap-anywhere text-sm text-muted-foreground">
+        {m.economy_price_units({ asset: quoteAssetId })}
+      </p>
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <SpotDepthSide
+          title={m.economy_spot_depth_bids()}
+          empty={m.economy_empty_bid()}
+          levels={quote.bids}
+          locale={locale}
+          unitsId={unitsId}
+        />
+        <SpotDepthSide
+          title={m.economy_spot_depth_asks()}
+          empty={m.economy_empty_ask()}
+          levels={quote.asks}
+          locale={locale}
+          unitsId={unitsId}
+        />
+      </div>
+    </section>
+  );
+}
 
 function orderState(order: Order) {
   switch (order.status) {
@@ -210,9 +293,7 @@ export function SpotView({
                   [m.economy_taker_fee(), m.economy_basis_points({ units: units(selected.instrument.takerFeeBps) })],
                 ]}
               />
-              <p className="text-sm text-muted-foreground">
-                {m.economy_price_units({ asset: selected.instrument.quoteAssetId })}
-              </p>
+              <SpotDepth quote={selected.quote} quoteAssetId={selected.instrument.quoteAssetId} locale={locale} />
             </EconomySection>
             {admission.place && (
               <EconomySection title={m.economy_new_order()}>
