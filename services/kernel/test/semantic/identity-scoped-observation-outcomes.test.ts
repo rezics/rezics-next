@@ -19,7 +19,6 @@ import { libraryIdentityRoles } from '../../src/library/owner-identity.ts';
 import { stepOwnerIndex } from '../../src/library/owner-index.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { runOperationalTransaction } from '../../src/command/operational.ts';
-import { createWorkClient } from '../../src/work/client.ts';
 import {
   advanceScheduledIdentityScopeRepair,
   createIdentityScopedObservations,
@@ -43,6 +42,7 @@ import {
   withIdentitySourceConsumerMaintenance,
 } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import type { IdentityScopeKey, IdentityScopeObservation } from '../../src/semantic/identity-scope-types.ts';
+import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
 import { epochFixture, digest, release, type EpochFixture } from './support/identity-epoch.ts';
 import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
 
@@ -71,7 +71,7 @@ const logicalSourceWork = () => {
 };
 
 async function indexLogicalEverything(f: EpochFixture, account: string) {
-  const client = await createWorkClient(f.pool.options.connectionString!, f.pool);
+  const client = await createNativeLibraryWorkClient(f.pool);
   try {
     const partition = partitionOf(routeOf(account)!);
     for (let page = 0; page < 8; page++) {
