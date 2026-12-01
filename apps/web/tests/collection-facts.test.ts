@@ -10,7 +10,7 @@ import definitions from '../src/kernel/recorded/definitions-release.json';
 import { parseListPresentation } from '@rezics/ui/cover';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionReadMembers } = await import('../src/library/collection-page');
+const { CollectionReadMembers } = await import('../src/library/collection-reading');
 
 const collectionId = '00000000-0000-4000-8000-000000000001';
 const stamp = '2026-10-31T00:00:00.000Z';

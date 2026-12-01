@@ -7,7 +7,7 @@ import { collectionComparisonFacts, collectionComparisonHref } from '../src/libr
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionReadMembers } = await import('../src/library/collection-page');
+const { CollectionReadMembers } = await import('../src/library/collection-reading');
 const { CollectionMemberOccurrenceDetails } = await import('../src/library/collection-member-details');
 const { CollectionMemberList } = await import('../src/library/collection-editor');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

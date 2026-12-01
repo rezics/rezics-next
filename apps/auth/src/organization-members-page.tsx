@@ -18,6 +18,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { AuthButton as Button } from './button';
 import { AuthPage } from './frame';
+import { AuthNativeDepartureDialog } from './auth-native-departure-dialog';
 import { PasswordInput } from './password-input';
 import { loadAccountSession } from './account-operations';
 import { MembershipRecoveryView } from './membership-recovery-view';
@@ -97,41 +98,6 @@ export function OrganizationMembersPage({ organizationId }: { organizationId: st
 function MembershipNavigation({ choose }: { choose: () => Promise<boolean> }) {
   useBlocker({ shouldBlockFn: async () => !(await choose()), enableBeforeUnload: false });
   return null;
-}
-function DepartureChoice({ answer, focusFallback }: { answer: (leave: boolean) => void; focusFallback: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const stay = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    dialog.current?.showModal();
-    stay.current?.focus();
-    return () => {
-      if (previous?.isConnected) previous.focus();
-      else focusFallback();
-    };
-  }, [focusFallback]);
-  return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="membership-departure"
-      onCancel={(event) => {
-        event.preventDefault();
-        answer(false);
-      }}
-      className="rounded-md border bg-background p-6 text-foreground"
-    >
-      <h2 id="membership-departure">{m.auth_members_departure()}</h2>
-      <p>{m.auth_account_operation_leave_notice()}</p>
-      <div className="mt-4 flex gap-2">
-        <Button ref={stay} type="button" onClick={() => answer(false)}>
-          {m.auth_members_stay()}
-        </Button>
-        <Button type="button" variant="outline" onClick={() => answer(true)}>
-          {m.auth_members_leave()}
-        </Button>
-      </div>
-    </dialog>
-  );
 }
 function MembershipReview({ organizationId }: { organizationId: string }) {
   const router = useRouter({ warn: false });
@@ -823,7 +789,17 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
         </a>
       )}
       {router ? <MembershipNavigation choose={choose} /> : null}
-      {departing ? <DepartureChoice answer={answer} focusFallback={focusRecovery} /> : null}
+      {departing ? (
+        <AuthNativeDepartureDialog
+          title={m.auth_members_departure()}
+          description={m.auth_account_operation_leave_notice()}
+          stayLabel={m.auth_members_stay()}
+          leaveLabel={m.auth_members_leave()}
+          focusFallback={focusRecovery}
+          onStay={() => answer(false)}
+          onLeave={() => answer(true)}
+        />
+      ) : null}
       <OrganizationMembershipReturnView
         history={history}
         retired={revoked}

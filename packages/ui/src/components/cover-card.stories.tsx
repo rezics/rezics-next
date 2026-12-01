@@ -147,6 +147,62 @@ export const Row: Story = {
   },
 };
 
+function FixedWorkShelf() {
+  const [short, setShort] = useState(false);
+  return (
+    <div className="max-w-lg space-y-4">
+      <CoverRow
+        ratio={ratio}
+        label="Selected works"
+        layout="container"
+        navigation={{ previous: 'Previous works', next: 'Next works', placement: 'before' }}
+      >
+        {short ? cards().slice(0, 1) : cards()}
+      </CoverRow>
+      <button type="button" onClick={() => setShort((value) => !value)}>
+        {short ? 'Show all works' : 'Show one work'}
+      </button>
+    </div>
+  );
+}
+
+export const FixedShelf: Story = {
+  name: 'Fixed Work Shelf',
+  render: () => <FixedWorkShelf />,
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const row = canvas.getByRole('region', { name: 'Selected works' });
+    const previous = canvas.getByRole('button', { name: 'Previous works' });
+    const next = canvas.getByRole('button', { name: 'Next works' });
+    const before = within(row)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'));
+    await expect(previous).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(next).not.toHaveAttribute('aria-disabled', 'true'));
+    await expect(next).toHaveAttribute('aria-controls', row.id);
+
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(row.scrollLeft).toBeGreaterThan(0));
+    await expect(next).toHaveFocus();
+    await waitFor(() => expect(previous).not.toHaveAttribute('aria-disabled', 'true'));
+    await userEvent.click(previous);
+    await waitFor(() => expect(Math.abs(row.scrollLeft)).toBeLessThanOrEqual(1));
+    await expect(previous).toHaveFocus();
+    expect(
+      within(row)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(before);
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Show one work' }));
+    await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'true'));
+    await expect(previous).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(canvas.getByRole('button', { name: 'Show all works' }));
+    await waitFor(() => expect(next).not.toHaveAttribute('aria-disabled', 'true'));
+  },
+};
+
 export const Shelf: Story = {
   name: 'Configurable grid density',
   args: { density: 'medium' },

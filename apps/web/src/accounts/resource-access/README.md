@@ -17,6 +17,11 @@ The [quality findings](../../../../../docs/research/quality-round3-backlog.md#re
 are supporting source/visual evidence with the report's capture limits; they do not establish this journey's native,
 browser or visual acceptance.
 
+Revocation and owner transfer use the [account confirmation dialog](../confirmation-dialog.tsx).
+Each view supplies the current grant and actor facts, and keeps the callback that validates and submits its exact
+command. Escape or Cancel closes the review. The Resource Access Lost Response and Owner Transfer stories
+exercise the mounted confirmation and its initial Cancel focus with synthetic responses.
+
 ## Current requests and recovery
 
 Decision: use the existing account ten-second deadline for each native request, with fifteen-second review,
