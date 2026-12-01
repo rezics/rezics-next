@@ -1,5 +1,4 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { EmptyState } from '@rezics/ui/empty-state';
 import { createContext, useContext, type ComponentProps, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -14,6 +13,7 @@ import { nativeTypeListPage, type NativeTypeListPage } from './type-list-page-ad
 import { subjectHref } from '../../subject/subject-href';
 import { admittedCatalogueWorkId } from '../feed/home-work-library/contract';
 import { HomeWorkLibraryAction, useHomeWorkLibraryEnabled } from '../feed/home-work-library/view';
+import { ResultEmptyState } from '../../search/result-empty-state';
 
 export const TypeListContext = createContext<{
   target?: TypeListTarget;
@@ -248,11 +248,10 @@ function TypeListWindow({
           memberCatalogue={Object.fromEntries(page.subjects.map((hit) => [hit.id, hit.catalogue]))}
         />
       ) : (
-        <EmptyState
-          title={page.next ? m.public_read_sparse({}, options) : m.search_no_results({}, options)}
+        <ResultEmptyState
+          locale={presentation.value.locale}
           headingLevel={presentation.preview ? 3 : 2}
-          density="compact"
-          role="status"
+          continuation={!!nextHref}
         />
       )}
       {nextHref && (
