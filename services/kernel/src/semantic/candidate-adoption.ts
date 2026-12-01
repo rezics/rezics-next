@@ -22,7 +22,10 @@ import changeCurrentFacts from './change-current-facts.sql';
 import readAdoptionSubject from './candidates-read-adoption-subject.sql';
 import readHiddenIds from './candidates-read-hidden-ids.sql';
 import readSlotCandidate from './candidates-read-slot-candidate.sql';
-import { reserveSelectedFollowsAdoption } from './selected-follows-adoption-reservation.ts';
+import {
+  reserveSelectedFollowsAdoption,
+  stagedFollowsReservationEnabled,
+} from './selected-follows-adoption-reservation.ts';
 import {
   currentAcceptance,
   expandSlot,
@@ -63,6 +66,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       clock: options.clock,
     },
     async (tx, { transactionId }) => {
+      const initialSourceSet = stagedFollowsReservationEnabled(pool) ? null : await beginSemanticRecordSourceSet(tx);
       const subject = listed(await readAdoptionSubject.run(tx, { route, subject_id: options.subject }))[0];
       if (!subject) throw new SubjectNotFoundError();
       if (await redirectOf(tx, options.subject)) throw new EditorialConflictError();
@@ -108,6 +112,9 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
         if (routeOf(entry.candidate) !== route || !supported || hiddenCandidates.has(entry.candidate))
           throw new SubjectInputError([{ pointer: `/selection/${index}/candidate`, code: 'unsupported' }]);
       }
+      if (initialSourceSet)
+        for (const entry of options.selection)
+          await collectSemanticCandidateSource(tx, options.subject, entry.candidate);
       const seen = new Set<string>();
       for (const [index, entry] of options.selection.entries()) {
         if (seen.has(entry.candidate))
@@ -121,8 +128,10 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
         throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
 
       const finishFollowsReservation = await reserveSelectedFollowsAdoption(tx, options);
-      const sourceSet = await beginSemanticRecordSourceSet(tx);
-      for (const entry of options.selection) await collectSemanticCandidateSource(tx, options.subject, entry.candidate);
+      const sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));
+      if (!initialSourceSet)
+        for (const entry of options.selection)
+          await collectSemanticCandidateSource(tx, options.subject, entry.candidate);
       const publicationBefore =
         options.context === GLOBAL_CONTEXT
           ? await subjectPageSlot(

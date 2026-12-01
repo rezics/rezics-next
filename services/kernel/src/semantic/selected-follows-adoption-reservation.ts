@@ -28,6 +28,10 @@ export function installStagedFollowsReservation(pool: Pool, staged: StagedFollow
   stagedPools.set(pool, staged);
 }
 
+export function stagedFollowsReservationEnabled(pool: Pool): boolean {
+  return stagedPools.has(pool);
+}
+
 export async function reserveSelectedFollowsAdoption(tx: CommandTransaction, change: AdoptionChange) {
   if (
     change.property !== 'wdt:P155' ||
@@ -53,6 +57,24 @@ export async function reserveSelectedFollowsDecision(tx: CommandTransaction, pro
   const previous = await currentAcceptance(tx, change.subject, change.candidate, change.context);
   if (previous?.verdict !== 'reject' || previous.head !== change.expectedHead) return;
   return reserveSelectedFollowsMutation(tx, staged, { context: change.context, candidates: [change.candidate] });
+}
+
+/** Removing either candidate withholding mechanism can restore a selected edge. */
+export async function reserveSelectedFollowsCandidateRestore(
+  tx: CommandTransaction,
+  property: string,
+  candidate: string,
+  onCycle: () => Error,
+) {
+  if (property !== 'wdt:P155') return;
+  const staged = stagedPools.get(currentCommandResources(tx).pool);
+  if (staged)
+    return reserveSelectedFollowsMutation(tx, staged, {
+      context: GLOBAL_CONTEXT,
+      candidates: [candidate],
+      restoredCandidate: candidate,
+      onCycle,
+    });
 }
 
 /** Revision-one compact assertions select resolved relations without an adoption head. */
@@ -85,7 +107,9 @@ export async function reserveSelectedFollowsCreation(
   return reserveSelectedFollowsMutation(tx, staged, {
     context: GLOBAL_CONTEXT,
     candidates,
-    birth: true,
+    // A fresh original has no selected incoming edge. A cycle at birth means
+    // current graph admission is unavailable under the existing create contract.
+    onCycle: () => unavailable(tx),
     ...(imported ? {} : { release: release.digest }),
   });
 }
@@ -97,7 +121,13 @@ export async function reserveSelectedFollowsCreation(
 async function reserveSelectedFollowsMutation(
   tx: CommandTransaction,
   staged: StagedFollowsReservation,
-  scope: { context: string; candidates: readonly string[]; release?: string; birth?: true },
+  scope: {
+    context: string;
+    candidates: readonly string[];
+    release?: string;
+    restoredCandidate?: string;
+    onCycle?: () => Error;
+  },
 ) {
   const topology = await lockTopology.run(tx, {});
   if (!topology?.generation) throw unavailable(tx);
@@ -114,10 +144,13 @@ async function reserveSelectedFollowsMutation(
         (context === scope.context && scope.release !== undefined && graph.scope.release !== scope.release)
       )
         throw unavailable(tx);
+      if (
+        scope.restoredCandidate !== undefined &&
+        !graph.edges.some((edge) => edge.statement === scope.restoredCandidate)
+      )
+        continue;
       const result = checkRelationIdentityQuotient({ ...graph, budget: SELECTED_FOLLOWS_GRAPH_BUDGET });
-      // A fresh original has no selected incoming edge. A cycle at birth means
-      // current graph admission is unavailable under the existing create contract.
-      if (result.status === 'cycle' && !scope.birth) throw new EditorialConflictError();
+      if (result.status === 'cycle') throw scope.onCycle?.() ?? new EditorialConflictError();
       if (result.status !== 'clear') throw unavailable(tx);
     }
   };

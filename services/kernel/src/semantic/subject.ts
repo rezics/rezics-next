@@ -27,7 +27,10 @@ import { factDataTypes, isRelationProperty, itemFacts, resolveItem, type FactRow
 import { SubjectInputError } from './item.ts';
 import { rejectBulkContent, rejectContent } from './rules.ts';
 import { authoredAuthorization, installAuthoredStatement } from './authored.ts';
-import { reserveSelectedFollowsCreation } from './selected-follows-adoption-reservation.ts';
+import {
+  reserveSelectedFollowsCreation,
+  stagedFollowsReservationEnabled,
+} from './selected-follows-adoption-reservation.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { LINK_KEYS_CHANGED } from './events.ts';
 import { holderFacts } from './link-keys.ts';
@@ -169,6 +172,9 @@ export async function writeSubject(
   },
 ) {
   await admitIdentityTerminalCapture(tx, [options.target.id]);
+  const initialSourceSet = stagedFollowsReservationEnabled(currentCommandResources(tx).pool)
+    ? null
+    : await beginSemanticRecordSourceSet(tx);
   const { route, id: subjectId } = options.target;
   const input = options.item as Record<string, unknown>;
   const authored = options.source === undefined;
@@ -223,7 +229,7 @@ export async function writeSubject(
   });
   if (targetErrors.length) throw new SubjectInputError(targetErrors);
   const finishFollowsReservation = await reserveSelectedFollowsCreation(tx, options.release, facts, !authored);
-  const sourceSet = await beginSemanticRecordSourceSet(tx);
+  const sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));
   await insertSubject.run(tx, {
     route,
     subject_id: subjectId,

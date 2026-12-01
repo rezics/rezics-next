@@ -812,6 +812,63 @@ export async function runSelectedFollowsWitness(
       reopened.cleanup = await clearSuccessful([inheritedDecision], [chosen]);
       observations.push(reopened);
 
+      await driver.grant('steward', ['moderation:hide', 'moderation:takedown'], driver.globalContext);
+      const localRestore = await proposeAndAccept(a, b, community);
+      const globalReverse = await proposeAndAccept(b, a, driver.globalContext);
+      const selectedLocal = await adopt(localRestore, 'acceptor');
+      const moderationPath = `/v1/subjects/${a}/candidates/${localRestore.candidate}`;
+      const hidden = requireStatus(
+        await driver.request(
+          'steward',
+          'POST',
+          `${moderationPath}:hide`,
+          { reason: 'Hide selected edge' },
+          idempotencyHeaders(),
+        ),
+        200,
+        'hide the locally selected Follows candidate',
+      );
+      const selectedReverse = await adopt(globalReverse, 'acceptor');
+      const moderationHeaders = idempotencyHeaders();
+      const restoreHidden = () =>
+        driver.request(
+          'steward',
+          'POST',
+          `${moderationPath}:restore`,
+          { reason: 'Restore selected edge' },
+          moderationHeaders,
+        );
+      const refusedRestore = requireStatus(await restoreHidden(), 409, 'refuse to restore a cycle-closing candidate');
+      await drain();
+      const blockedRestore = await capture(
+        'Candidate restore is refused while its Context would be cyclic',
+        community,
+        [
+          selectedLocal,
+          evidence(hidden, 'hide local Follows'),
+          selectedReverse,
+          evidence(refusedRestore, 'restore local Follows'),
+        ],
+        [localRestore, globalReverse],
+        { requiredEdges: [[b, a]], forbiddenEdges: [[a, b]] },
+      );
+      blockedRestore.cleanup = await clearSuccessful([globalReverse], [selectedReverse]);
+      observations.push(blockedRestore);
+
+      const restoredCandidate = requireStatus(await restoreHidden(), 200, 'retry the same candidate restoration');
+      if (restoredCandidate.body.security_revision !== Number(hidden.body.security_revision) + 1)
+        throw new Error('Refused candidate restoration advanced the native security revision');
+      await drain();
+      const candidateRestored = await capture(
+        'The same candidate restore succeeds after removal of the opposite edge',
+        community,
+        [evidence(restoredCandidate, 'retry local Follows restoration')],
+        [localRestore, globalReverse],
+        { requiredEdges: [[a, b]], forbiddenEdges: [[b, a]] },
+      );
+      candidateRestored.cleanup = await clearSuccessful([localRestore], [selectedLocal]);
+      observations.push(candidateRestored);
+
       const compactReservations = new Set<string>();
       waitForCompetingReservation = async (statement) => {
         compactReservations.add(statement);

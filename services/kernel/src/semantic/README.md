@@ -875,12 +875,13 @@ slot reader by itself has partial graph and owner coverage. An observed graph de
 current release in that snapshot. A later mutation still needs an atomic reservation.
 
 The explicit reservation witness enables the staged guard on its isolated pool. Authorized adoption,
-Context reaccept at the current rejected head, and creation with selected compact Follows lock native topology
-and read the slot and Context predicates before writing. The same transaction checks the resulting graph
-before committing. A Global write includes Contexts registered on other Follows slots, up to eight distinct
-Contexts. Authored creation pins the Global layer. Imported creation pins its installed base release and
-checks selection under the current Global layer. The witness checks that the same reaccept succeeds after
-removal of the opposite edge and retains an admitted identity merge as a negative control.
+Context reaccept at the current rejected head, creation with compact Follows, and candidate restoration lock
+native topology and read the slot and Context predicates before writing. The same transaction checks the
+resulting graph before committing. A Global write includes Contexts registered on other Follows slots, up to
+eight distinct Contexts. Authored creation pins the Global layer. Imported creation pins its installed base
+release and checks selection under the current Global layer. Moderation and contribution restoration check
+scopes where the exact restored statement becomes effective. The witness checks same-key reaccept and
+moderation retries after removal of the opposite edge and retains an admitted identity merge as a negative control.
 
 A fact is stored once, on the side the release names as canonical. The other side is a read of the inverse, never a second statement, so the two directions cannot disagree. The inverse is served from inbound-edge rows in the target's partition, maintained from the forward statement and rebuildable from it.
 
