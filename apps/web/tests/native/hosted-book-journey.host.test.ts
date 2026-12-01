@@ -2,7 +2,10 @@ import { expect, setDefaultTimeout } from 'bun:test';
 import type { Locator, Page, Response as PlaywrightResponse } from 'playwright';
 import { documentText, serializeDocument } from '@rezics/document';
 import type { KernelClient } from '@rezics/client';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { partitionOf, routeOf } from '../../../../services/kernel/src/route/route.ts';
+import { m } from '../../src/paraglide/messages.js';
+import type { Locale } from '../../src/paraglide/runtime.js';
 import { subjectViewHref } from '../../src/subject/subject-href.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import {
@@ -205,11 +208,65 @@ async function hostedSignIn(persona: 'alice' | 'bob', returnTo?: string) {
   });
 }
 
+async function saveBookAndOpenChooser(page: Page, control: HostedReaderControl, locale: Locale) {
+  const profileId = bundledRelease.types['schema:Book']?.library?.profileId;
+  const planned = profileId
+    ? bundledRelease.libraryProfiles[profileId]?.entryStateSet?.states.find(({ role }) => role === 'planned')
+    : undefined;
+  const plannedLabel = planned?.labels[locale];
+  if (!planned || !plannedLabel)
+    throw new Error(`The released Book Library profile lacks a planned state for ${locale}`);
+
+  const subject = { id: control.subjectId, label: control.subjectTitle };
+  await page.goto(new URL(subjectViewHref(subject, locale, 'overview'), stack.web).href, {
+    waitUntil: 'domcontentloaded',
+  });
+  await hydrate(page);
+
+  const options = { locale };
+  const library = page.locator('[data-slot="subject-library"]');
+  await library.getByRole('combobox', { name: m.library_subject_entry({}, options), exact: true }).click();
+  await page.getByRole('option', { name: plannedLabel, exact: true }).click();
+  const review = library.getByRole('region', { name: m.library_entry_review_heading({}, options), exact: true });
+  await review.getByText(control.subjectId, { exact: true }).waitFor({ state: 'visible' });
+  await review.getByText(m.library_entry_review_absent({}, options), { exact: true }).waitFor({ state: 'visible' });
+  await review.getByRole('button', { name: m.library_entry_review_save({}, options), exact: true }).click();
+  await library
+    .getByRole('alert')
+    .filter({ hasText: m.library_subject_saved({}, options) })
+    .waitFor();
+
+  const query = { view: 'FULL' as const };
+  const [memberEntry, authorEntry] = await Promise.all([
+    control.member.libraryEntries({ subjectId: control.subjectId }).get({ query }),
+    control.author.libraryEntries({ subjectId: control.subjectId }).get({ query }),
+  ]);
+  expect(memberEntry.status).toBe(200);
+  expect(memberEntry.data?.libraryEntry).toMatchObject({ subjectId: control.subjectId, state: planned.id });
+  expect(authorEntry.status).toBe(404);
+
+  const reader = page
+    .locator('[data-slot="literary-overview-destinations"]')
+    .getByRole('link', { name: m.book_reader_open_books({}, options), exact: true });
+  const chooser = new URL((await reader.getAttribute('href')) ?? '', page.url());
+  expect(chooser.origin).toBe(new URL(stack.web).origin);
+  expect(chooser.pathname).toBe(`/${locale}/books/${control.subjectId}/read`);
+  expect(chooser.searchParams.get('view')).toBe('catalogues');
+  await reader.click();
+  await page.waitForURL(chooser.href, { waitUntil: 'domcontentloaded' });
+}
+
 nativeTest(
   'Reader Discussion resolves only on activation for the exact current published chapter',
   300_000,
   async () => {
     const discussionThread = new StageJournal();
+    const personalLibrary = await stack.kernel(
+      '/v1/platform/exposure/personal_library:open',
+      { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
+      'governor',
+    );
+    expect(personalLibrary.status, 'Enable personal Library in the isolated native fixture').toBe(200);
     const control = await createPrepublishedReaderControl(stack);
     const directPost = await control.member.posts({ id: control.chapter.postId }).get();
     expect(directPost.status, 'The member can read this chapter only through its Book').toBe(404);
@@ -223,7 +280,6 @@ nativeTest(
     const page = pageFrom(await hostedSignIn('bob'));
     const locale = 'zh-Hant';
     const chapter = control.chapterTitle;
-    const chooser = `${stack.web.replace(/\/$/u, '')}/${locale}/books/${control.subjectId}/read?view=catalogues`;
     const exactBody = page.getByText(documentText(control.chapter.body), { exact: true });
     const action = page.getByRole('button', { name: '討論', exact: true });
     const unavailable = page.getByRole('status').filter({ hasText: '來源目前無法提供此導覽資訊。' });
@@ -237,7 +293,7 @@ nativeTest(
         .map(({ url }) => url.split('?')[0])
         .filter((path) => path === `/v1/subjects/${id}` || path === `/v1/subjects/${id}/hostedCatalogues`);
     try {
-      await page.goto(chooser, { waitUntil: 'domcontentloaded' });
+      await saveBookAndOpenChooser(page, control, locale);
       await hydrate(page);
       const book = page.getByRole('link', { name: control.opening.title, exact: true });
       await book.waitFor({ state: 'visible' });
