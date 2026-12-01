@@ -56,6 +56,11 @@ The mounted API in `services/kernel/src/library/personal-routes.ts` exposes:
   capped at 100 rows; closed history is capped at 50. Each query fetches at most one extra row to create its next
   cursor. Open rows order by due day ascending with undated last, then loan ID ascending. History orders by closing
   day descending, then loan ID descending. Closing day is the return or void date.
+- `GET /v1/copy-loans/:loanId` (`copy_loan.get`, `copy:list`) returns `{item, boundary}` for the owner's
+  exact open or retained terminal loan. It accepts no query parameters. The item reuses the list's native
+  loan and Copy presentation. A foreign or missing loan returns the same private `404 not_found`.
+  The response uses `private, no-store`. Return and extension advice requires `copy:update`.
+  Void advice also keeps its separate eligibility rule and is omitted without `copy:update`.
 - `POST /v1/copy-loans` (`copy:create`) accepts `copyId`, `copyRevision`, `direction`, an explicit `counterparty`,
   `startedOn`, and optional `dueOn`. It returns `{loan, boundary}`.
 - `PATCH /v1/copy-loans/:loanId` (`copy:update`) accepts `{revision, dueOn}` and extends a due date.
@@ -92,6 +97,13 @@ Decision: each copy context's `facts` is the closed union the generated client d
 Decision: native loan reads compare the request actor's `authnEpoch` with the current Access account floor. The
 mounted list repeats that admission after person and copy enrichment, under the original request deadline, before
 returning any page.
+
+The exact Loan read uses the existing routed `(route, loan_id)` primary-key seek with the account predicate and
+joins only that Loan's Copy by its routed identity and owner. It performs one initial read and one matching
+recheck after optional Person and Copy context enrichment under the original deadline. Both observations include
+the current owner credential floor. A changed Loan or Copy revision or a changed Copy state/source returns
+`409 conflict`. A retained terminal Loan still opens after its Copy is deleted or removed. The point read performs
+no list, generation or cursor work and creates no receipt.
 
 The request access seam binds prepared History accounts to the live loan command transaction. The
 [mounted work contract](../services/kernel/src/library/performance-contract.md#private-physical-copy-loans)
@@ -193,6 +205,11 @@ The [mounted native journey](../services/kernel/test/library/loan-http.test.ts) 
 receipt replay, one open loan per copy, inclusive due dates, overdue state, extension and stale revision,
 disposal and deletion refusal while a loan is open, repeated return conflict, and returned history after copy
 deletion. The date and model suites cover the calendar and lifecycle rules independently.
+
+The same native suite opens an exact borrowed Loan after extension, compares its admitted presentation with the
+open list, and rejects a return against the old revision. It then returns the current Loan, deletes the Copy and
+reopens the retained record with its terminal status. A same-route outsider gets the missing outcome and a
+read-only owner can see the Loan without receiving return, extension or void advice.
 
 Current-owner credential assertions in [loan-current-credential.test.ts](../services/kernel/test/library/loan-current-credential.test.ts)
 cover current and retired credentials on open, history and empty pages, including a floor advance while a response

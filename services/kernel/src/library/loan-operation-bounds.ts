@@ -10,7 +10,7 @@ export const MAX_OPEN_LOAN_PAGE = 100;
 export const MAX_HISTORY_LOAN_PAGE = 50;
 export const MAX_LOAN_GENERATION = 2_147_483_647;
 
-export type LoanHttpOperation = 'list' | 'create' | 'extend' | 'return' | 'void';
+export type LoanHttpOperation = 'list' | 'get' | 'create' | 'extend' | 'return' | 'void';
 export type LoanHttpWorkContext = Readonly<{
   operation: LoanHttpOperation;
   request: Request;
