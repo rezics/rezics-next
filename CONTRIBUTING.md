@@ -45,6 +45,14 @@ verifies remote cleanup and a reaped transport, has no declared returns, and eit
 source rejection against verified prepared inputs. Confirm the checkout and Git registration are absent. Retire
 the fully covered Origin source ref through the same procedure and keep the original controller record unchanged.
 
+For an older slot-take failure, the original controller may have recorded the host and run before recording a local
+transport PID. Review the exact producer bound to that invocation. The recorded failure must occur before native
+command admission, after the producer awaited the failed slot-take transport. Verify cleanup separately for the
+original host and run using its bound host configuration. Retire the Origin source ref once the published source
+covers its entire tree and parent histories, all linked checkouts and Git registrations are absent, and no linked
+invocation has declared returns, a publisher journal, a prepared execution or a live source consumer. Keep the
+original controller record and its unknown native outcome.
+
 Before using `git worktree remove` on a reviewed historical checkout, call
 [`prepareCheckGitCacheForWorktreeRemoval`](scripts/check-git.ts) with its absolute path. The helper makes
 owned generated snapshot-cache directories removable. `worktree:finish` already calls it.
