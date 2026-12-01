@@ -15,11 +15,13 @@ import {
 } from '../command/command.ts';
 import {
   createNativeLibrarySourceCustody,
+  createNativeLibrarySourceCustodyWithWork,
   type NativeSourceCustody,
   type NativeSourceIdentity,
 } from '../library/native-source-custody.ts';
 import { builtinCollectionId } from '../library/builtin-identity.ts';
 import type { ForeignLibraryReceivingSource } from '../library/identity-native-planner-types.ts';
+import { allowance as remainingLibraryWork, deadlineOf } from '../library/identity-native-planner-work.ts';
 import type { LibraryScopeEffectSeal } from '../library/identity-scope-effects.ts';
 import type { NativeCollectionWork } from '../library/collection-source-work.ts';
 import { readPartition } from '../partition/partition.ts';
@@ -517,12 +519,19 @@ async function prepareLibraryReceivingBinding(
       ...(sourceSealDigest ? { sourceSealDigest } : {}),
     };
   }
-  const completed = await createNativeLibrarySourceCustody({ pool }).finishCapture({
-    identity,
-    frontier: hint.frontier,
-    allowance: sourceAllowance(hint.frontier.captureId),
-    deadline: Date.now() + 5000,
-  });
+  const captureInput = { identity, frontier: hint.frontier };
+  const completed =
+    foreign && logicalWork
+      ? await createNativeLibrarySourceCustodyWithWork(pool, logicalWork).finishCapture({
+          ...captureInput,
+          allowance: remainingLibraryWork(logicalWork),
+          deadline: deadlineOf(logicalWork),
+        })
+      : await createNativeLibrarySourceCustody({ pool }).finishCapture({
+          ...captureInput,
+          allowance: sourceAllowance(hint.frontier.captureId),
+          deadline: Date.now() + 5000,
+        });
   if (completed.status !== 'complete') throw unavailable(`Native Source finishCapture: ${completed.reason}`);
   const capture = completed.capture;
   const homeOfSource = partitionOf(identity.route);

@@ -41,9 +41,9 @@ WITH admitted AS MATERIALIZED (
   ON CONFLICT DO NOTHING
   RETURNING effect_key
 )
-SELECT effect_key,true AS inserted FROM added
+SELECT effect_key,true AS inserted,false AS settled FROM added
 UNION ALL
-SELECT q.effect_key,false
+SELECT q.effect_key,false,q.settled
 FROM library.identity_epoch_foreign_receiving q
 JOIN expected r USING(partition_no,job_id,job_epoch,effect_key,receiving_partition,receiving_epoch,
                       receiving_position,receiving_transaction_id,plan_transaction_id,seal_digest);

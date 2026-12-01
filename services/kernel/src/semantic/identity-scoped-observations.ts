@@ -995,10 +995,19 @@ async function receivingCustody(
   record: IdentityReceivingRecord,
   deadline: number,
   measured: Work,
+  foreignSealDigest?: string,
 ): Promise<boolean> {
   if (!record.applied || Date.now() >= deadline) return false;
   const applied = record.applied.receipt;
-  // Own Semantic control authority, at its proper released home. No Library SQL or participant ACK.
+  if (
+    foreignSealDigest !== undefined &&
+    (applied.partition !== record.receipt.partition ||
+      applied.epoch !== record.receipt.epoch ||
+      applied.position <= record.receipt.position)
+  )
+    return false;
+  // Read committed control and settled queue state at the job home after releasing Source.
+  // A matching control receipt alone does not establish that a foreign Source hold was released.
   return withReadTransaction(
     pool,
     async (tx) =>
@@ -1018,7 +1027,15 @@ async function receivingCustody(
     WHERE j.partition_no=$1 AND j.job_id=$2 AND j.epoch=$3 AND j.state IN ('pending','published')
       AND r.effect_key=$4 AND r.transaction_id=$5 AND plan.epoch=$6 AND plan.position=$7
       AND r.binding_digest=$8 AND r.binding->>'scopeDigest'=j.scope_digest
-      AND (e.native_partition,e.native_epoch,e.native_position,e.native_transaction_id)=($9,$10,$11,$12)`,
+      AND (e.native_partition,e.native_epoch,e.native_position,e.native_transaction_id)=($9,$10,$11,$12)
+      AND ($13::text IS NULL OR EXISTS(
+        SELECT 1 FROM library.identity_epoch_foreign_receiving q
+        WHERE (q.partition_no,q.job_id,q.job_epoch,q.effect_key)=(j.partition_no,j.job_id,j.epoch,r.effect_key)
+          AND q.plan_transaction_id=r.transaction_id AND q.seal_digest=$13 AND q.settled
+          AND plan.epoch=p.epoch AND plan.position<=p.position
+          AND (q.receiving_partition,q.receiving_epoch,q.receiving_position,q.receiving_transaction_id)
+             =($9,$14,$15,$16)
+      ))`,
           [
             identityJobPartition(record.job),
             record.job.jobId,
@@ -1041,6 +1058,10 @@ async function receivingCustody(
             applied.epoch,
             applied.position.toString(),
             applied.transactionId,
+            foreignSealDigest ?? null,
+            record.receipt.epoch,
+            record.receipt.position.toString(),
+            record.receipt.transactionId,
           ],
         )
       ).rowCount === 1,
@@ -1728,13 +1749,21 @@ export function createIdentityScopedObservations(
         return pending();
       const record = await receivingSelection(pool, selection, input.deadline, foreignSealDigest);
       if (
-        !record ||
-        !record.applied ||
-        !matchesSelection(record, selection, input.key) ||
-        (foreignSealDigest !== undefined && record.source.native.proof?.sourceSealDigest !== foreignSealDigest) ||
-        !(await receivingCustody(pool, record, input.deadline, measured))
+        record &&
+        (!matchesSelection(record, selection, input.key) ||
+          (foreignSealDigest !== undefined && record.source.native.proof?.sourceSealDigest !== foreignSealDigest))
       )
         return pending();
+      if (record && (await receivingCustody(pool, record, input.deadline, measured, foreignSealDigest))) continue;
+      if (foreignClaim && advanceLogicalPlan) {
+        const { advanceForeignLibraryIdentityReceiving } = await import('../library/identity-epoch-participant.ts');
+        const foreignSource = { claim: foreignClaim, seal: page.seal };
+        const dispatched = await budget.compose((allowance) =>
+          advanceForeignLibraryIdentityReceiving(pool, selection, foreignSource, allowance, input.deadline),
+        );
+        charge(measured, dispatched.work);
+      }
+      return pending();
     }
     if (foreignClaim) {
       const { recheckPendingLibrarySourceWithWork } = await import('./identity-pending-library-source.ts');

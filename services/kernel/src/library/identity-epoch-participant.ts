@@ -1,6 +1,12 @@
 import type { Pool } from 'pg';
 import { shareAccount } from './access-port.ts';
-import { noEffect, registerCommandCallback, runCommand, type CommandTransaction } from '../command/command.ts';
+import {
+  noEffect,
+  registerCommandCallback,
+  runCommand,
+  withSingleCommandAttempt,
+  type CommandTransaction,
+} from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import type { IdentityEpochStep, IdentityJobRef, IdentityStepProgress } from '../semantic/identity-epoch-contract.ts';
@@ -50,7 +56,12 @@ import {
   readLibraryIdentityEffectOperationWithWork,
   readLibraryIdentityPlan,
 } from './identity-native-planner.ts';
-import { bindLibraryIdentityPrepaidWork, libraryIdentityFootprint } from './identity-native-planner-work.ts';
+import {
+  bindLibraryIdentityDeadline,
+  bindLibraryIdentityPrepaidWork,
+  libraryIdentityFootprint,
+} from './identity-native-planner-work.ts';
+import type { ForeignLibraryReceivingSource } from './identity-native-planner-types.ts';
 import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
 import { advanceLibraryIdentityOwnerReadback } from './identity-owner-readback.ts';
 import { advanceLibraryAdmittedDirectory } from './identity-admitted-directory.ts';
@@ -61,7 +72,7 @@ import {
   type LibraryExpectedEffectAfter,
 } from './identity-scope-effects.ts';
 import type { NativeSourceIdentity } from './native-source-custody.ts';
-import type { NativeCollectionWork } from './collection-source-work.ts';
+import { NativeCollectionWork } from './collection-source-work.ts';
 import { instrumentNativeCollectionWork } from './collection-native-work.ts';
 
 import { applyFollowIdentityPage, type FollowIdentityCursor, type FollowIdentityHandoff } from './follow-identity.ts';
@@ -75,7 +86,7 @@ import {
   type CanonicalWork,
 } from './canonical-source-store.ts';
 import { CANONICAL_SOURCE_REPAIR_STEP, canonicalSourceCallAllowance } from './canonical-source-bounds.ts';
-import type { WorkDimensions, WorkReceipt } from './contract/work-dimensions.ts';
+import type { WorkAllowance, WorkDimensions, WorkReceipt } from './contract/work-dimensions.ts';
 import registerForeign from './identity-epoch-foreign-receiving-register.sql';
 import settleForeign from './identity-epoch-foreign-receiving-settle.sql';
 import invalidate from './identity-epoch-participant-invalidate.sql';
@@ -635,7 +646,7 @@ function foreignControlKey(effect: IdentityReceivingEffect) {
 async function retainForeignLibraryIdentityNativeEffect(
   pool: Pool,
   effect: IdentityReceivingEffect,
-  source: LiveLibrarySource,
+  source: Pick<LiveLibrarySource, 'work'>,
 ) {
   if (isPrepaidIdentitySourceConsumerMaintenance(pool))
     throw unavailable('Selected Library original cannot fund a foreign receiving turn');
@@ -650,7 +661,7 @@ async function retainForeignLibraryIdentityNativeEffect(
   const identity = record?.source.native.identity;
   const proof = record?.source.native.proof;
   const ownerRoute = record ? routeOf(record.owner) : null;
-  const seal = proof && 'sourceSealDigest' in proof ? proof.sourceSealDigest : null;
+  const seal = proof?.sourceSealDigest;
   if (
     !record ||
     !identity ||
@@ -671,12 +682,12 @@ async function retainForeignLibraryIdentityNativeEffect(
     throw stale('Foreign Library acceptance differs from the sealed Source operation');
   const { job, original, effectKey, owner, step, version, scopeDigest } = record;
   const binding = json({ job, original, effectKey, owner, step, version, scopeDigest, source: record.source });
-  await libraryIdentityCommand(
+  const status = await libraryIdentityCommand(
     pool,
     source.work,
     key[0],
     async (tx) => {
-      const { rows } = await tx.query<{ inserted: boolean }>(registerForeign.sql, [
+      const { rows } = await tx.query<{ inserted: boolean; settled: boolean }>(registerForeign.sql, [
         ...key,
         record.plan.transactionId,
         record.plan.epoch,
@@ -685,34 +696,25 @@ async function retainForeignLibraryIdentityNativeEffect(
         seal,
       ]);
       if (rows.length !== 1) throw stale('Foreign Library operation lost its exact job-home receiving plan');
-      return rows[0]!.inserted ? { value: null, events: [wake(effect.job)] } : noEffect(null);
+      const saved = rows[0]!;
+      return saved.inserted ? { value: saved, events: [wake(effect.job)] } : noEffect(saved);
     },
     foreignControlFootprint,
   );
-  return record.applied?.receipt ?? null;
-}
-
-/** Retain a foreign acceptance at job home, after releasing its Source owner command.
- * The queue stores only an opaque effect key, native components and a seal digest.
- */
-export async function registerForeignLibraryIdentityNativeEffect(
-  pool: Pool,
-  effect: IdentityReceivingEffect,
-  source: LiveLibrarySource,
-): Promise<void> {
-  await retainForeignLibraryIdentityNativeEffect(pool, effect, source);
+  const applied = record.applied?.receipt ?? null;
+  if (status.settled && !applied) throw stale('Settled Library work lost its exact application');
+  return { ...status, applied };
 }
 
 /** Close work only after the real native application, exact control copy, and Source hold release. */
-export async function settleForeignLibraryIdentityNativeEffect(
+async function settleForeignLibraryIdentityNativeEffect(
   pool: Pool,
   effect: IdentityReceivingEffect,
-  source: LiveLibrarySource,
+  applied: IdentityNativeReceipt,
+  work: NativeCollectionWork,
 ): Promise<void> {
   const key = foreignControlKey(effect);
-  const applied = await retainForeignLibraryIdentityNativeEffect(pool, effect, source);
   if (
-    !applied ||
     applied.partition !== effect.receipt.partition ||
     applied.epoch !== effect.receipt.epoch ||
     applied.position <= effect.receipt.position
@@ -723,7 +725,7 @@ export async function settleForeignLibraryIdentityNativeEffect(
     throw stale('Foreign Library receiving application changed during control reconciliation');
   await libraryIdentityCommand(
     pool,
-    source.work,
+    work,
     key[0],
     async (tx) => {
       const { rows } = await tx.query<{ advanced: boolean }>(settleForeign.sql, [
@@ -737,6 +739,41 @@ export async function settleForeignLibraryIdentityNativeEffect(
     },
     foreignControlFootprint,
   );
+}
+
+/** Advance one durable foreign receiving boundary from the ordinary Source repair.
+ * After an acceptance or owner write, a subsequent turn rereads the original native components.
+ */
+export async function advanceForeignLibraryIdentityReceiving(
+  pool: Pool,
+  selection: IdentityReceivingSelection,
+  foreign: ForeignLibraryReceivingSource,
+  allowance: WorkAllowance,
+  deadline: number,
+): Promise<{ work: WorkReceipt }> {
+  if (isPrepaidIdentitySourceConsumerMaintenance(pool))
+    throw unavailable('Selected Library original cannot dispatch foreign receiving');
+  const work = bindLibraryIdentityDeadline(new NativeCollectionWork(allowance, deadline), deadline);
+  const source = { context: { deadline }, work, run: runCommand };
+  const run = async () => {
+    const { effect } = await prepareLogicalEverythingReceivingEffect(pool, selection, work, foreign);
+    const { inserted, settled, applied } = await retainForeignLibraryIdentityNativeEffect(pool, effect, source);
+    if (inserted || settled) return;
+    if (applied) {
+      await settleForeignLibraryIdentityNativeEffect(pool, effect, applied, work);
+      return;
+    }
+    const { applyForeignLibraryIdentityNativeEffect } = await import('./identity-foreign-owner-application.ts');
+    if (Date.now() >= deadline) throw unavailable('Foreign Library owner dispatch deadline expired');
+    await applyForeignLibraryIdentityNativeEffect(pool, effect, source, foreign);
+  };
+  try {
+    await withRequestDeadline(deadline, () => withSingleCommandAttempt(run));
+    return { work: work.receipt() };
+  } catch (error) {
+    if (error instanceof Error) Object.defineProperty(error, 'work', { value: work.receipt(), configurable: true });
+    throw error;
+  }
 }
 
 /** One source-local effect. Invalidation retains partial/ready bases, never private fact values.
