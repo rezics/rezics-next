@@ -832,6 +832,7 @@ async function applyLibraryPlanEffect(
           if (
             !plan ||
             plan.state !== 'sealed' ||
+            (row.disposition === 'handoff' && !plan.old_head) ||
             !(await currentLibraryIdentityPlan(tx, scopeKey, plan, work)) ||
             (await tx.query(sealSql.sql, [sourceRoute, record.source.id, plan.plan_key])).rowCount !== 1
           )
@@ -882,18 +883,29 @@ async function applyLibraryPlanEffect(
     if (!basis) throw unavailable('Canonical Source basis is missing; absence cannot prove role coverage');
 
     const canonical = row.disposition === 'OLD' ? previousTerminal : terminal;
-    const candidate = await applyLibraryIdentityCandidate(tx, {
-      partition: effect.receipt.partition,
-      owner: record.owner,
-      canonical,
-      original: row.original,
-      source: record.source.id,
-      incarnation: record.source.incarnation,
-      role,
-      fact: factId,
-      disposition: row.disposition,
-      sourceScope: String(saved.sourceIdentity?.scope ?? ''),
-    });
+    // A colocated logical successor only owes custody of its native predecessor
+    // basis for this disposition. Candidate OLD/NEW effects remain independent.
+    const localBasisHandoff =
+      record.source.native.proof &&
+      row.disposition === 'handoff' &&
+      [row.original, previousTerminal, terminal].every((id) => {
+        const route = routeOf(id);
+        return route !== null && partitionOf(route) === effect.receipt.partition;
+      });
+    const candidate = localBasisHandoff
+      ? { state: 'applied' as const }
+      : await applyLibraryIdentityCandidate(tx, {
+          partition: effect.receipt.partition,
+          owner: record.owner,
+          canonical,
+          original: row.original,
+          source: record.source.id,
+          incarnation: record.source.incarnation,
+          role,
+          fact: factId,
+          disposition: row.disposition,
+          sourceScope: String(saved.sourceIdentity?.scope ?? ''),
+        });
     if (candidate.state !== 'applied') {
       const reason =
         saved.sourceIdentity?.scope === 'public_output'

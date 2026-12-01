@@ -157,7 +157,9 @@ function isLogicalPlanSelection(selection: IdentityReceivingSelection, identity:
     routeOf(identity.collectionId) === identity.route &&
     builtinCollectionId(selection.owner, { kind: 'everything' }) === identity.collectionId &&
     identity.incarnation === `${identity.collectionId}:everything` &&
-    identity.receivingEpoch === selection.job.epoch.toString()
+    (identity.receivingEpoch === selection.job.epoch.toString() ||
+      (identity.receivingEpoch === identity.ownerEpoch.toString() &&
+        /^collection-source:[0-9a-f]{64}$/.test(identity.effectKey)))
   );
 }
 function receivingSourceIdentity(

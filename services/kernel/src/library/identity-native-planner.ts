@@ -233,6 +233,26 @@ export async function readLibraryIdentityEffectOperationWithWork(
 async function query<R extends QueryResultRow>(tx: CommandTransaction, sql: string, values: unknown[]): Promise<R[]> {
   return (await tx.query<R>(sql, values)).rows;
 }
+
+async function canAdvanceRegisteredSource(tx: CommandTransaction, input: LibraryIdentityPlanInput): Promise<boolean> {
+  const registration = input.sourceRegistration;
+  if (!registration) return true;
+  return (
+    (
+      await tx.query(libraryIdentitySQL.pendingSource, [
+        identityJobPartition(input.job),
+        registration.key,
+        input.scope,
+        registration.registration,
+        input.job.jobId,
+        input.job.epoch.toString(),
+        registration.captureId,
+        json({ kind: 'library', identity: input.sourceIdentity }),
+      ])
+    ).rowCount === 1
+  );
+}
+
 /** No foreign client survives into this function. Owner, capture and control all resolve on this native client. */
 export async function currentLibraryIdentityPlan(
   tx: CommandTransaction,
@@ -448,7 +468,10 @@ async function advanceNativePlan(
   });
   const s = input.sourceIdentity;
   const home = partitionOf(s.route);
+  const registeredCapture = input.sourceRegistration?.captureId;
   if (input.scope !== 'collection-source' || s.scope === 'public_output') return result('unavailable');
+  if (registeredCapture && (s.scope !== 'private_builtin' || s.incarnation !== `${s.collectionId}:everything`))
+    return result('unavailable');
   if (home !== identityJobPartition(input.job) || partitionOf(routeOf(s.accountId)!) !== home)
     return result('unavailable');
   const initial = await readNativeCollectionMetadataWithWork(
@@ -482,13 +505,15 @@ async function advanceNativePlan(
   // Independently acquire genuine raw custody; ordinary Source readiness is not a producer dependency.
   const observedBasis = await libraryIdentityCommand(pool, l, home, async (tx) => {
     const prior = await readLibraryIdentityPlan(tx, input, true);
+    if (registeredCapture && prior && prior.capture_id !== registeredCapture) return noEffect(null);
+    const captureId = prior?.capture_id ?? registeredCapture;
     const basis = await readNativeIdentitySourceBasis(
       tx,
       s,
       {
         allowance: remainingAllowance(l),
         deadline: input.deadline,
-        ...(prior ? { captureId: prior.capture_id } : {}),
+        ...(captureId ? { captureId } : {}),
       },
       l,
     );
@@ -498,8 +523,9 @@ async function advanceNativePlan(
     }
     return noEffect({ basis, prior: !!prior });
   });
+  if (!observedBasis) return result('unavailable');
   if (observedBasis.basis.status !== 'current') {
-    if (observedBasis.prior) return result('unavailable');
+    if (observedBasis.prior || registeredCapture) return result('unavailable');
     const allowance = remainingAllowance(l);
     const started = await createNativeLibrarySourceCustodyWithWork(pool, l).capturePage({
       identity: s,
@@ -510,16 +536,19 @@ async function advanceNativePlan(
     });
     return result(started.status === 'pending' ? 'pending' : 'unavailable');
   }
+  if (registeredCapture && !observedBasis.basis.complete) return result('unavailable');
   let plan = await libraryIdentityCommand(pool, l, home, async (tx) => {
     await shareAccount(tx, s.accountId);
     const prior = await readLibraryIdentityPlan(tx, input, true);
+    if (registeredCapture && prior && prior.capture_id !== registeredCapture) return noEffect(null);
+    const captureId = prior?.capture_id ?? registeredCapture;
     const source = await readNativeIdentitySourceBasis(
       tx,
       s,
       {
         allowance: remainingAllowance(l),
         deadline: input.deadline,
-        ...(prior ? { captureId: prior.capture_id } : {}),
+        ...(captureId ? { captureId } : {}),
       },
       l,
     );
@@ -539,6 +568,7 @@ async function advanceNativePlan(
     )[0];
     if (!job || !job.scope_digest) return noEffect(null);
     if (prior) return noEffect(prior.state === 'invalidated' ? null : prior);
+    if (!(await canAdvanceRegisteredSource(tx, input))) return noEffect(null);
     // Two retained native generations is the existing Source capacity; do not silently evict old custody.
     const retained = await query<{ generation: string; state: string }>(tx, libraryIdentitySQL.retainedGenerations, [
       s.route,
@@ -650,6 +680,7 @@ async function advanceNativePlan(
     if (source.collectionFence !== plan!.collection_fence || source.accountFence !== plan!.account_fence)
       return noEffect(false);
     if (!equalLibraryIdentityValue(source.frontier, plan!.capture_frontier)) {
+      if (!(await canAdvanceRegisteredSource(tx, input))) return noEffect(false);
       await tx.query(libraryIdentitySQL.advanceCapture, [
         s.route,
         s.collectionId,
@@ -779,6 +810,7 @@ async function advanceNativePlan(
       !locked ||
       locked.version !== plan!.version ||
       locked.state !== 'building' ||
+      !(await canAdvanceRegisteredSource(tx, input)) ||
       !(await currentLibraryIdentityPlan(tx, input, locked, l))
     )
       return noEffect('pending' as const);

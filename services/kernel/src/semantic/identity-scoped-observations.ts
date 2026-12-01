@@ -1484,7 +1484,10 @@ export function createIdentityScopedObservations(
       )
     ).value;
   }
-  async function finishScope(input: S.IdentityScopeFinishInput): Promise<S.IdentityScopeFinishResult> {
+  async function finishScope(
+    input: S.IdentityScopeFinishInput,
+    advanceLogicalPlan = false,
+  ): Promise<S.IdentityScopeFinishResult> {
     const measured = work();
     if (input.key.source.kind === 'library' && input.key.source.identity.scope === 'public_output')
       return fail('custody_missing', measured);
@@ -1604,7 +1607,33 @@ export function createIdentityScopedObservations(
     );
     charge(measured, page.work);
     // Never consume an unsealed prefix: it could omit an earlier newly enrolled selection.
-    if (page.status !== 'sealed') return pending();
+    if (page.status !== 'sealed') {
+      if (
+        advanceLogicalPlan &&
+        identity.scope === 'private_builtin' &&
+        identity.incarnation === `${identity.collectionId}:everything` &&
+        input.key.scopeId === 'collection-source' &&
+        identityScopeAddress(input.key).partition === identityJobPartition(input.job) &&
+        !isPrepaidIdentitySourceConsumerMaintenance(pool)
+      ) {
+        const { advanceLibraryIdentityNativePlan } = await import('../library/identity-native-planner.ts');
+        const planned = await budget.compose((allowance) =>
+          advanceLibraryIdentityNativePlan(pool, {
+            ...nativeKey,
+            sourceRegistration: {
+              key: identityScopeAddress(input.key).source,
+              registration: row.registration,
+              captureId: row.capture_id,
+            },
+            allowance,
+            deadline: input.deadline,
+            limit: 1,
+          }),
+        );
+        charge(measured, planned.work);
+      }
+      return pending();
+    }
     if (
       !same(page.seal.key, nativeKey) ||
       !page.seal.generation ||
@@ -2325,13 +2354,16 @@ export function createIdentityScopedObservations(
             ).rows[0] as Attempt | undefined,
         );
         if (!active || !allowance) return fail('custody_missing', measured);
-        const finished = await finishScope({
-          key: input.key,
-          job: { jobId: active.job_id, epoch: BigInt(active.job_epoch) },
-          attempt: active.attempt,
-          allowance,
-          deadline: input.deadline,
-        });
+        const finished = await finishScope(
+          {
+            key: input.key,
+            job: { jobId: active.job_id, epoch: BigInt(active.job_epoch) },
+            attempt: active.attempt,
+            allowance,
+            deadline: input.deadline,
+          },
+          true,
+        );
         for (const axis of ['rows', 'points', 'statements', 'bytes'] as const) measured[axis] += finished.work[axis];
         // One actual native expected page per step; no unbounded all-attempt loop.
         return { status: 'pending', observation: null, work: measured };

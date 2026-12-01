@@ -1,8 +1,11 @@
+import pendingSource from '../semantic/identity-scoped-pending-library-plan.sql';
+
 /** Exact native SQL identities. Each cost counts index/foreign-key/control probes inclusively.
  * Range descriptors add one EOF slot to the admitted LIMIT; point descriptors never scale with result rows.
  * Zero witnessKeys: these are structural native operations, never permission or membership witnesses.
  */
 export const libraryIdentitySQL = Object.freeze({
+  pendingSource: pendingSource.sql,
   oldFacts:
     'SELECT stored_subject_id::text AS "storedSubjectId",fact_id::text AS "factId"\n        FROM library.canonical_source_fact WHERE route=$1 AND collection_id=$2 AND generation=$3 AND basis_digest=$7\n        AND driver=$4 AND (stored_subject_id,fact_id)>($5::uuid,$6::uuid)\n        ORDER BY stored_subject_id,fact_id LIMIT $8',
   oldReferences:

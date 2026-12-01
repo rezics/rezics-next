@@ -65,6 +65,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
       ...extra,
     });
   return Object.freeze({
+    pendingSource: part('pendingSource', 15, 15, 13, 32, 14),
     oldFacts: part('oldFacts', 0, 1, 0, 256, 1, { rangeLimitParameter: 8 }),
     oldReferences: part('oldReferences', 0, 1, 0, 256, 1, { rangeLimitParameter: 7 }),
     invalidateKey: part('invalidateKey', 1, 1, 0, 64),

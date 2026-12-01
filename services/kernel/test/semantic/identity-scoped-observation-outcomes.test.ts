@@ -7,6 +7,12 @@ import {
   type NativeSourceIdentity,
 } from '../../src/library/native-source-custody.ts';
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
+import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
+import { nativeSourceIdentity } from '../../src/library/canonical-source-store.ts';
+import { stepOwnerIndex } from '../../src/library/owner-index.ts';
+import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
+import { runOperationalTransaction } from '../../src/command/operational.ts';
+import { createWorkClient } from '../../src/work/client.ts';
 import { createIdentityScopedObservations } from '../../src/semantic/identity-scoped-observations.ts';
 import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
 import {
@@ -14,7 +20,7 @@ import {
   cancelIdentityEpochAdmission,
 } from '../../src/semantic/identity-epoch-admission.ts';
 import { readIdentityPrearmTicket } from '../../src/semantic/identity-epoch-prearm-contract.ts';
-import type { IdentityScopeObservation } from '../../src/semantic/identity-scope-types.ts';
+import type { IdentityScopeKey, IdentityScopeObservation } from '../../src/semantic/identity-scope-types.ts';
 import { epochFixture, digest, release, type EpochFixture } from './support/identity-epoch.ts';
 import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
 
@@ -57,25 +63,32 @@ async function observe(f: EpochFixture, original: string): Promise<IdentityScope
     receivingEpoch: '1',
     effectKey: randomUUID(),
   };
+  return registerCapturedSource(f, { source: { kind: 'library', identity }, scopeId: randomUUID() });
+}
+async function registerCapturedSource(
+  f: EpochFixture,
+  key: IdentityScopeKey & { source: { kind: 'library'; identity: NativeSourceIdentity } },
+  work = sourceWork,
+): Promise<IdentityScopeObservation> {
+  const { identity } = key.source;
   const custody = createNativeLibrarySourceCustody({ pool: f.pool });
   let frontier: NativeSourceFrontier | null = null;
   for (let page = 0; page < 100; page++) {
-    const result = await custody.capturePage({ ...sourceWork(), identity, frontier, limit: 1 });
+    const result = await custody.capturePage({ ...work(), identity, frontier, limit: 1 });
     expect(result.status).toBe('pending');
     if (result.status !== 'pending') throw new Error(`Native Source capture unavailable: ${result.reason}`);
     frontier = result.frontier;
     if (frontier.driver === 'done') break;
   }
   if (!frontier || frontier.driver !== 'done') throw new Error('Finite native capture did not exhaust');
-  const captured = await custody.finishCapture({ ...sourceWork(), identity, frontier });
+  const captured = await custody.finishCapture({ ...work(), identity, frontier });
   expect(captured.status).toBe('complete');
   if (captured.status !== 'complete') throw new Error('Native Source capture did not retain its receipt');
   const observations = createIdentityScopedObservations(f.pool);
-  const key = { source: { kind: 'library' as const, identity }, scopeId: randomUUID() };
   for (let step = 0; step < 100; step++) {
     const result = await observations.register({
       key,
-      capture: { kind: 'library', capture: captured.capture, frontier, allowance: sourceWork().allowance },
+      capture: { kind: 'library', capture: captured.capture, frontier, allowance: work().allowance },
       deadline: Date.now() + 5000,
     });
     if (result.status === 'registered') return result.observation;
@@ -101,6 +114,89 @@ async function prepare(f: EpochFixture, original: string, terminal: string, key 
     },
   );
 }
+
+test('ordinary Source repair uses the copied pending ticket and its exact logical Everything capture to seal a plan', async () => {
+  const f = await epochFixture();
+  try {
+    const route = 0xac10;
+    const home = partitionOf(route);
+    const original = (await f.create('Logical Source repair original', route)).id;
+    const terminal = (await f.create('Logical Source repair survivor', route)).id;
+    const { account } = await libraryCutoverInput(f, []);
+    const collectionId = builtinCollectionId(account, { kind: 'everything' });
+    await f.pool.query(
+      `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
+       VALUES($1,$2,$3,'planned',1,now(),now(),$4)`,
+      [route, account, original, randomUUID()],
+    );
+    const client = await createWorkClient(f.pool.options.connectionString!, f.pool);
+    try {
+      let ready = false;
+      for (let page = 0; page < 8 && !ready; page++) {
+        const frontier = await runOperationalTransaction(
+          f.pool,
+          { mode: 'work-step', partition: home, kind: OWNER_INDEX_WORKFLOW, accounts: [account], workClient: client },
+          (tx) => stepOwnerIndex(tx, account),
+        );
+        ready = frontier.phase === 'ready';
+      }
+      expect(ready).toBe(true);
+    } finally {
+      await client.close();
+    }
+    const { metadata } = await readNativeCollectionMetadata(f.pool, { route, collectionId }, sourceWork());
+    expect(metadata?.createdAt).toBeNull();
+    if (!metadata) throw new Error('Missing native logical Source');
+    const identity = nativeSourceIdentity(metadata);
+    const work = () => {
+      const input = sourceWork();
+      input.allowance.remaining.identityMetadataRows = 128;
+      return input;
+    };
+    const key = { source: { kind: 'library' as const, identity }, scopeId: 'collection-source' };
+    const registered = await registerCapturedSource(f, key, work);
+    const job = await prepare(f, original, terminal);
+    expect(partitionOf(routeOf(job.jobId)!)).toBe(home);
+    const observations = createIdentityScopedObservations(f.pool);
+    const plan = async () =>
+      (
+        await f.pool.query(
+          `SELECT p.state,p.capture_id,p.source_identity,q.exhausted
+           FROM library.identity_scope_plan p
+           LEFT JOIN library.identity_epoch_participant_scope q ON q.partition_no=$1 AND q.job_id=p.job_id
+            AND q.job_epoch=p.job_epoch AND (q.source_route,q.source_id,q.plan_key)=(p.route,p.collection_id,p.plan_key)
+           WHERE p.route=$2 AND p.collection_id=$3 AND p.job_id=$4`,
+          [home, route, collectionId, job.jobId],
+        )
+      ).rows;
+    await observations.repair({ key, limit: 1, deadline: work().deadline });
+    expect(await plan()).toHaveLength(0);
+    for (let step = 0; step < 100; step++)
+      if ((await stepIdentityEpochAdmission(f.pool, job)).state === 'pending') break;
+    expect((await identityEpochStore().readJob(f.pool, job))?.state).toBe('pending');
+    expect(
+      (
+        await f.pool.query(
+          `SELECT 1 FROM semantic.identity_epoch_prearm_custody
+           WHERE partition_no=$1 AND job_id=$2 AND NOT empty AND source_receipt IS NOT NULL`,
+          [home, job.jobId],
+        )
+      ).rowCount,
+    ).toBeGreaterThan(0);
+    for (let page = 0; page < 40; page++) {
+      await observations.repair({ key, limit: 1, deadline: work().deadline });
+      if ((await plan())[0]?.state === 'sealed') break;
+    }
+    expect(await plan()).toEqual([
+      { state: 'sealed', capture_id: registered.captureId, source_identity: identity, exhausted: false },
+    ]);
+    expect(
+      (await identityEpochStore().readJob(f.pool, job))?.participants['library-private-follow-counts'],
+    ).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+}, 120000);
 
 test('Real pending identity claims commit only after complete native scope pre-arm custody so two unchanged local Source probes detect relevant claims without disjoint blocking', async () => {
   const f = await epochFixture();

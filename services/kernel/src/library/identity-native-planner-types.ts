@@ -10,6 +10,8 @@ export type LibraryIdentityPlanInput = LibraryScopeEffectsKey &
     allowance: WorkAllowance;
     deadline: number;
     limit: number;
+    /** Exact existing Source registration selected by the ordinary pre-arm repair. */
+    sourceRegistration?: Readonly<{ key: string; registration: string; captureId: string }>;
   }>;
 export type LibraryIdentityPlanResult = Readonly<{
   status: 'pending' | 'sealed' | 'unavailable';
