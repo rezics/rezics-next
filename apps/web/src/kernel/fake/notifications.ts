@@ -286,6 +286,23 @@ const fixtureRows = {
   ],
 };
 
+export const inboxNoticeStoryIds = {
+  reply: fixtureRows.mixed[0]!.id,
+  reportOutcome: fixtureRows.mixed[1]!.id,
+};
+
+const noticeDetail: FakeRoute = {
+  method: 'GET',
+  path: /^\/v1\/accounts\/([^/]+)\/notifications\/([^/]+)$/,
+  story: ({ match }) => {
+    const accountId = match?.[1];
+    const item = fixtureRows.mixed.find(({ id }) => id === match?.[2]);
+    if (accountId && item) {
+      return { status: 200, viewer: { state: 'current' }, notice: composeNotice(item, accountId) };
+    }
+  },
+};
+
 function inboxEnvelope(
   accountId: string,
   items: ReturnType<typeof composeNotice>[],
@@ -635,4 +652,4 @@ const noticeSeen: FakeRoute = {
   fixture: () => ({ status: 204 }),
 };
 
-export const routes = [list, ...storyTargets, seen, noticeSeen];
+export const routes = [list, noticeDetail, ...storyTargets, seen, noticeSeen];
