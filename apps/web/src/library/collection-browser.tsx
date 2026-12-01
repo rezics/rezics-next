@@ -2,18 +2,12 @@ import { Cover } from '@rezics/ui/cover';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
+import { LayoutSelect } from '@rezics/ui/layout-select';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link, useLinkProps } from '@tanstack/react-router';
-import {
-  ChevronRightIcon,
-  EllipsisIcon,
-  LayoutListIcon,
-  PanelsTopLeftIcon,
-  LockKeyholeIcon,
-  SearchIcon,
-} from 'lucide-react';
+import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon, SearchIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -133,7 +127,50 @@ function CopyMenu({ title, onCopy }: { title: string; onCopy: () => void | Promi
   );
 }
 
-/** One bounded Collection row with the available member cover, truthful native count and one primary action. */
+export function CollectionDirectoryRow({
+  collection,
+  destination,
+  actions,
+  primaryAction,
+  summary = true,
+  headingLevel = 2,
+}: {
+  collection: MineCollection;
+  destination?: string | undefined;
+  actions?: ReactNode;
+  primaryAction?: ReactNode;
+  summary?: boolean;
+  headingLevel?: 2 | 3;
+}) {
+  const firstMember = collection.preview?.state === 'loaded' ? collection.preview.members[0] : undefined;
+  return (
+    <ContentItem
+      title={browseCollectionTitle(collection)}
+      headingLevel={headingLevel}
+      {...(destination === undefined ? {} : { href: destination })}
+      data-collection-row={collection.id}
+      visual={
+        summary ? (
+          <div className="w-[72px] sm:w-24">
+            <CollectionCover collection={collection} subject={firstMember ?? null} />
+          </div>
+        ) : null
+      }
+      metadata={summary ? <CollectionFacts collection={collection} /> : null}
+      actions={actions}
+      trailing={
+        primaryAction ??
+        (destination ? (
+          <a href={destination} className={buttonVariants()}>
+            {m.library_collection_open()}
+          </a>
+        ) : null)
+      }
+    />
+  );
+}
+
+/** Resolve the ordinary browse destination and provide the applicable sign-in or open action. */
 export function CollectionBrowseRow({
   collection,
   readable = true,
@@ -143,36 +180,21 @@ export function CollectionBrowseRow({
   readable?: boolean;
   menu?: ReactNode;
 }) {
-  const title = browseCollectionTitle(collection);
-  const firstMember = collection.preview.state === 'loaded' ? collection.preview.members[0] : undefined;
-  const action = readable ? m.library_collection_open() : m.account_sign_in();
-  const collectionLink = useLinkProps({ to: '/collections/$id', params: { id: collection.id } });
-  const href = readable
-    ? collectionLink.href
-    : `/${getLocale()}/auth/sign-in?return_to=${encodeURIComponent(collectionHref(collection.id))}`;
+  const { href } = useLinkProps({ to: '/collections/$id', params: { id: collection.id } });
+  const signInHref = `/${getLocale()}/auth/sign-in?return_to=${encodeURIComponent(collectionHref(collection.id))}`;
   return (
-    <ContentItem
-      title={title}
-      {...(href !== undefined ? { href } : {})}
-      data-collection-row={collection.id}
-      visual={
-        <div className="w-[72px] sm:w-24">
-          <CollectionCover collection={collection} subject={firstMember ?? null} />
-        </div>
-      }
-      metadata={<CollectionFacts collection={collection} />}
+    <CollectionDirectoryRow
+      collection={collection}
+      destination={readable ? href : signInHref}
       actions={menu}
-      trailing={
+      primaryAction={
         readable ? (
           <Link to="/collections/$id" params={{ id: collection.id }} className={buttonVariants()}>
-            {action}
+            {m.library_collection_open()}
           </Link>
         ) : (
-          <a
-            href={`/${getLocale()}/auth/sign-in?return_to=${encodeURIComponent(collectionHref(collection.id))}`}
-            className={buttonVariants()}
-          >
-            {action}
+          <a href={signInHref} className={buttonVariants()}>
+            {m.account_sign_in()}
           </a>
         )
       }
@@ -263,40 +285,18 @@ function SearchLauncher() {
 export function CollectionBrowseToolbar({
   layout,
   onLayoutChange,
-  children,
 }: {
   layout: CollectionBrowseLayout;
   onLayoutChange: (layout: CollectionBrowseLayout) => void;
-  children?: ReactNode;
 }) {
+  const options = [
+    { value: 'rows', label: m.library_layout_list() },
+    { value: 'previews', label: m.library_collection_previews() },
+  ] as const;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3" data-collection-browser-toolbar>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
-      <nav aria-label={m.library_layout()} className="flex shrink-0 items-center gap-1">
-        <Button
-          type="button"
-          size="icon"
-          variant={layout === 'rows' ? 'secondary' : 'outline'}
-          aria-label={m.library_layout_list()}
-          aria-pressed={layout === 'rows'}
-          onClick={() => onLayoutChange('rows')}
-        >
-          <LayoutListIcon aria-hidden="true" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant={layout === 'previews' ? 'secondary' : 'outline'}
-          aria-label={m.library_collection_previews()}
-          aria-pressed={layout === 'previews'}
-          onClick={() => onLayoutChange('previews')}
-        >
-          <PanelsTopLeftIcon aria-hidden="true" />
-        </Button>
-      </nav>
-      <div className="flex items-center gap-2">
-        <SearchLauncher />
-      </div>
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3" data-collection-browser-toolbar>
+      <LayoutSelect label={m.library_layout()} value={layout} options={options} onValueChange={onLayoutChange} />
+      <SearchLauncher />
     </div>
   );
 }

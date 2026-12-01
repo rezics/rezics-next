@@ -36,6 +36,9 @@ test.each(['rows', 'previews'] as const)(
       ],
     });
     expect(html).toContain('Saved queries');
+    expect(html).toContain('data-collection-row="saved/query"');
+    expect(html).not.toContain('data-collection-visibility=');
+    expect(html).not.toContain('data-collection-member-count=');
     expect(html).toContain(m.library_collection_open());
     expect(html).toContain(m.library_collection_more());
     expect(html).toContain(`href="/en/library/collections?cursor=next%2B%2Fcursor%3D%3D&amp;layout=${layout}"`);

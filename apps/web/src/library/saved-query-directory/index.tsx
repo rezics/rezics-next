@@ -1,10 +1,9 @@
 import { ResultEmptyState } from '../../search/result-empty-state';
-import { ContentItem } from '@rezics/ui/content-item';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { RuleEditLink } from '../collection-rule-editor';
-import { browseCollectionTitle } from '../collection-browser';
+import { CollectionDirectoryRow } from '../collection-browser';
 import type { MineCollection } from '../mine-collections';
 
 export type SavedQueryLayout = 'rows' | 'previews';
@@ -79,16 +78,12 @@ export function SavedQueryDirectory({
             {queries.map((collection) => {
               const href = collectionHref(collection.id, currentHref);
               return (
-                <ContentItem
+                <CollectionDirectoryRow
                   key={collection.id}
-                  title={browseCollectionTitle(collection)}
-                  href={href}
-                  data-saved-query-row={collection.id}
-                  trailing={
-                    <a href={href} className={buttonVariants({ variant: 'outline' })}>
-                      {m.library_collection_open()}
-                    </a>
-                  }
+                  collection={collection}
+                  destination={href}
+                  summary={false}
+                  headingLevel={3}
                   actions={
                     canEditRules ? (
                       <RuleEditLink
