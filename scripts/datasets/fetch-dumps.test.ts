@@ -63,6 +63,7 @@ async function tempCache(): Promise<{ cacheRoot: string; dispose: () => Promise<
 }
 
 test('VNDB dump cache requires admitted character-name, external-link, and release-classification tables with exact COPY headers', () => {
+  expect(new Set(VNDB_DUMP_TABLES).size).toBe(VNDB_DUMP_TABLES.length);
   expect(VNDB_DUMP_TABLES).toContain('releases_titles');
   expect(VNDB_DUMP_TABLES).toEqual(
     expect.arrayContaining(['chars_names', 'chars_alias', 'releases_media', 'releases_platforms']),
