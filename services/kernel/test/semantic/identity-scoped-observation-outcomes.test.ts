@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   createNativeLibrarySourceCustody,
   type NativeSourceFrontier,
@@ -11,6 +11,7 @@ import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { nativeSourceIdentity } from '../../src/library/canonical-source-store.ts';
 import { createLibraryIdentityEpochReceiver } from '../../src/library/module.ts';
 import { advanceScheduledLibraryIdentityOwnerPublication } from '../../src/library/identity-owner-canonical-publication.ts';
+import { libraryIdentityRoles } from '../../src/library/owner-identity.ts';
 import { stepOwnerIndex } from '../../src/library/owner-index.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { runOperationalTransaction } from '../../src/command/operational.ts';
@@ -143,6 +144,21 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
        VALUES($1,$2,$3,1,$5),($1,$2,$4,2,$5)`,
       [route, account, original, terminal, randomUUID()],
     );
+    const liveLabel = newId(route);
+    const dormantLabel = newId(route);
+    await f.pool.query(
+      `INSERT INTO library.personal_label(route,account_id,label_id,normalized_name,revision,created_at,updated_at,
+        transaction_id,deleted_at,purge_after)
+       VALUES($1,$2,$3,'logical active',1,now(),now(),$5,NULL,NULL),
+             ($1,$2,$4,'logical dormant',2,now(),now(),$5,now(),now()+interval '720 hours')`,
+      [route, account, liveLabel, dormantLabel, randomUUID()],
+    );
+    await f.pool.query(
+      `INSERT INTO library.label_assignment(route,account_id,subject_id,label_id,revision,created_at,updated_at,
+        transaction_id,slot_no)
+       VALUES($1,$2,$3,$4,1,now(),now(),$6,0),($1,$2,$3,$5,1,now(),now(),$6,1)`,
+      [route, account, original, liveLabel, dormantLabel, randomUUID()],
+    );
     const client = await createWorkClient(f.pool.options.connectionString!, f.pool);
     try {
       let ready = false;
@@ -245,6 +261,26 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
         },
       },
     });
+    // The raw generation keeps both label locators. Only the assignment with a live exact parent supplies support.
+    expect(
+      (
+        await f.pool.query(
+          `SELECT fact_id::text FROM library.canonical_source_reference
+           WHERE (route,collection_id,generation,canonical_subject_id,stored_subject_id,driver)=($1,$2,$3,$4,$5,$6)
+           ORDER BY fact_id`,
+          [route, collectionId, saved.generation, terminal, original, libraryIdentityRoles.indexOf('label')],
+        )
+      ).rows.map((row) => row.fact_id),
+    ).toEqual([liveLabel, dormantLabel].sort());
+    expect(
+      (
+        await f.pool.query(
+          `SELECT fact_id::text FROM library.owner_identity_candidate_support
+           WHERE (partition_no,owner_id,canonical_id,original_id,source_id,incarnation,role)=($1,$2,$3,$4,$5,$6,'label')`,
+          [home, account, terminal, original, collectionId, identity.incarnation],
+        )
+      ).rows,
+    ).toEqual([{ fact_id: liveLabel }]);
     expect(await receive()).toMatchObject({ state: 'owner-readback-progress' });
     expect((await plan())[0]?.owner_readback).toMatchObject({
       state: 'scanning',
