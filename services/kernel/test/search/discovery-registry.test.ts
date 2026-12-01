@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test';
 import type { Release } from '@rezics/definitions';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import assert from 'node:assert/strict';
 import release from '../../../../packages/definitions/release/rezics.json';
 import subjectsMapping from '../../db/search/indices/subjects.json';
+import { bookFilterPopulationPlan, defaultHomeDiscoveryPlan } from '../../src/search/discovery-candidate-coverage.ts';
+import { compileDiscoveryCapture } from '../../src/search/discovery-filter.ts';
+import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
 import {
   discoveryBulkBody,
   discoveryDocumentActions,
@@ -86,6 +91,42 @@ const subject: IndexedSubject = {
   descriptions: [{ language: 'en', value: 'Public description' }],
   statements: [{ property: 'schema:inLanguage', value: 'en', facet: { kind: 'code' } }],
 };
+
+test('Book filter dependencies are stable across query operands and differ from Home', () => {
+  const book = bookFilterPopulationPlan(registry, bundledRelease);
+  const home = defaultHomeDiscoveryPlan(registry);
+  assert.ok(book && home);
+  const title = '海風航誌';
+  const visitor = {
+    ...book,
+    filterDocument: {
+      and: [
+        { type: { in: ['schema:Book'] } },
+        { statement: { property: 'schema:keywords', in: [nativeId] } },
+        { statement: { property: 'schema:wordCount', range: { gte: 100_000, unit: '1' } } },
+      ],
+    },
+    text: { kind: 'term', value: title },
+    boost: title,
+    size: 21,
+    pageSize: 10,
+  } satisfies typeof book;
+  const adapter = createSearchSourceBindingAdapter();
+  const dependencies = (plan: typeof book) =>
+    adapter.deriveDependencyKeys(
+      { release: bundledRelease, digest: bundledDigest },
+      compileDiscoveryCapture(plan, registry, bundledRelease),
+    );
+  const bookKeys = dependencies(book);
+  const homeKeys = dependencies(home);
+  const bookOrder = { kind: 'order', order: 'relevance' } as const;
+  const homeField = { kind: 'field', field: 'name_sort' } as const;
+  expect(dependencies(visitor)).toEqual(bookKeys);
+  expect(bookKeys).toContainEqual(bookOrder);
+  expect(homeKeys).not.toContainEqual(bookOrder);
+  expect(homeKeys).toContainEqual(homeField);
+  expect(bookKeys).not.toContainEqual(homeField);
+});
 
 test('refinement applicability comes from registered domains for the selected population', () => {
   expect(discoveryFilterApplicability(registry, ['schema:Person'])).toEqual({ type: 'all', statement: 'all' });
@@ -337,7 +378,10 @@ test('canonical Discovery preserves Subject projection and owner identity on the
   expect(mixed.id).toBe(discoveryDocumentId(registry, personKey));
   expect(parseDiscoveryHitIdentity(registry, { _id: mixed.id, _source: mixed.document })).toEqual(personKey);
   const atom = { field: 'title', language: 'en', value: 'Harbor' };
-  expect(validateDiscoveryDocument(registry, { ...mixed.document, match_atoms: [atom] })).toHaveProperty('match_atoms', [atom]);
+  expect(validateDiscoveryDocument(registry, { ...mixed.document, match_atoms: [atom] })).toHaveProperty(
+    'match_atoms',
+    [atom],
+  );
   for (const match_atoms of [[{ ...atom, private: true }], [{ ...atom, field: 'internal' }], Array(129).fill(atom)]) {
     expect(() => validateDiscoveryDocument(registry, { ...mixed.document, match_atoms })).toThrow();
   }

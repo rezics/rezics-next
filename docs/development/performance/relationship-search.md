@@ -67,6 +67,59 @@ Both HTTP paths enter the same normal admission class. A quick Book request can 
 
 A Realm's adopted-publication shelf uses an ordered index on route, Realm, publication time and Subject ID for adopted heads. A cursor seeks directly to the next range in that same order. Its 12-item preview has a bounded source selection and may show fewer visible summaries. Visibility checks and summary reads remain part of the HTTP cost. A Realm discussion feed and a relevance-ranked text search promise different results. Bronson et al. used a comparable physical principle in TAO for timestamp-ordered associations under a known source and relationship type. Their Figure 8 reports 1.1 ms median on cache hits for an association range and 5.4 ms on misses. These numbers price one association operation on their system. REZICS must separately time the full shelf and its current presentation. [Realm shelf reader](../../../services/kernel/src/community/realm-home-publications.ts#L62) · [Keyset query](../../../services/kernel/src/community/publication-page.sql) · [Bronson et al., §§3.4 and 8](https://www.usenix.org/system/files/conference/atc13/atc13-bronson.pdf)
 
+### Physical activation and Book readiness
+
+The ordinary supervisor selects up to 128 population frontiers per advance. With five owners and 4,096 homes,
+its cold generation needs at least 160 nonempty selections in population and 160 in reconciliation just to
+visit the initial inventory. Extra source pages, changed cuts, replay, producer waits and alias settlement add work.
+The runner can schedule immediate follow-up turns while progress is possible, so this count gives no elapsed-time
+bound. It also does not prove that a particular frontier blocked the recorded C request. The C receipt took one
+sample on partition 0 and gives no retirement reason for generation 1. [Allocation and maintenance](../../../services/kernel/src/search/generations.ts) ·
+[Supervisor cadence](../../../services/kernel/src/search/runner.ts)
+
+The current replacement protocol can publish the read alias using physical writer custody without a serving
+receipt. When it can bind a receipt, it currently resolves the Home registration. The cold path has no previous
+alias and does not enter that replacement reservation. A database-free control granted only the writer lock and
+reported no pending physical work. With an unbound release head, the native application check accepted
+before-alias after those two calls. This demonstrates the branch in the protocol. The C receipt does not identify
+whether it took that branch. [Replacement protocol](../../../services/kernel/src/search/discovery-replacement.ts) ·
+[Activation and recovery](../../../services/kernel/src/search/generations.ts) ·
+[Read-only Home registration resolver](../../../services/kernel/src/search/public-runtime.ts)
+
+Book enrollment also inherited a cross-kind Home restriction while the candidate was building. The registry
+resolver returns producers only for the kinds in that candidate's allocation. The inherited check refused Book
+enrollment when a configured Review producer had been left out of that allocation. The corrected runtime allows
+Book enrollment to start on that reduced copy after verifying every bound owner, capability and physical target.
+It still refuses if Review belongs to that copy and is preparing, if the allocation capability names another
+physical copy, or if Home preparation requires the complete owner set. An in-process runtime control failed on
+the previous branch and passes with the correction. It uses the production admission and a test enrollment
+factory. C's recorded allocation included Review. The cause of that original cold refusal remains open.
+[Enrollment boundary](../../../services/kernel/src/search/public-runtime.ts) ·
+[Runtime controls](../../../services/kernel/test/search/subject-runtime-retained-lifetime.test.ts)
+
+Using the bundled release and the production capture and Source dependency compilers, an alternate title, tag,
+word-count bound, boost and page width derived the same Book dependency keys as the background Book plan.
+Book requires keywords, word count, relevance, and descriptions that the Home plan lacks. The Home plan
+requires name order and the name-sort field that this Book plan lacks. Each needs an independent proof, or
+a proof that covers both dependency sets and both domains. The identity-only terminal plan made zero engine
+requests for the compound form because its two statement properties require separate owner evidence.
+[Family selectors](../../../services/kernel/src/search/discovery-candidate-coverage.ts) ·
+[Native dependency derivation](../../../services/kernel/src/search/source-binding-adapter.ts) ·
+[Dependency regression case](../../../services/kernel/test/search/discovery-registry.test.ts) ·
+[Terminal guard](../../../services/kernel/src/search/terminal-discovery-window.ts)
+
+The existing six-Book fixture now records physical-target visibility, owner-wide population and certification,
+the six Books' native home checkpoints, and generation-bound Book coverage after a failure. The alias poll
+distinguishes an unavailable engine/alias observation from a successful query with zero matching IDs. The first
+visitor request stays unprimed and is timed before diagnostics. A later snapshot is useful for attribution
+and cannot establish what the request held in its original cut. On success the fixture checks the ordered IDs,
+subject identity and current match evidence, then compares the full hits with their paginated counterparts.
+The original C run stopped before those assertions. [HTTP fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) ·
+[Original C receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/first-compound-query.log#L123)
+
+The next product decision and its acceptance controls are in the
+[common-family publication design](serving-design-derivation.md#common-family-publication).
+
 ### What did the same reader get on A?
 
 On 2026-12-01, installed control `c07798e9ff92` with observation-only child `0e16ab9e71bd` completed single-A run `mx4rpa0h-462a6be9`. The normal publisher ran before Create. The same signed reader searched for one newly created Book by its unique title, in the same languages, with a limit of 20. The ordinary request used the actual Web Book parameters including descriptions. General Discovery searched its usual cross-kind scope. Both returned the one known Book in position one with current title evidence and no continuation. The Book response carried a usable destination and an empty descriptions object. Its response was 2,194 bytes, compared with 4,695 for Discovery. The physical generations were checked around the balanced blocks. This singleton exercises neither competition between ranked hits nor an existing cover, substantial descriptions or pagination. [Complete managed receipt](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/book-title-comparison/standalone/control.graded.json)

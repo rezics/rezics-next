@@ -114,6 +114,13 @@ things, and neither substitutes for the other. Do not credit B or warm shared ed
 throughput. The first-release population scenarios are not a promise that all their data fits on A; pin the
 physical placement and workload for each scenario.
 
+For this Performance assignment, also qualify a scenario with ten billion logical records placed on A. Define the
+object mix, retained history, both search projections, working set and peak physical footprint before scheduling
+that qualification. Use the 1B and 3B scenarios as intermediate controls. Holding the complete response and
+durability fixed, measure the normal high-frequency lists and filters, Search, Detail, Create and both publication
+lanes. A derived footprint and work bound can reject a design before placement. The single-A deployment claim
+requires evidence at the actual resource boundary.
+
 1. **Bound native work.** With page, bytes and actual dependency neighborhood held fixed, independently
    grow unrelated population, retained history, partition size and partition count. Ordinary exact point
    and indexed cursor operations may pay accounted index descent; reject an unexplained population-sized
