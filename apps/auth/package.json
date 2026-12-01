@@ -13,31 +13,31 @@
     "test": "bun scripts/isolated.ts bun test --preload ./scripts/generate.ts"
   },
   "dependencies": {
-    "@cloudflare/vite-plugin": "2.0.0-beta.v.8",
-    "@cloudflare/workers-types": "5.20261031.1",
+    "@cloudflare/vite-plugin": "2.0.0-rc.8",
+    "@cloudflare/workers-types": "5.20261129.1",
     "@fontsource-variable/geist-mono": "5.3.0",
     "@fontsource-variable/manrope": "5.3.0",
     "@fontsource-variable/source-serif-4": "5.3.1",
-    "@inlang/paraglide-js": "2.29.3",
-    "@inlang/plugin-json": "5.1.64",
+    "@inlang/paraglide-js": "3.2.2",
+    "@inlang/plugin-json": "5.1.68",
     "@rezics/auth-contract": "workspace:*",
     "@rezics/ui": "workspace:*",
     "@simplewebauthn/browser": "14.0.0",
-    "@tailwindcss/vite": "4.3.3",
+    "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-router": "1.170.46",
-    "@tanstack/react-start": "1.169.4",
-    "lucide-react": "1.66.0",
+    "@tanstack/react-start": "1.170.0",
+    "lucide-react": "1.85.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tailwindcss": "4.3.3"
+    "tailwindcss": "4.3.5"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
+    "@axe-core/playwright": "4.14.1",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.1.2",
-    "playwright": "1.64.1",
-    "vite": "8.3.5"
+    "@vitejs/plugin-react": "6.3.0",
+    "playwright": "1.65.2",
+    "vite": "8.4.0"
   }
 }

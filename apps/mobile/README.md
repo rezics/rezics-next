@@ -8,7 +8,7 @@ configuration, so this project only exposes a debug build. iOS requires separate
 ## Android debug
 
 Install the workspace dependencies. Use Node 24 or newer for the Capacitor CLI, an Android SDK with
-`platforms;android-37.0`, and a compatible JDK. The tested toolchain uses Temurin 25 and Gradle 9.8.2.
+`platforms;android-37.0`, and a compatible JDK. The tested toolchain uses Temurin 25 and Gradle 9.9.3.
 
 ```sh
 cd apps/mobile

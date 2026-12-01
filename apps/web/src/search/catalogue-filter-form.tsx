@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { cn } from '@rezics/ui/utils';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 type FilterField = {
   name: string;
@@ -17,11 +17,46 @@ export type CatalogueKeywordField = FilterField & {
   maxLength?: number;
 };
 
+type CatalogueTextField = CatalogueKeywordField & {
+  type?: 'search' | 'text';
+  pattern?: string;
+};
+
 export type CatalogueSelectField = FilterField & {
   options: readonly { value: string; label: string }[];
 };
 
-/** Submit the visible controls against the owner's cursor-free address. */
+const fieldClass = 'grid min-w-0 gap-1.5 text-sm font-medium';
+
+export function CatalogueFilterTextField({
+  name,
+  label,
+  value,
+  id,
+  className,
+  placeholder,
+  maxLength,
+  type = 'text',
+  pattern,
+}: CatalogueTextField) {
+  return (
+    <label className={cn(fieldClass, className)}>
+      {label}
+      <Input
+        id={id}
+        name={name}
+        type={type}
+        defaultValue={value}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        pattern={pattern}
+        className="min-w-0"
+      />
+    </label>
+  );
+}
+
+/** Submit the catalogue controls against the owner's cursor-free address. */
 export function CatalogueFilterForm({
   action,
   committedKey,
@@ -29,40 +64,42 @@ export function CatalogueFilterForm({
   fields,
   hiddenFields,
   submitLabel,
+  submitClassName,
+  onCommit,
   className,
+  children,
 }: {
   action: string;
   committedKey: string;
   keyword?: CatalogueKeywordField;
-  fields: readonly CatalogueSelectField[];
+  fields?: readonly CatalogueSelectField[];
   hiddenFields?: readonly (readonly [name: string, value: string])[];
   submitLabel: string;
+  submitClassName?: string;
+  onCommit?: (data: FormData) => void;
   className?: string;
+  children?: ReactNode;
 }) {
   const formId = useId();
-  const fieldClass = 'grid min-w-0 gap-1.5 text-sm font-medium';
   return (
     <form
       key={JSON.stringify([action, committedKey])}
       action={action}
       method="get"
+      onSubmit={
+        onCommit &&
+        ((event) => {
+          event.preventDefault();
+          onCommit(new FormData(event.currentTarget));
+        })
+      }
       className={cn('flex min-w-0 flex-wrap items-end gap-3', className)}
       data-slot="catalogue-filter-form"
     >
       {keyword && (
-        <label className={cn(fieldClass, 'min-w-40 flex-1', keyword.className)}>
-          {keyword.label}
-          <Input
-            id={keyword.id}
-            name={keyword.name}
-            type="search"
-            defaultValue={keyword.value}
-            placeholder={keyword.placeholder}
-            maxLength={keyword.maxLength}
-          />
-        </label>
+        <CatalogueFilterTextField {...keyword} type="search" className={cn('min-w-40 flex-1', keyword.className)} />
       )}
-      {fields.map((field) => {
+      {fields?.map((field) => {
         const id = field.id ?? `${formId}-${field.name}`;
         return (
           <div key={field.name} className={cn(fieldClass, field.className)}>
@@ -77,7 +114,10 @@ export function CatalogueFilterForm({
           </div>
         );
       })}
-      <Button type="submit">{submitLabel}</Button>
+      {children}
+      <Button type="submit" className={submitClassName}>
+        {submitLabel}
+      </Button>
       {hiddenFields?.map(([name, value], index) => (
         <input key={`${name}:${index}`} type="hidden" name={name} value={value} />
       ))}

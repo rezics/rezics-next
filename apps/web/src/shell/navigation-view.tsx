@@ -1,17 +1,9 @@
-import {
-  createContext,
-  Fragment,
-  useContext,
-  useMemo,
-  useSyncExternalStore,
-  type ComponentProps,
-  type ReactNode,
-} from 'react';
-import { useLinkProps, useRouter, type AnyRouter } from '@tanstack/react-router';
+import { createContext, Fragment, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { FilePenLine, FileText, Folders, House, Inbox, Library, ReceiptText, ShieldCheck } from 'lucide-react';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { knowledgeNavigation } from '../knowledge/navigation';
+import { ShellPathLink } from './path-link';
 import {
   createNavigation,
   resolveNavigation,
@@ -193,22 +185,6 @@ function NavigationEntry({
 export const shellNavigationLinkClass =
   'flex min-h-10 min-w-0 items-center gap-2 rounded-md p-2 text-sm wrap-anywhere whitespace-normal outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground';
 
-type ShellPathLinkProps = Omit<ComponentProps<'a'>, 'href' | 'ref'> & {
-  href: string;
-  path?: `/${string}` | undefined;
-};
-
-/** Keep the localized native href and shell current state while the router handles ordinary activation. */
-export function ShellPathLink({ path, ...anchor }: ShellPathLinkProps) {
-  const router = useRouter({ warn: false });
-  return path && router ? <RoutedShellPathLink path={path} {...anchor} /> : <a {...anchor} />;
-}
-
-function RoutedShellPathLink({ path, href, ...anchor }: ShellPathLinkProps & { path: `/${string}` }) {
-  const link = useLinkProps<AnyRouter, string, string>({ ...anchor, to: path, preload: false });
-  return <a {...link} href={href} aria-current={anchor['aria-current']} />;
-}
-
 export function NavigationLink({
   entry,
   locale,
@@ -256,15 +232,17 @@ export function NavigationLink({
 export function NavigationLinks({
   label,
   className,
+  clientRoute = false,
   ...props
 }: Omit<Parameters<typeof NavigationEntries>[0], 'children'> & {
   label: string;
   className?: string;
+  clientRoute?: boolean;
 }) {
   return (
     <nav aria-label={label} className={className ?? 'grid min-w-0 gap-1'}>
       <NavigationEntries {...props}>
-        {(entry) => <NavigationLink entry={entry} locale={props.context.locale} />}
+        {(entry) => <NavigationLink entry={entry} locale={props.context.locale} clientRoute={clientRoute} />}
       </NavigationEntries>
     </nav>
   );

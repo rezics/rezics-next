@@ -1,16 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { fromMarkdown, normalizeDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
-import { RichTextEditor } from '@rezics/editor';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
 import { editionDocumentDigest } from '../../../content-editions/edition-model';
 import { getLocale, type Locale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { StudioController } from '../../../studio/controller';
-import { StudioVersions } from '../../../studio/revisions';
-import { workspaceEditorLabels } from '../../../studio/workspace-language';
+import { StudioWorkbench } from '../../../studio/workspace';
+import { workbenchCopy } from '../../../studio/workbench-copy';
+import { PatternStory } from '../../page';
 import type {
   StudioPage,
   StudioPort,
@@ -18,7 +16,6 @@ import type {
   StudioRevision,
   StudioRevisionHeader,
 } from '../../../studio/contract';
-import '../../../studio/studio.css';
 
 type Scenario = 'comparison' | 'empty-with-next' | 'failed-previous' | 'dirty-copy-review' | 'large';
 type Profile = 'book' | 'articles';
@@ -29,7 +26,7 @@ const lastCursor = 'versions:oldest+/=retained';
 const largeHistoryCount = 264;
 const versionPageLimit = 20;
 const unused = async (): Promise<never> => {
-  throw new Error('Browsing must not save, publish or enrich headers.');
+  throw new Error('Unexpected Studio action in the version browsing fixture.');
 };
 
 function structuredBody(version: number) {
@@ -122,12 +119,28 @@ async function prepare(scenario: Scenario, profile: Profile, locale: Locale) {
   ]);
   let active = true;
   let failPrevious = false;
+  let saveNumber = 500;
+  const permissions = { edit: true, publish: true };
   const port: StudioPort = {
     isCurrent: () => active,
     documents: unused,
     open: unused,
     createDraft: unused,
-    saveDraft: unused,
+    saveDraft: async ({ body, title, mediaIds }) =>
+      ok({
+        revision: {
+          ...current,
+          exact: {
+            postId: current.exact.postId,
+            revisionId: id(++saveNumber),
+            sha256: await editionDocumentDigest(body),
+          },
+          body,
+          title,
+          mediaIds,
+        },
+        permissions,
+      }),
     reviewPublication: unused,
     publish: unused,
     publications: unused,
@@ -173,7 +186,7 @@ async function prepare(scenario: Scenario, profile: Profile, locale: Locale) {
                 canOrganize: false,
               },
             },
-      initialSelection: { revision: current, permissions: { edit: true, publish: true } },
+      initialSelection: { revision: current, permissions },
       documents: { items: [], nextCursor: null },
       publications: { items: [], nextCursor: null },
       canCreateDraft: false,
@@ -216,81 +229,6 @@ async function prepare(scenario: Scenario, profile: Profile, locale: Locale) {
 }
 type Prepared = Awaited<ReturnType<typeof prepare>>;
 
-function InstalledVersions({ controller, profile }: { controller: StudioController; profile: Profile }) {
-  const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
-  const [tab, setTab] = useState<'versions' | 'write'>('versions');
-  const titleId = useId();
-  const locale = getLocale();
-  const options = { locale };
-  const selected = state.selected!;
-  const generation = selected.editorGeneration;
-  const postId = selected.source.revision.exact.postId;
-  const editorCurrent = () => controller.isEditorCurrent(postId, generation);
-  return (
-    <main className="studio-workspace mx-auto w-full min-w-0 max-w-screen-2xl space-y-6 px-4 py-6 sm:px-8">
-      <header className="studio-stack">
-        <h1>{controller.input.title}</h1>
-        <nav className="studio-action-row" aria-label={m.studio_workspace_views({}, options)}>
-          <Button
-            type="button"
-            variant="outline"
-
-            aria-pressed={tab === 'versions'}
-            onClick={() => setTab('versions')}
-          >
-            {m.studio_revision_heading({}, options)}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-
-            aria-pressed={tab === 'write'}
-            onClick={() => setTab('write')}
-          >
-            {m.studio_workspace_write({}, options)}
-          </Button>
-        </nav>
-      </header>
-      <section
-        hidden={tab !== 'write'}
-        className="studio-writing-canvas studio-stack"
-        aria-label={m.studio_workspace_write_region({}, options)}
-      >
-        <label htmlFor={titleId}>{m.studio_workspace_title({}, options)}</label>
-        <Input id={titleId} value={selected.title} onChange={(event) => controller.changeTitle(event.target.value)} />
-        <RichTextEditor
-          key={generation}
-          value={selected.body}
-          labels={workspaceEditorLabels(locale)}
-          lang={locale}
-          label={
-            profile === 'book'
-              ? m.studio_workspace_chapter_document({}, options)
-              : m.studio_workspace_article_document({}, options)
-          }
-          className="studio-rich-text"
-          toolbar="auto"
-          onChange={(body) => {
-            if (editorCurrent()) controller.changeBody(body);
-          }}
-          onSnapshotPending={() => {
-            if (editorCurrent()) controller.snapshotPending();
-          }}
-          onSnapshotError={() => {
-            if (editorCurrent()) controller.snapshotError();
-          }}
-          onUploadState={(upload) => {
-            if (editorCurrent()) controller.uploadState(upload !== 'ready');
-          }}
-        />
-      </section>
-      <div hidden={tab !== 'versions'}>
-        <StudioVersions controller={controller} state={state} presentation={{}} />
-      </div>
-    </main>
-  );
-}
-
 function VersionBrowsingStory({ scenario, profile }: { scenario: Scenario; profile: Profile }) {
   const locale = getLocale();
   const key = `${scenario}:${profile}:${locale}`;
@@ -308,8 +246,11 @@ function VersionBrowsingStory({ scenario, profile }: { scenario: Scenario; profi
       fixture?.dispose();
     };
   }, [key, scenario, profile, locale]);
-  return prepared?.key === key ? (
-    <InstalledVersions key={key} controller={prepared.fixture.controller} profile={profile} />
+  const controller = prepared?.key === key ? prepared.fixture.controller : null;
+  return controller ? (
+    <PatternStory path="/studio" visitor="Signed In">
+      <StudioWorkbench key={key} controller={controller} input={controller.input} port={controller.port} />
+    </PatternStory>
   ) : (
     <p role="status">{m.studio_account_preparing({}, { locale })}</p>
   );
@@ -323,7 +264,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Installed StudioVersions, controller and structured/wide-content readers with illustrative metadata-only pages and separate exact body responses. Use all eight locale globals, phone390 and desktop1280 manually. The Write tab retains the real editor and unsaved text. Inspect code/tables and disclose spoilers independently on each side. Native comparison/copy, keyboard, visual and original Book parity remain verifier work; these responses are not native proof.',
+          'Installed Studio workbench, controller and structured/wide-content readers with illustrative metadata-only pages and separate exact body responses. Use all eight locale globals, phone390 and desktop1280 manually. Closing history returns to the mounted editor and its working text. Inspect code/tables and disclose spoilers independently on each side. Native comparison/copy, keyboard, visual and original Book parity remain verifier work; these responses are not native proof.',
       },
     },
   },
@@ -354,7 +295,8 @@ export const LargeHistory: Story = {
     const versions = within(await region.findByRole('list'));
     await expect(versions.getAllByRole('listitem')).toHaveLength(versionPageLimit);
     await expect(region.getByRole('button', { name: m.studio_revision_next() })).toBeEnabled();
-    await expect(canvasElement.querySelectorAll('[data-slot="post-reading-body"]')).toHaveLength(0);
+    await expect(region.queryByRole('heading', { name: m.studio_revision_selected() })).toBeNull();
+    await expect(canvasElement.querySelectorAll('[data-slot="post-reading-body"]')).toHaveLength(1);
   },
 };
 export const EmptyWithNext: Story = {
@@ -387,10 +329,11 @@ export const DirtyDraftCopyReview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('group', { name: m.studio_revision_copy_review() });
-    await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_write() }));
+    const versions = canvas.getByRole('region', { name: m.studio_revision_region() });
+    await userEvent.click(within(versions).getByRole('button', { name: workbenchCopy[getLocale()].closeHistory }));
     const title = canvas.getByRole('textbox', { name: m.studio_workspace_title() });
     await userEvent.type(title, ' · another edit');
-    await userEvent.click(canvas.getByRole('button', { name: m.studio_revision_heading() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_versions() }));
     await canvas.findByText(m.studio_revision_review_changed());
     await expect(canvas.queryByRole('button', { name: m.studio_revision_copy() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.studio_revision_use() }));

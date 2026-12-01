@@ -9,6 +9,7 @@ import { useReaderCurrentOrigin } from '../session/reader';
 import { useSession } from '../session/query';
 import { navigationPathMatches, type NavigationVisit } from './navigation';
 import { shellNavigationLinkClass } from './navigation-view';
+import { ShellPathLink } from './path-link';
 import { useLocation } from '@tanstack/react-router';
 import type { ShellCommunities } from './community-navigation';
 
@@ -67,7 +68,8 @@ function BrowseSection({
           const current = navigationPathMatches(context, item.path, 'prefix');
           return (
             <li key={item.id} className="min-w-0">
-              <a
+              <ShellPathLink
+                path={item.path}
                 href={`/${context.locale}${item.path}`}
                 title={item.title}
                 aria-current={current ? 'page' : undefined}
@@ -80,7 +82,7 @@ function BrowseSection({
                 <span lang={item.titleLanguage} className="min-w-0 wrap-anywhere">
                   {item.title}
                 </span>
-              </a>
+              </ShellPathLink>
             </li>
           );
         })}
@@ -116,14 +118,15 @@ export function SideNav({
       {showFollowing && (
         <section aria-label={m.library_following_heading()} className="grid min-w-0 gap-1">
           {footer}
-          <a
+          <ShellPathLink
+            path="/library/following"
             href={`/${locale}/library/following`}
             className={`${shellNavigationLinkClass} text-muted-foreground`}
             aria-current={navigationPathMatches(context, '/library/following', 'exact') ? 'page' : undefined}
           >
             <Settings2 aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0 wrap-anywhere">{m.shell_manage_following()}</span>
-          </a>
+          </ShellPathLink>
         </section>
       )}
     </div>

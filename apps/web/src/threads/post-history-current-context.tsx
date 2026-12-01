@@ -2,6 +2,7 @@ import type { PageAuthors } from '../identity/read';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { Byline } from './byline';
+import { ConversationContextBreadcrumb } from './conversation-context-breadcrumb';
 import type { HistoryContext } from './post-history-context';
 import type { HistoryRevisionContext } from './post-history-lifetime';
 import { subjectHref } from '../subject/subject-href';
@@ -25,21 +26,27 @@ export function HistoryCurrentContext({
   return (
     <aside aria-label={m.post_history_current_context()} className="min-w-0 space-y-2 rounded-lg bg-muted/40 p-3">
       <p className="font-medium">{m.post_history_current_context()}</p>
-      <nav aria-label={m.board_context_label()} className="flex min-w-0 flex-wrap items-center gap-x-3">
-        {context.place.kind === 'global' ? (
-          <span>{m.prq_global()}</span>
-        ) : (
-          <a className={link} href={`/${locale}/realms/${encodeURIComponent(context.place.id)}`}>
-            {context.place.id}
-          </a>
-        )}
-        <a className={link} href={`/${locale}/boards/${encodeURIComponent(context.board.id)}`}>
-          {context.board.title ?? m.post_history_board()}
-        </a>
-        <a className={link} href={threadLocation(locale, conversation)}>
-          {conversation.title ?? m.thread_history_heading()}
-        </a>
-      </nav>
+      <ConversationContextBreadcrumb
+        items={[
+          context.place.kind === 'global'
+            ? { key: 'place', label: m.prq_global() }
+            : {
+                key: 'place',
+                label: context.place.id,
+                link: { href: `/${locale}/realms/${encodeURIComponent(context.place.id)}` },
+              },
+          {
+            key: 'board',
+            label: context.board.title ?? m.post_history_board(),
+            link: { href: `/${locale}/boards/${encodeURIComponent(context.board.id)}` },
+          },
+          {
+            key: 'conversation',
+            label: conversation.title ?? m.thread_history_heading(),
+            link: { href: threadLocation(locale, conversation) },
+          },
+        ]}
+      />
       <p>{conversation.kind === 'review' ? m.realm_board_purpose_reviews() : m.realm_board_purpose_discussion()}</p>
       <Byline author={authors?.[conversation.authorId]} createdAt={conversation.createdAt} now={now} />
       {context.authors.state === 'current' && context.authors.items.some((item) => item.state === 'concealed') ? (

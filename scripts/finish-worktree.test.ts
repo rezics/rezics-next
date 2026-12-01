@@ -9,6 +9,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -43,6 +44,7 @@ function fixture() {
     GOAL_MAIN_CHECKOUT: root,
     GOAL_STATE_DIRECTORY: join(root, '.temp', 'goal'),
     GOAL_LOCAL_CONFIG: join(root, '.temp', 'goal', 'local.json'),
+    CLOSEOUT_TEST_PRIMARY: root,
   };
   git(directory, 'init', '--bare', origin);
   git(directory, 'init', '-b', 'dev', root);
@@ -107,22 +109,58 @@ test('requires owner integration of divergent dev and publishes the exact review
   expect(existsSync(f.work)).toBe(false);
 });
 
-test('a task owner can publish and retire their worktree while the primary checkout has live edits', () => {
+test('merges local dev before pushing and preserves disjoint primary edits', () => {
   const f = fixture();
   const source = f.commit(f.work, 'task.txt', 'task source');
   git(f.work, 'push', 'origin', branch);
-  const local = f.commit(f.root, 'shared.txt', 'unpublished primary commit');
   const editing = 'primary edit in progress\n';
   const primaryFile = join(f.root, 'shared.txt');
   writeFileSync(primaryFile, editing);
+  writeFileSync(
+    join(f.origin, 'hooks', 'pre-receive'),
+    '#!/bin/sh\nwhile read old new ref; do\n' +
+      '  if [ "$ref" = refs/heads/dev ]; then\n' +
+      '    test "$(git --git-dir="$CLOSEOUT_TEST_PRIMARY/.git" rev-parse refs/heads/dev)" = "$new" || exit 1\n' +
+      '  fi\n' +
+      'done\n',
+    { mode: 0o755 },
+  );
 
-  const run = f.finish(branch, f.work, ['--no-update-primary']);
+  const run = f.finish(branch, f.work);
 
   expect(run.status, run.message).toBe(0);
-  expect(f.refs()).toEqual({ dev: local, live: source, local: '', remote: '' });
+  expect(f.refs()).toEqual({ dev: source, live: source, local: '', remote: '' });
   expect(readFileSync(primaryFile, 'utf8')).toBe(editing);
   expect(git(f.root, 'status', '--porcelain')).toBe('M shared.txt');
   expect(existsSync(f.work)).toBe(false);
+});
+
+test('keeps both refs and the worktree when incoming dev would overwrite primary edits', () => {
+  const f = fixture();
+  const source = f.commit(f.work, 'shared.txt', 'task update');
+  const primaryFile = join(f.root, 'shared.txt');
+  writeFileSync(primaryFile, 'uncommitted primary edit\n');
+
+  const run = f.finish(branch, f.work);
+  expect(run.status).toBe(1);
+  expect(run.message).toContain('would be overwritten');
+  expect(f.refs()).toEqual({ dev: f.base, live: f.base, local: source, remote: '' });
+  expect(readFileSync(primaryFile, 'utf8')).toBe('uncommitted primary edit\n');
+  expect(existsSync(f.work)).toBe(true);
+});
+
+test('the pre-push guard refuses a raw dev update before local integration', () => {
+  const f = fixture();
+  const source = f.commit(f.work, 'task.txt', 'task source');
+  symlinkSync(join(import.meta.dir, 'check-local-dev-push.sh'), join(f.root, '.git', 'hooks', 'pre-push'));
+  const push = spawnSync('git', ['push', 'origin', 'HEAD:refs/heads/dev'], { cwd: f.work, encoding: 'utf8' });
+  expect(push.status).toBe(1);
+  expect(push.stderr).toContain('Integrate the reviewed changes into local dev');
+  expect(f.refs()).toEqual({ dev: f.base, live: f.base, local: source, remote: '' });
+
+  git(f.root, 'merge', '--ff-only', source);
+  git(f.root, 'push', 'origin', 'refs/heads/dev:refs/heads/dev');
+  expect(f.refs()).toEqual({ dev: source, live: source, local: source, remote: '' });
 });
 
 test('locally retires a published task while the train is held', () => {
@@ -132,11 +170,11 @@ test('locally retires a published task while the train is held', () => {
   const trainPath = join(f.root, '.temp', 'goal', 'train.lease');
   const train = acquireDirectoryLease(trainPath);
   try {
-    expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('Lease held: ' + trainPath);
+    expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('only retires tasks already published');
     expect(f.refs()).toEqual({ dev: f.base, live: f.base, local: source, remote: '' });
 
     git(f.work, 'push', 'origin', source + ':refs/heads/dev', branch);
-    expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('Lease held: ' + trainPath);
+    expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('without a remote task branch');
     expect(f.refs()).toEqual({ dev: f.base, live: source, local: source, remote: source });
     git(f.work, 'push', 'origin', ':' + ref);
 
@@ -180,7 +218,7 @@ test('retries failed publication and then exact remote retirement after source r
   const hook = join(f.origin, 'hooks', 'pre-receive');
   writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   expect(f.finish().message).toContain('pre-receive hook declined');
-  expect(f.refs()).toEqual({ dev: f.base, live: f.base, local: source, remote: source });
+  expect(f.refs()).toEqual({ dev: source, live: f.base, local: source, remote: source });
   expect(existsSync(f.work)).toBe(true);
   rmSync(hook);
   git(f.origin, 'config', 'receive.denyDeletes', 'true');
@@ -195,6 +233,28 @@ test('retries failed publication and then exact remote retirement after source r
   const retry = f.finish();
   expect(retry.status, retry.message).toBe(0);
   expect(f.refs()).toEqual({ dev: source, live: source, local: '', remote: '' });
+});
+
+test('preserves a failed local landing while the task owner integrates a concurrent Origin change', () => {
+  const f = fixture();
+  const source = f.commit(f.work, 'task.txt', 'task source');
+  const hook = join(f.origin, 'hooks', 'pre-receive');
+  writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  expect(f.finish().status).toBe(1);
+  expect(f.refs()).toEqual({ dev: source, live: f.base, local: source, remote: '' });
+  rmSync(hook);
+
+  const peer = join(f.root, '.temp', 'publisher');
+  git(f.root, 'worktree', 'add', '--detach', peer, f.base);
+  const other = f.commit(peer, 'other.txt', 'concurrent Origin change');
+  git(peer, 'push', 'origin', 'HEAD:refs/heads/dev');
+  expect(f.finish().message).toContain('Integrate Origin dev');
+  git(f.work, 'merge', '--no-ff', '-m', 'Review the task together with the current dev', other);
+  const reviewed = git(f.work, 'rev-parse', 'HEAD');
+
+  const run = f.finish(branch, f.work);
+  expect(run.status, run.message).toBe(0);
+  expect(f.refs()).toEqual({ dev: reviewed, live: reviewed, local: '', remote: '' });
 });
 
 test('retires the ignored immutable Git snapshot cache only after source approval', async () => {
@@ -232,7 +292,7 @@ test('refuses divergent, unpublished, locked, dirty, foreign and protected sourc
   const unrelated = f.commit(f.root, 'shared.txt', 'upstream update');
 
   expect(f.finish('dev').message).toContain('unprotected local task branch');
-  expect(f.finish(branch, f.work).message).toContain('primary dev checkout');
+  expect(f.finish(branch, f.work).message).toContain('unpublished or divergent');
   expect(f.finish().message).toContain('unpublished or divergent');
   expect(f.refs()).toEqual({ dev: unrelated, live: f.base, local: source, remote: source });
   git(f.root, 'push', 'origin', 'dev');

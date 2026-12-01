@@ -2,7 +2,13 @@ import { AppearanceControls, AppearancePreferenceSync } from './appearance-contr
 import { TopBar, ShellTopActions } from './top-bar';
 import { SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from './mobile-mark';
-import { PhoneNavigation, PhoneCreationProvider, PhoneUnreadDot, phoneTabClass } from './phone-navigation';
+import {
+  PhoneNavigation,
+  PhoneCreationProvider,
+  PhoneUnreadDot,
+  phoneTabClass,
+  shellSignInHref,
+} from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
 import { subjectHref } from '../subject/subject-href';
 import { cn } from '@rezics/ui/utils';
@@ -47,6 +53,7 @@ import {
 } from 'lucide-react';
 import type { SessionEnv } from '../session/client.ts';
 import { NavigationEntries, NavigationLink, NavigationLinks, NavigationProvider } from './navigation-view';
+import { ShellPathLink } from './path-link';
 import {
   navigationPathMatches,
   navigationPathname,
@@ -187,7 +194,15 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
     </noscript>
   );
 }
-export function NavigationToggle({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
+export function NavigationToggle({
+  visit,
+  session,
+  navigationAddress,
+}: {
+  visit: NavigationVisit;
+  session: ShellSession;
+  navigationAddress?: string | undefined;
+}) {
   const hydrated = useHydrated();
   const navigationScope = useShellContextNavigationMenuScope();
   const { isMobile } = useSidebar();
@@ -204,6 +219,7 @@ export function NavigationToggle({ visit, session }: { visit: NavigationVisit; s
     <Menu
       title={m.shell_navigation()}
       closeOnNavigation
+      navigationAddress={navigationAddress}
       navigationScope={navigationScope}
       content={navigation}
       trigger={
@@ -236,7 +252,9 @@ export function AccountMenu({
 }) {
   const location = useLocation();
   const returnTo = location.publicHref.split('#')[0]!;
+  const signInHref = shellSignInHref(location.pathname, returnTo);
   const { subject } = useSession();
+  const locale = getLocale();
   const lifecycle = useMemo(() => ({}), [session, subject, csrfToken, readIssuer]);
   const [security, setSecurity] = useState<{ lifecycle: object; href: string | null } | null>(null);
   // Hide the previous destination during the transition render, before effect cleanup runs.
@@ -248,16 +266,17 @@ export function AccountMenu({
     if (session !== 'signed-in') return;
     return resolveAccountSecurity(readIssuer, (href) => setSecurity({ lifecycle, href }));
   }, [session, lifecycle, readIssuer]);
+  const settingsLink = (
+    <ShellPathLink path="/settings" href={`/${locale}/settings`} className={accountMenuLinkClass}>
+      <Settings aria-hidden="true" className="size-3.5" />
+      {m.settings_heading()}
+    </ShellPathLink>
+  );
   const settings = (
     <div className="space-y-4 border-t border-border pt-4">
       {phone && <h2 className="text-base font-semibold">{m.settings_heading()}</h2>}
       <AppearanceControls />
-      {phone && (
-        <a href={`/${getLocale()}/settings`} className={accountMenuLinkClass}>
-          <Settings aria-hidden="true" className="size-3.5" />
-          {m.settings_heading()}
-        </a>
-      )}
+      {phone && settingsLink}
     </div>
   );
   const trigger = phone ? (
@@ -303,7 +322,7 @@ export function AccountMenu({
               {session === 'unknown' ? m.candidate_loading() : m.shell_account_unavailable()}
             </p>
             {session === 'unavailable' && (
-              <a href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`} className={accountMenuLinkClass}>
+              <a href={signInHref} className={accountMenuLinkClass}>
                 <LogIn aria-hidden="true" className="size-3.5" />
                 {m.account_sign_in()}
               </a>
@@ -314,7 +333,6 @@ export function AccountMenu({
       />
     ) : null;
   if (session === 'signed-in') {
-    const locale = getLocale();
     return (
       <Menu
         title={phone ? m.shell_you() : m.account_menu()}
@@ -343,22 +361,30 @@ export function AccountMenu({
             className="grid gap-1"
           >
             {canOpenLibrary ? (
-              <a href={`/${locale}/library`} className={accountMenuLinkClass}>
+              <ShellPathLink path="/library" href={`/${locale}/library`} className={accountMenuLinkClass}>
                 <Library aria-hidden="true" className="size-3.5" />
                 {m.library_nav_library()}
-              </a>
+              </ShellPathLink>
             ) : null}
             {canOpenCollections ? (
-              <a href={`/${locale}/library/collections`} className={accountMenuLinkClass}>
+              <ShellPathLink
+                path="/library/collections"
+                href={`/${locale}/library/collections`}
+                className={accountMenuLinkClass}
+              >
                 <Folders aria-hidden="true" className="size-3.5" />
                 {m.library_nav_collections()}
-              </a>
+              </ShellPathLink>
             ) : null}
             {canOpenFollowing ? (
-              <a href={`/${locale}/library/following`} className={accountMenuLinkClass}>
+              <ShellPathLink
+                path="/library/following"
+                href={`/${locale}/library/following`}
+                className={accountMenuLinkClass}
+              >
                 <Users aria-hidden="true" className="size-3.5" />
                 {m.library_nav_following()}
-              </a>
+              </ShellPathLink>
             ) : null}
             <Link to="/check-in" className={accountMenuLinkClass}>
               <CalendarCheck aria-hidden="true" />
@@ -371,20 +397,15 @@ export function AccountMenu({
               <Globe aria-hidden="true" className="size-3.5" />
               {m.realms_heading()}
             </Link>
-            {!phone && (
-              <a href={`/${locale}/settings`} className={accountMenuLinkClass}>
-                <Settings aria-hidden="true" className="size-3.5" />
-                {m.settings_heading()}
-              </a>
-            )}
+            {!phone && settingsLink}
             <a href={`/${locale}/settings#account-tools`} className={accountMenuLinkClass}>
               <Wrench aria-hidden="true" className="size-3.5" />
               {m.shell_account_tools()}
             </a>
-            <a href={`/${locale}/accounts`} className={accountMenuLinkClass}>
+            <ShellPathLink path="/accounts" href={`/${locale}/accounts`} className={accountMenuLinkClass}>
               <Users aria-hidden="true" className="size-3.5" />
               {m.av_accounts()}
-            </a>
+            </ShellPathLink>
             <Link to="/platform/staff" className={accountMenuLinkClass}>
               <ShieldCheck aria-hidden="true" className="size-3.5" />
               {m.staff_tools_title()}
@@ -444,7 +465,7 @@ export function AccountMenu({
       }
       content={
         <div role="group" aria-label={m.account_menu()} className="grid gap-1">
-          <a href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`} className={accountMenuLinkClass}>
+          <a href={signInHref} className={accountMenuLinkClass}>
             <LogIn aria-hidden="true" className="size-3.5" />
             {m.account_sign_in()}
           </a>
@@ -556,7 +577,9 @@ function ShellContent({
                     {m.shell_skip_to_content()}
                   </a>
                 }
-                navigation={<NavigationToggle visit={visit} session={session} />}
+                navigation={
+                  <NavigationToggle visit={visit} session={session} navigationAddress={location.publicHref} />
+                }
                 logo={<Logo />}
                 search={search}
                 actions={
@@ -600,6 +623,7 @@ function ShellContent({
                             context={{ locale: getLocale(), pathname: location.pathname }}
                             session={session}
                             placement="account-tools"
+                            clientRoute
                             label={m.shell_account_tools()}
                             className="grid min-w-0 gap-1 sm:grid-cols-2"
                           />

@@ -221,7 +221,7 @@ test('actual mounted Board, duplicate row, reply, sign-in and canonical routes c
     expect(visit.link(m.board_reading_return())?.getAttribute('href')).toBe(original);
     expect(visit.host.querySelector('[data-slot="thread-subject-return"]')?.getAttribute('href')).toBe(subjectReturn);
     expect(
-      visit.host.querySelector('nav[aria-label="' + m.board_context_label() + '"] a:last-child')?.getAttribute('href'),
+      visit.host.querySelector(`nav[aria-label="${m.board_context_label()}"] ol li:last-child a`)?.getAttribute('href'),
     ).toBe(original);
     const signIn = new URL(visit.link(m.threads_sign_in_to_reply()).href);
     const resume = signIn.searchParams.get('return_to')!;
@@ -314,7 +314,7 @@ test('actual mounted Board, duplicate row, reply, sign-in and canonical routes c
     await visit.navigate(threadLocation('en', { id: duplicate.thread.id, title: duplicate.thread.title }));
     expect(visit.link(m.board_reading_return())).toBeUndefined();
     expect(
-      visit.host.querySelector('nav[aria-label="' + m.board_context_label() + '"] a:last-child')?.getAttribute('href'),
+      visit.host.querySelector(`nav[aria-label="${m.board_context_label()}"] ol li:last-child a`)?.getAttribute('href'),
     ).not.toContain('cursor=');
   } finally {
     await visit.close();
