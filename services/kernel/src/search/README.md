@@ -2242,8 +2242,31 @@ Account and Claim enqueues enter through the same pending table. Coverage admiss
 then a short Privacy snapshot lock. Alias dispatch compares the retained revision while Privacy writers can
 continue independently. If Privacy changes during the request or after a lost reply, native activation waits for
 a fresh Home cut under the same locks and the same physical attempt. The old alias or the candidate alias can
-then be reconciled exactly. The receiver still needs its own authority check for mutations outside the privacy
-stream, including baseline replacement and independent acknowledgement or registration retirement.
+then be reconciled exactly.
+
+Replacement also reopens the exact named original bootstrap and its physical settlement. A receipt digest
+binds the observation, execution, acknowledgement and terminal Source root. Before native settlement, Search
+tries the registration’s receiver lock after Terms and Privacy. Dirty-home updates, baseline changes, receiver
+acknowledgements, preparation/bootstrap changes and observation or registration retirement participate in that
+registration's lock. The original Home baseline must also match the active owner epoch for each of the 4096
+homes. The receipt binds the current Core topology generation, native Source configuration and the target’s
+retained-copy revision. After the receiver lock, publication takes the target’s native copy-admission lock
+and short row-share locks on the topology, definition, Source and target records. A changed receipt must qualify
+the same physical attempt again.
+
+A managed replacement uses the candidate’s native physical-generation writer lock during alias transport
+and settlement. Native copy intents and identity receiving reservations must settle first. The retained
+receipt binds the target’s writer revisions, so a later write must qualify the same attempt again. Native
+settlement takes predecessor custody before candidate custody. The first install still uses its original
+activation path.
+
+Native Discovery repair also retains the exact shard-checkpoint digest it verified with its final refresh.
+`KERNEL_SEARCH_DISCOVERY_SHARD_CHECKPOINT=1` enables the staged check for Coverage-bound replacements.
+The publisher reads current shard history under physical custody before switching the alias and again before
+native settlement. It observes the Engine before taking the short Privacy and receiver locks. A stale or
+older unstamped cut can resume only the same original bootstrap through the existing repair scheduler after
+publisher locks release. An unavailable shard observation keeps the attempt pending. Applicable manifest
+retention clocks still need separate admission before Coverage becomes mandatory for every replacement.
 
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;

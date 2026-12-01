@@ -1,7 +1,13 @@
 import { ConfigError } from '../commerce/config.ts';
 import { isAdmittedSearchPrefix } from './consumer-name.ts';
 
-export type SearchConfig = { url: string; prefix: string; subjectAckProtocol?: 1; subjectSubscriptionProtocol?: 1 };
+export type SearchConfig = {
+  url: string;
+  prefix: string;
+  subjectAckProtocol?: 1;
+  subjectSubscriptionProtocol?: 1;
+  discoveryShardCheckpoint?: true;
+};
 
 /** `undefined` when search is not configured. The URL and prefix are refused by name. */
 export function readSearchConfig(env: { readonly [name: string]: string | undefined }): SearchConfig | undefined {
@@ -26,5 +32,6 @@ export function readSearchConfig(env: { readonly [name: string]: string | undefi
     prefix,
     ...(enabled('KERNEL_SEARCH_SUBJECT_ACK_PROTOCOL') ? { subjectAckProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL') ? { subjectSubscriptionProtocol: 1 } : {}),
+    ...(enabled('KERNEL_SEARCH_DISCOVERY_SHARD_CHECKPOINT') ? { discoveryShardCheckpoint: true } : {}),
   };
 }

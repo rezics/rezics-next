@@ -39,7 +39,14 @@ import {
   parseDiscoveryDocumentKey,
   validateDiscoveryDocument,
 } from './discovery-documents.ts';
+import { lockDiscoveryGenerationTransaction, tryLockDiscoveryPhysicalWriter } from './discovery-physical-admission.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
+import {
+  checkDiscoveryShardCheckpoint,
+  observeDiscoveryShardCheckpoint,
+  type OpenDiscoveryShardCheckpoint,
+} from './discovery-shard-custody.ts';
+import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
 import type { DiscoveryHomeRegistration } from './discovery-candidate-coverage.ts';
 import {
   completeDiscoveryReplacement,
@@ -2209,20 +2216,41 @@ async function completeDiscoveryActivation(
   target: DiscoveryGeneration,
   previous: DiscoveryGeneration | undefined,
   registration?: DiscoveryHomeRegistration,
+  openShardCheckpoint?: OpenDiscoveryShardCheckpoint,
 ) {
   if (!target.capability || !discoveryCapabilityMatches(target, target.capability, target.capability.witnesses))
     throw new SearchUnavailableError('Discovery activation capability is unavailable');
   return withDiscoveryReplacementLock(pool, target.prefix, async (client) => {
     await requireUnclaimedDiscoveryPublication(client, target.prefix);
     const attempt = await readDiscoveryReplacement(client, target.prefix);
-    if (attempt) {
-      requireDiscoveryReplacement(attempt, target, previous);
-      if (!(await currentDiscoveryReplacementCoverage(client, target, attempt, registration, 'settle'))) return false;
+    if (attempt) requireDiscoveryReplacement(attempt, target, previous);
+    if (previous) {
+      const previousIndex = discoveryIndexName(target.prefix, previous.generation);
+      if (attempt) {
+        if (!(await tryLockDiscoveryPhysicalWriter(client, previousIndex))) return false;
+      } else {
+        await client.query(lockDiscoveryGenerationTransaction, [previousIndex]);
+      }
     }
-    if (previous)
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        discoveryIndexName(target.prefix, previous.generation),
-      ]);
+    let checkShardCheckpoint;
+    if (attempt?.release_head != null && openShardCheckpoint) {
+      if (!(await tryLockDiscoveryPhysicalWriter(client, discoveryIndexName(target.prefix, target.generation))))
+        return false;
+      // Read Engine state before taking the short Privacy and receiver locks.
+      checkShardCheckpoint = await openShardCheckpoint(target);
+    }
+    if (
+      attempt &&
+      !(await currentDiscoveryReplacementCoverage(
+        client,
+        target,
+        attempt,
+        registration,
+        'settle',
+        checkShardCheckpoint,
+      ))
+    )
+      return false;
     const ready = await client.query<{ state: string }>(
       `SELECT state FROM search.discovery_generation
          WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND index_uuid=$3 AND incarnation=$4::uuid
@@ -2668,6 +2696,7 @@ type AdvanceDiscoveryOptions = SearchTurnContext & {
   metadataProducers?: DiscoveryMetadataProducers;
   capabilityWitnesses?: DiscoveryCapabilityWitnesses;
   activeCoverage?: ReturnType<typeof createDiscoveryActiveCoverage>;
+  enqueueShardRepair?: (job: PublicFilterConsumerJob, deadline: number) => Promise<void>;
   resolveDefaultHomeRegistration?: (
     target: DiscoveryTarget,
     registry: DiscoveryRegistry,
@@ -2752,6 +2781,23 @@ async function advanceDiscoveryTurn(
       return undefined;
     }
   };
+  let shardReplay: PublicFilterConsumerJob | undefined;
+  const enqueueShardRepair = options.enqueueShardRepair;
+  const openShardCheckpoint: OpenDiscoveryShardCheckpoint | undefined = enqueueShardRepair
+    ? async (target) => {
+        const observed = await observeDiscoveryShardCheckpoint(search, target);
+        return (proof, named) => {
+          const checked = checkDiscoveryShardCheckpoint(target, proof, named, observed);
+          shardReplay = checked.repair;
+          return checked.current;
+        };
+      }
+    : undefined;
+  const queueShardReplay = async () => {
+    if (!shardReplay || !enqueueShardRepair) return false;
+    await enqueueShardRepair(shardReplay, deadlineFor(30_000));
+    return true;
+  };
   const metadataProducers = searchTurnMetadataProducers(options.metadataProducers ?? {}, 'population');
   const requiredKinds = options.requiredKinds ?? Object.keys(metadataProducers);
   const witnesses = options.capabilityWitnesses ?? (await discoveryCapabilityWitnesses(metadataProducers));
@@ -2770,10 +2816,16 @@ async function advanceDiscoveryTurn(
     if (await discoveryAliasMatches(search, ready, 'historical')) {
       // A lost alias reply retains the same physical pair, including while a new owner cut prepares.
       trace?.step('recover-active-cas');
-      if (!(await completeDiscoveryActivation(pool, ready, active))) {
+      if (!(await completeDiscoveryActivation(pool, ready, active, undefined, openShardCheckpoint))) {
+        if (await queueShardReplay()) return 'waiting-for-replay';
         const registration = await resolveHomeRegistration(ready);
-        if (!registration || !(await completeDiscoveryActivation(pool, ready, active, registration)))
+        if (
+          !registration ||
+          !(await completeDiscoveryActivation(pool, ready, active, registration, openShardCheckpoint))
+        ) {
+          await queueShardReplay();
           return 'waiting-for-replay';
+        }
       }
       trace?.report({ outcome: 'active' });
       return;
@@ -3176,24 +3228,44 @@ async function advanceDiscoveryTurn(
         'Discovery activation could not be established',
       );
     };
-    if (attempt?.hasCoverage) {
+    if (attempt) {
       const token = attempt.token;
       const switched = await withDiscoveryReplacementLock(pool, prefix, async (client) => {
         const retained = await readDiscoveryReplacement(client, prefix);
         if (!retained || retained.attempt !== token) return false;
         requireDiscoveryReplacement(retained, target, previous);
-        if (!(await currentDiscoveryReplacementCoverage(client, target, retained, undefined, 'before-alias')))
+        let checkShardCheckpoint;
+        if (retained.release_head !== null && openShardCheckpoint) {
+          if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return false;
+          checkShardCheckpoint = await openShardCheckpoint(target);
+        }
+        if (
+          !(await currentDiscoveryReplacementCoverage(
+            client,
+            target,
+            retained,
+            undefined,
+            'before-alias',
+            checkShardCheckpoint,
+          ))
+        )
           return false;
         await switchAlias();
         return true;
       });
-      if (!switched) return 'waiting-for-replay';
+      if (!switched) {
+        await queueShardReplay();
+        return 'waiting-for-replay';
+      }
     } else {
       await switchAlias();
     }
   }
   trace?.step('active-cas');
-  if (!(await completeDiscoveryActivation(pool, target, previous, registration))) return 'waiting-for-replay';
+  if (!(await completeDiscoveryActivation(pool, target, previous, registration, openShardCheckpoint))) {
+    await queueShardReplay();
+    return 'waiting-for-replay';
+  }
   trace?.report({ outcome: 'active', homeCoverage });
 }
 

@@ -16439,6 +16439,20 @@ CREATE CONSTRAINT TRIGGER definition_release_erasure_capture AFTER INSERT OR UPD
 
 
 --
+-- Name: public_filter_bootstrap discovery_receiver_bootstrap; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_receiver_bootstrap AFTER INSERT OR DELETE OR UPDATE OF state, queried, owner_epoch, coverage_generation, coverage_root, coverage_sealed, account_after, coverage_after, publication_job, coverage_publication, read_definition, consumer, snapshot_kind ON semantic.public_filter_bootstrap FOR EACH ROW EXECUTE FUNCTION search.lock_discovery_receiver_change();
+
+
+--
+-- Name: public_filter_repair_step discovery_receiver_terminal_step; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_receiver_terminal_step AFTER INSERT OR DELETE OR UPDATE OF ack_after, verified_root, verified_next ON semantic.public_filter_repair_step FOR EACH ROW EXECUTE FUNCTION search.lock_discovery_receiver_change();
+
+
+--
 -- Name: public_filter_privacy_head discovery_replacement_privacy_head; Type: TRIGGER; Schema: semantic; Owner: -
 --
 

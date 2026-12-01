@@ -736,6 +736,8 @@ test('default mixed discovery uses commit-visible Subject Account and claim writ
         expect(await readDiscoveryCandidateCoverage(immutable, target, originalChain.bootstrap)).toMatchObject({
           bootstrap: originalChain.bootstrap,
           enrollment_root: expect.stringMatching(/^[0-9a-f]{64}$/),
+          receiver_receipt: expect.stringMatching(/^[0-9a-f]{64}$/),
+          engine_checkpoint: expect.stringMatching(/^[0-9a-f]{64}$/),
         });
         expect(
           await readDiscoveryCandidateCoverage(

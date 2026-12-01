@@ -37,6 +37,7 @@ type ReadStage = {
   stage: 'bind' | 'capture' | 'query' | 'consume' | 'finish';
   status?: string;
   reason?: string;
+  sourceReason?: string;
   job?: string;
   inputKeys?: number;
   candidates?: number;
@@ -155,6 +156,7 @@ export function observeComposedReads(runtime: DefaultPublicFilterRuntime): Defau
       trace.frontierWrites = capture.cost.frontierWrites;
       if (capture.status === 'preparing') trace.job = capture.repair.job;
       if ('reason' in capture) trace.reason = capture.reason;
+      if ('sourceReason' in capture && capture.sourceReason !== undefined) trace.sourceReason = capture.sourceReason;
       if (capture.status !== 'captured') return bound;
       trace.snapshot = capture.queried.snapshot.kind;
       const read: PageRead = { slots, snapshot: capture.queried.snapshot.kind, rounds: 0, finished: false };

@@ -74,7 +74,7 @@ type QueryLifetime = {
   closed: boolean;
   pending: Set<Promise<unknown>>;
   work: NativeCollectionWork;
-  capture?: (cost: WorkDimensions) => void;
+  capture?: Parameters<typeof prepareSearchReceivingCaptures>[1];
 };
 const queryLifetimes = new AsyncLocalStorage<QueryLifetime>();
 const queryPools = new WeakSet<Pool>();
@@ -379,13 +379,13 @@ export async function withSearchReceivingWork<T>(
         }
       };
       if (requiredSql.includes(searchReceivingCaptureStatements.enable))
-        lifetime.capture = (cost) => {
+        lifetime.capture = (cost, store, phase) => {
           // The deferred body is reserved in the SAME child as its command and native operation.
           // Even if COMMIT later refuses or throws, dispatched/uncertain charges stay consumed.
           const axis = axes.find((axis) => cost[axis] > child.available(axis));
           if (axis)
             throw refused(
-              `Search receiving capture unavailable funding: original ${axis} requires ${cost[axis]}, remaining ${child.available(axis)}`,
+              `Search receiving capture unavailable funding: original ${axis} requires ${cost[axis]}, remaining ${child.available(axis)} (${store}: ${phase})`,
             );
           const held = child.reserve(cost);
           try {

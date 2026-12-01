@@ -5,7 +5,7 @@ import { encodeGenerationPublicationQueried } from './generation-publication-pin
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { canonicalDiscoveryCatalogue, publicFilterCatalogue } from './discovery-catalogue.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
-import { readRepairWinnerCheckpoint } from './public-filter-repair-checkpoint.ts';
+import { readRepairWinnerCheckpointDigest } from './public-filter-repair-checkpoint.ts';
 import { withNativePublicFilterRepairReadBatch } from './native-bindings.ts';
 import repairTransaction from './public-filter-custody-repair-transaction.sql';
 import repairFinish from './public-filter-custody-repair-finish.sql';
@@ -1281,8 +1281,7 @@ export async function readPublicFilterRepairSettlement(
       }
       const physical = await physicalFor(db);
       const authorityVersion = await authority(db, [physical_target]);
-      const checkpoint = async () =>
-        digest(await readRepairWinnerCheckpoint(search, physical_target, physical.incarnation));
+      const checkpoint = () => readRepairWinnerCheckpointDigest(search, physical_target, physical.incarnation);
       const engineVersion = await checkpoint();
       const basis = digest({ authorityVersion, engineVersion, physical });
       const previous = progress.winners;
@@ -1368,7 +1367,7 @@ export async function readPublicFilterRepairSettlement(
         fence: {
           transaction: transaction.id,
           incarnation: physical.incarnation,
-          ...(allocation === undefined ? {} : { allocation }),
+          ...(allocation === undefined ? {} : { allocation, engineCheckpoint: engineVersion }),
           writeAlias: physical.writeAlias,
           sourceEpoch: retained.definition.source.epoch,
           refresh,
