@@ -1,4 +1,6 @@
+import { Button } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useId, useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import type { EconomyAdmission, ItemViewData, PredictionViewData, SpotViewData } from '../../../economy/native';
 import { EconomyFrame, EconomyNotice } from '../../../economy/frame';
@@ -38,6 +40,9 @@ const admission: EconomyAdmission = {
   spot: true,
   items: false,
   buyItem: false,
+  readOwnedItem: false,
+  listItem: false,
+  cancelListing: false,
   prediction: false,
   place: true,
   cancel: true,
@@ -253,6 +258,12 @@ export const Denied: Story = {
   },
 };
 
+const predictionPosition = {
+  side: 'yes',
+  stake: '100',
+  allocationTransactionId: '80000000-0000-4000-8000-000000000001',
+  result: null,
+} as const;
 const prediction: PredictionViewData = {
   marketId: 'fixture-release',
   assetId: 'TEST-CREDIT',
@@ -265,6 +276,9 @@ const prediction: PredictionViewData = {
   challengeEndsAt: '2026-11-22T07:00:00Z',
   collateralCap: '200',
   state: 'resolved',
+  acceptingOrders: false,
+  order: null,
+  offer: null,
   observations: [
     {
       observationId: 'fixture-observation',
@@ -275,12 +289,7 @@ const prediction: PredictionViewData = {
     },
   ],
   resolution: { id: 'fixture-decision', outcome: 'yes', reason: 'source_confirmed', resolvedAt: posted },
-  position: {
-    side: 'yes',
-    stake: '100',
-    allocationTransactionId: '80000000-0000-4000-8000-000000000001',
-    result: null,
-  },
+  position: predictionPosition,
 };
 
 export const DecisionBeforeSettlement: Story = {
@@ -294,6 +303,119 @@ export const DecisionBeforeSettlement: Story = {
     await expect(canvas.getByText(m.economy_source_confirmed())).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'release.example.test' })).toHaveAttribute('rel', 'noreferrer');
     await expect(canvas.getByText(m.economy_settlement_pending())).toBeVisible();
+  },
+};
+
+function PredictionOrderFixture() {
+  const locale = getLocale();
+  const subject = useId();
+  const [market, setMarket] = useState<PredictionViewData>(() => ({
+    ...prediction,
+    state: 'open',
+    acceptingOrders: true,
+    closesAt: new Date(Date.now() + 86_400_000).toISOString(),
+    challengeEndsAt: new Date(Date.now() + 90_000_000).toISOString(),
+    offer: { side: 'yes', stake: '70', expectedOpposingStake: '100' },
+    observations: [],
+    resolution: null,
+    position: null,
+  }));
+  const previous = useRef<EconomyCommand | null>(null);
+  const [visit, setVisit] = useState(0);
+
+  return (
+    <EconomyFrame current="prediction" locale={locale} admission={{ ...admission, prediction: true }}>
+      <Button size="sm" variant="outline" onClick={() => setVisit((current) => current + 1)}>
+        {m.economy_refresh()}
+      </Button>
+      <PredictionView
+        key={visit}
+        market={market}
+        locale={locale}
+        subject={subject}
+        submit={async (command) => {
+          await expect(command).toEqual({
+            kind: 'place-prediction',
+            market: prediction.marketId,
+            side: 'no',
+            stake: '100',
+            expectedOpposingStake: '70',
+          });
+          const prior = previous.current;
+          previous.current = command;
+          if (!prior) return { kind: 'uncertain' };
+          await expect(command).toEqual(prior);
+          return { kind: 'accepted', id: prediction.marketId };
+        }}
+        refresh={() =>
+          setMarket((current) => ({
+            ...current,
+            acceptingOrders: false,
+            order: { side: 'no', stake: '100', expectedOpposingStake: '70', status: 'matched' },
+            offer: null,
+            position: { ...predictionPosition, side: 'no' },
+          }))
+        }
+      />
+    </EconomyFrame>
+  );
+}
+
+export const PredictionOrderSubmission: Story = {
+  render: () => <PredictionOrderFixture />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const review = within(canvas.getByRole('region', { name: m.economy_prediction_order_preview() }));
+    const returns = review.getByText(m.economy_prediction_preview_no()).parentElement!;
+    const value = m.economy_amount_and_asset({
+      amount: formatEconomyAmount(getLocale(), '170'),
+      asset: prediction.assetId,
+    });
+    await expect(within(returns).getByText(value)).toBeVisible();
+    await userEvent.click(review.getByRole('button', { name: m.economy_place_order() }));
+    await expect(await review.findByRole('alert')).toHaveTextContent(m.economy_command_uncertain());
+    await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
+    const resumed = within(canvas.getByRole('region', { name: m.economy_prediction_order_preview() }));
+    await userEvent.click(resumed.getByRole('button', { name: m.economy_retry_order() }));
+    const order = within(await canvas.findByRole('region', { name: m.economy_prediction_your_order() }));
+    await expect(order.getByRole('status')).toHaveTextContent(m.economy_prediction_order_matched());
+    await expect(canvas.getByText(m.economy_prediction_stake_held())).toBeVisible();
+  },
+};
+
+export const PredictionSettledReceipt: Story = {
+  render: () => (
+    <EconomyFrame current="prediction" locale={getLocale()} admission={{ ...admission, prediction: true }}>
+      <PredictionView
+        locale={getLocale()}
+        canReadWallet
+        market={{
+          ...prediction,
+          order: { side: 'yes', stake: '100', expectedOpposingStake: '70', status: 'matched' },
+          position: {
+            ...predictionPosition,
+            result: {
+              receiptId: 'fixture-decision/yes',
+              returnedUnits: '100',
+              paidUnits: '70',
+              terminalTransactionId: '80000000-0000-4000-8000-000000000002',
+              payoutTransactionId: '80000000-0000-4000-8000-000000000003',
+            },
+          },
+        }}
+      />
+    </EconomyFrame>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const receipt = within(canvas.getByRole('region', { name: m.economy_prediction_your_position() }));
+    await expect(receipt.getByText('fixture-decision/yes')).toBeVisible();
+    const payout = '80000000-0000-4000-8000-000000000003';
+    await expect(receipt.getByRole('link', { name: payout })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/economy/wallet?asset=TEST-CREDIT&transaction=${payout}#wallet-statement`,
+    );
+    await expect(canvas.getByText(m.economy_source_confirmed())).toBeVisible();
   },
 };
 

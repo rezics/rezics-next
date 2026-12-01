@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { lockNativeEconomyAdmission } from '../access/index.ts';
+import { lockNativeEconomyAdmission } from '../access/gates/economy-admission.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { BoundedReadDeadlineError, withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import type { EconomyLedger, EconomyResult, EconomyWalletPort } from '../economy/contract.ts';

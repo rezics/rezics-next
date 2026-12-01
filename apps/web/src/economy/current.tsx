@@ -5,16 +5,25 @@ import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 
 import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../session/observation';
 import { useSession } from '../session/query';
-import { economyHref, type EconomyDestination } from './address';
+import { economyHref, type EconomyDestination, type MarketSearch } from './address';
 import { EconomyFrame, EconomyNotice } from './frame';
 import { ItemView } from './items';
 import { PredictionView } from './prediction';
+import { SellerItemView } from './seller-item';
 import { commitEconomyCommand, readEconomyPage } from './server';
 import { SpotView } from './spot';
 import type { SubmitEconomyCommand } from './spot-order-form';
 import { WalletView, walletSectionIds } from './wallet';
 
-export function EconomyCurrent({ destination, locale }: { destination: EconomyDestination; locale: string }) {
+export function EconomyCurrent({
+  destination,
+  locale,
+  navigateMarket,
+}: {
+  destination: EconomyDestination;
+  locale: string;
+  navigateMarket?: (search: MarketSearch) => void;
+}) {
   const client = useQueryClient();
   const fragment = useLocation({ select: (location) => location.hash });
   const session = useSession();
@@ -112,6 +121,15 @@ export function EconomyCurrent({ destination, locale }: { destination: EconomyDe
       return { kind: 'uncertain' };
     }
   };
+  const readSellerItem = (item: string, cancelledListing?: string) => {
+    if (!stillOwns() || destination.kind !== 'market' || !navigateMarket) return;
+    const { cancelledListing: prior, ...search } = destination.search;
+    if (search.panel === 'items' && search.item === item && prior === cancelledListing) {
+      refresh();
+      return;
+    }
+    navigateMarket({ ...search, panel: 'items', item, ...(cancelledListing ? { cancelledListing } : {}) });
+  };
 
   return (
     <EconomyFrame current={data.kind} admission={data.admission} locale={locale}>
@@ -157,20 +175,49 @@ export function EconomyCurrent({ destination, locale }: { destination: EconomyDe
           }}
         />
       )}
-      {data.kind === 'prediction' && <PredictionView market={data.data} locale={locale} />}
-      {data.kind === 'items' && destination.kind === 'market' && (
-        <ItemView
-          data={data.data}
-          search={destination.search}
+      {data.kind === 'prediction' && (
+        <PredictionView
+          market={data.data}
           locale={locale}
           subject={observation.subject}
-          canBuy={!!session.csrfToken && data.admission.buyItem}
-          submit={submit}
-          readAccepted={(receipt) => {
-            if (stillOwns())
-              window.location.assign(economyHref(locale, { kind: 'market', search: { panel: 'items', receipt } }));
-          }}
+          canReadWallet={data.admission.wallet}
+          {...(session.csrfToken && data.admission.placePrediction ? { submit } : {})}
+          refresh={refresh}
         />
+      )}
+      {data.kind === 'items' && destination.kind === 'market' && (
+        <>
+          {data.seller && navigateMarket && (
+            <SellerItemView
+              key={`${observation.subject}:${destination.search.item ?? ''}`}
+              data={data.seller}
+              locale={locale}
+              subject={observation.subject}
+              canList={!!session.csrfToken && data.admission.listItem}
+              canCancel={!!session.csrfToken && data.admission.cancelListing}
+              findItem={readSellerItem}
+              submit={submit}
+              readAccepted={(command, listingId) =>
+                readSellerItem(command.item, command.kind === 'cancel-listing' ? listingId : undefined)
+              }
+            />
+          )}
+          <ItemView
+            data={data.data}
+            search={destination.search}
+            locale={locale}
+            subject={observation.subject}
+            canBuy={!!session.csrfToken && data.admission.buyItem}
+            ownedListingId={
+              data.seller?.ownedItem.kind === 'ready' ? (data.seller.ownedItem.item.listing?.listingId ?? null) : null
+            }
+            submit={submit}
+            readAccepted={(receipt) => {
+              if (stillOwns())
+                window.location.assign(economyHref(locale, { kind: 'market', search: { panel: 'items', receipt } }));
+            }}
+          />
+        </>
       )}
     </EconomyFrame>
   );

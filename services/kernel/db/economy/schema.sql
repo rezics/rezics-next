@@ -801,6 +801,23 @@ CREATE TABLE economy.prediction_observation (
 
 
 --
+-- Name: prediction_order; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.prediction_order (
+    book_id text NOT NULL,
+    market_id text NOT NULL,
+    side text NOT NULL,
+    account_id uuid NOT NULL,
+    stake bigint NOT NULL,
+    expected_opposing_stake bigint NOT NULL,
+    CONSTRAINT prediction_order_expected_opposing_stake_check CHECK ((expected_opposing_stake > 0)),
+    CONSTRAINT prediction_order_side_check CHECK ((side = ANY (ARRAY['yes'::text, 'no'::text]))),
+    CONSTRAINT prediction_order_stake_check CHECK ((stake > 0))
+);
+
+
+--
 -- Name: prediction_position; Type: TABLE; Schema: economy; Owner: -
 --
 
@@ -1405,6 +1422,22 @@ ALTER TABLE ONLY economy.prediction_market
 
 ALTER TABLE ONLY economy.prediction_observation
     ADD CONSTRAINT prediction_observation_pkey PRIMARY KEY (book_id, market_id, observation_id);
+
+
+--
+-- Name: prediction_order prediction_order_book_id_market_id_account_id_key; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_order
+    ADD CONSTRAINT prediction_order_book_id_market_id_account_id_key UNIQUE (book_id, market_id, account_id);
+
+
+--
+-- Name: prediction_order prediction_order_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_order
+    ADD CONSTRAINT prediction_order_pkey PRIMARY KEY (book_id, market_id, side);
 
 
 --
@@ -2155,6 +2188,14 @@ ALTER TABLE ONLY economy.prediction_market
 
 ALTER TABLE ONLY economy.prediction_observation
     ADD CONSTRAINT prediction_observation_book_id_market_id_fkey FOREIGN KEY (book_id, market_id) REFERENCES economy.prediction_market(book_id, market_id);
+
+
+--
+-- Name: prediction_order prediction_order_book_id_market_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.prediction_order
+    ADD CONSTRAINT prediction_order_book_id_market_id_fkey FOREIGN KEY (book_id, market_id) REFERENCES economy.prediction_market(book_id, market_id);
 
 
 --

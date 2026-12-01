@@ -28,6 +28,13 @@ type PrivateListing = Readonly<{
   revision: string;
   status: 'open' | 'cancelled' | 'purchased';
 }>;
+type OwnedMarketItem = Readonly<{
+  itemId: string;
+  generation: string;
+  marketable: boolean;
+  reserved: boolean;
+  listing: PrivateListing | null;
+}>;
 type PrivateTrade = Readonly<{
   tradeId: string;
   listingId: string;
@@ -45,6 +52,7 @@ type ListedTrade = PrivateTrade & Readonly<{ startedAt: string }>;
 export interface EconomyMarketPort {
   readonly bookId: string;
   readonly itemHomeId: string;
+  readOwnedItem(input: Request & { itemId: string }): Promise<OwnedMarketItem>;
   readListing(input: Request & { listingId: string }): Promise<PrivateListing>;
   listListings(input: PageRequest): Promise<{ listings: PrivateListing[]; after: MarketPagePosition | null }>;
   readTrade(input: Request & { tradeId: string }): Promise<PrivateTrade>;
@@ -74,6 +82,16 @@ const listing = t.Object(
     expiresAt: positive,
     revision: amount,
     status: t.Union([t.Literal('open'), t.Literal('cancelled'), t.Literal('purchased')]),
+  },
+  closed,
+);
+const ownedItem = t.Object(
+  {
+    itemId: nativeId,
+    generation: positive,
+    marketable: t.Boolean(),
+    reserved: t.Boolean(),
+    listing: t.Union([listing, t.Null()]),
   },
   closed,
 );
@@ -205,6 +223,18 @@ export function economyMarketRoutes(
   }
 
   return app
+    .get(
+      '/v1/economy/market/items/:itemId',
+      {
+        params: t.Object({ itemId: nativeId }, closed),
+        response: { 200: ownedItem, ...failures() },
+        detail: detail('market.read_owned_item', 'market:read'),
+      },
+      async (ctx) => {
+        ctx.set.headers['cache-control'] = 'private, no-store';
+        return run(ctx, (port, request) => port.readOwnedItem({ ...request, itemId: ctx.params.itemId }));
+      },
+    )
     .post(
       listingsPath,
       {
