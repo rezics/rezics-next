@@ -285,25 +285,28 @@ export async function verifyLibraryScopeEffectsSeal(
   tx: CommandTransaction,
   key: LibraryScopeEffectsKey,
   seal: LibraryScopeEffectSeal,
+  foreignClaim?: ForeignLibraryPlanClaim,
 ): Promise<boolean> {
   const command = currentCommand(tx);
+  const foreign = identityJobPartition(key.job) !== command.partition;
   if (!seal || !seal.key || !seal.receipt || !seal.frontier) return false;
   if (
     command.partition !== partitionOf(key.sourceIdentity.route) ||
-    identityJobPartition(key.job) !== command.partition ||
+    foreign !== !!foreignClaim ||
     !equalLibraryIdentityValue({ job: key.job, sourceIdentity: key.sourceIdentity, scope: key.scope }, seal.key)
   )
     return false;
   const ledger = currentLibraryIdentityWork(tx);
   if (!ledger) return false;
   const resources = currentCommandResources(tx);
+  if (foreign && isPrepaidIdentitySourceConsumerMaintenance(resources.pool)) return false;
   consumeLibraryIdentitySelectedCall(resources.pool, ledger, 'verification');
   return withLibraryIdentityWork(resources.pool, ledger, () =>
     instrumentNativeCollectionWork(
       resources.pool,
       ledger,
       (sql, values) => libraryIdentityFootprint(sql, values, ledger),
-      () => verifyCurrentSeal(tx, key, seal, ledger),
+      () => verifyCurrentSeal(tx, key, seal, ledger, foreignClaim),
       tx,
     ),
   );
@@ -313,6 +316,7 @@ async function verifyCurrentSeal(
   key: LibraryScopeEffectsKey,
   seal: LibraryScopeEffectSeal,
   ledger: NativeCollectionWork,
+  foreignClaim?: ForeignLibraryPlanClaim,
 ): Promise<boolean> {
   const plan = await readLibraryIdentityPlan(tx, key, true);
   if (
@@ -325,5 +329,7 @@ async function verifyCurrentSeal(
     return false;
   const receipt = await readNativeLibraryScopeSealReceipt(tx, plan);
   if (!receipt || !equalLibraryIdentityValue(receipt, seal.receipt)) return false;
-  return currentLibraryIdentityPlan(tx, key, plan, ledger);
+  return foreignClaim
+    ? currentForeignLibraryIdentityPlan(tx, key, plan, ledger, foreignClaim)
+    : currentLibraryIdentityPlan(tx, key, plan, ledger);
 }

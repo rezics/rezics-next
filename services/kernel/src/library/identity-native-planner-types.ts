@@ -1,6 +1,6 @@
 import type { PendingLibrarySourceClaim } from '../semantic/identity-pending-library-source.ts';
 import type { IdentityChange, IdentityFrontier } from '../semantic/identity-epoch-contract.ts';
-import type { LibraryScopeEffectsKey } from './identity-scope-effects.ts';
+import type { LibraryScopeEffectSeal, LibraryScopeEffectsKey } from './identity-scope-effects.ts';
 import type { CanonicalRawKey } from './canonical-source-store.ts';
 import type { NativeSourceFrontier } from './native-source-custody.ts';
 import type { WorkAllowance, WorkReceipt } from './contract/work-dimensions.ts';
@@ -9,6 +9,11 @@ import type { WorkAllowance, WorkReceipt } from './contract/work-dimensions.ts';
 export type ForeignLibraryPlanClaim = Readonly<{
   sourceRegistration: Readonly<{ key: string; registration: string; captureId: string }>;
   pendingSourceClaim: PendingLibrarySourceClaim;
+}>;
+
+export type ForeignLibraryReceivingSource = Readonly<{
+  claim: ForeignLibraryPlanClaim;
+  seal: LibraryScopeEffectSeal;
 }>;
 
 /** Native maintenance only. Neither a Source reader nor receiving application authority. */
