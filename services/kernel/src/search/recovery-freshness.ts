@@ -23,7 +23,7 @@ const statement = `
                   WHERE route=0 ORDER BY head DESC LIMIT 1) a ON a.digest=d.release_digest
     WHERE NOT EXISTS (SELECT FROM search.identity_writer_gate g WHERE g.partition_no=p.partition_no
       AND g.physical_target=p.physical_target AND g.publication_fence IS NOT NULL)
-      AND p.partition_no=0 AND p.physical_target=$3 AND p.family='subjects'
+      AND p.partition_no=0 AND p.physical_target=$2 AND p.family='subjects'
       AND p.phase='active' AND p.fence IS NULL AND r.singleton
   ) END AS digest
   FROM (${native.text.trimEnd().replace(/;$/, '')}) f`;
@@ -38,9 +38,9 @@ export async function readRecoveryFreshness(
     const {
       rows: [row],
     } = await client.query<{ now: Date; behind: number; oldest: Date | null; digest: string | null }>({
-      name: 'search_empty_recovery_frontier_v2',
+      name: 'search_empty_recovery_frontier_v1',
       text: statement,
-      values: [...native.encode({ consumer, sparse_limit: 0 }), target],
+      values: [...native.encode({ consumer }), target],
     });
     if (!row) throw new Error('Incomplete Search recovery freshness');
     const current = freshnessAt(row.now, row.behind, row.oldest);

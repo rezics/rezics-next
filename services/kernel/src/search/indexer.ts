@@ -148,16 +148,6 @@ const discoveryMaintenanceEvents: ReadonlySet<string> = new Set([
   SEMANTIC_LOCATOR_ADVANCED,
 ]);
 
-// The ordinary Discovery projection has no action for these owner notifications.
-// A composed Space producer can still claim any of them as an invalidation.
-const discoveryNotificationEvents: ReadonlySet<string> = new Set([
-  'com.rezics.search.identity_writer.changed.v1',
-  'com.rezics.semantic.public-source.advanced.v1',
-  'com.rezics.content.review-discovery.progress.v1',
-  'com.rezics.semantic.subject_page.work_committed.v1',
-  'com.rezics.semantic.erasure.locator-admitted.v1',
-]);
-
 /** The shared relay captures both owners in one 64-envelope checkpoint obligation. */
 export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjection, consumer: string): Relay {
   return {
@@ -167,13 +157,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
         consumer,
         partition,
         noEffects: (envelopes) =>
-          envelopes.every(({ events }) =>
-            events.every(
-              ({ type }) =>
-                discoveryMaintenanceEvents.has(type) ||
-                (discoveryNotificationEvents.has(type) && SPACE_DISCOVERY_NATIVE_EVENTS?.includes(type) === false),
-            ),
-          ),
+          envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type))),
         apply: async (envelopes) => {
           const subjects = new Set<string>(),
             accounts = new Set<string>(),

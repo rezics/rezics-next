@@ -32,7 +32,7 @@ test('whole-generation freshness follows native backfill, replay, retirement and
   const legacySql = await Bun.file(new URL('./freshness-original-reader.sql.txt', import.meta.url)).text();
   const legacy = async (consumer: string) => (await db.query(legacySql, [consumer])).rows[0]!;
   const read = async (consumer: string) => {
-    const row = await freshness.run(db, { consumer, sparse_limit: 0 });
+    const row = await freshness.run(db, { consumer });
     if (!row) throw new Error('Expected a freshness observation');
     return { behind: row.behind, oldest: row.oldest === null ? null : new Date(row.oldest) };
   };

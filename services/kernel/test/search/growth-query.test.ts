@@ -138,7 +138,7 @@ test('Freshness stays within its bound as H grows', async () => {
       });
     },
     operation: async (growthDb) => {
-      const row = await freshness.run(growthDb.pool, { consumer, sparse_limit: 0 });
+      const row = await freshness.run(growthDb.pool, { consumer });
       expect(row.behind).toBe(partitions.length);
       expect(row.oldest).not.toBeNull();
       return row;

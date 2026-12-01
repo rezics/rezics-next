@@ -3075,7 +3075,7 @@ async function advanceDiscoveryTurn(
   trace?.start(target.generation, 'replay-freshness');
   const replayCurrent = async () => {
     const replay = await withSearchConnection(pool, (client) =>
-      freshness.run(client, { consumer: discoveryConsumer(prefix, target.generation), sparse_limit: 0 }),
+      freshness.run(client, { consumer: discoveryConsumer(prefix, target.generation) }),
     );
     if (!replay || (replay.behind > 0 && replay.oldest === null))
       throw new SearchUnavailableError('Discovery replay freshness is unavailable');
