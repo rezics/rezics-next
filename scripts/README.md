@@ -464,14 +464,15 @@ For an older allocated cancellation with verified remote cleanup and no recorded
 
 The owner-private decision has `schema: 1`, `invocationId`, `nonce`, `physical`, `bindingSha256`, `sourceSha256`, `executor` with `threadId`, `turnId`, `itemId` and `exitCode`, and `sourceCoverage` with `kind`, full `commit` and a nonempty `evidence` description. Use `exact-history` for a clean committed snapshot. Use `reviewed-staged` only after accounting for the full staged change against the pinned covering commit in `origin/dev` history. The operator verifies the cited executor evidence and source disposition. The command checks the original fence, physical cleanup, empty returns, exact local Git registration, bound bytes and absence of publication journals. It pins the disposition in `historicalSnapshotRetirement` and records removal independently of the original failure, native and final fields.
 
-For a historical workspace-upload watchdog, base lookup failure or pre-command slot-take timeout, review the original
+For a historical workspace-upload failure, base lookup failure or pre-command slot-take timeout, review the original
 executor item with exit 75 and its transcript. Run `bun scripts/check-run-settlement.ts retire-upload-failed-snapshot --decision
 <absolute-private-json> --transcript <absolute-private-file>`. Add `uploadTranscriptSha256` to the
 decision. The transcript must match the frozen path and digest in the invocation record and its exact
 producer-recorded failure. The watchdog must confirm that rsync was reaped. For base lookup and slot take, the frozen
 source notice and failure must be the final two lines, and the transcript must show no command launch. Slot take
 requires the 120-second watchdog diagnostic with a terminal SSH exit of 255, a null physical run field and matching
-invocation, host and run.
+invocation, host and run. A completed workspace-upload transport failure requires the rsync error and the launcher's
+post-exit duration for the same host immediately before the frozen source notice and failure, with no command launch.
 The same verified remote cleanup and exact local source checks apply. Upload recovery requires a clean committed snapshot and no publication journal.
 Use `exact-history` when the original revision is published. Use `exact-cherry-pick` for a published
 single-parent replay with byte-identical raw Git changes. The replay and the original parent must both be ancestors

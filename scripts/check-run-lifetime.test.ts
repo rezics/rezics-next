@@ -1809,6 +1809,7 @@ const historicalTransportScenarios = [
   'watchdog',
   'earlier replay',
   'base lookup',
+  'socket upload',
   'interrupted run',
   'interrupted SIGINT',
   'reviewed working',
@@ -1824,6 +1825,7 @@ test.each(historicalTransportScenarios)(
 
 async function testHistoricalUploadRetirement(step: (typeof historicalTransportScenarios)[number]) {
   const earlierReplay = step === 'earlier replay';
+  const socketUpload = step === 'socket upload';
   const packingTimeout = step === 'packing timeout';
   const reviewedWorking = step === 'reviewed working' || packingTimeout;
   const interruptedSigint = step === 'interrupted SIGINT';
@@ -1907,6 +1909,7 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     'packing timeout': 'check-git: native Git snapshot packing failed',
     'slot take': slotFailure,
     'slot take with mismatched run': slotFailure,
+    'socket upload': 'remote-check: connection to a failed during workspace upload before a result',
     watchdog: watchdogFailure,
   }[step];
   const prefix =
@@ -1914,7 +1917,10 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
       ? 'remote-check: connection 0.823 s on a\n'
       : cancelledRun
         ? 'remote-check: running on a\n'
-        : '\r      3,599,248B   1%\r\n';
+        : socketUpload
+          ? 'rsync error: error in socket IO (code 10) at io.c(967) [sender=3.5.2]\n' +
+            'remote-check: rsync 55.634 s on a, 21107 files, checksum copy-dest\n'
+          : '\r      3,599,248B   1%\r\n';
   const wrapperExit = packingTimeout ? 'error: script "test" exited with code 143\n' : '';
   const transcript = `${prefix}check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n${wrapperExit}`;
   await markCheckRunQueued(invocationId, nonce, options);
@@ -2007,9 +2013,17 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     );
   }
   expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: unrelated } }).status).not.toBe(0);
-  if (step === 'base lookup' || slotTake || packingTimeout) {
+  if (step === 'base lookup' || slotTake || packingTimeout || socketUpload) {
     const afterLaunch = `remote-check: running on a\n${transcript}`;
     expect(retire({ ...decision, uploadTranscriptSha256: digest(afterLaunch) }, afterLaunch).status).not.toBe(0);
+  }
+  if (socketUpload) {
+    const wrongHost = transcript.replace('55.634 s on a', '55.634 s on b');
+    const noCompletion = transcript.replace(/^remote-check: rsync .*\n/m, '');
+    const noTransportExit = transcript.replace(/^rsync error: .*\n/m, '');
+    for (const incomplete of [wrongHost, noCompletion, noTransportExit]) {
+      expect(retire({ ...decision, uploadTranscriptSha256: digest(incomplete) }, incomplete).status).not.toBe(0);
+    }
   }
   if (packingTimeout) {
     const incorrectHost = transcript.replace('connection 0.823 s on a', 'connection 0.823 s on b');

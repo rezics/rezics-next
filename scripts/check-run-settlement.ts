@@ -3536,6 +3536,24 @@ function historicalPreCommandTransportFailureMatches(
     onlyLegacySlot ? 'legacy' : decision.unproducedReturns !== undefined && legacyCustody ? 'either' : 'recorded',
   );
   if (onlyLegacySlot && !slotTake) return false;
+  if (
+    record.failure ===
+    `remote-check: connection to ${decision.physical.host} failed during workspace upload before a result`
+  ) {
+    // The launcher prints the transfer duration only after awaiting rsync and draining its output.
+    const transfer =
+      /^remote-check: rsync \d+\.\d{3} s on (\S+)(?:, \d+ bytes sent)?, \d+ files, (?:overlay after GitHub fetch|checksum copy-dest|full tree)$/.exec(
+        lines.at(-3) ?? '',
+      );
+    const exit = /^rsync error: .+ \(code (?:10|12|30|35|255)\) at \S+ \[\S+\]$/.test(lines.at(-4) ?? '');
+    return (
+      noCommandStart &&
+      exit &&
+      transfer?.[1] === decision.physical.host &&
+      lines.at(-2) === frozen &&
+      lines.at(-1) === record.failure
+    );
+  }
   if (!baseLookup && !slotTake && reaped?.[1] !== decision.physical.host) return false;
   if (baseLookup || slotTake) {
     return lines.at(-2) === frozen && lines.at(-1) === record.failure && noCommandStart;
