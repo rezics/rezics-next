@@ -38,10 +38,18 @@ export type CompleteWorkLinkReservation = Readonly<{
     operations: number;
     keys: number;
 }>;
+type QuantityFacetValue = {
+    kind: 'quantity';
+    amount: number;
+    unit: string;
+} | {
+    kind: 'quantity-unproven';
+    unit: string;
+};
 /**
  * Filterable form of a statement value.
  * Time keeps its astronomical year and only the month/day represented by native precision.
- * `amount` is the decimal amount of a quantity.
+ * A quantity without an exact point projection preserves its unit as current evidence.
  * A code value is the statement `value`.
  */
 export type FacetValue = {
@@ -50,11 +58,7 @@ export type FacetValue = {
     kind: 'code';
 } | ({
     kind: 'time';
-} & CalendarDate) | {
-    kind: 'quantity';
-    amount: number;
-    unit: string;
-};
+} & CalendarDate) | QuantityFacetValue;
 /** One adopted statement value. The semantic source fills `facet` and `qualifiers`. */
 export type IndexedStatement = {
     property: string;
@@ -69,9 +73,7 @@ export type IndexedStatement = {
     qualifiers?: {
         property: string;
         value: string;
-        facet?: Extract<FacetValue, {
-            kind: 'quantity';
-        }>;
+        facet?: QuantityFacetValue;
     }[];
 };
 export type IndexedSubject = {
@@ -183,3 +185,4 @@ export interface SubjectListingSource {
 }
 /** Returns the partition selected by the route in UUID bytes 10–11. */
 export declare function subjectPartition(id: string): number;
+export {};

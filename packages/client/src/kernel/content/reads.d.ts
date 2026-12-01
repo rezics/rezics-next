@@ -10,6 +10,7 @@ import type { DurableOperationAnchor, InitiatorRestorer } from '../access/conten
 import { type Partition } from '../partition/partition.ts';
 import type { Access, AccessClient, Actor, ReadDecisions, Resource } from '../request/access.ts';
 import { type ContentPostBenefit } from '../access/authenticated-benefit.ts';
+import { type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Anchored, AnchoredPosition, BoardId, BoardRecord as BoardView, ErasedPlaceholder, ItemView as StoredItemView, Page, PostId, ReadContext, RevisionId, RevisionView as StoredRevisionView, ThreadId, ThreadView as StoredThreadView, Visibility } from './model.ts';
 import { REACTION_KINDS } from './events.ts';
@@ -345,6 +346,8 @@ export declare function prepareDiscussionAnswerChange(dependencies: Pick<Content
     mayChange(client: AccessClient, time?: AuthoritativeTime): Promise<boolean>;
     replyCheck: ((client: AccessClient, time?: AuthoritativeTime) => Promise<boolean>) | null;
 }>;
+/** The post locator and reply page sign the same viewer-scoped cursor. */
+export declare function threadPostsCursorBinding(threadId: string, actor: Actor): CursorBinding;
 /** `beforeFinal` receives the disclosed entries and runs once, before the thread's final disclosure. */
 export declare function listThreadPosts(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext, cursor?: string, limit?: number, beforeFinal?: (entries: readonly PostEntry[]) => Promise<void>): Promise<Page<PostEntry>>;
 export declare function listPostRevisions(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, cursor?: string, limit?: number): Promise<NativePostRevisionPage>;
