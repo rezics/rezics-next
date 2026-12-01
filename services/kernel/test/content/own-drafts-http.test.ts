@@ -98,7 +98,8 @@ test('erasure after body hydration conceals exact resume and its acknowledged by
 // When the author lists it, resumes the exact body, saves and retries, then publishes.
 // Then the original save replays, a competing revision is refused, and only the author can resume until publication.
 test('acknowledged native draft returns privately, resumes exact bytes, conflicts, recovers and publishes once', async () => {
-  const thread = await f.thread('draft');
+  const openingBody = fromPlainText('Opening');
+  const thread = await f.thread('draft', openingBody);
   const post = thread.firstPost;
   await deliver(post.id);
   const second = await f.system.auth.issue({
@@ -134,7 +135,7 @@ test('acknowledged native draft returns privately, resumes exact bytes, conflict
   expect(selected.status).toBe(200);
   expect(selected.value.post).toMatchObject({
     revisionId: post.revisionId,
-    body: fromPlainText('Opening'),
+    body: openingBody,
     licence: 'MIT',
   });
   expect((await f.call('GET', resume, undefined, { other: true })).status).toBe(404);
