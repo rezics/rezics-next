@@ -5934,6 +5934,53 @@ CREATE TABLE library.identity_scope_seal (
 
 
 --
+-- Name: identity_scope_writer_round; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_scope_writer_round (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    round_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    ticket_digest text NOT NULL,
+    source_proof text NOT NULL,
+    directory_transaction_id uuid NOT NULL,
+    first_apply_transaction_id uuid NOT NULL,
+    state text NOT NULL,
+    transaction_id uuid NOT NULL,
+    withdrawal_transaction_id uuid,
+    source_release jsonb,
+    CONSTRAINT identity_scope_writer_round_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_scope_writer_round_check1 CHECK (((state = 'closed'::text) = (source_release IS NOT NULL))),
+    CONSTRAINT identity_scope_writer_round_check2 CHECK (((state = 'active'::text) = (withdrawal_transaction_id IS NULL))),
+    CONSTRAINT identity_scope_writer_round_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_scope_writer_round_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_scope_writer_round_source_proof_check CHECK ((source_proof ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_scope_writer_round_source_release_check CHECK ((octet_length((source_release)::text) <= 256)),
+    CONSTRAINT identity_scope_writer_round_state_check CHECK ((state = ANY (ARRAY['active'::text, 'withdrawing'::text, 'closed'::text]))),
+    CONSTRAINT identity_scope_writer_round_ticket_digest_check CHECK ((ticket_digest ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
+-- Name: identity_scope_writer_round_release; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_scope_writer_round_release (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    fence_kind text GENERATED ALWAYS AS ('collection'::text) STORED,
+    round_id uuid NOT NULL,
+    ticket_digest text NOT NULL,
+    withdrawal_transaction_id uuid CONSTRAINT identity_scope_writer_round__withdrawal_transaction_id_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_scope_writer_round_release_ticket_digest_check CHECK ((ticket_digest ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
 -- Name: label_assignment; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -9035,6 +9082,22 @@ ALTER TABLE ONLY library.identity_scope_seal
 
 
 --
+-- Name: identity_scope_writer_round identity_scope_writer_round_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_scope_writer_round
+    ADD CONSTRAINT identity_scope_writer_round_pkey PRIMARY KEY (partition_no, job_id, job_epoch, round_id, generation, sequence);
+
+
+--
+-- Name: identity_scope_writer_round_release identity_scope_writer_round_release_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_scope_writer_round_release
+    ADD CONSTRAINT identity_scope_writer_round_release_pkey PRIMARY KEY (route, collection_id, round_id, ticket_digest);
+
+
+--
 -- Name: label_assignment label_assignment_identity; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -10909,6 +10972,13 @@ CREATE INDEX identity_scope_plan_owner ON library.identity_scope_plan USING btre
 --
 
 CREATE INDEX identity_scope_plan_pending ON library.identity_scope_plan USING btree (route, job_id, job_epoch, collection_id, plan_key) WHERE (state = 'building'::text);
+
+
+--
+-- Name: identity_scope_writer_round_open; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE UNIQUE INDEX identity_scope_writer_round_open ON library.identity_scope_writer_round USING btree (partition_no, job_id, job_epoch, generation, sequence) WHERE (state <> 'closed'::text);
 
 
 --
@@ -13092,6 +13162,14 @@ ALTER TABLE ONLY library.identity_scope_plan
 
 ALTER TABLE ONLY library.identity_scope_seal
     ADD CONSTRAINT identity_scope_seal_route_collection_id_plan_key_fkey FOREIGN KEY (route, collection_id, plan_key) REFERENCES library.identity_scope_plan(route, collection_id, plan_key);
+
+
+--
+-- Name: identity_scope_writer_round_release identity_scope_writer_round_r_route_fence_kind_collection__fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_scope_writer_round_release
+    ADD CONSTRAINT identity_scope_writer_round_r_route_fence_kind_collection__fkey FOREIGN KEY (route, fence_kind, collection_id) REFERENCES library.native_source_fence(route, kind, owner_id) ON DELETE CASCADE;
 
 
 --

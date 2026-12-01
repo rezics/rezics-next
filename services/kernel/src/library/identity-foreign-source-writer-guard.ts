@@ -25,21 +25,23 @@ import find from './identity-foreign-source-writer-guard-find.sql';
 import install from './identity-foreign-source-writer-guard-install.sql';
 import { digestLibraryIdentityValue, libraryIdentityCommand } from './identity-native-planner.ts';
 import { bindLibraryIdentityPrepaidWork } from './identity-native-planner-work.ts';
+import { readLibraryWriterRound, type LibraryWriterRoundLocator } from './identity-directory-writer-round.ts';
 
 type Result = { state: 'retained' } | { state: 'observed'; native: IdentityNativeReceipt };
 type Row = Omit<IdentityNativeReceipt, 'position'> & { position: string };
 
 function guardFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
   if (sql !== find.sql && sql !== install.sql) return undefined;
+  const points = sql === install.sql ? 5 : 4;
   return {
     candidateKeys: 0,
     identityMetadataRows: 0,
-    nativeRows: 4,
-    nativePoints: 4,
+    nativeRows: points,
+    nativePoints: points,
     witnessKeys: 0,
     statements: 1,
     bytes: statementBytes(sql) + Buffer.byteLength(json(values)) + 256,
-    emptySeeks: 4,
+    emptySeeks: points,
   };
 }
 
@@ -111,14 +113,21 @@ export async function prepareForeignLibrarySourceWriterGuard(
   pool: Pool,
   supplied: IdentityScopeCommittedEvidence,
   context: IdentitySourceConsumerMaintenanceContext,
+  suppliedRound: LibraryWriterRoundLocator,
 ): Promise<Result | null> {
   const evidence = structuredClone(supplied);
+  const round = structuredClone(suppliedRound);
   const bound = writerGuardSource(evidence);
   const work = identitySourceConsumerLibraryWork(pool, context.identityConsumerWork, context.deadline);
   if (!bound || !work || isPrepaidIdentitySourceConsumerMaintenance(pool)) return null;
-  const { home, job, captureId, registration, proof, writerKeys } = bound;
+  const { home, job, captureId, registration, proof: sourceProof, writerKeys } = bound;
+  if (round.job.jobId !== job.jobId || round.job.epoch !== job.epoch) return null;
   bindLibraryIdentityPrepaidWork(pool, work, context.deadline);
   try {
+    const active = await readLibraryWriterRound(pool, round, work);
+    if (active?.state !== 'active' || active.sourceProof !== sourceProof) return null;
+    const { roundId, ticketDigest } = round;
+    const proof = digestLibraryIdentityValue({ sourceProof, roundId, ticketDigest });
     return await libraryIdentityCommand<Result | null>(
       pool,
       work,
@@ -140,6 +149,8 @@ export async function prepareForeignLibrarySourceWriterGuard(
           sourceGeneration: evidence.sourceGeneration,
           sourceReady: evidence.native,
           sealDigest: evidence.sealDigest,
+          roundId,
+          ticketDigest,
           proof,
           transactionId,
         });
