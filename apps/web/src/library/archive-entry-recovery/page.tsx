@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useArchiveRouteLifetime } from '../recovery-lifetime';
@@ -688,14 +689,19 @@ export function ArchiveEntryRecoveryView({
         </Button>
         {review && (
           <div className="space-y-3 rounded border p-4">
-            {snapshot!.reviewed.map((item) => {
-              const row = displayedRows.get(item.ordinal);
-              return (
-                <p key={item.ordinal}>
-                  {row ? recordTitle(row) : m.library_archive_present_title_unavailable()} · {statusLabel(item.status)}
-                </p>
-              );
-            })}
+            <ImportBatchList>
+              {snapshot!.reviewed.map((item) => {
+                const row = displayedRows.get(item.ordinal);
+                return (
+                  <ImportBatchItem
+                    key={item.ordinal}
+                    title={row ? recordTitle(row) : m.library_archive_present_title_unavailable()}
+                  >
+                    <p>{statusLabel(item.status)}</p>
+                  </ImportBatchItem>
+                );
+              })}
+            </ImportBatchList>
             <EvidenceDetails value={review.body} title={m.library_archive_progress_exact()} />
             <label className="flex items-center gap-3">
               <input
@@ -755,60 +761,58 @@ export function ArchiveEntryRecoveryView({
         <p>{m.library_archive_entry_result_help()}</p>
         {!state!.results ? <p>{m.library_archive_entry_results_unread()}</p> : null}
         {state!.results?.rows.length === 0 && <p>{m.library_archive_entry_results_empty()}</p>}
-        {state!.results?.rows.map((row) => (
-          <ArchiveEntryRecordLayout
-            key={row.ordinal}
-            context={
-              <>
-                <h3 className="font-semibold">
-                  {displayedRows.has(row.ordinal)
-                    ? recordTitle(displayedRows.get(row.ordinal)!)
-                    : m.library_archive_present_title_unavailable()}
-                </h3>
-                <p>
-                  {sectionLabel(row.section)} · {statusLabel(row.status)}
-                </p>
-              </>
-            }
-            operation={
-              <>
-                <EvidenceDetails value={row} />
-                {row.subjectId && (
-                  <>
-                    <a
-                      className={control + ' inline-flex items-center underline'}
-                      href={localizeHref('/subjects/' + row.subjectId)}
-                    >
-                      {m.library_archive_entry_subject()}
-                    </a>
-                    <a className={control + ' inline-flex items-center underline'} href={localizeHref('/library')}>
-                      {m.library_archive_entry_open_library()}
-                    </a>
-                  </>
-                )}
-                {row.sessionId ? (
-                  <a
-                    className={control + ' inline-flex items-center underline'}
-                    href={localizeHref('/library/progress/' + row.sessionId)}
-                  >
-                    {m.library_archive_progress_open_session()}
-                  </a>
-                ) : null}
-                {(row.subjectId || row.labelId) && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={control}
-                    disabled={busy || phase === 'expired'}
-                    onClick={() => act(journey!.readCurrent(row.ordinal))}
-                  >
-                    {m.library_archive_entry_read_current()}
-                  </Button>
-                )}
-              </>
-            }
-          />
-        ))}
+        {state!.results?.rows.length ? (
+          <ImportBatchList>
+            {state!.results.rows.map((row) => {
+              const original = displayedRows.get(row.ordinal);
+              return (
+                <ImportBatchItem
+                  key={row.ordinal}
+                  title={original ? recordTitle(original) : m.library_archive_present_title_unavailable()}
+                >
+                  <p>
+                    {sectionLabel(row.section)} · {statusLabel(row.status)}
+                  </p>
+                  <EvidenceDetails value={row} />
+                  <div className="flex flex-wrap items-start gap-3">
+                    {row.subjectId && (
+                      <>
+                        <a
+                          className={control + ' inline-flex items-center underline'}
+                          href={localizeHref('/subjects/' + row.subjectId)}
+                        >
+                          {m.library_archive_entry_subject()}
+                        </a>
+                        <a className={control + ' inline-flex items-center underline'} href={localizeHref('/library')}>
+                          {m.library_archive_entry_open_library()}
+                        </a>
+                      </>
+                    )}
+                    {row.sessionId ? (
+                      <a
+                        className={control + ' inline-flex items-center underline'}
+                        href={localizeHref('/library/progress/' + row.sessionId)}
+                      >
+                        {m.library_archive_progress_open_session()}
+                      </a>
+                    ) : null}
+                    {(row.subjectId || row.labelId) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={control}
+                        disabled={busy || phase === 'expired'}
+                        onClick={() => act(journey!.readCurrent(row.ordinal))}
+                      >
+                        {m.library_archive_entry_read_current()}
+                      </Button>
+                    )}
+                  </div>
+                </ImportBatchItem>
+              );
+            })}
+          </ImportBatchList>
+        ) : null}
         {snapshot?.readback && <ArchiveCurrentFacts value={snapshot.readback.value} />}
         {!terminal && (
           <>
