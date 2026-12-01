@@ -1,10 +1,10 @@
 import { lazy, Suspense } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import * as v from 'valibot';
 import { readOwnedHostedBook } from '../studio/hosted-actions';
 import { hostedId } from '../studio/hosted-contract';
 import { m } from '../paraglide/messages.js';
-import { getLocale, localizeHref } from '../paraglide/runtime.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { requireSignedIn } from '../session/guard';
 import { pageHead } from '../shell/head';
@@ -108,9 +108,9 @@ function StudioRoute() {
         className="mb-3 flex flex-wrap items-center justify-end"
         aria-label={m.studio_account_sections({}, { locale })}
       >
-        <a className="studio-skip" href={localizeHref('/studio?books=1', { locale })}>
+        <Link className="studio-skip" to="/studio" search={{ books: '1' }}>
           {m.studio_account_open_books({}, { locale })}
-        </a>
+        </Link>
       </nav>
       {visit}
     </div>

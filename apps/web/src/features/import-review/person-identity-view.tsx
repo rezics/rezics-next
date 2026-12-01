@@ -1,3 +1,4 @@
+import { ImportComparison, ImportComparisonSide } from './comparison';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useId, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -165,23 +166,22 @@ export function ProviderPersonReview({
           <p role="status">{providerOutcomeText(comparison, locale)}</p>
         ) : (
           <>
-            <div className="grid gap-4 md:grid-cols-2">
+            <ImportComparison>
               {comparison.reads.map((read, index) => {
                 const original = comparison.originals[index]!;
                 const label = pickText(read.subject.labels, locale);
                 return (
-                  <article
+                  <ImportComparisonSide
                     key={original.subject}
-                    className="min-w-0 space-y-3 rounded border p-4 [overflow-wrap:anywhere]"
-                  >
-                    <h3>
+                    heading={
                       <a
                         className="underline underline-offset-4"
                         href={subjectHref({ id: read.subject.id, label: label.text }, locale).href}
                       >
                         {label.text || read.subject.id}
                       </a>
-                    </h3>
+                    }
+                  >
                     <p>{read.subject.type}</p>
                     <p>
                       {original.source} · {original.externalId}
@@ -198,10 +198,10 @@ export function ProviderPersonReview({
                           />
                         )),
                     )}
-                  </article>
+                  </ImportComparisonSide>
                 );
               })}
-            </div>
+            </ImportComparison>
             {!comparison.merge && <p role="status">{m.person_review_unavailable({}, o)}</p>}
             <label className="block space-y-2" htmlFor={`${id}-citation`}>
               <span>{m.person_review_citation({}, o)}</span>

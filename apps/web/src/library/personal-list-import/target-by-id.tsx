@@ -3,34 +3,44 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useId, useState } from 'react';
 import { CopyEditionPicker } from '../copy-edition-picker';
-import { m } from '../../paraglide/messages.js';
-import { SUBJECT_ID } from './contract';
 
-export function MalTargetSearch({
+export function ImportTargetById({
   disabled,
   value,
   onChange,
+  help,
+  label,
+  validId,
+  inputMarker,
 }: {
-  disabled?: boolean;
+  disabled: boolean;
   value: string | null;
   onChange: (target: string | null) => void;
+  help: string;
+  label: string;
+  validId: RegExp;
+  inputMarker: `data-${string}`;
 }) {
   const id = useId();
   const [typed, setTyped] = useState(value ?? '');
   const [picked, setPicked] = useState<EntityPickerSubject | null>(
     value ? { id: value, title: value, types: [], typeLabel: '', cover: null } : null,
   );
-  function assign(next: string) {
-    const id = next.trim();
+
+  function assign(value: string) {
+    const id = value.trim();
     setTyped(id);
-    onChange(SUBJECT_ID.test(id) ? id : null);
+    onChange(validId.test(id) ? id : null);
   }
+
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">{m.library_mal_target_help()}</p>
+    <div className="min-w-0 space-y-3">
+      <p id={`${id}-help`} className="text-sm text-muted-foreground">
+        {help}
+      </p>
       <CopyEditionPicker
         value={picked}
-        disabled={!!disabled}
+        disabled={disabled}
         onChange={(subject) => {
           setPicked(subject);
           assign(subject?.id ?? '');
@@ -38,14 +48,14 @@ export function MalTargetSearch({
       />
       <Field>
         <FieldLabel htmlFor={id} className="items-center">
-          {m.library_mal_target_id()}
+          {label}
         </FieldLabel>
         <Input
           id={id}
-          data-mal-target
+          {...{ [inputMarker]: true }}
+          aria-describedby={`${id}-help`}
           value={typed}
           disabled={disabled}
-
           onChange={(event) => {
             setPicked(null);
             assign(event.target.value);
