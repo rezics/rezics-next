@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { Link, useLocation } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { FeedActionBar, feedFeedbackEntries } from '../features/feed/action-bar';
+import { TextContentPreview } from '../features/feed/content-preview';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
@@ -123,9 +124,12 @@ function ThreadCard({
     preview || openingUnavailable ? (
       <>
         {preview ? (
-          <p className="line-clamp-3 max-w-[65ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
-            {preview}
-          </p>
+          <TextContentPreview
+            key={revealed ? 'revealed' : 'safe'}
+            text={preview}
+            locale={locale}
+            className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground sm:text-base"
+          />
         ) : null}
         {openingUnavailable ? (
           <p className="text-sm text-muted-foreground">{m.board_feed_opening_unavailable()}</p>
@@ -138,6 +142,7 @@ function ThreadCard({
   const counts = openingCard?.interaction.counts;
   const votesCurrent =
     counts?.state === 'as-of' && counts.values.upvote !== undefined && counts.values.downvote !== undefined;
+  const showReactionsInline = counts?.state === 'as-of' && !votesCurrent && Object.values(counts.values).includes(0);
   const reply =
     openingCard?.actions.reply === 'allowed' || openingCard?.actions.reply === 'sign-in'
       ? { href: `${href}${href.includes('#') ? '' : '#reply'}` }
@@ -219,7 +224,14 @@ function ThreadCard({
             origin={origin}
             reactionPresentation={openingCard && !votesCurrent ? 'chips' : 'vote'}
             {...(replyCount === undefined ? {} : { replyCount })}
-            {...(openingCard ? { reaction: boardOpeningReaction(openingCard, signedIn, origin) } : {})}
+            {...(openingCard
+              ? {
+                  reaction: {
+                    ...boardOpeningReaction(openingCard, signedIn, origin),
+                    inlineKinds: showReactionsInline,
+                  },
+                }
+              : {})}
             {...(reply ? { reply } : {})}
             replyUnavailable={!!openingCard && !reply}
             publicShareHref={canonicalHref}
@@ -241,26 +253,6 @@ function ThreadCard({
             {counts?.state === 'unavailable' ? (
               <span className="text-xs text-muted-foreground">{m.feed_action_votes_unavailable()}</span>
             ) : null}
-            {counts?.state === 'as-of' && !votesCurrent
-              ? Object.entries(counts.values)
-                  .filter(([, value]) => value === 0)
-                  .map(([kind]) => {
-                    const labels = {
-                      upvote: m.reaction_upvote(),
-                      downvote: m.reaction_downvote(),
-                      like: m.reaction_like(),
-                      love: m.reaction_love(),
-                      laugh: m.reaction_laugh(),
-                      insightful: m.reaction_insightful(),
-                      sad: m.reaction_sad(),
-                    };
-                    return (
-                      <span key={kind} className="text-xs text-muted-foreground">
-                        {labels[kind as keyof typeof labels]} {new Intl.NumberFormat(locale).format(0)}
-                      </span>
-                    );
-                  })
-              : null}
             {pinControl}
             {lastActivityAt ? (
               <time
