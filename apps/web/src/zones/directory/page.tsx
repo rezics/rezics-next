@@ -6,6 +6,8 @@ import { Link } from '@tanstack/react-router';
 import { useId, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
+import { PublicResultWindow } from '../../search/public-result-window';
+import { ClosedErrorPage } from '../../shell/closed';
 import { PageHeading } from '../../shell/page-heading';
 import { ZoneDirectoryCard } from './card';
 import { validDirectoryLanguage } from './role';
@@ -66,29 +68,38 @@ export function ZoneDirectoryPage({
           </NativeSelect>
         </div>
       </header>
-      {page.zones.length ? (
-        <ul aria-label={title} className="grid gap-4 sm:grid-cols-2">
-          {page.zones.map((zone) => (
-            <li key={zone.id} className="min-w-0">
-              <ZoneDirectoryCard zone={zone} locale={locale} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p role="status" className="text-sm text-muted-foreground">
-          {empty}
-        </p>
-      )}
-      {cursor || page.next ? (
-        <nav aria-label={title} className="flex flex-wrap gap-2">
-          {cursor ? <ZoneDirectoryFirstPage locale={locale} {...directory} /> : null}
-          {page.next ? (
-            <DirectoryPageLink {...directory} cursor={page.next}>
-              {m.zone_directory_next_page({}, messages)}
-            </DirectoryPageLink>
-          ) : null}
-        </nav>
-      ) : null}
+      <PublicResultWindow
+        locale={locale}
+        headingLevel={2}
+        state={
+          page.zones.length
+            ? {
+                kind: 'results',
+                rows: (
+                  <ul aria-label={title} className="grid gap-4 sm:grid-cols-2">
+                    {page.zones.map((zone) => (
+                      <li key={zone.id} className="min-w-0">
+                        <ZoneDirectoryCard zone={zone} locale={locale} />
+                      </li>
+                    ))}
+                  </ul>
+                ),
+              }
+            : { kind: page.next ? 'sparse' : 'empty', title: empty }
+        }
+        navigation={
+          cursor || page.next ? (
+            <nav aria-label={title} className="flex flex-wrap gap-2">
+              {cursor ? <ZoneDirectoryFirstPage locale={locale} {...directory} /> : null}
+              {page.next ? (
+                <DirectoryPageLink {...directory} cursor={page.next}>
+                  {m.zone_directory_next_page({}, messages)}
+                </DirectoryPageLink>
+              ) : null}
+            </nav>
+          ) : undefined
+        }
+      />
     </section>
   );
 }
@@ -123,7 +134,7 @@ function DirectoryPageLink({
   );
 }
 
-export function ZoneDirectoryFirstPage({
+function ZoneDirectoryFirstPage({
   locale,
   ...directory
 }: {
@@ -132,4 +143,22 @@ export function ZoneDirectoryFirstPage({
   primaryLanguage?: ZoneLanguage;
 }) {
   return <DirectoryPageLink {...directory}>{m.zone_directory_first_page({}, { locale })}</DirectoryPageLink>;
+}
+
+export function ZoneDirectoryError({
+  error,
+  reset,
+  cursor,
+  ...directory
+}: Parameters<typeof ZoneDirectoryFirstPage>[0] & {
+  error: unknown;
+  reset?: (() => void) | undefined;
+  cursor?: string | undefined;
+}) {
+  return (
+    <>
+      <ClosedErrorPage error={error} {...(reset ? { reset } : {})} />
+      {cursor ? <ZoneDirectoryFirstPage {...directory} /> : null}
+    </>
+  );
 }

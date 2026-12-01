@@ -24,6 +24,7 @@ import {
   rememberSectionHeading,
   sampleDestinationHref,
   sampleSectionAnchor,
+  sampleWorkAnchor,
   type SampleDestination,
   type SampleLink,
   type SampleVisit,
@@ -74,7 +75,7 @@ export function rankedDiscoveryTabs(
 function workHref(visit: SampleVisit, shelf: DiscoveryShelf, catalogue: string, work: SampleWork) {
   const target = shelf.catalogue ?? catalogue;
   const query = new URLSearchParams({ q: work.title });
-  const anchor = `entry-work-${work.id}`;
+  const anchor = sampleWorkAnchor(work.id);
   return shelf.destination.zone
     ? visit.zoneHref(shelf.destination.zone, target, query, anchor)
     : visit.href(target, query, anchor);

@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { releaseDigest } from '@rezics/definitions';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useMemo, useRef, useState } from 'react';
@@ -491,20 +492,12 @@ function AddonBaseCurrent({
           {!!statement.references.length && (
             <div className="space-y-2 text-sm">
               <p className="text-muted-foreground">{m.relation_citation({}, options)}</p>
-              {statement.references.map((reference, index) => (
-                <div key={index} className="space-y-1 border-s-2 ps-3">
-                  {reference.parts.map((part, at) => (
-                    <p key={at}>
-                      <span className="text-muted-foreground">
-                        {pageText(read.release.properties[part.property.id]?.labels ?? {}, locale).text ||
-                          part.property.id}
-                        :{' '}
-                      </span>
-                      <CandidateValue snak={part} related={read.public.related} locale={locale} />
-                    </p>
-                  ))}
-                </div>
-              ))}
+              <StatementReferenceGroups
+                references={statement.references}
+                locale={locale}
+                label={(id) => pageText(read.release.properties[id]?.labels, locale)}
+                value={(part) => <CandidateValue snak={part} related={read.public.related} locale={locale} />}
+              />
             </div>
           )}
         </ContentItemFrame>

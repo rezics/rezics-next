@@ -18,6 +18,7 @@ import { useSubjectCommunityReading } from '../../pages/subject-community-lifeti
 import { spoilerLevel } from '../../pages/shared';
 import { SpoilerGate } from '../../pages/values';
 import { profileSourceRecords } from '../music-reader';
+import { SourceRecordList } from '../source-record-list';
 import type { GameReaderAddress, GameReaderRead, GameReaderTransport, GameStatement } from './model';
 import { WorkReadingProvider, useWorkReading, type WorkReadingPort } from '../work-reading-port';
 
@@ -577,21 +578,10 @@ function GameWindow({
             <section className="space-y-2">
               <h3 className="font-semibold">{m.music_reader_source_evidence({}, o)}</h3>
               <p>{m.music_reader_source_editorial({}, o)}</p>
-              <ul>
-                {profileSourceRecords(page.public.subject).map((source, index) => (
-                  <li key={index}>
-                    {/^https?:\/\//.test(source.url) ? (
-                      <Link className={linkClass} href={source.url}>
-                        {source.name}
-                      </Link>
-                    ) : (
-                      source.name
-                    )}
-                    {source.attribution ? <p>{source.attribution}</p> : null}
-                    {source.licence ? <p>{source.licence.id}</p> : null}
-                  </li>
-                ))}
-              </ul>
+              <SourceRecordList
+                sources={profileSourceRecords(page.public.subject)}
+                empty={m.music_reader_source_unavailable({}, o)}
+              />
             </section>
           </details>
           <nav className="flex flex-wrap gap-x-4" aria-label={m.game_reader_fallback({}, o)}>

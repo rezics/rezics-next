@@ -16,6 +16,7 @@ import {
   type CatalogueSubjectReader,
 } from './catalogue-reports-read';
 import { createCatalogueReportsJourney, type CatalogueReportsPageState } from './catalogue-reports-journey';
+import { ModerationDisclosure, ModerationReadNotice } from './presentation';
 
 const loading: CatalogueReportsPageState = { state: 'loading', reports: [], next: null };
 
@@ -76,45 +77,43 @@ export function CatalogueReportsView({
   onRestart,
 }: CatalogueReportsViewProps) {
   if (page.state !== 'loaded') {
-    const content =
-      page.state === 'loading' ? (
-        <p role="status" className="mt-4 text-muted-foreground">
-          {m.moderation_queue_loading()}
-        </p>
-      ) : page.state === 'denied' ? (
-        <p role="status" className="mt-4 text-muted-foreground">
-          {m.moderation_queue_read_denied()}
-        </p>
-      ) : page.state === 'stale' ? (
-        <>
-          <p role="alert" className="mt-4 text-muted-foreground">
-            {m.moderation_queue_stale()}
-          </p>
-          <Button className="mt-4" onClick={onRestart}>
-            {m.moderation_queue_restart()}
-          </Button>
-        </>
-      ) : (
-        <>
-          <p role="alert" className="mt-4 text-muted-foreground">
-            {m.report_unavailable()}
-          </p>
-          <Button className="mt-4" onClick={onRetryPage}>
-            {m.moderation_queue_retry()}
-          </Button>
-        </>
-      );
+    const message =
+      page.state === 'loading'
+        ? m.moderation_queue_loading()
+        : page.state === 'denied'
+          ? m.moderation_queue_read_denied()
+          : page.state === 'stale'
+            ? m.moderation_queue_stale()
+            : m.report_unavailable();
+    const recovering = page.state !== 'loading' && page.state !== 'denied';
+    const restart = page.state === 'stale';
     return (
       <main
-        className={`mx-auto w-full ${page.state === 'loading' ? 'max-w-6xl' : 'max-w-3xl'} px-4 py-6 sm:px-8 sm:py-10`}
+        className={`mx-auto w-full ${page.state === 'loading' ? 'max-w-6xl' : 'max-w-3xl'} space-y-4 px-4 py-6 sm:px-8 sm:py-10`}
       >
         <h1 className="text-2xl font-semibold">{m.moderation_reports_heading()}</h1>
-        {content}
+        <ModerationReadNotice message={message} role={recovering ? 'alert' : 'status'} busy={page.state === 'loading'}>
+          {recovering ? (
+            <Button type="button" onClick={restart ? onRestart : onRetryPage}>
+              {restart ? m.moderation_queue_restart() : m.moderation_queue_retry()}
+            </Button>
+          ) : null}
+        </ModerationReadNotice>
       </main>
     );
   }
 
   const selected = page.reports.find((report) => report.id === page.selectedId) ?? null;
+  const next = page.next;
+  const nextControl = next ? (
+    <Button
+      className={`${page.reports.length ? 'mt-2' : 'mt-5'} h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere`}
+      variant="outline"
+      onClick={() => onNext(next)}
+    >
+      {m.threads_next_page()}
+    </Button>
+  ) : null;
   const locked = ['sending', 'uncertain', 'confirmed', 'failed'].includes(page.action.state);
   const canRestore =
     page.subject.state === 'unavailable' || (page.subject.state === 'changed' && page.subject.visibility !== 'visible');
@@ -157,11 +156,7 @@ export function CatalogueReportsView({
                 </span>
               </Button>
             ))}
-            {page.next ? (
-              <Button className="mt-2" variant="outline" onClick={() => onNext(page.next!)}>
-                {m.threads_next_page()}
-              </Button>
-            ) : null}
+            {nextControl}
           </nav>
           {selected ? (
             <div className="min-w-0 space-y-4">
@@ -360,8 +355,10 @@ export function CatalogueReportsView({
                       {m.moderation_queue_refresh()}
                     </Button>
                   ) : null}
-                  <details className="mt-5 rounded-xl border px-4 py-3">
-                    <summary className="cursor-pointer font-medium">{m.moderation_queue_submission()}</summary>
+                  <ModerationDisclosure
+                    label={m.moderation_queue_submission()}
+                    className="mt-5 rounded-xl border px-4 py-3"
+                  >
                     <dl className="mt-4 grid gap-3 text-sm">
                       <div>
                         <dt className="font-medium">{m.moderation_reason_label()}</dt>
@@ -380,18 +377,14 @@ export function CatalogueReportsView({
                         </div>
                       ) : null}
                     </dl>
-                  </details>
+                  </ModerationDisclosure>
                 </section>
               ) : null}
             </div>
           ) : null}
         </div>
       )}
-      {page.reports.length === 0 && page.next ? (
-        <Button className="mt-5" variant="outline" onClick={() => onNext(page.next!)}>
-          {m.threads_next_page()}
-        </Button>
-      ) : null}
+      {page.reports.length === 0 ? nextControl : null}
       {page.reports.length > 0 && page.next ? (
         <p className="sr-only" aria-live="polite">
           {m.moderation_queue_next_hint()}

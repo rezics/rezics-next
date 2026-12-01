@@ -7,7 +7,8 @@ import { useInboxAmbient } from './adapters/ambient-view';
 import { useInboxShell } from './adapters/shell';
 import { inboxAcknowledgementRecovery, type InboxAcknowledgementRecovery } from './inbox-acknowledgement-recovery';
 import { InboxEntryState } from './inbox-entry-state';
-import { InboxNoticeDetailView, inboxNoticeBackHref } from './inbox-notice-detail';
+import { InboxNoticeBackLink, InboxNoticeDetailView } from './inbox-notice-detail';
+import { NoticeAcknowledgement } from './notice-acknowledgement';
 import { markInboxViewerNoticeSeen } from './inbox-query';
 import {
   inboxSeenFailure,
@@ -119,7 +120,7 @@ function ViewerNoticeDetail({
   if (!notice) {
     return (
       <main className="mx-auto max-w-5xl p-6">
-        <a href={inboxNoticeBackHref(address.selection, address.cursor, address.kind)}>{m.inbox_notice_back()}</a>
+        <InboxNoticeBackLink {...address} />
         <h1 className="mt-6 text-3xl font-semibold">{m.inbox_notice_detail_heading()}</h1>
         <p role="status">{noticeId && query.isFetching ? m.inbox_loading() : m.inbox_notice_target_unavailable()}</p>
         {write !== 'withdrawn' &&
@@ -186,37 +187,23 @@ function ViewerNoticeDetail({
         write === 'confirmed' ? (
           <p role="status">{m.inbox_notice_marked_seen()}</p>
         ) : notice.unread || recovery.current ? (
-          <div className="space-y-2">
-            {failure ? (
-              <p role="status">
-                {failure.code === 'platform_closed'
+          <NoticeAcknowledgement
+            state={write === 'pending' ? 'pending' : write === 'failed' ? 'retry' : 'ready'}
+            message={
+              !failure
+                ? undefined
+                : failure.code === 'platform_closed'
                   ? m.inbox_seen_closed()
                   : failure.status === 429
                     ? m.inbox_seen_rate_limited()
                     : canRetryNotice(failure)
                       ? m.inbox_notice_seen_unknown()
-                      : m.inbox_seen_unavailable()}
-              </p>
-            ) : null}
-            {waiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
-            <Button
-              variant="outline"
-              disabled={
-                !csrfToken ||
-                waiting ||
-                write === 'pending' ||
-                (failure !== undefined && !canRetryNotice(failure)) ||
-                query.isFetching
-              }
-              onClick={() => void acknowledge()}
-            >
-              {write === 'pending'
-                ? m.inbox_notice_marking_seen()
-                : write === 'failed'
-                  ? m.inbox_notice_seen_retry()
-                  : m.inbox_notice_mark_seen()}
-            </Button>
-          </div>
+                      : m.inbox_seen_unavailable()
+            }
+            waiting={waiting}
+            disabled={!csrfToken || (failure !== undefined && !canRetryNotice(failure)) || query.isFetching}
+            onActivate={() => void acknowledge()}
+          />
         ) : null
       }
     />

@@ -26,7 +26,17 @@ type Story = StoryObj<typeof meta>;
 export const Home: Story = zonePreviewState('', 'Games');
 export const Categories: Story = { ...zonePreviewState('topics', 'Find something to play') };
 export const Catalogue: Story = { ...zonePreviewState('games', 'All Games') };
-export const CataloguePageTwo: Story = { ...zonePreviewState('games', 'All Games', 'sort=title&page=2') };
+export const CataloguePageTwo: Story = {
+  args: { path: 'games', search: 'sort=title&page=2' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pages = within(await canvas.findByRole('navigation', { name: 'Result pages' }));
+    await expect(pages.getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(pages.getByRole('link', { name: 'Previous page' }));
+    await waitFor(() => expect(pages.getByRole('link', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page'));
+    await expect(canvas.getByRole('combobox', { name: 'Sort' })).toHaveValue('title');
+  },
+};
 export const GenreWithMode: Story = { ...zonePreviewState('games/puzzles', 'Puzzles', 'mode=local-co-op') };
 export const AnyCoOpOnSwitch: Story = { ...zonePreviewState('games/co-op', 'Play together', 'platform=switch') };
 export const LocalCoOpOnSwitch: Story = {

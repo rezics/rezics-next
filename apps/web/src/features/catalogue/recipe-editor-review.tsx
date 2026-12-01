@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { pickText } from '@rezics/composition';
 import { checkDocument } from '@rezics/document';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -156,16 +157,12 @@ function RecipeAssertionPreview({
       {statement.references.length > 0 && (
         <div className="min-w-0 space-y-2">
           <p className="font-medium">{m.correction_references({}, o)}</p>
-          <ol className="min-w-0 space-y-3">
-            {statement.references.map((group, index) => (
-              <li key={index} className="min-w-0 space-y-1 border-s-2 border-border ps-3">
-                <p className="text-muted-foreground">
-                  {m.correction_references({}, o)} {index + 1}
-                </p>
-                <RecipeReferenceGroup group={group} read={read} locale={locale} />
-              </li>
-            ))}
-          </ol>
+          <StatementReferenceGroups
+            references={statement.references}
+            locale={locale}
+            label={(id) => pickText(read.release.properties[id]?.labels ?? {}, locale)}
+            value={(part) => <PartValue part={part} read={read} locale={locale} />}
+          />
         </div>
       )}
       <p className="rounded-lg bg-muted/50 p-3">

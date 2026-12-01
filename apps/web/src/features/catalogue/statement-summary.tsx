@@ -1,3 +1,5 @@
+import { pickText } from '@rezics/composition';
+import { StatementReferenceGroups } from './statement-reference-groups';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PartValue, statementPartLabel } from './statement-reading';
@@ -44,31 +46,12 @@ export function StatementSummary({
         })}
       </dl>
       {notice}
-      <ol className="min-w-0 space-y-3">
-        {statement.references.map((group, groupIndex) => (
-          <li key={groupIndex} className="min-w-0 space-y-1 border-s-2 border-border ps-3">
-            <p className="text-muted-foreground">
-              {m.correction_references({}, o)} {groupIndex + 1}
-            </p>
-            {group.parts.length ? (
-              <ul className="min-w-0 space-y-1">
-                {group.parts.map((part, partIndex) => {
-                  const label = statementPartLabel(part, read.release, locale);
-                  return (
-                    <li key={partIndex} className="min-w-0">
-                      <span lang={label.language ?? undefined}>{label.text}: </span>
-                      <code className="break-all">{part.property.id}</code>
-                      <PartValue part={part} read={read} locale={locale} />
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground">{m.facts_reuse_empty({}, o)}</p>
-            )}
-          </li>
-        ))}
-      </ol>
+      <StatementReferenceGroups
+        references={statement.references}
+        locale={locale}
+        label={(id) => pickText(read.release.properties[id]?.labels ?? {}, locale)}
+        value={(part) => <PartValue part={part} read={read} locale={locale} />}
+      />
       <p>
         {statement.rank === 'preferred'
           ? m.candidate_rank_preferred({}, o)

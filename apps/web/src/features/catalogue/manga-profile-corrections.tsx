@@ -1,3 +1,4 @@
+import { SubjectTermsEntry } from './subject-terms-entry';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
@@ -16,10 +17,10 @@ import { subjectHref } from '../../subject/subject-href';
 import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FactsCurrent, FactsTransport, FactDraft } from './subject-facts';
 import { factChanged, factLimit, factLocked, sealFacts, sendFacts, stageFact } from './subject-facts';
-import { ExactReview, ExcludedFact, FactField } from './subject-facts-view';
+import { ExactReview, ExcludedFact, FactField, SelectedFacts } from './subject-facts-view';
 import { FactBatchReviewControls, useFactBatchReview } from './subject-facts-review';
 import { correctionProperty } from './statement-editor';
-import { EditorFailure, PartValue } from './statement-editor-view';
+import { EditorFailure } from './statement-editor-view';
 import { isMangaType, mangaGroups } from './manga-profile';
 import { CatalogueCurrentReading, useCurrentReadingActive } from './editor-lifetime';
 import { mangaGroupLabels, type MangaReady } from './manga-profile-view';
@@ -238,9 +239,12 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
             </p>
             <p className="text-sm font-medium">{m.specialist_identity_scope({}, o)}</p>
             <div className="flex min-w-0 flex-wrap gap-3 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:break-words [&>a]:[overflow-wrap:anywhere]">
-              <a className={buttonVariants({ variant: 'outline' })} href={`${href}/terms`}>
-                {m.catalogue_terms_title({}, o)}
-              </a>
+              <SubjectTermsEntry
+                id={subject.id}
+                label={label?.text ?? ''}
+                locale={locale}
+                className={buttonVariants({ variant: 'outline' })}
+              />
               <a className={buttonVariants({ variant: 'outline' })} href={href}>
                 {m.candidate_view_public({}, o)}
               </a>
@@ -312,61 +316,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
                         >
                           {pickText(current.release.properties[property]!.labels, locale).text}
                         </ContentItemHeading>
-                        {!subject.statements[property]?.length && (
-                          <p className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</p>
-                        )}
-                        {(subject.statements[property] ?? []).map((statement) => (
-                          <div key={statement.id} className="min-w-0 space-y-2">
-                            <PartValue part={statement} read={current} locale={locale} />
-                            <dl className="min-w-0 space-y-2 text-sm">
-                              {statement.qualifiers.map((part, index) => (
-                                <div key={index} className="min-w-0 space-y-1">
-                                  <dt
-                                    className="text-muted-foreground"
-                                    lang={
-                                      pickText(current.release.properties[part.property.id]?.labels ?? {}, locale)
-                                        .lang ?? undefined
-                                    }
-                                  >
-                                    {pickText(current.release.properties[part.property.id]?.labels ?? {}, locale).text}
-                                    :{' '}
-                                  </dt>
-                                  <dd className="min-w-0">
-                                    <PartValue part={part} read={current} locale={locale} />
-                                  </dd>
-                                </div>
-                              ))}
-                            </dl>
-                            {statement.references.map((reference, index) => (
-                              <div key={index} className="min-w-0 space-y-2 border-s-2 border-border ps-3 text-sm">
-                                <p className="text-muted-foreground">
-                                  {m.correction_references({}, o)} {index + 1}
-                                </p>
-                                <dl className="min-w-0 space-y-2">
-                                  {reference.parts.map((part, at) => (
-                                    <div key={at} className="min-w-0 space-y-1">
-                                      <dt
-                                        className="text-muted-foreground"
-                                        lang={
-                                          pickText(current.release.properties[part.property.id]?.labels ?? {}, locale)
-                                            .lang ?? undefined
-                                        }
-                                      >
-                                        {
-                                          pickText(current.release.properties[part.property.id]?.labels ?? {}, locale)
-                                            .text
-                                        }
-                                      </dt>
-                                      <dd className="min-w-0">
-                                        <PartValue key={at} part={part} read={current} locale={locale} />
-                                      </dd>
-                                    </div>
-                                  ))}
-                                </dl>
-                              </div>
-                            ))}
-                          </div>
-                        ))}
+                        <SelectedFacts property={property} read={current} locale={locale} />
                       </ContentItemFrame>
                     </section>
                   ),

@@ -658,6 +658,12 @@ Facts correction binds current proposal authority to the active Global Context a
 
 Decision: statement summaries render through the catalogue-owned `StatementReadingPort`. Shared request/result vocabulary lives in `statement-editor-contract`; read, propose and reload matching live in `statement-edit-application`. The editor view is the installed adapter and binds live `CandidateValue`; Subject page composition (`pages/data` and the tags mount) binds the same adapter. Uncomposed readers use the isolated value renderer. Summaries do not import the editor view. Tests pin isolated default rendering, the live CandidateValue binding, and reload matching; native/browser walks stay on the hourly Goal.
 
+Read-only citation groups in create previews, selected facts, statement and authored corrections, relation confirmation,
+candidate review and Work Parts ordering use `StatementReferenceGroups`. It shows the supplied part label and
+property ID, keeps both group and part order, and leaves empty groups visible. The caller supplies admitted values,
+its value renderer and any part identity used for exact return. Provider attribution, licensed original bodies and
+the recipe's per-group evidence delta use their established contracts.
+
 ### Bound action projection for cited fact correction
 
 - Touches: one disclosed Subject, its active released scalar definitions, at most twelve changed rows with complete qualifiers and references, the existing candidate comparison, and deduplicated native Subject and Global Context action references.

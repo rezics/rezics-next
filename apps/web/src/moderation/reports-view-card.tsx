@@ -13,7 +13,13 @@ import type { ReportsBulkAction } from './reports-bulk-action';
 import { moderationTargetContent } from './target-content';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
-import { ModerationActionRegion, ModerationActionTarget, ModerationReference, moderationControl } from './presentation';
+import {
+  ModerationActionRegion,
+  ModerationActionTarget,
+  ModerationDisclosure,
+  ModerationReference,
+  moderationControl,
+} from './presentation';
 
 type Confirmation = { action: 'dismiss' } | { action: 'take-down'; reason: string };
 type SettlementFocus = { generation: unknown; confirmation?: Confirmation; cancel: () => void };
@@ -464,14 +470,11 @@ export function ReportReviewCard({
             </div>
           </dl>
           {report.evidence ? (
-            <details className="min-w-0 border-t pt-2">
-              <summary className=" cursor-pointer text-sm font-medium ">
-                {m.moderation_submitted_evidence_label()}
-              </summary>
+            <ModerationDisclosure label={m.moderation_submitted_evidence_label()}>
               <p className="mt-1 max-w-prose whitespace-pre-wrap text-sm leading-7 [overflow-wrap:anywhere]">
                 {report.evidence}
               </p>
-            </details>
+            </ModerationDisclosure>
           ) : null}
         </section>
         {contentTarget ? (

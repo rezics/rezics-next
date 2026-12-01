@@ -1,4 +1,7 @@
 import type { ComponentType } from 'react';
+import { CatalogueFilterForm, type CatalogueSelectField } from '../../search/catalogue-filter-form';
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { PublicResultWindow } from '../../search/public-result-window';
 import {
   SampleEntries,
   SampleHeading,
@@ -74,12 +77,14 @@ function catalogueWindow(catalogue: SampleCatalogue, query: URLSearchParams) {
   };
 }
 
-function filterOptions(options: readonly Option[]) {
-  return options.map(({ id, label }) => (
-    <option key={id} value={id}>
-      {label}
-    </option>
-  ));
+function catalogueSelect(name: string, filter: Filter, value: string, id?: string): CatalogueSelectField {
+  return {
+    name,
+    label: filter.label,
+    value,
+    ...(id ? { id } : {}),
+    options: [{ value: '', label: 'All' }, ...filter.options.map(({ id, label }) => ({ value: id, label }))],
+  };
 }
 
 export function SampleCataloguePage({
@@ -102,110 +107,68 @@ export function SampleCataloguePage({
   const entries = detailPath
     ? result.entries.map((entry) => ({ ...entry, href: visit.href(detailPath(entry.work), selection) }))
     : result.entries;
+  const fields: CatalogueSelectField[] = [];
+  if (!catalogue.fixedFilters?.intent) fields.push(catalogueSelect('intent', catalogue.intent, result.intent));
+  if (catalogue.mode && !catalogue.fixedFilters?.mode)
+    fields.push(catalogueSelect('mode', catalogue.mode, result.mode));
+  if (catalogue.platform)
+    fields.push(catalogueSelect('platform', catalogue.platform, result.platform ?? '', 'platform-filter'));
+  fields.push({
+    name: 'sort',
+    label: 'Sort',
+    value: result.sort,
+    options: [
+      { value: '', label: 'Default order' },
+      { value: 'title', label: 'Title' },
+    ],
+  });
   return (
     <div className="zone-sample-reading">
       <SampleHeading title={catalogue.title} subtitle={catalogue.description} {...(back ? { back } : {})} />
-      <form key={search} className="zone-sample-filters" action={action} method="get">
-        <label className="zone-sample-keyword">
-          Search
-          <input
-            name="q"
-            type="search"
-            defaultValue={result.q}
-            placeholder="Title, creator or keyword"
-            maxLength={120}
-          />
-        </label>
-        {!catalogue.fixedFilters?.intent && (
-          <label>
-            {catalogue.intent.label}
-            <select name="intent" defaultValue={result.intent}>
-              <option value="">All</option>
-              {filterOptions(catalogue.intent.options)}
-            </select>
-          </label>
-        )}
-        {catalogue.mode && !catalogue.fixedFilters?.mode && (
-          <label>
-            {catalogue.mode.label}
-            <select name="mode" defaultValue={result.mode}>
-              <option value="">All</option>
-              {filterOptions(catalogue.mode.options)}
-            </select>
-          </label>
-        )}
-        {catalogue.platform && (
-          <label>
-            {catalogue.platform.label}
-            <select id="platform-filter" name="platform" defaultValue={result.platform ?? ''}>
-              <option value="">All</option>
-              {filterOptions(catalogue.platform.options)}
-            </select>
-          </label>
-        )}
-        <label>
-          Sort
-          <select name="sort" defaultValue={result.sort}>
-            <option value="">Default order</option>
-            <option value="title">Title</option>
-          </select>
-        </label>
-        <button type="submit">Apply filters</button>
-      </form>
+      <CatalogueFilterForm
+        action={action}
+        committedKey={search}
+        keyword={{
+          name: 'q',
+          label: 'Search',
+          value: result.q,
+          placeholder: 'Title, creator or keyword',
+          maxLength: 120,
+        }}
+        fields={fields}
+        submitLabel="Apply filters"
+        className="rounded-xl border border-border bg-background p-3"
+      />
       <div className="zone-sample-result-count">
-        <p role="status">
+        <p role={result.total ? 'status' : undefined}>
           {result.total} {result.total === 1 ? 'result' : 'results'}
         </p>
         {search && <a href={action}>Clear filters</a>}
       </div>
-      {result.total ? <Results entries={entries} /> : <p>No works match these filters.</p>}
-      {result.pages > 1 && (
-        <nav className="zone-sample-pages" aria-label="Result pages">
-          <PageLinks result={result} catalogue={catalogue} visit={visit} />
-        </nav>
-      )}
+      <PublicResultWindow
+        locale="en"
+        headingLevel={2}
+        state={
+          result.total
+            ? { kind: 'results', rows: <Results entries={entries} /> }
+            : { kind: 'empty', title: 'No works match these filters.' }
+        }
+        navigation={
+          <CataloguePageNavigation
+            page={result.page}
+            pages={result.pages}
+            hrefForPage={(number) => visit.href(catalogue.path, result.selection(number))}
+            labels={{
+              navigation: 'Result pages',
+              previous: 'Previous page',
+              next: 'Next page',
+              page: (number) => `Page ${number}`,
+            }}
+            className="justify-start"
+          />
+        }
+      />
     </div>
-  );
-}
-
-function PageLinks({
-  result,
-  catalogue,
-  visit,
-}: {
-  result: ReturnType<typeof catalogueWindow>;
-  catalogue: SampleCatalogue;
-  visit: SampleVisit;
-}) {
-  const { page, pages } = result;
-  const href = (number: number) => visit.href(catalogue.path, result.selection(number));
-  const visible =
-    pages <= 7
-      ? Array.from({ length: pages }, (_, index) => index + 1)
-      : [...new Set([1, Math.max(1, page - 1), page, Math.min(pages, page + 1), pages])];
-  return (
-    <>
-      {page > 1 && (
-        <a href={href(page - 1)} aria-label="Previous page">
-          Previous
-        </a>
-      )}
-      {visible.map((number) => (
-        <a
-          key={number}
-          href={href(number)}
-          aria-current={page === number ? 'page' : undefined}
-          aria-label={'Page ' + number}
-        >
-          {number}
-        </a>
-      ))}
-      {page < pages && (
-        <a href={href(page + 1)} aria-label="Next page">
-          Next
-        </a>
-      )}
-    </>
   );
 }
 
