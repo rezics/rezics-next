@@ -54,6 +54,7 @@ export type WorkbenchCase = {
   decisionId: string | null;
   target: Report['target'] | { kind: 'subject'; id: string };
 };
+export type WorkbenchCaseReference = Pick<WorkbenchCase, 'kind' | 'id'>;
 export type WorkbenchDirectoryItem = { id: string; title: string | null };
 export type WorkbenchReadState = 'ready' | 'denied' | 'unavailable' | 'stale';
 export type WorkbenchRead = PrivateReaderRead & {
@@ -490,51 +491,78 @@ export const loadWorkbenchRelatedReports = createServerFn({ method: 'GET' })
     request.signal.throwIfAborted();
     if (!authorization || !readerOrigin) return { readerOrigin: null, cases };
 
-    const client = kernelClient();
-    const source = nativeSource(client, authorization, readerOrigin, request.signal);
-    const selection = {
-      status: search.queue === 'resolved' ? 'resolved' : 'pending',
-      order: search.order,
-    } as const;
-    const queue =
-      scope.kind === 'board'
-        ? await source.boardReports(scope.boardId, search.cursor, { ...selection, targetKind: search.targetKind })
-        : await source.containerReports?.(scope.target, search.cursor, selection);
-    if (!queue) return { readerOrigin, cases };
-
-    const listed = bounded(queue.reports);
-    const anchor = listed.find((report) => report.id === reportId);
-    if (!anchor) return { readerOrigin, cases };
-    const related = listed.filter(({ target }) => target.kind === anchor.target.kind && target.id === anchor.target.id);
-    if (related.length < 2) return { readerOrigin, cases };
-
-    // The queue authorizes each record. The exact case read confirms ordinary target disclosure and placement.
-    request.signal.throwIfAborted();
-    const exact = await readModerationReportPage(
-      client,
-      scope.kind === 'board' ? { boardId: scope.boardId, reportId } : { container: scope.target, reportId },
-      authorization,
-      readerOrigin.subject,
+    return {
       readerOrigin,
-    );
-    request.signal.throwIfAborted();
-    const report = exact.reports[0];
-    if (
-      exact.state !== 'ready' ||
-      exact.inspection?.currentState !== 'available' ||
-      report?.id !== anchor.id ||
-      report.target.kind !== anchor.target.kind ||
-      report.target.id !== anchor.target.id ||
-      (scope.kind === 'board' && exact.inspection.destination?.boardId !== scope.boardId)
-    )
-      return { readerOrigin, cases };
-
-    for (const { id, outcome } of related) {
-      const reporterId = queue.reporters?.get(id);
-      cases.push({ id, outcome, ...(reporterId ? { reporterId } : {}) });
-    }
-    return { readerOrigin, cases };
+      cases: await readWorkbenchRelatedReports(
+        kernelClient(),
+        scope,
+        search,
+        reportId,
+        authorization,
+        readerOrigin,
+        request.signal,
+      ),
+    };
   });
+
+/** Re-admit the selected report from its original scoped queue before consuming the native related summaries. */
+export async function readWorkbenchRelatedReports(
+  client: KernelClient,
+  scope: Extract<WorkbenchScope, { kind: 'board' | 'container' }>,
+  search: WorkbenchSearch,
+  reportId: string,
+  authorization: string,
+  readerOrigin: PrivateReaderOrigin,
+  signal: AbortSignal,
+): Promise<RelatedReportSummary[]> {
+  const source = nativeSource(client, authorization, readerOrigin, signal);
+  const selection = {
+    status: search.queue === 'resolved' ? 'resolved' : 'pending',
+    order: search.order,
+  } as const;
+  const queue =
+    scope.kind === 'board'
+      ? await source.boardReports(scope.boardId, search.cursor, { ...selection, targetKind: search.targetKind })
+      : await source.containerReports?.(scope.target, search.cursor, selection);
+  if (!queue) return [];
+
+  const listed = bounded(queue.reports);
+  const anchor = listed.find((report) => report.id === reportId);
+  if (!anchor) return [];
+
+  // The original window supplies the anchor. The exact native read checks its target and related cases again.
+  signal.throwIfAborted();
+  const exact = await readModerationReportPage(
+    client,
+    scope.kind === 'board' ? { boardId: scope.boardId, reportId } : { container: scope.target, reportId },
+    authorization,
+    readerOrigin.subject,
+    readerOrigin,
+    { includeRelatedCases: true, signal },
+  );
+  signal.throwIfAborted();
+  const report = exact.reports[0];
+  if (
+    exact.state !== 'ready' ||
+    exact.inspection?.currentState !== 'available' ||
+    !Array.isArray(exact.relatedCases) ||
+    report?.id !== anchor.id ||
+    report.target.kind !== anchor.target.kind ||
+    report.target.id !== anchor.target.id ||
+    (scope.kind === 'board' && exact.inspection.destination?.boardId !== scope.boardId)
+  )
+    return [];
+
+  const onPage = listed.filter(({ target }) => target.kind === anchor.target.kind && target.id === anchor.target.id);
+  const current = new Map(onPage.map(({ id, outcome }) => [id, { id, outcome }]));
+  for (const { id, outcome } of exact.relatedCases) current.set(id, { id, outcome });
+  current.delete(report.id);
+  const identityOnPage = new Set(onPage.map(({ id }) => id));
+  return [report, ...current.values()].map(({ id, outcome }) => {
+    const reporterId = identityOnPage.has(id) ? queue.reporters?.get(id) : undefined;
+    return { id, outcome, ...(reporterId ? { reporterId } : {}) };
+  });
+}
 
 export async function prepareWorkbenchRead(
   cache: QueryClient,

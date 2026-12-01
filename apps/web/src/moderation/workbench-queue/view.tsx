@@ -23,8 +23,8 @@ import {
 } from './scope';
 import { ModerationDirectory } from './directory-view';
 import { ManualModerationScope } from './manual-scope';
-import { workbenchQueueScope, type WorkbenchCase, type WorkbenchRead } from './read';
-import { relatedReportsOnPage } from './related-reports';
+import { workbenchQueueScope, type WorkbenchCase, type WorkbenchCaseReference, type WorkbenchRead } from './read';
+import { relatedReportAnchors } from './related-reports';
 import { RelatedReports } from './related-reports-view';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from '../reports-bulk-controls';
@@ -64,7 +64,7 @@ export type WorkbenchViewProps = {
   retryWindow?: WorkbenchWindowRetry;
   onWindowMove?: (move: WorkbenchWindowMove, source?: HTMLButtonElement, keyboard?: boolean) => void;
   onRetryWindow?: (source?: HTMLButtonElement, keyboard?: boolean) => void;
-  onOpenCase?: (item: WorkbenchCase, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
+  onOpenCase?: (item: WorkbenchCaseReference, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
   onReturnAppeal?: (appealId: string, source: HTMLAnchorElement, event: MouseEvent<HTMLAnchorElement>) => void;
 };
 
@@ -74,7 +74,7 @@ function CaseRow({
   identity,
   selection,
   number,
-  related,
+  showRelated,
   isCurrent,
   onOpenCase,
   requestDeparture,
@@ -84,14 +84,14 @@ function CaseRow({
   identity: string;
   selection?: ReportsBulkAction;
   number: number;
-  related?: readonly WorkbenchCase[];
+  showRelated: boolean;
   isCurrent?: () => boolean;
-  onOpenCase?: (item: WorkbenchCase, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
+  onOpenCase?: (item: WorkbenchCaseReference, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
   requestDeparture: (proceed: () => void) => void;
 }) {
   const scope = workbenchQueueScope(search);
   if (!scope) return null;
-  const caseLink = (record: WorkbenchCase, inGroup = false) => {
+  const caseLink = (record: WorkbenchCaseReference, inGroup = false) => {
     const href = localizeHref(workbenchCaseHref(record, search));
     return (
       <a
@@ -141,12 +141,12 @@ function CaseRow({
         </div>
         {caseLink(item)}
       </div>
-      {related && (scope.kind === 'board' || scope.kind === 'container') ? (
+      {showRelated && (scope.kind === 'board' || scope.kind === 'container') ? (
         <RelatedReports
-          cases={related}
+          reportId={item.id}
           search={search}
           {...(isCurrent ? { isCurrent } : {})}
-          caseLink={(record) => caseLink(record, true)}
+          caseLink={(id) => caseLink({ kind: 'report', id }, true)}
         />
       ) : null}
     </li>
@@ -196,7 +196,7 @@ export function WorkbenchView({
     !search.case &&
     (queueScope?.kind === 'board' || queueScope?.kind === 'container') &&
     (search.queue === 'reports' || search.queue === 'resolved');
-  const related = isWindowQueue && page.state === 'ready' ? relatedReportsOnPage(page.cases) : undefined;
+  const related = isWindowQueue && page.state === 'ready' ? relatedReportAnchors(page.cases) : undefined;
   const leaveFor = (
     event: MouseEvent<HTMLButtonElement>,
     proceed: (source: HTMLButtonElement, keyboard: boolean) => void,
@@ -541,7 +541,7 @@ export function WorkbenchView({
                         search={search}
                         identity={identity}
                         number={index + 1}
-                        {...(related?.has(item.id) ? { related: related.get(item.id)! } : {})}
+                        showRelated={related?.has(item.id) ?? false}
                         {...(selection && boardId ? { selection } : {})}
                         {...(isCurrent ? { isCurrent } : {})}
                         {...(onOpenCase ? { onOpenCase } : {})}

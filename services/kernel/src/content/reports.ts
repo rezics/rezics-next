@@ -849,18 +849,18 @@ async function moderationReportParentAllowed(
   );
 }
 
-/** Read the newest independent cases on the selected report's exact readable target. */
+/** Read the newest independent cases on an exact readable target. Null means the lookup was not admitted. */
 export async function readRelatedReportCases(
   dependencies: ReportDependencies,
   reportId: ReportId,
   context: ReportReadContext,
-): Promise<readonly RelatedReportCase[]> {
-  if (context.actor.kind !== 'account') return [];
+): Promise<readonly RelatedReportCase[] | null> {
+  if (context.actor.kind !== 'account') return null;
   const selected = await loadReport(dependencies, reportId, context, false);
-  if (!selected.value) return [];
+  if (!selected.value) return null;
   const target: ReportTarget = { kind: selected.value.target_kind, id: selected.value.target_id };
   const initial = await inspect(dependencies, target, context);
-  if (!initial.value || (await targetAvailability(dependencies, target, context)) !== 'available') return [];
+  if (!initial.value || (await targetAvailability(dependencies, target, context)) !== 'available') return null;
 
   const candidates = await snapshot(dependencies, target.id, context.deadline, async (client) => {
     const parameters = {
@@ -876,7 +876,7 @@ export async function readRelatedReportCases(
     );
     return rows;
   });
-  if (candidates.anchor.epoch !== initial.anchor.epoch) return [];
+  if (candidates.anchor.epoch !== initial.anchor.epoch) return null;
 
   const related: RelatedReportCase[] = [];
   for (const candidate of candidates.value) {
@@ -905,9 +905,9 @@ export async function readRelatedReportCases(
     !sameReportReference(selected.value, finalSelected.value) ||
     (await targetAvailability(dependencies, target, context)) !== 'available'
   )
-    return [];
+    return null;
   const final = await inspect(dependencies, target, context);
-  return final.value && final.anchor.epoch === candidates.anchor.epoch ? related : [];
+  return final.value && final.anchor.epoch === candidates.anchor.epoch ? related : null;
 }
 
 export type ReportTargetInspection = Readonly<{

@@ -5,24 +5,24 @@ import { m } from '../../paraglide/messages.js';
 import { moderationControl } from '../presentation';
 import { preparePrivateReaderRead } from '../private-reader-lifetime';
 import { workbenchTriageOutcome } from '../workbench-triage';
-import { loadWorkbenchRelatedReports, type WorkbenchCase } from './read';
+import { loadWorkbenchRelatedReports } from './read';
 import type { RelatedReportSummary } from './related-reports';
 import { workbenchReadKey, type WorkbenchSearch } from './scope';
 
 type RelatedReportsState =
-  | { kind: 'closed' | 'loading' | 'unavailable' }
-  | { kind: 'ready'; cases: { record: WorkbenchCase; summary: RelatedReportSummary }[] };
+  | { kind: 'closed' | 'loading' | 'unavailable' | 'empty' }
+  | { kind: 'ready'; cases: RelatedReportSummary[] };
 
 export function RelatedReports({
-  cases,
+  reportId,
   search,
   isCurrent,
   caseLink,
 }: {
-  cases: readonly WorkbenchCase[];
+  reportId: string;
   search: WorkbenchSearch;
   isCurrent?: () => boolean;
-  caseLink: (item: WorkbenchCase) => ReactNode;
+  caseLink: (id: string) => ReactNode;
 }) {
   const client = useContext(QueryClientContext);
   const [state, setState] = useState<RelatedReportsState>({ kind: 'closed' });
@@ -38,14 +38,12 @@ export function RelatedReports({
       setState({ kind: 'closed' });
       return;
     }
-    const anchor = cases[0];
-    if (!anchor || activeRead.current) return;
+    if (activeRead.current) return;
     const attempt = new AbortController();
     activeRead.current = attempt;
     setState({ kind: 'loading' });
     const current = () => activeRead.current === attempt && !attempt.signal.aborted && isCurrent?.() !== false;
     try {
-      const reportId = anchor.id;
       const response = await preparePrivateReaderRead(
         client,
         JSON.stringify([workbenchReadKey(search), reportId]),
@@ -57,13 +55,10 @@ export function RelatedReports({
         setState({ kind: 'unavailable' });
         return;
       }
-      const admitted = new Map(response.cases.map((summary) => [summary.id, summary]));
-      const visible = cases.flatMap((record) => {
-        const summary = admitted.get(record.id);
-        return summary ? [{ record, summary }] : [];
-      });
       setState(
-        admitted.has(reportId) && visible.length > 1 ? { kind: 'ready', cases: visible } : { kind: 'unavailable' },
+        response.cases[0]?.id === reportId && response.cases.length > 1
+          ? { kind: 'ready', cases: response.cases }
+          : { kind: 'empty' },
       );
     } catch {
       if (current()) setState({ kind: 'unavailable' });
@@ -85,17 +80,16 @@ export function RelatedReports({
         disabled={!client || isCurrent?.() === false}
         onClick={() => void toggle()}
       >
-        {open
-          ? m.moderation_workbench_related_close()
-          : m.moderation_workbench_related_reports({ count: cases.length })}
+        {open ? m.moderation_workbench_related_close() : m.moderation_workbench_related_reports()}
       </Button>
       <div id={panel} hidden={!open} className="mt-2 min-w-0">
         {open && state.kind === 'loading' ? <p role="status">{m.moderation_queue_loading()}</p> : null}
         {open && state.kind === 'unavailable' ? <p role="status">{m.moderation_target_unavailable()}</p> : null}
+        {open && state.kind === 'empty' ? <p role="status">{m.moderation_workbench_related_empty()}</p> : null}
         {open && state.kind === 'ready' ? (
           <ul className="divide-y text-sm">
-            {state.cases.map(({ record, summary }) => (
-              <li key={record.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-2">
+            {state.cases.map((summary) => (
+              <li key={summary.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-2">
                 <div className="min-w-0 space-y-1">
                   <p>{workbenchTriageOutcome(summary.outcome).value}</p>
                   {summary.reporterId ? (
@@ -106,7 +100,7 @@ export function RelatedReports({
                     <p className="text-muted-foreground">{m.moderation_workbench_related_reporter_unavailable()}</p>
                   )}
                 </div>
-                {caseLink(record)}
+                {caseLink(summary.id)}
               </li>
             ))}
           </ul>

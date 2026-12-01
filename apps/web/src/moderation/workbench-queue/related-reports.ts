@@ -2,25 +2,16 @@ import type { WorkbenchCase } from './read';
 
 export type RelatedReportSummary = Pick<WorkbenchCase, 'id' | 'outcome'> & { reporterId?: string };
 
-/** Attach each group to its first report so the native queue order stays intact. */
-export function relatedReportsOnPage(cases: readonly WorkbenchCase[]): ReadonlyMap<string, readonly WorkbenchCase[]> {
-  const byTarget = new Map<string, Map<string, WorkbenchCase>>();
+/** Offer one on-demand read per exact target without regrouping the original queue. */
+export function relatedReportAnchors(cases: readonly WorkbenchCase[]): ReadonlySet<string> {
+  const targets = new Set<string>();
+  const anchors = new Set<string>();
   for (const item of cases) {
     if (item.kind !== 'report') continue;
     const key = JSON.stringify([item.target.kind, item.target.id]);
-    let reports = byTarget.get(key);
-    if (!reports) {
-      reports = new Map();
-      byTarget.set(key, reports);
-    }
-    if (!reports.has(item.id)) reports.set(item.id, item);
+    if (targets.has(key)) continue;
+    targets.add(key);
+    anchors.add(item.id);
   }
-
-  const groups = new Map<string, readonly WorkbenchCase[]>();
-  for (const reports of byTarget.values()) {
-    if (reports.size < 2) continue;
-    const items = [...reports.values()];
-    groups.set(items[0]!.id, items);
-  }
-  return groups;
+  return anchors;
 }
