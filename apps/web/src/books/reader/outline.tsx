@@ -1,9 +1,9 @@
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { BookReader } from './reader-state';
 import type { BookDestination } from './hosted-book-reader';
+import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
 import { BOOK_OUTLINE_WINDOW_SIZE } from './outline-state';
 import { sameSelection, type BookContentsAddress, type BookPage, type BookSelection } from './source';
 import { useShellContextNavigationSelection } from '../../shell/contextual-navigation';
@@ -189,7 +189,6 @@ const OutlineBranch = memo(function BookOutlineBranchView({
   request: BranchAction;
   registerRegion: (parent: string | null, element: HTMLElement | null) => void;
 }) {
-  const id = useId();
   const options = { locale: locale as never };
   const outline = reader.outline;
   const readView = useCallback(() => outline.branchView(parent), [outline, parent]);
@@ -213,16 +212,15 @@ const OutlineBranch = memo(function BookOutlineBranchView({
       aria-busy={busy}
       data-branch={parent ?? ''}
     >
-      <ol className="grid min-w-0 divide-y" start={visibleStart + 1}>
+      <ChapterContentsList start={visibleStart + 1}>
         {branch.rows.slice(visibleStart, visibleEnd).map((row) => {
           const selected = 'chapter' in row && sameSelection(row.chapter.selection, selection);
-          const nested = reader.outline.branch(row.occurrenceId);
-          const expanded = nested?.expanded ?? false;
-          const childId = `${id}-${row.occurrenceId}`;
           return (
-            <li key={row.occurrenceId} data-occurrence={row.occurrenceId} className="grid min-w-0 py-1">
-              <div className="grid min-w-0 gap-0.5">
-                {'chapter' in row
+            <ChapterContentsRow
+              key={row.occurrenceId}
+              occurrenceId={row.occurrenceId}
+              chapter={
+                'chapter' in row
                   ? destination(
                       row.chapter,
                       <span className="min-w-0 leading-relaxed">
@@ -231,59 +229,37 @@ const OutlineBranch = memo(function BookOutlineBranchView({
                       </span>,
                       { selected, row: row.occurrenceId, appearance: 'row' },
                     )
-                  : null}
-                {'contents' in row ? (
-                  <Button
-                    ref={(element) => {
-                      if (!('chapter' in row)) registerRow(row.occurrenceId, element);
-                    }}
-                    variant="ghost"
-                    className={`${control} w-full justify-start gap-2 px-2 font-normal`}
-                    aria-expanded={expanded}
-                    aria-controls={childId}
-                    onClick={() => reader.toggleBranch(address(row.contents))}
-                    onKeyDown={(event) => {
-                      const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-                      const open = rtl ? 'ArrowLeft' : 'ArrowRight';
-                      const close = rtl ? 'ArrowRight' : 'ArrowLeft';
-                      const isExpanded = reader.outline.branch(row.occurrenceId)?.expanded ?? false;
-                      if ((event.key === open && !isExpanded) || (event.key === close && isExpanded)) {
-                        event.preventDefault();
-                        reader.toggleBranch(address(row.contents));
-                      }
-                    }}
-                  >
-                    {expanded ? (
-                      <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
-                    ) : (
-                      <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-                    )}
-                    <span className="min-w-0">
-                      <span className={'chapter' in row ? '' : 'sr-only'}>
-                        {m.book_reader_contents({}, options)} ·{' '}
-                      </span>
-                      <bdi>{row.title}</bdi>
-                    </span>
-                  </Button>
-                ) : null}
-                {row.kind === 'unavailable' ? (
-                  <p className="px-2 py-3 text-sm text-muted-foreground" aria-disabled="true">
+                  : null
+              }
+              branch={
+                'contents' in row
+                  ? {
+                      title: row.title,
+                      label: m.book_reader_contents({}, options),
+                      showLabel: 'chapter' in row,
+                      expanded: outline.branch(row.occurrenceId)?.expanded ?? false,
+                      triggerRef: 'chapter' in row ? undefined : (element) => registerRow(row.occurrenceId, element),
+                      toggle: () => reader.toggleBranch(address(row.contents)),
+                      children: (
+                        <OutlineBranch
+                          {...{ reader, locale, selection, destination, registerRow, request, registerRegion }}
+                          parent={row.occurrenceId}
+                        />
+                      ),
+                    }
+                  : undefined
+              }
+              unavailable={
+                row.kind === 'unavailable' ? (
+                  <>
                     <bdi>{row.title}</bdi> · {m.book_reader_selection_unavailable({}, options)}
-                  </p>
-                ) : null}
-              </div>
-              {'contents' in row ? (
-                <div id={childId} hidden={!expanded} className="ms-3 min-w-0 border-s ps-2">
-                  <OutlineBranch
-                    {...{ reader, locale, selection, destination, registerRow, request, registerRegion }}
-                    parent={row.occurrenceId}
-                  />
-                </div>
-              ) : null}
-            </li>
+                  </>
+                ) : null
+              }
+            />
           );
         })}
-      </ol>
+      </ChapterContentsList>
       {busy ? (
         <p role="status" className="px-2 text-sm text-muted-foreground">
           {m.book_reader_loading({}, options)}

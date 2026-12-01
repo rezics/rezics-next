@@ -1,3 +1,5 @@
+import { ImportBatchItem, ImportBatchList } from './batch-list';
+import { ImportComparison, ImportComparisonSide } from './comparison';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -152,11 +154,8 @@ function ProviderComparison({ row, locale }: { row: ProviderDecisionRow; locale:
       )
     : [];
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <section className="min-w-0 space-y-2" aria-label={m.context_selected_values({}, o)}>
-        <ContentItemHeading level={3} className="text-sm font-semibold">
-          {m.context_selected_values({}, o)}
-        </ContentItemHeading>
+    <ImportComparison>
+      <ImportComparisonSide heading={m.context_selected_values({}, o)}>
         {!reading?.ok ? (
           <p role="status">{m.prq_comparison_unavailable({}, o)}</p>
         ) : selected.length ? (
@@ -170,14 +169,11 @@ function ProviderComparison({ row, locale }: { row: ProviderDecisionRow; locale:
         ) : (
           <p>{m.context_no_values({}, o)}</p>
         )}
-      </section>
-      <section className="min-w-0 space-y-2" aria-label={m.candidate_proposed({}, o)}>
-        <ContentItemHeading level={3} className="text-sm font-semibold">
-          {m.candidate_proposed({}, o)}
-        </ContentItemHeading>
+      </ImportComparisonSide>
+      <ImportComparisonSide heading={m.candidate_proposed({}, o)}>
         <ProviderProposal row={row} locale={locale} />
-      </section>
-    </div>
+      </ImportComparisonSide>
+    </ImportComparison>
   );
 }
 
@@ -549,20 +545,17 @@ export function ProviderReviewActions({
             {confirmation && custody.current.get(confirmation)?.context} ·{' '}
             {confirmation && custody.current.get(confirmation)?.status}
           </p>
-          <ul className="space-y-4">
+          <ImportBatchList>
             {confirmation?.attempts.map(({ row, command }) => (
-              <li key={command.key}>
-                <ContentItemFrame as="article" className="space-y-2 p-3">
-                  <ContentItemHeading level={3}>{row.label}</ContentItemHeading>
-                  <p className="text-sm text-muted-foreground">{row.propertyLabel}</p>
-                  <ContentItemHeading level={4} className="text-sm font-medium">
-                    {m.candidate_proposed({}, o)}
-                  </ContentItemHeading>
-                  <ProviderProposal row={row} locale={locale} />
-                </ContentItemFrame>
-              </li>
+              <ImportBatchItem key={command.key} title={row.label}>
+                <p className="text-sm text-muted-foreground">{row.propertyLabel}</p>
+                <ContentItemHeading level={4} className="text-sm font-medium">
+                  {m.candidate_proposed({}, o)}
+                </ContentItemHeading>
+                <ProviderProposal row={row} locale={locale} />
+              </ImportBatchItem>
             ))}
-          </ul>
+          </ImportBatchList>
           <AlertDialogFooter>
             <Button
               variant="outline"
@@ -612,51 +605,50 @@ export function ProviderReviewActions({
           {!sameScope && <p>{m.provider_scope_changed({}, o)}</p>}
           {busy && <p role="status">{m.provider_working({}, o)}</p>}
           {!resultRows.length && <p role="status">{m.provider_attention_empty({}, o)}</p>}
-          <ul className="space-y-3" aria-live="polite">
+          <ImportBatchList aria-live="polite">
             {resultRows.map(({ attempt, reading, rowConcealed }) => {
               const missingOutcome = attempt.result && !attempt.result.ok && attempt.result.reason === 'missing';
+              const title = rowConcealed ? m.provider_missing({}, o) : attempt.row.label;
               return (
-                <li key={attempt.command.key}>
-                  <ContentItemFrame as="article" className="space-y-2 p-3">
-                    <ContentItemHeading level={3} role={rowConcealed && missingOutcome ? 'status' : undefined}>
-                      {rowConcealed ? m.provider_missing({}, o) : attempt.row.label}
-                    </ContentItemHeading>
-                    {!rowConcealed && (
-                      <>
-                        <p className="text-sm text-muted-foreground">{attempt.row.propertyLabel}</p>
-                        <ProviderProposal row={attempt.row} locale={locale} />
-                      </>
-                    )}
-                    {!(rowConcealed && missingOutcome) && (
-                      <p>{attempt.result ? providerOutcomeText(attempt.result, locale) : m.provider_working({}, o)}</p>
-                    )}
-                    {!rowConcealed &&
-                      reading &&
-                      (reading.ok ? (
-                        <a
-                          className="underline underline-offset-4"
-                          href={
-                            subjectHref(
-                              {
-                                id: reading.current.subject.id,
-                                label: pickText(reading.current.subject.labels, locale).text,
-                              },
-                              locale,
-                            ).href
-                          }
-                        >
-                          {m.provider_current_reading({}, o)}
-                        </a>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">
-                          {m.provider_reading_failed({}, o)} {providerOutcomeText(reading, locale)}
-                        </p>
-                      ))}
-                  </ContentItemFrame>
-                </li>
+                <ImportBatchItem
+                  key={attempt.command.key}
+                  title={rowConcealed && missingOutcome ? <span role="status">{title}</span> : title}
+                >
+                  {!rowConcealed && (
+                    <>
+                      <p className="text-sm text-muted-foreground">{attempt.row.propertyLabel}</p>
+                      <ProviderProposal row={attempt.row} locale={locale} />
+                    </>
+                  )}
+                  {!(rowConcealed && missingOutcome) && (
+                    <p>{attempt.result ? providerOutcomeText(attempt.result, locale) : m.provider_working({}, o)}</p>
+                  )}
+                  {!rowConcealed &&
+                    reading &&
+                    (reading.ok ? (
+                      <a
+                        className="underline underline-offset-4"
+                        href={
+                          subjectHref(
+                            {
+                              id: reading.current.subject.id,
+                              label: pickText(reading.current.subject.labels, locale).text,
+                            },
+                            locale,
+                          ).href
+                        }
+                      >
+                        {m.provider_current_reading({}, o)}
+                      </a>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {m.provider_reading_failed({}, o)} {providerOutcomeText(reading, locale)}
+                      </p>
+                    ))}
+                </ImportBatchItem>
               );
             })}
-          </ul>
+          </ImportBatchList>
           {refreshFailed && <p role="alert">{m.provider_refresh_failed({}, o)}</p>}
           <div className="flex flex-wrap gap-2">
             {attempted && failed && (

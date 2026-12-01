@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import { ImportSourceChecks, ImportSourceEvidence } from '../rich-private-entry/source-confirm';
@@ -25,17 +26,12 @@ export function AniListConfirmPage({
     <section className="space-y-4" data-anilist-stage="confirm">
       <h2 className="text-xl font-semibold">{m.library_import_confirm()}</h2>
       <p>{m.library_anilist_confirm_help({ count: ready.length })}</p>
-      <ul className="grid min-w-0 gap-4 xl:grid-cols-2">
+      <ImportBatchList>
         {ready.map((row) => {
           const fields = aniListAppliedFields(row);
           return (
-            <li
-              key={row.ordinal}
-              className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5"
-              data-anilist-confirm={row.ordinal}
-            >
+            <ImportBatchItem key={row.ordinal} data-anilist-confirm={row.ordinal} title={row.title}>
               <header className="space-y-1">
-                <h3 className="text-lg font-semibold [overflow-wrap:anywhere]">{row.title}</h3>
                 <p className="text-sm text-muted-foreground">
                   {aniListMediaLabel(row.mediaType)} · {aniListMatchLabel(row.match, row.skip)}
                 </p>
@@ -155,10 +151,10 @@ export function AniListConfirmPage({
                   )}
                 </section>
               ) : null}
-            </li>
+            </ImportBatchItem>
           );
         })}
-      </ul>
+      </ImportBatchList>
       <p className="text-sm text-muted-foreground">{m.library_anilist_not_vote()}</p>
       <p className="text-sm text-muted-foreground">{m.library_import_review_help()}</p>
       <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5" data-anilist-confirm-source>

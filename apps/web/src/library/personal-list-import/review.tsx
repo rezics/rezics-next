@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { ImportReviewHeader } from './page-navigation';
 import { ImportEmpty } from './presentation';
 import { m } from '../../paraglide/messages.js';
 import type { VndbJourneySnapshot } from './controller';
@@ -57,17 +58,14 @@ export function VndbReviewPage({
         </div>
       }
     >
-      <header className="min-w-0 space-y-2">
-        <h2 className="text-xl font-semibold">{m.library_import_review()}</h2>
-        <p role="status" tabIndex={-1} data-vndb-window-status>
-          {m.library_vndb_page_progress({
-            shown: current.length,
-            loaded: snap.rows.length,
-            total: snap.total,
-            reviewed,
-          })}
-        </p>
-      </header>
+      <ImportReviewHeader
+        status={m.library_vndb_page_progress({
+          shown: current.length,
+          loaded: snap.rows.length,
+          total: snap.total,
+          reviewed,
+        })}
+      />
       <VndbPendingReview snap={snap} />
       {snap.page?.state === 'cancelled' ? <p role="status">{m.library_vndb_stopped_cancelled()}</p> : null}
       <div className="flex min-w-0 flex-wrap gap-3">
