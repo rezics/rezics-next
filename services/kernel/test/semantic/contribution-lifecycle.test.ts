@@ -33,6 +33,10 @@ const {
 const day = 86_400_000;
 
 test('owner lists and restores withdrawn proposals while public Changes retains only its revision summary', async () => {
+  for (const persona of ['owner', 'stranger'] as const) {
+    const accountId = accounts[persona];
+    await real.grant({ route: routeOf(accountId)!, id: accountId }, persona, 'account:read');
+  }
   const subject = await person();
   const selected = await proposal(subject);
   await accept(selected);
