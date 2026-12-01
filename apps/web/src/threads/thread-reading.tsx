@@ -35,11 +35,12 @@ import { replyToThread } from './actions';
 import { csrfHeaders, draftFetch } from './composer';
 import { ThreadReplyComposer } from './reply-context-composer';
 import { AuthorErasureEntry } from './author-erasure-entry';
-import { authorErasureSessionSource } from './author-erasure-lifetime';
+import { authorErasureSessionIsReady, authorErasureSessionSource } from './author-erasure-lifetime';
 import { ThreadActivity } from './thread-activity/view';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
 import { mentionsForThreadPost } from './thread-page-context';
 import { AcceptedAnswerCard } from './accepted-answer-card';
+import { useAcceptedAnswerCommand } from './accepted-answer-command';
 
 export type ThreadReadingPage = LoadedThreadPage & {
   authors: PageAuthors;
@@ -150,6 +151,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     composed: _composed,
     conversationActivity: _activity,
     acceptedAnswer: _acceptedAnswer,
+    acceptedAnswerSelection: _acceptedAnswerSelection,
     ...safePage
   } = page;
   void [
@@ -163,6 +165,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     _composed,
     _activity,
     _acceptedAnswer,
+    _acceptedAnswerSelection,
   ];
   return {
     ...safePage,
@@ -260,18 +263,21 @@ export function ThreadReading({
   const displayTitle = thread.title;
   function setPosts(update: (posts: ThreadReadingPage['posts']) => ThreadReadingPage['posts']) {
     setReading((current) => {
-      const { acceptedAnswer, ...page } = current.page;
+      const { acceptedAnswer, acceptedAnswerSelection, ...page } = current.page;
       const posts = update(page.posts);
-      const removed =
-        acceptedAnswer &&
-        posts.posts.some(
-          (post) =>
-            post.availability !== 'available' &&
-            (post.id === page.thread.firstPost.id || post.id === acceptedAnswer.postId),
-        );
+      const removed = posts.posts.some(
+        (post) =>
+          post.availability !== 'available' &&
+          (post.id === page.thread.firstPost.id || post.id === acceptedAnswer?.postId),
+      );
       return {
         ...current,
-        page: { ...page, posts, ...(acceptedAnswer && !removed ? { acceptedAnswer } : {}) },
+        page: {
+          ...page,
+          posts,
+          ...(acceptedAnswer && !removed ? { acceptedAnswer } : {}),
+          ...(acceptedAnswerSelection && !removed ? { acceptedAnswerSelection } : {}),
+        },
       };
     });
   }
@@ -462,6 +468,27 @@ export function ThreadReading({
     return updated;
   }
 
+  const selection = page.acceptedAnswerSelection;
+  const answerViewer =
+    pageCurrent && observationMatches && signedInViewer === page.viewerId ? signedInViewer : undefined;
+  const answerSession = observation.read();
+  const answerCsrf = authorErasureSessionIsReady(answerSession, answerViewer) ? answerSession.csrfToken : undefined;
+  const answerOwner = useMemo(
+    () =>
+      selection && answerViewer && answerCsrf
+        ? { selection, threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf }
+        : undefined,
+    [selection, answerViewer, answerCsrf, thread.id, readAuthority, sessionRevision, pageCallbackRevision],
+  );
+  const answerCommand = useAcceptedAnswerCommand(
+    answerOwner,
+    () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
+    refreshPage,
+  );
+  const answerFeedbackAtReply = posts.posts.some(
+    (post) => post.id === answerCommand.feedbackPost && post.availability === 'available',
+  );
+
   return (
     <article data-slot="thread-reading" className="mx-auto w-full min-w-0 text-foreground [overflow-wrap:anywhere]">
       <div
@@ -474,8 +501,25 @@ export function ThreadReading({
         <div data-slot="thread-reading-column" className="mx-auto w-full min-w-0 max-w-3xl space-y-5">
           {renderHeader(displayTitle, page)}
           {pageCurrent && page.acceptedAnswer ? (
-            <AcceptedAnswerCard answer={page.acceptedAnswer} locale={getLocale()} />
+            <AcceptedAnswerCard
+              answer={page.acceptedAnswer}
+              locale={getLocale()}
+              action={
+                answerOwner?.selection.answer ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-auto min-h-7 max-w-full whitespace-normal"
+                    disabled={answerCommand.disabled}
+                    onClick={() => void answerCommand.send(null)}
+                  >
+                    {m.thread_answer_clear()}
+                  </Button>
+                ) : null
+              }
+            />
           ) : null}
+          {answerFeedbackAtReply ? null : answerCommand.feedback}
           <ThreadActivity
             key={pageCallbackRevision}
             activity={page.conversationActivity}
@@ -507,6 +551,13 @@ export function ThreadReading({
                 renderPost={(row) => {
                   const post = posts.posts[row.index]!;
                   const firstPost = post.id === thread.firstPost.id;
+                  const reply =
+                    !firstPost && post.availability === 'available' && post.revisionId
+                      ? { postId: post.id, revisionId: post.revisionId }
+                      : undefined;
+                  const selected = selection?.answer;
+                  const alreadyAccepted =
+                    selected?.postId === reply?.postId && selected?.revisionId === reply?.revisionId;
                   const reactionSource = firstPost ? thread : post;
                   const personalReaction = currentPersonal?.reactions[firstPost ? thread.id : post.id];
                   const composedReactionAvailable =
@@ -578,6 +629,20 @@ export function ThreadReading({
                       replyParentReader={parentReader}
                       replyPending={replyPending || !replyAvailable}
                       onReply={() => selectReplyParent(post.id)}
+                      acceptedAnswerAction={
+                        answerOwner && reply && !alreadyAccepted ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-auto min-h-7 max-w-full whitespace-normal"
+                            disabled={answerCommand.disabled}
+                            onClick={() => void answerCommand.send(reply)}
+                          >
+                            {selected ? m.thread_answer_replace() : m.thread_answer_accept()}
+                          </Button>
+                        ) : null
+                      }
+                      acceptedAnswerFeedback={post.id === answerCommand.feedbackPost ? answerCommand.feedback : null}
                       subjects={provenanceSubjects}
                       currentVote={currentPersonal?.reviewVotes[post.id]}
                       review={firstPost && thread.kind === 'review'}
