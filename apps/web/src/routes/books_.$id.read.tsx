@@ -5,6 +5,7 @@ import {
   parseHostedBookSearch,
   readHostedBookVisit,
 } from '../books/reader/route';
+import type { BookChapterPage } from '../books/reader/source';
 import { HostedReaderProgress } from '../books/reader/progress';
 import { DownloadedBookChapters } from '../books/reader/downloaded-chapters';
 import { loadOfflineBookVisit, OfflineBookVisitView, useOfflineBookConnectivity } from '../books/reader/native-offline';
@@ -92,7 +93,7 @@ function BookReaderRoute() {
         reload={reload}
         {...(reader?.kind === 'session' && subjectId
           ? {
-              renderProgress: (page, isCurrent) => (
+              renderProgress: (page: BookChapterPage, isCurrent: () => boolean) => (
                 <HostedReaderProgress
                   key={JSON.stringify([reader.subject, subjectId, page.address])}
                   page={page}

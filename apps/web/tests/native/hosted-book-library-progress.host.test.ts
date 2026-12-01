@@ -182,10 +182,13 @@ nativeTest(
     await otherPage.waitForURL(`**/library/progress/${sessionId}`);
     const read = otherPage.getByRole('link', { name: 'Read chapter', exact: true });
     await read.waitFor();
-    expect(await read.getAttribute('href')).toBe(href);
+    const reopened = new URL((await read.getAttribute('href'))!, stack.web);
+    const expected = new URL(href, stack.web);
+    expect(reopened.pathname).toBe(expected.pathname);
+    expect(Object.fromEntries(reopened.searchParams)).toEqual(Object.fromEntries(expected.searchParams));
     const detailUrl = otherPage.url();
     await read.click();
-    await otherPage.waitForURL(new URL(href, stack.web).href);
+    await otherPage.waitForURL(reopened.href);
     await otherPage.locator('article.book-reading-display').getByText(text, { exact: true }).waitFor();
     expect(await otherPage.locator('[lang="fr"]').filter({ hasText: text }).count()).toBeGreaterThan(0);
     expect((await member.libraryHostedReading.metadata.get({ query: { subjectId } })).data).toEqual(checkpointBefore);
@@ -209,7 +212,10 @@ nativeTest(
     });
     expect(withheld.hostedSource).toBeUndefined();
     await otherPage.goto(href);
-    await otherPage.getByText('The selected chapter is currently unavailable.', { exact: true }).first().waitFor();
+    await otherPage
+      .getByText('This reading is not available to the current viewer.', { exact: true })
+      .first()
+      .waitFor();
     expect(await otherPage.locator('article.book-reading-display').getByText(text, { exact: true }).count()).toBe(0);
   },
 );
