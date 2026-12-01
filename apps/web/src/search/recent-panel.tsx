@@ -114,7 +114,10 @@ export function RecentPanel({
                       type={Tag === 'button' ? 'button' : undefined}
                       href={href}
                       disabled={Tag === 'button' && scoped}
-                      className={rowClass}
+                      className={cn(
+                        rowClass,
+                        entry.query && entry.scope ? 'pointer-coarse:min-h-14' : 'pointer-coarse:min-h-11',
+                      )}
                       onClick={(event) => {
                         if (history?.owner && !history.owner()) {
                           event.preventDefault();
@@ -163,6 +166,7 @@ export function RecentPanel({
                       type="button"
                       variant="ghost"
                       size="icon-sm"
+                      className="pointer-coarse:size-11"
                       aria-label={m.header_search_remove_recent({ name }, options)}
                       data-history-action=""
                       data-history-id={entry.id}

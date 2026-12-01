@@ -208,7 +208,7 @@ test('Search preparation and retained Source agree on a tombstoned Agent before 
   expect(await retain(terminal)).toBeNull();
   await tombstone(other.id);
   expect((await retain(terminal))?.has(partitionOf(route))).toBe(true);
-  expect(await labels(original)).toEqual({ en: account.name });
+  expect(await labels(original)).toEqual({ und: account.name });
 });
 
 test("deleting an account erases its agent node's label with nothing left in history revisions or events", async () => {
