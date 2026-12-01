@@ -98,6 +98,35 @@ describe('native creator statements', () => {
     expect(new Set(Object.values(fixture.commandKeys)).size).toBe(Object.values(fixture.commandKeys).length);
   });
 
+  test('opens the paid statement from Sales without exposing statement evidence on Sales', async () => {
+    const { paidReference } = (await fixture.responses.markPaid.clone().json()).statement as {
+      paidReference: string;
+    };
+    const fundsUnknown = 'Whether royalties are payable or funds are available is unknown.';
+    const creator = await fixture.auth.context('alice');
+    const page = await creator.newPage();
+    try {
+      await openStatement(page, new URL('/en/creator/sales', fixture.stack.web));
+      await page.getByRole('heading', { name: 'Sales history', exact: true }).waitFor({ state: 'visible' });
+      await page.getByRole('heading', { name: 'Native statement USD edition', exact: true }).waitFor({
+        state: 'visible',
+      });
+      const salesText = (await page.locator('body').textContent()) ?? '';
+      expect(salesText.includes(paidReference)).toBe(false);
+      expect(salesText.includes(fundsUnknown)).toBe(false);
+
+      await page.getByRole('link', { name: 'Royalty statements', exact: true }).click();
+      await page.waitForURL(fixture.addresses.list, { waitUntil: 'domcontentloaded' });
+      const detail = new URL(fixture.addresses.paidDetail);
+      await page.locator(`a[href="${detail.pathname}"]`).click();
+      await page.waitForURL(detail.href, { waitUntil: 'domcontentloaded' });
+      await page.getByText(paidReference, { exact: true }).waitFor({ state: 'visible' });
+      await page.getByText(fundsUnknown, { exact: true }).waitFor({ state: 'visible' });
+    } finally {
+      await page.close();
+    }
+  });
+
   test('reopens the prior-month attestation and preserves the list and line continuations across locales', async () => {
     const { paidAt, paidReference } = (await fixture.responses.markPaid.clone().json()).statement as {
       paidAt: string;
