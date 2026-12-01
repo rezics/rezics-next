@@ -2242,8 +2242,18 @@ Account and Claim enqueues enter through the same pending table. Coverage admiss
 then a short Privacy snapshot lock. Alias dispatch compares the retained revision while Privacy writers can
 continue independently. If Privacy changes during the request or after a lost reply, native activation waits for
 a fresh Home cut under the same locks and the same physical attempt. The old alias or the candidate alias can
-then be reconciled exactly. The receiver still needs its own authority check for mutations outside the privacy
-stream, including baseline replacement and independent acknowledgement or registration retirement.
+then be reconciled exactly.
+
+Replacement also reopens the exact named original bootstrap and its physical settlement. A receipt digest
+binds the observation, execution, acknowledgement and terminal Source root. Before native settlement, Search
+tries the registration’s receiver lock after Terms and Privacy. Dirty-home updates, baseline changes, receiver
+acknowledgements, preparation/bootstrap changes and observation or registration retirement participate in that
+registration's lock. The original Home baseline must also match the active owner epoch for each of the 4096
+homes. The receipt binds the current Core topology generation, native Source configuration and the target’s
+retained-copy revision. After the receiver lock, publication takes the target’s native copy-admission lock
+and short row-share locks on the topology, definition, Source and target records. A changed receipt must qualify
+the same physical attempt again. Engine-writer authority and effective manifest retention clocks still need
+publication admission before Coverage becomes a requirement for every replacement.
 
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;
