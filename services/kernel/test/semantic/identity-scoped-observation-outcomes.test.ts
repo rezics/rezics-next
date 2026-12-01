@@ -375,15 +375,32 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     };
     expect((await plan())[0]?.owner_readback).toEqual(matched);
     expect(await advancePublication()).toBe(false);
-    const inputEnds = (
-      await f.pool.query<{ sequence: string }>(
-        `SELECT prearm_sequence::text AS sequence FROM semantic.identity_epoch_input
-         WHERE (partition_no,job_id)=($1,$2) ORDER BY terminal`,
+    // Keep the published same-home projection explicit so its old checkpoints still replay.
+    const admittedInputs = (
+      await f.pool.query<{ prearm_sequence: string }>(
+        `SELECT terminal::text,generation::text,basis_version::text,control_partition,owner_epoch,
+          prearm_sequence::text,prearm_transaction_id::text,prearm_epoch,prearm_position::text
+         FROM semantic.identity_epoch_input WHERE (partition_no,job_id)=($1,$2)
+         ORDER BY terminal LIMIT 3`,
         [home, job.jobId],
       )
     ).rows;
-    const pageCount = inputEnds.reduce((total, row) => total + Number(row.sequence), 0);
-    expect(pageCount).toBeGreaterThan(inputEnds.length);
+    const [admission] = (
+      await f.pool.query<{ recorded_transaction_id: string; scope_digest: string }>(
+        `SELECT recorded_transaction_id::text,scope_digest FROM semantic.identity_epoch_job
+         WHERE (partition_no,job_id,epoch)=($1,$2,$3)`,
+        [home, job.jobId, job.epoch.toString()],
+      )
+    ).rows;
+    if (!admission) throw new Error('Missing exact admitted directory job');
+    const publishedInputDigest = digestLibraryIdentityValue([
+      job,
+      admission.recorded_transaction_id,
+      admission.scope_digest,
+      admittedInputs,
+    ]);
+    const pageCount = admittedInputs.reduce((total, row) => total + Number(row.prearm_sequence), 0);
+    expect(pageCount).toBeGreaterThan(admittedInputs.length);
     const directorySteps = () =>
       f.pool.query(
         `SELECT s.frontier FROM semantic.identity_epoch_step s
@@ -397,19 +414,20 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
       );
     // Lose the first response. Each subsequent delivery reads its committed predecessor.
     await receive();
+    expect((await directorySteps()).rows[0]?.frontier.after[1]).toBe(publishedInputDigest);
     for (let page = 1; page < pageCount; page++) expect(await receive()).toMatchObject({ state: 'directory-progress' });
     const directory = (await directorySteps()).rows.map((row) => row.frontier);
     expect(directory.map((frontier) => frontier.after[3])).toEqual(
       Array.from({ length: pageCount }, (_, index) => String(index + 1)),
     );
     expect(directory.at(-1)).toMatchObject({
-      segment: inputEnds.length,
+      segment: admittedInputs.length,
       after: [
         'library-prearm-directory',
-        expect.stringMatching(/^[0-9a-f]{64}$/),
+        publishedInputDigest,
         '0',
         String(pageCount),
-        String(pageCount - inputEnds.length),
+        String(pageCount - admittedInputs.length),
         expect.stringMatching(/^[0-9a-f]{64}$/),
         expect.stringMatching(/^[0-9a-f]{64}$/),
       ],
