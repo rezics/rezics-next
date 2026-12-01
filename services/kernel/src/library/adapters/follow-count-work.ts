@@ -188,12 +188,15 @@ export async function registerFollowCountWork(context: WorkContext) {
     { name: SWEEP },
   );
   const enqueueSweep = async (workflowID?: string) => {
+    // A predecessor awaiting its historical worker must not hold the current version's sweep slot.
+    const appVersion = DBOS.applicationVersion;
     await client.enqueue({
       workflowName: SWEEP,
       queueName: 'maintenance',
+      appVersion,
       ...(workflowID === undefined ? {} : { workflowID }),
       workflowIDReusePolicy: 'return-existing',
-      deduplicationID: SWEEP,
+      deduplicationID: `${SWEEP}:${appVersion}`,
       duplicationPolicy: 'return-existing',
     });
   };
@@ -214,13 +217,14 @@ export async function registerFollowCountWork(context: WorkContext) {
       queueName: 'maintenance',
     },
   ]);
-  // Cold registration wakes the same deduplicated sweep before the first cron turn.
-  if (!context.drainOriginals) {
+  // The SDK sets its application version at launch. Only an active worker starts this service.
+  context.addService(async () => {
     const { rowCount: cold } = await withConnection(pool, (tx) =>
       tx.query('SELECT 1 FROM library.follow_count_health WHERE node=0 AND NOT ready'),
     );
     if (cold) await enqueueSweep();
-  }
+    return { async stop() {} };
+  });
   addEffects([
     {
       name: 'library_follow_count_account',
