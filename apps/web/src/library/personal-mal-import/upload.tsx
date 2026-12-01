@@ -1,5 +1,6 @@
+import { ImportFileField } from '../../features/import-review/file-field';
 import { useImportFileReader } from '../personal-list-import/file-reader';
-import { ImportDetails, ImportFileField, ImportUploadPanel } from '../personal-list-import/presentation';
+import { ImportDetails, ImportUploadPanel } from '../personal-list-import/presentation';
 import { useId, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { MAL_ROWS, MAL_UPLOAD_BYTES, MAL_UPLOADS } from './contract';
@@ -55,7 +56,7 @@ export function MalUploadForm({
           onChange={edit}
           accept=".xml,text/xml,application/xml"
           disabled={busy || disabled}
-          readFailed={readFailed}
+          error={readFailed ? m.library_vndb_file_read_error() : undefined}
         />
       </ImportUploadPanel>
     </form>

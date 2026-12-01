@@ -1,7 +1,8 @@
+import { ImportFileField } from '../../features/import-review/file-field';
 import { useEffect, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { VndbAction } from './controls';
-import { ImportFileField, ImportUploadPanel } from './presentation';
+import { ImportUploadPanel } from './presentation';
 
 export function VndbUploadForm({
   busy,

@@ -1,5 +1,6 @@
+import { ImportFileField } from '../../features/import-review/file-field';
 import { useImportFileReader } from '../personal-list-import/file-reader';
-import { ImportDetails, ImportFileField, ImportUploadPanel } from '../personal-list-import/presentation';
+import { ImportDetails, ImportUploadPanel } from '../personal-list-import/presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId, useRef, useState } from 'react';
@@ -117,7 +118,7 @@ export function AniListUploadForm({
           accept="application/json,.json"
           aria-describedby={`${attestId} ${formatId}`}
           disabled={busy || disabled}
-          readFailed={readFailed}
+          error={readFailed ? m.library_vndb_file_read_error() : undefined}
         />
       </ImportUploadPanel>
       {onReopen ? (

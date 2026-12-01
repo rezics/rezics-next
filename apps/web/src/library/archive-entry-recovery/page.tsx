@@ -1,3 +1,4 @@
+import { ImportFileField } from '../../features/import-review/file-field';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useArchiveRouteLifetime } from '../recovery-lifetime';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -322,18 +323,13 @@ export function ArchiveEntryRecoveryView({
         <h2 id="archive-upload" className="text-xl font-semibold">
           {m.library_archive_upload_step()}
         </h2>
-        <p id="archive-file-help">{m.library_archive_entry_upload_help()}</p>
         {hasUpload || state?.results ? <p>{m.library_archive_entry_replace_help()}</p> : null}
-        <label htmlFor="archive-file" className="block font-medium">
-          {m.library_archive_choose_file()}
-        </label>
-        <Input
+        <ImportFileField
           id="archive-file"
-          type="file"
+          label={m.library_archive_choose_file()}
+          guidance={m.library_archive_entry_upload_help()}
           accept="application/json,.json"
           disabled={!live || uploadLocked}
-          aria-describedby="archive-file-help"
-          className="block w-full max-w-full"
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
