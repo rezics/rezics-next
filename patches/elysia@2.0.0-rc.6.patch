@@ -1,4 +1,4 @@
-# Elysia 2.0.0-rc.1 repeatedly compiles closed union reference graphs during exact-mirror construction.
+# Elysia 2.0.0-rc.6 repeatedly compiles closed union reference graphs during exact-mirror construction.
 # Reproducer and validation acceptance: services/kernel/test/http/response-mirror-compilation.test.ts.
 # Reuse the existing full schema fingerprint only within one mirror build; opaque schemas remain uncached.
 # Remove when the pinned upstream supplies equivalent scoped compilation reuse and these controls pass.

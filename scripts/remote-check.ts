@@ -1077,8 +1077,19 @@ export function repositoryBun(pinRoot: string, artifactRoot = pinRoot): PinnedBu
       `pinned Bun: malformed runtime identity for ${pin}; binary=${binary}; output=${JSON.stringify(output.slice(0, 1024))}`,
     );
   }
-  // Bun.version reports the release base even for the exact dated canary npm package.
-  if (identity.version !== version && identity.version !== version.split(/[+-]/)[0])
+  const contractPath = new URL('../tools/goal/contracts/check-scripts.json', import.meta.url);
+  const artifacts = existsSync(contractPath)
+    ? (JSON.parse(readFileSync(contractPath, 'utf8')).workerCheck.bun.artifacts as Record<
+        string,
+        { runtimeVersion: string; runtimeRevision: string }
+      >)
+    : undefined;
+  const artifact = artifacts?.[pin];
+  // A dated canary can embed a different runtime version from the npm package label.
+  const matchesRuntime = artifact
+    ? identity.version === artifact.runtimeVersion && identity.revision === artifact.runtimeRevision
+    : identity.version === version || identity.version === version.split(/[+-]/)[0];
+  if (!matchesRuntime)
     throw new Error(
       `pinned Bun: runtime identity mismatch for ${pin}; binary=${binary}; version=${identity.version}; revision=${identity.revision}`,
     );

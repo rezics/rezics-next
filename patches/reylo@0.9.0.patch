@@ -1,0 +1,24 @@
+--- a/src/execute.js
++++ b/src/execute.js
+@@ -240,8 +240,20 @@
+   bound.text = sent;
+   return bound;
+ }
++const sentTexts = new WeakMap();
+ export function sentText(query, text) {
+-  return query.sqlcommenter && query.source ? withSqlcommenter(text, query.source, query.dialect) : text;
++  const enabled = query.sqlcommenter;
++  const source = query.source;
++  if (!enabled || !source) return text;
++  const dialect = query.dialect;
++  if (enabled !== true || typeof source !== "string" || typeof text !== "string")
++    return withSqlcommenter(text, source, dialect);
++  const previous = sentTexts.get(query);
++  if (previous && previous.text === text && previous.source === source && previous.dialect === dialect)
++    return previous.wire;
++  const wire = withSqlcommenter(text, source, dialect);
++  sentTexts.set(query, { text, source, dialect, wire });
++  return wire;
+ }
+ export function rawStatement(query, params) {
+   checkParams(query, params);

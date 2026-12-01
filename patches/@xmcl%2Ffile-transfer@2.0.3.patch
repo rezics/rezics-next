@@ -1,4 +1,4 @@
-diff --git a/dist/index.js b/dist/index.js
+# Keep the npm Undici entry points and use the response error supported by Undici 7.30.
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -70 +70 @@
@@ -10,7 +10,9 @@ diff --git a/dist/index.js b/dist/index.js
 @@ -248 +248 @@
 -var import_undici3 = require("undici");
 +var import_undici3 = require("undici/index.js");
-diff --git a/dist/index.mjs b/dist/index.mjs
+@@ -293 +293 @@
+-        setImmediate(() => pass.emit("error", new import_undici3.errors.ResponseStatusCodeError("", statusCode, headers2, "")));
++        setImmediate(() => pass.emit("error", new import_undici3.errors.ResponseError("", statusCode, { headers: headers2, body: "" })));
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -26 +26 @@
@@ -22,3 +24,6 @@ diff --git a/dist/index.mjs b/dist/index.mjs
 @@ -204 +204 @@
 -import { errors as errors2, stream } from "undici";
 +import { errors as errors2, stream } from "undici/index.js";
+@@ -249 +249 @@
+-        setImmediate(() => pass.emit("error", new errors2.ResponseStatusCodeError("", statusCode, headers2, "")));
++        setImmediate(() => pass.emit("error", new errors2.ResponseError("", statusCode, { headers: headers2, body: "" })));

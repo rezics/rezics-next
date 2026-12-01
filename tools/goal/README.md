@@ -2142,10 +2142,9 @@ exports from that commit and copies the Docker wrapper that remote-check reads a
 worktrees commit the installed paths. Negative probes transform the copied sources.
 These fixture copies do not replace the train's detached dev checkout or its release-ref validation.
 
-The Bun artifact contract retains `bun@1.4.4-canary.20261027.1` and accepts the supplied exact
-`bun@1.4.4-canary.20261031.1` artifact on Linux x64. The latter's installed package version is
-`1.4.4-canary.20261031.1+34cbc70`; its runtime reports `1.4.4` and must match the recorded revision and executable
-hash. Unknown pins and unprovided platforms remain incompatible. Fixture artifact caches are keyed by integrity so
+The Bun artifact contract accepts the pinned `bun@1.4.5-canary.20261201.1` npm distribution on Linux x64 and retains the
+two previously accepted Bun canary artifacts for older checkouts. The runtime must match the recorded revision and
+executable hash. Unknown pins and unprovided platforms remain incompatible. Fixture artifact caches are keyed by integrity so
 different pins cannot reuse each other's archives. Metadata support does not certify executable compatibility or
 native lifecycle parity; those remain controller release obligations.
 

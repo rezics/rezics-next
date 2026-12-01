@@ -39,21 +39,21 @@ function format(program: string, filename: string, source: string): string {
   return result.output;
 }
 
-test('the repository and check-host provisioner pin the tested canary build', async () => {
+test('the repository and check-host provisioner pin the tested Bun build', async () => {
   const manifest = await Bun.file(join(root, 'package.json')).json();
   expect(manifest.packageManager).toBe(`bun@${manifest.devDependencies.bun}`);
   const revision = run([bun, '--eval', 'console.log(Bun.revision)']);
   expect(revision.code).toBe(0);
-  expect(revision.output.trim()).toBe('da867c60bf0bcbf9d6d36994f8ca0efa42075115');
+  expect(revision.output.trim()).toBe('eb0ed8adb7b21d3cdfc5a2953d229d78990519d2');
   const provision = await Bun.file(join(root, 'scripts/provision-check-host.sh')).text();
   expect(provision).toContain(`bun_version=${manifest.devDependencies.bun}`);
-  expect(provision).toContain('bun_revision=da867c60bf0bcbf9d6d36994f8ca0efa42075115');
+  expect(provision).toContain('bun_revision=eb0ed8adb7b21d3cdfc5a2953d229d78990519d2');
 });
 
 test('the gate invokes the installed Bun explicitly instead of Bun.spawn selecting its caller', () => {
   const result = run(resolveBunCommand(['bun', '--revision'], root));
   expect(result.code, result.error).toBe(0);
-  expect(result.output.trim()).toBe('1.4.4-canary.1+da867c60b');
+  expect(result.output.trim()).toBe('1.4.6-canary.1+eb0ed8adb');
   expect(resolveBunCommand(['bun', '--revision'], directory)).toEqual(['bun', '--revision']);
   expect(resolveBunCommand(['other-tool', '--version'], root)).toEqual(['other-tool', '--version']);
 });

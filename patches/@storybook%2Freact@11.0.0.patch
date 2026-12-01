@@ -1,9 +1,9 @@
 # Retain targeted React docgen and canonical examples across matching story files.
 # Reproducer: apps/web/tests/storybook-local-manifest.test.ts.
---- a/dist/_node-chunks/chunk-2I5WCK5H.js
-+++ b/dist/_node-chunks/chunk-2I5WCK5H.js
-@@ -6143,15 +6143,12 @@
-             importOverride: componentJsDocTags?.import?.[0]?.trim()
+--- a/dist/_node-chunks/chunk-ZGMTV3ZQ.js
++++ b/dist/_node-chunks/chunk-ZGMTV3ZQ.js
+@@ -5980,15 +5980,12 @@
+             importOverride: jsDoc?.tags.import?.[0]?.trim()
            };
          }
 -        if (docgenEngine === "react-docgen") {
@@ -20,10 +20,10 @@
          if (docgenEngine === "react-component-meta")
            return {
              ...componentWithPackage,
-@@ -6228,6 +6225,17 @@
-     name: subcomponent.name,
-     component: findExactComponentMatch(allComponents, subcomponent.componentName)
-   }));
+@@ -6064,6 +6061,17 @@
+       ref.importOverride = importTag?.[0]?.trim();
+     }
+   }
 +  if (docgenEngine === "react-docgen") {
 +    // Keep import references for snippets; extract props only for selected API payloads.
 +    let engine = await loadReactDocgen();

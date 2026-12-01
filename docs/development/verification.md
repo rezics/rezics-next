@@ -559,11 +559,11 @@ before declaring the Goal complete.
 
 # Verification toolchain
 
-Use the exact `bun@1.4.4-canary.20261031.1` npm distribution pinned in the root
+Use the exact `bun@1.4.5-canary.20261201.1` npm distribution pinned in the root
 `packageManager`, development dependencies and lockfile. Its Linux x64 binary reports
-`1.4.4-canary.1+da867c60b` with `bun --revision` (full revision
-`da867c60bf0bcbf9d6d36994f8ca0efa42075115`). `bun --version` reports only `1.4.4`, so it
-cannot distinguish this canary from the stable release.
+`1.4.6-canary.1+eb0ed8adb` with `bun --revision` (full revision
+`eb0ed8adb7b21d3cdfc5a2953d229d78990519d2`).
+The canary supplies the built-in linter used by the repository.
 
 `bun install --frozen-lockfile` installs this runtime into `node_modules/.bin`.
 The remote runner puts that directory first on `PATH` after installation. The root gate and root typecheck
@@ -585,8 +585,7 @@ the root typecheck. The [dev verifier](#continuous-development-checks) selects c
 root gate also runs `scripts/toolchain.test.ts` and `scripts/toolchain-workspaces.test.ts`, which check formatter
 compatibility, all six configured lint rules and their options, TypeScript diagnostics,
 and the SQL mapper fallback, every workspace's checker selection and the declaration compiler.
-Declaration generation continues to use tsc. The npm `latest` and `canary` tags were rechecked on
-28 October 2026: stable is 1.4.4 and the canary remains the exact distribution pinned above.
+Declaration generation continues to use tsc.
 
 ## Switch decisions
 
@@ -640,7 +639,7 @@ fallback also stays on tsc for workspaces that do not explicitly select a checke
 ### Lint
 
 Use `bun lint --no-script --config .oxlintrc.json` in the root lint script and the
-kernel/auth check runners. Keep oxlint 1.89.0 installed as the differential reference.
+kernel/auth check runners. Keep the pinned oxlint package as the differential reference.
 `bun lint --doctor` reports six native rules and zero JavaScript fallback rules. Against
 the whole tree, Bun and oxlint reported exactly the same 80 JSON diagnostic objects,
 including rule, severity, source position and message, after sorting. These existing errors were

@@ -46,18 +46,18 @@
     "catalogue": "bun scripts/catalogue.ts"
   },
   "dependencies": {
-    "@neverblink/linkml": "0.17.2",
+    "@neverblink/linkml": "0.18.7",
     "@noble/hashes": "2.4.0",
     "canonicalize": "5.1.0",
     "recheck": "4.6.2",
-    "typebox": "1.4.3",
+    "typebox": "1.4.7",
     "@rezics/document": "workspace:*",
     "@rezics/filter": "workspace:*",
     "spdx-license-ids": "3.0.24"
   },
   "devDependencies": {
     "@rezics/composition": "workspace:*",
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.4.5",
     "@types/spdx-license-ids": "3.0.0",
     "recheck-historical": "npm:recheck@4.5.0"
   }
