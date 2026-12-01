@@ -20,6 +20,7 @@ import { purgeOwnedGraphPage } from './erasure-owned-graph.ts';
 import { initialGraphCheckpoint, runOwnedGraphSegment, type GraphCheckpoint } from './erasure-owned-work.ts';
 import { advanceFrozenCollection } from './collection-source-work.ts';
 import { builtinCollectionId } from './builtin-identity.ts';
+import { releaseForeignLibrarySourceWriterGuard } from './identity-foreign-source-writer-guard-release.ts';
 
 import type { ShelfMaintenanceOps } from './shelf-maintenance-ops-contract.ts';
 
@@ -50,7 +51,7 @@ export function registerLibraryErasure(context: WorkContext, maintenance?: Shelf
   const inspect = DBOS.registerStep(
     async (accountId: string) => {
       const route = requireRoute(accountId);
-      return (
+      const observed = (
         await runCommand(pool, { partition: partitionOf(route), deadline: workStepDeadline() }, async (tx) => {
           const current = await scope.run(tx, { route, account_id: accountId });
           if (!current) throw new Error('Library erasure requires the committed current account tombstone');
@@ -62,6 +63,13 @@ export function registerLibraryErasure(context: WorkContext, maintenance?: Shelf
           return noEffect({ outcome: current.outcome, remainingStores: remaining.map((row) => row.store) });
         })
       ).value;
+      return {
+        ...observed,
+        writerGuard:
+          observed.outcome === null
+            ? await releaseForeignLibrarySourceWriterGuard(context, accountId, 'erasure')
+            : 'absent',
+      };
     },
     { name: 'library.inspectErasure', ...COMMAND_STEP_RETRIES },
   );
@@ -176,6 +184,22 @@ export function registerLibraryErasure(context: WorkContext, maintenance?: Shelf
       };
       const facts = { pages: 0, examined: 0, removed: 0 };
       const counts = { pages: 0, examined: 0 };
+      if (initial.writerGuard === 'waiting') {
+        const continuation = { ...cursor, segment: cursor.segment + 1 };
+        // Use the existing identity recovery cadence. The guard must release
+        // through the real job, and no erasure cursor may pass it meanwhile.
+        await DBOS.sleep(30_000);
+        await continueErasure(accountId, continuation);
+        return {
+          state: 'pending',
+          counts,
+          facts,
+          owned: { pages: 0, removed: 0 },
+          continuation,
+          remainingStores: initial.remainingStores,
+          blockers: [...BLOCKERS, 'logical Everything writer guard awaiting terminal identity job custody'],
+        };
+      }
       while (!cursor.countsComplete && counts.pages < 100) {
         const page = await countPage(accountId);
         counts.pages++;

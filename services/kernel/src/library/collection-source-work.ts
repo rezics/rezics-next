@@ -38,6 +38,7 @@ import {
 } from './canonical-source-bounds.ts';
 import { builtinCollectionId } from './builtin-identity.ts';
 import { advanceScheduledLibraryIdentityOwnerPublication } from './identity-owner-canonical-publication.ts';
+import { releaseForeignLibrarySourceWriterGuard } from './identity-foreign-source-writer-guard-release.ts';
 import { ownerPublicationCandidateSQL } from './identity-native-planner-statements.ts';
 import { librarySemanticObservations } from './semantic-observation.ts';
 import { COLLECTION_PUBLICATION_WORKFLOW } from './contract/index.ts';
@@ -319,9 +320,11 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
           owner: string | null;
           builtin: string | null;
           owner_publication: boolean;
+          writer_guard: boolean;
         }>(
           `SELECT c.route,c.collection_id::text AS collection,a.account_id::text AS owner,c.builtin_kind AS builtin,
-                  COALESCE(publication.pending,false) AS owner_publication
+                  COALESCE(publication.pending,false) AS owner_publication,
+                  writer.identity_writer_guard IS NOT NULL AS writer_guard
        FROM (
          (SELECT route,collection_id,curator_account_id,builtin_kind,0 AS priority FROM library.collection
           WHERE (route,collection_id)>($1,COALESCE($2::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
@@ -337,9 +340,13 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
            ${ownerPublicationCandidateSQL('c.route', 'c.collection_id', 'c.curator_account_id')}
          )
        ) publication ON true
+       LEFT JOIN library.native_source_fence writer
+         ON c.builtin_kind='logical_everything'
+         AND (writer.route,writer.kind,writer.owner_id)=(c.route,'account',c.curator_account_id)
        LEFT JOIN access.account a ON (a.route,a.account_id)=(c.route,c.curator_account_id)
          AND a.state='active' AND NOT a.authn_fenced
-         AND (c.builtin_kind IS DISTINCT FROM 'logical_everything' OR publication.pending OR EXISTS (
+         AND (c.builtin_kind IS DISTINCT FROM 'logical_everything' OR writer.identity_writer_guard IS NOT NULL
+           OR publication.pending OR EXISTS (
            SELECT 1 FROM library.canonical_source_generation serving
            WHERE (serving.route,serving.collection_id,serving.logical_owner_id)=
              (c.route,c.collection_id,c.curator_account_id) AND serving.state='working'
@@ -376,7 +383,13 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
         if ((await advanceFrozenCollection(context, row)) !== 'waiting') return input;
         await retireSupersededPublication(context, row);
       }
+      const next = { ...input, partition: partitionOf(row.route), route: row.route, collection: row.collection };
       if (row.owner) {
+        if (
+          row.writer_guard &&
+          (await releaseForeignLibrarySourceWriterGuard(context, row.owner, 'source')) === 'waiting'
+        )
+          return next;
         const advanced =
           row.owner_publication &&
           (await advanceScheduledLibraryIdentityOwnerPublication(context, {
@@ -386,7 +399,7 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
           }));
         if (!advanced) await page({ accounts: [row.owner], collectionId: row.collection });
       }
-      return { ...input, partition: partitionOf(row.route), route: row.route, collection: row.collection };
+      return next;
     },
     { name: 'library.canonicalSourceSweepPage', ...COMMAND_STEP_RETRIES },
   );
