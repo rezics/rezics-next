@@ -1,3 +1,5 @@
+import { isMangaReaderType } from '../catalogue/manga-reader/model';
+import { literaryReaderType } from '../catalogue/literary-reader/model';
 import { SubjectStreamDirectory } from './subject-streams';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
 import { GameProfileEntry } from '../catalogue/game-profile-entry';
@@ -146,10 +148,17 @@ export function SubjectFrame({
         returnHref: contextHref(base, realm),
       }
     : undefined;
+  const book = literaryReaderType(frame.type, frame.summary?.types) || isMangaReaderType(frame.type);
   const facts = [typeLabel, frame.date].filter((fact): fact is string => !!fact);
   return (
-    <div data-slot="subject-frame" className="flex min-w-0 flex-col gap-4">
-      <header data-slot="subject-header" className="flex min-w-0 flex-wrap items-center gap-3">
+    <div data-slot="subject-frame" className={cn('flex min-w-0 flex-col gap-4', book && 'gap-5')}>
+      <header
+        data-slot="subject-header"
+        className={cn(
+          'flex min-w-0 flex-wrap items-center gap-3',
+          book && 'rounded-xl border border-border/70 bg-muted/35 px-4 py-3 sm:px-5',
+        )}
+      >
         <Cover
           subject={coverSubject(frame.id, title, frame.summary ?? undefined, frame.type)}
           cover={coverOf(frame.summary ?? undefined)}
@@ -165,7 +174,7 @@ export function SubjectFrame({
             <span
               id="subject-heading"
               tabIndex={-1}
-              className={`${linkClass} ${frame.title.text ? linkColor : 'text-muted-foreground'} min-w-0 max-w-full font-sans text-lg font-semibold wrap-anywhere`}
+              className={`${linkClass} ${frame.title.text ? linkColor : 'text-muted-foreground'} min-w-0 max-w-full text-lg font-semibold wrap-anywhere ${book ? 'font-work-title sm:text-xl' : 'font-sans'}`}
             >
               <Link
                 href={contextHref(withSubjectVisitReturn(viewBase, returnTo ?? '', locale), realm)}
@@ -326,6 +335,7 @@ export function SubjectFrame({
         <ViewTabs
           tabs={withCurrent(tabs, view)}
           active={view}
+          book={book}
           locale={locale}
           base={viewBase}
           labels={tabLabels}
@@ -381,7 +391,12 @@ export function SubjectViewPage({ frame, label, actions, nextHref, ...page }: Su
   const visibleStreams = page.page.streams?.selected
     ? streams.filter(({ props }) => props.id === page.page.streams?.selected)
     : streams;
-  const ownHeading = visibleStreams.length === 1;
+  const type = page.detailIdentity?.subject.type;
+  const bookContents =
+    page.view === 'contents' &&
+    type !== undefined &&
+    (literaryReaderType(type, page.detailIdentity?.summary?.types) || isMangaReaderType(type));
+  const ownHeading = visibleStreams.length === 1 && !bookContents;
   const ownContinuation = streams.length > 0;
   return (
     <div className="flex w-full min-w-0 flex-col gap-8">

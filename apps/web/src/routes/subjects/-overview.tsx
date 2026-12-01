@@ -237,16 +237,28 @@ export function SubjectOverview({
                     returnTo={returnTo}
                     verification={verification}
                     {...(coverReport ? { coverReport } : {})}
+                    bookExtras={
+                      <>
+                        {session === 'signed-in' && (
+                          <Link
+                            to="/my/footprints"
+                            search={{ targetId: id, add: true }}
+                            className="inline-flex items-center rounded-md border px-3 py-2 text-sm"
+                          >
+                            {m.footprint_add()}
+                          </Link>
+                        )}
+                        {share?.book && (
+                          <BookShareDialog
+                            key={`${share.id}/${share.locale}`}
+                            href={new URL(share.book.href, pageHeadContext(share.book.href).origin).href}
+                            poster={share.book.edition ? undefined : shareCardPath(share, 'poster')}
+                            title={share.title}
+                          />
+                        )}
+                      </>
+                    }
                   >
-                    {session === 'signed-in' && (
-                      <Link
-                        to="/my/footprints"
-                        search={{ targetId: id, add: true }}
-                        className="inline-flex items-center rounded-md border px-3 py-2 text-sm"
-                      >
-                        {m.footprint_add()}
-                      </Link>
-                    )}
                     {session === 'signed-in' &&
                       (subject.type === 'schema:SoftwareApplication' || subject.type === 'schema:ProductModel') && (
                         <Link
@@ -276,14 +288,6 @@ export function SubjectOverview({
                       }
                       {...(library && undoKey ? { data: { ...library, labelUndoKey: undoKey } } : {})}
                     />
-                    {share?.book && (
-                      <BookShareDialog
-                        key={`${share.id}/${share.locale}`}
-                        href={new URL(share.book.href, pageHeadContext(share.book.href).origin).href}
-                        poster={share.book.edition ? undefined : shareCardPath(share, 'poster')}
-                        title={share.title}
-                      />
-                    )}
                   </SubjectHeaderActions>
                 )}
               />

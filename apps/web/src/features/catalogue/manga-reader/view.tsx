@@ -29,6 +29,7 @@ import {
   mangaSelectedAddress,
   mangaWindowAddress,
 } from './navigation';
+import { VolumeContents } from '../../../books/reader/volume-contents';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 
 const textLink = cn(
@@ -98,6 +99,7 @@ export function MangaReader({
   const captured = useRef<MangaReaderObservation | null>(currentObservation);
   const retiredVisit = useRef(false);
   const [selected, select] = useState<string | null>(null);
+  const [openVolume, setOpenVolume] = useState<string>();
   const [, refreshLifetime] = useReducer((version: number) => version + 1, 0);
   const heading = useRef<HTMLHeadingElement>(null);
   const focused = useRef<EventTarget | null>(null);
@@ -343,7 +345,9 @@ export function MangaReader({
               ))}
             </ul>
             <div className="min-w-0 space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
-              <p className="[overflow-wrap:anywhere]">{m.manga_reader_chapters_unsupported({}, options(locale))}</p>
+              {view !== 'contents' && (
+                <p className="[overflow-wrap:anywhere]">{m.manga_reader_chapters_unsupported({}, options(locale))}</p>
+              )}
               {measures.length > 0 && (
                 <ul className="space-y-1">
                   {measures.map((measure) => (
@@ -440,6 +444,21 @@ export function MangaReader({
                                 ))}
                               </ul>
                             )}
+                            {view === 'contents' &&
+                              subject.type === 'schema:ComicSeries' &&
+                              row.type === 'schema:PublicationVolume' &&
+                              row.direction === 'inverse' && (
+                                <VolumeContents
+                                  subjectId={row.id}
+                                  locale={locale}
+                                  open={openVolume === row.key}
+                                  onOpenChange={(open) =>
+                                    setOpenVolume((current) =>
+                                      open ? row.key : current === row.key ? undefined : current,
+                                    )
+                                  }
+                                />
+                              )}
                             {selectedRow ? (
                               <MangaOccurrenceEvidence
                                 row={row}

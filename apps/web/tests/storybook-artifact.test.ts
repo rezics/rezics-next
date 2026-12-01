@@ -38,33 +38,36 @@ async function writeSite(site: string, mode: StorybookBuildMode = 'screenshot-te
   }
 }
 
-test('the shared Paraglide filesystem changes both Storybook artifact keys', async () => {
-  const { directory } = temporaryStore();
-  const adapter = join(directory, 'scripts/paraglide-filesystem.ts');
-  try {
-    for (const path of [
-      'apps/web/scripts/screenshots.ts',
-      'apps/web/scripts/storybook-artifact.ts',
-      'apps/web/scripts/generate.ts',
-      'apps/web/scripts/storybook-build.ts',
-      'apps/web/scripts/storybook-build-cleanup.ts',
-      'apps/web/scripts/storybook-build-output.ts',
-      'scripts/paraglide-filesystem.ts',
-    ]) {
-      const file = join(directory, path);
-      await mkdir(dirname(file), { recursive: true });
-      await writeFile(file, 'original');
+test.each(['scripts/paraglide-filesystem.ts', 'fixtures/literature/classics.json'])(
+  '%s changes both Storybook artifact keys',
+  async (input) => {
+    const { directory } = temporaryStore();
+    try {
+      for (const path of [
+        'apps/web/scripts/screenshots.ts',
+        'apps/web/scripts/storybook-artifact.ts',
+        'apps/web/scripts/generate.ts',
+        'apps/web/scripts/storybook-build.ts',
+        'apps/web/scripts/storybook-build-cleanup.ts',
+        'apps/web/scripts/storybook-build-output.ts',
+        'scripts/paraglide-filesystem.ts',
+        input,
+      ]) {
+        const file = join(directory, path);
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, 'original');
+      }
+      const modes = ['full', 'screenshot-test'] as const;
+      const initial = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
+      await writeFile(join(directory, input), 'changed');
+      const changed = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
+      expect(changed[0]).not.toBe(initial[0]);
+      expect(changed[1]).not.toBe(initial[1]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
-    const modes = ['full', 'screenshot-test'] as const;
-    const initial = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
-    await writeFile(adapter, 'changed');
-    const changed = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
-    expect(changed[0]).not.toBe(initial[0]);
-    expect(changed[1]).not.toBe(initial[1]);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  },
+);
 
 test('same-key captures coalesce one build, reuse its bytes and retain the immutable result', async () => {
   const temporary = temporaryStore();

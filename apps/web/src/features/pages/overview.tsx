@@ -1,3 +1,5 @@
+import { ChevronDown } from 'lucide-react';
+import { ReadingDomainContext } from './reading-overview';
 import { BookOverviewContext, BOOK_REVIEW_PREVIEW_LIMIT } from './book-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
@@ -1115,6 +1117,7 @@ function SummaryContent({
   section: Section;
   read: SubjectRead;
 }) {
+  const literary = useContext(ReadingDomainContext) === 'book';
   const title = m.subject_about({}, { locale: value.locale as never });
   const options = { locale: value.locale as never };
   const session = useSession();
@@ -1216,6 +1219,10 @@ function SummaryContent({
     const target = document.getElementById(
       focus === 'evidence' ? 'subject-summary-evidence' : 'subject-summary-reading',
     );
+    if (target) {
+      const disclosure = target.closest<HTMLDetailsElement>('details[data-slot="synopsis-evidence"]');
+      if (disclosure) disclosure.open = true;
+    }
     (target ?? document.getElementById('subject-summary-reading'))?.focus();
   }, [selectedId, selectionState, changedReturn, sourceKey]);
 
@@ -1397,10 +1404,10 @@ function SummaryContent({
         {choiceSet.kind !== 'ready' && <LanguageTag lang={selectedChoice.language} locale={value.locale} />}
       </div>
     ) : null;
-  const candidateEvidence =
+  const candidateEvidenceBody =
     choiceSet.kind === 'ready' && selectedChoice && value.renderCandidateValue ? (
       <div id="subject-summary-evidence" tabIndex={-1} className="scroll-mt-32 space-y-2 focus-visible:outline-2">
-        <h3 className="font-medium">{m.subject_synopsis_evidence({}, options)}</h3>
+        {!literary && <h3 className="font-medium">{m.subject_synopsis_evidence({}, options)}</h3>}
         {sourceReturn &&
           synopsisVisitHref(
             `${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`,
@@ -1473,6 +1480,18 @@ function SummaryContent({
         )}
       </div>
     ) : null;
+  const candidateEvidence =
+    literary && candidateEvidenceBody ? (
+      <details data-slot="synopsis-evidence" className="group mt-3 max-w-prose text-sm text-muted-foreground">
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 py-1.5 font-medium marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+          {m.subject_synopsis_evidence({}, options)}
+          <ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180" />
+        </summary>
+        <div className="mt-2 border-s border-border ps-4">{candidateEvidenceBody}</div>
+      </details>
+    ) : (
+      candidateEvidenceBody
+    );
   const spoilered = !!selectedChoice && spoilerLevel(selectedChoice.statement) > value.reader.spoilerLevel;
   const currentAction = value.viewer;
   const adviceMatches = !!(
@@ -1525,7 +1544,10 @@ function SummaryContent({
       aria-labelledby={`${id}-title`}
       className={`${sectionClass} ${anchorClass}`}
     >
-      <h2 id={`${id}-title`} className={headingClass}>
+      <h2
+        id={`${id}-title`}
+        className={literary ? 'font-work-title text-3xl font-semibold tracking-tight' : headingClass}
+      >
         {title}
       </h2>
       {choiceSet.kind === 'ready' && choiceSet.choices.length > 1 && selectedChoice && (
@@ -1659,9 +1681,24 @@ function SummaryContent({
           {m.subject_synopsis_advice_unavailable({}, options)}
         </p>
       )}
-      {facts}
-      {tags}
-      {viewHref(value, 'details') && (
+      {literary && (facts || tags) ? (
+        <details className="group border-y border-border/75 py-2.5">
+          <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-semibold marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
+            {m.subject_book_facts({}, options)}
+            <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground group-open:rotate-180" />
+          </summary>
+          <div className="space-y-5 pt-3 pb-2">
+            {facts}
+            {tags}
+          </div>
+        </details>
+      ) : (
+        <>
+          {facts}
+          {tags}
+        </>
+      )}
+      {!literary && viewHref(value, 'details') && (
         <p className="text-sm">
           <a className={`${linkClass} ${linkColor}`} href={viewHref(value, 'details')!}>
             {value.details}

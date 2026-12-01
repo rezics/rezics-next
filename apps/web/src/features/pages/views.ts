@@ -15,6 +15,7 @@ import { relationPreviewCount } from './subject-relations-preview';
 import type { SubjectCommunity } from './subject-community';
 import type { ProfileBound } from '../catalogue/music-reader';
 import { m } from '../../paraglide/messages.js';
+import { literaryReaderType } from '../catalogue/literary-reader/model';
 
 /** A finite reading vocabulary, independent of the number of properties, kinds or populations. */
 export function readerViewLabel(view: string, locale: string): string {
@@ -399,21 +400,33 @@ export function subjectTabs(page: {
     ...(page.context ? { context: page.context } : {}),
     ...(page.continuation ? { continuation: page.continuation } : {}),
   });
-  const readingOverview =
-    !page.account &&
-    Object.entries(plan.reads).some(([key, planned]) => {
+  let literary = false;
+  let manga = false;
+  let readingOverview = false;
+  if (!page.account) {
+    for (const [key, planned] of Object.entries(plan.reads)) {
       const response = page.reads[key];
-      return (
-        planned.kind === 'subject' &&
-        planned.id === page.subject &&
-        response?.status === 200 &&
-        isRecord(response.body) &&
-        isRecord(response.body.subject) &&
-        response.body.subject.id === page.subject &&
+      if (
+        planned.kind !== 'subject' ||
+        planned.id !== page.subject ||
+        response?.status !== 200 ||
+        !isRecord(response.body) ||
+        !isRecord(response.body.subject) ||
+        response.body.subject.id !== page.subject ||
+        typeof response.body.subject.type !== 'string'
+      )
+        continue;
+      const { type } = response.body.subject;
+      const summary = response.body.summary;
+      const types =
+        isRecord(summary) && Array.isArray(summary.types)
+          ? summary.types.filter((value): value is string => typeof value === 'string')
+          : undefined;
+      literary = literaryReaderType(type, types);
+      manga = type === 'schema:ComicSeries' || type === 'schema:PublicationVolume';
+      readingOverview =
+        literary ||
         [
-          'schema:Book',
-          'schema:BookSeries',
-          'bf:Instance',
           'schema:VideoGame',
           'wd:Q689445',
           'schema:Movie',
@@ -421,9 +434,10 @@ export function subjectTabs(page: {
           'schema:TVSeason',
           'schema:Episode',
           'rezics:AnimeRelease',
-        ].includes(String(response.body.subject.type))
-      );
-    });
+        ].includes(type);
+      break;
+    }
+  }
   const profile = accountProfile(page);
   // A view the overview previews from an account's data has data only when the preview returned some.
   const driven = new Set<View>();
@@ -491,6 +505,11 @@ export function subjectTabs(page: {
     if (readingOverview && view === 'relations') return [{ view }];
     if (ALWAYS.has(view) && !driven.has(view)) return [{ view }];
     const sum = sums.get(view);
+    // Hosted catalogues can exist independently of the Semantic membership preview.
+    if (view === 'contents' && (literary || manga)) {
+      const count = sum && navigationCount(sum.lists.values());
+      return [{ view, ...(count?.value ? { count } : {}) }];
+    }
     if (!sum || (sum.items === 0 && !sum.more && !sum.unavailable)) return [];
     if (!readingOverview && !ALWAYS.has(view) && sum.fits) return [];
     const count = navigationCount(sum.lists.values());
