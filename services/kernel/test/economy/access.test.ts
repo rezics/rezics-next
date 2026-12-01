@@ -529,6 +529,14 @@ test('a private Wallet opens an old receipt by transaction with current wallet a
   expect(await ledger.issue({ accountId: receiptOwner, assetId: asset, amount: '7', operationId })).toMatchObject({
     kind: 'ok',
   });
+  for (const [accountId, assetId] of [
+    [receiptReader, asset],
+    [receiptOwner, otherAsset],
+  ] as const) {
+    expect(await ledger.issue({ accountId, assetId, amount: '3', operationId: `other-${assetId}` })).toMatchObject({
+      kind: 'ok',
+    });
+  }
 
   const history = `${walletsPath}/${asset}/statement`;
   const get = (path: string, token: string = receiptOwnerToken) => request(path, token, undefined, nativeApp);
