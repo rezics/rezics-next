@@ -1,3 +1,4 @@
+-- migrate:up
 CREATE TABLE search.discovery_replacement (
   prefix text COLLATE "C" PRIMARY KEY,
   attempt uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -22,3 +23,7 @@ CREATE TABLE search.discovery_replacement (
 
 CREATE INDEX generation_publication_discovery_intent ON search.generation_publication (prefix)
 WHERE partition_no=0 AND family='discovery' AND phase='intent';
+
+-- migrate:down
+DROP INDEX search.generation_publication_discovery_intent;
+DROP TABLE search.discovery_replacement;
