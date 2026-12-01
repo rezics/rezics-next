@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { VndbAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 
 /** Recovery owns focus after the former review and its consent controls unmount. */
 export function ImportCleanupRecovery({
@@ -24,13 +24,13 @@ export function ImportCleanupRecovery({
       </p>
       <p>{replacementPending ? m.library_import_cleanup_selected() : m.library_import_cleanup_choose()}</p>
       <div className="flex flex-wrap gap-3">
-        <VndbAction type="button" disabled={busy} onClick={onRetry}>
+        <ImportAction type="button" disabled={busy} onClick={onRetry}>
           {m.library_import_cleanup_retry()}
-        </VndbAction>
+        </ImportAction>
         {replacementPending ? (
-          <VndbAction type="button" variant="outline" onClick={onDiscardReplacement}>
+          <ImportAction type="button" variant="outline" onClick={onDiscardReplacement}>
             {m.library_import_cleanup_withdraw()}
-          </VndbAction>
+          </ImportAction>
         ) : null}
       </div>
     </section>

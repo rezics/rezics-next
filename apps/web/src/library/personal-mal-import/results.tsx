@@ -5,7 +5,7 @@ import type { SourceAdmissionOutcome } from '../rich-private-entry/admission';
 import { ImportSourceEvidence, ImportSourceOutcome } from '../rich-private-entry/source-confirm';
 import type { MalApplyPage, MalOutcome, MalOwnVoteReadback, MalPreviewRow } from './contract';
 import { MalCurrentAssignments } from './labels';
-import { MalAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import {
   malLabelOutcomeStatus,
   malOriginalScoreLabel,
@@ -130,9 +130,9 @@ function Outcome({
       <section className="space-y-2 rounded-md border p-3">
         <p className="text-sm">{m.library_mal_current_vote_label({ value: currentVoteLabel(row, voteReadback) })}</p>
         {row && targetId && questionId ? (
-          <MalAction type="button" variant="outline" disabled={busy} onClick={() => onReadVote(row)}>
+          <ImportAction type="button" variant="outline" disabled={busy} onClick={() => onReadVote(row)}>
             {m.library_mal_read_current_vote()}
-          </MalAction>
+          </ImportAction>
         ) : null}
       </section>
       {row ? (
@@ -219,18 +219,18 @@ export function MalResultPage({
         ))}
       </ImportBatchList>
       <div className="flex flex-wrap gap-3">
-        <MalAction type="button" variant="outline" disabled={busy} onClick={onReview}>
+        <ImportAction type="button" variant="outline" disabled={busy} onClick={onReview}>
           {m.library_mal_return_review()}
-        </MalAction>
+        </ImportAction>
         {canRetry ? (
-          <MalAction type="button" disabled={busy} onClick={onRetry}>
+          <ImportAction type="button" disabled={busy} onClick={onRetry}>
             {m.library_mal_retry_command()}
-          </MalAction>
+          </ImportAction>
         ) : null}
         {canRetrySource ? (
-          <MalAction type="button" variant="outline" disabled={busy} onClick={onRetrySource}>
+          <ImportAction type="button" variant="outline" disabled={busy} onClick={onRetrySource}>
             {m.library_mal_retry_source_evidence()}
-          </MalAction>
+          </ImportAction>
         ) : null}
         <ImportReturn />
       </div>

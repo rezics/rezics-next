@@ -1,3 +1,4 @@
+import { ImportDeparture } from '../../features/import-review/departure';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,8 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
-import { useBlocker } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { actionClass } from '../private-export/controls';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -29,13 +29,7 @@ export function ArchiveRecoveryDeparture({
   onLeave: () => void;
   onCancel: () => void;
 }) {
-  const stay = useRef<HTMLButtonElement>(null);
-  const blocker = useBlocker({ shouldBlockFn: () => active, withResolver: true, enableBeforeUnload: active });
   const [confirmCancel, setConfirmCancel] = useState(false);
-  useEffect(() => {
-    if (!active && blocker.status === 'blocked') blocker.proceed?.();
-  }, [active, blocker]);
-  const open = active && blocker.status === 'blocked';
   return (
     <div className="flex flex-wrap gap-3">
       {canCancel ? (
@@ -72,34 +66,16 @@ export function ArchiveRecoveryDeparture({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={open} onOpenChange={(value) => !value && blocker.reset?.()}>
-        {open ? (
-          <AlertDialogContent initialFocus={stay}>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{m.library_archive_recovery_leave_title()}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {locked ? m.library_archive_recovery_leave_pending() : m.library_archive_recovery_leave_help()}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel ref={stay} className={actionClass} onClick={() => blocker.reset?.()}>
-                {m.library_archive_recovery_stay()}
-              </AlertDialogCancel>
-              {!locked ? (
-                <AlertDialogAction
-                  className={actionClass}
-                  onClick={() => {
-                    onLeave();
-                    blocker.proceed?.();
-                  }}
-                >
-                  {m.library_archive_recovery_leave()}
-                </AlertDialogAction>
-              ) : null}
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        ) : null}
-      </AlertDialog>
+      <ImportDeparture
+        active={active}
+        locked={locked}
+        title={m.library_archive_recovery_leave_title()}
+        description={locked ? m.library_archive_recovery_leave_pending() : m.library_archive_recovery_leave_help()}
+        stayLabel={m.library_archive_recovery_stay()}
+        leaveLabel={m.library_archive_recovery_leave()}
+        className={actionClass}
+        onDiscard={onLeave}
+      />
     </div>
   );
 }

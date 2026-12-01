@@ -3,7 +3,7 @@ import { ImportEmpty } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type { BangumiJourneySnapshot } from './controller';
 import type { BangumiImportPort, BangumiLabelPanelState } from './contract';
-import { BangumiAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { BangumiRowReview, type RowDraft } from './row';
 import type { BangumiVisit } from './visit';
 
@@ -86,13 +86,9 @@ export function BangumiReviewPage({
         onNext={onNext}
       />
       <div className="flex flex-wrap gap-3">
-        <BangumiAction
-          type="button"
-          disabled={navigationLocked || snap.cancelled || reviewed === 0}
-          onClick={onConfirm}
-        >
+        <ImportAction type="button" disabled={navigationLocked || snap.cancelled || reviewed === 0} onClick={onConfirm}>
           {m.library_bangumi_continue_confirm()}
-        </BangumiAction>
+        </ImportAction>
       </div>
     </section>
   );
