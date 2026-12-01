@@ -92,7 +92,7 @@ function PreparedCard({
 }
 
 const meta = {
-  title: 'Feeds/Items/Item Actions',
+  title: 'Feeds/Items/Reaction Bar',
   id: 'patterns-feed-action-bar',
   component: PreparedCard,
   parameters: {
