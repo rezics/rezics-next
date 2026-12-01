@@ -1091,13 +1091,18 @@ export async function collectApiCapture(
       current.result = 'PASS';
     } catch {
       const last = current.phases.at(-1);
-      const unknownKind = id === 'J03' || id === 'J04' ? unavailableAuthEvidence(last) : undefined;
-      const operation = `${current.phase ?? 'setup'}: ${current.operation}`;
-      if (last && unknownKind) {
+      const decisive = current.firstFailingOperation
+        ? current.phases.findLast((phase) => `${phase.phase}: ${phase.operation}` === current.firstFailingOperation)
+        : last;
+      const unavailable = unavailableAuthEvidence(decisive);
+      const unknownKind = id === 'J10' && unavailable === 'setup' ? undefined : unavailable;
+      const operation = current.firstFailingOperation ?? `${current.phase ?? 'setup'}: ${current.operation}`;
+      if (decisive && unknownKind) {
         current.result = 'unknown';
+        delete current.firstFailingOperation;
         current.unknownOperation = operation;
         current.unknownKind = unknownKind;
-        Object.assign(last, { result: 'unknown', classification: 'unknown', unknownKind });
+        Object.assign(decisive, { result: 'unknown', classification: 'unknown', unknownKind });
       } else {
         current.result = 'FAIL';
         current.firstFailingOperation ??= operation;
