@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import type { OpenSearch } from './opensearch.ts';
+import { encode } from './public-filter-codec.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 
 type Shard = {
@@ -72,4 +74,10 @@ export async function readRepairWinnerCheckpoint(search: OpenSearch, index: stri
         .sort((a, b) => a.routing.node.localeCompare(b.routing.node)),
     ];
   });
+}
+
+/** Use the same checkpoint fingerprint in native repair and in the alias publisher. */
+export async function readRepairWinnerCheckpointDigest(search: OpenSearch, index: string, incarnation: string) {
+  const checkpoint = await readRepairWinnerCheckpoint(search, index, incarnation);
+  return createHash('sha256').update(encode(checkpoint)).digest('hex');
 }

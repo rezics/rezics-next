@@ -134,6 +134,7 @@ export async function startSearchIndexing(options: {
     producers: DiscoveryProducerEntry;
   };
   publicPreparation?: PublicPreparation;
+  discoveryShardCheckpoint?: true;
 }): Promise<{
   pause(): Promise<void>;
   resume(): void;
@@ -483,6 +484,7 @@ export function startDiscoveryIndexing(options: {
   producers?: DiscoveryProducerEntry;
   reviewSource?: ReviewDiscoverySource;
   publicPreparation?: PublicPreparation;
+  discoveryShardCheckpoint?: true;
 }) {
   const poolConcurrency = relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES);
   const configuredConcurrency = options.concurrency ?? poolConcurrency;
@@ -551,6 +553,9 @@ export function startDiscoveryIndexing(options: {
         activeCoverage,
         ...(options.publicPreparation
           ? { resolveDefaultHomeRegistration: options.publicPreparation.resolveDefaultHomeCandidateRegistration }
+          : {}),
+        ...(options.discoveryShardCheckpoint && options.publicPreparation
+          ? { enqueueShardRepair: options.publicPreparation.enqueueRepair }
           : {}),
         requiredKinds: options.requiredKinds ?? Object.keys(metadataProducers ?? {}),
         ...(metadataProducers ? { metadataProducers } : {}),

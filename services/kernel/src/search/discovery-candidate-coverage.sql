@@ -11,6 +11,8 @@ WITH input AS NOT MATERIALIZED (
 )
 SELECT r.id AS registration,b.bootstrap::text,d.read_definition::text AS definition,
   d.release_digest,meaning.head AS release_head,c.root AS enrollment_root,r.coverage_generation::text AS receiver_generation,
+  settlement.evidence->'fence'->>'engineCheckpoint' AS engine_checkpoint,
+  o.consumer_work IS NOT NULL AS can_replay,
   encode(sha256(convert_to(jsonb_build_array(o.observation,e.id,home.acknowledged_settlement,
     seal.verified_root,settlement.evidence,topology.generation,s.source_id,s.configuration,s.owner_epoch,
     copies.copy_revision,writer.revisions)::text,'UTF8')),'hex') AS receiver_receipt

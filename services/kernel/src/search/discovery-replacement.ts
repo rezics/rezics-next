@@ -6,6 +6,7 @@ import { discoveryAlias, discoveryIndexName } from './indices.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import { tryLockPublicationFence } from './publication-admission.ts';
 import { tryLockDiscoveryPhysicalWriter } from './discovery-physical-admission.ts';
+import type { CheckDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
 
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type ReplacementAttempt = {
@@ -215,6 +216,7 @@ export async function currentDiscoveryReplacementCoverage(
   attempt: ReplacementAttempt,
   registration: DiscoveryHomeRegistration | undefined,
   phase: 'before-alias' | 'settle',
+  checkShardCheckpoint?: CheckDiscoveryShardCheckpoint,
 ) {
   if (attempt.release_head === null) return lockCurrentDiscoveryPhysicalWriter(client, target, phase);
   await lockDefinitionActivation(client, 'read');
@@ -242,6 +244,7 @@ export async function currentDiscoveryReplacementCoverage(
   if (!(await lockCurrentDiscoveryPhysicalWriter(client, target, phase))) return false;
   const proof = await readDiscoveryCandidateCoverage(client, target, named);
   if (!proof || proof.release_head !== current.head || proof.release_digest !== current.digest) return false;
+  if (checkShardCheckpoint && !checkShardCheckpoint(proof, named)) return false;
   if (
     current.head === attempt.release_head &&
     current.digest === attempt.release_digest &&

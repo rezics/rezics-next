@@ -2258,8 +2258,15 @@ A managed replacement uses the candidate’s native physical-generation writer l
 and settlement. Native copy intents and identity receiving reservations must settle first. The retained
 receipt binds the target’s writer revisions, so a later write must qualify the same attempt again. Native
 settlement takes predecessor custody before candidate custody. The first install still uses its original
-activation path. Durable shard verification and applicable manifest retention clocks remain separate
-admission requirements before Coverage becomes mandatory for every replacement.
+activation path.
+
+Native Discovery repair also retains the exact shard-checkpoint digest it verified with its final refresh.
+`KERNEL_SEARCH_DISCOVERY_SHARD_CHECKPOINT=1` enables the staged check for Coverage-bound replacements.
+The publisher reads current shard history under physical custody before switching the alias and again before
+native settlement. It observes the Engine before taking the short Privacy and receiver locks. A stale or
+older unstamped cut can resume only the same original bootstrap through the existing repair scheduler after
+publisher locks release. An unavailable shard observation keeps the attempt pending. Applicable manifest
+retention clocks still need separate admission before Coverage becomes mandatory for every replacement.
 
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;
