@@ -54,7 +54,7 @@ const lock = `SELECT 1 FROM semantic.identity_epoch_job
   WHERE (partition_no,job_id,epoch)=($1,$2,$3) AND state='pending' FOR UPDATE`;
 const costs = new Map<string, readonly [number, number]>([
   [lock, [1, 128]],
-  [positiveTicket.sql, [5, 1024]],
+  [positiveTicket.sql, [5, 1280]],
   [copy.sql, [4, 256]],
   [prefix.sql, [3, 1024]],
   [adopt.sql, [13, 256]],

@@ -1,10 +1,13 @@
 WITH input AS MATERIALIZED (
   SELECT $1::integer home,$2::uuid job,$3::bigint epoch,$4::uuid generation,$5::bigint sequence,
-         $6::uuid directory_tx,$7::uuid positive_tx,$8::text previous_digest,$9::text digest,$10::uuid transaction_id
+         $6::uuid directory_tx,$7::uuid positive_tx,$8::text previous_digest,$9::text digest,$10::uuid transaction_id,
+         $11::text previous_owner_winner_digest,$12::text owner_winner_digest
 )
 INSERT INTO library.identity_epoch_directory_sealed_first_apply AS saved
-  (partition_no,job_id,job_epoch,generation,sequence,directory_transaction_id,positive_ticket_transaction_id,digest,transaction_id)
-SELECT i.home,i.job,i.epoch,i.generation,i.sequence,i.directory_tx,i.positive_tx,i.digest,n.transaction_id
+  (partition_no,job_id,job_epoch,generation,sequence,directory_transaction_id,positive_ticket_transaction_id,digest,
+   transaction_id,owner_winner_digest)
+SELECT i.home,i.job,i.epoch,i.generation,i.sequence,i.directory_tx,i.positive_tx,i.digest,n.transaction_id,
+       i.owner_winner_digest
 FROM input i
 JOIN semantic.identity_epoch_job j ON (j.partition_no,j.job_id,j.epoch)=(i.home,i.job,i.epoch)
   AND j.state='pending' AND j.prearm_phase='claiming' AND j.cancellation_transaction_id IS NULL
@@ -35,9 +38,15 @@ JOIN semantic.identity_epoch_native_commit n
   AND n.position>directory_commit.position AND n.xmin=pg_current_xact_id()::xid
 WHERE EXISTS (
   SELECT 1 FROM jsonb_array_elements(dirs.proof->'consumed') AS input_end
-  WHERE input_end->>'generation'=i.generation::text AND (input_end->>'sequence')::numeric>=i.sequence
+  WHERE input_end->>'generation'=i.generation::text
+    AND ((input_end->>'sequence')::numeric>i.sequence OR
+         ((input_end->>'sequence')::numeric=i.sequence
+          AND input_end->'native'->>'transactionId'=i.positive_tx::text
+          AND input_end->>'copyTransactionId'=ticket.copy_transaction_id::text))
 )
-AND (i.sequence=1 OR EXISTS (
+AND (i.owner_winner_digest IS NOT NULL) =
+    (ticket.owner_winner IS NOT NULL AND (i.sequence=1 OR i.previous_owner_winner_digest IS NOT NULL))
+AND ((i.sequence=1 AND i.previous_digest IS NULL AND i.previous_owner_winner_digest IS NULL) OR EXISTS (
   SELECT 1 FROM library.identity_epoch_directory_sealed_first_apply prior
   JOIN semantic.identity_epoch_native_commit previous_commit
     ON (previous_commit.partition_no,previous_commit.transaction_id)=(prior.partition_no,prior.transaction_id)
@@ -46,10 +55,12 @@ AND (i.sequence=1 OR EXISTS (
     AND previous_commit.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
   WHERE (prior.partition_no,prior.job_id,prior.job_epoch,prior.generation)=(i.home,i.job,i.epoch,i.generation)
     AND (prior.sequence,prior.directory_transaction_id,prior.digest)=(i.sequence-1,i.directory_tx,i.previous_digest)
+    AND prior.owner_winner_digest IS NOT DISTINCT FROM i.previous_owner_winner_digest
 ))
 ON CONFLICT (partition_no,job_id,job_epoch,generation) DO UPDATE
 SET sequence=excluded.sequence,positive_ticket_transaction_id=excluded.positive_ticket_transaction_id,
-    digest=excluded.digest,transaction_id=excluded.transaction_id
+    digest=excluded.digest,transaction_id=excluded.transaction_id,owner_winner_digest=excluded.owner_winner_digest
 WHERE saved.directory_transaction_id=excluded.directory_transaction_id AND saved.sequence+1=excluded.sequence
   AND saved.digest=(SELECT previous_digest FROM input)
+  AND saved.owner_winner_digest IS NOT DISTINCT FROM (SELECT previous_owner_winner_digest FROM input)
 RETURNING transaction_id;
