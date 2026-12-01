@@ -597,6 +597,8 @@ test('Library directory inventory replays copied tickets and EOF across released
       ),
     );
     expect(progress.at(-1)?.frontier.segment).toBe(2);
+    expect(progress.slice(0, -1).every(({ frontier }) => frontier.after.length === 7)).toBe(true);
+    expect(progress.at(-1)?.frontier.after[7]).toMatch(/^[0-9a-f]{64}$/);
     expect(
       (await identityEpochStore().readJob(f.pool, job))?.participants['library-private-follow-counts'],
     ).toBeUndefined();
