@@ -150,6 +150,15 @@ export function SubjectFrame({
     : undefined;
   const book = literaryReaderType(frame.type, frame.summary?.types) || isMangaReaderType(frame.type);
   const facts = [typeLabel, frame.date].filter((fact): fact is string => !!fact);
+  const libraryActions = library ? (
+    <div
+      data-slot="subject-library"
+      className="min-w-0 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere"
+    >
+      {library}
+    </div>
+  ) : null;
+
   return (
     <div data-slot="subject-frame" className={cn('flex min-w-0 flex-col gap-4', book && 'gap-5')}>
       <header
@@ -323,14 +332,17 @@ export function SubjectFrame({
           <CatalogueFileSlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
         </div>
       </details>
-      {library ? (
-        <div
-          data-slot="subject-library"
-          className="min-w-0 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere"
-        >
-          {library}
-        </div>
-      ) : null}
+      {book && libraryActions ? (
+        <details className="group/library min-w-0">
+          <summary className="flex min-h-9 w-fit cursor-pointer list-none items-center gap-2 rounded-sm text-sm font-medium marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
+            {m.library_subject_heading({}, { locale: locale as never })}
+            <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground group-open/library:rotate-180" />
+          </summary>
+          <div className="pt-3">{libraryActions}</div>
+        </details>
+      ) : (
+        libraryActions
+      )}
       {navigation ?? (
         <ViewTabs
           tabs={withCurrent(tabs, view)}
