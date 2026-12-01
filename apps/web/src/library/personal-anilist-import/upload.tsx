@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ANILIST_ROWS, ANILIST_SCORE_FORMATS, ANILIST_UPLOAD_BYTES, type AniListScoreFormat } from './contract';
-import { AniListAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { aniListScoreFormatLabel } from './meaning';
 import { Input } from '@rezics/ui/shadcn/input';
 
@@ -73,9 +73,9 @@ export function AniListUploadForm({
       </ImportDetails>
       <ImportUploadPanel
         action={
-          <AniListAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
+          <ImportAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
             {busy ? m.library_anilist_uploading() : m.library_anilist_upload()}
-          </AniListAction>
+          </ImportAction>
         }
       >
         <Field>
@@ -133,13 +133,9 @@ export function AniListUploadForm({
               disabled={busy || disabled}
               onChange={(event) => setRetainedId(event.target.value)}
             />
-            <AniListAction
-              type="button"
-              disabled={busy || disabled || !retainedId}
-              onClick={() => onReopen(retainedId)}
-            >
+            <ImportAction type="button" disabled={busy || disabled || !retainedId} onClick={() => onReopen(retainedId)}>
               {m.library_anilist_reopen()}
-            </AniListAction>
+            </ImportAction>
           </Field>
         </ImportDetails>
       ) : null}

@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react';
 import { ImportDetails, ImportUploadPanel } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import { BANGUMI_FORMAT, BANGUMI_ROWS, BANGUMI_UPLOAD_BYTES } from './contract';
-import { BangumiAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { Input } from '@rezics/ui/shadcn/input';
 
 export function BangumiUploadForm({
@@ -61,9 +61,9 @@ export function BangumiUploadForm({
       </ImportDetails>
       <ImportUploadPanel
         action={
-          <BangumiAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
+          <ImportAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
             {busy ? m.library_bangumi_uploading() : m.library_bangumi_upload()}
-          </BangumiAction>
+          </ImportAction>
         }
       >
         <ImportFileField
@@ -90,13 +90,9 @@ export function BangumiUploadForm({
               autoComplete="off"
               onChange={(event) => setRetainedId(event.target.value)}
             />
-            <BangumiAction
-              type="button"
-              disabled={busy || disabled || !retainedId}
-              onClick={() => onReopen(retainedId)}
-            >
+            <ImportAction type="button" disabled={busy || disabled || !retainedId} onClick={() => onReopen(retainedId)}>
               {m.library_anilist_reopen()}
-            </BangumiAction>
+            </ImportAction>
           </Field>
         </ImportDetails>
       ) : null}

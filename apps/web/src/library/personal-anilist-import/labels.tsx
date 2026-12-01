@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
 import type { AniListRow, AniListLabelSelection, AniListLabelTargetsResult, AniListRowMeta } from './contract';
-import { AniListAction, AniListCheck } from './controls';
+import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import { ImportTargetById } from '../personal-list-import/target-by-id';
 import { SUBJECT_ID } from './contract';
 import { ImportDetails } from '../personal-list-import/presentation';
@@ -175,33 +175,33 @@ export function AniListLabelAdoption({
               }}
             />
             <div className="flex flex-wrap gap-2">
-              <AniListAction
+              <ImportAction
                 type="button"
                 variant="outline"
                 disabled={locked || searching}
                 onClick={() => void search()}
               >
                 {m.library_anilist_labels_search()}
-              </AniListAction>
+              </ImportAction>
               {searchFailed && failedSearch ? (
-                <AniListAction
+                <ImportAction
                   type="button"
                   variant="outline"
                   disabled={locked || searching}
                   onClick={() => void search(failedSearch.cursor, failedSearch.query)}
                 >
                   {m.library_import_page_retry()}
-                </AniListAction>
+                </ImportAction>
               ) : null}
               {targets?.next ? (
-                <AniListAction
+                <ImportAction
                   type="button"
                   variant="outline"
                   disabled={locked || searching}
                   onClick={() => void search(targets.next!)}
                 >
                   {m.library_anilist_labels_more()}
-                </AniListAction>
+                </ImportAction>
               ) : null}
             </div>
             {searchFailed ? <p role="status">{m.library_anilist_labels_search_failed()}</p> : null}
@@ -246,7 +246,7 @@ export function AniListLabelAdoption({
                   </ImportDetails>
                   {selectable ? (
                     <>
-                      <AniListCheck
+                      <ImportCheck
                         id={`${id}-${value.key}`}
                         checked={!!selection}
                         disabled={locked || (!selection && selections.length >= 8)}
@@ -308,9 +308,9 @@ export function AniListLabelAdoption({
           </ul>
         </section>
       </div>
-      <AniListAction type="button" disabled={locked || !labels.subjectId || selections.length === 0} onClick={onReview}>
+      <ImportAction type="button" disabled={locked || !labels.subjectId || selections.length === 0} onClick={onReview}>
         {m.library_anilist_labels_review()}
-      </AniListAction>
+      </ImportAction>
       {reviewed ? (
         <section className="min-w-0 space-y-3 rounded-lg border bg-card p-4" data-anilist-label-review={reviewed.id}>
           <h4 className="font-medium">{m.library_anilist_labels_reviewed()}</h4>
@@ -332,12 +332,12 @@ export function AniListLabelAdoption({
             ))}
           </ol>
           <p>{m.library_anilist_labels_collision()}</p>
-          <AniListAction type="button" disabled={busy || labels.invalidated || cancelled} onClick={onConfirm}>
+          <ImportAction type="button" disabled={busy || labels.invalidated || cancelled} onClick={onConfirm}>
             {m.library_anilist_labels_confirm()}
-          </AniListAction>
-          <AniListAction type="button" variant="outline" disabled={busy} onClick={onRead}>
+          </ImportAction>
+          <ImportAction type="button" variant="outline" disabled={busy} onClick={onRead}>
             {m.library_anilist_labels_read()}
-          </AniListAction>
+          </ImportAction>
         </section>
       ) : null}
       <section className="min-w-0 space-y-3 border-t pt-4" data-anilist-label-result>

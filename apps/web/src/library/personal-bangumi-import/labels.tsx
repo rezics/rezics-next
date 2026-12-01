@@ -10,7 +10,7 @@ import type {
   BangumiTag,
 } from './contract';
 import { newCommandKey } from './contract';
-import { BangumiAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { bangumiFailureLabel } from './meaning';
 import type { BangumiVisit } from './visit';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -506,7 +506,7 @@ export function BangumiLabelAdoption({
         {!current.pages.length ? <p className="text-sm">{m.library_bangumi_label_not_loaded()}</p> : null}
         <div className="flex flex-wrap gap-3">
           {!current.pages.length ? (
-            <BangumiAction
+            <ImportAction
               type="button"
               disabled={disabled || current.busy || held}
               onClick={() => void loadTags(failedTagRead?.after ?? -1)}
@@ -516,51 +516,51 @@ export function BangumiLabelAdoption({
                 : failedTagRead
                   ? m.library_import_page_retry()
                   : m.library_bangumi_label_load_tags()}
-            </BangumiAction>
+            </ImportAction>
           ) : (
-            <BangumiAction
+            <ImportAction
               type="button"
               variant="outline"
               disabled={disabled || current.busy || held}
               onClick={() => void loadTags(failedTagRead?.after === -1 ? failedTagRead.after : -1)}
             >
               {failedTagRead?.after === -1 ? m.library_import_page_retry() : m.library_bangumi_label_refresh_tags()}
-            </BangumiAction>
+            </ImportAction>
           )}
           {page?.next !== null && page?.next !== undefined ? (
-            <BangumiAction
+            <ImportAction
               type="button"
               variant="outline"
               disabled={disabled || current.busy || held}
               onClick={() => void loadTags(failedTagRead?.after === page.next ? failedTagRead.after : page.next!)}
             >
               {failedTagRead?.after === page.next ? m.library_import_page_retry() : m.library_bangumi_label_next_page()}
-            </BangumiAction>
+            </ImportAction>
           ) : null}
           {failedTagRead && failedTagRead.after !== -1 && failedTagRead.after !== page?.next ? (
-            <BangumiAction
+            <ImportAction
               type="button"
               variant="outline"
               disabled={disabled || current.busy || held}
               onClick={() => void loadTags(failedTagRead.after)}
             >
               {m.library_import_page_retry()}
-            </BangumiAction>
+            </ImportAction>
           ) : null}
           {current.pages.length > 1 ? (
-            <BangumiAction
+            <ImportAction
               type="button"
               variant="outline"
               disabled={current.pageIndex === 0}
               onClick={() => update((state) => ({ ...state, pageIndex: Math.max(0, state.pageIndex - 1) }))}
             >
               {m.library_bangumi_label_previous_page()}
-            </BangumiAction>
+            </ImportAction>
           ) : null}
           {held ? (
-            <BangumiAction type="button" disabled={disabled || current.busy} onClick={() => void retry()}>
+            <ImportAction type="button" disabled={disabled || current.busy} onClick={() => void retry()}>
               {m.library_bangumi_label_retry_original()}
-            </BangumiAction>
+            </ImportAction>
           ) : null}
         </div>
         {failedTagRead?.readFailure ? <p role="status">{m.library_import_page_read_failed()}</p> : null}
@@ -619,7 +619,7 @@ export function BangumiLabelAdoption({
                               }))
                             }
                           />
-                          <BangumiAction
+                          <ImportAction
                             type="button"
                             variant="outline"
                             disabled={
@@ -642,7 +642,7 @@ export function BangumiLabelAdoption({
                             {m.library_bangumi_label_use_new_name({
                               name: current.newNames[tag.index] ?? tag.proposedName ?? '',
                             })}
-                          </BangumiAction>
+                          </ImportAction>
                           <label
                             className="block text-sm font-medium"
                             htmlFor={`bangumi-label-query-${ordinal}-${tag.index}`}
@@ -665,7 +665,7 @@ export function BangumiLabelAdoption({
                               }));
                             }}
                           />
-                          <BangumiAction
+                          <ImportAction
                             type="button"
                             variant="outline"
                             disabled={disabled || current.busy || held || (selectedCount >= 16 && !target)}
@@ -674,7 +674,7 @@ export function BangumiLabelAdoption({
                             {current.searchState[tag.index] === 'unavailable'
                               ? m.library_import_page_retry()
                               : m.library_bangumi_label_search_owned()}
-                          </BangumiAction>
+                          </ImportAction>
                           {current.searchState[tag.index] === 'loaded' && current.options[tag.index]?.length === 0 ? (
                             <p>{m.library_bangumi_label_no_owned_labels()}</p>
                           ) : null}
@@ -682,7 +682,7 @@ export function BangumiLabelAdoption({
                             <ul className="space-y-2">
                               {current.options[tag.index]!.map((label) => (
                                 <li key={label.id}>
-                                  <BangumiAction
+                                  <ImportAction
                                     type="button"
                                     variant="outline"
                                     disabled={disabled || current.busy || held || (selectedCount >= 16 && !target)}
@@ -697,7 +697,7 @@ export function BangumiLabelAdoption({
                                       name: label.name,
                                       revision: label.revision,
                                     })}
-                                  </BangumiAction>
+                                  </ImportAction>
                                 </li>
                               ))}
                             </ul>
@@ -722,13 +722,13 @@ export function BangumiLabelAdoption({
           </div>
         ) : null}
         {current.mappings && Object.keys(current.mappings).length ? (
-          <BangumiAction
+          <ImportAction
             type="button"
             disabled={disabled || current.busy || held || !current.custody}
             onClick={() => void reviewLabels()}
           >
             {current.busy ? m.library_bangumi_label_reviewing() : m.library_bangumi_label_review_mapping()}
-          </BangumiAction>
+          </ImportAction>
         ) : null}
         {current.labels ? (
           <section className="space-y-3 rounded-md border p-3" aria-labelledby={`bangumi-label-review-${ordinal}`}>
@@ -780,22 +780,22 @@ export function BangumiLabelAdoption({
               <p role="status">{m.library_bangumi_label_mapping_changed_needs_review()}</p>
             ) : null}
             {!current.labels.confirmed ? (
-              <BangumiAction
+              <ImportAction
                 type="button"
                 disabled={disabled || current.busy || held || !current.labels.review.subject || !exactSelection}
                 onClick={() => void applyLabels()}
               >
                 {current.busy ? m.library_bangumi_label_applying() : m.library_bangumi_label_confirm_exact()}
-              </BangumiAction>
+              </ImportAction>
             ) : null}
             {current.labels.confirmed && retryableResults ? (
-              <BangumiAction
+              <ImportAction
                 type="button"
                 disabled={disabled || current.busy || held}
                 onClick={() => void applyLabels(undefined, true)}
               >
                 {current.busy ? m.library_bangumi_label_applying() : m.library_bangumi_label_retry_failed()}
-              </BangumiAction>
+              </ImportAction>
             ) : null}
           </section>
         ) : null}
@@ -803,7 +803,7 @@ export function BangumiLabelAdoption({
         {current.labels?.review.subject ? (
           <section className="space-y-2 rounded-md border p-3">
             <h5 className="font-medium">{m.library_bangumi_label_current_assignments()}</h5>
-            <BangumiAction
+            <ImportAction
               type="button"
               variant="outline"
               disabled={disabled || current.busy || held || current.assignmentState === 'loading'}
@@ -814,7 +814,7 @@ export function BangumiLabelAdoption({
                 : current.assignmentState === 'unavailable'
                   ? m.library_import_page_retry()
                   : m.library_bangumi_label_read_assignments()}
-            </BangumiAction>
+            </ImportAction>
             {current.assignmentState === 'unavailable' ? (
               <p role="status">{m.library_bangumi_label_assignments_unavailable()}</p>
             ) : null}

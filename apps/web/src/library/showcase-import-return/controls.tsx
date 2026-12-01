@@ -1,5 +1,5 @@
 import { m } from '../../paraglide/messages.js';
-import { VndbAction } from '../personal-list-import/controls';
+import { ImportAction } from '../../features/import-review/controls';
 import type { ShelfLayout, ShelfSize } from '../shelf-params';
 import type { ImportLibrarySnapshot } from './browser';
 
@@ -28,36 +28,41 @@ export function ImportLibraryPageControls({
   return (
     <nav aria-label={m.library_vndb_browse_navigation()} className="flex flex-wrap gap-3">
       {!visible && !failed ? (
-        <VndbAction type="button" variant="outline" disabled={disabled} aria-busy={busy} onClick={actions.onRead}>
+        <ImportAction type="button" variant="outline" disabled={disabled} aria-busy={busy} onClick={actions.onRead}>
           {busy ? m.library_vndb_library_loading() : m.library_vndb_library_refresh()}
-        </VndbAction>
+        </ImportAction>
       ) : null}
       {failed ? (
-        <VndbAction type="button" disabled={disabled} onClick={actions.onRetry ?? actions.onRead}>
+        <ImportAction type="button" disabled={disabled} onClick={actions.onRetry ?? actions.onRead}>
           {m.library_vndb_browse_retry()}
-        </VndbAction>
+        </ImportAction>
       ) : null}
       {visible ? (
         <>
           {snapshot.previous !== undefined ? (
-            <VndbAction type="button" variant="outline" disabled={disabled || !!failed} onClick={actions.onPrevious}>
+            <ImportAction type="button" variant="outline" disabled={disabled || !!failed} onClick={actions.onPrevious}>
               {m.library_vndb_browse_previous()}
-            </VndbAction>
+            </ImportAction>
           ) : null}
           {visible.page.next !== null ? (
-            <VndbAction type="button" disabled={disabled || !!failed} onClick={actions.onNext}>
+            <ImportAction type="button" disabled={disabled || !!failed} onClick={actions.onNext}>
               {m.library_vndb_browse_next()}
-            </VndbAction>
+            </ImportAction>
           ) : null}
-          <VndbAction type="button" variant="outline" disabled={disabled} onClick={actions.onRefresh ?? actions.onRead}>
+          <ImportAction
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            onClick={actions.onRefresh ?? actions.onRead}
+          >
             {m.library_vndb_browse_refresh()}
-          </VndbAction>
+          </ImportAction>
         </>
       ) : null}
       {visible || failed ? (
-        <VndbAction type="button" variant="outline" disabled={disabled} onClick={actions.onRestart ?? actions.onRead}>
+        <ImportAction type="button" variant="outline" disabled={disabled} onClick={actions.onRestart ?? actions.onRead}>
           {m.library_vndb_browse_restart()}
-        </VndbAction>
+        </ImportAction>
       ) : null}
     </nav>
   );
@@ -84,7 +89,7 @@ export function ImportLibraryDisplayControls({
         <legend className="text-sm font-medium">{m.library_layout()}</legend>
         <div className="flex flex-wrap gap-2">
           {(['list', 'grid', 'table'] as const).map((choice) => (
-            <VndbAction
+            <ImportAction
               key={choice}
               type="button"
               variant={layout === choice ? 'default' : 'outline'}
@@ -96,7 +101,7 @@ export function ImportLibraryDisplayControls({
                 : choice === 'grid'
                   ? m.library_layout_grid()
                   : m.library_layout_table()}
-            </VndbAction>
+            </ImportAction>
           ))}
         </div>
       </fieldset>
@@ -105,7 +110,7 @@ export function ImportLibraryDisplayControls({
           <legend className="text-sm font-medium">{m.library_size()}</legend>
           <div className="flex flex-wrap gap-2">
             {(['s', 'm', 'l'] as const).map((choice) => (
-              <VndbAction
+              <ImportAction
                 key={choice}
                 type="button"
                 variant={size === choice ? 'default' : 'outline'}
@@ -117,7 +122,7 @@ export function ImportLibraryDisplayControls({
                   : choice === 'm'
                     ? m.library_size_medium()
                     : m.library_size_large()}
-              </VndbAction>
+              </ImportAction>
             ))}
           </div>
         </fieldset>

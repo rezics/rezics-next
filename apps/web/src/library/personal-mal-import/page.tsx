@@ -26,8 +26,8 @@ import {
   type MalUnknown,
 } from './contract';
 import { MalConfirmPage, scoreConsentKey } from './confirm';
-import { MalAction } from './controls';
-import { MalDeparture } from './departure';
+import { ImportAction } from '../../features/import-review/controls';
+import { ImportDeparture } from '../../features/import-review/departure';
 import { malFailureLabel, malVoteReadKey } from './meaning';
 import { useMalImportPort } from './port';
 import { MalResultPage } from './results';
@@ -758,9 +758,9 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
       {unknownCommand ? (
         <div className="space-y-2 rounded-md border p-3" role="group" aria-label={m.library_mal_uncertain()}>
           <p>{m.library_mal_retry_original_help()}</p>
-          <MalAction type="button" disabled={busy} onClick={() => void retryUnknown()}>
+          <ImportAction type="button" disabled={busy} onClick={() => void retryUnknown()}>
             {m.library_mal_retry_command()}
-          </MalAction>
+          </ImportAction>
         </div>
       ) : null}
       {pageFailure && !unknownCommand ? <ImportPageReadRecovery busy={locked} onRetry={retryPage} /> : null}
@@ -890,9 +890,9 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
         </div>
       ) : null}
       {stage === 'review' && result ? (
-        <MalAction type="button" onClick={() => setStage('results')}>
+        <ImportAction type="button" onClick={() => setStage('results')}>
           {m.library_mal_label_results()}
-        </MalAction>
+        </ImportAction>
       ) : null}
       {page ? (
         <ImportDetails title={m.library_import_retained()}>
@@ -904,7 +904,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
         </ImportDetails>
       ) : null}
       {uploadId.current ? (
-        <MalAction
+        <ImportAction
           type="button"
           variant="outline"
           disabled={locked}
@@ -923,15 +923,23 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
           }}
         >
           {m.library_mal_label_cancel()}
-        </MalAction>
+        </ImportAction>
       ) : null}
       {uploadId.current ? (
-        <MalAction type="button" variant="outline" disabled={locked} onClick={() => void discard()}>
+        <ImportAction type="button" variant="outline" disabled={locked} onClick={() => void discard()}>
           {m.library_mal_discard()}
-        </MalAction>
+        </ImportAction>
       ) : null}
       {stage !== 'results' ? <ImportReturn /> : null}
-      <MalDeparture active={!!uploadId.current} locked={locked} onDiscard={() => void discard()} />
+      <ImportDeparture
+        title={m.library_mal_leave_title()}
+        description={locked ? m.library_mal_leave_pending() : m.library_mal_leave_help()}
+        stayLabel={m.library_mal_stay()}
+        leaveLabel={m.library_mal_leave()}
+        active={!!uploadId.current}
+        locked={locked}
+        onDiscard={() => void discard()}
+      />
     </main>
   );
 }

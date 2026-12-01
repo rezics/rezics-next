@@ -4,7 +4,7 @@ import { ImportDetails, ImportUploadPanel } from '../personal-list-import/presen
 import { useId, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { MAL_ROWS, MAL_UPLOAD_BYTES, MAL_UPLOADS } from './contract';
-import { MalAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { Input } from '@rezics/ui/shadcn/input';
 
 export function MalUploadForm({
@@ -40,9 +40,9 @@ export function MalUploadForm({
       <p className="max-w-prose">{m.library_mal_intro()}</p>
       <ImportUploadPanel
         action={
-          <MalAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
+          <ImportAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
             {busy ? m.library_mal_uploading() : m.library_mal_upload()}
-          </MalAction>
+          </ImportAction>
         }
       >
         <ImportFileField
@@ -89,9 +89,9 @@ export function MalRetainedUpload({ busy, onOpen }: { busy: boolean; onOpen: (id
           autoComplete="off"
           disabled={busy}
         />
-        <MalAction type="submit" disabled={busy}>
+        <ImportAction type="submit" disabled={busy}>
           {m.library_mal_label_reopen()}
-        </MalAction>
+        </ImportAction>
       </form>
     </ImportDetails>
   );

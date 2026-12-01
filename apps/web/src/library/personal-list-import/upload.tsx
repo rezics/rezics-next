@@ -1,7 +1,7 @@
 import { ImportFileField } from '../../features/import-review/file-field';
 import { useEffect, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { VndbAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { ImportUploadPanel } from './presentation';
 
 export function VndbUploadForm({
@@ -59,9 +59,9 @@ export function VndbUploadForm({
       </div>
       <ImportUploadPanel
         action={
-          <VndbAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
+          <ImportAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
             {busy ? m.library_vndb_uploading() : m.library_vndb_upload()}
-          </VndbAction>
+          </ImportAction>
         }
       >
         <ImportFileField
