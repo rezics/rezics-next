@@ -1,4 +1,7 @@
+import type { SubjectRead } from '@rezics/client';
+import { CoverCard } from '@rezics/ui/cover-card';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@rezics/ui/shadcn/carousel';
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
@@ -25,7 +28,8 @@ const topics = {
   travel: 'Travel',
 } as const;
 
-export type SampleBookWork = SampleWork & { subjectId: string; coverMedia?: string };
+type SampleBookCover = NonNullable<NonNullable<SubjectRead['summary']>['cover']>;
+export type SampleBookWork = SampleWork & { subjectId: string; cover: SampleBookCover | null };
 
 type Book = Pick<SampleWork, 'id' | 'title' | 'creator' | 'summary'> & {
   topic: keyof typeof topics;
@@ -130,15 +134,37 @@ const books: readonly Book[] = [
   },
 ];
 
-const works = books.map(({ topic, cover, ...book }, index): SampleBookWork => {
-  const coverMedia = cover ? `0193c000-0000-7000-8000-${String(cover).padStart(12, '0')}` : undefined;
+function bookCover(number: number): SampleBookCover {
+  const media = `0193c000-0000-7000-8000-${String(number).padStart(12, '0')}`;
+  return {
+    media,
+    width: 640,
+    height: 896,
+    variants: [
+      { format: 'webp', width: 320 },
+      { format: 'webp', width: 640 },
+    ],
+    placeholder: { thumbhash: '', color: '#293242' },
+    focalPoint: null,
+    credit: {
+      rightsHolder: 'REZICS preview artwork',
+      license: 'Unspecified',
+      obligations: [],
+      via: { name: 'Sample book illustration', url: coverSrc(media, 'webp', 640) },
+    },
+  };
+}
+
+const works = books.map(({ topic, cover: coverNumber, ...book }, index): SampleBookWork => {
+  const cover = coverNumber === undefined ? null : bookCover(coverNumber);
   return {
     ...book,
     subjectId: `0193c200-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+    cover,
     intent: topic,
     category: topics[topic],
     modes: [],
-    ...(coverMedia ? { art: coverSrc(coverMedia, 'webp', 320), coverMedia } : {}),
+    ...(cover ? { art: coverSrc(cover.media, 'webp', 320) } : {}),
   };
 });
 const byId = new Map(works.map((work) => [work.id, work]));
@@ -165,20 +191,40 @@ function bookEntries(...ids: string[]): SampleEntry[] {
   return sampleEntries(ids.map((id) => byId.get(id)!));
 }
 
-lists.set('works/new', { title: 'New arrivals', entries: bookEntries('orchard', 'paper-boats', 'wind') });
+lists.set('works/new', {
+  title: 'New arrivals',
+  entries: bookEntries(
+    'orchard',
+    'paper-boats',
+    'wind',
+    'lantern',
+    'tidebound',
+    'garden',
+    'lighthouse',
+    'quiet-harbours',
+  ),
+});
 lists.set('works/updates', {
   title: 'Serial updates',
   entries: [
     { work: byId.get('after-midnight')!, note: 'Chapter 8 · The Last Ferry' },
     { work: byId.get('letters')!, note: 'Chapter 5 · The Old Mailbox' },
+    { work: byId.get('tidebound')!, note: 'Chapter 6 · The Undelivered Letter' },
+    { work: byId.get('paper-boats')!, note: 'Chapter 4 · The Photograph' },
+    { work: byId.get('lantern')!, note: 'Chapter 3 · An Open Door' },
+    { work: byId.get('wind')!, note: 'Chapter 7 · The Next Port' },
+    { work: byId.get('quiet-harbours')!, note: 'Chapter 10 · The New Coastline' },
   ],
 });
 lists.set('works/short', {
   title: 'Read in one evening',
   description: 'Completed works under 30,000 words.',
-  entries: bookEntries('repairs', 'lighthouse', 'garden'),
+  entries: bookEntries('repairs', 'lighthouse', 'garden', 'islands', 'orchard', 'wind', 'paper-boats'),
 });
-lists.set('works/finished', { title: 'Completed picks', entries: bookEntries('islands', 'orchard', 'quiet-harbours') });
+lists.set('works/finished', {
+  title: 'Completed picks',
+  entries: bookEntries('islands', 'orchard', 'garden', 'repairs', 'lighthouse', 'paper-boats', 'wind'),
+});
 lists.set('collections/way-home', {
   title: 'The Way Home',
   description: 'Three ways of going home, chosen by a reader.',
@@ -228,6 +274,74 @@ function bookDetailPath(work: SampleWork): string {
   return `works/book/${work.id}`;
 }
 
+function BookCover({ work, href }: { work: SampleWork; href?: string | undefined }) {
+  const book = byId.get(work.id);
+  return (
+    <CoverCard
+      {...(href ? { href } : {})}
+      density="large"
+      cover={{
+        subject: { id: book?.subjectId ?? work.id, title: work.title, types: ['schema:Book'], byline: work.creator },
+        cover: book?.cover ?? null,
+        src: coverSrc,
+      }}
+      title={work.title}
+      titleLang="en"
+      secondary={work.creator}
+    />
+  );
+}
+
+function BookCatalogueResults({ entries }: { entries: readonly SampleEntry[] }) {
+  return (
+    <ul
+      role="list"
+      aria-label="Book results"
+      className="grid grid-cols-2 gap-4 @md:grid-cols-3 @2xl:grid-cols-4 @5xl:grid-cols-5"
+    >
+      {entries.map(({ work, href }) => (
+        <li
+          key={work.id}
+          id={sampleWorkAnchor(work.id)}
+          tabIndex={-1}
+          className="min-w-0 focus:outline-2 focus:outline-ring"
+        >
+          <BookCover work={work} href={href} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function BookTabCarousel({
+  works,
+  label,
+  hrefFor,
+}: {
+  works: readonly SampleWork[];
+  label: string;
+  hrefFor: (work: SampleWork) => string;
+}) {
+  return (
+    <Carousel aria-label={label} className="min-w-0" opts={{ align: 'start' }}>
+      <div className="mb-2 flex justify-end gap-2">
+        <CarouselPrevious className="static m-0" aria-label="Previous books" />
+        <CarouselNext className="static m-0" aria-label="Next books" />
+      </div>
+      <CarouselContent className="-ml-3 py-1 @md:-ml-4">
+        {works.map((work) => (
+          <CarouselItem
+            key={work.id}
+            className="basis-[44%] pl-3 @md:basis-1/3 @md:pl-4 @xl:basis-1/4 @3xl:basis-1/5 @5xl:basis-1/6"
+          >
+            <BookCover work={work} href={hrefFor(work)} />
+          </CarouselItem>
+        ))}
+      </CarouselContent>
+    </Carousel>
+  );
+}
+
 type RenderBookOverview = (work: SampleBookWork) => ReactNode;
 
 function BookDetail({
@@ -244,7 +358,7 @@ function BookDetail({
     <div className="zone-sample-reading">
       <Button nativeButton={false} render={<a href={back} role="link" />} variant="link">
         <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-        Back to Books index
+        Back to Books catalogue
       </Button>
       <p className="text-muted-foreground mb-4 text-sm">
         {work.creator} · {work.category}
@@ -263,12 +377,33 @@ function BookDetail({
 
 export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZone {
   const pages = new Map<string, SamplePage>([
-    ['', { title: home.title, render: (visit) => <DiscoveryHome data={home} visit={visit} /> }],
+    [
+      '',
+      {
+        title: home.title,
+        render: (visit) => (
+          <DiscoveryHome
+            data={home}
+            visit={visit}
+            renderTabWorks={(works, label, hrefFor) => (
+              <BookTabCarousel works={works} label={label} hrefFor={hrefFor} />
+            )}
+          />
+        ),
+      },
+    ],
     [
       catalogue.path,
       {
         title: catalogue.title,
-        render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} detailPath={bookDetailPath} />,
+        render: (visit) => (
+          <SampleCataloguePage
+            catalogue={catalogue}
+            visit={visit}
+            detailPath={bookDetailPath}
+            results={BookCatalogueResults}
+          />
+        ),
       },
     ],
   ]);

@@ -232,8 +232,8 @@ describe('Storybook catalogue', () => {
   test('surfaces current directories, named sites and the shared discovery card from Overview', async () => {
     const { entries } = readIndex(resolve(output, 'index.json'));
     const startPoints = [
-      ['Books index', 'pages-books-catalogue--anonymous-browse', 'Zones/Books', 'Index'],
-      ['Anime index', 'zones-candidates-anime--index', 'Zones/Anime', 'Index'],
+      ['Books catalogue', 'pages-books-catalogue--anonymous-browse', 'Zones/Books', 'Catalogue'],
+      ['Anime catalogue', 'zones-candidates-anime--index', 'Zones/Anime', 'Catalogue'],
       ['Realm directory', 'zones-realm-directory--public-home', 'Realms/Directory/Browse Realms', 'Home'],
       ['Zone directory', 'zones-zone-directory--public-home', 'Zones/Directory/Browse Zones', 'Home'],
       [
@@ -271,7 +271,13 @@ describe('Storybook catalogue', () => {
       expect(entries[id!]?.tags, id).toContain('dev');
     }
     for (const [title, entry] of firstVisible) {
-      if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(['Home', 'Index'], title).toContain(entry.name);
+      if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(['Home', 'Catalogue'], title).toContain(entry.name);
+    }
+    for (const [family, title] of [
+      ['software', 'Software'],
+      ['game', 'Game'],
+    ] as const) {
+      expect(entries[`zones-${family}--catalogue`]).toMatchObject({ title: `Zones/${title}`, name: 'Catalogue' });
     }
     for (const id of ['realms-readers-across-languages--boards', 'realms-readers-across-languages--catalogue']) {
       expect(entries[id], id).toMatchObject({ title: 'Realms/Realm - Readers Across Languages' });

@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 import { ReviewContextDetails } from './review-context-details';
 import { localizedLabel, SubjectMeta } from './results';
-import type { SpaceEntryRow } from './space-entry/contract';
 import { SpaceEntryAvatar } from './space-entry/presentation';
-import { SpaceEntryControls } from './space-entry/controls';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
 import { m } from '../paraglide/messages.js';
@@ -261,12 +259,10 @@ function SpaceRow({
   kind,
   locale,
   actions,
-  entry,
 }: {
   id: string;
   summary: PublicSpaceSummary;
   actions?: ReactNode;
-  entry?: SpaceEntryRow | undefined;
   kind: string;
   locale: string;
 }) {
@@ -286,21 +282,7 @@ function SpaceRow({
           />
         ) : undefined
       }
-      actions={
-        actions ?? (
-          <SpaceEntryControls
-            id={id}
-            row={entry}
-            locale={locale}
-            returnTo={
-              typeof window === 'undefined'
-                ? `/${locale}/search`
-                : window.location.pathname + window.location.search + window.location.hash
-            }
-          />
-        )
-      }
-
+      actions={actions}
       href={discoverySpaceHref(summary.address, locale)}
       context={
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -329,12 +311,10 @@ export function DiscoveryPublicRow({
   subjectHrefFor,
   actions,
   memberKindLabel,
-  entry,
   targetTypes,
 }: {
   actions?: ReactNode;
   memberKindLabel?: ((type: string) => string) | undefined;
-  entry?: SpaceEntryRow | undefined;
   hit: PublicDiscoveryHit;
   kind: string;
   locale: string;
@@ -368,6 +348,6 @@ export function DiscoveryPublicRow({
         />
       );
     case 'space':
-      return <SpaceRow id={id} summary={summary.value} kind={kind} locale={locale} actions={actions} entry={entry} />;
+      return <SpaceRow id={id} summary={summary.value} kind={kind} locale={locale} actions={actions} />;
   }
 }

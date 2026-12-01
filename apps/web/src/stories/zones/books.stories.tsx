@@ -36,11 +36,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Index: Story = {
+  name: 'Catalogue',
   ...zonePreviewState('works', 'All Books'),
   parameters: { __id: 'pages-books-catalogue--anonymous-browse' },
 };
 export const Home: Story = {};
 export const IndexBookReturn: Story = {
+  name: 'Catalogue Book Return',
   tags: ['!dev', 'interaction'],
   args: { path: 'works', search: 'q=harbours' },
   play: async ({ canvasElement }) => {
@@ -54,12 +56,14 @@ export const IndexBookReturn: Story = {
     const title = 'The Quiet Harbours Atlas';
     const zonePath = `/${getLocale()}/zones/preview/books`;
     await heading('All Books');
-    const book = canvas.getByRole('link', { name: title });
+    const results = within(canvas.getByRole('list', { name: 'Book results' }));
+    const book = results.getByRole('link', { name: title });
+    expect(results.getByRole('listitem').querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', '5:7');
     expect(book).toHaveAttribute('href', `${zonePath}/works/book/quiet-harbours?q=harbours`);
     await follow(book);
     await heading(title);
 
-    const back = canvas.getByRole('link', { name: 'Back to Books index' });
+    const back = canvas.getByRole('link', { name: 'Back to Books catalogue' });
     expect(back).toHaveAttribute('href', `${zonePath}/works?q=harbours#entry-work-quiet-harbours`);
     await follow(back);
     await heading('All Books');
@@ -72,6 +76,33 @@ export const IndexBookReturn: Story = {
     const zone = within(canvas.getByRole('region', { name: 'Books Zone sample' }));
     await follow(zone.getByRole('link', { name: 'Books' }));
     await heading('Books');
+  },
+};
+export const HomeTabCarousel: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tabs = within(await canvas.findByRole('tablist', { name: 'Discover' }));
+    expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'New arrivals',
+      'Serial updates',
+      'Short reads',
+      'Completed picks',
+    ]);
+    const newBooks = within(canvas.getByRole('region', { name: 'New arrivals' }));
+    const first = newBooks.getAllByRole('group')[0]!;
+    const next = newBooks.getByRole('button', { name: 'Next books' });
+    await waitFor(() => expect(next).toBeEnabled());
+    const start = first.getBoundingClientRect().left;
+    await userEvent.click(next);
+    await waitFor(() => expect(first.getBoundingClientRect().left).toBeLessThan(start - 8));
+
+    await userEvent.click(tabs.getByRole('tab', { name: 'Serial updates' }));
+    const updates = within(await canvas.findByRole('region', { name: 'Serial updates' }));
+    await userEvent.click(updates.getByRole('link', { name: 'The Midnight Train' }));
+    const results = within(await canvas.findByRole('list', { name: 'Book results' }));
+    expect(results.getAllByRole('listitem')).toHaveLength(1);
+    expect(results.getByRole('link', { name: 'The Midnight Train' })).toBeVisible();
   },
 };
 export const SerialUpdates: Story = {

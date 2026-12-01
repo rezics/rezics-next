@@ -19,7 +19,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Browse the Anime index and subject pages using illustrated development data. The Zone menu opens the film, TV series and release catalogues. Home collects works by broadcast quarter and status.',
+          'Browse the Anime catalogue and subject pages using illustrated development data. The Zone menu opens the film, TV series and release catalogues. Home collects works by broadcast quarter and status.',
       },
     },
   },
@@ -40,6 +40,7 @@ async function catalogue(canvasElement: HTMLElement) {
 }
 
 export const Index: Story = {
+  name: 'Catalogue',
   args: { path: cataloguePath },
   play: async ({ canvasElement }) => {
     const works = await catalogue(canvasElement);
@@ -113,6 +114,7 @@ export const NavigationInteraction: Story = {
 };
 
 export const IndexReadingJourney: Story = {
+  name: 'Catalogue Reading Journey',
   tags: ['!dev', 'interaction'],
   args: { path: cataloguePath },
   play: async ({ canvasElement }) => {

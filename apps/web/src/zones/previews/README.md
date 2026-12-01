@@ -6,6 +6,9 @@ tab group defaults to Trending and also includes Popular, New and Updated. Each 
 items in its own authored fixture order and opens that list's full sample route. The tab selection and
 the collection selection are independent URL parameters.
 
+Books uses the same discovery sections with a portrait cover carousel for New arrivals, Serial updates, Short reads and
+Completed picks. Each slide uses the same `CoverCard` as the Books catalogue and opens the relevant catalogue result.
+
 Topic shelves and the split feature show six items. At wide widths the split feature places its heading
 and action next to two columns of cards. The collection feature centres its heading above its own tabs
 and grid of up to twelve items. Software features mobile apps and gaming tools. Games features handheld

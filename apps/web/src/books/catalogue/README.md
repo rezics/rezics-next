@@ -88,8 +88,9 @@ In **Discover → Search → Book Results**, `pages-books-catalogue--complete-bo
 results through the same exact-type Search route. Each cursor replaces a window of up to 20 results.
 [Book Search result stories](../../stories/discover/search/book-results.stories.tsx)
 
-The illustrated **Zones → Books → Index** opens at `pages-books-catalogue--anonymous-browse`.
-Each result uses the shared Book overview for its supplied work. Returning restores the query, filters and result focus.
+The illustrated **Zones → Books → Catalogue** opens at `pages-books-catalogue--anonymous-browse`.
+The result grid uses the shared `CoverCard`, placing each portrait cover above the title and creator.
+Each opened work uses the shared Book overview. Returning restores the query, filters and result focus.
 [Books Zone stories](../../stories/zones/books.stories.tsx)
 
 The isolated `a-collection-review.ts` fake transport supplies eight invented Books, separate Series and Edition

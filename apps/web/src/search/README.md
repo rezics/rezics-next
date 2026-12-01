@@ -67,6 +67,12 @@ are independent controls. Search keeps the executed query and the availability a
 The Web [Retry-After parser](../kernel/retry-after.ts) and [wait hook](../kernel/use-retry-wait.ts) share the
 minimum-delay behavior with other page reads.
 
+The UI library's `SearchResultRow` owns subject result layout. The Web adapter supplies localized labels, covers,
+match evidence, facts and destinations. Account, collection, review and space results use the shared `ContentItem`
+with their admitted summaries. The results region supplies reader actions to those rows. Open the UI library's
+**Data Display → Search Result** for the primitive, or **Discover → Search → Result Components** in Web Storybook
+for each result kind rendered directly from synthetic data.
+
 ## Page presets
 
 The current admitted page can register a header search preset with its display scope, local Search action and

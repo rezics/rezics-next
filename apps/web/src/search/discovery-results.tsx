@@ -1,10 +1,6 @@
-import { AccountBiography } from './account-context/biography';
 import type { ReactNode } from 'react';
-import { Cover } from '@rezics/ui/cover';
-import { ContentItem } from '@rezics/ui/content-item';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
@@ -14,16 +10,19 @@ import {
   discoveryKey,
   isAccountHit,
   isPublicDiscoveryHit,
-  type AccountDiscoverySummary,
   type DiscoveryCreditMatch,
   type DiscoveryViewerFact,
   type DiscoveryViewerQuestion,
   type DiscoveryState,
   type DiscoveryHit,
 } from './discovery';
+import { AccountResultRow } from './discovery-account-row';
 import { DiscoveryPublicRow } from './discovery-public-rows';
+import { SpaceEntryControls } from './space-entry/controls';
 import { creditRoles } from './character-person';
 import { WorkContextView } from './work-context/view';
+
+export { discoveryAccountHref } from './discovery-account-row';
 
 function messageOptions(locale?: string) {
   return locale === undefined ? {} : { locale: locales.find((value) => value === locale) ?? 'en' };
@@ -109,69 +108,6 @@ function ViewerFactsRow({
     <div data-slot="discovery-viewer-facts" className="ml-6 rounded-md border px-3 py-2 text-sm text-muted-foreground">
       {labels.join(' · ')}
     </div>
-  );
-}
-
-/** Only a current native handle can address the supported public account route. */
-export function discoveryAccountHref(account: AccountDiscoverySummary, locale: string): string | undefined {
-  return account.handle && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(account.handle)
-    ? `/${encodeURIComponent(locale)}/@${encodeURIComponent(account.handle)}`
-    : undefined;
-}
-
-function AccountRow({
-  account,
-  kind,
-  locale,
-  subjectHrefFor,
-}: {
-  account: AccountDiscoverySummary;
-  kind: string;
-  locale: string;
-  subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
-}) {
-  const options = messageOptions(locale);
-  const title =
-    account.displayName || (account.handle ? `@${account.handle}` : m.discovery_unnamed_account({}, options));
-  const href = discoveryAccountHref(account, locale);
-  const verified = account.verifiedAgent;
-  return (
-    <ContentItem
-      as="div"
-      data-discovery-account={account.id}
-      title={title}
-      {...(href !== undefined ? { href } : {})}
-      visual={
-        <div className="w-[72px] sm:w-24">
-          <Cover
-            subject={{ id: account.id, title, types: [] }}
-            cover={account.avatar}
-            ratio="1:1"
-            size="fill"
-            src={coverSrc}
-            decorative
-          />
-        </div>
-      }
-      metadata={
-        <div className="min-w-0 space-y-1">
-          <p className="text-sm text-muted-foreground">{kind}</p>
-          {account.handle && <p className="break-words text-sm text-muted-foreground">@{account.handle}</p>}
-          <AccountBiography account={account} locale={locale} />
-          {verified && (
-            <a
-              className="text-primary underline underline-offset-4"
-              href={
-                subjectHrefFor?.({ id: verified.id, label: verified.label }) ??
-                subjectHref({ id: verified.id, label: verified.label }, locale).href
-              }
-            >
-              {m.discovery_verified_as({ name: verified.label }, options)}
-            </a>
-          )}
-        </div>
-      }
-    />
   );
 }
 
@@ -313,27 +249,46 @@ export function DiscoveryResults({
           if (isAccountHit(hit))
             return (
               <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
-                <AccountRow account={hit.summary.value} kind={kind} locale={locale} subjectHrefFor={subjectHrefFor} />
+                <AccountResultRow
+                  account={hit.summary.value}
+                  kind={kind}
+                  locale={locale}
+                  subjectHrefFor={subjectHrefFor}
+                />
                 <div className="ml-6 empty:hidden">
                   <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
                   {renderPersonal?.(hit, hit.summary.value.displayName ?? hit.summary.value.handle ?? kind)}
                 </div>
               </li>
             );
-          if (isPublicDiscoveryHit(hit))
+          if (isPublicDiscoveryHit(hit)) {
+            const summary = hit.summary;
+            const actions =
+              summary.kind === 'space' || summary.kind === 'collection'
+                ? renderPersonal?.(hit, summary.value.title)
+                : undefined;
+            const entry =
+              summary.kind === 'space' && state.page.spaceEntries?.reader === null
+                ? state.page.spaceEntries.rows.find((row) => row.id === hit.key.id)
+                : undefined;
             return (
               <li key={discoveryKey(hit)} className="min-w-0 space-y-2">
                 <DiscoveryPublicRow
                   hit={hit}
                   actions={
-                    hit.summary.kind === 'space' || hit.summary.kind === 'collection'
-                      ? renderPersonal?.(hit, hit.summary.value.title)
-                      : undefined
-                  }
-                  entry={
-                    state.page.spaceEntries?.reader === null
-                      ? state.page.spaceEntries.rows.find((row) => row.id === hit.key.id)
-                      : undefined
+                    actions ??
+                    (summary.kind === 'space' ? (
+                      <SpaceEntryControls
+                        id={hit.key.id}
+                        row={entry}
+                        locale={locale}
+                        returnTo={
+                          typeof window === 'undefined'
+                            ? `/${locale}/search`
+                            : window.location.pathname + window.location.search + window.location.hash
+                        }
+                      />
+                    ) : undefined)
                   }
                   targetTypes={kinds}
                   kind={kind}
@@ -346,6 +301,7 @@ export function DiscoveryResults({
                 </div>
               </li>
             );
+          }
           const summary = hit.summary.value;
           const label = summary.label;
           const contextLists = hit.contexts

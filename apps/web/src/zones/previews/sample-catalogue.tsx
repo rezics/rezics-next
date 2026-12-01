@@ -1,8 +1,10 @@
+import type { ComponentType } from 'react';
 import {
   SampleEntries,
   SampleHeading,
   sampleEntries,
   sampleSectionAnchor,
+  type SampleEntry,
   type SampleLink,
   type SampleList,
   type SampleVisit,
@@ -84,11 +86,13 @@ export function SampleCataloguePage({
   visit,
   back,
   detailPath,
+  results: Results = SampleEntries,
 }: {
   catalogue: SampleCatalogue;
   visit: SampleVisit;
   back?: SampleLink;
   detailPath?: (work: SampleWork) => string;
+  results?: ComponentType<{ entries: readonly SampleEntry[] }>;
 }) {
   const result = catalogueWindow(catalogue, visit.query);
   const selection = result.selection();
@@ -153,7 +157,7 @@ export function SampleCataloguePage({
         </p>
         {search && <a href={action}>Clear filters</a>}
       </div>
-      {result.total ? <SampleEntries entries={entries} /> : <p>No works match these filters.</p>}
+      {result.total ? <Results entries={entries} /> : <p>No works match these filters.</p>}
       {result.pages > 1 && (
         <nav className="zone-sample-pages" aria-label="Result pages">
           <PageLinks result={result} catalogue={catalogue} visit={visit} />

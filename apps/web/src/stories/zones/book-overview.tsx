@@ -16,7 +16,6 @@ import { SubjectPage, type SubjectPageData } from '../../features/pages/subject'
 import { subjectPageMessages } from '../../features/pages/route-support';
 import { projectReadingDocument } from '../../features/pages/reading-overview';
 import definitions from '../../kernel/recorded/definitions-release.json';
-import { coverSrc } from '../../media/cover-src';
 import { PageVisitBinding } from '../../subject/page-visit-binding';
 import type { SampleBookWork } from '../../zones/previews/books';
 
@@ -39,7 +38,7 @@ const profileId = profileDigest(profile);
 
 /** Supply the listed sample work to the application's released Book overview. */
 export function sampleBookOverview(work: SampleBookWork): SubjectPageData {
-  const { subjectId: id, title, summary, coverMedia } = work;
+  const { subjectId: id, title, summary, cover } = work;
   const plan = planReads(platformRegistry, document as CompositionDocument, { subject: id, context });
   const read: SubjectRead = {
     subject: {
@@ -62,25 +61,7 @@ export function sampleBookOverview(work: SampleBookWork): SubjectPageData {
       types: [type, ...book.bases],
       label: { value: title, language: 'en' },
       creativeWork: true,
-      cover: coverMedia
-        ? {
-            media: coverMedia,
-            width: 640,
-            height: 896,
-            variants: [
-              { format: 'webp', width: 320 },
-              { format: 'webp', width: 640 },
-            ],
-            placeholder: { thumbhash: '', color: '#293242' },
-            focalPoint: null,
-            credit: {
-              rightsHolder: 'REZICS preview artwork',
-              license: 'Unspecified',
-              obligations: [],
-              via: { name: 'Sample book illustration', url: coverSrc(coverMedia, 'webp', 640) },
-            },
-          }
-        : null,
+      cover,
     },
     related: {},
     account: null,

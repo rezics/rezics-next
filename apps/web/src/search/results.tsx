@@ -10,8 +10,7 @@ import {
   type CoverRatio,
   type ListPresentation,
 } from '@rezics/ui/cover';
-import { ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
-import { ListRow, ListRowControl } from '@rezics/ui/list-row';
+import { SearchResultRow } from '@rezics/ui/search-result';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ItemDescription } from '@rezics/ui/shadcn/item';
@@ -200,7 +199,7 @@ export function MatchEvidenceView({ evidence, locale }: { evidence: MatchEvidenc
   );
 }
 
-/** Page-local ContentItem composition: visible title anchor, independent facts and a passive text preview. */
+/** Supplies localized subject data and destinations to the shared Search result layout. */
 export function ResultRow({
   as = 'li',
   hit,
@@ -243,12 +242,13 @@ export function ResultRow({
   const aliasLanguage = pickedAliases?.language;
   const aliases = pickedAliases?.aliases;
   return (
-    <ListRow
+    <SearchResultRow
       as={as}
+      title={title}
+      titleLang={label.lang}
+      href={subjectLink}
       forceOverlay={hit.storyOverlay ?? false}
-      className="flex min-w-0 items-start gap-3 py-3 sm:gap-4 sm:py-4"
-    >
-      <div data-content-item-slot="visual" className="shrink-0 [&_button]:relative [&_button]:z-10">
+      visual={
         <div
           data-slot="member-list-row-cover"
           className={listPresentation?.imageAspect === 'landscape' ? 'w-32 sm:w-48' : 'w-[72px] sm:w-24'}
@@ -262,99 +262,69 @@ export function ResultRow({
             {...(listPresentation ? { listPresentation } : {})}
           />
         </div>
-      </div>
-      <div
-        data-slot="item-content"
-        className="min-w-0 flex-1 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-x-4"
-      >
-        <div className="min-w-0 wrap-anywhere">
-          <ContentItemHeading
-            lang={label.lang}
-            dir="auto"
-            data-slot="member-list-row-title"
-            className="text-[17px] leading-snug font-semibold sm:text-lg md:text-xl"
-          >
-            <ContentItemTitleLink
-              href={subjectLink}
-              lang={label.lang}
-              data-slot="list-row-link"
-              className="block after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
-            >
-              <span className="line-clamp-2 sm:line-clamp-1">{title}</span>
-            </ContentItemTitleLink>
-          </ContentItemHeading>
-          <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
-          {typeName.text || date !== undefined || aliases?.length || facts.length > 0 ? (
-            <ListRowControl
-              data-content-item-slot="metadata"
-              className="mt-2 flex min-w-0 flex-col gap-1 text-sm text-muted-foreground"
-            >
-              <SubjectMeta type={typeName} year={date?.year} date={date} dateLabel={dateLabel} locale={locale} />
-              {aliases?.length ? (
-                <p data-slot="search-result-aliases" lang={aliasLanguage} dir="auto" className="line-clamp-2">
-                  {aliases.join(' · ')}
-                </p>
-              ) : null}
-              {facts.length > 0 ? (
-                <p data-slot="member-list-row-facts">
-                  <MetaLine
-                    items={facts.map((fact, index) => (
-                      <span
-                        key={index}
-                        lang={fact.lang}
-                        dir="auto"
-                        data-property={fact.property}
-                        className={
-                          badgeProperties.includes(fact.property)
-                            ? 'rounded-sm bg-muted px-1.5 py-0.5 text-xs tabular-nums'
-                            : undefined
-                        }
-                      >
-                        {facts.findIndex((value) => value.property === fact.property) === index &&
-                        fact.propertyLabel.text ? (
-                          <span lang={fact.propertyLabel.lang}>{fact.propertyLabel.text}: </span>
-                        ) : null}
-                        {fact.id ? (
-                          <a
-                            className={cn(
-                              buttonVariants({ variant: 'link' }),
-                              'h-auto min-h-7 max-w-full justify-start whitespace-normal text-start underline',
-                            )}
-                            href={
-                              subjectHrefFor?.({ id: fact.id, label: fact.text }) ??
-                              subjectHref({ id: fact.id, label: fact.text }, locale).href
-                            }
-                          >
-                            {fact.text}
-                          </a>
-                        ) : (
-                          fact.text
-                        )}
-                      </span>
-                    ))}
-                  />
-                </p>
-              ) : null}
-            </ListRowControl>
-          ) : null}
-          {description.text ? (
-            <div data-content-item-slot="preview" className="mt-2 min-w-0 text-sm leading-relaxed">
-              <ItemDescription lang={description.lang} dir="auto" className="text-start">
-                {description.text}
-              </ItemDescription>
-            </div>
-          ) : null}
-        </div>
-        {hit.figure ? (
-          <ListRowControl
-            data-content-item-slot="trailing"
-            className="mt-3 min-w-0 max-w-48 sm:col-start-2 sm:row-start-1 sm:mt-0 sm:text-right"
-          >
-            <PublicRatingFigure figure={hit.figure} locale={locale} />
-          </ListRowControl>
-        ) : null}
-      </div>
-    </ListRow>
+      }
+      matchEvidence={<MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />}
+      metadata={
+        typeName.text || date !== undefined || aliases?.length || facts.length > 0 ? (
+          <>
+            <SubjectMeta type={typeName} year={date?.year} date={date} dateLabel={dateLabel} locale={locale} />
+            {aliases?.length ? (
+              <p data-slot="search-result-aliases" lang={aliasLanguage} dir="auto" className="line-clamp-2">
+                {aliases.join(' · ')}
+              </p>
+            ) : null}
+            {facts.length > 0 ? (
+              <p data-slot="member-list-row-facts">
+                <MetaLine
+                  items={facts.map((fact, index) => (
+                    <span
+                      key={index}
+                      lang={fact.lang}
+                      dir="auto"
+                      data-property={fact.property}
+                      className={
+                        badgeProperties.includes(fact.property)
+                          ? 'rounded-sm bg-muted px-1.5 py-0.5 text-xs tabular-nums'
+                          : undefined
+                      }
+                    >
+                      {facts.findIndex((value) => value.property === fact.property) === index &&
+                      fact.propertyLabel.text ? (
+                        <span lang={fact.propertyLabel.lang}>{fact.propertyLabel.text}: </span>
+                      ) : null}
+                      {fact.id ? (
+                        <a
+                          className={cn(
+                            buttonVariants({ variant: 'link' }),
+                            'h-auto min-h-7 max-w-full justify-start whitespace-normal text-start underline',
+                          )}
+                          href={
+                            subjectHrefFor?.({ id: fact.id, label: fact.text }) ??
+                            subjectHref({ id: fact.id, label: fact.text }, locale).href
+                          }
+                        >
+                          {fact.text}
+                        </a>
+                      ) : (
+                        fact.text
+                      )}
+                    </span>
+                  ))}
+                />
+              </p>
+            ) : null}
+          </>
+        ) : null
+      }
+      preview={
+        description.text ? (
+          <ItemDescription lang={description.lang} dir="auto" className="text-start">
+            {description.text}
+          </ItemDescription>
+        ) : null
+      }
+      trailing={hit.figure ? <PublicRatingFigure figure={hit.figure} locale={locale} /> : null}
+    />
   );
 }
 

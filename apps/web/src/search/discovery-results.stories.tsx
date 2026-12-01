@@ -70,7 +70,8 @@ export const MixedAccountAndCatalogue: Story = {
     await expect(accountLink).toHaveAttribute('href', `/${getLocale()}/@mira`);
 
     const verifiedLink = within(account).getByRole('link', { name: m.discovery_verified_as({ name: 'Mira' }) });
-    await expect(verifiedLink.closest('[data-slot="list-row-control"]')).toHaveClass('z-10');
+    await expect(verifiedLink.closest('[data-content-item-slot="metadata"]')).not.toBeNull();
+    await expect(getComputedStyle(verifiedLink).zIndex).toBe('20');
     const handleless = canvasElement.querySelector<HTMLElement>(
       `[data-discovery-account="${discoveryExample.hits[2]!.key.id}"]`,
     )!;
