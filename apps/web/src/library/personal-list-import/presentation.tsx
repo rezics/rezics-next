@@ -8,7 +8,7 @@ import { importLibraryReturnHref } from '../showcase-import-return/navigation';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 /** Presentation only: providers retain their own admission, review and command custody. */
-export function ImportJourney({ stage }: { stage: string }) {
+export function ImportJourney({ stage, help }: { stage: string; help?: string }) {
   const index = stage === 'upload' || stage === 'cleanup' ? 0 : stage === 'review' ? 1 : stage === 'confirm' ? 2 : 3;
   const steps = [
     m.library_import_upload(),
@@ -35,7 +35,7 @@ export function ImportJourney({ stage }: { stage: string }) {
           </li>
         ))}
       </ol>
-      <p className="max-w-prose text-sm text-muted-foreground">{m.library_import_private_help()}</p>
+      <p className="max-w-prose text-sm text-muted-foreground">{help ?? m.library_import_private_help()}</p>
     </div>
   );
 }

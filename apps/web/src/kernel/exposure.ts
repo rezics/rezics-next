@@ -77,6 +77,7 @@ export const operationGroups = {
   'library_shelf.types': 'personal_library',
   'library_export.create': 'library_portability',
   'library_import_anilist.preview': 'library_portability',
+  'library_import_goodreads.preview': 'library_portability',
   'library_bangumi.preview': 'library_portability',
   'library_mal.preview': 'library_portability',
   'library_vndb.preview': 'library_portability',
