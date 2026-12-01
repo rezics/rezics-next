@@ -12,6 +12,13 @@ and disposable migrated PostgreSQL. They do not activate public discovery, a liv
 | Explain one funding adjustment (20B) | A wallet with a pending synthetic deposit or a confirmed synthetic withdrawal. | [Native funding](../../services/kernel/test/economy/native-funding.test.ts) distinguishes pending from spendable credit and links a return or chargeback to the original statement entry while proving replay and conservation. | [Wallet and statement](../../apps/web/src/stories/economy.stories.tsx). Test rails supply deterministic observations. |
 | List, cancel or sell one explicitly eligible released item and read the receipt (22D/O04) | A release-only fixture, an independently eligible item held by an admitted seller, an admitted buyer with test credit, and actors with missing admission, scope or ownership. | [Market access](../../services/kernel/test/economy/market-access.test.ts) covers owner-only custody, grant revocation, cancellation and replay, a committed sale and generation delivery after lost acknowledgement, participant-only receipts, buyer cost, seller proceeds and conservation. [Release item intake](../../services/kernel/test/economy/release-item-intake.test.ts) exercises the native Launcher source and independent eligibility decisions. | [Mounted seller stories](../../apps/web/src/stories/commerce/economy/item-seller.stories.tsx) use private test fixtures for listing, cancellation, receipt, denied and missing states. [Web contract test](../../apps/web/tests/economy-item-seller.test.ts) exercises the installed client. Launcher handles free installation separately. |
 
+The [retained Market handoff](../economy.md#timed-item-auction) uses one exact item generation, a test book and a
+buyer whose entire test points balance is already held. [Item custody](../../services/kernel/test/economy/item-custody.test.ts)
+proves the owner reservation across the offer deadline and repeats authenticated release against a later reservation.
+[Native Market](../../services/kernel/test/economy/market-native.test.ts) proves settlement from the original allocation
+after lost acknowledgment, exact fees and conservation, and release of both protections after an early fenced abort.
+The timed auction uses this internal owner path after it retains a winner.
+
 The selected native command is:
 
 ```sh
