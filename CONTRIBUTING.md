@@ -15,7 +15,8 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
    primary `dev` checkout. The command publishes the exact reviewed tip by fast-forward, confirms Origin
    coverage, and removes the task worktree, covered local and published branch refs, and local tracking settings. If the primary
    checkout is in use, run `bun run worktree:finish --no-update-primary <task-branch>` from either checkout.
-   This publishes and retires the reviewed task without changing the primary checkout. If the task worktree
+   This publishes and retires the reviewed task without changing the primary checkout. When Origin `dev` already
+   contains the exact tip and Origin has no task branch, local retirement uses only the task's lease. If the task worktree
    is already gone, retry the same command from the primary checkout. Update and review the task branch if
    Origin advances first.
    Goal control-plane releases use the [existing publication procedure](docs/development/delivery.md#checkout-and-landing-discipline).

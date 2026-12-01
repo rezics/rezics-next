@@ -81,6 +81,7 @@ import {
   readKnowledgeOutlineRequest,
   readKnowledgeOwnedNotebooksRequest,
   readKnowledgePrivateVisit,
+  readKnowledgePublicationPreviewVisit,
   readKnowledgeHistoryVisit,
   readKnowledgeHistoryComparisonVisit,
   reviseKnowledgePrivateDocumentRequest,
@@ -103,7 +104,12 @@ import {
 import type { KnowledgeNavigationFailure } from './navigation.ts';
 
 import { KnowledgePublicationPanel } from './publication-panel';
-import type { KnowledgePublicationIntent, KnowledgePublicationResult } from './publication';
+import type {
+  KnowledgePublicationIntent,
+  KnowledgePublicationPreviewInput,
+  KnowledgePublicationPreviewResult,
+  KnowledgePublicationResult,
+} from './publication';
 import { KnowledgeNavigationReturnLink } from './navigation-return-link';
 import { knowledgeNavigationBinding } from './navigation-return';
 import { KnowledgeHistoryPanel } from './history-panel';
@@ -153,6 +159,7 @@ export type KnowledgePrivatePageAccess =
       createDocument: KnowledgePrivateAdmission;
       revise: KnowledgePrivateAdmission;
       publication: KnowledgePrivateAdmission;
+      publicationPreview?: KnowledgePrivateAdmission;
       lifecycleRead?: KnowledgePrivateAdmission;
       trash?: KnowledgePrivateAdmission;
       restore?: KnowledgePrivateAdmission;
@@ -234,6 +241,10 @@ export type KnowledgePrivateOperations = Readonly<{
   ) => Promise<NavigationRead<KnowledgeOutlinePage>>;
   createDocument: (intent: DocumentIntent) => Promise<PrivateOperationResult<KnowledgeDocumentReceipt>>;
   revise: (intent: RevisionIntent) => Promise<PrivateOperationResult<KnowledgeRevisionReceipt>>;
+  preview?: (
+    input: KnowledgePublicationPreviewInput,
+    expected: Pick<Binding, 'viewer' | 'csrfToken'>,
+  ) => Promise<KnowledgePublicationPreviewResult>;
   selectPublication: (intent: KnowledgePublicationIntent) => Promise<KnowledgePublicationResult>;
 }>;
 
@@ -294,6 +305,12 @@ const nativeOperations: KnowledgePrivateOperations = {
         headers: { 'X-CSRF-Token': expected.csrfToken },
       });
     },
+  },
+  preview(input, expected) {
+    return readKnowledgePublicationPreviewVisit({
+      data: { input, expected },
+      headers: { 'X-CSRF-Token': expected.csrfToken },
+    });
   },
   selectPublication(intent) {
     return selectKnowledgePublicationRequest({
@@ -2255,6 +2272,7 @@ function PrivateKnowledgeEditor({
           head={reviewHead ?? head}
           binding={binding}
           admission={access.publication}
+          {...(access.publicationPreview === undefined ? {} : { previewAdmission: access.publicationPreview })}
           locale={locale}
           blocked={pending || !!revisionIntent || readBusy || lifecycle.locked}
           operations={operations}
@@ -2503,6 +2521,7 @@ export function KnowledgePrivatePage({
   const createDocument = useOperationAdmission('knowledge_document.create');
   const revise = useOperationAdmission('knowledge_document.revise');
   const publication = useOperationAdmission('knowledge_document.select_publication');
+  const publicationPreview = useOperationAdmission('knowledge_document.publication_preview');
   const history = useOperationAdmission('knowledge_document.history');
   const compare = useOperationAdmission('knowledge_document.compare');
   const backlinks = useOperationAdmission('knowledge_document.backlinks');
@@ -2553,6 +2572,7 @@ export function KnowledgePrivatePage({
         createDocument,
         revise,
         publication,
+        publicationPreview,
         history,
         compare,
         backlinks,
@@ -2568,6 +2588,7 @@ export function KnowledgePrivatePage({
       createDocument,
       revise,
       publication,
+      publicationPreview,
       history,
       compare,
       backlinks,

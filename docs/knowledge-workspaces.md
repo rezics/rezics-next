@@ -214,10 +214,13 @@ outline load lazily. A child shows its own publication state. Publishing a paren
 A public document can exist under a private notebook or private parent: its public visit starts at that document,
 with no private ancestor breadcrumb, sibling name, hidden-child count, positional gap or notebook identifier.
 
-Publication shows the exact selected revision as an anonymous reader will see it. The author selects the public
-subject associations and any public navigation links, confirms attribution/licence, and resolves references that
-cannot appear publicly. Confirmation binds this preview's revision and publication policy. A stale preview requires
-refresh, preserving the draft. Publishing one document never recursively walks or publishes the private tree.
+Publication shows the exact saved revision with anonymous disclosure before the author confirms. The owner-only
+preview projects the title, body, licence, Subject associations, managed references, and public copy provenance.
+Media already available from a public source keep that source. An eligible image claimed by the selected revision
+can render through its exact owner-authorized source before publication. The preview creates no public selection,
+media retention, or discovery event. Confirmation requires the preview digest, rechecks the current projection,
+and compares the saved head, public pointer, and lifecycle generation before writing. A stale preview requires
+refresh and preserves the draft. Publishing one document never recursively walks or publishes the private tree.
 Public navigation is an explicit list of already-published targets in that document, not a filtered serialization of
 its private primary tree. Each target is independently checked when read.
 
@@ -293,8 +296,8 @@ and pedagogical ordering are later capabilities with separate completeness seman
 
 Managed references resolve current target metadata only through target authority. Private references can target
 public or otherwise readable material; public publication cannot expose a never-public target, private title,
-target ID, excerpt or fallback copied by the resolver. The preview requires replacing/removing that managed
-reference or separately publishing the target. It does not make the target public as a side effect.
+target ID, excerpt or fallback copied by the resolver. The preview shows the unavailable citation so the author
+can replace or remove it, publish the target separately, or confirm the disclosed representation.
 
 If a target later becomes unreadable, the source reader preserves an unavailable citation marker and withholds
 resolved target metadata and content. Public APIs and exports serialize the disclosure projection, not an unchecked

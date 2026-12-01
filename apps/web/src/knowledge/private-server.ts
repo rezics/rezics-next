@@ -53,7 +53,12 @@ import {
   KNOWLEDGE_NOTEBOOK_TRASH_QUERY_MAX,
   type KnowledgeNotebookTrashRead,
 } from './notebook-trash-read';
-import { selectKnowledgePublication } from './publication';
+import {
+  knowledgePublicationDigest,
+  readKnowledgePublicationPreview,
+  selectKnowledgePublication,
+  type KnowledgePublicationPreviewResult,
+} from './publication';
 import {
   changeKnowledgeLifecycle,
   readKnowledgeLifecycle,
@@ -580,10 +585,48 @@ export const reviseKnowledgePrivateDocumentRequest = createServerFn({ method: 'P
     }
   });
 
+export const readKnowledgePublicationPreviewVisit = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value) || !record(value.input)) throw new Error('Invalid Knowledge publication preview');
+    const input = value.input;
+    return {
+      expected: expectedSession(value.expected),
+      input: {
+        notebookId: boundedId(input.notebookId, 'notebook'),
+        documentId: boundedId(input.documentId, 'document'),
+        expectedHeadRevisionId: boundedId(input.expectedHeadRevisionId, 'head revision'),
+        expectedPublicationId:
+          input.expectedPublicationId === null ? null : boundedId(input.expectedPublicationId, 'publication'),
+        revisionId: boundedId(input.revisionId, 'selected revision'),
+      },
+    };
+  })
+  .handler(async ({ data }): Promise<KnowledgePublicationPreviewResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return { state: identity.state };
+    try {
+      return await readKnowledgePublicationPreview(kernelClient(), {
+        ...data.input,
+        accountId: identity.viewer,
+        authorization: identity.authorization,
+      });
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
 /** The existing prepared-session binding also fences publication and exact replay. */
 export const selectKnowledgePublicationRequest = createServerFn({ method: 'POST' })
   .validator((value: unknown) => {
     if (!record(value)) throw new Error('Invalid Knowledge publication command');
+    const proof = value.previewSha256;
+    if (
+      value.revisionId === null
+        ? proof !== undefined
+        : typeof proof !== 'string' || !knowledgePublicationDigest.test(proof)
+    )
+      throw new Error('Invalid Knowledge publication proof');
     return {
       ...commandBinding(value),
       documentId: boundedId(value.documentId, 'document'),
@@ -591,6 +634,7 @@ export const selectKnowledgePublicationRequest = createServerFn({ method: 'POST'
       expectedPublicationId:
         value.expectedPublicationId === null ? null : boundedId(value.expectedPublicationId, 'publication'),
       revisionId: value.revisionId === null ? null : boundedId(value.revisionId, 'selected revision'),
+      ...(typeof proof === 'string' ? { previewSha256: proof } : {}),
     };
   })
   .handler(async ({ data }) => {

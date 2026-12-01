@@ -1,4 +1,5 @@
 import { isCalendarDate } from '@rezics/filter';
+import { isLocale } from '../paraglide/runtime.js';
 
 export type LoansFilter = 'open' | 'history';
 export type LoanDirection = 'borrowed' | 'lent';
@@ -15,6 +16,18 @@ export type LoansAddress = LoansFilters & {
 };
 
 const absent = (value: unknown) => value === undefined || value === '';
+const loanIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function loanAddressId(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length === 36 && loanIdPattern.test(value)
+    ? value.toLowerCase()
+    : undefined;
+}
+
+export function exactLoanHref(id: unknown, locale: string): string | undefined {
+  const loanId = loanAddressId(id);
+  return loanId && isLocale(locale) ? `/${locale}/library/loans/${loanId}` : undefined;
+}
 
 export function loanCalendarDay(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length !== 10) return undefined;

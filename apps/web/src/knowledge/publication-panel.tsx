@@ -3,22 +3,31 @@ import { KnowledgeDetails, KnowledgeValue, knowledgeControl, knowledgeLink } fro
 import { KnowledgePublicationReaderLink } from './publication-return';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { KnowledgeReferenceBody } from './reference-view';
+import { KnowledgeReferenceBody, KnowledgeReuseProvenance } from './reference-view';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { KnowledgePrivateHead } from './private-knowledge';
 import type { KnowledgePrivateVisitRead } from './private-server';
 import {
+  knowledgePublicationDigest,
   knowledgePublicationObservation,
   reviewKnowledgePublication,
   type KnowledgePublicationBinding,
   type KnowledgePublicationIntent,
+  type KnowledgePublicationPreviewInput,
+  type KnowledgePublicationPreviewResult,
   type KnowledgePublicationReceipt,
   type KnowledgePublicationResult,
 } from './publication';
 
-type Review = ReturnType<typeof reviewKnowledgePublication>;
+type PreviewDocument = Extract<KnowledgePublicationPreviewResult, { state: 'ready' }>['preview']['document'];
+type Review = { source: object; intent: KnowledgePublicationIntent } & (
+  | { kind: 'withdraw' }
+  | { kind: 'publish'; document: PreviewDocument }
+);
+type PreviewState = Exclude<KnowledgePublicationPreviewResult['state'], 'ready' | 'retired' | 'signed-out'> | 'loading';
+type PublicationAdmission = 'unknown' | 'available' | 'denied' | 'unavailable';
 type PresentationKind = 'review' | 'return' | 'command' | 'read';
 type PresentationRequest = Readonly<{
   id: number;
@@ -32,6 +41,10 @@ export type KnowledgePublicationOperations = Readonly<{
     address: { notebookId: string; documentId: string },
     expected: Pick<KnowledgePublicationBinding, 'viewer' | 'csrfToken'>,
   ) => Promise<KnowledgePrivateVisitRead>;
+  preview?: (
+    input: KnowledgePublicationPreviewInput,
+    expected: Pick<KnowledgePublicationBinding, 'viewer' | 'csrfToken'>,
+  ) => Promise<KnowledgePublicationPreviewResult>;
   selectPublication: (intent: KnowledgePublicationIntent) => Promise<KnowledgePublicationResult>;
 }>;
 
@@ -46,13 +59,15 @@ export function KnowledgePublicationPanel({
   locale,
   blocked,
   operations,
+  previewAdmission = operations.preview ? 'available' : 'unavailable',
   onObservation,
   onBusyChange,
   onRetire,
 }: {
   head: KnowledgePrivateHead;
   binding: KnowledgePublicationBinding;
-  admission: 'unknown' | 'available' | 'denied' | 'unavailable';
+  admission: PublicationAdmission;
+  previewAdmission?: PublicationAdmission | undefined;
   locale: string;
   blocked: boolean;
   operations: KnowledgePublicationOperations;
@@ -71,12 +86,19 @@ export function KnowledgePublicationPanel({
   const active = useRef(true);
   const commandBusy = useRef(false);
   const readSequence = useRef(0);
-  const presentationSource = useRef({ observation: '', binding, locale });
+  const presentationSource = useRef({ observation: '', binding, locale, admission });
+  const previewSource = useRef({
+    source: presentationSource.current,
+    admission: previewAdmission,
+    operation: operations.preview,
+  });
   const presentation = useRef<PresentationRequest | null>(null);
   const presentationListeners = useRef<(() => void) | null>(null);
   const nextPresentationId = useRef(0);
   const opener = useRef<{ element: HTMLElement; source: object } | null>(null);
   const [review, setReview] = useState<Review | null>(null);
+  const previewRequest = useRef<{ source: object } | null>(null);
+  const [previewState, setPreviewState] = useState<{ source: object; state: PreviewState } | null>(null);
   const [intent, setIntent] = useState<KnowledgePublicationIntent | null>(null);
   const intentRef = useRef(intent);
   intentRef.current = intent;
@@ -94,13 +116,34 @@ export function KnowledgePublicationPanel({
   if (
     presentationSource.current.observation !== observation ||
     presentationSource.current.binding !== binding ||
-    presentationSource.current.locale !== locale
+    presentationSource.current.locale !== locale ||
+    presentationSource.current.admission !== admission
   ) {
-    presentationSource.current = { observation, binding, locale };
+    presentationSource.current = { observation, binding, locale, admission };
     presentation.current = null;
     opener.current = null;
   }
-  const currentReview = review?.observation === observation ? review : null;
+  if (
+    previewSource.current.source !== presentationSource.current ||
+    previewSource.current.admission !== previewAdmission ||
+    previewSource.current.operation !== operations.preview
+  ) {
+    previewSource.current = {
+      source: presentationSource.current,
+      admission: previewAdmission,
+      operation: operations.preview,
+    };
+    if (previewRequest.current) {
+      previewRequest.current = null;
+      presentation.current = null;
+      opener.current = null;
+    }
+  }
+  const currentReview =
+    review?.source === (review?.kind === 'publish' ? previewSource.current : presentationSource.current)
+      ? review
+      : null;
+  const currentPreview = previewState?.source === previewSource.current ? previewState.state : null;
   const currentReceipt =
     receipt && (receipt.before === observation || receipt.value.publicationId === head.publicationId)
       ? receipt.value
@@ -112,6 +155,7 @@ export function KnowledgePublicationPanel({
     return () => {
       active.current = false;
       readSequence.current++;
+      previewRequest.current = null;
       cancelPresentation();
       opener.current = null;
     };
@@ -119,11 +163,12 @@ export function KnowledgePublicationPanel({
 
   useLayoutEffect(() => {
     stopPresentationListeners();
-  }, [observation, binding, locale]);
+  }, [observation, binding, locale, admission, previewAdmission, operations.preview]);
 
   useLayoutEffect(() => {
     const request = presentation.current;
     if (!request) return;
+    if (request.kind === 'review' && currentPreview === 'loading') return;
     stopPresentationListeners();
     const document = request.owner.ownerDocument;
     const focused = document.activeElement;
@@ -151,10 +196,10 @@ export function KnowledgePublicationPanel({
   });
 
   useEffect(() => {
-    if (review && review.observation !== observation) setReview(null);
+    if (review && !currentReview) setReview(null);
     if (receipt && receipt.before !== observation && receipt.value.publicationId !== head.publicationId)
       setReceipt(null);
-  }, [observation, review, receipt, head.publicationId]);
+  }, [observation, review, currentReview, receipt, head.publicationId]);
 
   useEffect(() => {
     onBusyChange(reading || state === 'pending');
@@ -220,7 +265,13 @@ export function KnowledgePublicationPanel({
       cancelPresentation();
       opener.current = null;
     }
+    resetPreview();
     setReview(null);
+  }
+
+  function resetPreview() {
+    previewRequest.current = null;
+    setPreviewState(null);
   }
 
   function retire() {
@@ -228,6 +279,7 @@ export function KnowledgePublicationPanel({
     readSequence.current++;
     cancelPresentation();
     opener.current = null;
+    resetPreview();
     setReview(null);
     setReceipt(null);
     setIntent(null);
@@ -246,19 +298,84 @@ export function KnowledgePublicationPanel({
     retire,
   );
 
-  function begin(action: 'publish' | 'withdraw', event: ReactMouseEvent<HTMLButtonElement>) {
+  async function begin(action: 'publish' | 'withdraw', event: ReactMouseEvent<HTMLButtonElement>) {
     if (blocked || unresolved || reading || needsRead || admission !== 'available') return;
-    if (action === 'withdraw' && head.publicationId === null) return;
+    if (
+      action === 'withdraw' ? head.publicationId === null : previewAdmission !== 'available' || previewRequest.current
+    )
+      return;
     const request = requestPresentation(event, 'review');
     opener.current = request ? { element: request.owner, source: request.source } : null;
-    setReview(reviewKnowledgePublication(head, binding, action));
     setState('idle');
+    resetPreview();
+    if (action === 'withdraw') {
+      setReview({
+        kind: 'withdraw',
+        source: presentationSource.current,
+        intent: reviewKnowledgePublication(head, binding, action).intent,
+      });
+      return;
+    }
+
+    setReview(null);
+    const source = previewSource.current;
+    const preview = operations.preview;
+    if (!preview) {
+      setPreviewState({ source, state: 'unavailable' });
+      return;
+    }
+    const attempt = { source };
+    previewRequest.current = attempt;
+    setPreviewState({ source, state: 'loading' });
+    let result: KnowledgePublicationPreviewResult;
+    try {
+      result = await preview(
+        {
+          notebookId: head.notebookId,
+          documentId: head.documentId,
+          revisionId: head.revisionId,
+          expectedHeadRevisionId: head.revisionId,
+          expectedPublicationId: head.publicationId,
+        },
+        { viewer: binding.viewer, csrfToken: binding.csrfToken },
+      );
+    } catch {
+      result = { state: 'unavailable' };
+    }
+    if (!active.current || previewRequest.current !== attempt || previewSource.current !== source) return;
+    previewRequest.current = null;
+    if (result.state === 'retired' || result.state === 'signed-out') {
+      cancelPresentation();
+      setPreviewState(null);
+      onRetire(result.state);
+      return;
+    }
+    if (result.state !== 'ready') {
+      setPreviewState({ source, state: result.state });
+      if (result.state === 'conflict' || result.state === 'not-found') setNeedsRead(true);
+      return;
+    }
+    const { document, previewSha256 } = result.preview;
+    if (
+      document.documentId !== head.documentId ||
+      document.revisionId !== head.revisionId ||
+      (head.sha256 !== undefined && document.sourceSha256 !== head.sha256) ||
+      (head.placement !== undefined && document.subjectId !== head.placement.notebookSubjectId) ||
+      !knowledgePublicationDigest.test(previewSha256)
+    ) {
+      setPreviewState({ source, state: 'unavailable' });
+      return;
+    }
+    const { intent } = reviewKnowledgePublication(head, binding, action, previewSha256);
+    setPreviewState(null);
+    setReview({ kind: 'publish', source, document, intent });
   }
 
   async function reread(acknowledged?: KnowledgePublicationReceipt, event?: ReactMouseEvent<HTMLButtonElement>) {
     if (!active.current) return;
     if (event) requestPresentation(event, 'read');
     opener.current = null;
+    resetPreview();
     const sequence = ++readSequence.current;
     setReading(true);
     setReadState('preparing');
@@ -368,6 +485,11 @@ export function KnowledgePublicationPanel({
     }
   };
   const canReview = admission === 'available' && !blocked && !unresolved && !reading && !needsRead;
+  const reviewDocument = currentReview?.kind === 'publish' ? currentReview.document : head;
+  const reviewSubjects =
+    currentReview?.kind === 'publish'
+      ? [...new Set([currentReview.document.subjectId, ...reviewDocument.subjectIds])]
+      : reviewDocument.subjectIds;
   const failure = !['idle', 'pending', 'acknowledged'].includes(state);
   const commandMessage =
     state === 'pending'
@@ -529,8 +651,8 @@ export function KnowledgePublicationPanel({
           type="button"
           variant="outline"
           className={control}
-          disabled={!canReview}
-          onClick={(event) => begin('publish', event)}
+          disabled={!canReview || previewAdmission !== 'available' || currentPreview === 'loading'}
+          onClick={(event) => void begin('publish', event)}
         >
           {m.knowledge_publication_review({}, options)}
         </Button>
@@ -540,7 +662,7 @@ export function KnowledgePublicationPanel({
             variant="outline"
             className={control}
             disabled={!canReview}
-            onClick={(event) => begin('withdraw', event)}
+            onClick={(event) => void begin('withdraw', event)}
           >
             {m.knowledge_publication_withdraw_review({}, options)}
           </Button>
@@ -555,6 +677,22 @@ export function KnowledgePublicationPanel({
           {m.knowledge_publication_reread({}, options)}
         </Button>
       </div>
+      {admission === 'available' && previewAdmission !== 'available' ? (
+        <p role="status">
+          {previewAdmission === 'unavailable'
+            ? m.knowledge_publication_preview_unavailable({}, options)
+            : failureText(previewAdmission)}
+        </p>
+      ) : null}
+      {currentPreview === 'loading' ? (
+        <p role="status">{m.knowledge_publication_preview_loading({}, options)}</p>
+      ) : currentPreview ? (
+        <p role="alert">
+          {currentPreview === 'unavailable'
+            ? m.knowledge_publication_preview_unavailable({}, options)
+            : failureText(currentPreview)}
+        </p>
+      ) : null}
       {review && !currentReview ? <p role="status">{m.knowledge_publication_changed({}, options)}</p> : null}
       {currentReview ? (
         <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby={reviewId}>
@@ -564,14 +702,16 @@ export function KnowledgePublicationPanel({
             tabIndex={-1}
             className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {currentReview.intent.revisionId === null
+            {currentReview.kind === 'withdraw'
               ? m.knowledge_publication_withdraw_review({}, options)
               : m.knowledge_publication_review({}, options)}
           </h3>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {m.knowledge_publication_private_review({}, options)}
-          </p>
-          <p className="text-xl font-semibold leading-snug">{currentReview.head.title}</p>
+          {currentReview.kind === 'publish' ? (
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+              {m.knowledge_publication_private_review({}, options)}
+            </p>
+          ) : null}
+          <p className="text-xl font-semibold leading-snug">{reviewDocument.title}</p>
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <PublicationIdentity
               label={m.knowledge_private_document_id({}, options)}
@@ -579,9 +719,9 @@ export function KnowledgePublicationPanel({
             />
             <PublicationIdentity
               label={m.knowledge_private_language({}, options)}
-              value={currentReview.head.language ?? '—'}
+              value={reviewDocument.language ?? '—'}
             />
-            <PublicationIdentity label={m.knowledge_private_licence({}, options)} value={currentReview.head.licence} />
+            <PublicationIdentity label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
             <PublicationIdentity
               label={m.knowledge_workspace_saved({}, options)}
               value={currentReview.intent.expectedHeadRevisionId}
@@ -598,7 +738,7 @@ export function KnowledgePublicationPanel({
           <div className="min-w-0 space-y-2">
             <h4 className="font-medium">{m.knowledge_private_subject_ids({}, options)}</h4>
             <ul className="min-w-0 space-y-1">
-              {currentReview.head.subjectIds.map((id) => (
+              {reviewSubjects.map((id) => (
                 <li key={id}>
                   <a className={link} href={subjectHref({ id, label: '' }, locale).href}>
                     {id}
@@ -607,17 +747,24 @@ export function KnowledgePublicationPanel({
               ))}
             </ul>
           </div>
-          {currentReview.intent.revisionId === null ? (
+          {currentReview.kind === 'withdraw' ? (
             <p>{m.knowledge_publication_withdraw_scope({}, options)}</p>
           ) : (
             <div className="min-w-0 max-w-prose border-t border-border pt-4">
               <KnowledgeReferenceBody
-                document={currentReview.head.body}
-                references={currentReview.head.references}
+                document={currentReview.document.body}
+                references={currentReview.document.references}
                 locale={locale}
-                mediaSelection={knowledgeAuthoringImageSelection(currentReview.head)}
+                mediaSelection={knowledgeAuthoringImageSelection({
+                  documentId: currentReview.document.documentId,
+                  revisionId: currentReview.document.revisionId,
+                  sha256: currentReview.document.sourceSha256,
+                })}
                 inspectable={false}
               />
+              {currentReview.document.provenance ? (
+                <KnowledgeReuseProvenance provenance={currentReview.document.provenance} locale={locale} />
+              ) : null}
             </div>
           )}
           <div className="flex min-w-0 flex-wrap gap-3">
@@ -627,7 +774,7 @@ export function KnowledgePublicationPanel({
               disabled={!canReview}
               onClick={(event) => void submit(false, event)}
             >
-              {currentReview.intent.revisionId === null
+              {currentReview.kind === 'withdraw'
                 ? m.knowledge_publication_confirm_withdraw({}, options)
                 : m.knowledge_publication_confirm({}, options)}
             </Button>

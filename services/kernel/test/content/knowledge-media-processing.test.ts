@@ -6,8 +6,10 @@ import {
   type KnowledgeMediaSelection,
 } from '@rezics/definitions/knowledge-media';
 import { createKnowledgeMediaDriver, currentMediaUploadScenario } from './media-driver.ts';
+import { reviewKnowledgeSelection } from './support/knowledge-publication.ts';
 import { digest } from './support/media-fixtures.ts';
 import type { ContentCredential } from './support/system.ts';
+import { routeOf } from '../../src/route/route.ts';
 
 setDefaultTimeout(240_000);
 let driver: Awaited<ReturnType<typeof createKnowledgeMediaDriver>>;
@@ -170,20 +172,38 @@ test('ordinary Knowledge upload completes through website Auth, processes real b
   expect((await call(system.actors.other, 'GET', downloadPath(mediaId, variant, authoring))).status).toBe(404);
 
   const publicationPath = `/v1/knowledge/documents/${document.documentId}/publication:select`;
-  const publication = await json(
-    await call(author, 'POST', publicationPath, {
+  const publicPathBase = `/v1/knowledge/documents/${document.documentId}`;
+  const reviewed = await reviewKnowledgeSelection(
+    async (path) => {
+      const response = await call(author, 'GET', path);
+      const value = await response.json();
+      if (response.ok) {
+        const body = Buffer.from(value.document.canonicalBytes, 'base64').toString('utf8');
+        expect(body).toContain(knowledgeMediaSource(mediaId));
+        expect(body).not.toContain('publicationId');
+      }
+      return { status: response.status, value };
+    },
+    { accountId: author.actor.accountId, notebookId: notebook.notebookId, documentId: document.documentId },
+    {
       expectedHeadRevisionId: revision.revisionId,
       expectedPublicationId: null,
       revisionId: revision.revisionId,
-    }),
+    },
   );
+  expect((await call(null, 'GET', publicPathBase)).status).toBe(404);
+  const retained = await system.database.pool.query(
+    'SELECT knowledge_publication_generation FROM content.media WHERE route=$1 AND media_id=$2',
+    [routeOf(mediaId), mediaId],
+  );
+  expect(retained.rows).toEqual([{ knowledge_publication_generation: null }]);
+  const publication = await json(await call(author, 'POST', publicationPath, reviewed));
   const published: KnowledgeMediaSelection = {
     ...authoring,
     representation: 'public',
     publicationId: publication.publicationId,
   };
-  const publicDocument = (await json(await call(null, 'GET', `/v1/knowledge/documents/${document.documentId}`)))
-    .document;
+  const publicDocument = (await json(await call(null, 'GET', publicPathBase))).document;
   expect(publicDocument.sourceSha256).toBe(authoring.sourceSha256);
   const publicPath = downloadPath(mediaId, variant, published);
   const publicResponse = await call(null, 'GET', publicPath);

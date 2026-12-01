@@ -116,11 +116,11 @@ function visit(commands?: OwnDraftCommands) {
 const postResponse = (post: Awaited<ReturnType<typeof savedPost>>) =>
   Response.json({ post }, { headers: { etag: JSON.stringify(post.revisionId) } });
 
-function readNativeOpening(request: Request, post: Awaited<ReturnType<typeof savedPost>>) {
+function readNativeOpening(request: Request, post: Awaited<ReturnType<typeof savedPost>>, openingTitle = title) {
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === `/v1/posts/${postId}`) return postResponse(post);
   if (pathname === `/v1/threads/${threadId}`)
-    return Response.json({ thread: { id: threadId, title, kind: 'discussion', firstPost: post } });
+    return Response.json({ thread: { id: threadId, title: openingTitle, kind: 'discussion', firstPost: post } });
   if (pathname === `/v1/accounts/${accountId}/drafts/${postId}`) {
     expect(searchParams.get('threadId')).toBe(threadId);
     return postResponse(post);
@@ -144,17 +144,20 @@ test('an exact Studio URL resumes an owned opening outside the preparing invento
   expect(await port.resume(postId, abort.signal)).toMatchObject({ ok: false, error: { kind: 'stale' } });
 });
 
-test('Studio keeps the exact text source and conditionally saves its rich working copy with native media and digest', async () => {
+test('Studio saves a rich draft revision, then retitles the same private opening', async () => {
   let post = await savedPost(textBody);
+  let openingTitle = title;
+  const retitledId = id(12);
   const writes: Request[] = [];
   send = async (request) => {
     if (request.method === 'POST') {
       writes.push(request.clone());
-      const input = (await request.json()) as { body: DocumentSnapshot; mediaIds: string[] };
-      post = await savedPost(input.body, changedId, input.mediaIds);
+      const input = (await request.json()) as { body: DocumentSnapshot; mediaIds: string[]; title?: string };
+      openingTitle = input.title ?? openingTitle;
+      post = await savedPost(input.body, writes.length === 1 ? changedId : retitledId, input.mediaIds);
       return Response.json({ post }, { status: 201 });
     }
-    return readNativeOpening(request, post);
+    return readNativeOpening(request, post, openingTitle);
   };
   const port = visit();
   const opened = await port.resume(postId, new AbortController().signal);
@@ -186,10 +189,42 @@ test('Studio keeps the exact text source and conditionally saves its rich workin
     expect(writes).toHaveLength(1);
     expect(writes[0]!.headers.get('if-match')).toBe(JSON.stringify(revisionId));
     expect(writes[0]!.headers.get('idempotency-key')).toMatch(/^"[0-9a-f-]{36}"$/i);
+    expect(await writes[0]!.json()).not.toHaveProperty('title');
+    const sha256 = await editionDocumentDigest(body);
     expect(controller.snapshot().selected?.source.revision).toMatchObject({
-      exact: { postId, revisionId: changedId, sha256: await editionDocumentDigest(body) },
+      exact: { postId, revisionId: changedId, sha256 },
       mediaIds: [mediaId],
     });
+
+    const revisedTitle = 'The revised private opening';
+    controller.changeTitle(revisedTitle);
+    expect(await controller.save()).toBe(true);
+    expect(writes).toHaveLength(2);
+    const retitle = writes[1]!;
+    expect(new URL(retitle.url).pathname).toBe(`/v1/posts/${postId}/revisions`);
+    expect(retitle.headers.get('if-match')).toBe(JSON.stringify(changedId));
+    expect(retitle.headers.get('idempotency-key')).not.toBe(writes[0]!.headers.get('idempotency-key'));
+    expect(await retitle.json()).toEqual({
+      title: revisedTitle,
+      body,
+      mediaIds: [mediaId],
+      boardId,
+      licence: post.licence,
+      subjectIds: post.subjectIds,
+      visibility: 'draft',
+    });
+    const state = controller.snapshot();
+    const exact = { postId, revisionId: retitledId, sha256 };
+    expect(state.selected?.source).toMatchObject({
+      visibility: 'draft',
+      native: { threadId },
+      revision: { exact, title: revisedTitle, body, mediaIds: [mediaId] },
+    });
+    expect(state.documents.items[0]).toMatchObject({ postId, revisionId: retitledId, title: revisedTitle });
+    await controller.reviewPublication();
+    expect(controller.snapshot().review?.entries).toEqual([
+      { occurrenceId: null, title: revisedTitle, document: exact },
+    ]);
   } finally {
     disconnect();
   }

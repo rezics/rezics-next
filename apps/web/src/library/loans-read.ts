@@ -2,7 +2,7 @@ import type { KernelClient, Loan, LoanMutation, LoanPage, LoanWrite } from '@rez
 import { isPlatformClosedError, isPlatformClosedProblem, PlatformClosedError } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
-import { loanCalendarDay, type LoansFilters } from './loans-query';
+import { loanAddressId, loanCalendarDay, type LoansFilters } from './loans-query';
 
 export type LoanWriteFailure = {
   ok: false;
@@ -19,6 +19,9 @@ export type LoansPageData = LoansFilters & {
   next: string | null;
   csrfToken?: string | null;
 };
+export type ExactLoanResult =
+  | { state: 'ready'; item: LoanPage['items'][number]; boundary: LoanPage['boundary'] }
+  | { state: 'forbidden' | 'unavailable' | 'closed' };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -179,6 +182,56 @@ export async function loadLoansPage(
     if (isPlatformClosedError(error) || error instanceof PlatformClosedError)
       return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
     throw error;
+  }
+}
+
+/** One owner-scoped point read through the installed native client. */
+export async function loadExactLoan(
+  client: KernelClient,
+  request: Request,
+  sessionEnv: Partial<SessionEnv>,
+  id: unknown,
+): Promise<ExactLoanResult> {
+  const loanId = loanAddressId(id);
+  if (!loanId) return { state: 'unavailable' };
+  try {
+    const authorization = await bearer(request, sessionEnv);
+    if (typeof authorization !== 'string') return { state: 'forbidden' };
+    const result = await client['copy-loans']({ loanId }).get({
+      headers: { authorization },
+      fetch: { cache: 'no-store', redirect: 'manual', signal: request.signal },
+    });
+    if (isPlatformClosedProblem(result.status, problemBody(result.error))) return { state: 'closed' };
+    if (result.status === 401 || result.status === 403 || result.status === 404) return { state: 'forbidden' };
+    const { item, boundary } = result.data ?? {};
+    if (
+      result.error ||
+      item?.loan?.id !== loanId ||
+      item.loan.viewer?.state !== 'owner' ||
+      item.copy?.id !== item.loan.copyId ||
+      boundary?.calendar !== 'gregorian' ||
+      boundary.zone !== 'UTC' ||
+      !loanCalendarDay(boundary.today)
+    )
+      return { state: 'unavailable' };
+    const { loan } = item;
+    const closed = loan.state === 'returned' || loan.state === 'voided';
+    if (
+      (closed && (loan.actions?.extend?.allowed !== false || loan.actions?.return?.allowed !== false)) ||
+      (loan.state === 'returned' && (!loanCalendarDay(loan.returnedOn) || loan.voidedOn !== undefined)) ||
+      (loan.state === 'voided' && (!loanCalendarDay(loan.voidedOn) || loan.returnedOn !== null)) ||
+      (!closed &&
+        (!['due', 'overdue', 'undated'].includes(loan.state) ||
+          loan.returnedOn !== null ||
+          loan.voidedOn !== undefined ||
+          typeof loan.actions?.return?.allowed !== 'boolean' ||
+          typeof loan.actions?.extend?.allowed !== 'boolean'))
+    )
+      return { state: 'unavailable' };
+    return { state: 'ready', item, boundary };
+  } catch (error) {
+    if (isPlatformClosedError(error) || error instanceof PlatformClosedError) return { state: 'closed' };
+    return { state: 'unavailable' };
   }
 }
 

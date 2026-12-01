@@ -390,6 +390,27 @@ test('exact comparison return retains the draft and publication selection; uncer
       readCalls++;
       return { state: 'ready', viewer, csrfToken, credential, head: head() };
     },
+    preview: async () => {
+      const { revisionId, title, language, licence, subjectIds, body } = head();
+      return {
+        state: 'ready',
+        preview: {
+          previewSha256: 'b'.repeat(64),
+          document: {
+            documentId,
+            revisionId,
+            title,
+            language,
+            licence,
+            subjectIds,
+            body,
+            references: [],
+            sourceSha256: 'a'.repeat(64),
+            subjectId: knowledgeSubjectId,
+          },
+        },
+      };
+    },
     revise: async (intent) => {
       saves.push(intent);
       return { state: 'uncertain' };

@@ -26,6 +26,7 @@ export const operationGroups = {
   'knowledge_notebook.create': 'knowledge_notebook.create',
   'knowledge_document.create': 'knowledge_document.create',
   'knowledge_document.revise': 'knowledge_document.revise',
+  'knowledge_document.publication_preview': 'knowledge_document.publication_preview',
   'knowledge_document.select_publication': 'knowledge_document.select_publication',
   'subject.create': 'subject.create',
   'realm.create': 'realm.create',

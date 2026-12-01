@@ -80,6 +80,7 @@ export function mathApi(fixture: KnowledgeJourneyFixture) {
   const documentPath = (documentId: string) => `/v1/knowledge/documents/${documentId}`;
   const selection = (revisionId?: string) => (revisionId ? `?revisionId=${revisionId}` : '');
   const owned = (accountId: string) => `/v1/accounts/${accountId}/knowledge/notebooks`;
+  const documentNotebooks = new Map<string, string>();
 
   return {
     async subject(label: string) {
@@ -104,6 +105,7 @@ export function mathApi(fixture: KnowledgeJourneyFixture) {
         },
       );
       notebook.structureRevisionId = value.structureRevisionId;
+      documentNotebooks.set(value.documentId, notebook.notebookId);
       return value;
     },
     async revise(saved: Saved, input: ReturnType<typeof mathDocument>) {
@@ -115,6 +117,16 @@ export function mathApi(fixture: KnowledgeJourneyFixture) {
       ).value;
     },
     async select(saved: Saved, publicationId: string | null, revisionId: string | null = saved.revisionId) {
+      let preview: { previewSha256: string } | undefined;
+      if (revisionId !== null) {
+        const notebookId = documentNotebooks.get(saved.documentId);
+        if (!notebookId) throw new Error('Missing notebook for publication fixture');
+        const query = new URLSearchParams({ expectedHeadRevisionId: saved.revisionId, revisionId });
+        if (publicationId !== null) query.set('expectedPublicationId', publicationId);
+        const path = `${owned(fixture.alice.accountId)}/${notebookId}/documents/${saved.documentId}/publication-preview`;
+        const reviewed = await request<{ previewSha256: string }>(`${path}?${query}`, 'alice', 200);
+        preview = { previewSha256: reviewed.value.previewSha256 };
+      }
       return (
         await request<{ publicationId: string | null }>(
           `${documentPath(saved.documentId)}/publication:select`,
@@ -124,6 +136,7 @@ export function mathApi(fixture: KnowledgeJourneyFixture) {
             expectedHeadRevisionId: saved.revisionId,
             expectedPublicationId: publicationId,
             revisionId,
+            ...preview,
           },
         )
       ).value.publicationId;
