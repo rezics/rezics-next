@@ -623,6 +623,11 @@ The page distinguishes the canonical work (`schema:exampleOfWork`) from this con
 region, format, publisher, developer and identifiers stay on the release. A missing work link, a concealed related
 work and an unreadable work identity are separate states. Work, edition, alternative release and provider file stay
 distinct objects.
+
+The exact release, catalogue file and domain profile readers present admitted source records through the same
+list. It retains source order, renders licence and attribution independently, and links source names or licences
+with absolute HTTP(S) addresses. Each reader supplies its own empty state and any links to expanded evidence.
+
 Decision: native `readCopyWorkDisclosure` is the completeness-aware copy/release-to-work batch; the ordinary
 Subject relation adapter shows complete-empty and withheld work controls without leaking hidden members, and
 Commerce keeps FullCopies and inventory adaptation. Unpublished merge mapping and mixed home cuts stay
