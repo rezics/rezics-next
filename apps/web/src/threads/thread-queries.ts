@@ -3,6 +3,7 @@ import { personalRead, publicRead, readQueryKey } from '../kernel/query';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { readBoardPage, readThreadPage, readThreadSlug } from './reads';
 import { readThreadPersonal } from './reads';
+import type { BoardQuestionStatus } from './board-question-status';
 
 export type CredentialMode = ReadCredentialMode;
 
@@ -74,16 +75,21 @@ export function boardPageQuery(
   cursor: string | undefined,
   sort: 'hot' | 'new' | undefined,
   credentialMode: CredentialMode,
+  questionStatus?: BoardQuestionStatus,
 ) {
   return queryOptions({
     ...publicRead,
-    queryKey: readQueryKey(['board-page', id, cursor ?? null, sort ?? null], credentialMode),
+    queryKey: readQueryKey(
+      ['board-page', id, cursor ?? null, sort ?? null, ...(questionStatus ? [questionStatus] : [])],
+      credentialMode,
+    ),
     queryFn: () =>
       readBoardPage({
         data: {
           id,
           ...(cursor === undefined ? {} : { cursor }),
           ...(sort === undefined ? {} : { sort }),
+          ...(questionStatus === undefined ? {} : { questionStatus }),
           credentialMode,
         },
       }),

@@ -174,15 +174,11 @@ test('prepared Knowledge images disclose only exact admitted sources and close a
   expect(foreignClaim.status).toBe(409);
 
   const publishPath = `/v1/knowledge/documents/${document.documentId}/publication:select`;
-  const publication = await fixture.command(
-    publishPath,
-    {
-      expectedHeadRevisionId: revision.revisionId,
-      expectedPublicationId: null,
-      revisionId: revision.revisionId,
-    },
-    200,
-  );
+  const publication = await fixture.selectKnowledgePublication(document.notebookId, document.documentId, {
+    expectedHeadRevisionId: revision.revisionId,
+    expectedPublicationId: null,
+    revisionId: revision.revisionId,
+  });
   const publicSource: KnowledgeMediaSelection = {
     ...authoring,
     representation: 'public',
@@ -250,15 +246,11 @@ test('prepared Knowledge images disclose only exact admitted sources and close a
   expect((await presentations(image.id, publicSource, true)).value.images).toEqual([]);
   expect((await download(image.id, workingSelection)).status).toBe(200);
 
-  const republished = await fixture.command(
-    publishPath,
-    {
-      expectedHeadRevisionId: working.revisionId,
-      expectedPublicationId: null,
-      revisionId: working.revisionId,
-    },
-    200,
-  );
+  const republished = await fixture.selectKnowledgePublication(document.notebookId, document.documentId, {
+    expectedHeadRevisionId: working.revisionId,
+    expectedPublicationId: null,
+    revisionId: working.revisionId,
+  });
   const selectedAgain: KnowledgeMediaSelection = {
     ...workingSelection,
     representation: 'public',

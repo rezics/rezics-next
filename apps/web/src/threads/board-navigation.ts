@@ -4,12 +4,19 @@ import { returnTarget } from '../reader/lifetime/contract';
 import { boardSortFromSearch, type BoardSort } from './board-sort';
 import { validBoardPinId } from './board-pins/contract';
 import { boardReadingHref, type BoardReadingReturn } from './board-reading';
+import { boardQuestionStatus, type BoardQuestionStatus } from './board-question-status';
 
 const navigationOrigin = 'https://rezics.invalid';
 const addressLimit = 131_072;
 export const BOARD_DISCUSSION_QUERY_LIMIT = 256;
 
-export type BoardSearch = { cursor?: string; sort?: 'hot' | 'new'; returnTo?: string; query?: string };
+export type BoardSearch = {
+  cursor?: string;
+  sort?: 'hot' | 'new';
+  returnTo?: string;
+  query?: string;
+  questionStatus?: BoardQuestionStatus;
+};
 /** Prepared by the existing route, without a reader, credential or command capability. */
 export type BoardPreparedNavigation = Readonly<{ href: string }>;
 export type BoardRowOccurrence = Readonly<{ section: 'pinned' | 'ordinary'; index: number }>;
@@ -26,11 +33,13 @@ export function boardSearch(search: Record<string, unknown>, locale: string = ge
   const cursor = typeof search.cursor === 'string' ? search.cursor : undefined;
   const query = boardDiscussionQuery(search.query);
   const sort = query ? undefined : boardSortFromSearch(search.sort);
+  const questionStatus = boardQuestionStatus(search.questionStatus);
   const returnTo = subjectCommunityVisitReturn(search.returnTo, locale);
   return {
     ...(cursor === undefined ? {} : { cursor }),
     ...(query ? { query } : {}),
     ...(sort ? { sort } : {}),
+    ...(questionStatus ? { questionStatus } : {}),
     ...(returnTo ? { returnTo } : {}),
   };
 }
@@ -40,6 +49,7 @@ export function boardRequestHref(locale: string, boardId: string, search: BoardS
   if (search.query !== undefined) query.set('query', search.query);
   if (search.cursor !== undefined) query.set('cursor', search.cursor);
   if (search.sort !== undefined) query.set('sort', search.sort);
+  if (search.questionStatus !== undefined) query.set('questionStatus', search.questionStatus);
   if (search.returnTo !== undefined) query.set('returnTo', search.returnTo);
   return `/${locale}/boards/${encodeURIComponent(boardId)}${query.size ? `?${query}` : ''}`;
 }
@@ -68,12 +78,13 @@ export function admittedBoardReturn(value: unknown): string | undefined {
   const keys = [...url.searchParams.keys()];
   if (
     new Set(keys).size !== keys.length ||
-    keys.some((key) => !['query', 'cursor', 'sort', 'returnTo'].includes(key)) ||
+    keys.some((key) => !['query', 'cursor', 'sort', 'questionStatus', 'returnTo'].includes(key)) ||
     (url.hash && !boardReturnAnchor(url.hash))
   )
     return;
   const search = boardSearch(Object.fromEntries(url.searchParams), match[1]);
   if (url.searchParams.has('query') && (!search.query || url.searchParams.has('sort'))) return;
+  if (url.searchParams.has('questionStatus') && !search.questionStatus) return;
   return `${boardRequestHref(match[1]!, match[2]!, search)}${url.hash}`;
 }
 
@@ -91,6 +102,7 @@ export function boardRowReturn(
   if (
     url.pathname !== `/${reading.locale}/boards/${reading.boardId}` ||
     search.query !== undefined ||
+    search.questionStatus !== reading.questionStatus ||
     (search.sort ?? 'active') !== reading.sort ||
     search.cursor !== reading.cursor
   )
@@ -123,5 +135,9 @@ export function boardContinuationSearch(search: BoardSearch, cursor: string): Bo
 }
 
 export function boardOrderSearch(search: BoardSearch, sort: BoardSort): BoardSearch {
-  return { ...(sort === 'active' ? {} : { sort }), ...(search.returnTo ? { returnTo: search.returnTo } : {}) };
+  return {
+    ...(sort === 'active' ? {} : { sort }),
+    ...(search.questionStatus ? { questionStatus: search.questionStatus } : {}),
+    ...(search.returnTo ? { returnTo: search.returnTo } : {}),
+  };
 }

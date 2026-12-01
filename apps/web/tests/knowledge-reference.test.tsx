@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { harness, viewer, csrfToken, credential, access } from './knowledge-history-harness';
+import { m } from '../src/paraglide/messages.js';
 import type { KnowledgePrivateOperations } from '../src/knowledge/private-page';
 import type { KnowledgePrivateHead } from '../src/knowledge/private-knowledge';
 import { writeReference } from '../src/knowledge/reference-model';
@@ -9,6 +10,7 @@ const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const revisionA = '0192f3a0-6c1e-7b2a-9d4e-000000000012';
 const revisionB = '0192f3a0-6c1e-7b2a-9d4e-000000000013';
 const revisionC = '0192f3a0-6c1e-7b2a-9d4e-000000000014';
+const theoremDocumentId = '0192f3a0-6c1e-7b2a-9d4e-000000000015';
 const address = { kind: 'resume' as const, notebookId, documentId };
 function head(): KnowledgePrivateHead {
   const body = fromPlainText('A copied problem with its original source block.', 'blocks');
@@ -18,7 +20,13 @@ function head(): KnowledgePrivateHead {
       id: 'copied-theorem',
       role: 'uses',
       sourceBlockId: body.doc.content![0]!.attrs!.id as string,
-      target: { kind: 'revision', documentId, revisionId: revisionA, sha256: 'a'.repeat(64), blockId: 'statement' },
+      target: {
+        kind: 'revision',
+        documentId: theoremDocumentId,
+        revisionId: revisionA,
+        sha256: 'a'.repeat(64),
+        blockId: 'statement',
+      },
     },
     'Original exact theorem',
   );
@@ -127,6 +135,27 @@ test('reference repair blocks save until explicitly restoring the orphan; saved 
       saved = { ...saved, ...intent, revisionId: revisionB };
       return { state: 'acknowledged', receipt: { documentId, revisionId: revisionB } };
     },
+    preview: async () => {
+      const { revisionId, title, language, licence, subjectIds, body, references } = saved;
+      return {
+        state: 'ready',
+        preview: {
+          previewSha256: 'b'.repeat(64),
+          document: {
+            documentId,
+            revisionId,
+            title,
+            language,
+            licence,
+            subjectIds,
+            body,
+            references: references ?? [],
+            sourceSha256: 'a'.repeat(64),
+            subjectId: notebookId,
+          },
+        },
+      };
+    },
     selectPublication: async (intent) => {
       published.push(intent);
       saved = { ...saved, publicationId: revisionC };
@@ -140,14 +169,14 @@ test('reference repair blocks save until explicitly restoring the orphan; saved 
     expect(view.button('Save revision').disabled).toBe(true);
     await view.click(view.button('Restore missing citation component'));
     await view.click(view.button('Save revision'));
-    await view.findText('The current private head matches the acknowledged revision.');
+    await view.findText(m.knowledge_private_readback_confirmed({}, { locale: 'en' }));
     expect(saved.references![0]!.target?.kind).toBe('revision');
     await view.click(view.button('Review saved version'));
     view.expectText('Exact revision');
     view.expectText('a'.repeat(64));
     await view.click(view.button('Publish this exact version'));
-    await view.findText('A separate private read observed the acknowledged publication identity.');
-    expect(published[0]).toMatchObject({ revisionId: revisionB });
+    await view.findText(m.knowledge_publication_observed({}, { locale: 'en' }));
+    expect(published[0]).toMatchObject({ revisionId: revisionB, previewSha256: 'b'.repeat(64) });
   } finally {
     await page.close();
   }
@@ -194,7 +223,7 @@ test('selected inspection retains only one result and retires late results on lo
       );
       resolve({
         state: 'ready',
-        documentId,
+        documentId: theoremDocumentId,
         revisionId: revisionA,
         sha256: 'a'.repeat(64),
         title: 'Retired target secret',

@@ -68,8 +68,13 @@ export type KnowledgeReviseDocumentInput = KnowledgeDocumentInput & Readonly<{
 export type KnowledgePublicationInput = Readonly<{
     expectedHeadRevisionId: string;
     expectedPublicationId: string | null;
-    revisionId: string | null;
-}>;
+} & ({
+    revisionId: null;
+    previewSha256?: never;
+} | {
+    revisionId: string;
+    previewSha256: string;
+})>;
 export type KnowledgeCommandValue = Readonly<{
     notebookId?: string;
     documentId?: string;

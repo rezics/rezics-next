@@ -1,0 +1,254 @@
+import { expect, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
+import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { applyBoardCandidate } from '../../src/content/board-projection.ts';
+import { readContentConfig } from '../../src/content/config.ts';
+import { createKernel, type Kernel } from '../../src/http/kernel.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
+import { postPublicationFixture, type PublicationPost } from './support/post-publication-fixture.ts';
+
+const answerOf = ({ id, revisionId }: PublicationPost) => ({ postId: id, revisionId });
+type QuestionStatus = 'no-public-replies' | 'unaccepted' | 'answered';
+type BoardRoute = 'page' | 'threads';
+type BoardItem = { id: string } | { thread: { id: string } };
+type BoardRead = {
+  questions?: { threadId: string; status: QuestionStatus }[];
+  threads: BoardItem[];
+  pinnedThreads: BoardItem[];
+  next: string | null;
+};
+
+function ids(items: BoardItem[]) {
+  return items.map((item) => ('thread' in item ? item.thread.id : item.id));
+}
+
+async function request<T>(kernel: Kernel, path: string, status: number, bearer?: string, body?: object): Promise<T> {
+  const headers = new Headers();
+  if (bearer) headers.set('authorization', `Bearer ${bearer}`);
+  if (body) {
+    headers.set('content-type', 'application/json');
+    headers.set('idempotency-key', JSON.stringify(crypto.randomUUID()));
+  }
+  const response = await kernel.handle(
+    new Request(`https://content.test${path}`, {
+      method: body ? 'PUT' : 'GET',
+      headers,
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }),
+  );
+  const text = await response.text();
+  expect(response.status, `${path} ${text}`).toBe(status);
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+test('the configured Board lists and searches public question states through reply and selection changes', async () => {
+  const fixture = await postPublicationFixture();
+  try {
+    const boardId = fixture.board.id as string;
+    const disabled = fixture.system.kernel;
+    let beforeFinalBoard: (() => Promise<void>) | undefined;
+    const active = createKernel({
+      pool: fixture.pool,
+      access: fixture.system.access,
+      routeKey: fixture.system.routeKey,
+      tokens: fixture.system.tokenKeys,
+      receiptKeys: testReceiptKeys(),
+      requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
+      content: {
+        ...readContentConfig({ CONTENT_ACCEPTED_ANSWER_BOARD_ID: boardId }),
+        async pageDisclosureBarrier({ boardId: currentBoard, threadId }) {
+          if (currentBoard !== boardId || threadId !== undefined) return;
+          const pending = beforeFinalBoard;
+          beforeFinalBoard = undefined;
+          await pending?.();
+        },
+      },
+      writeRate: createWriteRateLimiter({ secret: crypto.randomUUID() + crypto.randomUUID() }),
+      ratePeer: () => '127.0.0.1',
+    });
+    const author = fixture.author.bearer;
+    const questionText = 'Can I find the navigationfolio manuscript?';
+    const alternative = await fixture.thread('published', fromPlainText(questionText));
+    const retainedReply = await fixture.reply(alternative.id);
+    // Install the retained-head state produced by a completed author erasure.
+    const marked = await fixture.pool.query(
+      `UPDATE content.post SET author_erased=true
+       WHERE route=$1 AND thread_id=$2 AND post_id=$3 AND head_revision_id=$4
+         AND visibility='published' AND availability='available' AND NOT author_erased`,
+      [routeOf(retainedReply.id), alternative.id, retainedReply.id, retainedReply.revisionId],
+    );
+    expect(marked.rowCount).toBe(1);
+    const retained = await request<{ post: PublicationPost }>(active, `/v1/posts/${retainedReply.id}`, 200);
+    expect(retained.post.revisionId).toBe(retainedReply.revisionId);
+    const question = await fixture.thread('published', fromPlainText(questionText));
+    const reply = await fixture.reply(question.id);
+    const privateOnly = await fixture.thread('published', fromPlainText(questionText));
+    const draft = await fixture.reply(privateOnly.id, 'draft');
+    expect(draft.visibility).toBe('draft');
+    await request(disabled, `/v1/posts/${draft.id}`, 404);
+    const { post: protectedReply } = await fixture.command(`/v1/threads/${privateOnly.id}/posts`, {
+      body: fromPlainText('Only readers with explicit access can see this reply.'),
+      licence: 'MIT',
+      visibility: 'protected',
+    });
+    await request(disabled, `/v1/posts/${protectedReply.id}`, 200, author);
+    await request(disabled, `/v1/posts/${protectedReply.id}`, 404);
+    const unrelated = await fixture.thread('published', fromPlainText('Where is the music archive?'));
+    await fixture.reply(unrelated.id);
+
+    const endpoints = ['page', 'threads'] as const;
+    const path = (endpoint: BoardRoute, query: Record<string, string> = {}, id = boardId) =>
+      `/v1/boards/${id}/${endpoint}?${new URLSearchParams({ sort: endpoint === 'page' ? 'new' : 'newest', ...query })}`;
+    const read = (endpoint: BoardRoute, query?: Record<string, string>, bearer?: string) =>
+      request<BoardRead>(active, path(endpoint, query), 200, bearer);
+    const statusOnBoth = async (threadId: string, status: QuestionStatus) => {
+      for (const endpoint of endpoints) {
+        const page = await read(endpoint);
+        expect(ids(page.threads)).toContain(threadId);
+        expect(page.questions).toContainEqual({ threadId, status });
+      }
+    };
+    const selectionPath = `/v1/threads/${question.id}/accepted-answer`;
+    const selection = () => request<{ selectionId: string | null }>(active, selectionPath, 200, author);
+    const setAnswer = async (answer: ReturnType<typeof answerOf> | null) => {
+      const { selectionId } = await selection();
+      await request(active, selectionPath, 204, author, { expectedSelectionId: selectionId, answer });
+    };
+
+    // The author can read protected material and still receives the same public classification.
+    await statusOnBoth(privateOnly.id, 'no-public-replies');
+    for (const endpoint of endpoints) {
+      const filtered = await read(endpoint, { questionStatus: 'no-public-replies' }, author);
+      expect(ids(filtered.threads)).toEqual([privateOnly.id]);
+      expect(filtered.questions).toEqual([{ threadId: privateOnly.id, status: 'no-public-replies' }]);
+    }
+    await statusOnBoth(question.id, 'unaccepted');
+    await statusOnBoth(alternative.id, 'unaccepted');
+
+    // A newer row matches only the text and another matches only the status. Neither spends the result limit.
+    const search = { query: 'navigationfolio', questionStatus: 'unaccepted', limit: '1' };
+    const first = await read('threads', search);
+    expect(ids(first.threads)).toEqual([question.id]);
+    expect(first.questions).toEqual([{ threadId: question.id, status: 'unaccepted' }]);
+    if (!first.next) throw new Error('The filtered search omitted its continuation');
+    const second = await read('threads', { ...search, cursor: first.next });
+    expect(ids(second.threads)).toEqual([alternative.id]);
+    expect(second.questions).toEqual([{ threadId: alternative.id, status: 'unaccepted' }]);
+    expect(second.next).toBeNull();
+    await request(active, path('threads', { ...search, questionStatus: 'answered', cursor: first.next }), 400);
+    await request(active, path('threads', { ...search, query: 'music', cursor: first.next }), 400);
+
+    await setAnswer(answerOf(reply));
+    await statusOnBoth(question.id, 'answered');
+    await setAnswer(null);
+    await statusOnBoth(question.id, 'unaccepted');
+
+    // The selected revision stays resolved after editing while the exact old version is still public.
+    await setAnswer(answerOf(reply));
+    const changed = await fixture.revise(reply, { body: fromPlainText('A newer public reply remains available.') });
+    expect(changed.status, JSON.stringify(changed.value)).toBe(200);
+    const head = changed.value.post as PublicationPost;
+    expect(head.revisionId).not.toBe(reply.revisionId);
+    await statusOnBoth(question.id, 'answered');
+    await fixture.command(
+      `/v1/posts/${reply.id}:restrictRevision`,
+      { revisionId: reply.revisionId, mode: 'public', reason: 'Withdraw the old answer revision' },
+      200,
+    );
+    await request(active, `/v1/posts/${reply.id}/revisions/${reply.revisionId}`, 404);
+    const currentReply = await request<{ post: PublicationPost }>(active, `/v1/posts/${reply.id}`, 200);
+    expect(currentReply.post.revisionId).toBe(head.revisionId);
+    await statusOnBoth(question.id, 'unaccepted');
+
+    // The configuration binds one exact Board. An admitted second Board remains an ordinary Board.
+    const { realm } = await request<{ realm: { boardSchemeId: string | null } }>(
+      active,
+      `/v1/realms/${fixture.realm.realmId}`,
+      200,
+      author,
+    );
+    expect(realm.boardSchemeId).toBeString();
+    const { subject } = await fixture.command('/v1/subjects', {
+      type: 'skos:Concept',
+      labels: { en: 'Ordinary discussion board' },
+      statements: {
+        'skos:inScheme': [
+          { property: { id: 'skos:inScheme' }, value: { type: 'value', content: realm.boardSchemeId } },
+        ],
+      },
+    });
+    const { board: ordinary } = await fixture.command(`/v1/realms/${fixture.realm.realmId}/boards`, {
+      conceptId: subject.id,
+      title: 'Ordinary discussion board',
+      visibility: 'published',
+    });
+    const { thread: ordinaryThread } = await fixture.command('/v1/threads', {
+      boardId: ordinary.id,
+      title: 'Ordinary discussion',
+      body: fromPlainText('This Board uses ordinary discussions.'),
+      licence: 'MIT',
+      subjectIds: [],
+      visibility: 'published',
+    });
+    for (const endpoint of endpoints) {
+      for (const [kernel, id, threadId] of [
+        [disabled, boardId, question.id],
+        [active, ordinary.id as string, ordinaryThread.id as string],
+      ] as const) {
+        const page = await request<BoardRead>(kernel, path(endpoint, {}, id), 200);
+        expect(page).not.toHaveProperty('questions');
+        expect(ids(page.threads)).toContain(threadId);
+        await request(kernel, path(endpoint, { questionStatus: 'unaccepted' }, id), 400);
+      }
+    }
+
+    // A sparse page must advance its raw frontier before a match can appear on the continuation.
+    await setAnswer(answerOf(head));
+    for (let index = 0; index < 20; index++) {
+      await applyBoardCandidate(fixture.pool, {
+        id: newId(routeOf(question.id)!),
+        boardId,
+        createdAt: '2199-01-01T00:00:00.000Z',
+        epoch: 1,
+        position: 1n,
+      });
+    }
+    const sparse = await read('page', { questionStatus: 'answered' });
+    expect(sparse.threads).toEqual([]);
+    expect(sparse.questions).toEqual([]);
+    if (!sparse.next) throw new Error('The sparse Board page omitted its continuation');
+    const continued = await read('page', { questionStatus: 'answered', cursor: sparse.next });
+    expect(ids(continued.threads)).toEqual([question.id]);
+    expect(continued.questions).toEqual([{ threadId: question.id, status: 'answered' }]);
+    expect(continued.next).toBeNull();
+    await request(active, path('page', { questionStatus: 'unaccepted', cursor: sparse.next }), 400);
+
+    // Restrict the still-selected revision after the search observes an answered match.
+    const nextHead = await fixture.revise(head, {
+      body: fromPlainText('A public reply survives the late restriction.'),
+    });
+    expect(nextHead.status, JSON.stringify(nextHead.value)).toBe(200);
+    const answeredSearch = { ...search, limit: '20', questionStatus: 'answered' };
+    expect(ids((await read('threads', answeredSearch)).threads)).toEqual([question.id]);
+    beforeFinalBoard = async () => {
+      await fixture.command(
+        `/v1/posts/${reply.id}:restrictRevision`,
+        { revisionId: head.revisionId, mode: 'public', reason: 'Withdraw during the public Board search' },
+        200,
+      );
+    };
+    expect(await request<{ code: string }>(active, path('threads', answeredSearch), 503)).toMatchObject({
+      code: 'dependency_unavailable',
+    });
+    expect(beforeFinalBoard).toBeUndefined();
+    expect((await read('threads', answeredSearch)).questions).toEqual([]);
+    expect((await read('threads', { ...search, limit: '20' })).questions).toContainEqual({
+      threadId: question.id,
+      status: 'unaccepted',
+    });
+  } finally {
+    await fixture.close();
+  }
+}, 240_000);

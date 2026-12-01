@@ -56,7 +56,7 @@ export declare function collectionReadView(value: CollectionResourceView): {
     coverMediaId?: string | null;
     previewMembers?: {
         subjectId: string;
-        subject: import("../semantic/summaries.ts").SubjectSummary;
+        subject: import("../semantic/index.ts").SubjectSummary;
     }[];
     previewStatus?: 'ready' | 'pending';
     id: string;
@@ -95,7 +95,7 @@ export declare function collectionReadView(value: CollectionResourceView): {
     coverMediaId?: string | null;
     previewMembers?: {
         subjectId: string;
-        subject: import("../semantic/summaries.ts").SubjectSummary;
+        subject: import("../semantic/index.ts").SubjectSummary;
     }[];
     previewStatus?: 'ready' | 'pending';
     id: string;
