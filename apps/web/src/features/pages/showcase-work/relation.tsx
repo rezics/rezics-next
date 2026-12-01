@@ -1,8 +1,10 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
+import type { Related } from '../../../subject/types';
 import { CandidateValue } from '../data';
 import { CoverList } from '../cover-list';
+import { relationTargetHref } from '../edition-work';
 import type { Item, OverviewValue } from '../overview';
 import { isRecord, pageText, spoilerLevel, type Snak } from '../shared';
 import { SpoilerGate } from '../values';
@@ -83,7 +85,7 @@ export function WorkRelation({
   );
   const HolderLink = relation.direction === 'in' ? EndpointLink : Link;
   const metadata: unknown = Reflect.get(relation.statement, 'rezics');
-  const related = {
+  const related: Related = {
     ...relation.related,
     ...(relation.direction === 'in' && value.subject
       ? {
@@ -91,6 +93,8 @@ export function WorkRelation({
         }
       : {}),
   };
+  const target = related[relation.id];
+  const targetLabel = pageText(target?.labels, value.locale);
   const propertyLabel = (property: string) => {
     const released = value.candidatePropertyLabel?.(property);
     return (
@@ -123,9 +127,16 @@ export function WorkRelation({
           items={[
             {
               ...item,
-              label: pageText(related[relation.id]?.labels, value.locale).text
-                ? pageText(related[relation.id]?.labels, value.locale)
-                : item.label,
+              label: targetLabel.text ? targetLabel : item.label,
+              ...(target?.redirect
+                ? {
+                    href: relationTargetHref(
+                      { id: target.redirect, label: targetLabel.text || item.label.text },
+                      value.locale,
+                      value.context,
+                    ),
+                  }
+                : {}),
               qualified: [],
               gated: false,
             },

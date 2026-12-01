@@ -233,8 +233,12 @@ test('an appearance naming a merged original keeps its qualified statement only 
   const section = visit().sections.characters as any;
   const link = section.section.body.links[0];
   link.assertion.value.content = id(5);
-  link.related[id(5)] = { ...summary(5, 'Merged original'), redirect: id(1) };
+  link.related[id(5)] = { ...summary(1, 'Visible survivor'), redirect: id(1) };
   expect(characterWorkRows(section, id(1), 'en', 0)[0]?.original).toMatchObject({ id: id(10) });
+  expect(characterWorkRows(section, id(1), 'en', 0)[0]?.related[id(5)]).toEqual({
+    labels: { ja: 'Visible survivor' },
+    redirect: id(1),
+  });
   delete link.related[id(5)].redirect;
   expect(characterWorkRows(section, id(1), 'en', 0)[0]?.original).toBeUndefined();
 });

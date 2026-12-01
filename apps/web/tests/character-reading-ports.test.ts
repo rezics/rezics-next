@@ -89,7 +89,7 @@ test('an appearance naming a merged original keeps its statement only through th
               qualifiers: [],
               references: [],
             },
-            related: { [id(5)]: { id: id(5), label: { value: 'Original', language: 'en' }, redirect: id(1) } },
+            related: { [id(5)]: { id: id(1), label: { value: 'Survivor', language: 'en' }, redirect: id(1) } },
           },
         ],
       },
@@ -97,9 +97,12 @@ test('an appearance naming a merged original keeps its statement only through th
   };
   expect(characterWorkRows(section, id(1), 'en', 0)[0]?.original).toMatchObject({ id: id(10) });
   const related = section.section.body.links[0]!.related[id(5)]!;
+  expect(characterRelationRelated(section.section.body.links[0]!.related)[id(5)]?.labels.en).toBe('Survivor');
+  related.id = id(5);
+  expect(characterWorkRows(section, id(1), 'en', 0)[0]?.original).toBeUndefined();
   delete (related as { redirect?: string }).redirect;
   expect(characterWorkRows(section, id(1), 'en', 0)[0]?.original).toBeUndefined();
-  expect(characterRelationRelated(section.section.body.links[0]!.related)[id(5)]?.labels.en).toBe('Original');
+  expect(characterRelationRelated(section.section.body.links[0]!.related)[id(5)]?.labels.en).toBe('Survivor');
 });
 
 test('credit inspection destinations carry the installed visit-return without a page import', () => {
