@@ -266,6 +266,24 @@ its navigation helper follows Shell placement. `tests/studio-native-drafts.test.
 disclosure layout assertion and helper. Ordinary workbench walks cover both profiles; native phone/desktop keyboard
 stories use AppShell and the concise toolbar. First-save rich-preview story assertions retain their existing owner.
 
+### Leaving the workspace
+
+A change to the Studio route or to its query-selected draft, Book or task uses the existing authoring departure
+dialog. Stay retains the writing canvas, editor selection and exact unresolved command. Leave retires the visit
+and its local retry controls. A submitted write may still settle on the server. A clean workspace can leave
+while a read is pending and after a verified Book start. Browser reload and tab close use the native warning.
+The draft-switch decision stays inside the selected workspace and keeps its deliberate Save option.
+
+Studio owns the selected-workspace coordinate and the classification of writes, local edits and uploads. Threads
+owns the reusable dialog, locale guard, router blocker and browser warning. The account route’s Books link enters
+the router blocker through the same route. Hosted chapter editing participates in the page-wide guard. Its local
+return within the Book task uses its existing chapter lock.
+
+Feed and Discussion owns the shared departure dialog. `DepartureDialog` currently uses registration-level
+messages for the title and provider-level messages for navigation descriptions. An embedded Studio under
+another provider would need the selected registration's pending or unsaved description. Standalone Studio
+supplies all three strings through its own boundary.
+
 ## Working preview
 
 Decision: working Book/column preview composes the public `PostReadingBody` over `selected.body`; each body,
