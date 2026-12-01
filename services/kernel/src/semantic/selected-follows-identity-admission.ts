@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
-import type { IdentityIntent } from './contract/identity-values.ts';
+import { AccountAgentVerificationError } from './agents.ts';
 import { EditorialConflictError } from './contract/subject-errors.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { activeRelease } from './definition-release-read.ts';
@@ -71,19 +71,17 @@ export async function reserveSelectedFollowsIdentity(
   pool: Pool | undefined,
   input: IdentityAdmissionInput,
   sources: readonly IdentityAdmissionSource[],
+  claim: 'new' | 'bound',
 ): Promise<readonly string[] | null> {
-  if (input.receipt.kind !== 'subject.merge' || !stagedFollowsIdentityAdmissionEnabled(pool)) return null;
-  return reserveSubjectIdentity(tx, input.intent, sources);
-}
-
-async function reserveSubjectIdentity(
-  tx: CommandTransaction,
-  intent: IdentityIntent,
-  sources: readonly IdentityAdmissionSource[],
-): Promise<readonly string[]> {
+  // Mechanical verification reversal has its own required privacy completion.
+  if (input.receipt.kind === 'account-agent.unverify' || !stagedFollowsIdentityAdmissionEnabled(pool)) return null;
+  const { intent } = input;
+  const verification = input.receipt.kind === 'account-agent.verify';
   const unavailable = () => new CommandUnavailableError('contention', currentCommand(tx).partition);
   const topology = await lockTopology.run(tx, {});
-  if (!topology?.generation || (await activeRelease(tx))?.digest !== intent.release) throw unavailable();
+  if (!topology?.generation) throw unavailable();
+  const release = await activeRelease(tx);
+  if (!release || (!verification && release.digest !== intent.release)) throw unavailable();
 
   const remainder = identityEpochRemainderTerminal(intent, sources);
   const before = new Map(sources.map(({ input_original, terminal }) => [input_original, terminal]));
@@ -113,6 +111,7 @@ async function reserveSubjectIdentity(
   const scope = await readSelectedFollowsMutationScope(tx, GLOBAL_CONTEXT);
   if (!scope) throw unavailable();
 
+  let cycle = false;
   for (const context of scope.contexts) {
     const graph = await discoverSelectedFollowsInSnapshot(tx, context);
     if (graph.status !== 'observed' || graph.topology !== topology.generation) throw unavailable();
@@ -139,11 +138,22 @@ async function reserveSubjectIdentity(
         maxMappings: SELECTED_FOLLOWS_GRAPH_BUDGET.maxMappings + before.size,
       },
     });
-    if (result.status === 'cycle') throw new EditorialConflictError();
-    if (result.status !== 'clear') throw unavailable();
+    if (result.status === 'indeterminate') throw unavailable();
+    if (result.status === 'cycle') {
+      if (!verification) throw new EditorialConflictError();
+      const alreadyClosed = result.witness.every(({ original }, index, witness) => {
+        const next = witness[(index + 1) % witness.length]!;
+        return previous.get(original.target) === previous.get(next.original.subject);
+      });
+      if (alreadyClosed) throw unavailable();
+      cycle = true;
+    }
   }
   if (hold.size > 40) throw unavailable();
   const vertices = [...hold].sort();
   await assertSelectedFollowsHoldFree(tx, vertices);
+  // Refuse a proven new cycle before the first binding. A released binding remains retryable.
+  if (cycle && claim === 'bound') throw unavailable();
+  if (cycle) throw new AccountAgentVerificationError('Verification would create a selected Follows cycle');
   return vertices;
 }
