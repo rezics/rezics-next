@@ -3,7 +3,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
 import type { VndbReviewInput, VndbRow } from './contract';
-import { VndbAction, VndbCheck } from './controls';
+import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import { vndbProgressAmount, vndbProgressOutcome } from './progress-copy';
 import { readVndbOccurrences } from './server';
 import { useVndbVisit } from './visit';
@@ -148,7 +148,7 @@ export function VndbProgressReview({
             </Select>
           </Field>
           {action === 'adopt' ? (
-            <VndbCheck
+            <ImportCheck
               id={`${id}-replace`}
               checked={replace}
               disabled={busy}
@@ -161,16 +161,16 @@ export function VndbProgressReview({
           ) : null}
         </>
       ) : null}
-      <VndbCheck
+      <ImportCheck
         id={`${id}-consent`}
         checked={consent}
         disabled={busy || !occurrence}
         label={m.library_vndb_progress_consent()}
         onToggle={setConsent}
       />
-      <VndbAction type="button" disabled={busy || !targetId || !occurrence || !consent} onClick={save}>
+      <ImportAction type="button" disabled={busy || !targetId || !occurrence || !consent} onClick={save}>
         {m.library_bangumi_save_review()}
-      </VndbAction>
+      </ImportAction>
       {progress ? (
         <ul className="space-y-1" data-vndb-progress-outcomes>
           {progress.measures.map((measure) => (

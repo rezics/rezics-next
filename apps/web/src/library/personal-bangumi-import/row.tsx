@@ -8,7 +8,7 @@ import type {
   BangumiRow,
   BangumiRowMeta,
 } from './contract';
-import { BangumiAction, BangumiCheck } from './controls';
+import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import { BangumiEvidencePanel } from './fields';
 import { BangumiLabelAdoption } from './labels';
 import {
@@ -149,7 +149,7 @@ export function BangumiRowReview({
             onChange={(target) => update({ ...draft, target })}
           />
         ) : null}
-        <BangumiCheck
+        <ImportCheck
           id={`${base}-skip`}
           checked={draft.skip}
           disabled={busy || !reviewed}
@@ -157,7 +157,7 @@ export function BangumiRowReview({
           onToggle={(skip) => update({ ...draft, skip, state: skip ? 'preserve' : draft.state })}
         />
         {replaceable && !draft.skip ? (
-          <BangumiCheck
+          <ImportCheck
             id={`${base}-replace`}
             checked={draft.state === 'replace'}
             disabled={busy || !reviewed}
@@ -166,7 +166,7 @@ export function BangumiRowReview({
           />
         ) : null}
         {reviewed && !draft.skip && !replaceable ? (
-          <BangumiCheck
+          <ImportCheck
             id={`${base}-omit`}
             checked={draft.state === 'omit'}
             disabled={busy}
@@ -197,9 +197,9 @@ export function BangumiRowReview({
           disabled={busy}
         />
       ) : null}
-      <BangumiAction type="button" disabled={busy || !scoreSelection} onClick={() => onSave(draft)}>
+      <ImportAction type="button" disabled={busy || !scoreSelection} onClick={() => onSave(draft)}>
         {m.library_bangumi_save_review()}
-      </BangumiAction>
+      </ImportAction>
       <ImportDetails>
         <BangumiEvidencePanel row={row} />
       </ImportDetails>

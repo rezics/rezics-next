@@ -7,8 +7,8 @@ import { AniListLabelAdoption } from './labels';
 import { m } from '../../paraglide/messages.js';
 import { createAniListJourney, type AniListJourney, type AniListJourneySnapshot } from './controller';
 import { AniListConfirmPage } from './confirm';
-import { AniListAction } from './controls';
-import { AniListDeparture } from './departure';
+import { ImportAction } from '../../features/import-review/controls';
+import { ImportDeparture } from '../../features/import-review/departure';
 import { aniListFailureLabel } from './meaning';
 import { useAniListImportPort } from './port';
 import { AniListResultPage } from './results';
@@ -94,66 +94,66 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
 
   const primaryAction =
     snap.stage === 'review' ? (
-      <AniListAction
+      <ImportAction
         type="button"
         disabled={locked || snap.cancelled || reviewedCount === 0}
         onClick={() => void act((current) => current.openConfirm())}
       >
         {m.library_anilist_continue_confirm()}
-      </AniListAction>
+      </ImportAction>
     ) : snap.stage === 'confirm' ? (
-      <AniListAction
+      <ImportAction
         type="button"
         disabled={locked || reviewedRows.length === 0 || !snap.confirmPrivacy || !snap.confirmTimestamps}
         onClick={() => void act((current) => current.confirm())}
         aria-busy={locked}
       >
         {snap.busy ? m.library_anilist_confirming() : m.library_anilist_confirm()}
-      </AniListAction>
+      </ImportAction>
     ) : snap.stage === 'results' ? (
       canRetry ? (
-        <AniListAction type="button" disabled={locked} onClick={() => void act((current) => current.retryFailed())}>
+        <ImportAction type="button" disabled={locked} onClick={() => void act((current) => current.retryFailed())}>
           {m.library_anilist_retry_command()}
-        </AniListAction>
+        </ImportAction>
       ) : (
-        <AniListAction type="button" disabled={locked} onClick={() => void act((current) => current.backToReview())}>
+        <ImportAction type="button" disabled={locked} onClick={() => void act((current) => current.backToReview())}>
           {m.library_anilist_return_review()}
-        </AniListAction>
+        </ImportAction>
       )
     ) : null;
 
   const secondaryActions = (
     <>
       {snap.stage === 'confirm' ? (
-        <AniListAction
+        <ImportAction
           type="button"
           variant="outline"
           disabled={locked}
           onClick={() => void act((current) => current.backToReview())}
         >
           {m.library_anilist_return_review()}
-        </AniListAction>
+        </ImportAction>
       ) : null}
       {snap.stage === 'results' ? (
         <>
           {canRetry ? (
-            <AniListAction
+            <ImportAction
               type="button"
               variant="outline"
               disabled={locked}
               onClick={() => void act((current) => current.backToReview())}
             >
               {m.library_anilist_return_review()}
-            </AniListAction>
+            </ImportAction>
           ) : null}
-          <AniListAction
+          <ImportAction
             type="button"
             variant="outline"
             disabled={locked}
             onClick={() => void act((current) => current.refresh())}
           >
             {m.library_anilist_fresh_read()}
-          </AniListAction>
+          </ImportAction>
           <a href={`/${getLocale()}/library`} className={buttonVariants({ variant: 'link' })}>
             {m.library_anilist_return_library()}
           </a>
@@ -162,44 +162,44 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
       {snap.importId && !snap.cleanupPending && snap.stage !== 'upload' && snap.stage !== 'removed' ? (
         <>
           {snap.stage !== 'applying' ? (
-            <AniListAction
+            <ImportAction
               type="button"
               variant="outline"
               disabled={locked}
               onClick={() => void act((current) => current.replaceSource())}
             >
               {m.library_import_replace()}
-            </AniListAction>
+            </ImportAction>
           ) : null}
           {snap.stage === 'applying' || snap.stage === 'review' || snap.stage === 'confirm' ? (
-            <AniListAction
+            <ImportAction
               type="button"
               variant="outline"
               disabled={locked && snap.stage !== 'applying'}
               onClick={() => void act((current) => current.cancelAdmission())}
             >
               {snap.busy ? m.library_anilist_cancelling() : m.library_anilist_cancel()}
-            </AniListAction>
+            </ImportAction>
           ) : null}
-          <AniListAction
+          <ImportAction
             type="button"
             variant="outline"
             disabled={locked}
             onClick={() => void act((current) => current.discard())}
           >
             {m.library_anilist_discard()}
-          </AniListAction>
+          </ImportAction>
         </>
       ) : null}
       {snap.importId && snap.stage === 'upload' ? (
-        <AniListAction
+        <ImportAction
           type="button"
           variant="outline"
           disabled={locked}
           onClick={() => void act((current) => current.discard())}
         >
           {m.library_anilist_discard()}
-        </AniListAction>
+        </ImportAction>
       ) : null}
       {snap.stage !== 'results' && snap.stage !== 'cancelled' && snap.stage !== 'removed' ? <ImportReturn /> : null}
     </>
@@ -221,9 +221,9 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
         </p>
       ) : null}
       {snap.notice?.kind === 'unknown' && !snap.cleanupPending ? (
-        <AniListAction type="button" disabled={snap.busy} onClick={() => void act((current) => current.retryUnknown())}>
+        <ImportAction type="button" disabled={snap.busy} onClick={() => void act((current) => current.retryUnknown())}>
           {m.library_anilist_retry_command()}
-        </AniListAction>
+        </ImportAction>
       ) : null}
       {snap.pageReadFailed ? (
         <ImportPageReadRecovery busy={locked} onRetry={() => void act((current) => current.retryPage())} />
@@ -323,7 +323,11 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
       ) : null}
       {snap.stage === 'cancelled' ? <AniListCancelledNotice onReturn={() => setInspectCancelled(true)} /> : null}
       {snap.stage === 'removed' ? <AniListRemovedNotice /> : null}
-      <AniListDeparture
+      <ImportDeparture
+        title={m.library_anilist_leave_title()}
+        description={locked ? m.library_anilist_leave_pending() : m.library_anilist_leave_help()}
+        stayLabel={m.library_anilist_stay()}
+        leaveLabel={m.library_anilist_leave()}
         active={!!snap.importId && snap.stage !== 'removed'}
         locked={locked}
         onDiscard={() => void act((current) => current.discard())}

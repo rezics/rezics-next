@@ -3,13 +3,13 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import type { ComponentProps, ReactNode } from 'react';
 
-export const actionClass = 'h-auto min-h-7 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';
+export const importActionClass = 'h-auto min-h-7 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';
 
-export function MalAction(props: ComponentProps<typeof Button>) {
-  return <Button className={actionClass} {...props} />;
+export function ImportAction(props: ComponentProps<typeof Button>) {
+  return <Button className={importActionClass} {...props} />;
 }
 
-export function MalCheck({
+export function ImportCheck({
   id,
   checked,
   disabled,

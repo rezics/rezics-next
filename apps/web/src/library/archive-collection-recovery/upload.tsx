@@ -1,10 +1,10 @@
+import { ImportFileField } from '../../features/import-review/file-field';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { RECOVERY_UPLOAD_BYTES } from './contract';
 import { m } from '../../paraglide/messages.js';
 import { actionClass } from '../private-export/controls';
 import { archiveBytesBase64 } from '../private-export/archive-bytes';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
 
 export async function encodeArchiveFile(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -161,41 +161,37 @@ export function ArchiveCollectionRecoveryUpload({
       <h2 id="recovery-upload-title" className="text-lg font-semibold">
         {m.library_archive_recovery_upload_title()}
       </h2>
-      <p>{m.library_archive_recovery_upload_help({ megabytes: 34 })}</p>
       <form className="grid gap-4" aria-busy={preparing || undefined} onSubmit={(event) => void submit(event)}>
-        <label className="grid gap-2">
-          <span className="font-medium">{m.library_archive_recovery_file()}</span>
-          <Input
-            ref={input}
-            type="file"
-            accept="application/json,.json"
-            className="max-w-full"
-            disabled={busy || locked || preparing}
-            onChange={(event) => {
-              if (!currentCheck.current()) return;
-              if (preparingRef.current) {
-                ticket.current++;
-                preparingRef.current = false;
-                setPreparing(false);
-              }
-              file.current = event.currentTarget.files?.[0] ?? null;
-              setHasFile(file.current !== null);
-              setError(null);
-            }}
-          />
-        </label>
+        <ImportFileField
+          ref={input}
+          label={m.library_archive_recovery_file()}
+          guidance={m.library_archive_recovery_upload_help({ megabytes: 34 })}
+          accept="application/json,.json"
+          disabled={busy || locked || preparing}
+          error={
+            error
+              ? {
+                  size: m.library_archive_recovery_upload_too_large,
+                  empty: m.library_archive_recovery_upload_empty,
+                  read: m.library_archive_recovery_upload_read_failed,
+                }[error]()
+              : undefined
+          }
+          onChange={(event) => {
+            if (!currentCheck.current()) return;
+            if (preparingRef.current) {
+              ticket.current++;
+              preparingRef.current = false;
+              setPreparing(false);
+            }
+            file.current = event.currentTarget.files?.[0] ?? null;
+            setHasFile(file.current !== null);
+            setError(null);
+          }}
+        />
         {preparing ? (
           <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
             {m.library_archive_recovery_preparing()}
-          </p>
-        ) : null}
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error === 'size'
-              ? m.library_archive_recovery_upload_too_large()
-              : error === 'empty'
-                ? m.library_archive_recovery_upload_empty()
-                : m.library_archive_recovery_upload_read_failed()}
           </p>
         ) : null}
         <Button

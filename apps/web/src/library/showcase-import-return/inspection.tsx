@@ -3,7 +3,7 @@ import { MemberReadingDetail } from '@rezics/ui/list-presentation';
 import { ProgressRow } from '@rezics/ui/progress-row';
 import { m } from '../../paraglide/messages.js';
 import { SubjectCover, rowRatio } from '../subject-row';
-import { vndbActionClass } from '../personal-list-import/controls';
+import { importActionClass } from '../../features/import-review/controls';
 import { importLibraryShelfHref, importLibraryWorkHref } from './navigation';
 import type { ImportLibraryRow } from './presentation';
 import { ImportLibraryVote } from './vote';
@@ -99,13 +99,13 @@ export function ImportLibraryInspection({
         <ImportLibraryVote row={row} detailed />
         <div className="flex flex-wrap gap-3">
           {work ? (
-            <a href={work} className={buttonVariants({ variant: 'outline', className: vndbActionClass })}>
+            <a href={work} className={buttonVariants({ variant: 'outline', className: importActionClass })}>
               {m.library_vndb_browse_inspection_work()}
             </a>
           ) : null}
           <a
             href={importLibraryShelfHref(locale, layout, size)}
-            className={buttonVariants({ variant: 'outline', className: vndbActionClass })}
+            className={buttonVariants({ variant: 'outline', className: importActionClass })}
           >
             {m.library_vndb_library_open()}
           </a>

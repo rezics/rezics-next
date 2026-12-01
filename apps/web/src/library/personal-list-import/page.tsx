@@ -8,8 +8,8 @@ import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { createVndbJourney, type VndbJourney, type VndbJourneySnapshot } from './controller';
 import { VndbConfirmPage } from './confirm';
-import { VndbAction } from './controls';
-import { VndbDeparture } from './departure';
+import { ImportAction } from '../../features/import-review/controls';
+import { ImportDeparture } from '../../features/import-review/departure';
 import { useVndbImportPort } from './port';
 import { sameVndbResultRows, vndbResultJson, vndbResultRows, type VndbResultRow } from './result-export';
 import { VndbResultPage } from './results';
@@ -234,13 +234,13 @@ function VndbImportSession({
                   </p>
                 ) : null}
                 {snap.retryCommand && !snap.cleanupPending ? (
-                  <VndbAction
+                  <ImportAction
                     type="button"
                     disabled={snap.busy}
                     onClick={() => void act((current) => current.retryUnknown(), 'stage')}
                   >
                     {m.library_bangumi_retry_command()}
-                  </VndbAction>
+                  </ImportAction>
                 ) : null}
                 {showSourceRetry ? <p className="text-sm">{m.library_vndb_source_retry_help()}</p> : null}
                 <ImportCleanupReceipts count={snap.cleanupReceipts.length} />
@@ -259,50 +259,55 @@ function VndbImportSession({
       footer={
         <>
           {snap.sourceVisible && snap.sourceXML !== null ? (
-            <VndbAction
+            <ImportAction
               type="button"
               variant="outline"
               onClick={() => download(snap.sourceXML!, 'vndb-export.xml', 'application/xml')}
             >
               {m.library_vndb_download_source()}
-            </VndbAction>
+            </ImportAction>
           ) : null}
           {snap.uploadId && !snap.cleanupPending && snap.stage !== 'removed' ? (
             <div className="flex min-w-0 flex-wrap gap-3">
               {snap.stage === 'review' || snap.stage === 'results' ? (
-                <VndbAction
+                <ImportAction
                   type="button"
                   variant="outline"
                   disabled={locked}
                   onClick={() => void act((current) => current.replaceSource(), 'stage')}
                 >
                   {m.library_vndb_replace_source()}
-                </VndbAction>
+                </ImportAction>
               ) : null}
               {snap.stage !== 'results' || !snap.cancelled ? (
-                <VndbAction
+                <ImportAction
                   type="button"
                   variant="outline"
                   disabled={locked && snap.stage !== 'applying'}
                   onClick={() => void act((current) => current.cancelAdmission(), 'stage')}
                 >
                   {snap.busy ? m.library_bangumi_cancelling() : m.library_bangumi_cancel()}
-                </VndbAction>
+                </ImportAction>
               ) : null}
               {snap.stage !== 'results' ? (
-                <VndbAction
+                <ImportAction
                   type="button"
                   variant="outline"
                   disabled={locked}
                   onClick={() => void act((current) => current.discard(), 'stage')}
                 >
                   {m.library_bangumi_discard()}
-                </VndbAction>
+                </ImportAction>
               ) : null}
             </div>
           ) : null}
           {snap.stage !== 'results' ? <ImportReturn /> : null}
-          <VndbDeparture
+          <ImportDeparture
+            title={m.library_vndb_leave_title()}
+            description={locked ? m.library_vndb_leave_pending() : m.library_vndb_leave_help()}
+            stayLabel={m.library_bangumi_stay()}
+            leaveLabel={m.library_bangumi_leave()}
+            leavingLabel={m.library_vndb_stopping()}
             active={!!snap.uploadId && snap.stage !== 'removed' && (snap.stage !== 'results' || locked)}
             locked={locked}
             onLeave={async () => {
