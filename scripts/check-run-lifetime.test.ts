@@ -2615,7 +2615,13 @@ async function failedSnapshotFixture(
     allocatedScratchName,
     separateCandidate = false,
     returnPaths = ['contracts/openapi.json'],
-  }: { allocatedScratchName?: string; separateCandidate?: boolean; returnPaths?: string[] } = {},
+    sourceRejectedReturns = false,
+  }: {
+    allocatedScratchName?: string;
+    separateCandidate?: boolean;
+    returnPaths?: string[];
+    sourceRejectedReturns?: boolean;
+  } = {},
 ) {
   const root = fixtureRoot();
   const state = privateDirectory(root, 'state');
@@ -2629,7 +2635,7 @@ async function failedSnapshotFixture(
   git(candidate, ['commit', '-m', 'fixture generated source']);
   const sourceRevision = git(candidate, ['rev-parse', 'HEAD']);
   const sourceRejected = exitCode === 0 && cleanup.source === 'changed';
-  const returns = sourceRejected ? [] : returnPaths;
+  const returns = sourceRejected && !sourceRejectedReturns ? [] : returnPaths;
   const scratchParent = join(repository, '.temp');
   const scratch = allocatedScratchName === undefined ? undefined : join(scratchParent, allocatedScratchName);
   const allocation = scratch === undefined ? undefined : { scratch, workspace: join(scratch, 'workspace') };
@@ -2691,7 +2697,7 @@ async function failedSnapshotFixture(
           }
         : { status: 'unavailable', sourceSha256: null, manifestSha256: null, fileCount: 0, totalBytes: 0 },
       returns: {
-        status: sourceRejected ? 'empty' : 'missing',
+        status: returns.length ? 'missing' : 'empty',
         declarationsSha256: selected.returnsSha256,
         entries: [],
         missing: returns,
@@ -2782,6 +2788,71 @@ test('explicit discard retires a source-rejected native success and preserves it
   expect(existsSync(f.snapshot.workspace)).toBe(false);
   expect(encodeCheckRunFinalSettlement(result.final!)).toBe(original);
   expect(readFileSync(join(f.candidate, 'source.txt'), 'utf8')).toBe('later caller work\n');
+});
+
+test('source-rejected native success with missing workdir returns needs exact published source', async () => {
+  const returns = ['apps/web/dist', 'apps/web/.wrangler'];
+  const f = await failedSnapshotFixture(0, { source: 'changed', failures: [] }, true, {
+    separateCandidate: true,
+    returnPaths: returns,
+    sourceRejectedReturns: true,
+  });
+  const original = encodeCheckRunFinalSettlement(f.final!);
+  const { sourceRevision } = f.record.binding;
+  const discard = (publishedSource?: string) =>
+    discardRegisteredCheckRunFailedSnapshot(
+      f.registration.invocationId,
+      f.registration.nonce,
+      true,
+      publishedSource === undefined ? f.options : { ...f.options, publishedSource },
+    );
+
+  await expect(discard()).rejects.toThrow('differs from the original binding or result');
+  writeFileSync(join(f.repository, 'other.txt'), 'unrelated published source\n');
+  git(f.repository, ['add', 'other.txt']);
+  git(f.repository, ['commit', '-m', 'covering branch base']);
+  const unrelated = git(f.repository, ['rev-parse', 'HEAD']);
+  git(f.repository, ['update-ref', 'refs/remotes/origin/dev', unrelated]);
+  await expect(discard(unrelated)).rejects.toThrow('not exact source retained in origin/dev history');
+  git(f.repository, ['cherry-pick', sourceRevision]);
+  const published = git(f.repository, ['rev-parse', 'HEAD']);
+  await expect(discard(published)).rejects.toThrow('not exact source retained in origin/dev history');
+  git(f.repository, ['update-ref', 'refs/remotes/origin/dev', published]);
+  git(f.repository, ['worktree', 'remove', '--', f.candidate]);
+
+  const returnStage = join(f.snapshot.scratch, 'returns');
+  mkdirSync(returnStage);
+  const recovered = join(returnStage, 'recovered.txt');
+  writeFileSync(recovered, 'a subsequent recovery may own these bytes\n');
+  await expect(discard(published)).rejects.toThrow('retained output custody');
+  expect(existsSync(f.snapshot.workspace)).toBe(true);
+  expect(existsSync(recovered)).toBe(true);
+  rmSync(recovered);
+
+  const retired = spawnSync(
+    process.execPath,
+    [
+      join(import.meta.dir, 'check-run-settlement.ts'),
+      'discard-failed-snapshot',
+      f.registration.invocationId,
+      '--nonce',
+      f.registration.nonce,
+      '--abandon-returns',
+      '--published-source',
+      published,
+      '--state-dir',
+      f.options.stateDirectory,
+    ],
+    { encoding: 'utf8', timeout: 30_000 },
+  );
+  expect(retired.status, retired.stderr).toBe(0);
+  const result = await getCheckRunStatus(f.registration.invocationId, f.options);
+  expect(result.snapshotCustody).toBe('removed');
+  expect(result.phase).toBe('unknown');
+  expect(result.native).toEqual(f.record.native);
+  expect(result.returns).toEqual(returns);
+  expect(encodeCheckRunFinalSettlement(result.final!)).toBe(original);
+  expect(existsSync(f.snapshot.scratch)).toBe(false);
 });
 
 test('failed snapshot discard accepts an absent candidate after timing returns are abandoned', async () => {
