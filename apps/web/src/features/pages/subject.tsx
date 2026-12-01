@@ -1786,7 +1786,7 @@ export function SubjectPage({
                                 {...viewNavigation}
                                 community={page.community}
                                 queryKey={communityQueryKey}
-                                withoutReviews={bookOverview}
+                                hasReviewSection={placesType(readingParts.reviews.content, 'ReviewList')}
                               />
                             )}
                             {literarySubject && (

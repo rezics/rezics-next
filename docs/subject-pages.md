@@ -27,6 +27,10 @@ editions and series in their existing destinations, Game platforms and release b
 episodes and personal progress with their native owners. Detailed relations retain canonical tabs even when their
 former preview fitted on Overview. No new preference, authority, aggregate or subject fact is inferred.
 
+The mounted review section owns the overview's review preview and full Reviews destination. When the template
+omits that section, community navigation can still expose an admitted Reviews view. Discussion and Lists keep
+their own navigation on either overview.
+
 The page projection uses already planned composition slots and never changes native reads, ids, order within a
 stream, counts, Context, historical evidence or bounded return addresses. Game and Screen extensions disclose
 secondary credits, relations and exact window/provenance information in place. Tags, names, editorial controls,

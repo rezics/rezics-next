@@ -256,6 +256,16 @@ test('community destinations retain population and return, distinguish supplied 
   expect(renderToStaticMarkup(<ReadingCommunity {...navigation} tabs={[{ view: 'details' }]} />)).toBe('');
 });
 
+test('reading overviews leave review previews to the mounted review section', async () => {
+  for (const domain of ['book', 'game', 'anime'] as const) {
+    const { html } = await renderPage(domain);
+    const community = /<nav\b[^>]*data-slot="reading-community"[^>]*>[\s\S]*?<\/nav>/.exec(html)?.[0];
+    expect(html).toContain('data-slot="review-list"');
+    expect(community).toContain('data-view="discussion"');
+    expect(community).not.toContain('data-view="reviews"');
+  }
+});
+
 test('community previews link directly to admitted first-page titles and leave cursor pages at the destination', () => {
   const { page, identity } = readingOverviewExample('anime');
   const community = page.community!;
