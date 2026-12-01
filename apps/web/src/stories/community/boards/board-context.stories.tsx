@@ -91,6 +91,7 @@ const meta = {
     await expect(nav).toBeVisible();
     const context = nav!;
     const links = within(context).getAllByRole('link');
+    const trail = within(context).getByRole('list');
     const expected = [
       ...(args.realm ? [{ path: `/realms/${args.realm.id}`, title: args.realm.title }] : []),
       ...(args.board ? [{ path: `/boards/${args.board.id}`, title: args.board.title ?? m.threads_untitled() }] : []),
@@ -101,7 +102,7 @@ const meta = {
     if (args.prominent) {
       await expect(avatar).toHaveAttribute('aria-hidden', 'true');
       await expect(avatar).toHaveTextContent(initials(args.realm?.title ?? args.board?.title ?? ''));
-      await expect(avatar?.nextElementSibling).toBe(links[0]);
+      await expect(avatar?.nextElementSibling).toBe(trail);
     } else await expect(avatar).toBeNull();
     await expect(context.querySelector('button, details, [tabindex]')).toBeNull();
     await expect(context.scrollWidth).toBeLessThanOrEqual(context.clientWidth + 1);
