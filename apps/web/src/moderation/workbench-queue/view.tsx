@@ -29,6 +29,7 @@ import { RelatedReports } from './related-reports-view';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from '../reports-bulk-controls';
 import type { WorkbenchWindowMove, WorkbenchWindowRetry, WorkbenchWindowView } from './window-history';
+import { WorkbenchWindowNavigation } from './window-navigation';
 
 const control = moderationControl;
 
@@ -205,19 +206,15 @@ export function WorkbenchView({
     const keyboard = event.detail === 0 && source.ownerDocument.activeElement === source;
     departure.requestNavigation(() => proceed(source, keyboard));
   };
-  const windowControl = (move: WorkbenchWindowMove, label: string, enabled: boolean) => (
-    <Button
-      key={move}
-      type="button"
-      variant="outline"
-      className={control}
-      disabled={!enabled}
-      onClick={(event) => {
-        leaveFor(event, (source, keyboard) => onWindowMove?.(move, source, keyboard));
-      }}
-    >
-      {label}
-    </Button>
+  const queueNavigation = (
+    <WorkbenchWindowNavigation
+      label={m.moderation_workbench_heading()}
+      windows={queueWindow}
+      hasNext={page.state === 'ready' && Boolean(next)}
+      bordered
+      onMove={(move, event) => leaveFor(event, (source, keyboard) => onWindowMove?.(move, source, keyboard))}
+      onRetry={onRetryWindow ? (event) => leaveFor(event, onRetryWindow) : undefined}
+    />
   );
   useEffect(() => {
     if (page.state === 'ready' && search.historyReturn && (!isCurrent || isCurrent()))
@@ -553,45 +550,7 @@ export function WorkbenchView({
               )}
               {isWindowQueue ? (
                 <>
-                  <nav aria-label={m.moderation_workbench_heading()} className="flex flex-wrap gap-2 border-t pt-4">
-                    {windowControl('previous', m.moderation_workbench_previous(), Boolean(queueWindow?.previous))}
-                    {next ? windowControl('next', m.threads_next_page(), true) : null}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={control}
-                      disabled={!queueWindow?.refresh}
-                      onClick={(event) => {
-                        leaveFor(event, (source, keyboard) => onWindowMove?.('refresh', source, keyboard));
-                      }}
-                    >
-                      {m.moderation_workbench_refresh_window()}
-                    </Button>
-                    {windowControl('first', m.moderation_workbench_first(), Boolean(queueWindow?.first))}
-                    {queueWindow?.retry && onRetryWindow ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={control}
-                        data-workbench-retry
-                        onClick={(event) => {
-                          const source = event.currentTarget;
-                          const keyboard = event.detail === 0 && source.ownerDocument.activeElement === source;
-                          departure.requestNavigation(() => onRetryWindow(source, keyboard));
-                        }}
-                      >
-                        {queueWindow.retry === 'previous'
-                          ? m.moderation_workbench_retry_previous()
-                          : queueWindow.retry === 'next'
-                            ? m.moderation_workbench_retry_next()
-                            : queueWindow.retry === 'refresh'
-                              ? m.moderation_workbench_retry_refresh()
-                              : queueWindow.retry === 'first'
-                                ? m.moderation_workbench_retry_first()
-                                : m.moderation_workbench_retry_current()}
-                      </Button>
-                    ) : null}
-                  </nav>
+                  {queueNavigation}
                   <p role="status" className="sr-only">
                     {m.moderation_workbench_window_loaded()}
                   </p>
@@ -612,44 +571,7 @@ export function WorkbenchView({
           </div>
         </section>
       ) : null}
-      {isWindowQueue && page.state !== 'ready' && !search.history && queueWindow ? (
-        <nav aria-label={m.moderation_workbench_heading()} className="flex flex-wrap gap-2 border-t pt-4">
-          {windowControl('previous', m.moderation_workbench_previous(), Boolean(queueWindow.previous))}
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            disabled={!queueWindow.refresh}
-            onClick={(event) => leaveFor(event, (source, keyboard) => onWindowMove?.('refresh', source, keyboard))}
-          >
-            {m.moderation_workbench_refresh_window()}
-          </Button>
-          {windowControl('first', m.moderation_workbench_first(), Boolean(queueWindow.first))}
-          {queueWindow.retry && onRetryWindow ? (
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-workbench-retry
-              onClick={(event) => {
-                const source = event.currentTarget;
-                const keyboard = event.detail === 0 && source.ownerDocument.activeElement === source;
-                departure.requestNavigation(() => onRetryWindow(source, keyboard));
-              }}
-            >
-              {queueWindow.retry === 'previous'
-                ? m.moderation_workbench_retry_previous()
-                : queueWindow.retry === 'next'
-                  ? m.moderation_workbench_retry_next()
-                  : queueWindow.retry === 'refresh'
-                    ? m.moderation_workbench_retry_refresh()
-                    : queueWindow.retry === 'first'
-                      ? m.moderation_workbench_retry_first()
-                      : m.moderation_workbench_retry_current()}
-            </Button>
-          ) : null}
-        </nav>
-      ) : null}
+      {isWindowQueue && page.state !== 'ready' && !search.history && queueWindow ? queueNavigation : null}
     </article>
   );
 }
