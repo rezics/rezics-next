@@ -4,6 +4,7 @@ import { memoizedValue } from '../../memoized.ts';
 import type { IdentityNativeCatalog, IdentitySqlWork } from '../contract/index.ts';
 import { libraryIdentitySQL } from '../identity-native-planner-statements.ts';
 import { libraryAdmittedDirectorySQL } from '../identity-admitted-directory-statements.ts';
+import { pendingLibraryMappingSQL } from '../../semantic/identity-pending-library-mapping-statements.ts';
 import { pendingLibrarySourceSQL } from '../../semantic/identity-pending-library-source-statements.ts';
 import { BOUNDED_OWNER_ORIGINAL_TRUTH_SQL } from '../owner-index.ts';
 import plan from '../identity-native-planner-read.sql';
@@ -103,10 +104,10 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     },
     libraryAdmittedDirectoryReleasedPage: {
       sql: libraryAdmittedDirectorySQL.releasedPage,
-      nativeRows: 16,
-      nativePoints: 14,
-      identityMetadataRows: 16,
-      emptySeeks: 14,
+      nativeRows: 17,
+      nativePoints: 15,
+      identityMetadataRows: 17,
+      emptySeeks: 15,
       resultBytes: 640,
       candidateKeys: 1,
     },
@@ -131,7 +132,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
         [
           ['source', 7, 7, 640],
           ['hold', 7, 7, 640],
-          ['copy', 11, 9, 2048],
+          ['copy', 11, 9, 3072],
           ['ticket', 4, 4, 32],
           ['retain', 8, 8, 32],
         ] as const
@@ -147,6 +148,38 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
         },
       ]),
     ),
+    pendingLibraryMappingMembership: {
+      sql: pendingLibraryMappingSQL.membership,
+      nativeRows: 6,
+      nativePoints: 6,
+      identityMetadataRows: 6,
+      emptySeeks: 6,
+      resultBytes: 32,
+    },
+    pendingLibraryMappingAffected: {
+      sql: pendingLibraryMappingSQL.affected,
+      nativeRows: 7,
+      nativePoints: 6,
+      identityMetadataRows: 7,
+      emptySeeks: 6,
+      resultBytes: 512,
+    },
+    pendingLibraryMappingUnaffected: {
+      sql: pendingLibraryMappingSQL.unaffected,
+      nativeRows: 6,
+      nativePoints: 6,
+      identityMetadataRows: 6,
+      emptySeeks: 6,
+      resultBytes: 2048,
+    },
+    pendingLibraryMappingUnaffectedControl: {
+      sql: pendingLibraryMappingSQL.unaffectedControl,
+      nativeRows: 5,
+      nativePoints: 5,
+      identityMetadataRows: 5,
+      emptySeeks: 5,
+      resultBytes: 2048,
+    },
     pendingSource: part('pendingSource', 15, 15, 13, 32, 14),
     labelOriginals: part('labelOriginals', 0, 1, 0, 256, 1, { rangeLimitParameter: 5 }),
     labelReferenceEncoding: part('labelReferenceEncoding', 1, 1, 0, 64),
@@ -154,7 +187,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     oldReferences: part('oldReferences', 0, 1, 0, 256, 1, { rangeLimitParameter: 7 }),
     invalidateKey: part('invalidateKey', 1, 1, 0, 64),
     invalidateKeyInline: part('invalidateKeyInline', 1, 1, 0, 64),
-    retainedGenerations: part('retainedGenerations', 3, 1, 0, 256),
+    retainedGenerations: part('retainedGenerations', 9, 7, 6, 256, 7),
     oldHead: part('oldHead', 1, 1, 0, 128),
     oldState: part('oldState', 1, 1, 0, 1024),
     invalidateGeneration: part('invalidateGeneration', 1, 1, 0, 64),

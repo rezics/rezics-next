@@ -26,7 +26,15 @@ import {
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
 import { withReadTransaction } from '../semantic/read.ts';
-import { retainPendingLibrarySourceClaim } from '../semantic/identity-pending-library-source.ts';
+import {
+  recheckPendingLibrarySourceClaim,
+  retainPendingLibrarySourceClaim,
+} from '../semantic/identity-pending-library-source.ts';
+import {
+  holdPendingLibraryMapping,
+  readPendingLibraryMapping,
+  type PendingLibraryMappingReceipt,
+} from '../semantic/identity-pending-library-mapping.ts';
 import {
   isPrepaidIdentitySourceConsumerMaintenance,
   withIdentitySourceNoEffectCommand,
@@ -479,33 +487,31 @@ async function advanceNativePlan(
   if (registeredCapture && (s.scope !== 'private_builtin' || s.incarnation !== `${s.collectionId}:everything`))
     return result('unavailable');
   if (partitionOf(routeOf(s.accountId)!) !== home) return result('unavailable');
-  if (home !== identityJobPartition(input.job)) {
-    const { sourceRegistration, pendingSourceClaim } = input;
-    if (!sourceRegistration || !pendingSourceClaim) return result('unavailable');
-    const status = await libraryIdentityCommand(pool, l, home, async (tx) => {
-      await shareAccount(tx, s.accountId);
-      const basis = await readNativeIdentitySourceBasis(
-        tx,
-        s,
-        { allowance: remainingAllowance(l), deadline: input.deadline, captureId: sourceRegistration.captureId },
-        l,
-      );
-      if (basis.status !== 'current' || !basis.complete) return noEffect('unavailable' as const);
-      const retained = await retainPendingLibrarySourceClaim(tx, pendingSourceClaim, {
-        ...sourceRegistration,
-        job: input.job,
-        sourceIdentity: s,
-        scope: input.scope,
-        deadline: input.deadline,
-        basis: { frontier: basis.frontier, collectionFence: basis.collectionFence, accountFence: basis.accountFence },
-      });
-      return retained === 'retained'
-        ? { value: 'pending' as const, events: [event(input.job)] }
-        : noEffect(retained === 'current' ? ('pending' as const) : ('unavailable' as const));
+  const foreign = home !== identityJobPartition(input.job);
+  const { sourceRegistration, pendingSourceClaim } = input;
+  if (foreign && (!sourceRegistration || !pendingSourceClaim || input.limit !== 1)) return result('unavailable');
+  const foreignLocator =
+    foreign && sourceRegistration && pendingSourceClaim
+      ? {
+          ...sourceRegistration,
+          job: input.job,
+          sourceIdentity: s,
+          scope: input.scope,
+          deadline: input.deadline,
+        }
+      : null;
+  const holdForeignSource = (
+    tx: CommandTransaction,
+    source: Extract<Awaited<ReturnType<typeof readNativeIdentitySourceBasis>>, { status: 'current' }>,
+    canRetain: boolean,
+  ) =>
+    retainPendingLibrarySourceClaim(tx, pendingSourceClaim!, {
+      ...foreignLocator!,
+      canRetain,
+      basis: { frontier: source.frontier, collectionFence: source.collectionFence, accountFence: source.accountFence },
     });
-    // Keep ordinary generations untouched until foreign RAW mapping can use the held Source claim.
-    return result(status);
-  }
+  const recheckForeignSource = () =>
+    bounded(l, () => recheckPendingLibrarySourceClaim(pool, pendingSourceClaim!, foreignLocator!));
   const initial = await readNativeCollectionMetadataWithWork(
     pool,
     s,
@@ -526,6 +532,7 @@ async function advanceNativePlan(
   ) {
     // A rekey/birth/owner move can change metadata before capture lookup. Exclude this stale
     // retained episode from the pending prefix without deleting any private evidence.
+    if (foreign) return result('unavailable');
     await libraryIdentityCommand(pool, l, home, async (tx) => {
       const prior = await readLibraryIdentityPlan(tx, input, true);
       if (prior?.state !== 'building') return noEffect(null);
@@ -549,7 +556,7 @@ async function advanceNativePlan(
       },
       l,
     );
-    if (basis.status !== 'current' && prior && prior.state !== 'invalidated') {
+    if (!foreign && basis.status !== 'current' && prior && prior.state !== 'invalidated') {
       await tx.query(libraryIdentitySQL.invalidateKey, [s.route, s.collectionId, prior.plan_key]);
       return { value: { basis, prior: true }, events: [event(input.job)] };
     }
@@ -569,6 +576,7 @@ async function advanceNativePlan(
     return result(started.status === 'pending' ? 'pending' : 'unavailable');
   }
   if (registeredCapture && !observedBasis.basis.complete) return result('unavailable');
+  let retainedClaim = false;
   let plan = await libraryIdentityCommand(pool, l, home, async (tx) => {
     await shareAccount(tx, s.accountId);
     const prior = await readLibraryIdentityPlan(tx, input, true);
@@ -585,28 +593,50 @@ async function advanceNativePlan(
       l,
     );
     if (source.status !== 'current') {
-      if (prior?.state === 'building') {
+      if (!foreign && prior?.state === 'building') {
         await tx.query(libraryIdentitySQL.invalidateKeyInline, [s.route, s.collectionId, prior.plan_key]);
         return { value: null, events: [event(input.job)] };
       }
       return noEffect(null);
     }
-    const job = (
-      await query<{ transaction_id: string; scope_digest: string; writer_fence: unknown }>(
-        tx,
-        libraryIdentityBoundedJobSQL(),
-        [home, input.job.jobId, input.job.epoch.toString()],
-      )
-    )[0];
+    const released = foreign && source.complete ? await holdForeignSource(tx, source, true) : null;
+    if (released?.status === 'retained') {
+      retainedClaim = true;
+      return { value: null, events: [event(input.job)] };
+    }
+    const job = foreign
+      ? released?.status === 'current'
+        ? released
+        : null
+      : (
+          await query<{ transaction_id: string; scope_digest: string; writer_fence: unknown }>(
+            tx,
+            libraryIdentityBoundedJobSQL(),
+            [home, input.job.jobId, input.job.epoch.toString()],
+          )
+        )[0];
     if (!job || !job.scope_digest) return noEffect(null);
-    if (prior) return noEffect(prior.state === 'invalidated' ? null : prior);
-    if (!(await canAdvanceRegisteredSource(tx, input))) return noEffect(null);
+    if (prior) {
+      if (
+        prior.state === 'invalidated' ||
+        (foreign &&
+          (prior.state !== 'building' ||
+            prior.job_transaction_id !== job.transaction_id ||
+            prior.scope_digest !== job.scope_digest ||
+            !equalLibraryIdentityValue(prior.job_writer_fence, job.writer_fence)))
+      )
+        return noEffect(null);
+      return noEffect(prior);
+    }
+    if (!foreign && !(await canAdvanceRegisteredSource(tx, input))) return noEffect(null);
     // Two retained native generations is the existing Source capacity; do not silently evict old custody.
-    const retained = await query<{ generation: string; state: string }>(tx, libraryIdentitySQL.retainedGenerations, [
-      s.route,
-      s.collectionId,
-    ]);
-    if (retained.length === 2) return noEffect(null);
+    const retained = await query<{ generation: string; state: string; foreign_held: boolean }>(
+      tx,
+      libraryIdentitySQL.retainedGenerations,
+      [s.route, s.collectionId],
+    );
+    if (retained.length === 2 || retained.some((row) => row.foreign_held || (foreign && row.state === 'working')))
+      return noEffect(null);
     const heads = await query<{ generation: string }>(tx, libraryIdentitySQL.oldHead, [s.route, s.collectionId]);
     const states = await query<{ basis: NonNullable<LibraryIdentityPlan['old_state']> }>(
       tx,
@@ -616,7 +646,10 @@ async function advanceNativePlan(
     const generation = randomUUID();
     const labelReferenceEncoding =
       s.scope === 'private_builtin' && native.createdAt === null ? libraryIdentityLabelReferenceEncoding : undefined;
-    const basis: CanonicalBasis & { labelReferenceEncoding?: typeof libraryIdentityLabelReferenceEncoding } = {
+    const basis: CanonicalBasis & {
+      labelReferenceEncoding?: typeof libraryIdentityLabelReferenceEncoding;
+      identityPlan?: string;
+    } = {
       digest: digest([
         libraryIdentityPlanKey(input),
         generation,
@@ -638,12 +671,13 @@ async function advanceNativePlan(
           ? digest([native.builtinKind, native.releaseDigest, native.profileId, native.stateSetId, native.stateId])
           : null,
       ...(labelReferenceEncoding ? { labelReferenceEncoding } : {}),
+      ...(foreign ? { identityPlan: libraryIdentityPlanKey(input) } : {}),
     };
     // Prior work is detached and retained, never deleted. A later query publication needs its independent protocol.
     const previousWorking = retained.find((row) => row.state === 'working');
     if (previousWorking)
       await tx.query(libraryIdentitySQL.invalidateGeneration, [s.route, s.collectionId, previousWorking.generation]);
-    await tx.query(libraryIdentitySQL.abandonWorking, [s.route, s.collectionId]);
+    if (!foreign) await tx.query(libraryIdentitySQL.abandonWorking, [s.route, s.collectionId]);
     const oldHead = heads[0]?.generation ?? retained.find((row) => row.state === 'working')?.generation ?? null;
     const oldState = states[0]?.basis ?? null;
     const phase: LibraryIdentityPlan['phase'] = oldHead
@@ -697,7 +731,8 @@ async function advanceNativePlan(
     ]);
     return { value: await readLibraryIdentityPlan(tx, input), events: [event(input.job)] };
   });
-  if (!plan) return result('unavailable');
+  if (!plan) return result(retainedClaim ? 'pending' : 'unavailable');
+  if (foreign && plan.phase === 'raw' && plan.driver === 'done') return result('pending');
   if (plan.state === 'sealed') {
     const current = await libraryIdentityCommand(pool, l, home, async (tx) =>
       noEffect(await currentLibraryIdentityPlan(tx, input, plan!, l)),
@@ -732,7 +767,7 @@ async function advanceNativePlan(
       projectLabelAssignments = encoding.enabled;
     }
     if (!equalLibraryIdentityValue(source.frontier, plan!.capture_frontier)) {
-      if (!(await canAdvanceRegisteredSource(tx, input))) return noEffect(null);
+      if (foreign || !(await canAdvanceRegisteredSource(tx, input))) return noEffect(null);
       await tx.query(libraryIdentitySQL.advanceCapture, [
         s.route,
         s.collectionId,
@@ -846,15 +881,21 @@ async function advanceNativePlan(
               },
               l,
             );
-  const staged: LibraryIdentityPlannedOriginal[] = [];
+  const staged: (LibraryIdentityPlannedOriginal & { receipt?: PendingLibraryMappingReceipt })[] = [];
   const originalPlans = new Map<string, LibraryIdentityPlannedOriginal>();
   for (const row of page?.rows ?? []) {
     const saved = originalPlans.get(row.key.storedSubjectId);
-    const item = saved ? { ...saved, key: row.key } : await plannedOriginal(pool, input.job, row.key, l);
+    const item = foreign
+      ? await readPendingLibraryMapping(pool, pendingSourceClaim!, foreignLocator!, row.key.storedSubjectId, l).then(
+          (mapping) => mapping && { key: row.key, ...mapping },
+        )
+      : saved
+        ? { ...saved, key: row.key }
+        : await plannedOriginal(pool, input.job, row.key, l);
     if (item) originalPlans.set(row.key.storedSubjectId, item);
     if (!item) return result('pending');
     // The current native local claim is compared again in the final Source transaction.
-    if (partitionOf(routeOf(item.key.storedSubjectId)!) !== home) return result('unavailable');
+    if (!foreign && partitionOf(routeOf(item.key.storedSubjectId)!) !== home) return result('unavailable');
     if (projectLabelAssignments) {
       const assignment = 'assignment' in row ? row.assignment : undefined;
       if (!assignment) throw stale('W17 Label page lost its exact assignment projection');
@@ -870,6 +911,7 @@ async function advanceNativePlan(
       staged.push(item);
     }
   }
+  if (foreign && !(await recheckForeignSource())) return result('pending');
   const status = await libraryIdentityCommand(pool, l, home, async (tx) => {
     await shareAccount(tx, s.accountId);
     const locked = await readLibraryIdentityPlan(tx, input, true);
@@ -877,25 +919,69 @@ async function advanceNativePlan(
       !locked ||
       locked.version !== plan!.version ||
       locked.state !== 'building' ||
-      !(await canAdvanceRegisteredSource(tx, input)) ||
-      !(await currentLibraryIdentityPlan(tx, input, locked, l))
+      locked.generation !== plan!.generation ||
+      !equalLibraryIdentityValue(locked.frontier, plan!.frontier)
     )
       return noEffect('pending' as const);
-    for (const item of staged) {
-      const gate = (
-        await query<{ terminal: string; epoch: string; pending_job: string | null; pending_epoch: string | null }>(
-          tx,
-          libraryIdentitySQL.mappingClaim,
-          [routeOf(item.key.storedSubjectId), item.key.storedSubjectId, home],
-        )
-      )[0];
+    if (foreign) {
+      const source = await readNativeIdentitySourceBasis(
+        tx,
+        s,
+        { allowance: remainingAllowance(l), deadline: input.deadline, captureId: locked.capture_id },
+        l,
+      );
       if (
-        !gate ||
-        (item.change
-          ? gate.pending_job !== input.job.jobId || gate.pending_epoch !== input.job.epoch.toString()
-          : gate.pending_job !== null || gate.terminal !== item.terminal || gate.epoch !== item.mappingEpoch)
+        source.status !== 'current' ||
+        !source.complete ||
+        source.collectionFence !== locked.collection_fence ||
+        source.accountFence !== locked.account_fence ||
+        !equalLibraryIdentityValue(source.frontier, locked.capture_frontier)
       )
-        throw stale('Native Source mapping or pending claim changed before plan commit');
+        return noEffect('pending' as const);
+      const held = await holdForeignSource(tx, source, false);
+      if (
+        held.status !== 'current' ||
+        held.transaction_id !== locked.job_transaction_id ||
+        held.scope_digest !== locked.scope_digest ||
+        !equalLibraryIdentityValue(held.writer_fence, locked.job_writer_fence)
+      )
+        return noEffect('pending' as const);
+    } else if (
+      !(await canAdvanceRegisteredSource(tx, input)) ||
+      !(await currentLibraryIdentityPlan(tx, input, locked, l))
+    ) {
+      return noEffect('pending' as const);
+    }
+    const mappingEvidence: object[] = [];
+    for (const item of staged) {
+      if (foreign) {
+        const held =
+          item.receipt &&
+          holdPendingLibraryMapping(tx, item.receipt, pendingSourceClaim!, foreignLocator!, item.key.storedSubjectId);
+        if (
+          !held ||
+          held.mapping.terminal !== item.terminal ||
+          held.mapping.mappingEpoch !== item.mappingEpoch ||
+          !equalLibraryIdentityValue(held.mapping.change, item.change)
+        )
+          throw stale('Released native mapping receipt changed before Source plan commit');
+        mappingEvidence.push({ key: item.key, mapping: held.mapping, observation: held.observation });
+      } else {
+        const gate = (
+          await query<{ terminal: string; epoch: string; pending_job: string | null; pending_epoch: string | null }>(
+            tx,
+            libraryIdentitySQL.mappingClaim,
+            [routeOf(item.key.storedSubjectId), item.key.storedSubjectId, home],
+          )
+        )[0];
+        if (
+          !gate ||
+          (item.change
+            ? gate.pending_job !== input.job.jobId || gate.pending_epoch !== input.job.epoch.toString()
+            : gate.pending_job !== null || gate.terminal !== item.terminal || gate.epoch !== item.mappingEpoch)
+        )
+          throw stale('Native Source mapping or pending claim changed before plan commit');
+      }
       // Enrollment and structural derived generation writes are one native commit; no callback can omit a row.
       for (const expected of libraryIdentityPlanEffects(input, locked, item)) {
         const inserted = await tx.query(libraryIdentitySQL.insertEffect, [
@@ -966,6 +1052,15 @@ async function advanceNativePlan(
       version: (BigInt(locked.version) + 1n).toString(),
     };
     const frontier = libraryIdentityPlanFrontier(next);
+    const retainedFrontier = foreign
+      ? {
+          ...frontier,
+          after: [
+            ...frontier.after,
+            digest([locked.frontier.after[7] ?? null, locked.phase, locked.driver, mappingEvidence]),
+          ],
+        }
+      : frontier;
     const advanced = await tx.query(libraryIdentitySQL.advanceGeneration, [
       s.route,
       s.collectionId,
@@ -984,9 +1079,10 @@ async function advanceNativePlan(
       driver,
       next.after_subject,
       next.after_fact,
-      json(frontier),
+      json(retainedFrontier),
       phase,
     ]);
+    if (foreign) return { value: 'pending' as const, events: [event(input.job)] };
     if (driver === 'done') {
       // Detach only after all raw producers have enrolled their OLD/NEW/first-apply/handoff rows.
       // Presence selects the mutation; retained RAW coverage and the final fence establish completeness.

@@ -1,3 +1,4 @@
+import { foreignIdentityGenerationHoldSQL } from './canonical-source-bounds.ts';
 import pendingSource from '../semantic/identity-scoped-pending-library-plan.sql';
 import labelOriginals from './identity-native-label-originals.sql';
 import ownerPublicationCopiedTicket from './identity-owner-publication-copied-ticket.sql';
@@ -65,8 +66,11 @@ export const libraryIdentitySQL = Object.freeze({
     "UPDATE library.identity_scope_plan SET state='invalidated'\n        WHERE route=$1 AND collection_id=$2 AND plan_key=$3",
   invalidateKeyInline:
     "UPDATE library.identity_scope_plan SET state='invalidated' WHERE route=$1 AND collection_id=$2 AND plan_key=$3",
-  retainedGenerations:
-    'SELECT generation::text,state FROM library.canonical_source_generation WHERE route=$1 AND collection_id=$2 ORDER BY generation LIMIT 2 FOR UPDATE',
+  retainedGenerations: `SELECT g.generation::text,g.state,
+      CASE WHEN g.state='working' AND g.basis ? 'identityPlan' THEN ${foreignIdentityGenerationHoldSQL}
+           ELSE false END AS foreign_held
+    FROM library.canonical_source_generation g WHERE (g.route,g.collection_id)=($1,$2)
+    ORDER BY g.generation LIMIT 2 FOR UPDATE OF g`,
   oldHead: 'SELECT generation::text FROM library.canonical_source_head WHERE route=$1 AND collection_id=$2 FOR UPDATE',
   oldState:
     "SELECT jsonb_build_object('readyGeneration',ready_generation,'readyBasis',ready_basis,\n        'workingGeneration',working_generation,'workingBasis',working_basis) AS basis\n       FROM library.canonical_source_state WHERE route=$1 AND collection_id=$2\n         AND (ready_generation IS NOT NULL OR working_generation IS NOT NULL) FOR UPDATE",
