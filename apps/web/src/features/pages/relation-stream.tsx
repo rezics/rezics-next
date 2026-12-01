@@ -1,7 +1,7 @@
 import { nativePageMessage, PageReadState } from './page-read-state';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { isView } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -23,6 +23,7 @@ import {
 import { admitRelationRetryAt, relationRetryAfterFromCause, relationRetryBlocks } from './relation-retry-admission';
 import { loadRelationGroup, relationGroupKey, type RelationGroupRequest } from './relation-stream-query';
 import { admitRelationPage } from './relation-page-admission';
+import { RelationEvidenceLink } from './relation-evidence';
 import { sameRelationStream } from './relation-stream-descriptor';
 import {
   advanceRelationProgress,
@@ -291,6 +292,7 @@ function StreamState({
 }) {
   const queryClient = useQueryClient();
   const router = useRouter({ warn: false });
+  const evidenceHref = useContext(RelationEvidenceLink);
   type State = {
     page: Section | undefined;
     progress: RelationProgress;
@@ -540,6 +542,26 @@ function StreamState({
       }
     : undefined;
   const options = { locale: value.locale as never };
+  const evidenceVisit =
+    evidenceHref && visiblePage?.ok && visiblePage.read.kind === 'relations'
+      ? (item: Item) => {
+          if (item.gated || !item.evidenceSlot) return;
+          const href = evidenceHref(returnTo ?? routeHref, item.evidenceSlot);
+          return href
+            ? {
+                details: (
+                  <a
+                    data-slot="relation-evidence-link"
+                    href={href}
+                    className={cn(buttonVariants({ variant: 'link' }), actionClass)}
+                  >
+                    {m.relation_evidence_link({}, options)}
+                  </a>
+                ),
+              }
+            : undefined;
+        }
+      : undefined;
   async function more(event: MouseEvent<HTMLAnchorElement>) {
     if (
       event.button !== 0 ||
@@ -718,9 +740,17 @@ function StreamState({
           label={title}
           creditVisit={currentCreditVisit}
           navigation={castNavigation}
+          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
         />
       ) : items.length ? (
-        <CoverList items={items} value={value} label={title} creditVisit={currentCreditVisit} returnTo={returnTo} />
+        <CoverList
+          items={items}
+          value={value}
+          label={title}
+          creditVisit={currentCreditVisit}
+          returnTo={returnTo}
+          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
+        />
       ) : !visibleError ? (
         section.ok ? (
           <p role="status">{cursor ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}</p>

@@ -7,6 +7,12 @@ import type { PageContinuation } from '@rezics/composition';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { RelationsView } from '../../features/pages/relations-view';
+import { RelationEvidencePane } from '../../features/pages/relation-evidence-pane';
+import {
+  RelationEvidenceLink,
+  relationEvidenceHref,
+  relationEvidenceSlot,
+} from '../../features/pages/relation-evidence';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
 import { SubjectFrame, SubjectViewPage } from '../../features/pages/subject-frame';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
@@ -121,6 +127,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relations')({
         (node === undefined || streamProperty === undefined || streamDirection === undefined))
     )
       throw notFound();
+    const evidence = relationEvidenceSlot(search.evidenceProperty, search.evidence, search.evidenceKey);
+    if (evidence === null) throw notFound();
     return {
       ...(typeof search.property === 'string' && search.property.length <= 128 ? { property: search.property } : {}),
       cursor: search.cursor,
@@ -128,6 +136,13 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relations')({
       node,
       ...(typeof streamProperty === 'string' ? { streamProperty } : {}),
       ...(validatedStreamDirection ? { streamDirection: validatedStreamDirection } : {}),
+      ...(evidence
+        ? {
+            evidence: evidence.target,
+            evidenceProperty: evidence.property,
+            ...(evidence.key ? { evidenceKey: evidence.key } : {}),
+          }
+        : {}),
       via: subjectVisitReturn(search.via, getLocale()),
     };
   },
@@ -302,7 +317,6 @@ function RelationsRoute() {
   const currentHref = useLocation().publicHref;
   const navigate = Route.useNavigate();
   const browserSession = useSession();
-  const { state: session } = browserSession;
   const readerKey = subjectReaderPartition(realm, data.reader, browserSession);
   const currentReader = useSubjectReaderRefresh(data.reader, readerKey);
   const personal = useSubjectPersonalReader({
@@ -313,7 +327,7 @@ function RelationsRoute() {
     enabled: currentReader,
   });
   const reader = personal.reader;
-  const { property } = Route.useSearch();
+  const { property, evidence, evidenceProperty, evidenceKey } = Route.useSearch();
   const onWorkContinue = (continuation: PageContinuation) => {
     void navigate({
       search: (previous) => ({ ...previous, node: continuation.node, cursor: continuation.cursor }),
@@ -342,27 +356,42 @@ function RelationsRoute() {
   );
   if (data.configured)
     return (
-      <SubjectViewPage
-        page={data.page}
-        {...(data.via ? { returnTo: data.via } : {})}
-        currentHref={currentHref}
-        selectedNode={data.configured ? data.node : undefined}
-        selectedStreamProperty={data.configured ? data.streamProperty : undefined}
-        selectedStreamDirection={data.configured ? data.streamDirection : undefined}
-        selectedCursor={data.cursor}
-        onWorkContinue={onWorkContinue}
-        finiteWorkRegionReader={WorkFranchiseReading}
-        subjectLabel={frame.title.text}
-        locale={getLocale()}
-        messages={subjectPageMessages()}
-        reader={reader}
-        link={SubjectLink}
-        view="relations"
-        label={m.subject_relations()}
-        relations={relations}
-        frame={frameElement}
-        renderJsonLd={false}
-      />
+      <RelationEvidenceLink.Provider value={realm ? undefined : relationEvidenceHref}>
+        <SubjectViewPage
+          page={data.page}
+          {...(data.via ? { returnTo: data.via } : {})}
+          currentHref={currentHref}
+          selectedNode={data.configured ? data.node : undefined}
+          selectedStreamProperty={data.configured ? data.streamProperty : undefined}
+          selectedStreamDirection={data.configured ? data.streamDirection : undefined}
+          selectedCursor={data.cursor}
+          onWorkContinue={onWorkContinue}
+          finiteWorkRegionReader={WorkFranchiseReading}
+          subjectLabel={frame.title.text}
+          locale={getLocale()}
+          messages={subjectPageMessages()}
+          reader={reader}
+          link={SubjectLink}
+          view="relations"
+          label={m.subject_relations()}
+          relations={relations}
+          frame={frameElement}
+          renderJsonLd={false}
+        />
+        {!realm && evidence && evidenceProperty && (
+          <RelationEvidencePane
+            address={{
+              subject: frame.id,
+              property: evidenceProperty,
+              target: evidence,
+              ...(evidenceKey ? { key: evidenceKey } : {}),
+            }}
+            locale={getLocale()}
+            visit={currentHref}
+            close={relationEvidenceHref(currentHref) ?? currentHref}
+          />
+        )}
+      </RelationEvidenceLink.Provider>
     );
   return (
     <RelationsView

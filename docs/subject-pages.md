@@ -985,6 +985,11 @@ successful runtime fallback. Definition labels use the existing locale fallback,
 
 Web owns rendering, navigation grammar and the outer return. Semantic owns native relation evidence and node continuation; Search owns its admitted index and composition plans. Content owns the public document schema, mapper, and native disclosure and erasure. This page consumes those contracts without adding hydration or authorization paths.
 
+In a Global forward Relations window, an exact disclosed relation offers its competing candidates. The read uses the
+current Subject, property, target and released slot key when present. It shows native decisions, ranks, qualifiers
+and citations and advances on its own cursor. Closing the pane returns to the same relation window. A transient
+failure keeps the current candidates and retries the original cursor. A refusal or stale selection clears the evidence.
+
 Character document bodies must match the exact document, holder Subject, candidate, digest and language, and be available under current Content disclosure. A mismatch, erased or invalid body is unreadable; the page never substitutes supplied biography text. Direct native Character reads opt into document previews; aggregate pages retain their dependent document plan.
 
 The Character and Work visits use only their selected current native windows. Return and focus remain with the existing reader owners, and connected visitor focus takes precedence. Current native actions alone authorize correction. Fixtures, counts, walkthrough UUIDs and consumer stories do not prove native publication or browser acceptance.
