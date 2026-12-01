@@ -27,6 +27,7 @@ import {
 import { readCreatedSubject } from '../src/features/catalogue/create-subject-request';
 import { relationActor, relationRole } from '../src/kernel/fake/catalogue-relations';
 import { factChanged, sealFacts, sendFacts, stageFact } from '../src/features/catalogue/subject-facts';
+import { candidateContext, readCandidateAuthority } from '../src/subject/candidates';
 import { characterFacts } from '../src/features/catalogue/character-profile';
 import { readDirectoryDescriptor, readTypeDescriptor } from '../src/features/catalogue/type-directory-client';
 
@@ -191,7 +192,9 @@ test('Character identity and credit editor uses actual released metadata native 
     key: crypto.randomUUID(),
   });
   expect(proposed.ok).toBe(true);
-  const creditWrite = fixture.work.calls.find((call) => call.method === 'POST');
+  const creditWrite = fixture.work.calls.find(
+    (call) => call.method === 'POST' && call.path === `/v1/subjects/${fixture.work.id}/candidates`,
+  );
   expect(creditWrite?.path).toBe(`/v1/subjects/${fixture.work.id}/candidates`);
   expect(creditWrite?.body).toMatchObject({
     statement: {
@@ -211,6 +214,23 @@ test('character correction and uncertain creation retain native facts, keys and 
   if (!read.ok) throw new Error('Expected character');
   const current = characterFacts(read);
   if (!current.ok) throw new Error('Expected facts');
+  const authority = await readCandidateAuthority(fixture.client, 'Bearer fixture', candidateContext, [
+    characterProfileId,
+  ]);
+  expect(authority.disclosure).toBe('available');
+  expect(authority.actions).toMatchObject({
+    state: 'available',
+    operations: expect.arrayContaining(['subject.propose']),
+  });
+  expect(authority.viewerActions?.subjects[characterProfileId]).toEqual({
+    state: 'available',
+    actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
+  });
+  const unreadable = await readCandidateAuthority(fixture.client, 'Bearer fixture', candidateContext, [
+    characterCreatedId,
+  ]);
+  expect(unreadable.disclosure).toBe('unreadable');
+  expect(unreadable.viewerActions?.subjects[characterCreatedId]).toEqual({ state: 'unavailable', reason: 'not-found' });
   const staged = stageFact(current, 'schema:height', current.public.subject.statements['schema:height']![0]!.id)!;
   expect(factChanged(staged)).toBe(false);
   expect(sealFacts(characterProfileId, read.release, [staged])[0]?.command).toBeUndefined();
@@ -218,6 +238,9 @@ test('character correction and uncertain creation retain native facts, keys and 
     type: 'value',
     content: { amount: '+171', unit: 'http://www.wikidata.org/entity/Q174728' },
   };
+  staged.statement.references = [
+    { parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: 'https://source.test/height' } }] },
+  ];
   const sealed = sealFacts(characterProfileId, read.release, [staged]);
   let candidate: string | undefined;
   await sendFacts(sealed, fixture.props.facts(characterProfileId).propose, (_property, result) => {
@@ -225,6 +248,7 @@ test('character correction and uncertain creation retain native facts, keys and 
   });
   expect(candidate).toBeDefined();
   expect(fixture.candidates[0]?.id).toBe(candidate);
+  expect(fixture.candidates[0]?.statement.references).toMatchObject(staged.statement.references);
   expect(fixture.character.subject.labels).toEqual({ en: 'The traveler', ja: '旅人' });
   expect(fixture.character.subject.statements['schema:height']![0]!.value).toEqual(staged.baseline!.value);
   const lost = characterProfileFixture('uncertain');

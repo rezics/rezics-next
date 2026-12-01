@@ -1,0 +1,224 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { preferenceRetryDeadline, usePreferenceRetry } from '../settings/preference-failure-retry';
+import { useInboxAmbient } from './adapters/ambient-view';
+import { useInboxShell } from './adapters/shell';
+import { inboxAcknowledgementRecovery, type InboxAcknowledgementRecovery } from './inbox-acknowledgement-recovery';
+import { InboxEntryState } from './inbox-entry-state';
+import { InboxNoticeDetailView, inboxNoticeBackHref } from './inbox-notice-detail';
+import { markInboxViewerNoticeSeen } from './inbox-query';
+import {
+  inboxSeenFailure,
+  readInboxNoticeDetail,
+  type InboxNoticeDetail,
+  type InboxNoticeSeenAttempt,
+  type InboxPageQuery,
+  type NativeInboxFailure,
+} from './inbox-read';
+import { forInboxViewer, inboxViewerCsrfToken, useInboxViewer, type InboxViewer } from './inbox-viewer';
+import type { InboxContentPort } from './ports/content';
+
+type Props = { address: InboxPageQuery; noticeId: string; content: InboxContentPort };
+
+function noticeWithdrawn(failure: NativeInboxFailure) {
+  return (
+    failure.status === 401 ||
+    failure.status === 403 ||
+    failure.status === 404 ||
+    failure.code === 'unauthorized' ||
+    failure.code === 'forbidden' ||
+    failure.code === 'not_found'
+  );
+}
+
+function canRetryNotice(failure: NativeInboxFailure) {
+  return (
+    !noticeWithdrawn(failure) &&
+    failure.code !== 'platform_closed' &&
+    failure.retryable !== false &&
+    (failure.status === null || failure.status === 408 || failure.status === 429 || failure.status >= 500)
+  );
+}
+
+export function InboxNoticeDetailPage(props: Props) {
+  const { state, viewer, sessionRead, csrfToken } = useInboxViewer();
+  if (!viewer)
+    return <InboxEntryState state={state} sessionRead={sessionRead} SignInPrompt={props.content.SignInPrompt} />;
+  const { noticeId, address } = props;
+  return (
+    <ViewerNoticeDetail
+      key={JSON.stringify([viewer.epoch, csrfToken, noticeId, address.selection, address.kind, address.cursor])}
+      {...props}
+      viewer={viewer}
+      csrfToken={csrfToken}
+    />
+  );
+}
+
+function ViewerNoticeDetail({
+  address,
+  noticeId,
+  content,
+  viewer,
+  csrfToken,
+}: Props & { viewer: InboxViewer; csrfToken: string | null }) {
+  const instance = useId();
+  const client = useQueryClient();
+  const shell = useInboxShell();
+  const { id, now } = useInboxAmbient();
+  const active = useRef(false);
+  const recovery = useRef<InboxAcknowledgementRecovery<InboxNoticeSeenAttempt> | null>(null);
+  const [write, setWrite] = useState<'idle' | 'pending' | 'failed' | 'confirmed' | 'withdrawn'>('idle');
+  const currentWrite = useRef(write);
+  const updateWrite = (next: typeof write) => {
+    currentWrite.current = next;
+    setWrite(next);
+  };
+  const failure = recovery.current?.failure;
+  const waiting = usePreferenceRetry(failure, recovery.current?.retryAt ?? 0);
+  const queryKey = [
+    ...shell.readQueryKey(['notifications', 'detail'], 'session'),
+    viewer.subject,
+    viewer.epoch,
+    noticeId,
+    instance,
+  ];
+  const query = useQuery({
+    ...shell.personalRead,
+    queryKey,
+    queryFn: ({ signal }) => forInboxViewer(viewer, () => readInboxNoticeDetail({ data: noticeId, signal }), signal),
+    enabled: write !== 'withdrawn' && !!noticeId && typeof window !== 'undefined' && viewer.isCurrent(),
+    gcTime: 0,
+    retry: false,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const readFailure = query.data?.signedIn && 'failure' in query.data ? query.data.failure : undefined;
+  const readRetryAt = preferenceRetryDeadline(readFailure?.retryAfter, query.dataUpdatedAt);
+  const readWaiting = usePreferenceRetry(readFailure, readRetryAt);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+
+  const result = query.data;
+  const notice =
+    result?.signedIn &&
+    result.state === 'ready' &&
+    result.accountId === viewer.subject &&
+    result.notice.id === noticeId &&
+    viewer.isCurrent() &&
+    !query.isError
+      ? result.notice
+      : undefined;
+  if (!notice) {
+    return (
+      <main className="mx-auto max-w-5xl p-6">
+        <a href={inboxNoticeBackHref(address.selection, address.cursor, address.kind)}>{m.inbox_notice_back()}</a>
+        <h1 className="mt-6 text-3xl font-semibold">{m.inbox_notice_detail_heading()}</h1>
+        <p role="status">{noticeId && query.isFetching ? m.inbox_loading() : m.inbox_notice_target_unavailable()}</p>
+        {write !== 'withdrawn' &&
+          noticeId &&
+          !query.isFetching &&
+          (query.isError || (readFailure && canRetryNotice(readFailure))) && (
+            <Button
+              variant="outline"
+              disabled={readWaiting}
+              onClick={() => {
+                if (active.current && viewer.isCurrent() && readRetryAt <= now()) void query.refetch();
+              }}
+            >
+              {m.inbox_retry()}
+            </Button>
+          )}
+      </main>
+    );
+  }
+
+  async function acknowledge() {
+    const ownerCurrent = () => active.current && viewer.isCurrent();
+    if (
+      !csrfToken ||
+      !ownerCurrent() ||
+      inboxViewerCsrfToken(client, viewer) !== csrfToken ||
+      currentWrite.current === 'pending' ||
+      currentWrite.current === 'confirmed' ||
+      currentWrite.current === 'withdrawn' ||
+      (!notice?.unread && !recovery.current) ||
+      query.isFetching ||
+      (recovery.current && (recovery.current.retryAt > now() || !canRetryNotice(recovery.current.failure)))
+    )
+      return;
+    const attempt = recovery.current?.attempt ?? { accountId: viewer.subject, noticeId, idempotencyKey: id() };
+    updateWrite('pending');
+    try {
+      await markInboxViewerNoticeSeen(client, viewer, attempt, csrfToken, now, undefined, ownerCurrent);
+      if (ownerCurrent() && inboxViewerCsrfToken(client, viewer) === csrfToken) {
+        recovery.current = null;
+        updateWrite('confirmed');
+      }
+    } catch (error) {
+      if (ownerCurrent() && inboxViewerCsrfToken(client, viewer) === csrfToken) {
+        const failure = inboxSeenFailure(error).failure;
+        if (noticeWithdrawn(failure)) {
+          recovery.current = null;
+          updateWrite('withdrawn');
+          client.setQueryData<InboxNoticeDetail>(queryKey, { signedIn: true, state: 'unavailable', failure });
+        } else {
+          recovery.current = inboxAcknowledgementRecovery(attempt, failure, now());
+          updateWrite('failed');
+        }
+      }
+    }
+  }
+
+  return (
+    <InboxNoticeDetailView
+      {...address}
+      notice={notice}
+      content={content}
+      acknowledgement={
+        write === 'confirmed' ? (
+          <p role="status">{m.inbox_notice_marked_seen()}</p>
+        ) : notice.unread || recovery.current ? (
+          <div className="space-y-2">
+            {failure ? (
+              <p role="status">
+                {failure.code === 'platform_closed'
+                  ? m.inbox_seen_closed()
+                  : failure.status === 429
+                    ? m.inbox_seen_rate_limited()
+                    : canRetryNotice(failure)
+                      ? m.inbox_notice_seen_unknown()
+                      : m.inbox_seen_unavailable()}
+              </p>
+            ) : null}
+            {waiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
+            <Button
+              variant="outline"
+              disabled={
+                !csrfToken ||
+                waiting ||
+                write === 'pending' ||
+                (failure !== undefined && !canRetryNotice(failure)) ||
+                query.isFetching
+              }
+              onClick={() => void acknowledge()}
+            >
+              {write === 'pending'
+                ? m.inbox_notice_marking_seen()
+                : write === 'failed'
+                  ? m.inbox_notice_seen_retry()
+                  : m.inbox_notice_mark_seen()}
+            </Button>
+          </div>
+        ) : null
+      }
+    />
+  );
+}

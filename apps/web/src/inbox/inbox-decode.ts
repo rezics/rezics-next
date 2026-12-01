@@ -119,6 +119,10 @@ export function noticeId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && !/[\s/\\?#%]/.test(value) && value !== '.' && value !== '..';
 }
 
+export function detailNoticeId(value: unknown): value is string {
+  return noticeId(value) && value.length <= 128 && !/[\u0000-\u001f\u007f]/.test(value);
+}
+
 function positiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1;
 }
@@ -338,6 +342,20 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
     return openMatchesNotice(open, value);
   }
   return false;
+}
+
+export function decodeInboxNotice(value: unknown, accountId: string, id: string): NativeNotice {
+  if (
+    !isRecord(value) ||
+    !exactKeys(value, ['viewer', 'notice']) ||
+    !isRecord(value.viewer) ||
+    !exactKeys(value.viewer, ['state']) ||
+    value.viewer.state !== 'current' ||
+    !validNotice(value.notice, accountId) ||
+    value.notice.id !== id
+  )
+    throw new InboxReadError({ status: 200 });
+  return value.notice;
 }
 
 function projectNativeNotice(item: NativeNotice): InboxNotice {

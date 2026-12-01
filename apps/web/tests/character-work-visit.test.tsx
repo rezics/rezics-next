@@ -53,7 +53,7 @@ function row(n = 10, voice = false) {
       ...snak(stream(voice).property, voice ? id(4) : id(1)),
       id: id(n),
       rank: 'normal',
-      qualifiers: [snak(voice ? 'schema:character' : 'wdt:P3831', voice ? id(1) : id(3))],
+      qualifiers: [snak(voice ? 'wdt:P453' : 'wdt:P3831', voice ? id(1) : id(3))],
       references: [{ parts: [snak('schema:url', `https://source.test/assertion-${n}`, 'url')] }],
       rezics: { release: release.digest, revision: 1 },
     },
@@ -152,6 +152,7 @@ async function mounted(
       unlabelled: 'Unlabelled',
       spoilerShow: 'Reveal',
       relations: {},
+      relationNodes: [{ id: 'voice-credits', props: { property: 'wdt:P725' } }],
       sections: {},
       ...(context ? { context: { id: context, population: { kind: 'global' } } } : {}),
     } as any;
@@ -207,8 +208,8 @@ test('mounted anonymous Character keeps assertions separate, retries only credit
     await act(async () => retry.click());
     expect(calls.at(-1)?.only).toBe('credits');
     expect(host.textContent).toContain('Disclosed performer');
-    const more = Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.includes('More'))!;
-    await act(async () => more.click());
+    const next = Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Next page')!;
+    await act(async () => next.click());
     expect(calls.at(-1)?.selection?.characters?.cursor).toBe('native-next');
     const target = host.querySelector<HTMLAnchorElement>(
       `[data-work-statement="${id(11)}"] a[href*="/subjects/${id(2)}/"]`,
@@ -256,17 +257,25 @@ test('session ABA retires pending public rows; Context replacements fence late A
     await act(async () => settle(visit()));
     expect(host.querySelectorAll('article')).toHaveLength(0);
     let late!: (v: ConnectionVisit) => void;
-    let reads = 0;
-    const contextual = async () =>
-      ++reads === 1
-        ? new Promise<ConnectionVisit>((resolve) => {
-            late = resolve;
-          })
-        : visit();
-    const source = page();
-    await render(contextual, source, id(6));
-    await render(contextual, source, id(7));
-    await render(contextual, source, id(6));
+    const reads: (string | undefined)[] = [];
+    const contextual = async (address: ConnectionAddress): Promise<ConnectionVisit> => {
+      reads.push(address.context);
+      if (reads.length === 1)
+        return new Promise<ConnectionVisit>((resolve) => {
+          late = resolve;
+        });
+      return {
+        ...visit(),
+        ...(address.context ? { context: { id: address.context, population: { kind: 'global' } } } : {}),
+      };
+    };
+    const contexts = [id(6), id(7), id(6)];
+    for (const context of contexts) {
+      // A route visit installs its own current source even when it returns to the first address.
+      const source = { ...page(), context: { id: context, population: { kind: 'global' as const } } };
+      await render(contextual, source, context);
+    }
+    expect(reads).toEqual(contexts);
     await act(async () => late({ ok: false, status: 503 }));
     expect(host.textContent).toContain('Released protagonist role');
     const hidden = visit();

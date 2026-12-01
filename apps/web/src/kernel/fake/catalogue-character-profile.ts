@@ -137,6 +137,39 @@ export function characterProfileFixture(scenario: CharacterScenario = 'ready', l
       if (path.startsWith('/v1/definitions/releases/'))
         return json({ digest: scenario === 'stale' ? 'sha256:stale' : digest, release });
       if (path === `/v1/subjects/${work.id}`) return json(work.publicRead);
+      if (path === '/v1/viewerActions' && request.method === 'POST') {
+        if (scenario === 'signed-out' || request.headers.get('authorization') !== 'Bearer fixture')
+          return json({ code: 'authentication_required' }, 401);
+        if (scenario === 'denied') return json({ code: 'forbidden' }, 403);
+        if (scenario === 'unavailable') return json({ code: 'dependency_unavailable' }, 503);
+        const resources = (body as { resources?: { type: string; id: string }[] } | null)?.resources;
+        if (!Array.isArray(resources) || resources.length < 1 || resources.length > 4)
+          return json({ code: 'invalid_request' }, 400);
+        return json({
+          resources: resources.map((resource) => {
+            if (resource.type === 'semantic.context' && resource.id === candidateContext)
+              return {
+                ...resource,
+                viewerActions: [
+                  { action: 'statement:propose', operations: ['subject.propose'] },
+                  { action: 'context:accept', operations: ['subject.accept_candidate', 'subject.reject_candidate'] },
+                  { action: 'context:adopt', operations: ['subject.adopt'] },
+                ],
+              };
+            if (
+              resource.type === 'semantic.subject' &&
+              (resource.id === characterProfileId ||
+                resource.id === work.id ||
+                Object.hasOwn(work.publicRead.related, resource.id))
+            )
+              return {
+                ...resource,
+                viewerActions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
+              };
+            return { ...resource, error: 'not_found' };
+          }),
+        });
+      }
       if (path === `/v1/subjects/${characterProfileId}` && request.method === 'GET')
         return scenario === 'denied' ? json({}, 403) : json(character);
       if (path === `/v1/subjects/${characterCreatedId}` && request.method === 'GET')
