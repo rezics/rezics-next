@@ -908,7 +908,7 @@ async function applyLibraryPlanEffect(
           role,
           fact: factId,
           disposition: row.disposition,
-          sourceScope: String(saved.sourceIdentity?.scope ?? ''),
+          sourceScope: sourceIdentity.scope,
         });
     if (candidate.state !== 'applied') {
       const reason =

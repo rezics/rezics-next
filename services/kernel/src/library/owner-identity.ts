@@ -3,7 +3,7 @@ import { shareAccount } from './access-port.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityEpochStore, IdentityEpochStoreError } from '../semantic/identity-adapters/index.ts';
 import { lookupIdentityReceivingEffect, type IdentityReceivingEffect } from '../semantic/identity-receiving-effects.ts';
-import { readOwnerOriginalTruth, currentOwnerState, type OwnerOriginalTruth } from './owner-index.ts';
+import { readOwnerOriginalTruth, currentOwnerState } from './owner-index.ts';
 
 /** Structural scopes, never per-session/per-copy membership witnesses. */
 export const libraryIdentityRoles = ['member', 'entry', 'label', 'session', 'copy', 'output'] as const;
@@ -92,13 +92,37 @@ function nativeRoute(id: string): number {
   return value;
 }
 
+/** The private native planner's raw keys include clear-only Entry evidence and dormant label assignments. */
+const ownerIdentityFact = {
+  entry: `SELECT CASE WHEN (
+      $3::uuid=$4::uuid AND (
+        EXISTS(SELECT 1 FROM library.entry e WHERE (e.route,e.account_id,e.subject_id)=($1,$2,$3)) OR
+        EXISTS(SELECT 1 FROM library.entry_clear c WHERE (c.route,c.account_id,c.subject_id)=($1,$2,$3))
+      )
+    ) OR EXISTS (
+      SELECT 1 FROM library.entry_personal_fact f
+      WHERE (f.route,f.account_id,f.subject_id)=($1,$2,$3) AND f.fact_id=$4
+        AND (f.note IS NOT NULL OR f.priority IS NOT NULL OR EXISTS (
+          SELECT 1 FROM library.entry_source_observation o
+          WHERE (o.route,o.account_id,o.subject_id)=(f.route,f.account_id,f.subject_id)))
+    ) THEN 'present' ELSE 'absent' END AS state`,
+  label: `SELECT CASE WHEN a.slot_no IS NULL OR a.assignment_id IS NULL THEN 'unready' ELSE 'present' END AS state
+    FROM library.label_assignment a JOIN library.personal_label p USING(route,account_id,label_id)
+    WHERE (a.route,a.account_id,a.subject_id,a.label_id)=($1,$2,$3,$4)
+      AND a.deleted_at IS NULL AND p.deleted_at IS NULL`,
+  session: `SELECT 'present' AS state FROM library.progress_session s
+    WHERE (s.route,s.session_id)=($1,$4) AND (s.account_id,s.subject_id)=($2,$3) AND s.state<>'retired'`,
+  copy: `SELECT 'present' AS state FROM library.copy c
+    WHERE (c.route,c.copy_id)=($1,$4) AND (c.account_id,c.subject_id)=($2,$3) AND c.deletion_id IS NULL`,
+} as const;
+
 /** Candidate rows retain only source/fact locators. OLD withdrawal and NEW insertion are idempotent;
  * a unique support contributes exactly once to the aggregate structural count.
  */
 export async function applyLibraryIdentityCandidate(
   tx: CommandTransaction,
   input: LibraryIdentityCandidateInput,
-): Promise<Readonly<{ state: 'applied' | 'unready' | 'handoff'; truth: OwnerOriginalTruth | null }>> {
+): Promise<Readonly<{ state: 'applied' | 'unready' | 'handoff' }>> {
   const ownerRoute = nativeRoute(input.owner);
   const canonicalRoute = nativeRoute(input.canonical);
   const originalRoute = nativeRoute(input.original);
@@ -109,7 +133,7 @@ export async function applyLibraryIdentityCandidate(
     partitionOf(originalRoute) !== input.partition ||
     partitionOf(sourceRoute) !== input.partition
   )
-    return { state: 'handoff', truth: null };
+    return { state: 'handoff' };
 
   const supportKey = [
     input.partition,
@@ -145,20 +169,28 @@ export async function applyLibraryIdentityCandidate(
         if (removedAggregate.rowCount !== 1) throw new Error('Library identity candidate aggregate lost support');
       }
     }
-    return { state: 'applied', truth: null };
+    return { state: 'applied' };
   }
-  if (input.disposition === 'handoff') return { state: 'handoff', truth: null };
+  if (input.disposition === 'handoff') return { state: 'handoff' };
 
-  const truth = await readOwnerOriginalTruth(tx, input.owner, input.original);
-  if (truth.presence === null) return { state: 'unready', truth };
-  // Curated collection membership is itself the retained structural fact. Private roles must be
-  // independently live in the owner's original tables; a removed label parent never contributes.
-  const present =
-    input.role === 'member' ||
-    (input.role === 'output' && input.sourceScope === 'active_explicit_output') ||
-    truth.presence ||
-    (input.role === 'entry' && truth.clear !== undefined);
-  if (!present) return { state: 'applied', truth };
+  // Curated membership and active explicit output use their retained Source proof.
+  // Each private role must prove its OWN exact fact before adding support.
+  if (input.role === 'member' || input.role === 'output') {
+    const scope = input.role === 'member' ? 'curated' : 'active_explicit_output';
+    if (input.sourceScope !== scope) return { state: 'unready' };
+  } else {
+    if (input.sourceScope !== 'private_builtin') return { state: 'unready' };
+    const [fact] = (
+      await tx.query<{ state: 'present' | 'absent' | 'unready' }>(ownerIdentityFact[input.role], [
+        ownerRoute,
+        input.owner,
+        input.original,
+        input.fact,
+      ])
+    ).rows;
+    if (fact?.state === 'unready') return { state: 'unready' };
+    if (fact?.state !== 'present') return { state: 'applied' };
+  }
   const inserted = await tx.query(
     `INSERT INTO library.owner_identity_candidate_support
      (partition_no,owner_id,canonical_id,original_id,source_id,incarnation,role,fact_id)
@@ -175,7 +207,7 @@ export async function applyLibraryIdentityCandidate(
     );
     if (aggregate.rowCount !== 1) throw new Error('Library identity candidate aggregate was not retained');
   }
-  return { state: 'applied', truth };
+  return { state: 'applied' };
 }
 
 /** Read a bounded structural original page and recompute state/clear order using owner_write_seq.
