@@ -27,6 +27,19 @@ const trending = (
   onRetry?: () => void,
 ) => renderToStaticMarkup(createElement(TrendingSearchesSection, { language, state, onRetry }));
 
+test('Recent search enlarges coarse-pointer controls and keeps the compact default rows', () => {
+  const entry = { id: '1', query, visitedAt: 1 };
+  const plain = recent('en', { history: history({ entries: [entry] }) });
+  const scoped = recent('en', {
+    history: history({ entries: [{ ...entry, scope: { id: 'library', kind: 'Library', name: 'Library' } }] }),
+  });
+
+  expect(plain).toContain(' min-h-6 ');
+  expect(plain).toContain('pointer-coarse:min-h-11');
+  expect(scoped).toContain('pointer-coarse:min-h-14');
+  expect(plain).toContain('pointer-coarse:size-11');
+});
+
 test('default header Recent and Trending copy follows the supplied language against the opposite ambient locale', () => {
   const previous = getLocale;
   try {
