@@ -1244,6 +1244,8 @@ test('the default production route reads native contents and exact chapters, the
   const { createRootRoute, createRouter, createMemoryHistory, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
   const { observeHostedBookVisit } = await import('../src/books/reader/visit');
+  const { hostedBookHref } = await import('../src/books/reader/address');
+  const workReturn = `/en/subjects/${ids.author}/the-observatory/contents?node=series-works&cursor=series%2Fpage%3D2#series-works`;
   const actualVisit = { ...(await import('../src/books/reader/native-visit')) };
   const actualRead = { ...(await import('../src/books/reader/native-read')) };
   const book = createIllustrativeHostedBook('failed-page');
@@ -1305,7 +1307,7 @@ test('the default production route reads native contents and exact chapters, the
       ),
     });
     const child = Route.update({ getParentRoute: () => parent, path: '/books/$id/read', id: '/books/$id/read' });
-    const history = createMemoryHistory({ initialEntries: [`/en/books/${ids.catalogue}/read`] });
+    const history = createMemoryHistory({ initialEntries: [hostedBookHref(ids.catalogue, 'en', { workReturn })] });
     const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
     const router = createRouter({
       routeTree: parent.addChildren([child]),
@@ -1329,6 +1331,7 @@ test('the default production route reads native contents and exact chapters, the
       expect(anchor).toBeDefined();
       return anchor!;
     };
+    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
     await click(button(`${m.book_reader_contents()} · Part I · The journey`));
     await click(button(`${m.book_reader_contents()} · The observatory`));
     await click(button(m.book_reader_more()));
@@ -1338,10 +1341,12 @@ test('the default production route reads native contents and exact chapters, the
     const chapterLink = link(`${m.book_reader_open_chapter()} · Dawn, an echo / 再読`);
     expect(new URL(chapterLink.href).searchParams.get('returnParent')).toBe(ids.nested);
     expect(new URL(chapterLink.href).searchParams.get('returnCursor')).toBe(illustrativeBookCursor);
+    expect(new URL(chapterLink.href).searchParams.get('workReturn')).toBe(workReturn);
     await click(chapterLink);
-    expect(host.querySelector('article')?.textContent).toContain('The keeper opened the eastern shutters.');
+    await waitForChapter('The keeper opened the eastern shutters.');
+    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
     expect(sourceReads.at(-1)?.address).toEqual(await book.chapter(true));
-    expect(document.activeElement).toBe(host.querySelector('h1'));
+    await waitForHeadingFocus();
     const beforeBack = sourceReads.length;
     title = undefined;
     await act(async () => {
@@ -1366,6 +1371,7 @@ test('the default production route reads native contents and exact chapters, the
       selection: (await book.chapter(true)).selection,
     });
     expect(document.activeElement?.getAttribute('aria-current')).toBe('location');
+    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
     expect(hostReads).toHaveLength(sourceReads.length - 4); // Branch reads never replace route admission.
     expect(pointReads).toHaveLength(hostReads.length);
     expect(

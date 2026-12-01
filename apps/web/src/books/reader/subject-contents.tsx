@@ -4,6 +4,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { AnonymousSessionContext, useSession } from '../../session/query';
+import { bookWorkReturn } from './address';
 import { BookPublicationsList } from './book-publications-list';
 import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
 import { ContentsPagination } from './contents-pagination';
@@ -112,7 +113,12 @@ function WindowControls<T extends { nextCursor: string | null }>({
   );
 }
 
-type Scope = { source: HostedSubjectContentsSource; subjectId: string; locale: Locale };
+type Scope = {
+  source: HostedSubjectContentsSource;
+  subjectId: string;
+  locale: Locale;
+  workReturn?: string | undefined;
+};
 type BranchProps = Scope & { catalogue: HostedSubjectCatalogue; depth: number; parentId: string | null };
 
 function HostedBranch(props: BranchProps) {
@@ -144,7 +150,7 @@ function HostedBranch(props: BranchProps) {
 }
 
 function BranchRows(props: BranchProps & { page: HostedPage; cursor: string | null }) {
-  const { page, locale, subjectId, catalogue, cursor, depth } = props;
+  const { page, locale, subjectId, catalogue, cursor, depth, workReturn } = props;
   const [expanded, setExpanded] = useState<string | null>(null);
   const options = { locale };
   return (
@@ -166,7 +172,7 @@ function BranchRows(props: BranchProps & { page: HostedPage; cursor: string | nu
               occurrenceId={row.occurrenceId}
               chapter={
                 <a
-                  href={hostedSubjectChapterHref(subjectId, catalogue, row, cursor, locale)}
+                  href={hostedSubjectChapterHref(subjectId, catalogue, row, cursor, locale, workReturn)}
                   className="flex min-h-11 min-w-0 items-center rounded px-2 py-2 text-sm [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
                 >
                   <bdi className="min-w-0">{row.title}</bdi>
@@ -191,6 +197,7 @@ function BranchRows(props: BranchProps & { page: HostedPage; cursor: string | nu
                   source={props.source}
                   subjectId={subjectId}
                   locale={locale}
+                  workReturn={workReturn}
                   catalogue={catalogue}
                   parentId={row.occurrenceId}
                   depth={depth + 1}
@@ -204,7 +211,7 @@ function BranchRows(props: BranchProps & { page: HostedPage; cursor: string | nu
   );
 }
 
-function ContentsSession({ source, subjectId, locale }: Scope) {
+function ContentsSession({ source, subjectId, locale, workReturn }: Scope) {
   const read = useMemo(
     () => (cursor: string | null, signal: AbortSignal) => source.discover(subjectId, cursor, signal),
     [source, subjectId],
@@ -254,6 +261,7 @@ function ContentsSession({ source, subjectId, locale }: Scope) {
           source={source}
           subjectId={subjectId}
           locale={locale}
+          workReturn={workReturn}
           catalogue={selected}
           depth={1}
           parentId={null}
@@ -265,7 +273,7 @@ function ContentsSession({ source, subjectId, locale }: Scope) {
   );
 }
 
-function NativeContents({ subjectId, locale }: Omit<Scope, 'source'>) {
+function NativeContents({ subjectId, locale, workReturn }: Omit<Scope, 'source'>) {
   const browserSession = useSession();
   const anonymous = useContext(AnonymousSessionContext);
   const client = useContext(QueryClientContext);
@@ -316,6 +324,7 @@ function NativeContents({ subjectId, locale }: Omit<Scope, 'source'>) {
       source={source}
       subjectId={subjectId}
       locale={locale}
+      workReturn={workReturn}
     />
   );
 }
@@ -325,12 +334,14 @@ export function HostedSubjectContents({
   subjectId,
   locale,
   source,
+  workReturn,
 }: {
   subjectId: string;
   locale: string;
   source?: HostedSubjectContentsSource;
+  workReturn?: string | undefined;
 }) {
-  const scope = { subjectId, locale: locale as Locale };
+  const scope = { subjectId, locale: locale as Locale, workReturn: bookWorkReturn(workReturn, locale as Locale) };
   return source ? (
     <ContentsSession key={`${subjectId}:${locale}`} {...scope} source={source} />
   ) : (
