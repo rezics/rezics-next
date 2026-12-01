@@ -9,7 +9,11 @@ import {
 } from '../../src/library/native-source-custody.ts';
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
-import { nativeSourceIdentity } from '../../src/library/canonical-source-store.ts';
+import {
+  advanceCanonicalSourceCapture,
+  bindCanonicalSourceWork,
+  nativeSourceIdentity,
+} from '../../src/library/canonical-source-store.ts';
 import { canonicalSourceCallAllowance } from '../../src/library/canonical-source-bounds.ts';
 import { readLibraryAdmittedDirectorySealedFirstApply } from '../../src/library/identity-admitted-directory.ts';
 import { stepLibraryIdentityEpoch } from '../../src/library/identity-epoch-participant.ts';
@@ -45,7 +49,10 @@ import {
 } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import type { IdentityScopeKey, IdentityScopeObservation } from '../../src/semantic/identity-scope-types.ts';
 import { withReadStatement } from '../../src/semantic/read.ts';
+import { createWorkerAuthorization } from '../../src/work/authorization.ts';
+import { WORK_QUEUES } from '../../src/work/queues.ts';
 import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
+import { workerTestEnv } from '../support/worker-env.ts';
 import { epochFixture, digest, release, type EpochFixture } from './support/identity-epoch.ts';
 import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
 
@@ -629,6 +636,7 @@ test('Library directory inventory replays copied tickets and EOF across released
 
 test('foreign logical Everything commits positive copied-ticket and sealed first-apply custody in separate funded turns', async () => {
   const f = await epochFixture();
+  let sourceClient: Awaited<ReturnType<typeof createNativeLibraryWorkClient>> | undefined;
   try {
     const { account } = await libraryCutoverInput(f, []);
     const route = routeOf(account)!;
@@ -649,16 +657,52 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
     const identity = nativeSourceIdentity(metadata);
     expect(identity).toMatchObject({ route, collectionId, accountId: account, scope: 'private_builtin' });
     const key = { source: { kind: 'library' as const, identity }, scopeId: 'collection-source' };
-    // Scheduled repair reuses the stored registration allowance. This witness advances
-    // the canonical Source plan as well as capturing raw input.
-    const { rawKeys, ...canonicalWork } = canonicalSourceCallAllowance();
-    const registered = await registerCapturedSource(f, key, () => ({
-      deadline: Date.now() + 5000,
-      allowance: {
-        reservationId: randomUUID(),
-        remaining: { ...canonicalWork, candidateKeys: rawKeys, witnessKeys: rawKeys },
-      },
-    }));
+    sourceClient = await createNativeLibraryWorkClient(f.pool);
+    await sourceClient.registerQueue('maintenance', WORK_QUEUES.maintenance);
+    const env = workerTestEnv();
+    const sourceWorkContext = { pool: f.pool, client: sourceClient, env, clock: () => new Date() };
+    bindCanonicalSourceWork({
+      ...sourceWorkContext,
+      queues: WORK_QUEUES,
+      getAuthorization: () => createWorkerAuthorization(sourceWorkContext),
+      addEffects() {},
+      addService() {},
+    });
+    const advanceCapture = () => {
+      const deadline = Date.now() + 5000;
+      return withIdentitySourceConsumerMaintenance({ pool: f.pool, env }, { deadline }, () =>
+        advanceCanonicalSourceCapture(f.pool, {
+          route,
+          collectionId,
+          ownerAccountId: account,
+          deadline,
+          allowance: { reservationId: randomUUID(), ...canonicalSourceCallAllowance() },
+        }),
+      );
+    };
+    const finishCapture = async () => {
+      for (let turn = 0; turn < 100; turn++) {
+        const capture = await advanceCapture();
+        if (capture.state === 'admitted') return capture.basis.sourceFence;
+        if (capture.reason !== 'incomplete' && capture.reason !== 'registration_pending')
+          throw new Error(`Canonical Library Source capture unavailable: ${capture.reason}`);
+      }
+      throw new Error('Canonical Library Source capture did not finish');
+    };
+    const sourceFence = await finishCapture();
+    const readOwnerCapture = async () => {
+      const {
+        rows: [capture],
+      } = await f.pool.query<{ captureId: string; revision: string }>(
+        `SELECT capture_id::text AS "captureId",committed_revision::text AS revision
+         FROM library.canonical_source_scope
+         WHERE (route,collection_id,source_fence,logical_owner_id)=($1,$2,$3,$4)`,
+        [route, collectionId, sourceFence, account],
+      );
+      if (!capture?.captureId || !capture.revision) throw new Error('Missing committed Library Source capture');
+      return capture;
+    };
+    const registered = await readOwnerCapture();
     const job = await prepare(f, original, terminal);
     expect(sourceHome).not.toBe(home);
     expect(partitionOf(routeOf(job.jobId)!)).toBe(home);
@@ -748,6 +792,12 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
       });
     }
     expect(ready?.captureId, readinessDetails).toBe(registered.captureId);
+    // Rebind the repaired revision through the owner without publishing the working generation.
+    expect(await finishCapture()).toBe(sourceFence);
+    expect(await readOwnerCapture()).toEqual({
+      captureId: registered.captureId,
+      revision: ready?.committedRevision.toString(),
+    });
     const {
       rows: [completed],
     } = await f.pool.query<{ manifest: ForeignLibraryDriverManifest }>(
@@ -765,7 +815,9 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
     ]);
     expect(completed?.manifest.drivers.find(({ driver }) => driver === 'entry')?.firstApplyEffects).toBe('1');
 
-    const { rows: [sealed] } = await f.pool.query<{ winner: unknown; frontier: unknown[] }>(
+    const {
+      rows: [sealed],
+    } = await f.pool.query<{ winner: unknown; frontier: unknown[] }>(
       `SELECT p.foreign_readback->'ownerWinner' AS winner, s.frontier->'after' AS frontier
        FROM library.identity_scope_plan p
        JOIN library.identity_scope_seal s
@@ -776,7 +828,10 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
          AND p.state='sealed'`,
       [route, collectionId, job.jobId, job.epoch.toString(), registered.captureId],
     );
-    expect(sealed && readOwnerWinnerSeal(sealed.winner, sealed.frontier)).toMatchObject({ state: 'matched', version: 1 });
+    expect(sealed && readOwnerWinnerSeal(sealed.winner, sealed.frontier)).toMatchObject({
+      state: 'matched',
+      version: 1,
+    });
 
     const receive = (turn: 'select-ticket' | LibraryDirectoryTicketTurn) =>
       withIdentitySourceConsumerMaintenance(
@@ -878,7 +933,11 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
       ).rowCount,
     ).toBe(0);
   } finally {
-    await f.close();
+    try {
+      await sourceClient?.close();
+    } finally {
+      await f.close();
+    }
   }
 }, 180000);
 
