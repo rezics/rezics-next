@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import * as start from '../.storybook/react-start';
+import { m } from '../src/paraglide/messages.js';
 import type { ReleaseSearchRequest } from '../src/search/release-search';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -40,6 +41,7 @@ window.scrollTo = () => undefined;
 const globals = {
   window,
   document: window.document,
+  Element: window.Element,
   HTMLElement: window.HTMLElement,
   Node: window.Node,
   scrollTo: window.scrollTo,
@@ -215,14 +217,14 @@ afterAll(() => {
 test('released group Continue, Previous, First and native open/back each read once with every executed operand', async () => {
   await show();
   expect(reads).toHaveLength(1);
-  expect(host.textContent).toContain('Group window 1');
+  expect(host.textContent).toContain(m.release_search_window_current({ number: '1' }, { locale: 'en' }));
   expect(link('previous')).toBeNull();
   await click('next');
   link('next')?.click();
   expect(reads).toHaveLength(2);
   expect(host.textContent).not.toContain('Current edition');
   await finish(page('third'));
-  expect(host.textContent).toContain('Group window 2');
+  expect(host.textContent).toContain(m.release_search_window_current({ number: '2' }, { locale: 'en' }));
   expect(document.activeElement === host.querySelector('[data-release-group-results]')).toBe(true);
   await click('previous');
   await finish();
@@ -247,7 +249,7 @@ test('released group Continue, Previous, First and native open/back each read on
   expect(reads).toHaveLength(6);
   expect(host.textContent).not.toContain('Current edition');
   await finish();
-  expect(host.textContent).toContain('Group window 1');
+  expect(host.textContent).toContain(m.release_search_window_current({ number: '1' }, { locale: 'en' }));
   const envelope = JSON.stringify(window.history.state.rezicsSearchWindows);
   expect(envelope).not.toContain('Current edition');
   expect(envelope).not.toContain('csrf');
@@ -260,7 +262,7 @@ test('released group Continue, Previous, First and native open/back each read on
 
 test('direct opaque and preparing addresses stay unnumbered; progress, failure, cycles and restart retain truthful actions', async () => {
   await show('opaque');
-  expect(host.textContent).toContain('Current group window');
+  expect(host.textContent).toContain(m.release_search_window_address({}, { locale: 'en' }));
   expect(link('previous')).toBeNull();
   await click('next');
   await finish(page('next', 'preparing'));
@@ -271,7 +273,7 @@ test('direct opaque and preparing addresses stay unnumbered; progress, failure, 
   expect(link('previous')!.href).toContain('cursor=opaque');
   await click('retry');
   await finish(page('after-ready'));
-  expect(host.textContent).toContain('Current group window');
+  expect(host.textContent).toContain(m.release_search_window_address({}, { locale: 'en' }));
   expect(link('previous')!.href).toContain('cursor=opaque');
   await click('next');
   await finish(page(), 503);
@@ -280,7 +282,7 @@ test('direct opaque and preparing addresses stay unnumbered; progress, failure, 
   await click('previous');
   await finish(page('preparing-progress'));
   expect(link('next')).toBeNull();
-  expect(host.textContent).toContain('repeats an earlier group window');
+  expect(host.textContent).toContain(m.release_search_window_repeated({}, { locale: 'en' }));
   await click('first');
   await finish();
   await click('next');
