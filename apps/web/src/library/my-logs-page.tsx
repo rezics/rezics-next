@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
@@ -481,9 +482,11 @@ export function MyLogsPageView({
               })}
             </ol>
           ) : (
-            <p className="text-muted-foreground">
-              {page.next || (cursor && !page.restarted) ? m.library_my_logs_no_visible() : m.library_logs_empty()}
-            </p>
+            <ResultEmptyState
+              locale={locale}
+              headingLevel={2}
+              title={page.next || (cursor && !page.restarted) ? m.library_my_logs_no_visible() : m.library_logs_empty()}
+            />
           )}
         </>
       )}

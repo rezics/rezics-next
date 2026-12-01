@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../../search/result-empty-state';
 import { ContentItem } from '@rezics/ui/content-item';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -44,6 +45,11 @@ export function SavedQueryDirectory({
   layout: SavedQueryLayout;
 }) {
   const queries = ownedSavedQueries(collections, viewerId);
+  const continuation = next ? (
+    <a href={nextPageHref(next, layout)} className={buttonVariants({ variant: 'outline' })}>
+      {m.library_collection_more()}
+    </a>
+  ) : null;
   return (
     <section aria-labelledby="saved-query-directory-heading" data-saved-query-directory>
       <h2 id="saved-query-directory-heading" className="text-lg font-semibold">
@@ -65,11 +71,7 @@ export function SavedQueryDirectory({
           <a href={currentHref} className={buttonVariants({ variant: 'outline' })}>
             {m.library_collections_retry()}
           </a>
-          {next ? (
-            <a href={nextPageHref(next, layout)} className={buttonVariants({ variant: 'outline' })}>
-              {m.library_collection_more()}
-            </a>
-          ) : null}
+          {continuation}
         </div>
       ) : queries.length ? (
         <>
@@ -102,20 +104,12 @@ export function SavedQueryDirectory({
               );
             })}
           </ul>
-          {next ? (
-            <a href={nextPageHref(next, layout)} className={buttonVariants({ variant: 'outline' })}>
-              {m.library_collection_more()}
-            </a>
-          ) : null}
+          {continuation}
         </>
       ) : (
         <div className="mt-3 space-y-2">
-          <p role="status">{m.library_saved_queries_empty_page()}</p>
-          {next ? (
-            <a href={nextPageHref(next, layout)} className={buttonVariants({ variant: 'outline' })}>
-              {m.library_collection_more()}
-            </a>
-          ) : null}
+          <ResultEmptyState locale={getLocale()} title={m.library_saved_queries_empty_page()} />
+          {continuation}
         </div>
       )}
     </section>

@@ -118,7 +118,7 @@ export const Restarted: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.library_logs_empty());
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.library_my_logs_restarted());
+    await expect(canvas.getByText(m.library_my_logs_restarted())).toHaveAttribute('role', 'status');
   },
 };
 export const SignedOut: Story = {
