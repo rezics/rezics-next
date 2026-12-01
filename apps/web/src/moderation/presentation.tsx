@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { m } from '../paraglide/messages.js';
 
@@ -7,6 +8,33 @@ export const moderationControl = 'h-auto min-h-7 max-w-full whitespace-normal br
 
 export const moderationLink =
   'inline-flex max-w-full items-center gap-2 text-sm underline underline-offset-4 [overflow-wrap:anywhere]';
+
+export function ModerationReadNotice({
+  message,
+  role,
+  busy,
+  children,
+}: {
+  message: string;
+  role: 'alert' | 'status';
+  busy?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <ContentItemFrame
+      as="div"
+      role={role}
+      aria-live={role === 'status' ? 'polite' : undefined}
+      aria-busy={busy}
+      className="min-w-0 space-y-3 p-4 sm:p-6"
+    >
+      <ContentItemHeading level={2} className="text-base font-semibold wrap-anywhere">
+        {message}
+      </ContentItemHeading>
+      {children}
+    </ContentItemFrame>
+  );
+}
 
 export type ModerationReferenceField = { label: string; value: ReactNode };
 
