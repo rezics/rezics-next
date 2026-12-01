@@ -85,6 +85,13 @@ import { readThreadWatchState, unwatchThread, watchThread } from './watch.ts';
 import { watchRoutes } from './watch-routes.ts';
 import { readThreadReadingPosition, setThreadReadingPosition } from './thread-reading-position.ts';
 import { ACCEPTED_ANSWER_ACTION, readAcceptedAnswer, setAcceptedAnswer } from './accepted-answer.ts';
+import {
+  COMMUNITY_POLL_CLOSE_ACTION,
+  COMMUNITY_POLL_VOTE_ACTION,
+  mutateThreadCommunityPoll,
+  readThreadCommunityPoll,
+} from './community-poll.ts';
+import { CommunityPollBallotInputSchema, CommunityPollResponseSchema } from './community-poll-schemas.ts';
 import type { ContentRuntime } from './runtime.ts';
 import {
   readContentReadingPage,
@@ -2185,6 +2192,105 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
     );
 
   return routes
+    .get(
+      '/v1/threads/:id/poll',
+      {
+        params,
+        response: { 200: withHeaders(CommunityPollResponseSchema, sessionHeader()), ...readFailures() },
+        detail: {
+          operationId: 'thread.read_poll',
+          'x-resource-types': ['content.thread'],
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'thread:read',
+          security: readSecurity,
+        },
+      },
+      async ({ params: { id }, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await readThreadCommunityPoll(dependencies, id, actor, job.deadline);
+            session.record(sessionComponent(result.anchor));
+            return result.value;
+          }),
+        );
+      },
+    )
+    .put(
+      '/v1/threads/:id/poll/ballot',
+      {
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        params,
+        headers: commandHeaders(),
+        body: strictContentSchema(CommunityPollBallotInputSchema),
+        response: {
+          204: withHeaders(t.Void(), sessionHeader()),
+          ...writeFailures(),
+          409: problemSchema('conflict'),
+          412: problemSchema('precondition_failed'),
+        },
+        detail: {
+          operationId: 'thread.set_poll_ballot',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': COMMUNITY_POLL_VOTE_ACTION,
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, body, actor, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        await contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await mutateThreadCommunityPoll(
+              dependencies,
+              id,
+              actor,
+              body,
+              requestContext(request, job.deadline, dependencies),
+            );
+            session.record(result);
+            set.status = 204;
+          }),
+        );
+      },
+    )
+    .post(
+      customMethod('/v1/threads/:id/poll', 'close'),
+      {
+        params,
+        headers: commandHeaders(),
+        response: { 204: withHeaders(t.Void(), sessionHeader()), ...writeFailures() },
+        detail: {
+          operationId: 'thread.close_poll',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': COMMUNITY_POLL_CLOSE_ACTION,
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, actor, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        await contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await mutateThreadCommunityPoll(
+              dependencies,
+              id,
+              actor,
+              null,
+              requestContext(request, job.deadline, dependencies),
+            );
+            session.record(result);
+            set.status = 204;
+          }),
+        );
+      },
+    )
     .get(
       '/v1/threads/:id/accepted-answer',
       {

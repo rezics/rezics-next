@@ -215,6 +215,7 @@ export declare function ReadingPageResponseSchema(): import("typebox").TObject<{
         epoch: import("typebox").TInteger;
         position: import("typebox").TString;
     }>, import("typebox").TNull]>;
+    hasPoll: import("typebox").TOptional<import("typebox").TLiteral<true>>;
     reviewContext: import("typebox").TOptional<import("typebox").TObject<{
         source: import("typebox").TObject<{
             threadId: import("typebox").TString;
@@ -644,6 +645,7 @@ export declare function readContentReadingPage(dependencies: ReadingPageDependen
             epoch: number;
             position: string;
         } | null;
+        hasPoll?: true;
         reviewContext?: {
             source: {
                 threadId: string;

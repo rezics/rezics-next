@@ -324,6 +324,11 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.post.created.v1': EventClassification;
     'com.rezics.content.post.erased.v1': EventClassification;
     'com.rezics.content.reaction.changed.v1': EventClassification;
+    'com.rezics.content.community-poll.ballot-changed.v1': EventClassification;
+    'com.rezics.content.community-poll.closed.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
     'com.rezics.content.report-reporter.erased.v1': EventClassification;
     'com.rezics.content.report-reporter.projected.v1': EventClassification;
     'com.rezics.content.catalogue-report.projected.v1': EventClassification;

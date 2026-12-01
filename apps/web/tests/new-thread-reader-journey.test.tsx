@@ -885,3 +885,52 @@ test('final unmount retires an outstanding review read without restoring private
     client.clear();
   }
 });
+
+test('the discussion composer publishes a poll without fabricated commentary', async () => {
+  const client = await queryClientWith(ownerA);
+  const { page } = await preparePage(client, {
+    boardId: id(510),
+    purpose: 'discussion',
+    readerSubject: ownerA.subject,
+    preparedSubject: ownerA.subject,
+  });
+  const browser = await mountCompositions(client, [{ key: 'poll', page }]);
+  try {
+    await browser.render();
+    await browser.settle(() => !!browser.title());
+    const { default: userEvent } = await import(
+      createRequire(createRequire(import.meta.url).resolve('storybook/test')).resolve('@testing-library/user-event')
+    );
+    const user = userEvent.setup({ document: browser.window.document });
+    await act(async () => user.type(browser.title()!, 'Character discussion'));
+    await browser.submit();
+    expect(browser.writes).toHaveLength(0);
+    const add = [...browser.host.querySelectorAll('button')].find((button) => button.textContent === 'Add a poll');
+    expect(add).toBeDefined();
+    await act(async () => user.click(add!));
+    const field = [...browser.host.querySelectorAll('label')].find((label) => label.textContent === 'Poll question');
+    const question = browser.window.document.getElementById(field!.htmlFor)!;
+    await act(async () => {
+      await user.type(question, 'Who is your favourite character?');
+      await user.type(browser.host.querySelector('input[aria-label="Label for option 1"]')!, 'Haruko');
+      await user.type(browser.host.querySelector('input[aria-label="Label for option 2"]')!, 'Other');
+    });
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    expect(browser.writes[0]!.data).toMatchObject({
+      boardId: page.board.id,
+      poll: {
+        question: 'Who is your favourite character?',
+        options: [
+          { kind: 'text', label: 'Haruko' },
+          { kind: 'text', label: 'Other' },
+        ],
+      },
+    });
+    const { hasDocumentContent } = await import('@rezics/document');
+    expect(hasDocumentContent(browser.writes[0]!.data.body)).toBe(false);
+  } finally {
+    await browser.dispose();
+    client.clear();
+  }
+}, 15_000);

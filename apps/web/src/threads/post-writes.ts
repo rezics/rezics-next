@@ -5,6 +5,7 @@ import type { SessionEnv } from '../session/client.ts';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request.ts';
 import { readDraftMediaStates } from './media-state';
 import type { EditFailure, RevisedPost, WriteFailure } from './actions';
+import type { CommunityPollInput } from './community-poll-draft';
 
 type Refusal = (status: number, headers: HeadersInit | undefined, body?: unknown) => WriteFailure;
 type StartedThread = NonNullable<Awaited<ReturnType<KernelClient['threads']['post']>>['data']>['thread'];
@@ -30,10 +31,13 @@ export type StartThreadInput = StartThreadBase &
         voteCitations?: VoteCitation[];
       }
     | { kind: 'rules'; licence: 'LicenseRef-rezics-terms'; subjectIds?: never; subjectId?: never; voteCitation?: never }
-    | ({ kind?: undefined; voteCitation?: undefined; licence?: string; visibility?: 'published' | 'draft' } & (
-        | { subjectIds: string[]; subjectId?: never }
-        | { subjectId?: string; subjectIds?: never }
-      ))
+    | ({
+        kind?: undefined;
+        voteCitation?: undefined;
+        licence?: string;
+        visibility?: 'published' | 'draft';
+        poll?: CommunityPollInput;
+      } & ({ subjectIds: string[]; subjectId?: never } | { subjectId?: string; subjectIds?: never }))
   );
 
 /** Validate without coercion, deduplication or truncation; order is part of the command intent. */
@@ -94,7 +98,7 @@ export async function startThreadRequest(
               ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
               ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
             }
-          : { subjectIds }),
+          : { subjectIds, ...(input.kind === undefined && input.poll ? { poll: input.poll } : {}) }),
         visibility: input.kind === undefined ? (input.visibility ?? 'published') : 'published',
         ...(input.mediaIds === undefined || input.mediaIds.length === 0 ? {} : { mediaIds: input.mediaIds }),
       },

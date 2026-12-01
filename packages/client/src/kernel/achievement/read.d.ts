@@ -7,8 +7,18 @@ export type AchievementBadge = {
     description: string;
     earnedAt: string;
 };
-export type AchievementNotice = AchievementBadge & {
+type AchievementNoticeTarget = {
+    key: string;
+    version: number;
+    proofId: string;
+};
+export type AchievementNotice = AchievementBadge & AchievementNoticeTarget & {
     id: string;
+};
+type AchievementEvidenceReference = {
+    source: AchievementSource;
+    reference: string;
+    occurredAt: string;
 };
 export type AchievementProfilePublicationReader = (locator: AchievementPostPublicationLocator, context: Readonly<{
     deadline: number;
@@ -31,11 +41,7 @@ export type AchievementMemberRow = Omit<AchievementBadge, 'earnedAt'> & {
 } | {
     state: 'earned' | 'revoked';
     earnedAt: string;
-    evidence: {
-        source: AchievementSource;
-        reference: string;
-        occurredAt: string;
-    }[];
+    evidence: AchievementEvidenceReference[];
     corrections: {
         status: 'revoked' | 'restored';
         reason: string;
@@ -48,6 +54,14 @@ export declare function readMemberAchievements(pool: Pool, accountId: string, af
 }>;
 export declare function readAchievementProfile(pool: Pool, accountId: string, options?: AchievementProfileReadOptions): Promise<AchievementBadge[]>;
 export declare function readAchievementNotices(pool: Pool, accountId: string): Promise<AchievementNotice[]>;
+export declare function readAchievementNoticeProof(pool: Pool, accountId: string, { key, version, proofId }: AchievementNoticeTarget, deadline?: number): Promise<{
+    key: string;
+    version: number;
+    title: string;
+    description: string;
+    earnedAt: string;
+    evidence: AchievementEvidenceReference[];
+} | null>;
 /** Exact self-read for callers that already checked current private trial admission. */
 export declare function readAchievementAward(pool: Pool, accountId: string, key: string): Promise<{
     key: string;

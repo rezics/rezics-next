@@ -1,4 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
+import { CommunityPollInputSchema } from './community-poll-schemas.ts';
 import { ZONE_IMAGE_PURPOSES } from '@rezics/composition';
 import {
   MediaImportRequestSchema,
@@ -507,6 +508,7 @@ export function ThreadInputSchema() {
         mediaIds: t.Optional(media),
         voteCitation: t.Optional(voteCitation()),
         voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
+        poll: t.Optional(CommunityPollInputSchema),
       },
       closed,
     ),

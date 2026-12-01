@@ -39,6 +39,7 @@ export const ERASURE_LOCATOR_EFFECTS: ReadonlySet<string> = new Set<string>([
   'check_in_erasure',
   'content_author_item',
   'content_report_reporter',
+  'content_community_poll_ballot_locator',
   'content_party_locator',
   'content_account_upload_index',
   'community_party_locator',

@@ -1,5 +1,7 @@
 import { Type, type Static } from 'typebox';
 export declare const REACTION_KINDS: readonly ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'];
+export declare const COMMUNITY_POLL_BALLOT_CHANGED = "com.rezics.content.community-poll.ballot-changed.v1";
+export declare const COMMUNITY_POLL_CLOSED = "com.rezics.content.community-poll.closed.v1";
 export declare function CONTENT_EVENTS(): {
     readonly "com.rezics.content.review-discovery.opened.v1": Type.TObject<{
         route: Type.TInteger;
@@ -334,6 +336,11 @@ export declare function CONTENT_EVENTS(): {
         previousKind: Type.TUnion<[Type.TEnum<["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"]>, Type.TNull]>;
         kind: Type.TUnion<[Type.TEnum<["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"]>, Type.TNull]>;
     }>;
+    readonly "com.rezics.content.community-poll.ballot-changed.v1": Type.TObject<{
+        accountId: Type.TString;
+        threadId: Type.TString;
+    }>;
+    readonly "com.rezics.content.community-poll.closed.v1": Type.TObject<{}>;
     readonly 'com.rezics.content.author-item.projected.v1': Type.TObject<{
         authorAccountId: Type.TString;
         itemKind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"post">]>;

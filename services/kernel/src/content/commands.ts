@@ -41,6 +41,8 @@ import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
 import questionScaleRead from '../rating/question-scale-read.sql';
 import { InvalidDocumentError, validateContentDocument, type ValidatedContentDocument } from './document.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
+import { insertCommunityPoll, type CommunityPollInput } from './community-poll-store.ts';
+import { prepareCommunityPollSubjects } from './community-poll-subjects.ts';
 import { claimMedia, InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
 import {
   mediaParentBoard,
@@ -759,6 +761,28 @@ function result<Noun extends keyof typeof CREATED_EVENT>(
   };
 }
 
+function normalizeCommunityPoll(input: CommunityPollInput): CommunityPollInput {
+  const question = input.question.trim();
+  if (!question || [...question].length > 500 || input.options.length < 2 || input.options.length > 16)
+    throw new InvalidDocumentError();
+  const options = input.options.map((option) => {
+    if (option.kind === 'text') {
+      const label = option.label.trim();
+      if (!label || [...label].length > 200) throw new InvalidDocumentError();
+      return { kind: 'text' as const, label };
+    }
+    if (option.kind !== 'subject' || routeOf(option.subjectId) === null) throw new InvalidDocumentError();
+    return { kind: 'subject' as const, subjectId: option.subjectId.toLowerCase() };
+  });
+  const optionKeys = options.map((option) =>
+    option.kind === 'subject' ? 'subject:' + option.subjectId : 'text:' + option.label.normalize('NFC'),
+  );
+  if (new Set(optionKeys).size !== options.length) throw new InvalidDocumentError();
+  const end = input.closesAt == null ? null : Date.parse(input.closesAt);
+  if (end !== null && !Number.isFinite(end)) throw new InvalidDocumentError();
+  return { question, options, closesAt: end === null ? null : new Date(end).toISOString() };
+}
+
 export async function createThread(
   dependencies: ContentCommandDependencies,
   actor: Actor,
@@ -793,6 +817,8 @@ export async function createThread(
   let threadPlaceId = GLOBAL_CONTEXT;
   const discovery = new WeakMap<AuthoritativeTime, { boardVersion: string; binding: RealmDiscoveryBinding }>();
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
+  let poll: CommunityPollInput | undefined;
+  const pollSubjects = new WeakMap<AuthoritativeTime, Awaited<ReturnType<typeof prepareCommunityPollSubjects>>>();
   const base = parentCreationAuthorization({
     access: dependencies.access,
     actor,
@@ -887,7 +913,17 @@ export async function createThread(
         }
         const evidence = await base.prepare!(attempt);
         await actionCheck.prepare(attempt);
-        if (admitSlowMode) await slow.prepare(body.boardId, attempt.time);
+        if (admitSlowMode) {
+          await slow.prepare(body.boardId, attempt.time);
+          if (poll) {
+            const ids = poll.options.flatMap((option) => (option.kind === 'subject' ? [option.subjectId] : []));
+            if (ids.length)
+              pollSubjects.set(
+                attempt.time,
+                await prepareCommunityPollSubjects(dependencies, actor, ids, context.deadline, attempt),
+              );
+          }
+        }
         return evidence;
       },
       async authorize(tx, attempt, evidence) {
@@ -901,6 +937,10 @@ export async function createThread(
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
+    if (body.poll !== undefined) {
+      if (threadKind !== 'discussion' || body.visibility === 'draft') throw new InvalidDocumentError();
+      poll = normalizeCommunityPoll(body.poll);
+    }
     const citations = proposedReviewCitations(body);
     if (threadKind === 'review') await requireReviewQuestions(dependencies, author, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
@@ -925,6 +965,14 @@ export async function createThread(
         : null;
       const mediaIds = mediaReferences(body.mediaIds === undefined ? [] : body.mediaIds, target.route);
       const at = authoritativeTimeValue(command.time);
+      if (poll) {
+        const verify = pollSubjects.get(command.time);
+        if (
+          (poll.closesAt && Date.parse(poll.closesAt) <= Date.parse(at)) ||
+          (verify && !(await verify(tx, command.time)))
+        )
+          throw new InvalidDocumentError();
+      }
       await insertThread.run(tx, {
         route: target.route,
         thread_id: value.threadId,
@@ -959,6 +1007,7 @@ export async function createThread(
         command.time,
         citation,
       );
+      if (poll) await insertCommunityPoll(tx, target.route, value.threadId, poll);
       inserted.set(tx, command.transactionId);
       for (const entry of entries) await initializeResourceGrants(tx, entry);
       if (mediaIds.length)

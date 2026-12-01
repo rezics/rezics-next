@@ -53,6 +53,7 @@ export type LoadedThreadPage = {
   composed?: ThreadPageObservation;
   conversationActivity?: ConversationActivityDisplay;
   acceptedAnswer?: AcceptedAnswerPreview;
+  hasPoll?: true;
   acceptedAnswerSelection?: AcceptedAnswerSelection;
   authors: import('../identity/read').PageAuthors;
   mentions: DocumentMentions;
@@ -362,6 +363,9 @@ export async function loadThreadPage(
     },
     conversationActivity: readingConversationActivity(readingPage),
     ...(acceptedAnswer ? { acceptedAnswer } : {}),
+    ...(readingPage.hasPoll === true && thread.kind === 'discussion' && thread.firstPost.availability === 'available'
+      ? { hasPoll: true as const }
+      : {}),
     ...(acceptedAnswerSelection ? { acceptedAnswerSelection } : {}),
     mentions,
     mentionProjection,

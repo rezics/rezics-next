@@ -28,6 +28,17 @@ The existing editing journey captures bounded client errors and failed request p
 owned server's diagnostics on failure, and closes a context when opening fails before its caller can own it. This
 preserves the original hydration and editing assertions while preventing timed-out opens from accumulating browsers.
 
+## Community polls
+
+The discussion composer adds the optional poll to the original thread creation command. It keeps Subject selection
+in the existing catalogue picker and sends only the selected Subject ID. A complete poll permits an empty opening
+document, so commentary is optional. Further edits to the opening document use the ordinary post editor.
+
+The composed reading page's `hasPoll` marker admits one point read from the current thread visit. The marker gives no
+poll or voting access. The same caller reads disclosed choices, counts and their own ballot. A write keeps its exact
+command and idempotency key until the outcome is known. An acknowledged or stale command reads current state once.
+A session or thread replacement retires the poll visit and any pending result.
+
 ## New-thread destination and community rules
 
 The signed-in new-thread route projects the posting destination only from the current board response through

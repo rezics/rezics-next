@@ -320,6 +320,8 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.content.post.created.v1': personal('actor', 'author'),
   'com.rezics.content.post.erased.v1': personal('author', 'operator', 'subject'),
   'com.rezics.content.reaction.changed.v1': personal('actor'),
+  'com.rezics.content.community-poll.ballot-changed.v1': personal('actor', 'voter'),
+  'com.rezics.content.community-poll.closed.v1': nonPersonal,
   'com.rezics.content.report-reporter.erased.v1': personal('reporter'),
   'com.rezics.content.report-reporter.projected.v1': personal('reporter'),
   'com.rezics.content.catalogue-report.projected.v1': personal('reporter'),

@@ -253,6 +253,17 @@ export declare function ThreadInputSchema(): import("typebox").TObject<{
         units: import("typebox").TInteger;
         revision: import("typebox").TInteger;
     }>>>;
+    poll: import("typebox").TOptional<import("typebox").TObject<{
+        question: import("typebox").TString;
+        options: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
+            kind: import("typebox").TLiteral<"text">;
+            label: import("typebox").TString;
+        }>, import("typebox").TObject<{
+            kind: import("typebox").TLiteral<"subject">;
+            subjectId: import("typebox").TString;
+        }>]>>;
+        closesAt: import("typebox").TOptional<import("typebox").TString>;
+    }>>;
 }>;
 export declare function PostInputSchema(): import("typebox").TObject<{
     visibility: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>>;

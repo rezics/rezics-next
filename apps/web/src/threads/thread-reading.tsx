@@ -40,6 +40,7 @@ import { ThreadActivity } from './thread-activity/view';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
 import { mentionsForThreadPost } from './thread-page-context';
 import { AcceptedAnswerCard } from './accepted-answer-card';
+import { CommunityPoll } from './community-poll';
 import { useAcceptedAnswerCommand } from './accepted-answer-command';
 
 export type ThreadReadingPage = LoadedThreadPage & {
@@ -152,6 +153,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     composed: _composed,
     conversationActivity: _activity,
     acceptedAnswer: _acceptedAnswer,
+    hasPoll: _hasPoll,
     acceptedAnswerSelection: _acceptedAnswerSelection,
     ...safePage
   } = page;
@@ -166,6 +168,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     _composed,
     _activity,
     _acceptedAnswer,
+    _hasPoll,
     _acceptedAnswerSelection,
   ];
   return {
@@ -481,6 +484,18 @@ export function ThreadReading({
         : undefined,
     [selection, answerViewer, answerCsrf, thread.id, readAuthority, sessionRevision, pageCallbackRevision],
   );
+  const pollReader =
+    pageCurrent &&
+    page.hasPoll &&
+    observationMatches &&
+    thread.kind === 'discussion' &&
+    thread.firstPost.availability === 'available'
+      ? answerViewer && answerCsrf
+        ? { threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf }
+        : session === 'signed-out' && (!client || answerSession?.state === 'signed-out')
+          ? { threadId: thread.id, viewerId: null }
+          : null
+      : null;
   const answerCommand = useAcceptedAnswerCommand(
     answerOwner,
     () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
@@ -501,6 +516,13 @@ export function ThreadReading({
       >
         <div data-slot="thread-reading-column" className="mx-auto w-full min-w-0 max-w-3xl space-y-5">
           {renderHeader(displayTitle, page)}
+          {pollReader ? (
+            <CommunityPoll
+              key={JSON.stringify([thread.id, pageCallbackRevision, sessionRevision, pollReader.viewerId])}
+              owner={pollReader}
+              isCurrent={() => isPageCallbackCurrent() && observation.snapshot() === sessionRevision}
+            />
+          ) : null}
           {pageCurrent && page.acceptedAnswer ? (
             <AcceptedAnswerCard
               answer={page.acceptedAnswer}

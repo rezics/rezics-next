@@ -19,6 +19,12 @@ import { PageHeading } from '../../shell/page-heading';
 import { canSubmitThread } from '../../threads/review-policy';
 import { DiscussionSubjects } from '../../threads/discussion-subjects';
 import { contentSubjectPreset } from '../../threads/content-subject-search';
+import { CommunityPollFields } from '../../threads/community-poll-fields';
+import {
+  pollInputFromDraft,
+  type CommunityPollDraft,
+  type CommunityPollInput,
+} from '../../threads/community-poll-draft';
 import {
   compositionDestinationPanelKey,
   createCompositionDestinationReader,
@@ -175,6 +181,8 @@ function NewThreadEditor({
       ? [contentSubjectPreset(origin.presetSubject, origin.presetSubjectTitle ?? m.thread_discussion_subject())]
       : [],
   );
+  const [pollDraft, setPollDraft] = useState<CommunityPollDraft | null>(null);
+  const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
   const [voteCitations, setVoteCitations] = useState<VoteCitation[]>([]);
   const lockedSubmissionContext = useRef({
     active: false,
@@ -219,7 +227,10 @@ function NewThreadEditor({
               ? { voteCitations }
               : {}),
         }
-      : { subjectIds: discussionSubjects.map((subject) => subject.id) }
+      : {
+          subjectIds: discussionSubjects.map((subject) => subject.id),
+          ...(poll === null ? {} : { poll }),
+        }
     : undefined;
   renderedSubmissionContext.current = liveSubmissionContext;
   const submissionContext = lockedSubmissionContext.current.active
@@ -295,9 +306,19 @@ function NewThreadEditor({
               ) : (
                 <p role="status">{m.thread_authoring_session_changed()}</p>
               )}
+              {bound && !review ? (
+                <CommunityPollFields
+                  key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
+                  value={pollDraft}
+                  onChange={setPollDraft}
+                  disabled={!editable}
+                  isEditable={() => lifetime.isEditable(ticket)}
+                />
+              ) : null}
               <PostComposer
                 initialKey={origin.idempotencyKey}
                 titleRequired
+                allowEmptyBody={!review && poll !== null}
                 renderTitleSuggestions={
                   origin.purpose === 'discussion' &&
                   editable &&
@@ -317,7 +338,9 @@ function NewThreadEditor({
                       )
                     : undefined
                 }
-                canSubmit={current && canSubmitThread(origin.purpose, subjectId)}
+                canSubmit={
+                  current && canSubmitThread(origin.purpose, subjectId) && (pollDraft === null || poll !== null)
+                }
                 boardId={origin.boardId}
                 slowModeScopeKey={JSON.stringify([
                   'new-thread',
@@ -385,11 +408,17 @@ function NewThreadEditor({
 
 type ThreadSubmissionContext =
   | { kind: 'review'; subjectId: string; voteCitation?: VoteCitation; voteCitations?: VoteCitation[] }
-  | { subjectIds: string[] };
+  | { subjectIds: string[]; poll?: CommunityPollInput };
 
 function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): ThreadSubmissionContext | undefined {
   if (!context) return undefined;
-  if ('subjectIds' in context) return { subjectIds: [...context.subjectIds] };
+  if ('subjectIds' in context) {
+    const poll = context.poll;
+    return {
+      subjectIds: [...context.subjectIds],
+      ...(poll ? { poll: { ...poll, options: poll.options.map((option) => ({ ...option })) } } : {}),
+    };
+  }
   return {
     kind: 'review',
     subjectId: context.subjectId,

@@ -55,6 +55,7 @@ import { createPartyLocatorEffect } from './party-locator.ts';
 import { createAuthorItemEffect } from './author-item-index.ts';
 import { OWN_DRAFT_REPAIR_WORKFLOW, repairOwnDraftPage } from './own-drafts-index.ts';
 import { createReportLocatorEffect } from './report-locator.ts';
+import { createCommunityPollBallotLocatorEffect } from './community-poll-erasure.ts';
 import { createCreatorEditionIndexEffect } from './edition-index.ts';
 import { createAccountUploadIndexEffect } from './account-erasure-uploads.ts';
 import { registerAccountErasureWork } from './account-erasure.ts';
@@ -720,6 +721,7 @@ async function registerWork(
     createSubjectThreadEffect(context.pool),
     createAuthorItemEffect(context.pool),
     createReportLocatorEffect(context.pool),
+    createCommunityPollBallotLocatorEffect(context.pool),
     createCreatorEditionIndexEffect(context.pool, context.clock),
     createPartyLocatorEffect(context.pool),
     createAccountUploadIndexEffect(context.pool, storage),

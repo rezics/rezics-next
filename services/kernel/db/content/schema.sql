@@ -178,6 +178,29 @@ $$;
 
 
 --
+-- Name: erase_community_poll_opening(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.erase_community_poll_opening() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  WITH erased AS (
+    UPDATE content.community_poll p SET question = NULL
+    FROM content.thread t
+    WHERE p.route = NEW.route AND p.thread_id = NEW.thread_id AND p.question IS NOT NULL
+      AND t.route = NEW.route AND t.thread_id = NEW.thread_id AND t.first_post_id = NEW.post_id
+    RETURNING p.route, p.thread_id
+  )
+  UPDATE content.community_poll_option o SET label = NULL, subject_id = NULL
+  FROM erased p
+  WHERE (o.route, o.thread_id) = (p.route, p.thread_id);
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_author_item(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -1947,7 +1970,7 @@ CREATE TABLE content.account_erasure_progress (
     statements_kept_until timestamp with time zone,
     CONSTRAINT account_erasure_progress_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_erasure_progress_erased_at_check CHECK (isfinite(erased_at)),
-    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['slow-mode'::text, 'authored'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
+    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['slow-mode'::text, 'authored'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
     CONSTRAINT account_erasure_progress_statements_kept_until_check CHECK (((statements_kept_until IS NULL) OR isfinite(statements_kept_until))),
     CONSTRAINT account_erasure_progress_step_check CHECK ((step >= 0))
 );
@@ -2313,6 +2336,81 @@ CREATE TABLE content.catalogue_report_candidate (
     CONSTRAINT catalogue_report_candidate_report_route_check CHECK (((report_route >= 0) AND (report_route <= 65535))),
     CONSTRAINT catalogue_report_candidate_route_check CHECK ((route = 0)),
     CONSTRAINT catalogue_report_candidate_target_kind_check CHECK ((target_kind = ANY (ARRAY['subject'::text, 'space'::text, 'realm'::text])))
+);
+
+
+--
+-- Name: community_poll; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.community_poll (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    question text,
+    closes_at timestamp with time zone,
+    closed_at timestamp with time zone,
+    CONSTRAINT community_poll_question_check CHECK ((((char_length(question) >= 1) AND (char_length(question) <= 500)) AND (btrim(question) <> ''::text)))
+);
+
+
+--
+-- Name: community_poll_ballot; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.community_poll_ballot (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    option_id uuid,
+    revision integer NOT NULL,
+    CONSTRAINT community_poll_ballot_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: community_poll_ballot_locator; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.community_poll_ballot_locator (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    write_until timestamp with time zone,
+    CONSTRAINT community_poll_ballot_locator_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT community_poll_ballot_locator_write_until_check CHECK (((write_until IS NULL) OR isfinite(write_until)))
+);
+
+
+--
+-- Name: community_poll_count; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.community_poll_count (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    option_id uuid NOT NULL,
+    shard smallint NOT NULL,
+    count bigint NOT NULL,
+    CONSTRAINT community_poll_count_count_check CHECK ((count >= 0)),
+    CONSTRAINT community_poll_count_shard_check CHECK (((shard >= 0) AND (shard <= 31)))
+);
+
+
+--
+-- Name: community_poll_option; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.community_poll_option (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    option_id uuid NOT NULL,
+    ordinal smallint NOT NULL,
+    label text,
+    subject_id uuid,
+    CONSTRAINT community_poll_option_check CHECK ((num_nonnulls(label, subject_id) <= 1)),
+    CONSTRAINT community_poll_option_check1 CHECK ((route = ((get_byte(uuid_send(option_id), 10) * 256) + get_byte(uuid_send(option_id), 11)))),
+    CONSTRAINT community_poll_option_label_check CHECK (((label IS NULL) OR (((char_length(label) >= 1) AND (char_length(label) <= 200)) AND (btrim(label) <> ''::text)))),
+    CONSTRAINT community_poll_option_ordinal_check CHECK (((ordinal >= 0) AND (ordinal <= 15)))
 );
 
 
@@ -5895,6 +5993,62 @@ ALTER TABLE ONLY content.catalogue_report_candidate
 
 
 --
+-- Name: community_poll_ballot_locator community_poll_ballot_locator_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_ballot_locator
+    ADD CONSTRAINT community_poll_ballot_locator_pkey PRIMARY KEY (route, account_id, thread_id);
+
+
+--
+-- Name: community_poll_ballot community_poll_ballot_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_ballot
+    ADD CONSTRAINT community_poll_ballot_pkey PRIMARY KEY (route, thread_id, account_id);
+
+
+--
+-- Name: community_poll_count community_poll_count_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_count
+    ADD CONSTRAINT community_poll_count_pkey PRIMARY KEY (route, thread_id, option_id, shard);
+
+
+--
+-- Name: community_poll_option community_poll_option_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_option
+    ADD CONSTRAINT community_poll_option_pkey PRIMARY KEY (route, thread_id, option_id);
+
+
+--
+-- Name: community_poll_option community_poll_option_route_thread_id_ordinal_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_option
+    ADD CONSTRAINT community_poll_option_route_thread_id_ordinal_key UNIQUE (route, thread_id, ordinal);
+
+
+--
+-- Name: community_poll_option community_poll_option_route_thread_id_subject_id_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_option
+    ADD CONSTRAINT community_poll_option_route_thread_id_subject_id_key UNIQUE (route, thread_id, subject_id);
+
+
+--
+-- Name: community_poll community_poll_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll
+    ADD CONSTRAINT community_poll_pkey PRIMARY KEY (route, thread_id);
+
+
+--
 -- Name: conversation_activity_board_frontier conversation_activity_board_frontier_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -8770,6 +8924,13 @@ CREATE TRIGGER operation_identity BEFORE INSERT OR DELETE OR UPDATE ON content.o
 
 
 --
+-- Name: post post_erase_community_poll; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER post_erase_community_poll AFTER UPDATE OF availability, purge_started_at, author_erased ON content.post FOR EACH ROW WHEN (((new.reply_to_post_id IS NULL) AND ((new.author_erased AND (NOT old.author_erased)) OR ((new.availability = 'erased'::text) AND ((new.deleted_at IS NULL) OR (new.purge_started_at IS NOT NULL)) AND (NOT ((old.availability = 'erased'::text) AND ((old.deleted_at IS NULL) OR (old.purge_started_at IS NOT NULL)))))))) EXECUTE FUNCTION content.erase_community_poll_opening();
+
+
+--
 -- Name: post post_erasure_guard; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -8997,6 +9158,46 @@ ALTER TABLE ONLY content.board_slow_permit
 
 ALTER TABLE ONLY content.board_slow_permit
     ADD CONSTRAINT board_slow_permit_route_board_id_fkey FOREIGN KEY (route, board_id) REFERENCES content.board(route, board_id) ON DELETE CASCADE;
+
+
+--
+-- Name: community_poll_ballot community_poll_ballot_route_thread_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_ballot
+    ADD CONSTRAINT community_poll_ballot_route_thread_id_fkey FOREIGN KEY (route, thread_id) REFERENCES content.community_poll(route, thread_id);
+
+
+--
+-- Name: community_poll_ballot community_poll_ballot_route_thread_id_option_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_ballot
+    ADD CONSTRAINT community_poll_ballot_route_thread_id_option_id_fkey FOREIGN KEY (route, thread_id, option_id) REFERENCES content.community_poll_option(route, thread_id, option_id);
+
+
+--
+-- Name: community_poll_count community_poll_count_route_thread_id_option_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_count
+    ADD CONSTRAINT community_poll_count_route_thread_id_option_id_fkey FOREIGN KEY (route, thread_id, option_id) REFERENCES content.community_poll_option(route, thread_id, option_id);
+
+
+--
+-- Name: community_poll_option community_poll_option_route_thread_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll_option
+    ADD CONSTRAINT community_poll_option_route_thread_id_fkey FOREIGN KEY (route, thread_id) REFERENCES content.community_poll(route, thread_id);
+
+
+--
+-- Name: community_poll community_poll_route_thread_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.community_poll
+    ADD CONSTRAINT community_poll_route_thread_id_fkey FOREIGN KEY (route, thread_id) REFERENCES content.thread(route, thread_id);
 
 
 --

@@ -19,6 +19,7 @@ import {
   withReactionCountsAndCoverage,
   withViewerReactions,
   readBoard,
+  snapshot,
   contentSourceWitness,
   readCitationDisclosure,
   readCitationQuestions,
@@ -241,6 +242,7 @@ export function ReadingPageResponseSchema() {
           closed,
         ),
         reactionsAsOf: ReactionFreshnessSchema,
+        hasPoll: t.Optional(t.Literal(true)),
         reviewContext: t.Optional(ReadingPageReviewContextSchema()),
         acceptedAnswer: t.Optional(
           t.Object(
@@ -1573,6 +1575,16 @@ export async function readContentReadingPage(
     [thread.firstPost, ...replies],
     deadline,
   );
+  const pollMarker =
+    thread.kind === 'discussion' && thread.firstPost.availability === 'available'
+      ? await snapshot(dependencies, thread.id, { deadline }, async (client) => {
+          const { rowCount } = await client.query(
+            'SELECT 1 FROM content.community_poll WHERE route=$1 AND thread_id=$2 AND question IS NOT NULL',
+            [thread.route, thread.id],
+          );
+          return rowCount === 1;
+        })
+      : undefined;
   const finalThread = await (actor.kind === 'account'
     ? withThreadReadAdmission(
         async () => {
@@ -1674,6 +1686,9 @@ export async function readContentReadingPage(
       slowMode: slowMode.state,
     },
     reactionsAsOf,
+    ...(pollMarker?.value && finalThread.value.firstPost.availability === 'available'
+      ? { hasPoll: true as const }
+      : {}),
     ...(answer ? { acceptedAnswer: answer.value } : {}),
     ...(reviewContext ? { reviewContext } : {}),
     ...(erasure ? { authorErasure: { authorId: erasure.authorId, mayErase: erasure.mayErase } } : {}),
@@ -1686,6 +1701,7 @@ export async function readContentReadingPage(
       finalSelection.page.anchor,
       finalBoard.anchor,
       ...confirmedActivity.anchors,
+      ...(pollMarker?.value ? [pollMarker.anchor] : []),
       ...(answer ? [answer.anchor] : []),
       ...(watchAnchor ? [watchAnchor] : []),
     ],

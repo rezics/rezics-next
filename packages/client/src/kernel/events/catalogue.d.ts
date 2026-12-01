@@ -1304,6 +1304,11 @@ export declare function EVENT_TYPES(): Readonly<{
         previousKind: Type.TUnion<[Type.TEnum<["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"]>, Type.TNull]>;
         kind: Type.TUnion<[Type.TEnum<["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"]>, Type.TNull]>;
     }>;
+    readonly "com.rezics.content.community-poll.ballot-changed.v1": Type.TObject<{
+        accountId: Type.TString;
+        threadId: Type.TString;
+    }>;
+    readonly "com.rezics.content.community-poll.closed.v1": Type.TObject<{}>;
     readonly 'com.rezics.content.author-item.projected.v1': Type.TObject<{
         authorAccountId: Type.TString;
         itemKind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"post">]>;

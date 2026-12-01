@@ -24,6 +24,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'commerce.order.create': 1003,
   'library.collectionBulk.target': 4000,
   'content.authored_field.erase': 2000,
+  'content.thread.community_poll.ballot': 2001,
   'context.create': 3000,
   'context:delete': 3001,
   'context:restore': 3002,

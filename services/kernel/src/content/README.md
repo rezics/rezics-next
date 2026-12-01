@@ -1953,6 +1953,30 @@ History retains its 20-revision cursor page; label resolution adds no per-revisi
 Readers see citation units, question ID and vote revision. Only the authenticated author can receive a differing
 current vote through the existing own-vote GET. An absent, cleared or unavailable own-vote read adds no comparison.
 
+## Community polls
+
+A discussion author can publish one poll with a question and two to sixteen ordered choices. A choice has its
+own ID and carries either a text label or an exact Semantic Subject ID. Two Characters with the same name
+remain distinct choices. The current reader-bound Subject projection supplies labels, covers, and links.
+Concealed or redirected references supply no ID, presentation, or count. The response omits a total.
+
+The opening and poll commit in the same `POST /v1/threads` command. The reading page signals the poll with
+`hasPoll`. `GET /v1/threads/{id}/poll` returns visible choices and counts, current actions, and the caller's own
+ballot. Current board and thread disclosure apply. One eligible account has one ballot per poll. `PUT
+/v1/threads/{id}/poll/ballot` requires the observed ballot revision and may select, replace, or withdraw a choice.
+The caller can withdraw a concealed choice without receiving its ID. Exact replay returns the acknowledgement
+under current authority.
+
+The author or current moderator can close the poll through `POST /v1/threads/{id}/poll:close`. An optional
+deadline closes the window at the authoritative attempt time. Polls, options, ballots, and tally shards share
+the thread home. Cast and close take conflicting native locks. A ballot changes at most two counter shards
+in the same transaction. Reading a tally examines at most sixteen options and 512 shard counters.
+
+Account erasure pages through actor-home custody keys and removes each ballot and its count at the poll home.
+The private choice stays in the ballot row. History applies its native minimization rules to the ballot receipt
+and event. Permanent opening erasure clears the question and option targets. Restorable deletion preserves the
+poll for a later authorized restore.
+
 ## Reviews
 
 Global Context may hold several reviews boards, and a Realm one.

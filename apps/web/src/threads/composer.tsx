@@ -680,6 +680,7 @@ type PostComposerProps<T, Context> = {
   initialKey: string;
   initialBody?: DocumentSnapshot;
   titleRequired?: boolean;
+  allowEmptyBody?: boolean;
   renderTitleSuggestions?: ((title: string, focusTitle: () => void) => ReactNode) | undefined;
   localDraft?: boolean;
   canSubmit?: boolean;
@@ -717,6 +718,7 @@ function PostComposerContent<T, Context = undefined>({
   initialKey,
   initialBody,
   titleRequired = false,
+  allowEmptyBody = false,
   renderTitleSuggestions,
   localDraft = true,
   canSubmit = true,
@@ -809,7 +811,7 @@ function PostComposerContent<T, Context = undefined>({
     canStart &&
     canSubmit &&
     snapshotPhase === 'ready' &&
-    bodyCanSend &&
+    (bodyCanSend || allowEmptyBody) &&
     (!titleRequired || Boolean(title.trim())) &&
     !draftHasMediaIssues(failure, body) &&
     !replyIntent.current.unresolved &&
@@ -1221,7 +1223,7 @@ function PostComposerContent<T, Context = undefined>({
         replyIntent.current.unresolved ||
         pendingRef.current > 0 ||
         snapshotPhaseRef.current !== 'ready' ||
-        !hasDocumentContent(bodyRef.current) ||
+        (!hasDocumentContent(bodyRef.current) && !allowEmptyBody) ||
         !ready
       )
         return;
@@ -1367,7 +1369,11 @@ function PostComposerContent<T, Context = undefined>({
       </p>
     );
 
-  const bodyLabel = titleRequired ? m.thread_new_body_label() : m.thread_reply_label();
+  const bodyLabel = allowEmptyBody
+    ? m.thread_poll_optional_commentary()
+    : titleRequired
+      ? m.thread_new_body_label()
+      : m.thread_reply_label();
   const editorSize = titleRequired ? 'thread-opening-editor' : 'thread-reply-editor';
   const fallbackSize = titleRequired ? 'thread-opening-fallback' : 'thread-reply-fallback';
   const composerTarget = replyTargetId ?? containerId ?? boardId;

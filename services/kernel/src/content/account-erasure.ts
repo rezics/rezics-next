@@ -17,6 +17,7 @@ import {
   eraseAccountUploadItem,
 } from './account-erasure-uploads.ts';
 import { eraseAccountReactionsPage, type ReactionErasureCursor } from './account-erasure-reactions.ts';
+import { eraseCommunityPollBallotsPage } from './community-poll-erasure.ts';
 import { eraseAccountModerationPage, purgeAccountStatementsPage } from './account-erasure-moderation.ts';
 import type { MediaStorage } from './media-storage.ts';
 import { eraseFeedInboxPage } from './feed-activity.ts';
@@ -35,6 +36,7 @@ type Phase =
   | 'knowledge'
   | 'uploads'
   | 'reactions'
+  | 'poll-ballots'
   | 'moderation'
   | 'notices'
   | 'proof'
@@ -133,6 +135,7 @@ async function assertFinalProof(pool: Pool, storage: MediaStorage, accountId: st
           EXISTS(SELECT 1 FROM content.author_item WHERE route=$1 AND author_account_id=$2) OR
           EXISTS(SELECT 1 FROM content.reaction WHERE route=$1 AND actor_account_id=$2 LIMIT 1) OR
           EXISTS(SELECT 1 FROM content.reaction_liked_version WHERE route=$1 AND actor_account_id=$2) OR
+          EXISTS(SELECT 1 FROM content.community_poll_ballot_locator WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.report_reporter WHERE route=$1 AND reporter_account_id=$2) OR
           EXISTS(SELECT 1 FROM content.feed_inbox WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.thread_reading_position WHERE route=$1 AND account_id=$2) OR
@@ -361,6 +364,14 @@ async function step(
     found = page.found;
     if (page.next) nextCursor = page.next;
     else {
+      nextPhase = 'poll-ballots';
+      nextCursor = null;
+    }
+  } else if (currentPhase === 'poll-ballots') {
+    const page = await eraseCommunityPollBallotsPage(pool, accountId);
+    if (page.more) {
+      if (page.delayMs > 0) delayMs = page.delayMs;
+    } else {
       nextPhase = 'moderation';
       nextCursor = null;
     }

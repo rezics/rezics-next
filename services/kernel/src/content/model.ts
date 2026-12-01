@@ -171,6 +171,7 @@ export type ThreadInput = Readonly<{
   visibility: 'published' | 'draft' | 'protected';
   voteCitation?: ReviewVoteCitation;
   voteCitations?: ReviewVoteCitation[];
+  poll?: import('./community-poll-store.ts').CommunityPollInput;
 }>;
 export type PostInput = Readonly<{
   threadId: ThreadId;
