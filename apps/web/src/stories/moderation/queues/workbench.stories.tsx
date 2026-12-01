@@ -172,9 +172,12 @@ export const SelectedAppeal: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText('River Chen · @river')).toBeVisible();
-    await expect(view.getByText(selectedAppeal.statement)).toBeVisible();
-    await expect(view.getByText(selectedAppeal.decision.statement)).toBeVisible();
-    await expect(view.getByText(m.moderation_appeal_context_concealed())).toBeVisible();
+    const statement = view.getByRole('region', { name: m.moderation_appeal_reason_label() });
+    await expect(within(statement).getByText(selectedAppeal.statement)).toBeVisible();
+    const decision = view.getByRole('region', { name: m.moderation_appeal_decision_label() });
+    await expect(within(decision).getByText(selectedAppeal.decision.statement)).toBeVisible();
+    const target = view.getByRole('region', { name: m.moderation_current_target_label() });
+    await expect(within(target).getByText(m.moderation_appeal_context_concealed())).toBeVisible();
     await expect(view.getByText('original-reported-post', { exact: true })).toBeVisible();
     await expect(view.getByRole('button', { name: m.moderation_appeal_uphold_action() })).toBeVisible();
     await expect(view.getByRole('button', { name: m.moderation_appeal_reverse_action() })).toBeVisible();

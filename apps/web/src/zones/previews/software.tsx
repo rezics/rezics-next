@@ -1,4 +1,4 @@
-import { AppWindow, Gamepad, Gamepad2, MonitorPlay, Smartphone, Tablet } from 'lucide-react';
+import { Gamepad, Gamepad2, MonitorPlay, Smartphone, Tablet } from 'lucide-react';
 import { DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData, type DiscoveryShelf } from './discovery-home';
 import { gameWorks } from './games-data';
 import { SampleCataloguePage, sampleListPage, samplePlatformWorks, type SampleCatalogue } from './sample-catalogue';
@@ -213,7 +213,6 @@ pages.set('tools/game-tools', sampleListPage({ title: 'Game Tools', entries: sam
 export const softwarePreview: SampleZone = {
   name: 'Software',
   slug: 'software',
-  icon: AppWindow,
   menu,
   pages,
 };
