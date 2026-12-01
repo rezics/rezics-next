@@ -510,6 +510,7 @@ export async function libraryIdentityCommand<T>(
   partition: number,
   operation: (tx: CommandTransaction) => Promise<ReturnType<typeof noEffect<T>>>,
   ordinaryFootprint?: (sql: string, values: readonly unknown[]) => WorkDimensions | undefined,
+  ordinaryRun: typeof runCommand = runCommand,
 ): Promise<T> {
   if (isPrepaidIdentitySourceConsumerMaintenance(pool)) {
     if (ordinaryFootprint) throw new TypeError('Selected Library work requires its installed footprint');
@@ -542,7 +543,7 @@ export async function libraryIdentityCommand<T>(
       (sql, values) => libraryIdentityFootprint(sql, values, ledger) ?? ordinaryFootprint?.(sql, values),
       () =>
         withSingleCommandAttempt(() =>
-          runCommand(pool, { partition, deadline: deadlineOf(ledger) }, async (tx) => {
+          ordinaryRun(pool, { partition, deadline: deadlineOf(ledger) }, async (tx) => {
             return libraryIdentityWorkFor(tx, ledger, () => operation(tx));
           }),
         ),

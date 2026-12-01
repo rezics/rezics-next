@@ -1348,6 +1348,27 @@ $$;
 
 
 --
+-- Name: guard_account_placed_identity_candidate(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.guard_account_placed_identity_candidate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.partition_no <> (((get_byte(uuid_send(NEW.canonical_id), 10) * 256) + get_byte(uuid_send(NEW.canonical_id), 11)) >> 4)
+    AND NOT EXISTS (
+      SELECT 1 FROM library.owner_identity_candidate_support s
+      WHERE (s.partition_no,s.owner_id,s.canonical_id,s.original_id)
+         =(NEW.partition_no,NEW.owner_id,NEW.canonical_id,NEW.original_id)
+    ) THEN
+    RAISE EXCEPTION 'account_placed_identity_candidate_requires_owner_support' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_collection_membership_kind(); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -6031,7 +6052,6 @@ CREATE TABLE library.owner_identity_candidate (
     original_id uuid NOT NULL,
     support bigint NOT NULL,
     CONSTRAINT owner_identity_candidate_check CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
-    CONSTRAINT owner_identity_candidate_check1 CHECK ((partition_no = (((get_byte(uuid_send(canonical_id), 10) * 256) + get_byte(uuid_send(canonical_id), 11)) >> 4))),
     CONSTRAINT owner_identity_candidate_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT owner_identity_candidate_support_check2 CHECK ((support > 0))
 );
@@ -6051,7 +6071,7 @@ CREATE TABLE library.owner_identity_candidate_support (
     role text NOT NULL,
     fact_id uuid NOT NULL,
     CONSTRAINT owner_identity_candidate_support_check CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
-    CONSTRAINT owner_identity_candidate_support_check1 CHECK ((partition_no = (((get_byte(uuid_send(canonical_id), 10) * 256) + get_byte(uuid_send(canonical_id), 11)) >> 4))),
+    CONSTRAINT owner_identity_candidate_support_canonical_placement CHECK (((partition_no = (((get_byte(uuid_send(canonical_id), 10) * 256) + get_byte(uuid_send(canonical_id), 11)) >> 4)) OR ((source_id = library.everything_source_id(owner_id)) AND (incarnation = ((source_id)::text || ':everything'::text)) AND (role = ANY (ARRAY['entry'::text, 'label'::text, 'session'::text, 'copy'::text]))))),
     CONSTRAINT owner_identity_candidate_support_incarnation_check CHECK (((octet_length(incarnation) >= 1) AND (octet_length(incarnation) <= 128))),
     CONSTRAINT owner_identity_candidate_support_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT owner_identity_candidate_support_role_check CHECK ((role = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text])))
@@ -10907,6 +10927,13 @@ CREATE INDEX type_preparation_pending ON library.type_preparation_progress USING
 --
 
 CREATE INDEX type_preparation_request ON library.type_preparation_header USING btree (route, account_id, ((binding ->> 'subjectId'::text)), ((binding ->> 'requestKey'::text)), principal_namespace, created_at DESC, preparation_id DESC);
+
+
+--
+-- Name: owner_identity_candidate account_placed_identity_candidate_guard; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER account_placed_identity_candidate_guard BEFORE INSERT OR UPDATE ON library.owner_identity_candidate FOR EACH ROW EXECUTE FUNCTION library.guard_account_placed_identity_candidate();
 
 
 --

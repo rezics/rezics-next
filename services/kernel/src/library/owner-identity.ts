@@ -1,5 +1,6 @@
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { shareAccount } from './access-port.ts';
+import { builtinCollectionId } from './builtin-identity.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityEpochStore, IdentityEpochStoreError } from '../semantic/identity-adapters/index.ts';
 import { lookupIdentityReceivingEffect, type IdentityReceivingEffect } from '../semantic/identity-receiving-effects.ts';
@@ -20,6 +21,44 @@ export function libraryIdentityInvalidationRole(scope: string): LibraryIdentityR
     throw new IdentityEpochStoreError('identity_epoch_unavailable', 'Unbound Library identity Source effect scope');
   return role;
 }
+
+export const libraryOwnerIdentitySQL = Object.freeze({
+  insertScope: `INSERT INTO library.owner_identity_scope
+      (partition_no,original,source_id,incarnation,role,owner_id,source_route)
+     VALUES($1,$2,$3,$4,$5,$6,$7)
+     ON CONFLICT(partition_no,original,source_id,incarnation,role) DO NOTHING`,
+  readScope: `SELECT 1 FROM library.owner_identity_scope
+     WHERE partition_no=$1 AND original=$2 AND source_id=$3 AND incarnation=$4 AND role=$5
+       AND owner_id=$6 AND source_route=$7`,
+  deleteSupport: `DELETE FROM library.owner_identity_candidate_support
+       WHERE partition_no=$1 AND owner_id=$2 AND canonical_id=$3 AND original_id=$4 AND source_id=$5
+         AND incarnation=$6 AND role=$7 AND fact_id=$8
+       RETURNING canonical_id::text,owner_id::text,original_id::text`,
+  decrementAggregate: `UPDATE library.owner_identity_candidate SET support=support-1
+         WHERE partition_no=$1 AND owner_id=$2 AND canonical_id=$3 AND original_id=$4 AND support>1
+         RETURNING support::text`,
+  deleteAggregate: `DELETE FROM library.owner_identity_candidate
+           WHERE partition_no=$1 AND owner_id=$2 AND canonical_id=$3 AND original_id=$4 AND support=1`,
+  insertSupport: `INSERT INTO library.owner_identity_candidate_support
+     (partition_no,owner_id,canonical_id,original_id,source_id,incarnation,role,fact_id)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING fact_id`,
+  insertAggregate: `INSERT INTO library.owner_identity_candidate(partition_no,owner_id,canonical_id,original_id,support)
+       VALUES($1,$2,$3,$4,1)
+       ON CONFLICT(partition_no,owner_id,canonical_id,original_id)
+       DO UPDATE SET support=library.owner_identity_candidate.support+1`,
+});
+
+const accountPlacedScopes = new WeakMap<
+  CommandTransaction,
+  {
+    owner: string;
+    source: string;
+    original: string;
+    incarnation: string;
+    role: LibraryIdentityRole;
+    disposition: LibraryIdentityCandidateInput['disposition'];
+  }
+>();
 
 /** Resolves exact receiving admission in the same native command.
  * The Source-owned validator establishes existence/scope; this directory stores no fact/value/pin.
@@ -54,22 +93,37 @@ export async function registerLibraryOwnerIdentityScope(
     throw new IdentityEpochStoreError('identity_epoch_unavailable', 'Library source directory needs same-home custody');
   await shareAccount(tx, record.owner);
   await identityEpochStore().admitHomeEffect(tx, effect);
-  await tx.query(
-    `INSERT INTO library.owner_identity_scope
-      (partition_no,original,source_id,incarnation,role,owner_id,source_route)
-     VALUES($1,$2,$3,$4,$5,$6,$7)
-     ON CONFLICT(partition_no,original,source_id,incarnation,role) DO NOTHING`,
-    [command.partition, record.original, record.source.id, record.source.incarnation, role, record.owner, route],
-  );
+  await tx.query(libraryOwnerIdentitySQL.insertScope, [
+    command.partition,
+    record.original,
+    record.source.id,
+    record.source.incarnation,
+    role,
+    record.owner,
+    route,
+  ]);
   // A retained incarnation cannot silently change its owner. A real handoff is a separate obligation.
-  const current = await tx.query(
-    `SELECT 1 FROM library.owner_identity_scope
-     WHERE partition_no=$1 AND original=$2 AND source_id=$3 AND incarnation=$4 AND role=$5
-       AND owner_id=$6 AND source_route=$7`,
-    [command.partition, record.original, record.source.id, record.source.incarnation, role, record.owner, route],
-  );
+  const current = await tx.query(libraryOwnerIdentitySQL.readScope, [
+    command.partition,
+    record.original,
+    record.source.id,
+    record.source.incarnation,
+    role,
+    record.owner,
+    route,
+  ]);
   if (current.rowCount !== 1)
     throw new IdentityEpochStoreError('identity_effect_stale', 'Library structural scope owner changed');
+  if (record.source.native.proof?.sourceSealDigest) {
+    accountPlacedScopes.set(tx, {
+      owner: record.owner,
+      source: record.source.id,
+      original: record.original,
+      incarnation: record.source.incarnation,
+      role,
+      disposition: record.source.disposition,
+    });
+  }
   return role;
 }
 
@@ -100,6 +154,13 @@ const ownerLabelFact = (key: 'label_id' | 'assignment_id') =>
     WHERE (a.route,a.account_id,a.subject_id,a.${key})=($1,$2,$3,$4)
       AND a.deleted_at IS NULL AND p.deleted_at IS NULL`;
 
+const ownerPlacedLabelFact = `SELECT CASE
+    WHEN a.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL THEN 'inactive'
+    WHEN a.slot_no IS NULL OR a.assignment_id IS NULL THEN 'unready'
+    ELSE 'present' END AS state
+  FROM library.label_assignment a JOIN library.personal_label p USING(route,account_id,label_id)
+  WHERE (a.route,a.account_id,a.subject_id,a.assignment_id)=($1,$2,$3,$4)`;
+
 const ownerIdentityFact = {
   entry: `SELECT CASE WHEN (
       $3::uuid=$4::uuid AND (
@@ -123,9 +184,59 @@ const ownerIdentityFact = {
 /** Candidate rows retain only source/fact locators. OLD withdrawal and NEW insertion are idempotent;
  * a unique support contributes exactly once to the aggregate structural count.
  */
-export async function applyLibraryIdentityCandidate(
+export function applyLibraryIdentityCandidate(tx: CommandTransaction, input: LibraryIdentityCandidateInput) {
+  return applyOwnerIdentityCandidate(tx, input, false);
+}
+
+/** The verified foreign Source dispatcher has already admitted this exact operation in the account command. */
+export function applyAccountPlacedIdentityCandidate(tx: CommandTransaction, input: LibraryIdentityCandidateInput) {
+  const owner = currentCommand(tx);
+  const admitted = accountPlacedScopes.get(tx);
+  if (
+    !admitted ||
+    admitted.owner !== input.owner ||
+    admitted.source !== input.source ||
+    admitted.original !== input.original ||
+    admitted.incarnation !== input.incarnation ||
+    admitted.role !== input.role ||
+    admitted.disposition !== input.disposition ||
+    owner.basis !== null ||
+    owner.partition !== input.partition ||
+    input.sourceScope !== 'private_builtin' ||
+    input.source !== builtinCollectionId(input.owner, { kind: 'everything' }) ||
+    input.incarnation !== `${input.source}:everything` ||
+    input.role === 'member' ||
+    input.role === 'output' ||
+    (input.role === 'label' && input.disposition !== 'OLD' && !input.labelUsesAssignmentId)
+  )
+    throw new IdentityEpochStoreError('identity_effect_stale', 'Unqualified account-placed Library candidate');
+  return applyOwnerIdentityCandidate(tx, input, true);
+}
+
+/** Exact point statement bound for the account-local candidate branch and its native aggregate trigger. */
+export function accountPlacedIdentityCandidateWork(
+  sql: string,
+): readonly [rows: number, points: number, outputBytes: number] | undefined {
+  const s = libraryOwnerIdentitySQL;
+  if (
+    sql === s.insertScope ||
+    sql === s.readScope ||
+    sql === s.deleteSupport ||
+    sql === s.deleteAggregate ||
+    sql === s.insertSupport
+  )
+    return [2, 2, 128];
+  if (sql === s.decrementAggregate || sql === s.insertAggregate) return [3, 3, 128];
+  if (sql === ownerIdentityFact.entry) return [4, 4, 32];
+  if (sql === ownerPlacedLabelFact) return [2, 2, 32];
+  if (sql === ownerIdentityFact.copy || sql === ownerIdentityFact.session) return [1, 1, 32];
+  return undefined;
+}
+
+async function applyOwnerIdentityCandidate(
   tx: CommandTransaction,
   input: LibraryIdentityCandidateInput,
+  accountPlaced: boolean,
 ): Promise<Readonly<{ state: 'applied' | 'unready' | 'handoff' }>> {
   const ownerRoute = nativeRoute(input.owner);
   const canonicalRoute = nativeRoute(input.canonical);
@@ -133,8 +244,8 @@ export async function applyLibraryIdentityCandidate(
   const sourceRoute = nativeRoute(input.source);
   if (
     partitionOf(ownerRoute) !== input.partition ||
-    partitionOf(canonicalRoute) !== input.partition ||
-    partitionOf(originalRoute) !== input.partition ||
+    (!accountPlaced &&
+      (partitionOf(canonicalRoute) !== input.partition || partitionOf(originalRoute) !== input.partition)) ||
     partitionOf(sourceRoute) !== input.partition
   )
     return { state: 'handoff' };
@@ -151,25 +262,16 @@ export async function applyLibraryIdentityCandidate(
   ];
   if (input.disposition === 'OLD') {
     const removed = await tx.query<{ canonical_id: string; owner_id: string; original_id: string }>(
-      `DELETE FROM library.owner_identity_candidate_support
-       WHERE partition_no=$1 AND owner_id=$2 AND canonical_id=$3 AND original_id=$4 AND source_id=$5
-         AND incarnation=$6 AND role=$7 AND fact_id=$8
-       RETURNING canonical_id::text,owner_id::text,original_id::text`,
+      libraryOwnerIdentitySQL.deleteSupport,
       supportKey,
     );
     if (removed.rowCount) {
       const aggregate = await tx.query<{ support: string }>(
-        `UPDATE library.owner_identity_candidate SET support=support-1
-         WHERE partition_no=$1 AND owner_id=$2 AND canonical_id=$3 AND original_id=$4 AND support>1
-         RETURNING support::text`,
+        libraryOwnerIdentitySQL.decrementAggregate,
         supportKey.slice(0, 4),
       );
       if (!aggregate.rowCount) {
-        const removedAggregate = await tx.query(
-          `DELETE FROM library.owner_identity_candidate
-           WHERE partition_no=$1 AND owner_id=$2 AND canonical_id=$3 AND original_id=$4 AND support=1`,
-          supportKey.slice(0, 4),
-        );
+        const removedAggregate = await tx.query(libraryOwnerIdentitySQL.deleteAggregate, supportKey.slice(0, 4));
         if (removedAggregate.rowCount !== 1) throw new Error('Library identity candidate aggregate lost support');
       }
     }
@@ -185,30 +287,21 @@ export async function applyLibraryIdentityCandidate(
   } else {
     if (input.sourceScope !== 'private_builtin') return { state: 'unready' };
     const [fact] = (
-      await tx.query<{ state: 'present' | 'absent' | 'unready' }>(
+      await tx.query<{ state: 'present' | 'absent' | 'inactive' | 'unready' }>(
         input.role === 'label' && input.labelUsesAssignmentId
-          ? ownerLabelFact('assignment_id')
+          ? accountPlaced
+            ? ownerPlacedLabelFact
+            : ownerLabelFact('assignment_id')
           : ownerIdentityFact[input.role],
         [ownerRoute, input.owner, input.original, input.fact],
       )
     ).rows;
-    if (fact?.state === 'unready') return { state: 'unready' };
+    if (fact?.state === 'unready' || (accountPlaced && (!fact || fact.state === 'absent'))) return { state: 'unready' };
     if (fact?.state !== 'present') return { state: 'applied' };
   }
-  const inserted = await tx.query(
-    `INSERT INTO library.owner_identity_candidate_support
-     (partition_no,owner_id,canonical_id,original_id,source_id,incarnation,role,fact_id)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING fact_id`,
-    supportKey,
-  );
+  const inserted = await tx.query(libraryOwnerIdentitySQL.insertSupport, supportKey);
   if (inserted.rowCount) {
-    const aggregate = await tx.query(
-      `INSERT INTO library.owner_identity_candidate(partition_no,owner_id,canonical_id,original_id,support)
-       VALUES($1,$2,$3,$4,1)
-       ON CONFLICT(partition_no,owner_id,canonical_id,original_id)
-       DO UPDATE SET support=library.owner_identity_candidate.support+1`,
-      supportKey.slice(0, 4),
-    );
+    const aggregate = await tx.query(libraryOwnerIdentitySQL.insertAggregate, supportKey.slice(0, 4));
     if (aggregate.rowCount !== 1) throw new Error('Library identity candidate aggregate was not retained');
   }
   return { state: 'applied' };
