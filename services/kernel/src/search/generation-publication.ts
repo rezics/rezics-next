@@ -1214,8 +1214,8 @@ export function createSearchGenerationPublication(
     const ref = structuredClone(input);
     const target = locator(ref.consumer);
     requireValue(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(ref.job));
-    // Separate Subject jobs can replace the same read alias. Serialize both their switch and rollback.
-    const lockKey = target.family === 'subjects' ? subjectAlias(target.prefix) : ref.job;
+    // Jobs replacing the same read alias share custody through switch or rollback.
+    const lockKey = (target.family === 'subjects' ? subjectAlias : discoveryAlias)(target.prefix);
     // This is a maintenance session lock, not a command transaction. Native owners acquire their own
     // bounded snapshot connections; do not wrap them in withConnection's single-command checkout scope.
     // The two enrollment owners may run together. Each has one writer per alias,
@@ -1304,6 +1304,12 @@ export function createSearchGenerationPublication(
                 [ref.job],
               );
               if (!job || !same(job.consumer, ref.consumer)) throw new Pending('registration_missing');
+              if (
+                job.family === 'discovery' &&
+                (await client.query('SELECT 1 FROM search.discovery_replacement WHERE prefix=$1', [job.prefix]))
+                  .rowCount
+              )
+                throw new Pending('source_pending');
               const receiveCut = async (homes: number, receiver: Meter) => {
                 // Search's committed comparison and Source's acceptance trigger
                 // each reopen the original interval. Reserve both before dispatch.

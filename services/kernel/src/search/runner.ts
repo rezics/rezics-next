@@ -549,6 +549,9 @@ export function startDiscoveryIndexing(options: {
         search,
         registry,
         activeCoverage,
+        ...(options.publicPreparation
+          ? { resolveDefaultHomeRegistration: options.publicPreparation.resolveDefaultHomeCandidateRegistration }
+          : {}),
         requiredKinds: options.requiredKinds ?? Object.keys(metadataProducers ?? {}),
         ...(metadataProducers ? { metadataProducers } : {}),
         ...(ownerAdapters ? { capabilityWitnesses: ownerAdapters.capabilityWitnesses } : {}),

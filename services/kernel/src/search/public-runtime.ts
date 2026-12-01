@@ -51,8 +51,12 @@ import type { FacetAccessObservationPort } from './facet-access-port.ts';
 import { createScopedFacetApplication } from './scoped-facet-application.ts';
 import { createQueryPrivacyConsumer, type QueryPrivacyConsumer } from './query-privacy-consumer.ts';
 import { searchSourcePublicationApplication } from './source-publication-application.ts';
-import { FEED_PAGE_LIMIT } from '../content/contract/index.ts';
-import { homeDiscoverySelection } from '../content/feed-discovery.ts';
+import {
+  defaultHomeDiscoveryPlan,
+  discoveryHomeRegistration,
+  type DiscoveryHomeRegistration,
+} from './discovery-candidate-coverage.ts';
+import { compileDiscoveryCapture } from './discovery-filter.ts';
 
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
   pool: Pool;
@@ -86,6 +90,11 @@ export type DefaultPublicFilterRuntime = Readonly<{
     target: DiscoveryTarget,
     context: PublicFilterConsumerContext,
   ): Promise<PublicFilterConsumerJob | undefined>;
+  resolveDefaultHomeCandidateRegistration(
+    target: DiscoveryTarget,
+    registry: DiscoveryRegistry,
+    context: PublicFilterConsumerContext,
+  ): Promise<DiscoveryHomeRegistration | undefined>;
   publication: SearchGenerationPublication;
   enrollPublication(
     job: GenerationPublicationJob,
@@ -592,8 +601,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           accounts: producers.accounts,
           omittedKinds: owners.omittedKinds,
         });
-        const { kinds, filter } = homeDiscoverySelection(undefined);
-        if (!kinds.every((kind) => registry.entries.some((entry) => entry.kind === kind))) return;
+        const plan = defaultHomeDiscoveryPlan(registry);
+        if (!plan) return;
         const operations = await create(
           discoveryIndexName(config.prefix, scope.generation),
           release,
@@ -605,25 +614,24 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         try {
           // Admit the native root for the default catalogue Home page. Only its
           // durable repair locator leaves this enrollment attempt.
-          const capture = await operations.captureDiscovery(
-            {
-              plan: {
-                representation: 'discovery-v1',
-                comparator: 'mixed-public-v1',
-                filterDocument: filter,
-                text: undefined,
-                sort: 'name',
-                size: Math.min(200, 2 * FEED_PAGE_LIMIT + 1),
-                pageSize: FEED_PAGE_LIMIT,
-              },
-              snapshot: 'pit',
-            },
-            context,
-          );
+          const capture = await operations.captureDiscovery({ plan, snapshot: 'pit' }, context);
           return capture.status === 'preparing' ? capture.repair : undefined;
         } finally {
           await operations.close(context);
         }
+      });
+    },
+    resolveDefaultHomeCandidateRegistration(target, registry, context) {
+      return track(async () => {
+        if (target.prefix !== config.prefix) return;
+        const plan = defaultHomeDiscoveryPlan(registry);
+        if (!plan) return;
+        const meaning = await requestMeaning(context);
+        if (!meaning) return;
+        const capture = compileDiscoveryCapture(plan, registry, meaning.release);
+        const resolved = await binding.resolve({ source, meaning, capture, readOnly: true }, context);
+        if (resolved.status !== 'resolved') return;
+        return discoveryHomeRegistration(target, resolved.definition);
       });
     },
     publication,
