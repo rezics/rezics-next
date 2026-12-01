@@ -19,6 +19,11 @@ import {
   type NativeSourceCustody,
   type NativeSourceIdentity,
 } from '../library/native-source-custody.ts';
+import {
+  nativeSourceCustodyOperationBound,
+  nativeSourceCustodyWorkDimensions,
+  type NativeSourceCustodyOperation,
+} from '../library/native-source-custody-bounds.ts';
 import { builtinCollectionId } from '../library/builtin-identity.ts';
 import type { ForeignLibraryReceivingSource } from '../library/identity-native-planner-types.ts';
 import { allowance as remainingLibraryWork, deadlineOf } from '../library/identity-native-planner-work.ts';
@@ -201,24 +206,15 @@ export async function captureIdentityReceivingSource(
     ? owner.finishCapture({ ...input, identity, frontier: input.frontier })
     : owner.capturePage({ ...input, identity });
 }
-/** Per-call local Source plan ceiling. Native owner work remains bounded and charged on every attempt. */
-function sourceAllowance(reservationId: string) {
+/** The local receiving call uses the same finite Source plan as native dispatch. */
+function sourceAllowance(reservationId: string, operation: NativeSourceCustodyOperation) {
   return {
     reservationId,
-    remaining: {
-      candidateKeys: 0,
-      identityMetadataRows: 0,
-      nativeRows: 512,
-      nativePoints: 32,
-      witnessKeys: 0,
-      statements: 16,
-      bytes: 262144,
-      emptySeeks: 0,
-    },
+    remaining: nativeSourceCustodyWorkDimensions(nativeSourceCustodyOperationBound(operation)),
   };
 }
-function sourceWork(tx: CommandTransaction, holdId: string) {
-  return { allowance: sourceAllowance(holdId), deadline: currentCommandResources(tx).deadline };
+function sourceWork(tx: CommandTransaction, holdId: string, operation: NativeSourceCustodyOperation) {
+  return { allowance: sourceAllowance(holdId, operation), deadline: currentCommandResources(tx).deadline };
 }
 async function holdSource(
   tx: CommandTransaction,
@@ -232,7 +228,7 @@ async function holdSource(
     identity,
     captureId,
     holdId,
-    ...sourceWork(tx, holdId),
+    ...sourceWork(tx, holdId, operation),
   });
   if (result.status !== 'held') throw unavailable(`Native Source ${operation}: ${result.reason}`);
   // The owner resolved the actual committed capture and retained hold on THIS client; brands are not authority.
@@ -529,7 +525,7 @@ async function prepareLibraryReceivingBinding(
         })
       : await createNativeLibrarySourceCustody({ pool }).finishCapture({
           ...captureInput,
-          allowance: sourceAllowance(hint.frontier.captureId),
+          allowance: sourceAllowance(hint.frontier.captureId, 'finishCapture'),
           deadline: Date.now() + 5000,
         });
   if (completed.status !== 'complete') throw unavailable(`Native Source finishCapture: ${completed.reason}`);
@@ -1200,7 +1196,7 @@ async function releaseReceivingCustody(
         identity,
         captureId,
         holdId,
-        ...sourceWork(tx, holdId),
+        ...sourceWork(tx, holdId, 'releaseHold'),
       });
       if (released.status !== 'released') throw unavailable(`Native Source releaseHold: ${released.reason}`);
     }
