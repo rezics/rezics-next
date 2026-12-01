@@ -1129,7 +1129,6 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
         pool: dependencies.pool,
         access,
         routeKey: dependencies.routeKey,
-        clock,
         ...(dependencies.search ? { search: dependencies.search } : {}),
       }),
     ...(dependencies.shelfTypeDigest === undefined ? {} : { shelfTypeDigest: dependencies.shelfTypeDigest }),
