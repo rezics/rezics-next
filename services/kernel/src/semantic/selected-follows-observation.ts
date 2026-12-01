@@ -79,13 +79,10 @@ async function readNativeFollowsSlots(tx: CommandTransaction) {
 }
 
 /** Global selection can affect a Context registered on any Follows slot. */
-export async function readSelectedFollowsMutationContexts(
-  tx: CommandTransaction,
-  context: string,
-): Promise<readonly string[] | null> {
+export async function readSelectedFollowsMutationScope(tx: CommandTransaction, context: string) {
   const keys = await readNativeFollowsSlots(tx);
   if (keys.length > MAX_SLOTS) return null;
-  if (context !== GLOBAL_CONTEXT) return [context];
+  if (context !== GLOBAL_CONTEXT) return { contexts: [context], slots: keys };
   const rows = await readRegisteredContexts.run(tx, {
     slots: jsonParameter(keys.map(({ route, subject, slot }) => ({ route, holder: subject, id: slot }))),
     fetch_contexts: MAX_CONTEXTS + 1,
@@ -96,7 +93,7 @@ export async function readSelectedFollowsMutationContexts(
     if (context_id === null || routeOf(context_id) === null) return null;
     contexts.push(context_id);
   }
-  return contexts;
+  return { contexts, slots: keys };
 }
 
 /**

@@ -103,7 +103,12 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
 
       const publicationRelease = await readRelease(tx, candidate.release);
       if (!publicationRelease) throw new Error('Candidate release is missing');
-      const finishFollowsReservation = await reserveSelectedFollowsDecision(tx, candidate.property, options);
+      const finishFollowsReservation = await reserveSelectedFollowsDecision(
+        tx,
+        candidate.property,
+        options,
+        candidate.slot_id,
+      );
       const sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));
       if (!initialSourceSet) await collectSemanticCandidateSource(tx, options.subject, options.candidate);
       const publicationBefore =

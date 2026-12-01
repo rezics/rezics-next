@@ -127,7 +127,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       if (!definition.multivalued && options.selection.length > 1)
         throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
 
-      const finishFollowsReservation = await reserveSelectedFollowsAdoption(tx, options);
+      const finishFollowsReservation = await reserveSelectedFollowsAdoption(tx, options, slot);
       const sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));
       if (!initialSourceSet)
         for (const entry of options.selection)

@@ -10,12 +10,33 @@ import { readReleasedIdentityMappingsInSnapshot } from './identity-adapters/iden
 import { identityEpochChangeTerminal } from './identity-core/index.ts';
 import { checkRelationIdentityQuotient } from './relation-graph-constraint.ts';
 import type { RelationGraphEdge } from './relation-graph-constraint-contract.ts';
+import { assertSelectedFollowsHoldFree } from './selected-follows-identity-hold.ts';
 import lockTopology from './selected-follows-lock-topology.sql';
 import {
   discoverSelectedFollowsInSnapshot,
-  readSelectedFollowsMutationContexts,
+  readSelectedFollowsMutationScope,
   SELECTED_FOLLOWS_GRAPH_BUDGET,
 } from './selected-follows-observation.ts';
+
+/** Collect one exact weak component over its current canonical endpoints. */
+function connectedVertices(
+  edges: readonly RelationGraphEdge[],
+  identity: ReadonlyMap<string, string>,
+  seeds: Iterable<string>,
+): Set<string> {
+  const adjacent = new Map<string, Set<string>>();
+  for (const { subject, target } of edges) {
+    const from = identity.get(subject)!;
+    const to = identity.get(target)!;
+    if (!adjacent.has(from)) adjacent.set(from, new Set());
+    if (!adjacent.has(to)) adjacent.set(to, new Set());
+    adjacent.get(from)!.add(to);
+    adjacent.get(to)!.add(from);
+  }
+  const vertices = new Set(seeds);
+  for (const vertex of vertices) for (const neighbor of adjacent.get(vertex) ?? []) vertices.add(neighbor);
+  return vertices;
+}
 
 /** An introduced cycle must lie in a component touched by a changed endpoint. */
 function affectedEdges(
@@ -23,22 +44,17 @@ function affectedEdges(
   previous: ReadonlyMap<string, string>,
   proposed: ReadonlyMap<string, string>,
 ): RelationGraphEdge[] {
-  const adjacent = new Map<string, string[]>();
   const affected = new Set<string>();
   for (const { subject, target } of edges) {
     const from = proposed.get(subject)!;
     const to = proposed.get(target)!;
-    if (!adjacent.has(from)) adjacent.set(from, []);
-    if (!adjacent.has(to)) adjacent.set(to, []);
-    adjacent.get(from)!.push(to);
-    adjacent.get(to)!.push(from);
     if (previous.get(subject) !== from || previous.get(target) !== to) {
       affected.add(from);
       affected.add(to);
     }
   }
-  for (const vertex of affected) for (const neighbor of adjacent.get(vertex)!) affected.add(neighbor);
-  return edges.filter(({ subject }) => affected.has(proposed.get(subject)!));
+  const component = connectedVertices(edges, proposed, affected);
+  return edges.filter(({ subject }) => component.has(proposed.get(subject)!));
 }
 
 /**
@@ -49,7 +65,7 @@ export async function assertSelectedFollowsIdentityAdmission(
   tx: CommandTransaction,
   intent: IdentityIntent,
   sources: readonly IdentityAdmissionSource[],
-): Promise<void> {
+): Promise<readonly string[]> {
   const unavailable = () => new CommandUnavailableError('contention', currentCommand(tx).partition);
   const topology = await lockTopology.run(tx, {});
   if (!topology?.generation || (await activeRelease(tx))?.digest !== intent.release) throw unavailable();
@@ -74,10 +90,15 @@ export async function assertSelectedFollowsIdentityAdmission(
   )
     throw unavailable();
   const affected = new Set(before.values());
-  const contexts = await readSelectedFollowsMutationContexts(tx, GLOBAL_CONTEXT);
-  if (!contexts) throw unavailable();
+  const destinations = new Set(
+    [...before].map(([original, terminal]) => identityEpochChangeTerminal(intent, remainder, original, terminal)),
+  );
+  // Retain the terminals even when every incident slot is still absent.
+  const hold = new Set([...affected, ...destinations]);
+  const scope = await readSelectedFollowsMutationScope(tx, GLOBAL_CONTEXT);
+  if (!scope) throw unavailable();
 
-  for (const context of contexts) {
+  for (const context of scope.contexts) {
     const graph = await discoverSelectedFollowsInSnapshot(tx, context);
     if (graph.status !== 'observed' || graph.topology !== topology.generation) throw unavailable();
     const previous = new Map(graph.identity.map(({ original, canonical }) => [original, canonical]));
@@ -86,6 +107,8 @@ export async function assertSelectedFollowsIdentityAdmission(
       if (affected.has(canonical))
         proposed.set(original, identityEpochChangeTerminal(intent, remainder, original, canonical));
     }
+    for (const vertex of connectedVertices(graph.edges, previous, affected)) hold.add(vertex);
+    for (const vertex of connectedVertices(graph.edges, proposed, destinations)) hold.add(vertex);
     const edges = affectedEdges(graph.edges, previous, proposed);
     if (edges.length === 0) continue;
     // A newly chosen survivor or remainder need not have a selected edge.
@@ -104,4 +127,8 @@ export async function assertSelectedFollowsIdentityAdmission(
     if (result.status === 'cycle') throw new EditorialConflictError();
     if (result.status !== 'clear') throw unavailable();
   }
+  if (hold.size > 40) throw unavailable();
+  const vertices = [...hold].sort();
+  await assertSelectedFollowsHoldFree(tx, vertices);
+  return vertices;
 }
