@@ -70,7 +70,7 @@ type WritingRequest<Result, Value> = {
 
 // Deliberate form actions only; the rich editor owns its formatting and image controls.
 const authoringActionClassName =
-  'h-auto min-h-7 max-w-full shrink leading-snug whitespace-normal [overflow-wrap:anywhere]';
+  'h-auto min-h-7 max-w-full shrink leading-snug whitespace-normal [overflow-wrap:anywhere] max-sm:min-h-11 pointer-coarse:min-h-11';
 
 function writingActionLabel(action: WritingAction): string {
   switch (action) {
@@ -133,7 +133,10 @@ function WritingRequestRecovery({
         <p className="text-sm text-muted-foreground">{m.thread_recovery_revision({ revision: request.revisionId })}</p>
       ) : null}
       <details className="min-w-0 rounded-lg border border-border bg-background p-3">
-        <summary className={`${authoringActionClassName} cursor-pointer rounded-md`} aria-controls={reader}>
+        <summary
+          className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}
+          aria-controls={reader}
+        >
           {m.thread_recovery_submitted()}
         </summary>
         <section id={reader} aria-label={m.thread_recovery_submitted()} className="min-w-0 space-y-3 pt-3">
@@ -1556,7 +1559,7 @@ function PostComposerContent<T, Context = undefined>({
       ) : null}
       {writing || inspection ? (
         <details className="mt-4 min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer rounded-md`}>
+          <summary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {[writing ? m.thread_portable_heading() : null, inspection ? m.thread_inspection_open() : null]
               .filter(Boolean)
               .join(' · ')}
@@ -2280,7 +2283,7 @@ function InlinePostEditorContent({
       </form>
       {inspection ? (
         <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer rounded-md`}>
+          <summary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {m.thread_inspection_edit_target({ target: containerId, revision: revisionId })}
           </summary>
           <div className="mt-3 min-w-0 space-y-3">
@@ -2296,7 +2299,7 @@ function InlinePostEditorContent({
       ) : null}
       {ownDraftContext ? (
         <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4 [overflow-wrap:anywhere]">
-          <summary className={`${authoringActionClassName} cursor-pointer rounded-md`}>
+          <summary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {m.own_drafts_edit_context()}
           </summary>
           <div className="mt-3 min-w-0 space-y-1 text-sm text-muted-foreground">

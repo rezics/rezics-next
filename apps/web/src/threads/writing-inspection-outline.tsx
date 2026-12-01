@@ -9,7 +9,7 @@ import type {
 } from './writing-inspection';
 
 export const inspectionActionClass =
-  'h-auto min-h-7 max-w-full shrink text-start leading-snug whitespace-normal [overflow-wrap:anywhere]';
+  'h-auto min-h-7 max-w-full shrink text-start leading-snug whitespace-normal [overflow-wrap:anywhere] max-sm:min-h-11 pointer-coarse:min-h-11';
 
 export function outlineKindLabel(kind: OutlineKind): string {
   switch (kind) {
