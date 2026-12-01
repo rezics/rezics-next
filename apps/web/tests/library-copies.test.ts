@@ -89,7 +89,8 @@ test(
       expect(await first.innerText()).toContain('First copy');
       expect(await first.locator('form').count()).toBe(0);
       expect(await first.locator('[data-slot=cover]').count()).toBe(1);
-      expect(await page.locator('main input, main select').count()).toBe(0);
+      expect(await main.getByRole('textbox', { name: 'Copy ID' }).count()).toBe(1);
+      expect(await page.locator('main input, main select').count()).toBe(1);
       const waiting = article(page, 'Waiting');
       expect(await waiting.innerText()).toContain('Unavailable');
       expect(await waiting.innerText()).toContain('Other');
@@ -179,6 +180,64 @@ test(
       expect(new URLSearchParams(filtered?.search ?? '').get('subjectId')).toBe(edition);
     } finally {
       await page.context().close();
+    }
+  },
+  timeout,
+);
+
+test(
+  'a Copy label and a new phone session open and edit the exact holding',
+  async () => {
+    reset();
+    const original = copies[0]!;
+    const sibling = make({
+      accountId: 'alice',
+      subjectId: edition,
+      subject: zebra,
+      kind: 'physical',
+      status: 'owned',
+      location: 'Elsewhere',
+      source: null,
+      acquiredOn: null,
+      disposedOn: null,
+      note: 'Same edition, another copy',
+    });
+    copies.push(sibling);
+
+    const { page: inventory } = await open('/en/library/copies');
+    const path = `/en/library/copies/${sibling.id}`;
+    let phone: Page | undefined;
+    try {
+      calls.length = 0;
+      await inventory.getByRole('textbox', { name: 'Copy ID' }).fill(sibling.id);
+      await inventory.getByRole('button', { name: 'Open exact copy' }).click();
+      await inventory.waitForURL(`**${path}`);
+      await article(inventory, sibling.note!).waitFor();
+      expect(await article(inventory, original.note!).count()).toBe(0);
+      expect(lists()).toHaveLength(0);
+      expect(calls.filter((call) => call.path === `/v1/copies/${sibling.id}` && call.method === 'GET')).toHaveLength(1);
+
+      calls.length = 0;
+      phone = (await open(path, { width: 390, height: 844 })).page;
+      await article(phone, sibling.note!).waitFor();
+      await phone.getByRole('button', { name: 'Edit copy' }).click();
+      const form = phone.getByRole('dialog').getByRole('form', { name: 'Edit copy' });
+      await form.getByRole('button', { name: 'More' }).click();
+      await form.getByLabel('Location').fill('New location');
+      await form.getByRole('button', { name: 'Save' }).click();
+      await phone.getByText('Copy saved.', { exact: true }).waitFor();
+      expect(await article(phone, sibling.note!).innerText()).toContain('New location');
+      expect(lists()).toHaveLength(0);
+      const copyCalls = calls.filter((call) => /^\/v1\/copies\//.test(call.path));
+      expect(copyCalls.map((call) => [call.method, call.path])).toEqual([
+        ['GET', `/v1/copies/${sibling.id}`],
+        ['PATCH', `/v1/copies/${sibling.id}`],
+      ]);
+      expect(new URLSearchParams(copyCalls[0]!.search).get('presentation')).toBe('FULL');
+      expect(original.location).toBe('Study');
+    } finally {
+      await phone?.context().close();
+      await inventory.context().close();
     }
   },
   timeout,
