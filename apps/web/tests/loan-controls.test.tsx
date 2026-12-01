@@ -1,9 +1,10 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
-import type { LoanWriteResult } from '../src/library/loans-read';
+import type { LoansPageData, LoanWriteResult } from '../src/library/loans-read';
 import type { OpenCopyLoanRead } from '../src/library/loans-actions';
 import type { LoansOrigin } from '../src/library/loan-intent';
+import type { LoansAddress } from '../src/library/loans-query';
 import { loanVoidCopy } from '../src/library/loans-void-copy';
 import { illustrativeLoan, illustrativeLoanPage, loanStoryBoundary } from '../src/kernel/fake/loans';
 
@@ -135,6 +136,68 @@ test('supplied rows keep their order and mount fields only for the deliberately 
     await click(button(view.host, m.library_loans_close()));
     expect(document.activeElement).toBe(review);
     expect(calls).toHaveLength(0);
+  } finally {
+    await view.close();
+  }
+});
+
+test('only available loans open their exact copy and retain the admitted Loans address', async () => {
+  const cursor = 'opaque/loans+==';
+  const filteredAddress = { ...address, direction: 'lent', dueThrough: '2026-11-14', cursor } as const;
+  const page = source();
+  const open = {
+    ...page,
+    direction: filteredAddress.direction,
+    dueThrough: filteredAddress.dueThrough,
+    requestedCursor: cursor,
+    items: [page.items[0]!],
+  };
+  let copyReadable = true;
+  const originating: LoansOrigin = {
+    ...origin,
+    isCurrent: (operation) => operation !== 'copy.get' || copyReadable,
+  };
+  const visit = (page: LoansPageData, address: LoansAddress) => (
+    <LoansPage page={page} address={address} originating={originating} onRefresh={() => {}} />
+  );
+  const view = await mount(visit(open, filteredAddress));
+  try {
+    const links = () => [...view.host.querySelectorAll('li a')];
+    expect(links()).toHaveLength(1);
+    expect(links()[0]!.textContent).toBe(m.library_copy_open_exact());
+    const exact = new URL(links()[0]!.href);
+    expect(exact.pathname).toBe(`/library/copies/${open.items[0]!.loan.copyId}`);
+    expect(Object.fromEntries(exact.searchParams)).toEqual({
+      loanFilter: 'open',
+      loanDirection: 'lent',
+      loanDueThrough: '2026-11-14',
+      loanCursor: cursor,
+    });
+
+    const historyAddress = { ...address, filter: 'history', direction: 'lent', cursor } as const;
+    const history = {
+      ...page,
+      ...illustrativeLoanPage('history'),
+      direction: 'lent',
+      requestedCursor: cursor,
+    } as const;
+    await view.render(visit(history, historyAddress));
+    expect([...view.host.querySelectorAll('li')].map((row) => !!row.querySelector('a'))).toEqual([false, false, true]);
+    const available = links()[0]!;
+    const returnedCopy = new URL(available.href);
+    expect(returnedCopy.pathname).toBe(`/library/copies/${history.items[2]!.loan.copyId}`);
+    expect(Object.fromEntries(returnedCopy.searchParams)).toEqual({
+      loanFilter: 'history',
+      loanDirection: 'lent',
+      loanCursor: cursor,
+    });
+
+    copyReadable = false;
+    const activation = new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    await act(async () => void available.dispatchEvent(activation));
+    expect(activation.defaultPrevented).toBe(true);
+    await view.render(visit(history, historyAddress));
+    expect(links()).toHaveLength(0);
   } finally {
     await view.close();
   }

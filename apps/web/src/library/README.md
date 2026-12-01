@@ -244,6 +244,23 @@ Each FULL copy row carries its own bounded native context from the same page req
 
 Decision: Render every native context state separately; only available Work identities are linked, while unsupported property-keyed facts remain visible without asserting a Work or edition association.
 
+## Reopen an exact Copy
+
+Owners can enter a Copy ID from a physical label in Copies or open an available holding from a Loans row.
+`/library/copies/$id` is a private localized destination. It requests the exact Copy through the existing
+`copy.get` FULL point read after current viewer admission. Opening and retrying the address require no inventory
+window or edition lookup. Missing and concealed point reads share the native permission outcome, and Loans
+keeps its explicit deleted and missing copy states.
+
+The point result must match the requested Copy ID, locale and viewer. An address, credential or read-admission
+replacement retires the displayed details and pending controls. The existing editor uses the point revision and
+current native command guards for editing, conflict review, deletion and Undo. Loans links carry the current
+filter, direction, due-through day and opaque cursor. Returning rereads that window through Loans under current
+authority, including its existing cursor recovery.
+
+[Mounted Copy route](../../tests/library-copy-exact.test.tsx) and [Loans links](../../tests/loan-controls.test.tsx)
+cover the exact handoff, update and return, failure recovery, and viewer retirement.
+
 # Library selection review
 
 The private shelf selects only the currently supplied rows, in visible selection order, up to the native UI cap of 100. The shared SelectionBar shows the exact count, keeps Review and Clear reachable, and places secondary actions in

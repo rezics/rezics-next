@@ -1,0 +1,235 @@
+import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useRef, useState, useSyncExternalStore } from 'react';
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
+import { SessionRecoveryPage } from '../session';
+import { PageHeading } from '../shell/page-heading';
+import { useSession } from './application';
+import { readCopyDetailCurrent, undoCopy } from './copies-actions';
+import { CopyForm, CopyRow, type CopiesOrigin } from './copies-page';
+import { copiesAddress, copiesSubjectId, sameCopiesAddress } from './copies-query';
+import type { CopyDetailResult, CopyItem, CopyRemoved } from './copies-read';
+import { UndoNotice } from './copies-undo';
+import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
+import type { loansReadQuery } from './loans-query';
+import { useManagementCurrentOrigin, type ManagementGuard } from './management-current-origin';
+import { rowRatio } from './subject-row';
+
+const operations = ['copy.get', 'copy.update', 'copy.delete'] as const;
+const subscribe = () => () => {};
+const backClass = 'inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4';
+
+export function ExactCopyCurrent({
+  id,
+  locale,
+  loanSearch,
+}: {
+  id: string;
+  locale: Locale;
+  loanSearch?: ReturnType<typeof loansReadQuery> | undefined;
+}) {
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  const session = useSession();
+  const { value } = useLibraryWorkspaceAdmission(operations);
+  const subject = value.subject;
+  const copyId = copiesSubjectId(id)?.toLowerCase();
+  const origin = useManagementCurrentOrigin(subject, JSON.stringify([id, locale]), 'copy.get', hydrated, operations);
+  const readVersion = value.dispatch[0];
+  const allowed = hydrated && value.allowed[0] === true && !!subject && origin.isCurrent();
+
+  if (hydrated && session.state === 'unavailable')
+    return <SessionRecoveryPage pathname={`/${locale}/library/copies/${encodeURIComponent(id)}`} locale={locale} />;
+  return (
+    <section className="max-w-4xl space-y-4">
+      <nav className="flex flex-wrap items-center gap-x-4">
+        <Link to="/library/copies" className={backClass} preload={false}>
+          {m.library_copy_heading()}
+        </Link>
+        {loanSearch ? (
+          <Link to="/library/loans" search={loanSearch} className={backClass} preload={false}>
+            {m.library_copy_exact_back_to_loans()}
+          </Link>
+        ) : null}
+      </nav>
+      <PageHeading>{m.library_copy_exact_heading()}</PageHeading>
+      {!copyId ? (
+        <p role="alert">{m.library_copy_exact_invalid()}</p>
+      ) : allowed ? (
+        <ExactCopyRead
+          key={`${origin.id}:${readVersion}`}
+          copyId={copyId}
+          locale={locale}
+          subject={subject}
+          origin={origin}
+        />
+      ) : (
+        <p role="status">
+          {!hydrated || session.state === 'unknown'
+            ? m.library_copy_detail_loading()
+            : session.state === 'signed-out'
+              ? m.library_sign_in()
+              : m.library_copy_detail_forbidden()}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ExactCopyRead({
+  copyId,
+  locale,
+  subject,
+  origin,
+}: {
+  copyId: string;
+  locale: Locale;
+  subject: string;
+  origin: ReturnType<typeof useManagementCurrentOrigin>;
+}) {
+  const [key] = useState(() => ['copy-exact', origin.id, crypto.randomUUID()] as const);
+  const queryClient = useQueryClient();
+  const requested = copiesAddress({}, locale);
+  async function readPoint(current: () => boolean, signal?: AbortSignal): Promise<CopyDetailResult> {
+    if (!current()) throw new CancelledError({ silent: true, revert: true });
+    const value = await readCopyDetailCurrent({ data: { id: copyId }, ...(signal ? { signal } : {}) });
+    if (!current()) throw new CancelledError({ silent: true, revert: true });
+    if (
+      value.sessionSubject !== subject ||
+      value.id !== copyId ||
+      !sameCopiesAddress(value.requested, requested) ||
+      (value.result.ok && value.result.copy.id !== copyId)
+    )
+      return { ok: false, reason: 'unavailable' };
+    return value.result;
+  }
+  const query = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => readPoint(origin.capture(), signal),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const accepted = query.isSuccess && query.data.ok ? query.data.copy : undefined;
+  const guard = accepted ? origin.accept(key, (value) => value === query.data, operations) : null;
+  if (accepted && guard?.isCurrent()) {
+    return (
+      <ExactCopyDetails
+        copy={accepted}
+        guard={guard}
+        readDetail={async () => {
+          const result = await readPoint(() => guard.isCurrent('copy.get'));
+          if (!result.ok && result.reason !== 'unavailable' && guard.isCurrent('copy.get')) {
+            queryClient.setQueryData(key, result);
+          }
+          return result;
+        }}
+      />
+    );
+  }
+  const reason = query.data && !query.data.ok ? query.data.reason : undefined;
+  if (query.isPending || query.isFetching) return <p role="status">{m.library_copy_detail_loading()}</p>;
+  if (reason === 'forbidden') return <p role="status">{m.library_copy_detail_forbidden()}</p>;
+  if (reason === 'closed') return <p role="status">{m.library_subject_closed()}</p>;
+  return (
+    <div className="space-y-3">
+      <p role="alert">{m.library_copy_exact_unavailable()}</p>
+      <Button type="button" variant="outline" onClick={() => origin.isCurrent() && void query.refetch()}>
+        {m.subject_view_retry()}
+      </Button>
+    </div>
+  );
+}
+
+function ExactCopyDetails({
+  copy: initial,
+  guard,
+  readDetail,
+}: {
+  copy: CopyItem;
+  guard: ManagementGuard;
+  readDetail: () => Promise<CopyDetailResult>;
+}) {
+  const [copy, setCopy] = useState(initial);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [removed, setRemoved] = useState<{ result: CopyRemoved; deadline: number }>();
+  const editControl = useRef<HTMLButtonElement>(null);
+  const originating: CopiesOrigin = {
+    ...guard,
+    readDetail: async (id) => (id === copy.id ? readDetail() : { ok: false, reason: 'unavailable' }),
+    readSubject: async () => ({ state: 'unavailable' }),
+  };
+  if (removed) {
+    return (
+      <UndoNotice
+        message={m.library_copy_exact_removed()}
+        deadline={removed.deadline}
+        available={!!removed.result.undo}
+        operation="copy.update"
+        failure={m.library_copy_failure()}
+        restore={async (idempotencyKey) => {
+          const headers = guard.headers('copy.update');
+          if (!headers || !removed.result.undo) return false;
+          const result = await undoCopy({
+            data: { id: copy.id, ...removed.result.undo, idempotencyKey },
+            headers,
+          });
+          if (!guard.isCurrent('copy.update') || !result.ok || result.copy.id !== copy.id) return false;
+          setCopy({ ...copy, ...result.copy, idempotencyKey: crypto.randomUUID() });
+          setRemoved(undefined);
+          return true;
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      {saved ? <p role="status">{m.library_copy_exact_saved()}</p> : null}
+      <CopyRow copy={copy} ratio={rowRatio([copy.subject])} showReadingContext={false} />
+      {guard.headers('copy.update') || guard.headers('copy.delete') ? (
+        <Button
+          ref={editControl}
+          type="button"
+          variant="outline"
+          onClick={() => {
+            if (!guard.isCurrent('copy.get')) return;
+            setSaved(false);
+            setEditing(true);
+          }}
+        >
+          {m.library_copy_edit()}
+        </Button>
+      ) : null}
+      {editing ? (
+        <CopyForm
+          copy={copy}
+          subjectId={copy.subject?.id ?? null}
+          addKey={copy.idempotencyKey}
+          originating={originating}
+          finalFocus={() => editControl.current ?? false}
+          onClose={() => setEditing(false)}
+          onCreated={() => {}}
+          onKey={() => {}}
+          onSaved={(next) => {
+            setCopy(next);
+            setSaved(true);
+          }}
+          onReviewed={setCopy}
+          onRemoved={(id, result, deadline) => {
+            if (id !== copy.id) return;
+            setEditing(false);
+            setRemoved({ result, deadline });
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
