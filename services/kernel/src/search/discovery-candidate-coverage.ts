@@ -45,6 +45,7 @@ export async function readDiscoveryCandidateCoverage(
     receiver_receipt: string;
     engine_checkpoint: string | null;
     can_replay: boolean;
+    retention_current: boolean;
   }>(candidateCoverage.sql, [
     target.prefix,
     target.generation,
