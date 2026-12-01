@@ -19,4 +19,16 @@ WHERE (c.partition_no,c.source_key,c.scope_id,c.registration,c.job_id,c.job_epoc
   AND c.seal->'key'->>'scope'=s.scope_id
   AND c.seal->'key'->'job'=jsonb_build_object('jobId',a.job_id::text,'epoch',a.job_epoch::text)
   AND (a.revision=s.revision OR (s.state='ready' AND a.revision+1=s.revision))
-  AND c.foreign_driver_manifest->>'seal'=$10;
+  AND c.foreign_driver_manifest->>'seal'=$10
+  AND ($11::text IS NULL OR EXISTS (
+    SELECT 1 FROM semantic.identity_scope_prearm_receipt r
+    JOIN semantic.identity_epoch_native_commit prepared
+      ON (prepared.partition_no,prepared.transaction_id)=(r.partition_no,r.transaction_id)
+      AND prepared.xmin=r.xmin AND prepared.purpose='identity-scope-preparation'
+      AND prepared.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
+    WHERE (r.partition_no,r.source_key,r.scope_id,r.registration,r.job_id,r.job_epoch)
+        =(a.partition_no,a.source_key,a.scope_id,a.registration,a.job_id,a.job_epoch)
+      AND (r.page_id,r.ordinal,r.disposition)=($11,0,'unsafe')
+      AND (prepared.transaction_id,prepared.epoch,prepared.position)=($12,$13,$14)
+      AND prepared.epoch=n.epoch AND prepared.position<n.position
+  ));

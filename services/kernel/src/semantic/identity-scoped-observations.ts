@@ -1116,6 +1116,7 @@ export async function readForeignLibraryRoleClosure(
     identity.scope !== 'private_builtin' ||
     identity.incarnation !== `${identity.collectionId}:everything` ||
     input.scope !== 'collection-source' ||
+    (input.preparation && input.preparation.native.partition !== partitionOf(identity.route)) ||
     partitionOf(identity.route) === identityJobPartition(input.job) ||
     Date.now() >= input.deadline
   )
@@ -1141,6 +1142,10 @@ export async function readForeignLibraryRoleClosure(
         identity.generation,
         json(key.source),
         input.sealDigest,
+        input.preparation?.pageId ?? null,
+        input.preparation?.native.transactionId ?? null,
+        input.preparation?.native.epoch ?? null,
+        input.preparation?.native.position.toString() ?? null,
       ]);
       return rows.length === 1 ? rows[0]! : null;
     },
