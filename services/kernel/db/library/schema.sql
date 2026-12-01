@@ -5351,7 +5351,7 @@ CREATE TABLE library.identity_epoch_mapping_follow_cursor (
     after_account uuid,
     exhausted boolean NOT NULL,
     transaction_id uuid NOT NULL,
-    dispatch_after_unit integer DEFAULT 0 NOT NULL,
+    dispatch_after_unit integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_curs_dispatch_after_unit_not_null NOT NULL,
     CONSTRAINT identity_epoch_mapping_follow_cursor_after_partition_check CHECK (((after_partition >= 0) AND (after_partition <= 4095))),
     CONSTRAINT identity_epoch_mapping_follow_cursor_after_unit_check CHECK ((after_unit >= 0)),
     CONSTRAINT identity_epoch_mapping_follow_cursor_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
