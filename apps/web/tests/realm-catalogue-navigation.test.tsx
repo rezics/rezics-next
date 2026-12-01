@@ -262,6 +262,15 @@ test('production composition keeps the shelves and rating link distinct and hand
   expect(host.textContent).toContain(m.realm_catalogue_publications_context());
   expect(region().textContent).toContain(m.realm_catalogue_ratings_context());
   expect(region().querySelector('form, input, button')).toBeNull();
+  const jump = [...host.querySelectorAll<HTMLButtonElement>('[data-slot="community-section-navigation"] button')].find(
+    (button) => button.textContent === m.realm_catalogue_heading(),
+  )!;
+  const catalogueHeading = region().querySelector('h2')!;
+  expect(jump.getAttribute('aria-controls')).toBe(catalogueHeading.id);
+  const visit = router.state.location.publicHref;
+  await act(async () => jump.click());
+  expect(window.document.activeElement).toBe(catalogueHeading);
+  expect(router.state.location.publicHref).toBe(visit);
   expect(
     host.querySelector('[data-slot="community-public-discovery"] input[name="q"]:not([type="hidden"])'),
   ).toBeNull();
