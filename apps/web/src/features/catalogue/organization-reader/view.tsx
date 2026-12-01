@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { pickText } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
@@ -29,6 +29,7 @@ import {
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { OrganizationValue, organizationControl as control } from './reading/value';
+import { OverviewSection } from '../../pages/overview-section';
 
 const outlineControl = cn(
   buttonVariants({ variant: 'outline' }),
@@ -183,6 +184,7 @@ export function OrganizationReader({
     if (!preservingReturn) setChanged(true);
   }
   const heading = useRef<HTMLHeadingElement>(null);
+  const headingId = useId();
   const o = { locale: locale as never };
   const title = pickText(read.public.subject.labels, locale);
   const fallbackHref = subjectHref({ id: read.public.subject.id, label: title.text }, locale).href;
@@ -271,17 +273,14 @@ export function OrganizationReader({
     }
   }, [disclosure, selected, read, episode, preferences.spoilerLevel, persistVisit]);
   return (
-    <section
+    <OverviewSection
       data-slot="organization-reader"
-      className="min-w-0 space-y-6 [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:[&_a]:items-center"
+      headingId={headingId}
+      headingProps={{ ref: heading, tabIndex: -1 }}
+      headingClassName="focus-visible:outline-2 focus-visible:outline-ring"
+      title={m.organization_reader_title({}, o)}
+      className="space-y-6 [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:[&_a]:items-center"
     >
-      <h2
-        ref={heading}
-        tabIndex={-1}
-        className="text-2xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {m.organization_reader_title({}, o)}
-      </h2>
       {available ? (
         <ReadingDisclosureScope.Provider value={`organization:${episode.key}`}>
           {changed && (
@@ -344,7 +343,7 @@ export function OrganizationReader({
           </a>
         </div>
       )}
-    </section>
+    </OverviewSection>
   );
 }
 
