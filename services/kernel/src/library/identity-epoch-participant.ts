@@ -1568,16 +1568,15 @@ export async function stepLibraryIdentityEpochWithSource(
     return { state: 'follow-progress', effectKey: null, work: work.receipt() };
   if (status.value.owner_readback && (await advanceLibraryIdentityOwnerReadback(pool, job, work)) === 'progress')
     return { state: 'owner-readback-progress', effectKey: null, work: work.receipt() };
-  if (
-    ordinary &&
-    !status.value.owner_readback &&
-    (await advanceLibraryAdmittedDirectory(pool, job, work)) === 'progress'
-  )
+  const directory =
+    ordinary && !status.value.owner_readback ? await advanceLibraryAdmittedDirectory(pool, job, work, context) : null;
+  if (directory === 'progress' || directory === 'ticket-progress')
     return { state: 'directory-progress', effectKey: null, work: work.receipt() };
   const canonical = await advanceLibraryIdentityCanonicalStage(pool, job, source);
   if (canonical === 'progress') return { state: 'canonical-progress', effectKey: null, work: work.receipt() };
   if (canonical === 'owner-readback-blocked') return { state: canonical, effectKey: null, work: work.receipt() };
   if (canonical === 'blocked') return { state: 'canonical-blocked', effectKey: null, work: work.receipt() };
+  if (directory === 'ticket-pending') return { state: 'source-scopes', effectKey: null, work: work.receipt() };
   return {
     state: status.value.handoffs ? 'owner-handoff' : 'closed',
     effectKey: null,

@@ -19,7 +19,7 @@ WHERE (c.partition_no,c.source_key,c.scope_id,c.registration,c.job_id,c.job_epoc
   AND c.seal->'key'->>'scope'=s.scope_id
   AND c.seal->'key'->'job'=jsonb_build_object('jobId',a.job_id::text,'epoch',a.job_epoch::text)
   AND (a.revision=s.revision OR (s.state='ready' AND a.revision+1=s.revision))
-  AND c.foreign_driver_manifest->>'seal'=$10
+  AND ($10::text IS NULL OR c.foreign_driver_manifest->>'seal'=$10)
   AND ($11::text IS NULL OR EXISTS (
     SELECT 1 FROM semantic.identity_scope_prearm_receipt r
     JOIN semantic.identity_epoch_native_commit prepared
