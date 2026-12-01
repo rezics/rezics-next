@@ -14,6 +14,9 @@ export type QueryText = Readonly<{
     sql: string;
     params?: readonly string[];
 }>;
+type CommandQueryText = QueryText & Readonly<{
+    wireSql: string;
+}>;
 export type AuthorizationDecision = Readonly<{
     authorized: boolean;
     reason?: 'unbound' | 'denied';
@@ -182,9 +185,9 @@ export type IdentityNativeCatalog = Readonly<{
     }>[];
     plan: QueryText;
     job: QueryText;
-    time: QueryText;
-    fence: QueryText;
-    noEffectFence: QueryText;
+    time: CommandQueryText;
+    fence: CommandQueryText;
+    noEffectFence: CommandQueryText;
     partition: QueryText;
     account: QueryText;
     commit: QueryText;
@@ -332,3 +335,4 @@ export type LibraryCapabilities = Readonly<{
     progressCatalog: ProgressOperationCatalog;
     accountAdmission: NestedAdmissionAccount;
 }>;
+export {};
