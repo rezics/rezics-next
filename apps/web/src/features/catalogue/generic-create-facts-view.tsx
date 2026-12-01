@@ -38,6 +38,7 @@ import {
   type GenericCreateFact,
 } from './generic-create-facts';
 import type { InitialSubject } from './create-subject';
+import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import type { Violation } from '@rezics/definitions/validate';
 
 const wrap = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
@@ -302,6 +303,7 @@ export function GenericCreateReview({
   factTargets,
   locale,
   stale,
+  editTerm,
   onJump,
 }: {
   item: InitialSubject;
@@ -310,6 +312,7 @@ export function GenericCreateReview({
   factTargets: Record<string, string>;
   locale: string;
   stale: boolean;
+  editTerm: EditCreateTerm;
   onJump: (id: string) => void;
 }) {
   const options = { locale: locale as never };
@@ -333,13 +336,6 @@ export function GenericCreateReview({
     source: null,
     public: { related: {}, subject: { type: item.type } },
   };
-  const languages = [
-    ...new Set([
-      ...Object.keys(item.labels),
-      ...Object.keys(item.descriptions ?? {}),
-      ...Object.keys(item.aliases ?? {}),
-    ]),
-  ];
   const reviewTargets = (holder: string) => facts.find((fact) => fact.holder === holder)?.targets ?? [];
   return (
     <section
@@ -362,24 +358,12 @@ export function GenericCreateReview({
           {m.people_profile_review_open({}, options)}
         </Button>
       </div>
-      <div className="min-w-0 space-y-3">
-        <h3 className="text-sm font-semibold">{m.catalogue_create_terms({}, options)}</h3>
-        {languages.map((language, index) => (
-          <ContentItemFrame key={language} as="div" className="min-w-0 space-y-1 rounded-xl bg-muted/30 p-3">
-            <p className="text-sm text-muted-foreground">{language}</p>
-            {item.labels[language] && (
-              <p lang={language} className="font-medium">
-                {item.labels[language]}
-              </p>
-            )}
-            {item.descriptions?.[language] && <p lang={language}>{item.descriptions[language]}</p>}
-            {!!item.aliases?.[language]?.length && <p lang={language}>{item.aliases[language]!.join(' · ')}</p>}
-            <Button type="button" variant="outline" className={wrap} onClick={() => onJump(`create-label-${index}`)}>
-              {m.people_profile_review_open({}, options)}
-            </Button>
-          </ContentItemFrame>
-        ))}
-      </div>
+      <CreateTermsReview
+        terms={item}
+        heading={m.catalogue_create_terms({}, options)}
+        locale={locale}
+        editTerm={editTerm}
+      />
       <div className="min-w-0 space-y-3">
         <h3 className="text-sm font-semibold">{m.people_profile_initial({}, options)}</h3>
         {Object.entries(item.statements ?? {}).map(([property, statements]) => {

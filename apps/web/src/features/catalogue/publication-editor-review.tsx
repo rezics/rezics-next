@@ -2,6 +2,7 @@ import { pickText } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { CreateTermsReview } from './create-terms-review';
 import { pageText } from '../pages/data';
 import type { StatementFieldsRead } from './statement-editor-view';
 import { StatementSummary } from './statement-summary';
@@ -65,36 +66,15 @@ export function PublicationReview({
           </p>
         )}
       </section>
-      <ol className="min-w-0 space-y-4">
-        {terms.map((term, index) => (
-          <li key={term.id} className="min-w-0 space-y-2 rounded-xl border border-border p-4">
-            <ContentItemHeading level={3} className="text-base font-semibold">
-              {m.catalogue_create_terms({}, o)} · {index + 1} · {term.language}
-            </ContentItemHeading>
-            <p>
-              {m.catalogue_create_label({}, o)}: {item.labels[term.language.trim()] || term.label}
-            </p>
-            {item.descriptions?.[term.language.trim()] && (
-              <p>
-                {m.catalogue_create_description({}, o)}: {item.descriptions[term.language.trim()]}
-              </p>
-            )}
-            {item.aliases?.[term.language.trim()]?.length ? (
-              <p>
-                {m.catalogue_create_aliases({}, o)}: {item.aliases[term.language.trim()]!.join(', ')}
-              </p>
-            ) : null}
-            <Button
-              className={actionClassName}
-              type="button"
-              variant="outline"
-              onClick={() => onEdit(publicationTermControl(id, 'label', term.id))}
-            >
-              {m.publication_edit({}, o)}
-            </Button>
-          </li>
-        ))}
-      </ol>
+      <CreateTermsReview
+        terms={item}
+        heading={m.catalogue_create_terms({}, o)}
+        locale={locale}
+        editTerm={(language, field) => {
+          const term = terms.find((row) => row.language.trim() === language);
+          return term ? () => onEdit(publicationTermControl(id, field, term.id)) : undefined;
+        }}
+      />
       {workStatement && (
         <section className="min-w-0 space-y-3 border-t border-border pt-4">
           <ContentItemHeading level={3} lang={name(relation).lang ?? undefined} className="text-base font-semibold">

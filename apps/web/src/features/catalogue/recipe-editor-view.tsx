@@ -47,7 +47,7 @@ import { SpoilerGate } from '../pages/values';
 import { defaultReader } from '../../subject/reader';
 import { newAuthoredField, authoredFieldValue, type AuthoredField } from './authored-field';
 import { catalogueEntries } from './catalogue-entry';
-import type { CreateFailure, CreateResult } from './create-subject';
+import type { CreateFailure, CreateResult, InitialSubject } from './create-subject';
 import { isAllowedCreateAuthority, observedCreateAuthority, type CreateAuthority } from './identity-intake';
 import { CreateAuthorityStatus } from './identity-intake-view';
 import {
@@ -249,7 +249,10 @@ function RecipeEditorLive({
   const [property, setProperty] = useState('');
   const [failure, setFailure] = useState<CreateFailure>();
   const [corrections, setCorrections] = useState<RecipeCorrection[]>([]);
-  const [createReview, setCreateReview] = useState<string>();
+  const [createReview, setCreateReview] = useState<{
+    fingerprint: string;
+    terms: Pick<InitialSubject, 'labels' | 'descriptions' | 'aliases'>;
+  }>();
   const validationFocus = useRef<string | undefined>(undefined);
   const workspace = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -399,7 +402,7 @@ function RecipeEditorLive({
     terms: terms.map((term) => [term.id, term.language, term.label, term.description, term.aliases]),
     rows: rows.map((row) => [row.id, row.statement, row.original === true]),
   });
-  const createReviewCurrent = createReview === createReviewFingerprint;
+  const createReviewCurrent = createReview?.fingerprint === createReviewFingerprint;
   const offeredAdditionalFields = read ? availableAdditionalFields(read, rows) : [];
   const selectedAdditionalField = offeredAdditionalFields.includes(property) ? property : '';
   const withdrawnChoice = !!property && !selectedAdditionalField;
@@ -659,7 +662,9 @@ function RecipeEditorLive({
     }
     setFailure(undefined);
     setCorrections([]);
-    setCreateReview(createReviewFingerprint);
+    const { labels, descriptions, aliases } = prepared.draft.item;
+    const terms = { labels, ...(descriptions ? { descriptions } : {}), ...(aliases ? { aliases } : {}) };
+    setCreateReview({ fingerprint: createReviewFingerprint, terms });
   }
   async function create() {
     if (!lifetime.active() || !isReadEpochCurrent(readEpoch)) return;
@@ -675,7 +680,7 @@ function RecipeEditorLive({
     )
       return;
     if (!pending.current) {
-      if (!read || createReview !== createReviewFingerprint) {
+      if (!read || createReview?.fingerprint !== createReviewFingerprint) {
         prepareCreateReview();
         return;
       }
@@ -699,7 +704,7 @@ function RecipeEditorLive({
           if (!lifetime.active() || !isReadEpochCurrent(readEpoch)) return;
           if (!isAllowedCreateAuthority(current)) return;
         }
-        if (!read || createReview !== createReviewFingerprint) {
+        if (!read || createReview?.fingerprint !== createReviewFingerprint) {
           prepareCreateReview();
           return;
         }
@@ -1357,7 +1362,7 @@ function RecipeEditorLive({
                 )}
                 {createReview && draftRead && (
                   <RecipeCreateReview
-                    terms={terms}
+                    terms={createReview.terms}
                     rows={rows.map((row) => ({
                       id: row.id,
                       statement: recipeEvidence(row.statement),
@@ -1371,14 +1376,23 @@ function RecipeEditorLive({
                     }}
                     locale={locale}
                     stale={!createReviewCurrent}
+                    editTerm={(language, field) => {
+                      const matchingRows = terms.filter((row) => row.language.trim() === language);
+                      const [term] = matchingRows;
+                      if (!term || matchingRows.length !== 1 || locked) return undefined;
+                      return () => {
+                        if (!lifetime.active()) return;
+                        setCreateReview(undefined);
+                        focusRecipeCorrection(
+                          workspace.current?.ownerDocument ?? document,
+                          `${termsId}-${field}-${term.id}`,
+                        );
+                      };
+                    }}
                     onJump={(target) => {
                       if (!lifetime.active()) return;
                       setCreateReview(undefined);
-                      const term = terms.find((row) => `term-${row.id}` === target);
-                      focusRecipeCorrection(
-                        workspace.current?.ownerDocument ?? document,
-                        term ? `${termsId}-language-${term.id}` : recipeRowId(termsId, target),
-                      );
+                      focusRecipeCorrection(workspace.current?.ownerDocument ?? document, recipeRowId(termsId, target));
                     }}
                   />
                 )}
