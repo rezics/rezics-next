@@ -14,6 +14,7 @@ import { linkChanges } from '../../src/semantic/link-changes.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { holderFacts } from '../../src/semantic/link-keys.ts';
 import { updateSubjectIdentity, writeFacts } from '../../src/semantic/subject.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -40,6 +41,7 @@ const kernel = createKernel({
   }),
   tokens,
   routeKey,
+  receiptKeys: testReceiptKeys(),
 });
 const projection = linkProjection(pool);
 const editorActions = ['definitions:publish', 'definitions:activate', 'subject:create', 'context:adopt'] as const;

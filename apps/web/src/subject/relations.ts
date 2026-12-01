@@ -11,6 +11,7 @@ type ReleaseProperty = {
     group?: string;
     symmetric?: boolean;
     inverseLabels?: Record<string, string>;
+    slotKey?: string;
   };
 };
 
@@ -69,6 +70,7 @@ export function relationDefinitions(
       forwardLabel: definition.labels ? pickText(definition.labels, locale).text : '',
       group: isGroup(relation?.group) ? relation.group : 'other',
       symmetric,
+      ...(typeof relation?.slotKey === 'string' ? { slotKey: relation.slotKey } : {}),
     };
   }
   return definitions;

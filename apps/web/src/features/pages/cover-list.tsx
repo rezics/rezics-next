@@ -336,6 +336,7 @@ export function CoverList({
     return credits ? (
       <li key={key}>
         <div data-statement={item.gated ? undefined : item.statement}>{card}</div>
+        {visit?.details}
       </li>
     ) : (
       <div

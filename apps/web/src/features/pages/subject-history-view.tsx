@@ -1,6 +1,6 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import type { MouseEvent, ReactNode } from 'react';
+import { createContext, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { formatCount } from '../count';
 import {
@@ -15,6 +15,9 @@ const actionClass =
   'hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export type RelationHistoryRevision = { revision: number; kind: string };
+export const RelationHistorySlot = createContext<((selection: RelationHistorySelection) => ReactNode) | undefined>(
+  undefined,
+);
 
 export function RelationHistorySelectionView({
   selection,
@@ -26,6 +29,7 @@ export function RelationHistorySelectionView({
   children,
   onRetry,
   onMoreHistory,
+  revisionLabel,
 }: {
   selection: RelationHistorySelection;
   count?: { value: number; exact: boolean } | undefined;
@@ -36,6 +40,7 @@ export function RelationHistorySelectionView({
   children?: ReactNode;
   onRetry?: (href: string, event: MouseEvent<HTMLAnchorElement>) => void;
   onMoreHistory?: (cursor: string, event: MouseEvent<HTMLButtonElement>) => void;
+  revisionLabel?: (entry: RelationHistoryRevision) => ReactNode;
 }) {
   const options = { locale: locale as never };
   const known = relationHistoryCount(count, returned);
@@ -47,7 +52,6 @@ export function RelationHistorySelectionView({
       <h2 className="text-2xl font-semibold tracking-tight">{m.changes_title({}, options)}</h2>
       <p data-slot="subject-history-stream" className="text-sm text-muted-foreground">
         {selection.node} {selection.property} {selection.direction}
-        {selection.cursor ? ` ${selection.cursor}` : ''}
       </p>
       <p data-slot="subject-history-count" className="text-sm text-muted-foreground tabular-nums">
         {formatCount(known, locale)}
@@ -57,7 +61,7 @@ export function RelationHistorySelectionView({
         <ol data-slot="subject-history-revisions" className="space-y-2">
           {revisions.map((entry) => (
             <li key={entry.revision} className="min-h-11">
-              {entry.revision} {entry.kind}
+              {revisionLabel ? revisionLabel(entry) : `${entry.revision} ${entry.kind}`}
             </li>
           ))}
         </ol>
