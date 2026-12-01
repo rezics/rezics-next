@@ -9,6 +9,18 @@ export type ConsentFailure = { ok: false; reason: 'denied' | 'missing' | 'invali
 export type ConsentPublic =
   | { state: 'present'; statement: Candidate['statement']; related: SubjectRead['related'] }
   | { state: 'absent' | 'pending' | ConsentFailure['reason'] };
+export type ConsentOperation = 'statement.disclose' | 'statement.retract';
+export type ConsentActions =
+  | { state: 'available'; disclosed: boolean; operations: ConsentOperation[] }
+  | { state: 'not-applicable' | 'terminal' | 'refused' | 'unavailable' };
+export type ConsentActionReader = (
+  candidate: string,
+  input: {
+    query: { subject: string; property: string } & CandidateSlot;
+    headers: { authorization: string; 'rezics-session-token'?: string };
+    fetch: { cache: 'no-store' };
+  },
+) => Promise<{ status: number; data: unknown }>;
 export type ConsentRead =
   | ConsentFailure
   | {
@@ -17,6 +29,7 @@ export type ConsentRead =
       terminal: boolean;
       disclosure: boolean;
       field: Record<string, string>;
+      actions: ConsentActions;
       public: ConsentPublic;
       next: string | null;
       session?: string;
@@ -167,13 +180,63 @@ export async function readConsentPublic(
   }
 }
 
-/** A bounded native candidate page supplies identity and state, never an ownership/permission mirror. */
+async function readConsentActions(
+  read: ConsentActionReader,
+  authorization: string,
+  address: ConsentAddress,
+  session?: string,
+): Promise<ConsentActions> {
+  try {
+    const result = await read(address.candidate, {
+      query: { subject: address.id, property: address.property, ...address.slot },
+      headers: { authorization, ...(session ? { 'rezics-session-token': session } : {}) },
+      fetch: { cache: 'no-store' },
+    });
+    if (result.status === 401 || result.status === 403 || result.status === 404) return { state: 'refused' };
+    if (result.status !== 200 || !result.data || typeof result.data !== 'object') return { state: 'unavailable' };
+    const { state, disclosed, operations } = result.data as Record<string, unknown>;
+    if (state === 'refused' || state === 'terminal' || state === 'unavailable') return { state };
+    if (
+      state !== 'available' ||
+      typeof disclosed !== 'boolean' ||
+      !Array.isArray(operations) ||
+      operations.length === 0 ||
+      operations.length > 2 ||
+      new Set(operations).size !== operations.length ||
+      !operations.every(
+        (operation): operation is ConsentOperation =>
+          operation === 'statement.retract' || (!disclosed && operation === 'statement.disclose'),
+      )
+    )
+      return { state: 'unavailable' };
+    return { state: 'available', disclosed, operations };
+  } catch {
+    return { state: 'unavailable' };
+  }
+}
+
+function terminalConsent(publicRead: ConsentPublic, session?: string): ConsentRead {
+  return {
+    ok: true,
+    candidate: null,
+    terminal: true,
+    disclosure: false,
+    field: {},
+    actions: { state: 'terminal' },
+    public: publicRead.state === 'present' ? { state: 'pending' } : publicRead,
+    next: null,
+    ...(session ? { session } : {}),
+  };
+}
+
+/** The candidate page supplies identity. Operation advice comes from the exact native address. */
 export async function readStatementConsent(
   client: KernelClient,
   authorization: string,
   address: ConsentAddress,
   cursor?: string,
   session?: string,
+  readActions: ConsentActionReader = (id, input) => client.statements({ id }).consent.get(input),
 ): Promise<ConsentRead> {
   try {
     const [page, current] = await Promise.all([
@@ -200,6 +263,7 @@ export async function readStatementConsent(
         terminal: false,
         disclosure: false,
         field: {},
+        actions: { state: 'not-applicable' },
         public: current,
         next: page.data.next,
         ...(token ? { session: token } : {}),
@@ -208,27 +272,24 @@ export async function readStatementConsent(
     if (!candidateHasPayload(candidate)) return consentFailure(404);
     if (candidate.statement.id !== address.candidate || candidate.statement.property.id !== address.property)
       return consentFailure(409);
-    if (candidate.retracted !== null)
-      return {
-        ok: true,
-        candidate: null,
-        terminal: true,
-        disclosure: false,
-        field: {},
-        public: current.state === 'present' ? { state: 'pending' } : current,
-        next: null,
-        ...(token ? { session: token } : {}),
-      };
+    if (candidate.retracted !== null) return terminalConsent(current, token);
     const definitions = await client.definitions.releases({ digest: candidate.release }).get();
     if (definitions.status !== 200 || !definitions.data) return consentFailure(definitions.status);
     const property = (definitions.data.release as Release).properties[address.property];
     if (definitions.data.digest !== candidate.release || !property) return consentFailure(503);
+    const disclosure = property.disclosure === 'sourceOrConsent';
+    const actions: ConsentActions =
+      disclosure && candidate.statement.references.length === 0
+        ? await readConsentActions(readActions, authorization, address, token)
+        : { state: 'not-applicable' };
+    if (actions.state === 'terminal') return terminalConsent(current, token);
     return {
       ok: true,
       candidate,
       terminal: false,
-      disclosure: property.disclosure === 'sourceOrConsent',
+      disclosure,
       field: property.labels,
+      actions,
       public: current,
       next: null,
       ...(token ? { session: token } : {}),
@@ -279,7 +340,7 @@ export function consentAfterChange(
 ): Extract<ConsentRead, { ok: true }> {
   return {
     ...read,
-    ...(result.kind === 'retracted' ? { candidate: null, terminal: true } : {}),
+    ...(result.kind === 'retracted' ? { candidate: null, terminal: true, actions: { state: 'terminal' } } : {}),
     public: result.public,
     ...(result.session ? { session: result.session } : {}),
   };

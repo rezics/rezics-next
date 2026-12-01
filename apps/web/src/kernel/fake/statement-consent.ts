@@ -17,6 +17,9 @@ export type ConsentScenario =
   | 'identity-withheld'
   | 'subject-unlabelled'
   | 'read-denied'
+  | 'actions-refused'
+  | 'actions-unavailable'
+  | 'actions-terminal'
   | 'public'
   | 'sourced'
   | 'empty'
@@ -89,6 +92,7 @@ export function consentFixture(scenario: ConsentScenario = 'private') {
   let lost = false;
   const calls: {
     path: string;
+    query: string;
     method: string;
     authorization: string | null;
     /** Decoded native command key, alongside its exact structured-field wire value. */
@@ -125,6 +129,7 @@ export function consentFixture(scenario: ConsentScenario = 'private') {
     }
     calls.push({
       path,
+      query: url.search,
       method: request.method,
       authorization,
       key,
@@ -157,6 +162,23 @@ export function consentFixture(scenario: ConsentScenario = 'private') {
         ],
         adoption: { mode: 'replace', head: 1 },
         next: null,
+      });
+    }
+    if (path === `/v1/statements/${candidateId}/consent` && request.method === 'GET') {
+      const exact =
+        url.searchParams.size === 3 &&
+        url.searchParams.get('subject') === id &&
+        url.searchParams.get('property') === property &&
+        url.searchParams.get('target') === target &&
+        request.headers.get('rezics-session-token') === 'consent-session';
+      if (!exact || authorization !== 'Bearer target-owner' || scenario === 'actions-refused')
+        return json({ state: 'refused' });
+      if (scenario === 'actions-unavailable') return json({ state: 'unavailable' });
+      if (retracted || scenario === 'actions-terminal') return json({ state: 'terminal' });
+      return json({
+        state: 'available',
+        disclosed,
+        operations: disclosed ? ['statement.retract'] : ['statement.disclose', 'statement.retract'],
       });
     }
     if (

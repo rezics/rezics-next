@@ -149,6 +149,16 @@ function StatementConsentPageLive({
   const publicRead = result?.public ?? current?.public;
   const candidate = current?.candidate;
   const attempt = candidate && current?.disclosure && !candidate.statement.references.length && !terminal;
+  const actions = current?.actions;
+  const canDisclose =
+    actions?.state === 'available' &&
+    !actions.disclosed &&
+    result?.kind !== 'disclosed' &&
+    actions.operations.includes('statement.disclose');
+  const canRetract = actions?.state === 'available' && actions.operations.includes('statement.retract');
+  function mayChange(operation: ConsentCommand['operation']) {
+    return !!attempt && (operation === 'disclose' ? canDisclose : canRetract);
+  }
   const uncertain = !!request.current;
   const assertion = current ? consentAssertion(current, address, locale) : undefined;
   const observedAtRender = observation.current;
@@ -213,7 +223,7 @@ function StatementConsentPageLive({
       busy ||
       reload ||
       uncertain ||
-      !attempt ||
+      !mayChange(operation) ||
       !assertion?.identified
     )
       return;
@@ -251,7 +261,12 @@ function StatementConsentPageLive({
     orient(
       event,
       () => origin && actionButtons.current[origin.operation],
-      () => !!origin && origin.observation === observation.current && !reload && !!attempt && !!assertion?.identified,
+      () =>
+        !!origin &&
+        origin.observation === observation.current &&
+        !reload &&
+        mayChange(origin.operation) &&
+        !!assertion?.identified,
     );
     confirmationOrigin.current = null;
     revokeConfirmation();
@@ -318,7 +333,12 @@ function StatementConsentPageLive({
     if (running.current || !current) return;
     if (
       !request.current &&
-      (!isCurrentConfirmation(action, expectedEpoch) || !ownRef.current || !attempt || !assertion?.identified || reload)
+      (!action ||
+        !isCurrentConfirmation(action, expectedEpoch) ||
+        !ownRef.current ||
+        !mayChange(action.operation) ||
+        !assertion?.identified ||
+        reload)
     )
       return;
     if (isCurrentConfirmation(action, expectedEpoch)) {
@@ -528,12 +548,18 @@ function StatementConsentPageLive({
                 {attempt && (
                   <>
                     <p className="text-sm text-muted-foreground">{m.statement_consent_authority({}, options)}</p>
-                    {!confirmation && !uncertain && (
+                    {actions?.state === 'refused' && <p role="status">{m.statement_consent_denied({}, options)}</p>}
+                    {actions?.state === 'unavailable' && (
+                      <p role="status">{m.statement_consent_actions_unavailable({}, options)}</p>
+                    )}
+                    {canDisclose && <p role="status">{m.statement_consent_share_available({}, options)}</p>}
+                    {canRetract && <p role="status">{m.statement_consent_retract_available({}, options)}</p>}
+                    {!confirmation && !uncertain && (canDisclose || canRetract) && (
                       <div className="flex min-w-0 flex-col items-start gap-3">
-                        <p>{m.statement_consent_share_help({}, options)}</p>
-                        <p>{m.statement_consent_retract_help({}, options)}</p>
+                        {canDisclose && <p>{m.statement_consent_share_help({}, options)}</p>}
+                        {canRetract && <p>{m.statement_consent_retract_help({}, options)}</p>}
                         <div className="flex min-w-0 flex-wrap gap-2">
-                          {result?.kind !== 'disclosed' && (
+                          {canDisclose && (
                             <Button
                               className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                               ref={(node) => {
@@ -547,19 +573,21 @@ function StatementConsentPageLive({
                               {m.statement_consent_share({}, options)}
                             </Button>
                           )}
-                          <Button
-                            variant="outline"
-                            className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                            ref={(node) => {
-                              actionButtons.current.retract = node;
-                            }}
-                            disabled={busy || reload || !assertion?.identified}
-                            onClick={(event) =>
-                              openConfirmation('retract', event, observedAtRender, actionEpochAtRender)
-                            }
-                          >
-                            {m.statement_consent_retract({}, options)}
-                          </Button>
+                          {canRetract && (
+                            <Button
+                              variant="outline"
+                              className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              ref={(node) => {
+                                actionButtons.current.retract = node;
+                              }}
+                              disabled={busy || reload || !assertion?.identified}
+                              onClick={(event) =>
+                                openConfirmation('retract', event, observedAtRender, actionEpochAtRender)
+                              }
+                            >
+                              {m.statement_consent_retract({}, options)}
+                            </Button>
+                          )}
                         </div>
                       </div>
                     )}
@@ -627,7 +655,10 @@ function StatementConsentPageLive({
                         </ContentItemFrame>
                       </section>
                     )}
-                    {(reload || !assertion?.identified) && (
+                    {(reload ||
+                      !assertion?.identified ||
+                      actions?.state === 'refused' ||
+                      actions?.state === 'unavailable') && (
                       <Button
                         variant="outline"
                         className="h-auto min-h-7 max-w-full self-start whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
