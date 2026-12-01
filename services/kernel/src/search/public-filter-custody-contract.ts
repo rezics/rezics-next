@@ -150,6 +150,7 @@ export type RetainedRepairSettlement = Readonly<{
     incarnation: string;
     allocation?: string;
     engineCheckpoint?: string;
+    evidenceRevision?: string;
     writeAlias: string;
     sourceEpoch: number;
     refresh: unknown;

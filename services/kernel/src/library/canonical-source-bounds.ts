@@ -12,6 +12,9 @@ import {
 import type { WorkDimensions } from './contract/work-dimensions.ts';
 import { librarySemanticObservations } from './semantic-observation.ts';
 import type { LibrarySemanticObservationCapability } from './contract/semantic-observation.ts';
+import publishedIdentityJob from '../semantic/identity-library-serving-published-job.sql';
+import { libraryIdentityLabelReferenceEncoding } from './identity-native-planner-types.ts';
+import nativeIdentitySeal from './identity-scope-effects-seal.sql';
 import ownerFactsSql from './collection-source-native-facts.sql';
 import labelOriginalsSql from './owner-index-native-label-originals.sql';
 import { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './canonical-source-limits.ts';
@@ -215,14 +218,14 @@ const identityGenerationHold = `CASE WHEN g.basis ? 'identityPlan' THEN ${foreig
 export const CANONICAL_SOURCE_SQL = Object.freeze({
   scope: `SELECT identity,frontier,capture_id::text AS capture,committed_revision::text AS revision
   FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND source_fence=$3`,
-  headGeneration: `SELECT g.generation::text,g.basis,g.source_exhausted,g.state,
+  headGeneration: `SELECT g.generation::text,COALESCE(g.serving_basis,g.basis) AS basis,g.source_exhausted,g.state,
         g.query_capture_id::text,g.query_capture_revision::text
       FROM library.canonical_source_head h JOIN library.canonical_source_generation g USING (route,collection_id,generation)
       WHERE h.route=$1 AND h.collection_id=$2`,
   predecessorScope: `SELECT identity,frontier,capture_id::text AS capture,committed_revision::text AS revision
   FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND source_fence<>$3 ORDER BY source_fence LIMIT 1`,
   head: 'SELECT generation::text FROM library.canonical_source_head WHERE route=$1 AND collection_id=$2',
-  generation: `SELECT query_capture_id::text,query_capture_revision::text,generation::text,basis,driver,after_subject::text,after_fact::text,source_exhausted,state,version::text
+  generation: `SELECT query_capture_id::text,query_capture_revision::text,generation::text,COALESCE(serving_basis,basis) AS basis,driver,after_subject::text,after_fact::text,source_exhausted,state,version::text
   FROM library.canonical_source_generation WHERE route=$1 AND collection_id=$2 AND generation=$3`,
   workingGeneration: `SELECT g.generation::text,g.basis,g.driver,g.after_subject::text,g.after_fact::text,g.source_exhausted,g.state,g.version::text,
     ${identityGenerationHold}
@@ -267,6 +270,29 @@ export const CANONICAL_SOURCE_SQL = Object.freeze({
   updateFrontier: `UPDATE library.canonical_source_generation SET driver=$4,after_subject=$5,after_fact=$6,source_exhausted=$7,version=version+1
       WHERE route=$1 AND collection_id=$2 AND generation=$3`,
   completeGeneration: `UPDATE library.canonical_source_generation SET state='complete',query_capture_id=$4,query_capture_revision=$5 WHERE route=$1 AND collection_id=$2 AND generation=$3`,
+  foreignServingCut: `SELECT g.generation::text,p.plan_key,p.job_id::text,p.job_epoch::text,
+      p.job_transaction_id::text,p.scope_digest,p.seal_transaction_id::text
+    FROM library.canonical_source_generation g
+    JOIN library.identity_scope_plan p ON (p.route,p.collection_id,p.plan_key)=
+      (g.route,g.collection_id,g.basis->>'identityPlan') AND p.generation=g.generation
+    JOIN semantic.identity_scope_summary s ON (s.partition_no,s.source_key,s.scope_id)=
+      ((p.route >> 4),p.job_writer_fence->>'sourceKey',p.scope)
+    JOIN semantic.identity_scope_attempt a ON (a.partition_no,a.source_key,a.scope_id,a.registration,a.job_id,a.job_epoch)=
+      (s.partition_no,s.source_key,s.scope_id,s.registration,p.job_id,p.job_epoch)
+    WHERE (g.route,g.collection_id,g.logical_owner_id)=($1,$2,$3) AND g.state='working'
+      AND g.source_exhausted AND g.driver='done' AND g.version=p.version
+      AND g.basis->>'labelReferenceEncoding'='${libraryIdentityLabelReferenceEncoding}'
+      AND p.account_id=g.logical_owner_id AND p.scope='collection-source' AND p.state='sealed'
+      AND p.source_identity=$4::jsonb AND p.capture_id=$5
+      AND s.state='ready' AND s.active=0 AND s.revision=$6
+      AND (a.revision=s.revision OR a.revision+1=s.revision)
+      AND ${foreignIdentityGenerationHoldSQL}`,
+  foreignServingPublishedJob: publishedIdentityJob.sql,
+  foreignServingNativeSeal: nativeIdentitySeal.sql,
+  completeForeignServingCut: `UPDATE library.canonical_source_generation
+    SET state='complete',query_capture_id=$4,query_capture_revision=$5,serving_basis=$6::jsonb
+    WHERE (route,collection_id,generation)=($1,$2,$3) AND state='working' AND serving_basis IS NULL
+      AND source_exhausted AND driver='done' AND basis->>'identityPlan'=$7 RETURNING generation`,
   publishHead: `INSERT INTO library.canonical_source_head(route,collection_id,generation) VALUES($1,$2,$3)
       ON CONFLICT(route,collection_id) DO UPDATE SET generation=EXCLUDED.generation`,
   retainedScopes: `SELECT source_fence FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 ORDER BY source_fence LIMIT 2`,
@@ -336,6 +362,30 @@ const maxFrontierString = JSON.stringify({
   version: maxInt,
 });
 const completeGenerationValues = [...maxGenerationValues, maxUuid, maxBigintText];
+const servingPlanKey = 'f'.repeat(64);
+const foreignServingCutValues = [maxRoute, maxUuid, maxUuid, 'a'.repeat(identityJsonCeiling), maxUuid, maxBigintText];
+const foreignServingCutResult = jsonBytes([
+  {
+    generation: maxUuid,
+    plan_key: servingPlanKey,
+    job_id: maxUuid,
+    job_epoch: maxBigintText,
+    job_transaction_id: maxUuid,
+    scope_digest: servingPlanKey,
+    seal_transaction_id: maxUuid,
+  },
+]);
+const foreignServingJobValues = [maxInt, maxUuid, maxBigintText, servingPlanKey, maxUuid];
+const foreignServingSealValues = [...maxPointValues, servingPlanKey];
+const foreignServingSealResult = jsonBytes([
+  {
+    partition: maxInt,
+    epoch: maxInt,
+    position: maxBigintText,
+    transactionId: maxUuid,
+  },
+]);
+const completeForeignServingCutValues = [...completeGenerationValues, maxBasisJson, servingPlanKey];
 const insertGenerationValues = [maxRoute, maxUuid, maxUuid, maxBasisJson, 'member', maxUuid];
 const updateFrontierValues = [maxRoute, maxUuid, maxUuid, 'session', maxUuid, maxUuid, true];
 const updateScopeFrontierValues = [maxRoute, maxUuid, 'f'.repeat(64), maxFrontierString, maxFrontierString];
@@ -509,6 +559,45 @@ export function CANONICAL_SOURCE_STATEMENTS() {
         0,
         0,
         point(CANONICAL_SOURCE_SQL.completeGeneration, completeGenerationValues, 0),
+      ),
+      foreignServingCut: statement(
+        'canonical-source-foreign-serving-cut',
+        CANONICAL_SOURCE_SQL.foreignServingCut,
+        foreignServingCutValues,
+        foreignServingCutResult,
+        1,
+        point(CANONICAL_SOURCE_SQL.foreignServingCut, foreignServingCutValues, foreignServingCutResult, 1, 24, 24),
+      ),
+      foreignServingPublishedJob: statement(
+        'canonical-source-foreign-published-job',
+        CANONICAL_SOURCE_SQL.foreignServingPublishedJob,
+        foreignServingJobValues,
+        64,
+        1,
+        point(CANONICAL_SOURCE_SQL.foreignServingPublishedJob, foreignServingJobValues, 64, 1, 8, 8),
+      ),
+      foreignServingNativeSeal: statement(
+        'canonical-source-foreign-native-seal',
+        CANONICAL_SOURCE_SQL.foreignServingNativeSeal,
+        foreignServingSealValues,
+        foreignServingSealResult,
+        1,
+        point(
+          CANONICAL_SOURCE_SQL.foreignServingNativeSeal,
+          foreignServingSealValues,
+          foreignServingSealResult,
+          1,
+          8,
+          8,
+        ),
+      ),
+      completeForeignServingCut: statement(
+        'canonical-source-complete-foreign-serving-cut',
+        CANONICAL_SOURCE_SQL.completeForeignServingCut,
+        completeForeignServingCutValues,
+        maxHeadRow,
+        1,
+        point(CANONICAL_SOURCE_SQL.completeForeignServingCut, completeForeignServingCutValues, maxHeadRow, 1, 8, 8),
       ),
       publishHead: statement(
         'canonical-source-publish-head',
@@ -853,6 +942,20 @@ export function CANONICAL_SOURCE_PUBLICATION_STEP() {
     sumBounds(observation(), publish(), executionEnvelope()),
   );
 }
+export function CANONICAL_SOURCE_IDENTITY_PUBLICATION_STEP() {
+  return memoizedValue(CANONICAL_SOURCE_IDENTITY_PUBLICATION_STEP, () => {
+    const sql = CANONICAL_SOURCE_STATEMENTS();
+    return sumBounds(
+      observation(),
+      publish(),
+      executionEnvelope(),
+      repeatBound(sql.foreignServingCut.bound, 2),
+      sql.foreignServingPublishedJob.bound,
+      sql.foreignServingNativeSeal.bound,
+      sql.completeForeignServingCut.bound,
+    );
+  });
+}
 export function CANONICAL_SOURCE_COMPLETED_READBACK() {
   return memoizedValue(CANONICAL_SOURCE_COMPLETED_READBACK, () => readback());
 }
@@ -878,6 +981,7 @@ function buildCanonicalSourceDeclaration(observations: LibrarySemanticObservatio
     terms: CANONICAL_SOURCE_TERMS(observations),
     repair: CANONICAL_SOURCE_REPAIR_STEP(observations),
     publication: CANONICAL_SOURCE_PUBLICATION_STEP(),
+    identityPublication: CANONICAL_SOURCE_IDENTITY_PUBLICATION_STEP(),
     readback: CANONICAL_SOURCE_COMPLETED_READBACK(),
     receiving: CANONICAL_SOURCE_RECEIVING_COST(),
   });
