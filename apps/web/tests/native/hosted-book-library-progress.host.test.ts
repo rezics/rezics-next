@@ -104,7 +104,9 @@ nativeTest(
       201,
       'Create an unrelated Subject with the same Book progress profile',
     ).subject.id;
-    expect((await stack.kernel(`/v1/subjects/${unrelated}`, {}, 'bob')).status).toBe(200);
+    const otherBooks = await stack.kernel(`/v1/subjects/${unrelated}/hostedCatalogues?limit=1`, {}, 'bob');
+    expect(otherBooks.status).toBe(200);
+    expect((await otherBooks.json()).items).toEqual([]);
 
     async function rejectStart(subject: string, digest: string) {
       const response = await stack.kernel(
@@ -171,18 +173,16 @@ nativeTest(
     expect((await stack.kernel(detailPath, {}, 'alice')).status).toBe(404);
 
     const revised = admitted(
-      await catalogue
-        .occurrences({ occurrenceId })
-        .$bindLanguage.post(
-          {
-            expectedRevisionId: translated.revisionId,
-            language: 'fr',
-            title: `${title} · Nouvelle édition`,
-            target,
-            makeDefault: true,
-          },
-          { headers: idempotency() },
-        ),
+      await catalogue.occurrences({ occurrenceId }).$bindLanguage.post(
+        {
+          expectedRevisionId: translated.revisionId,
+          language: 'fr',
+          title: `${title} · Nouvelle édition`,
+          target,
+          makeDefault: true,
+        },
+        { headers: idempotency() },
+      ),
       200,
       'Revise the published chapter title for a newer release',
     );

@@ -70,7 +70,14 @@ test('Hosted Book Progress admits an exact Subject and survives revocation of th
     const path = '/v1/progressSessions';
     const start = { subjectId: book.id, mode: 'scalar_amount', unit: 'page', hostedSource: source };
     const key = crypto.randomUUID();
-    expect((await native.call('GET', `/v1/subjects/${unrelated.id}`, undefined, reader)).status).toBe(200);
+    const otherBooks = await native.call(
+      'GET',
+      `/v1/subjects/${unrelated.id}/hostedCatalogues?limit=1`,
+      undefined,
+      reader,
+    );
+    expect(otherBooks.status).toBe(200);
+    expect(otherBooks.value.items).toEqual([]);
     expect((await native.call('POST', path, { ...start, subjectId: unrelated.id }, reader)).status).toBe(404);
     expect(
       (await native.call('POST', path, { ...start, hostedSource: { ...source, targetSha256: '0'.repeat(64) } }, reader))
