@@ -14,6 +14,7 @@ import type {
   MalReviewInput,
   MalScoreReview,
 } from '../src/library/personal-mal-import/contract';
+import { labelReviewRow } from '../src/library/personal-mal-import/labels.fixture';
 import { kernelMalPort } from '../src/library/personal-mal-import/native';
 import { MAL_STANDARD_QUESTION_ID } from '../src/library/personal-mal-import/contract';
 import type { SessionEnv } from '../src/session/client';
@@ -405,6 +406,28 @@ test('an account round trip in one React batch discards private import evidence 
   await settle();
   expect(host.querySelector('[data-mal-row]')).toBeNull();
   expect(button(m.library_mal_upload())).toBeDefined();
+});
+
+test('an unreadable export stays at upload and reports the error on the file field', async () => {
+  const preview = mock<MalImportPort['preview']>(async () => ({ kind: 'previewed', id }));
+  await mount({
+    preview,
+    page: async () => ({ kind: 'page', page: pageOf([labelReviewRow]) }),
+  } as MalImportPort);
+  const field = host.querySelector<HTMLInputElement>('input[type=file]')!;
+  const file = new File(['<myanimelist/>'], 'unreadable.xml', { type: 'text/xml' });
+  Object.defineProperty(file, 'text', { value: () => Promise.reject(new Error('File read failed')) });
+  Object.defineProperty(field, 'files', { configurable: true, value: [file] });
+  await click(m.library_mal_upload());
+  const error = host.querySelector('[role=alert]')!;
+  expect(error.textContent).toBe(m.library_vndb_file_read_error());
+  expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(error.id);
+  expect(preview).not.toHaveBeenCalled();
+
+  await uploadXml();
+  expect(host.querySelector('[role=alert]')).toBeNull();
+  expect(preview).toHaveBeenCalledTimes(1);
+  expect(malRow(0)).toBeDefined();
 });
 
 test('explicit unmatched target, status selection, confirmation and partial results keep original retry', async () => {

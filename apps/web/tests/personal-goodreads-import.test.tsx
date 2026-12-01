@@ -144,12 +144,12 @@ async function select(element: HTMLSelectElement, value: string) {
     element.dispatchEvent(new window.Event('change', { bubbles: true }));
   });
 }
-async function upload() {
+async function upload(file = new window.File([csv], 'example.csv', { type: 'text/csv' })) {
   const input = host().querySelector<HTMLInputElement>('input[type=file]')!;
   await act(async () => {
     Object.defineProperty(input, 'files', {
       configurable: true,
-      value: [new window.File([csv], 'example.csv', { type: 'text/csv' })],
+      value: [file],
     });
     input.dispatchEvent(new window.Event('change', { bubbles: true }));
   });
@@ -193,6 +193,22 @@ function fixturePort(overrides: Partial<GoodreadsPort> = {}): GoodreadsPort {
     ...overrides,
   };
 }
+
+test('an unreadable CSV is described by the file field and a replacement can load', async () => {
+  const preview = mock(fixturePort().preview);
+  await mount(fixturePort({ preview }), session());
+  await upload(new window.File([new Uint8Array([0xff])], 'invalid.csv', { type: 'text/csv' }));
+  const field = host().querySelector<HTMLInputElement>('input[type=file]')!;
+  const error = host().querySelector('[role=alert]')!;
+  expect(error.textContent).toBe(m.library_vndb_file_read_error());
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(error.id);
+  expect(preview).not.toHaveBeenCalled();
+
+  await upload();
+  expect(host().querySelector('[role=alert]')).toBeNull();
+  expect(preview).toHaveBeenCalledTimes(1);
+});
 
 test('preview and pagination read only, then one exact edition and independently chosen status are confirmed', async () => {
   const coordinates: number[] = [];
