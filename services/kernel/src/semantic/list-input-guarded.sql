@@ -1,12 +1,13 @@
 -- The home and header portions observe exactly one ordinary list transaction.
-WITH selected AS MATERIALIZED (
+WITH list_input AS NOT MATERIALIZED (SELECT $1::int[] AS homes),
+selected AS MATERIALIZED (
 -- Reclamation can remove a retired directory row or its native receipt without advancing a live title revision.
 WITH partitions AS MATERIALIZED (
   SELECT p.partition_no AS "partitionNo", p.node, p.write_state AS "writeState",
          p.moved_to AS "movedTo", p.epoch, p.position, r.revision::text
   FROM core.partition p
   LEFT JOIN semantic.title_input_home_revision r USING (partition_no)
-  WHERE p.partition_no = ANY($1::int[])
+  WHERE p.partition_no = ANY((SELECT homes FROM list_input)::int[])
 ), confirmation AS (
   SELECT NOT EXISTS (
     SELECT FROM jsonb_to_recordset($4::jsonb) h(home int, epoch int, revision text)
@@ -30,7 +31,7 @@ WITH partitions AS MATERIALIZED (
 )
 SELECT p.*, (SELECT same FROM confirmation) AS same FROM partitions p
 ), gate AS MATERIALIZED (
-  SELECT count(*) = (SELECT count(DISTINCT n) FROM unnest($1::int[]) t(n))
+  SELECT count(*) = (SELECT count(DISTINCT n) FROM unnest((SELECT homes FROM list_input)::int[]) t(n))
          AND bool_and(h."writeState"='active') AND bool_and(h.same) AS usable FROM selected h
 ), home_rows AS MATERIALIZED (
   SELECT to_jsonb(h) || jsonb_build_object('position',h.position::text) AS v FROM selected h
