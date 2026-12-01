@@ -63,7 +63,7 @@ export type NativeIdentityCommandOptions = Readonly<{
 
 export type NativeIdentityCommand = Readonly<{
   currentCommand(tx: CommandTransaction): CurrentCommand;
-  currentCommandResources(tx: CommandTransaction): Readonly<{ deadline: number }>;
+  currentCommandResources(tx: CommandTransaction): Readonly<{ deadline: number; pool?: Pool }>;
   runCommand<T>(
     pool: Pool,
     options: NativeIdentityCommandOptions,

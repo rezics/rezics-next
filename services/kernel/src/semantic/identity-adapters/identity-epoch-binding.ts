@@ -22,8 +22,7 @@ import { serializeIdentityValue as json } from '../identity-core/index.ts';
 import { IdentityEpochStoreError } from '../contract/identity-errors.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../contract/subject-values.ts';
 import { nativeIdentityCapabilities } from '../identity-adapter-bind.ts';
-import { stagedFollowsIdentityAdmissionEnabled } from '../selected-follows-adoption-reservation.ts';
-import { assertSelectedFollowsIdentityAdmission } from '../selected-follows-identity-admission.ts';
+import { reserveSelectedFollowsIdentity } from '../selected-follows-identity-admission.ts';
 import type { NativeIdentityCapabilities } from '../identity-adapter-port.ts';
 import {
   commandAuthorityAt,
@@ -462,8 +461,7 @@ export function createIdentityBindingOperations(capabilities: NativeIdentityCapa
     await cmd().runCommand(pool, await commandAuthorityAt(authority, partition), async (tx) => {
       const existing = await read(tx, input);
       if (existing && existing.state !== 'not-applied') return cmd().noEffect(null);
-      if (input.receipt.kind === 'subject.merge' && stagedFollowsIdentityAdmissionEnabled(pool))
-        await assertSelectedFollowsIdentityAdmission(tx, input.intent, prepared.sources);
+      await reserveSelectedFollowsIdentity(tx, pool, input, prepared.sources);
       const source = transactionSources.get(tx);
       if (source) bindSemanticProducerRoles(tx, source.roles);
       recordIdentityEpochNativeCommit(tx, 'admission');

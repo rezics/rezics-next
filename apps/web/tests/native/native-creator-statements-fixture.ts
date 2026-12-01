@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/bootstrap-governance.ts';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
+import { GLOBAL_CONTEXT_RESOURCE } from '../../../../services/kernel/src/semantic/contract/global-context.ts';
 import { routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { startFakeStripe } from '../../../../services/kernel/test/commerce/support/fake-stripe.ts';
 import { createNativeEditionFixture } from '../../../../services/kernel/test/commerce/support/native-edition-fixture.ts';
@@ -96,7 +95,7 @@ export type NativeCreatorStatementsFixture = {
     listContinuation: string;
     detail: string;
     detailLineContinuation: string;
-    otherCreatorDetail: string;
+    paidDetail: string;
   };
   close(): Promise<void>;
 };
@@ -124,6 +123,17 @@ export async function startNativeCreatorStatementsFixture(): Promise<NativeCreat
   const stripe = startFakeStripe();
   let stack: NativeWebStack | undefined;
   let auth: NativeAuthStack | undefined;
+  async function stopFixture(): Promise<unknown[]> {
+    const errors: unknown[] = [];
+    for (const stop of [() => auth?.stop(), () => stack?.stop(), () => stripe.stop()]) {
+      try {
+        await stop();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    return errors;
+  }
   try {
     stack = await startNativeWebStack({
       commerce: {
@@ -131,6 +141,7 @@ export async function startNativeCreatorStatementsFixture(): Promise<NativeCreat
         webhookSecret: stripe.webhookSecret,
         successUrl: 'https://rezics.example.test/en/orders/{ORDER_ID}?checkout=success',
         cancelUrl: 'https://rezics.example.test/en/orders/{ORDER_ID}?checkout=canceled',
+        payoutClock: true,
       },
     });
     auth = await startAuthStack(stack);
@@ -170,10 +181,10 @@ export async function startNativeCreatorStatementsFixture(): Promise<NativeCreat
       await expectStatus(response, 201, `Grant ${actions.join(', ')}`);
     };
     for (const accountId of [creator.accountId, otherCreator.accountId]) {
-      await grant(accountId, { route: 0, id: GLOBAL_CONTEXT }, ['subject:create', 'board:create']);
-      await grant(accountId, { route: PLATFORM_RESOURCE.route, id: PLATFORM_RESOURCE.id }, ['offer:create']);
+      await grant(accountId, GLOBAL_CONTEXT_RESOURCE, ['subject:create', 'board:create']);
+      await grant(accountId, GLOBAL_CONTEXT_RESOURCE, ['offer:create']);
     }
-    await grant(payoutOperator.accountId, { route: 0, id: GLOBAL_CONTEXT }, ['payout_statement:mark_paid']);
+    await grant(payoutOperator.accountId, GLOBAL_CONTEXT_RESOURCE, ['payout_statement:mark_paid']);
 
     const createOffer = async (persona: 'alice' | 'bob', currency: 'usd' | 'eur', title: string) => {
       const publisher = await createNativeEditionFixture((method, path, body, headers = {}) =>
@@ -286,11 +297,15 @@ export async function startNativeCreatorStatementsFixture(): Promise<NativeCreat
       throw new Error(`Native ${persona} ${currency} statement did not arrive: ${latest}`);
     };
     const paidStatement = await waitForCurrency('alice', 'usd');
-    const eurStatement = await waitForCurrency('alice', 'eur');
+    await waitForCurrency('alice', 'eur');
     const otherStatement = await waitForCurrency('bob', 'usd');
     const beforePaid = await stack.kernel(`/v1/payoutStatements/${paidStatement.id}`, {}, 'alice');
     await expectStatus(beforePaid, 200, 'Read open creator statement');
     const originalStatement = (await json<{ statement: NativeStatement }>(beforePaid)).statement;
+    const closeOfPeriod = new Date(`${originalStatement.period}-01T00:00:00.000Z`);
+    closeOfPeriod.setUTCMonth(closeOfPeriod.getUTCMonth() + 1);
+    const paidAt = closeOfPeriod.toISOString();
+    await stack.setCommercePayoutClock(paidAt);
     const paidReference = `external-test-reference:${randomUUID()}`;
     const markPaidKey = keyed('mark-paid:alice-usd');
     const markPaid = await stack.kernel(
@@ -308,7 +323,7 @@ export async function startNativeCreatorStatementsFixture(): Promise<NativeCreat
       paidAttestation.id !== originalStatement.id ||
       paidAttestation.revision !== originalStatement.revision + 1 ||
       paidAttestation.paidReference !== paidReference ||
-      !Number.isFinite(Date.parse(paidAttestation.paidAt))
+      paidAttestation.paidAt !== paidAt
     )
       throw new Error('The mark-paid response did not preserve its reference, time, and revision');
 
@@ -351,7 +366,7 @@ export async function startNativeCreatorStatementsFixture(): Promise<NativeCreat
     const listContinuationAddress = statementsHref('en', listCursor);
     const detailAddress = statementHref('en', pagedStatement.id, undefined, listCursor);
     const detailLineContinuationAddress = statementHref('en', pagedStatement.id, lineCursor, listCursor);
-    const otherCreatorDetailAddress = statementHref('en', paidStatement.id);
+    const paidDetailAddress = statementHref('en', paidStatement.id);
     const aliceJourney = await auth.signIn('alice');
     const bobJourney = await auth.signIn('bob');
     const cookieValue = async (
@@ -375,7 +390,7 @@ export async function startNativeCreatorStatementsFixture(): Promise<NativeCreat
     const [webList, webDetail, otherCreatorWebDetail] = await Promise.all([
       readWeb(aliceCookie, listContinuationAddress),
       readWeb(aliceCookie, detailLineContinuationAddress),
-      readWeb(bobCookie, otherCreatorDetailAddress),
+      readWeb(bobCookie, paidDetailAddress),
     ]);
     await expectStatus(webList, 200, 'Read served creator statement list with Auth session');
     await expectStatus(webDetail, 200, 'Read served creator statement detail with Auth session');
@@ -417,24 +432,17 @@ export async function startNativeCreatorStatementsFixture(): Promise<NativeCreat
         listContinuation: new URL(listContinuationAddress, stack.web).href,
         detail: new URL(detailAddress, stack.web).href,
         detailLineContinuation: new URL(detailLineContinuationAddress, stack.web).href,
-        otherCreatorDetail: new URL(otherCreatorDetailAddress, stack.web).href,
+        paidDetail: new URL(paidDetailAddress, stack.web).href,
       },
       async close() {
-        await auth!.stop();
-        await stack!.stop();
-        stripe.close();
+        const errors = await stopFixture();
+        if (errors.length) throw new AggregateError(errors, 'Native creator statements fixture cleanup failed');
       },
     };
   } catch (error) {
-    try {
-      await auth?.stop();
-    } finally {
-      try {
-        await stack?.stop();
-      } finally {
-        stripe.close();
-      }
-    }
+    const cleanup = await stopFixture();
+    if (cleanup.length)
+      throw new AggregateError([error, ...cleanup], 'Native creator statements fixture startup and cleanup failed');
     throw error;
   }
 }

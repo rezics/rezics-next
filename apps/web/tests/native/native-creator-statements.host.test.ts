@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import type { Page } from 'playwright';
 import {
   startNativeCreatorStatementsFixture,
   type NativeCreatorStatementsFixture,
@@ -7,6 +8,17 @@ import {
 setDefaultTimeout(600_000);
 
 let fixture: NativeCreatorStatementsFixture;
+
+function localizedAddress(address: string, locale: string): URL {
+  const url = new URL(address);
+  url.pathname = url.pathname.replace(/^\/en\//, `/${locale}/`);
+  return url;
+}
+
+async function openStatement(page: Page, address: URL) {
+  await page.goto(address.href, { waitUntil: 'domcontentloaded' });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+}
 
 beforeAll(async () => {
   fixture = await startNativeCreatorStatementsFixture();
@@ -42,6 +54,7 @@ describe('native creator statements', () => {
       revision: fixture.statements.paid.revision + 1,
     });
     expect(Number.isFinite(Date.parse(paid.paidAt))).toBe(true);
+    expect(paid.paidAt.slice(0, 7) > fixture.statements.paid.period).toBe(true);
 
     expect(fixture.responses.listFirst.status).toBe(200);
     expect(fixture.responses.listNext.status).toBe(200);
@@ -83,5 +96,87 @@ describe('native creator statements', () => {
     expect(denied).not.toContain(fixture.statements.paid.creatorAccountId);
     expect(Object.values(fixture.commandKeys).every((key) => key.length > 0)).toBe(true);
     expect(new Set(Object.values(fixture.commandKeys)).size).toBe(Object.values(fixture.commandKeys).length);
+  });
+
+  test('opens the paid statement from Sales without exposing statement evidence on Sales', async () => {
+    const { paidReference } = (await fixture.responses.markPaid.clone().json()).statement as {
+      paidReference: string;
+    };
+    const fundsUnknown = 'Whether royalties are payable or funds are available is unknown.';
+    const creator = await fixture.auth.context('alice');
+    const page = await creator.newPage();
+    try {
+      await openStatement(page, new URL('/en/creator/sales', fixture.stack.web));
+      await page.getByRole('heading', { name: 'Sales history', exact: true }).waitFor({ state: 'visible' });
+      await page.getByRole('heading', { name: 'Native statement USD edition', exact: true }).waitFor({
+        state: 'visible',
+      });
+      const salesText = (await page.locator('body').textContent()) ?? '';
+      expect(salesText.includes(paidReference)).toBe(false);
+      expect(salesText.includes(fundsUnknown)).toBe(false);
+
+      await page.getByRole('link', { name: 'Royalty statements', exact: true }).click();
+      await page.waitForURL(fixture.addresses.list, { waitUntil: 'domcontentloaded' });
+      const detail = new URL(fixture.addresses.paidDetail);
+      await page.locator(`a[href="${detail.pathname}"]`).click();
+      await page.waitForURL(detail.href, { waitUntil: 'domcontentloaded' });
+      await page.getByText(paidReference, { exact: true }).waitFor({ state: 'visible' });
+      await page.getByText(fundsUnknown, { exact: true }).waitFor({ state: 'visible' });
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('reopens the prior-month attestation and preserves the list and line continuations across locales', async () => {
+    const { paidAt, paidReference } = (await fixture.responses.markPaid.clone().json()).statement as {
+      paidAt: string;
+      paidReference: string;
+    };
+    const creator = await fixture.auth.context('alice');
+    const locales = [
+      ['en', 'Royalty statement', 'Back to statements', 'External payment recorded', 'Refund adjustment'],
+      ['zh-Hant', '版稅結算單詳情', '返回結算單列表', '已記錄外部付款', '退款調整'],
+      ['ja', 'ロイヤリティ明細の詳細', '明細一覧に戻る', '外部支払いの記録あり', '返金調整'],
+    ] as const;
+
+    for (const [locale, heading, back, paidLabel, refundLabel] of locales) {
+      const page = await creator.newPage();
+      try {
+        await openStatement(page, localizedAddress(fixture.addresses.paidDetail, locale));
+        await page.getByRole('heading', { name: heading, exact: true }).waitFor({ state: 'visible' });
+        await page.getByText(paidLabel, { exact: true }).waitFor({ state: 'visible' });
+        await page.getByText(paidReference, { exact: true }).waitFor({ state: 'visible' });
+        await page.locator(`section[aria-labelledby="statement-payment"] time[datetime="${paidAt}"]`).waitFor({
+          state: 'visible',
+        });
+
+        const line = localizedAddress(fixture.addresses.detailLineContinuation, locale);
+        const refund = page.getByRole('heading', { name: refundLabel, exact: true });
+        await openStatement(page, line);
+        await refund.waitFor({ state: 'visible' });
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+        await refund.waitFor({ state: 'visible' });
+        const reopened = new URL(page.url());
+        expect(reopened.pathname).toBe(line.pathname);
+        expect(reopened.searchParams.get('cursor')).toBe(fixture.lineCursor);
+        expect(reopened.searchParams.get('from')).toBe(fixture.listCursor);
+
+        const list = localizedAddress(fixture.addresses.listContinuation, locale);
+        await page.getByRole('link', { name: back, exact: true }).click();
+        await page.waitForURL(
+          (url) => url.pathname === list.pathname && url.searchParams.get('cursor') === fixture.listCursor,
+        );
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        const row = page.locator(`a[href^="${line.pathname}?"]`);
+        await row.waitFor({ state: 'visible' });
+        expect(new URL(page.url()).searchParams.get('cursor')).toBe(fixture.listCursor);
+        const rowHref = new URL((await row.getAttribute('href'))!, list);
+        expect(rowHref.searchParams.get('from')).toBe(fixture.listCursor);
+        expect(rowHref.searchParams.has('cursor')).toBe(false);
+      } finally {
+        await page.close();
+      }
+    }
   });
 });

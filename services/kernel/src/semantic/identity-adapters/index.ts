@@ -1,6 +1,7 @@
 import { createIdentitySubjectInitializer } from './subject-creation.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { assertIdentityTerminalGroupsOpen } from '../identity-terminal-closure.ts';
+import { reserveSelectedFollowsIdentity } from '../selected-follows-identity-admission.ts';
 import { IdentityEpochStoreError } from '../contract/identity-errors.ts';
 export { IdentityEpochStoreError } from '../contract/identity-errors.ts';
 import { recordPreparedIdentityPrearm, sealColocatedEmptyIdentityPrearm } from '../identity-epoch-prearm.ts';
@@ -422,6 +423,12 @@ export function createIdentityEpochStore(capabilities: NativeIdentityCapabilitie
         throw new IdentityEpochStoreError('identity_epoch_busy', 'An input group is already claimed');
       if (!state || state.pending_job || state.prepare_job || state.retained_preparation)
         throw new IdentityEpochStoreError('identity_epoch_unavailable', 'Native identity home capacity is occupied');
+      const followsHold = await reserveSelectedFollowsIdentity(
+        tx,
+        cmd().currentCommandResources(tx).pool,
+        admissionInput,
+        sources,
+      );
       const job = { jobId: newId(command.partition * 16), epoch: BigInt(state.allocated_epoch) + 1n };
       const scope = createHash('sha256')
         .update(
@@ -466,6 +473,7 @@ export function createIdentityEpochStore(capabilities: NativeIdentityCapabilitie
           scope,
           transactionId,
           remainderTerminal,
+          followsHold,
         ]);
         await tx.query(admissionInsertBases.sql, [command.partition, job.jobId, json()(sources)]);
         await tx.query(admissionHandoff.sql, [
