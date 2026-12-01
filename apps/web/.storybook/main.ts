@@ -120,7 +120,7 @@ const config: StorybookConfig = {
       ) ?? [];
     config.plugins = storyPlugins(config.plugins) ?? [];
     // The static build already extracts component props for its JSON manifest.
-    if (staticOutput && !testBuild) config.plugins.unshift(staticDocgen(staticOutput));
+    if (staticOutput && !testBuild && !scopedReview) config.plugins.unshift(staticDocgen(staticOutput));
     // Run before React transforms; this allocates no Start/Cloudflare runtime or route watcher.
     config.plugins.unshift(await browserRoutes(app));
     config.server ??= {};
