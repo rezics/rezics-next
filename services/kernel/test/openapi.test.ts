@@ -8,6 +8,7 @@ import { createPool } from '../src/database/pool.ts';
 import { createApp } from '../src/http/app.ts';
 import { formatDocument, isProblemSchema, openApiDocument } from '../src/http/openapi.ts';
 import { problemSchema } from '../src/http/problem.ts';
+import { COPY_CONDITION_CHOICES } from '../src/library/contract/copy-values.ts';
 
 const pool = createPool('postgres://kernel.invalid/openapi');
 afterAll(() => pool.end());
@@ -216,8 +217,17 @@ test('the committed contract is the document generated from the kernel app', asy
   const committed = await Bun.file(CONTRACT)
     .text()
     .catch(() => '');
-  if (committed !== (await kernelContract()))
+  const generated = await kernelContract();
+  if (committed !== generated)
     throw new Error('contracts/openapi.json is stale; run `bun run --cwd services/kernel openapi`');
+
+  const { paths } = JSON.parse(generated);
+  for (const operation of [paths['/v1/copies'].post, paths['/v1/copies/{copyId}'].patch]) {
+    const fields = operation.requestBody.content['application/json'].schema.properties;
+    const values = [...COPY_CONDITION_CHOICES.map(({ id }) => id), null];
+    expect(fields.mediaCondition.enum).toEqual(values);
+    expect(fields.packagingCondition.enum).toEqual(values);
+  }
 });
 
 test('definitions.import publishes the mounted catalogue import contract', async () => {

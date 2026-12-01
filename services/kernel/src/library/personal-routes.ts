@@ -153,6 +153,8 @@ const copyConditionValueSchema = t.Union([
   t.Literal('fair'),
   t.Literal('poor'),
 ]);
+// A single enum preserves the explicit clear value through OpenAPI conversion.
+const copyConditionInputSchema = t.Enum([...COPY_CONDITION_CHOICES.map(({ id }) => id), null]);
 function pageQuery() {
   return memoizedValue(pageQuery, () => ({
     ...viewQuery,
@@ -280,8 +282,8 @@ function copyFields() {
     acquiredOn: t.Optional(nullable),
     disposedOn: t.Optional(nullable),
     note: t.Optional(t.Union([t.String({ maxLength: 1000 }), t.Null()])),
-    mediaCondition: t.Optional(t.Union([copyConditionValueSchema, t.Null()])),
-    packagingCondition: t.Optional(t.Union([copyConditionValueSchema, t.Null()])),
+    mediaCondition: t.Optional(copyConditionInputSchema),
+    packagingCondition: t.Optional(copyConditionInputSchema),
   }));
 }
 const copyConditionDisplaySchema = t.Union([
