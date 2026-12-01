@@ -2,16 +2,24 @@ import { subjectPageSlot, recordSubjectPageDiff } from './subject-page-publicati
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
-import { currentCommand, runCommand, type CommandAuthorization, type CommandTransaction } from '../command/command.ts';
+import {
+  currentCommand,
+  mintReadTime,
+  releaseOperationalTime,
+  runCommand,
+  type CommandAuthorization,
+  type CommandTransaction,
+} from '../command/command.ts';
 import { accessCheck, type Access, type Actor, type AccountActor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { accountAgentsForSubjects } from './agents.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { readRelease } from './definition-release-read.ts';
-import { factDataTypes, SubjectInputError, type FactRow } from './item.ts';
+import { factDataTypes, relationSlotForApi, SubjectInputError, type FactRow } from './item.ts';
 import { holderFacts, holderKeys, labelOrderKey } from './link-keys.ts';
 import { contextLinkChanges, linkChangeEvents, linkChanges } from './link-changes.ts';
-import { readContextDefaults, type ContextRecord } from './context.ts';
+import { globalContextAnchor, readContextDefaults, type ContextRecord } from './context.ts';
+import { withReadTransaction } from './read.ts';
 import listRelationContexts from './relation-context-list.sql';
 import { readLabels } from './public-subject-facts.ts';
 import readRetraction from './statement-disclosure-retraction.sql';
@@ -263,6 +271,88 @@ export class StatementDisclosureDeniedError extends Error {}
 export class StatementDisclosureNotFoundError extends Error {}
 export class StatementDisclosureConflictError extends Error {}
 
+export type StatementConsentActions =
+  | { state: 'available'; disclosed: boolean; operations: ('statement.disclose' | 'statement.retract')[] }
+  | { state: 'refused' | 'terminal' | 'unavailable' };
+
+async function targetOwnedBy(client: PoolClient, target: string, account: string) {
+  const agents = await accountAgentsForSubjects(client, [target]);
+  return agents.get(target)?.account === account;
+}
+
+/** Consent commands use Global proposal authority and the current owner of the exact target. */
+export async function readStatementConsentActions(
+  pool: Pool,
+  access: Access,
+  actor: Actor,
+  candidate: string,
+  address: { subject: string; property: string; target?: string; sameAs?: string; key?: string },
+  deadline: number,
+  clock?: () => Date,
+): Promise<StatementConsentActions> {
+  const route = routeOf(candidate);
+  if (
+    actor.kind !== 'account' ||
+    route === null ||
+    routeOf(address.subject) === null ||
+    (address.target && address.sameAs) ||
+    (address.key && !address.target)
+  )
+    return { state: 'refused' };
+
+  try {
+    const accessContext = { pool, deadline };
+    const [contextRead, propose] = await Promise.all([
+      accessCheck(access, actor, 'context:read', globalContextAnchor.resource, accessContext),
+      accessCheck(access, actor, 'statement:propose', globalContextAnchor.resource, accessContext),
+    ]);
+    return await withReadTransaction(
+      pool,
+      async (client): Promise<StatementConsentActions> => {
+        const time = await mintReadTime(client, clock, pool);
+        try {
+          if (
+            !(await globalContextAnchor.validate(client, time)) ||
+            !(await contextRead(client, time)) ||
+            !(await propose(client, time))
+          )
+            return { state: 'refused' };
+
+          const row = await readDisclosure.run(client, { route, candidate_id: candidate });
+          if (!row || row.subject_id !== address.subject || row.property !== address.property)
+            return { state: 'refused' };
+          const pinned = await readRelease(client, row.release);
+          if (!pinned) return { state: 'unavailable' };
+          const property = pinned.properties[address.property];
+          if (
+            property?.disclosure !== 'sourceOrConsent' ||
+            relationSlotForApi(address.subject, address.property, property.relation, address) !== row.slot_id ||
+            !(await targetOwnedBy(client, row.target_id, actor.accountId))
+          )
+            return { state: 'refused' };
+
+          const retraction = await readRetraction.run(client, {
+            route,
+            subject_id: row.subject_id,
+            candidate_id: candidate,
+          });
+          if (retraction) return { state: 'terminal' };
+          return {
+            state: 'available',
+            disclosed: row.disclosed,
+            operations: row.disclosed ? ['statement.retract'] : ['statement.disclose', 'statement.retract'],
+          };
+        } finally {
+          releaseOperationalTime(time);
+        }
+      },
+      deadline,
+    );
+  } catch {
+    return { state: 'unavailable' };
+  }
+}
+
 /** Target-account consent and its terminal retraction share receipt and ownership checks. */
 export async function changeStatementDisclosure(
   pool: Pool,
@@ -302,8 +392,8 @@ export async function changeStatementDisclosure(
     async (tx, { transactionId }) => {
       const row = await readDisclosure.run(tx, { route, candidate_id: options.candidate });
       if (!row) throw new StatementDisclosureNotFoundError();
-      const agents = await accountAgentsForSubjects(tx, [row.target_id]);
-      if (agents.get(row.target_id)?.account !== options.actor.accountId) throw new StatementDisclosureDeniedError();
+      if (!(await targetOwnedBy(tx, row.target_id, options.actor.accountId)))
+        throw new StatementDisclosureDeniedError();
       const priorRetraction = await readRetraction.run(tx, {
         route,
         subject_id: row.subject_id,

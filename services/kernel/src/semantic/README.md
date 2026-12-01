@@ -787,6 +787,12 @@ The work is bounded by the existing page limit (1–100) and at most two address
 redirects also revalidate the original after reading the survivor. Account candidate responses use `private, no-store`;
 anonymous payloads and `no-cache` caching stay unchanged.
 
+The consent page reads `GET /v1/statements/:id/consent` with the exact source Subject, property and relation slot.
+It returns private, non-cacheable action advice for the current target owner with native Global proposal authority.
+A result can permit disclosure and retraction, limit an already disclosed assertion to retraction, or report a
+terminal retraction. Refused and temporarily unavailable responses carry no candidate or target details. The
+commands independently recheck current authority and retain their existing receipt semantics.
+
 The consent adapter and screen use only this identity and pinned property labels for the private assertion, with
 `pickText` locale fallback. Missing names are explicitly unavailable, with reload before fresh confirmation;
 this is a display guard, not a new native permission. Retraction retains its native owner admission and exact-key

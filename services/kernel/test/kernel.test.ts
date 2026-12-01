@@ -510,6 +510,7 @@ const typed = [
   'GET /v1/libraryPins',
   'PUT /v1/libraryPins/:collectionId',
   'DELETE /v1/libraryPins/:collectionId',
+  'GET /v1/statements/:id/consent',
   'POST /v1/statements/:id/disclose',
   'POST /v1/statements/:id/retract',
   'GET /v1/subjects/:id/reactions',

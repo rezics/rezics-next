@@ -11,6 +11,7 @@ import {
 import { correctTerms, termRevision, StaleTermsRevisionError } from '../terms.ts';
 import {
   changeStatementDisclosure,
+  readStatementConsentActions,
   readStatementAs,
   StatementDisclosureConflictError,
   StatementDisclosureDeniedError,
@@ -3028,6 +3029,59 @@ function subjectRoutes(
           }
           return candidateError(error);
         }
+      },
+    )
+    .get(
+      '/v1/statements/:id/consent',
+      {
+        params: t.Object({ id: t.String({ format: 'uuid' }) }),
+        query: t.Object(
+          {
+            subject: t.String({ format: 'uuid' }),
+            property: t.String({ minLength: 1, maxLength: 256 }),
+            target: t.Optional(t.String({ format: 'uuid' })),
+            sameAs: t.Optional(t.String({ minLength: 1, maxLength: 2048 })),
+            key: t.Optional(t.String({ format: 'uuid' })),
+          },
+          { additionalProperties: false },
+        ),
+        response: {
+          200: withHeaders(
+            t.Object(
+              {
+                state: t.Union([
+                  t.Literal('available'),
+                  t.Literal('refused'),
+                  t.Literal('terminal'),
+                  t.Literal('unavailable'),
+                ]),
+                disclosed: t.Optional(t.Boolean()),
+                operations: t.Optional(
+                  t.Array(t.Union([t.Literal('statement.disclose'), t.Literal('statement.retract')]), {
+                    minItems: 1,
+                    uniqueItems: true,
+                  }),
+                ),
+              },
+              { additionalProperties: false },
+            ),
+            { 'cache-control': t.Literal('private, no-store') },
+          ),
+          ...listingErrors(),
+        },
+        detail: {
+          operationId: 'statement.consent_actions',
+          'x-action': 'subject:read',
+          'x-exposure': 'public',
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      async ({ params, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') return { state: 'refused' as const };
+        return admission.run('normal', job, () =>
+          readStatementConsentActions(pool, access(), actor, params.id, query, job.deadline, clock),
+        );
       },
     )
     .post(
