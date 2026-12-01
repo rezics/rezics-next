@@ -1298,9 +1298,12 @@ admitted input generation, including the old generation retained by Mapping afte
 native Mapping transaction for an affected original. For an unaffected original, it repeats the released Source
 and published control observations and applies Semantic's normal mapping classifier. The Source owner rechecks
 the copied job claim, complete capture, generation and exact plan frontier before committing that key and its
-mapping evidence digest. The working generation stays held by the exact local Source attempt. Foreign RAW
-exhaustion leaves the manifest pending. Serving, receiving and fixed participant completion still require
-their own native role proofs.
+mapping evidence digest. The working generation stays held by the exact local Source attempt. After RAW
+exhaustion, an independent bounded traversal starts again from the original retained OLD and RAW sources.
+It compares each remapped key and its exact expected effects and reference or Label absence, then matches the
+complete frontier. The Source home commits the matching readback, manifest seal and native transaction together.
+The native page reader rechecks the pending claim and reads only the exact committed matching seal.
+Job-home receiving, serving and fixed participant completion still require their own native role proofs.
 
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page

@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
+import {
+  SEARCH_RECEIVING_ROLE_CAPTURE,
+  SEARCH_RECEIVING_ROLE_SEEK,
+} from './contract/identity-search-statement-bounds.ts';
 
 const dimensions = (
   rows: number,
@@ -65,7 +69,13 @@ export const searchReceivingCaptureStatementCosts = Object.freeze(
             ? dimensions(1, 1, 1, 512, 1)
             : name === 'arm'
               ? dimensions(1, 1, 1, 1024, 0)
-              : dimensions(1, 1, 1, 256, 1),
+              : dimensions(
+                  SEARCH_RECEIVING_ROLE_SEEK.rows,
+                  SEARCH_RECEIVING_ROLE_SEEK.points,
+                  SEARCH_RECEIVING_ROLE_SEEK.statements,
+                  SEARCH_RECEIVING_ROLE_SEEK.bytes,
+                  SEARCH_RECEIVING_ROLE_SEEK.emptySeeks,
+                ),
     }),
   ),
 );
@@ -74,7 +84,13 @@ type OriginalRole = Readonly<{ account_id: string; role: string | null }>;
 type Basis = Readonly<{ locators: number; bytes: number }>;
 const fixed = dimensions(6, 6, 6, 2048, 3);
 // An inherited role also resolves one original position through at most three indexed native records.
-const role = dimensions(11, 13, 10, 3328, 8);
+const role = dimensions(
+  SEARCH_RECEIVING_ROLE_CAPTURE.rows,
+  SEARCH_RECEIVING_ROLE_CAPTURE.points,
+  SEARCH_RECEIVING_ROLE_CAPTURE.statements,
+  SEARCH_RECEIVING_ROLE_CAPTURE.bytes,
+  SEARCH_RECEIVING_ROLE_CAPTURE.emptySeeks,
+);
 // Only a distinct native origin adds another copy EOF, source EOF and write-basis lookup.
 // The planner's actually dispatched lookups are independently instrumented.
 const nativeOrigin = dimensions(3, 3, 3, 256, 3);
@@ -175,7 +191,7 @@ function basisCost(basis: Basis): WorkDimensions {
  */
 export async function prepareSearchReceivingCaptures(
   client: PoolClient,
-  reserve: (cost: WorkDimensions) => void,
+  reserve: (cost: WorkDimensions, store: string, phase: string) => void,
 ): Promise<void> {
   let after = '0';
   for (;;) {
@@ -201,10 +217,10 @@ export async function prepareSearchReceivingCaptures(
       original = job.rows[0]?.recorded_transaction_id ?? null;
     }
     if (!original) throw unavailable('original job transaction is absent');
-    reserve(fixed);
-    reserve(originControl);
+    reserve(fixed, store, 'capture control');
+    reserve(originControl, store, 'origin bookkeeping');
     const transactions = [...new Set([original, native].filter((id): id is string => id !== null))];
-    if (transactions.length === 2) reserve(nativeOrigin);
+    if (transactions.length === 2) reserve(nativeOrigin, store, 'distinct native origin');
     let copies = 0,
       sources = 0;
     let copyIdentity = emptyIdentity,
@@ -215,7 +231,7 @@ export async function prepareSearchReceivingCaptures(
     // support/copy closure; it must not discard an explicitly registered copy.
     const origins = new Map<string, Set<string>>();
     const retainOrigin = (row: OriginalRole, transaction: string, copy = false) => {
-      reserve(originMemory);
+      reserve(originMemory, store, 'role bookkeeping');
       const locatorKey = JSON.stringify([row.account_id, row.role]);
       const previous = origins.get(locatorKey);
       if (!copy && previous !== undefined && !previous.has(transaction))
@@ -241,7 +257,7 @@ export async function prepareSearchReceivingCaptures(
         ).rows[0];
         if (!row) break;
         if (!row.role) throw unavailable('original copy role is not a legal erasure locator role');
-        reserve(role);
+        reserve(role, store, transaction === original ? 'original copy role' : 'native copy role');
         retainOrigin(row, transaction, true);
         copyIdentity = appendIdentity(copyIdentity, 'copy', transaction, row);
         copies++;
@@ -259,7 +275,7 @@ export async function prepareSearchReceivingCaptures(
         ).rows[0];
         if (!row) break;
         if (!row.role) throw unavailable('original source role is not a legal erasure locator role');
-        reserve(role);
+        reserve(role, store, transaction === original ? 'original source role' : 'native source role');
         retainOrigin(row, transaction);
         sourceIdentity = appendIdentity(sourceIdentity, 'source', transaction, row);
         sources++;
@@ -277,7 +293,8 @@ export async function prepareSearchReceivingCaptures(
       const basis = row
         ? { locators: (row.actor ? 2 : 0) + (row.delegated ? 3 : 0), bytes: row.requested_bytes }
         : null;
-      if (basis) reserve(basisCost(basis));
+      if (basis)
+        reserve(basisCost(basis), store, transaction === original ? 'original write basis' : 'native write basis');
       bases.push(basis);
     }
     const [basis, nativeBasis] = bases;

@@ -190,7 +190,7 @@ export const foreignIdentityGenerationHoldSQL = `EXISTS (
     JOIN core.partition own ON own.partition_no=n.partition_no AND own.epoch=n.epoch
       AND own.position>=n.position AND own.write_state='active' AND own.moved_to IS NULL
     WHERE (p.route,p.collection_id,p.plan_key)=(g.route,g.collection_id,g.basis->>'identityPlan')
-      AND p.generation=g.generation AND p.state='building'
+      AND p.generation=g.generation AND p.state IN ('building','sealed')
   )`;
 const identityGenerationHold = `CASE WHEN g.basis ? 'identityPlan' THEN ${foreignIdentityGenerationHoldSQL} ELSE EXISTS (
     SELECT 1 FROM library.identity_scope_plan p

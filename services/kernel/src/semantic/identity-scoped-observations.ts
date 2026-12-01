@@ -36,6 +36,7 @@ import type { NativePublicOutputApplication } from '../library/contract/native-p
 import { requireLibraryDomain } from '../library/domain-binding.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
+import type { ForeignLibraryPlanClaim } from '../library/identity-native-planner-types.ts';
 import type * as S from './identity-scope-types.ts';
 import type { PublicIdentityOutputCapture } from './identity-public-output-types.ts';
 import {
@@ -1597,6 +1598,31 @@ export function createIdentityScopedObservations(
       sourceIdentity: identity as NativeSourceIdentity,
       scope: input.key.scopeId,
     };
+    const source = identityScopeAddress(input.key);
+    const foreign = source.partition !== identityJobPartition(input.job);
+    const logicalPlanner =
+      identity.scope === 'private_builtin' &&
+      identity.incarnation === `${identity.collectionId}:everything` &&
+      input.key.scopeId === 'collection-source' &&
+      !isPrepaidIdentitySourceConsumerMaintenance(pool);
+    const sourceRegistration = { key: source.source, registration: row.registration, captureId: row.capture_id };
+    let foreignClaim: ForeignLibraryPlanClaim | undefined;
+    if (foreign) {
+      if (!logicalPlanner) return pending();
+      const { readPendingLibrarySourceClaim } = await import('./identity-pending-library-source.ts');
+      const released = await budget.compose((allowance) =>
+        readPendingLibrarySourceClaim(pool, {
+          ...nativeKey,
+          ...sourceRegistration,
+          attempt: input.attempt,
+          allowance,
+          deadline: input.deadline,
+        }),
+      );
+      charge(measured, released.work);
+      if (!released.claim) return pending();
+      foreignClaim = { sourceRegistration, pendingSourceClaim: released.claim };
+    }
     const validProgress =
       progress &&
       progress.source_generation === identity.generation &&
@@ -1604,42 +1630,25 @@ export function createIdentityScopedObservations(
       same(progress.attempt, input.attempt);
     const after = validProgress ? progress.after_key : null;
     const page = await budget.compose((allowance) =>
-      readLibraryScopeEffectsPage(pool, { ...nativeKey, after, limit: 1, allowance, deadline: input.deadline }),
+      readLibraryScopeEffectsPage(pool, {
+        ...nativeKey,
+        after,
+        limit: 1,
+        allowance,
+        deadline: input.deadline,
+        ...(foreignClaim ? { foreignClaim } : {}),
+      }),
     );
     charge(measured, page.work);
     // Never consume an unsealed prefix: it could omit an earlier newly enrolled selection.
     if (page.status !== 'sealed') {
-      if (
-        advanceLogicalPlan &&
-        identity.scope === 'private_builtin' &&
-        identity.incarnation === `${identity.collectionId}:everything` &&
-        input.key.scopeId === 'collection-source' &&
-        !isPrepaidIdentitySourceConsumerMaintenance(pool)
-      ) {
-        const source = identityScopeAddress(input.key);
-        const sourceRegistration = { key: source.source, registration: row.registration, captureId: row.capture_id };
-        let pendingSourceClaim;
-        if (source.partition !== identityJobPartition(input.job)) {
-          const { readPendingLibrarySourceClaim } = await import('./identity-pending-library-source.ts');
-          const released = await budget.compose((allowance) =>
-            readPendingLibrarySourceClaim(pool, {
-              ...nativeKey,
-              ...sourceRegistration,
-              attempt: input.attempt,
-              allowance,
-              deadline: input.deadline,
-            }),
-          );
-          charge(measured, released.work);
-          if (!released.claim) return pending();
-          pendingSourceClaim = released.claim;
-        }
+      if (advanceLogicalPlan && logicalPlanner) {
         const { advanceLibraryIdentityNativePlan } = await import('../library/identity-native-planner.ts');
         const planned = await budget.compose((allowance) =>
           advanceLibraryIdentityNativePlan(pool, {
             ...nativeKey,
             sourceRegistration,
-            ...(pendingSourceClaim ? { pendingSourceClaim } : {}),
+            ...(foreignClaim ? { pendingSourceClaim: foreignClaim.pendingSourceClaim } : {}),
             allowance,
             deadline: input.deadline,
             limit: 1,
@@ -1649,6 +1658,9 @@ export function createIdentityScopedObservations(
       }
       return pending();
     }
+    // Foreign receiving has to retain the original pending Source receipt independently.
+    // Updating generic completion progress here would unbind its native transaction.
+    if (foreign) return pending();
     if (
       !same(page.seal.key, nativeKey) ||
       !page.seal.generation ||
