@@ -37,7 +37,6 @@ export declare function selectHostedCatalogue(deps: HostedDependencies, catalogu
     }>;
 }>;
 export declare function readHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedCatalogueReadSelection, context: ReadContext, releaseAuthor?: string): Promise<{
-    currentReleaseAt?: string;
     value: {
         catalogueId: string;
         revisionId: string;
@@ -50,6 +49,7 @@ export declare function readHostedCatalogue(deps: HostedDependencies, catalogueI
         epoch: number;
         position: bigint;
     }>[];
+    currentReleaseAt?: string;
 }>;
 /**
  * Read the inclusive Part path of an exact retained release. The owner selects

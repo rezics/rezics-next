@@ -64,6 +64,21 @@ export declare class StatementDisclosureNotFoundError extends Error {
 }
 export declare class StatementDisclosureConflictError extends Error {
 }
+export type StatementConsentActions = {
+    state: 'available';
+    disclosed: boolean;
+    operations: ('statement.disclose' | 'statement.retract')[];
+} | {
+    state: 'refused' | 'terminal' | 'unavailable';
+};
+/** Consent commands use Global proposal authority and the current owner of the exact target. */
+export declare function readStatementConsentActions(pool: Pool, access: Access, actor: Actor, candidate: string, address: {
+    subject: string;
+    property: string;
+    target?: string;
+    sameAs?: string;
+    key?: string;
+}, deadline: number, clock?: () => Date): Promise<StatementConsentActions>;
 /** Target-account consent and its terminal retraction share receipt and ownership checks. */
 export declare function changeStatementDisclosure(pool: Pool, options: {
     candidate: string;
