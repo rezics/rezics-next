@@ -1,6 +1,5 @@
-import { CollectionLayoutSelect } from './collection-layout-select';
-import { FilteredLibraryRemovalControl } from './bulk-filtered-library-removal-view';
-import { CollectionFilteredStatus } from './bulk-filtered-status-view';
+import { CollectionReadingToolbar } from './collection-reading-toolbar';
+import { CollectionFilteredActions } from './collection-filtered-actions';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -14,13 +13,12 @@ import { PinControlView, usePinControlActions } from './pin-control';
 import { LibraryNavigation } from './library-nav';
 import { useCurrentLibraryNavigation } from './pins-current';
 import { FollowTargetControl } from './follow-target-control';
-import { CollectionReadActions, CollectionReadMembers } from './collection-page';
+import { CollectionReadActions, CollectionReadMembers } from './collection-reading';
 import { CollectionMembersStatus } from './collection-members-status';
 import { collectionComparisonHref } from './collection-comparison/model';
 import { collectionViewerProjection } from './collection-viewer/model';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionHeader } from './collection-header';
-import { BulkFilteredAdd } from './bulk-filtered-add-view';
 import { isOrdinarySavedQuery, RuleEditLink, savedQueryResultsAddress } from './saved-query-results';
 import { admitsCollectionOperation } from './collection-records';
 import { CollectionAccessState } from './collection-access';
@@ -384,12 +382,6 @@ function DynamicCollectionPageLifetime({
               ? m.library_dynamic_retry_ready()
               : null}
         </p>
-        <CollectionLayoutSelect
-          value={layout ?? 'list'}
-          href={(next) =>
-            savedQueryResultsAddress(locale, current.id, current.cursor, search, { layout: next, returnTo })
-          }
-        />
         {current.cursorRestarted ? <p role="status">{m.library_collections_cursor_reset()}</p> : null}
         {saved && viewerId && current.curatorAccountId === viewerId ? (
           <DynamicRuleResultsReview
@@ -400,26 +392,27 @@ function DynamicCollectionPageLifetime({
             {...(propsReadRule === undefined ? {} : { read: propsReadRule })}
           />
         ) : null}
-        <SavedFilterReviewScopeBoundary key={observation} scope={reviewScope}>
-          {current.filterProperties && current.filterParams ? (
-            <CollectionFilters
-              id={current.id}
-              type={current.filterType}
-              properties={current.filterProperties}
-              params={current.filterParams}
-              {...(current.filterReleaseKey ? { filterReleaseKey: current.filterReleaseKey } : {})}
-              viewerKey={viewerId ?? 'anonymous'}
-            />
-          ) : (
-            <SavedFilterReviewEntry />
-          )}
-        </SavedFilterReviewScopeBoundary>
-        <FilteredLibraryRemovalControl
-          key={`remove:${observation}`}
-          source={{ id: current.id, ...(current.filter === undefined ? {} : { filter: current.filter }) }}
-          boundary={JSON.stringify([current.visibility, current.cursor, search])}
-          eligible={membersReady && !current.filterIgnored?.length}
-        />
+        <CollectionReadingToolbar
+          value={layout ?? 'list'}
+          href={(next) =>
+            savedQueryResultsAddress(locale, current.id, current.cursor, search, { layout: next, returnTo })
+          }
+        >
+          <SavedFilterReviewScopeBoundary key={observation} scope={reviewScope}>
+            {current.filterProperties && current.filterParams ? (
+              <CollectionFilters
+                id={current.id}
+                type={current.filterType}
+                properties={current.filterProperties}
+                params={current.filterParams}
+                {...(current.filterReleaseKey ? { filterReleaseKey: current.filterReleaseKey } : {})}
+                viewerKey={viewerId ?? 'anonymous'}
+              />
+            ) : (
+              <SavedFilterReviewEntry />
+            )}
+          </SavedFilterReviewScopeBoundary>
+        </CollectionReadingToolbar>
         <CollectionFilterFeedback
           id={current.id}
           {...(current.filter === undefined ? {} : { filter: current.filter })}
@@ -429,20 +422,22 @@ function DynamicCollectionPageLifetime({
           empty={membersReady && current.members.length === 0}
           emptyWindow={laterPage || Boolean(current.next)}
           emptyLabel={empty}
+          addressRejected={incompleteFilter}
+          clearHref={savedQueryResultsAddress(
+            locale,
+            current.id,
+            undefined,
+            current.filterType && !current.filterIgnored?.includes('type') ? { type: current.filterType } : {},
+            { layout, returnTo },
+          )}
           {...(current.unavailable !== undefined ? { unavailable: current.unavailable } : {})}
         />
-        <BulkFilteredAdd
-          key={`add:${observation}`}
-          source={{ id: current.id, ...(current.filter === undefined ? {} : { filter: current.filter }) }}
-          address={JSON.stringify([current.id, current.cursor, search, queryKey])}
-          disabled={!membersReady || (current.filterIgnored?.length ?? 0) > 0}
-          isCurrent={() => active.current}
-        />
-        <CollectionFilteredStatus
-          key={`status:${observation}`}
+        <CollectionFilteredActions
+          key={observation}
           page={current}
           address={JSON.stringify([current.id, current.cursor, search, queryKey])}
-          ready={membersReady}
+          removalBoundary={JSON.stringify([current.visibility, current.cursor, search])}
+          readReady={membersReady}
           isCurrent={() => active.current}
         />
         {current.preparing ? (
@@ -471,23 +466,6 @@ function DynamicCollectionPageLifetime({
               );
             }}
           />
-        ) : null}
-        {incompleteFilter || current.filterStatus === 'unsupported' || current.filterStatus === 'failed' ? (
-          <div className="min-w-0 space-y-2">
-            {incompleteFilter ? <p role="alert">{m.collection_filter_address_rejected()}</p> : null}
-            <a
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-              href={savedQueryResultsAddress(
-                locale,
-                current.id,
-                undefined,
-                current.filterType && !current.filterIgnored?.includes('type') ? { type: current.filterType } : {},
-                { layout, returnTo },
-              )}
-            >
-              {m.collection_filter_clear()}
-            </a>
-          </div>
         ) : null}
         {current.unavailable || (current.preparing && retries >= 3) || explicitRetry ? (
           <div className="min-w-0 space-y-2" aria-busy={retrying}>

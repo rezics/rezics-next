@@ -9,6 +9,7 @@ import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { discoveryMessage } from './discovery-results';
+import { ResultEmptyState } from './result-empty-state';
 import { type ReleaseSearchState } from './release-search-query';
 import { ReleaseSearchFormView } from './release-criteria-form';
 import {
@@ -113,11 +114,7 @@ export function ReleaseSearchPage({
             )}
           </div>
         )}
-        {pageEmpty && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.release_search_page_empty({}, options)}
-          </p>
-        )}
+        {pageEmpty && <ResultEmptyState locale={locale} title={m.release_search_page_empty({}, options)} />}
         {page && page.status === 'preparing' && (
           <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
             {discoveryMessage('preparing', locale)}
@@ -145,9 +142,7 @@ export function ReleaseSearchPage({
           </ul>
         )}
         {page && page.status === 'ready' && page.groups.length === 0 && next === null && !parsed?.search.cursor && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.search_no_results({}, options)}
-          </p>
+          <ResultEmptyState locale={locale} />
         )}
         {page && page.status === 'ready' && (page.groups.length > 0 || parsed?.search.cursor) && next === null && (
           <p role="status" className="text-sm text-muted-foreground">

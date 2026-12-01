@@ -2,6 +2,8 @@ import { CheckIcon, EllipsisIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
+  useId,
+  useRef,
   useSyncExternalStore,
   type ComponentProps,
   type ComponentType,
@@ -17,6 +19,7 @@ import { Checkbox } from '../shadcn/checkbox.tsx';
 import { Field } from '../shadcn/field.tsx';
 import { Menu, type MenuEntry } from './menu.tsx';
 import { Cover, coverRadius, listPresentationForCover, type CoverProps, type CoverRatio } from './cover.tsx';
+import { CoverRowControls, type CoverRowNavigation } from './cover-row-navigation.tsx';
 import { coverWidths, defaultCoverRatio, ratioValue } from './cover-model.ts';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from './content-item.tsx';
 import { independentControlsClassName } from './content-interaction.ts';
@@ -328,6 +331,8 @@ const coverRowDensityClasses: Record<CoverDensity, string> = {
   medium: '[&>*]:w-[calc((100%-1rem)/3)] sm:[&>*]:w-[7.5rem]',
   large: '[&>*]:w-[calc((100%-0.5rem)/2)] sm:[&>*]:w-[9rem]',
 };
+const coverRowContainerClasses =
+  'gap-3 @md:gap-4 [&>*]:basis-[44%] @md:[&>*]:basis-[calc((100%_-_2rem)/3)] @xl:[&>*]:basis-[calc((100%_-_3rem)/4)] @3xl:[&>*]:basis-[calc((100%_-_4rem)/5)] @5xl:[&>*]:basis-[calc((100%_-_5rem)/6)]';
 
 function scrollToCoverRowEdge(event: KeyboardEvent<HTMLDivElement>) {
   const row = event.currentTarget;
@@ -356,27 +361,51 @@ export function CoverRow({
   label,
   role = 'region',
   density = 'medium',
+  layout = 'density',
+  navigation,
   children,
 }: {
   ratio: CoverRatio;
   label: string;
   role?: 'region' | 'group';
   density?: CoverDensity;
+  layout?: 'density' | 'container';
+  navigation?: CoverRowNavigation;
   children: ReactNode;
 }) {
+  const rowId = useId();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const row = (
+    <div
+      ref={rowRef}
+      role={role}
+      aria-label={label}
+      tabIndex={0}
+      data-slot="cover-row"
+      id={navigation ? rowId : undefined}
+      onKeyDown={scrollToCoverRowEdge}
+      className={cn(
+        'flex min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-ring [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:snap-start',
+        coverRadius,
+        layout === 'container' ? coverRowContainerClasses : ['gap-2', coverRowDensityClasses[density]],
+      )}
+    >
+      {children}
+    </div>
+  );
+  const controls = navigation && <CoverRowControls {...navigation} rowRef={rowRef} rowId={rowId} />;
   return (
     <RatioContext.Provider value={ratio}>
       <DensityContext.Provider value={density}>
-        <div
-          role={role}
-          aria-label={label}
-          tabIndex={0}
-          onKeyDown={scrollToCoverRowEdge}
-          data-slot="cover-row"
-          className={`flex min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain ${coverRadius} focus-visible:outline-2 focus-visible:outline-ring ${coverRowDensityClasses[density]} [&>*]:shrink-0 [&>*]:snap-start`}
-        >
-          {children}
-        </div>
+        {navigation || layout === 'container' ? (
+          <div className="@container min-w-0 space-y-2">
+            {navigation?.placement === 'before' && controls}
+            {row}
+            {navigation && navigation.placement !== 'before' && controls}
+          </div>
+        ) : (
+          row
+        )}
       </DensityContext.Provider>
     </RatioContext.Provider>
   );
@@ -404,6 +433,7 @@ export function CoverPreview({ ratio, label, children }: { ratio: CoverRatio; la
           role="list"
           aria-label={label}
           tabIndex={narrow ? 0 : undefined}
+          onKeyDown={narrow ? scrollToCoverRowEdge : undefined}
           data-slot="cover-preview"
           className={cn(
             'grid min-w-0 gap-2',

@@ -1,13 +1,10 @@
 import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collection-applications';
 import { cn } from '@rezics/ui/utils';
-import { CollectionLayoutSelect } from './collection-layout-select';
+import { CollectionReadingToolbar } from './collection-reading-toolbar';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionEditReview } from './showcase-collection/edit-review';
 import { collectionComparisonHref } from './collection-comparison/model';
-import type { CollectionComparisonDefinitions } from './collection-comparison/model';
-import { useCollectionComparisonReturn } from './collection-comparison/return';
-import { FilteredLibraryRemovalControl } from './bulk-filtered-library-removal-view';
-import { CollectionFilteredStatus } from './bulk-filtered-status-view';
+import { CollectionFilteredActions } from './collection-filtered-actions';
 import { collectionTextIssue } from './collection-text-input';
 import {
   batchRemoveCollectionMembers,
@@ -32,28 +29,17 @@ import {
 import { CollectionTransferReceiptPanel } from './collection-transfer-receipt';
 import { CollectionTransferReviewPanel } from './collection-transfer-review';
 import { CollectionAddMembers } from './collection-add-members';
-import {
-  CollectionMemberOccurrenceDetails,
-  CollectionMemberSummary,
-  CollectionMemberActionEvidence,
-  collectionPositionScopeMessage,
-  type CollectionMemberShare,
-  type CollectionReadMember,
-} from './collection-member-details';
+import type { CollectionReadMember } from './collection-member-details';
+import { CollectionReadActions, CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import {
   collectionPageIsFiltered,
   collectionPositionScope,
-  collectionPositionScopeFromAddress,
   collectionReadingPageKey,
 } from './collection-public-reading/position';
-import type { CollectionPositionScope } from './collection-public-reading/position';
 import { CollectionHeader } from './collection-header';
 import { CollectionPrivateCopy } from './collection-private-copy-view';
 import { collectionPrivateCopyLabels } from './collection-private-copy-labels';
 import { ResourceAccessLink } from '../accounts/resource-access/link';
-import { CoverGrid } from '@rezics/ui/cover-card';
-import { Menu, type MenuEntry } from '@rezics/ui/menu';
-import { MemberReadingItem, MemberReadingDetail } from '@rezics/ui/list-presentation';
 import { CollectionMembersStatus } from './collection-members-status';
 import {
   AlertDialog,
@@ -68,16 +54,7 @@ import {
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session';
@@ -86,7 +63,6 @@ import {
   type CollectionAdmission,
   type CollectionOperation,
 } from './collection-current-admission';
-import { coverSrc } from '../media/cover-src';
 import { subjectHref } from '../subject/subject-href';
 import { pageText } from '../features/pages/shared';
 import { libraryTitleValue } from './title';
@@ -106,13 +82,7 @@ import { LibraryNavigationNotice, libraryNavigationMenuEntries } from './library
 import { useCurrentLibraryNavigation } from './pins-current';
 import { PinControlNotice, usePinControlActions } from './pin-control';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
-import { EllipsisIcon, Share2Icon } from 'lucide-react';
-import {
-  collectionMemberRatio,
-  collectionPageAddress,
-  reorderCollectionMembers,
-  type CollectionListPresentations,
-} from './collection-presentation';
+import { collectionPageAddress, reorderCollectionMembers } from './collection-presentation';
 import { FollowTargetControl } from './follow-target-control';
 import { CollectionExport } from './collection-export';
 import {
@@ -121,10 +91,7 @@ import {
   collectionViewerFactForMember,
   collectionViewerHasPersonalAction,
   collectionViewerProjection,
-  completedBookPositions,
-  type CollectionViewerProjection,
 } from './collection-viewer/model';
-import { BulkFilteredAdd } from './bulk-filtered-add-view';
 import {
   BulkOccurrenceRemoveJourney,
   bulkOccurrenceRemoveRestoreAvailable,
@@ -1811,7 +1778,11 @@ function CollectionPageLifetime({
         ) : null}
 
         {!editing ? (
-          <div data-slot="collection-toolbar" className="flex min-w-0 items-center justify-between gap-2">
+          <CollectionReadingToolbar
+            value={layout}
+            href={(next) => collectionViewAddress(page.id, next, cursor, search)}
+            onValueChange={onLayoutChange}
+          >
             {page.filterProperties && page.filterParams ? (
               <CollectionFilters
                 id={page.id}
@@ -1822,12 +1793,7 @@ function CollectionPageLifetime({
                 viewerKey={session.state === 'signed-in' ? (session.subject ?? 'signed-in') : 'anonymous'}
               />
             ) : null}
-            <CollectionLayoutSelect
-              value={layout}
-              href={(next) => collectionViewAddress(page.id, next, cursor, search)}
-              onValueChange={onLayoutChange}
-            />
-          </div>
+          </CollectionReadingToolbar>
         ) : null}
         <CollectionFilterFeedback
           id={page.id}
@@ -2535,29 +2501,13 @@ function CollectionPageLifetime({
             actions={
               <>
                 {filteredOccurrenceActions}
-                <BulkFilteredAdd
-                  source={{ id: page.id, ...(page.filter === undefined ? {} : { filter: page.filter }) }}
-                  address={JSON.stringify([page.id, cursor, search, queryKey])}
-                  disabled={
-                    page.filterStatus !== undefined ||
-                    (page.filterIgnored?.length ?? 0) > 0 ||
-                    (page.memberState ?? 'ready') !== 'ready'
-                  }
-                  isCurrent={() => admission.retained() && (sourceCurrent?.() ?? true)}
-                />
-                <FilteredLibraryRemovalControl
-                  source={{ id: page.id, ...(page.filter === undefined ? {} : { filter: page.filter }) }}
-                  boundary={JSON.stringify([page.visibility, cursor, search, queryKey])}
-                  eligible={
-                    (page.memberState ?? 'ready') === 'ready' && !page.filterStatus && !page.filterIgnored?.length
-                  }
-                  isCurrent={() => isCurrent()}
-                />
-                <CollectionFilteredStatus
+                <CollectionFilteredActions
                   page={page}
                   address={JSON.stringify([page.id, cursor, search, queryKey])}
-                  ready={(page.memberState ?? 'ready') === 'ready'}
+                  removalBoundary={JSON.stringify([page.visibility, cursor, search, queryKey])}
+                  readReady={readPageReady}
                   isCurrent={() => admission.retained() && (sourceCurrent?.() ?? true)}
+                  isRemovalCurrent={() => isCurrent()}
                 />
               </>
             }
@@ -2580,328 +2530,5 @@ function CollectionPageLifetime({
         ) : null}
       </article>
     </div>
-  );
-}
-
-/** Native disclosures keep command owners mounted, including drafts and uncertain original intents. */
-export function CollectionReadingTools({ actions, details }: { actions: ReactNode; details: ReactNode }) {
-  return (
-    <div className="min-w-0 space-y-2 border-t border-border pt-3" data-collection-reading-tools>
-      <details className="min-w-0" data-collection-reading-disclosure="actions">
-        <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {m.collection_reading_bulk_actions()}
-        </summary>
-        <div className="min-w-0 space-y-4 pb-3 pt-2">{actions}</div>
-      </details>
-      <details className="min-w-0" data-collection-reading-disclosure="details">
-        <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {m.collection_reading_view_details()}
-        </summary>
-        <div className="min-w-0 pb-3 pt-2">{details}</div>
-      </details>
-    </div>
-  );
-}
-
-/** Current product actions only; missing Collection social producers never become pin/follow writes. */
-export function CollectionReadActions({
-  onShare,
-  entries = [],
-  primaryShare = true,
-}: {
-  primaryShare?: boolean;
-  onShare: () => void | Promise<void>;
-  entries?: MenuEntry[];
-}) {
-  return (
-    <>
-      {primaryShare ? (
-        <Button type="button" variant="outline" onClick={onShare}>
-          <Share2Icon aria-hidden="true" />
-          {m.library_collection_share()}
-        </Button>
-      ) : null}
-      {entries.length || !primaryShare ? (
-        <Menu
-          title={m.library_collection_actions()}
-          backLabel={m.library_collection_cancel()}
-          trigger={
-            <Button type="button" aria-label={m.library_collection_actions()} size="icon" variant="ghost">
-              <EllipsisIcon aria-hidden="true" />
-            </Button>
-          }
-          entries={
-            primaryShare
-              ? entries
-              : [{ type: 'item', label: m.library_collection_share(), onSelect: onShare }, ...entries]
-          }
-        />
-      ) : null}
-    </>
-  );
-}
-
-/** Read presentation is separate from the occurrence editor and performs no enrichment reads. */
-export function CollectionReadMembers<Member extends CollectionReadMember>({
-  members,
-  layout = 'list',
-  pageReady = true,
-  pageKey: suppliedPageKey,
-  positionScope: suppliedPositionScope,
-  presentationKind,
-  typeRatios,
-  listPresentations,
-  comparisonDefinitions,
-  currentHref,
-  returnSource,
-  admitInitialReturn,
-  onReferenceNavigate,
-  viewerProjection,
-  viewerActionHref,
-  collection,
-  shareMembers,
-  onCopy,
-}: {
-  members: readonly Member[];
-  layout?: 'grid' | 'list';
-  pageReady?: boolean;
-  pageKey?: string;
-  positionScope?: CollectionPositionScope;
-  presentationKind?: string | null | undefined;
-  typeRatios?: Readonly<Record<string, string>> | undefined;
-  listPresentations?: CollectionListPresentations | undefined;
-  comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
-  currentHref?: string | undefined;
-  returnSource?: object | undefined;
-  admitInitialReturn?: boolean | undefined;
-  onReferenceNavigate?: (() => void) | undefined;
-  viewerProjection?: CollectionViewerProjection;
-  viewerActionHref?: (member: Member) => string | undefined;
-  collection?: { builtinKind?: string | null };
-  shareMembers?: CollectionMemberShare | undefined;
-  onCopy: (member: Member) => void | Promise<void>;
-}) {
-  const locale = getLocale();
-  const pageKey = suppliedPageKey ?? collectionReadingPageKey(currentHref, currentHref ?? '/', 0, members);
-  const positionScope = suppliedPositionScope ?? collectionPositionScopeFromAddress(currentHref);
-  const completedPositions = completedBookPositions(pageReady ? viewerProjection : undefined, members);
-  const [finishedFilter, setFinishedFilter] = useState<{
-    pageKey: string;
-    source: object | undefined;
-    rows: Extract<CollectionViewerProjection, { state: 'current' }>['rows'];
-  }>();
-  const hideFinished =
-    pageReady &&
-    viewerProjection?.state === 'current' &&
-    finishedFilter !== undefined &&
-    finishedFilter.pageKey === pageKey &&
-    finishedFilter.source === returnSource &&
-    finishedFilter.rows === viewerProjection.rows;
-  useEffect(() => {
-    if (!hideFinished) setFinishedFilter(undefined);
-  }, [hideFinished]);
-  const { admitReferenceReturn, missingOccurrence } = useCollectionComparisonReturn(
-    members,
-    currentHref,
-    returnSource,
-    admitInitialReturn,
-    pageReady,
-  );
-  const detailId = useId();
-  const [selection, setSelection] = useState<{
-    key: string;
-    pageKey: string;
-    members: readonly Member[];
-    source: object | undefined;
-    locale: string;
-    layout: 'list' | 'grid';
-    opener: HTMLButtonElement;
-  }>();
-  const selectionCurrent =
-    selection &&
-    selection.pageKey === pageKey &&
-    selection.members === members &&
-    selection.source === returnSource &&
-    selection.locale === locale &&
-    selection.layout === layout &&
-    pageReady;
-  const selectedIndex = selectionCurrent
-    ? members.findIndex(
-        (member, index) => (member.id ? `occurrence:${member.id}` : `display-only:${index}`) === selection.key,
-      )
-    : -1;
-  const selected = selectedIndex >= 0 ? members[selectedIndex] : undefined;
-  useEffect(() => {
-    if (!selectionCurrent) {
-      // Replacement retires only focus still owned by the previous inspection.
-      if (selection && selection.opener.ownerDocument.activeElement === selection.opener) selection.opener.blur();
-      setSelection(undefined);
-    }
-  }, [selectionCurrent]);
-
-  const visibleMemberCount = members.length - (hideFinished ? completedPositions.size : 0);
-  const items = members.map((member, index) => {
-    if (hideFinished && completedPositions.has(index)) return null;
-    const subject = member.subject;
-    // Render-only keys never create native occurrence identity for a filtered projection.
-    const key = member.id ? `occurrence:${member.id}` : `display-only:${index}`;
-    const titleValue = subject?.label ? pageText(libraryTitleValue(subject.label), locale) : undefined;
-    const title = titleValue?.text || (subject ? m.subject_value_unlabelled() : m.library_subject_unavailable());
-    const presentation = subject && listPresentations?.[subject.type];
-    return (
-      <MemberReadingItem
-        key={key}
-        layout={layout}
-        {...(subject
-          ? {
-              href: collectionComparisonHref(subject.id, title, locale, currentHref, member.id),
-              cover: {
-                subject: { id: subject.id, title, types: [subject.type] },
-                cover: subject.cover,
-                src: coverSrc,
-                ratio: collectionMemberRatio(subject, typeRatios, listPresentations),
-                ...(presentation ? { listPresentation: presentation } : {}),
-              },
-            }
-          : {})}
-        title={title}
-        {...(titleValue?.lang ? { titleLang: titleValue.lang } : {})}
-        {...(member.id ? { occurrenceId: member.id } : {})}
-        occurrenceLabel={m.library_member_occurrence({ title, position: index + 1 })}
-        position={m.library_collection_position_on_page({ position: index + 1 })}
-        metadata={
-          <CollectionMemberSummary
-            member={member}
-            listPresentations={listPresentations}
-            comparisonDefinitions={comparisonDefinitions}
-          />
-        }
-        evidence={
-          layout === 'grid' ? (
-            <CollectionMemberActionEvidence
-              member={member}
-              viewerProjection={viewerProjection}
-              actionHref={viewerActionHref?.(member)}
-              collection={collection}
-            />
-          ) : null
-        }
-        detail={
-          selected && selectionCurrent && selection.key === key ? (
-            <MemberReadingDetail
-              key={`${pageKey}:${key}`}
-              id={detailId}
-              title={m.library_member_occurrence({ title, position: index + 1 })}
-              closeLabel={m.collection_reading_close()}
-              opener={selection.opener}
-              onClose={() => setSelection(undefined)}
-            >
-              {layout === 'list' && (
-                <CollectionMemberActionEvidence
-                  member={selected}
-                  viewerProjection={viewerProjection}
-                  actionHref={viewerActionHref?.(selected)}
-                  collection={collection}
-                />
-              )}
-              <CollectionMemberOccurrenceDetails
-                member={selected}
-                currentHref={currentHref}
-                listPresentations={listPresentations}
-                comparisonDefinitions={comparisonDefinitions}
-                share={shareMembers}
-                onCopy={onCopy}
-                onReferenceNavigate={(anchor) => {
-                  admitReferenceReturn(anchor);
-                  onReferenceNavigate?.();
-                }}
-              />
-            </MemberReadingDetail>
-          ) : null
-        }
-        detailId={detailId}
-        expanded={Boolean(selected && selection?.key === key)}
-        inspectLabel={m.collection_reading_inspect()}
-        onClose={() => setSelection(undefined)}
-        onInspect={(opener) => setSelection({ key, pageKey, members, source: returnSource, locale, layout, opener })}
-      />
-    );
-  });
-
-  const onReadNavigate = (event: MouseEvent<HTMLElement>) => {
-    const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
-    if (anchor && new URL(anchor.href).searchParams.has('via')) {
-      // The compact item owns the exact occurrence anchor independently of its opened detail.
-      admitReferenceReturn(anchor);
-      onReferenceNavigate?.();
-    }
-  };
-
-  if (!visibleMemberCount && !missingOccurrence && !completedPositions.size) return null;
-
-  return (
-    <section aria-label={m.library_collection_members()} data-slot="collection-reading-region" className="space-y-3">
-      {completedPositions.size > 0 && viewerProjection?.state === 'current' ? (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={hideFinished}
-            onChange={(event) => {
-              setFinishedFilter(
-                event.currentTarget.checked
-                  ? { pageKey, source: returnSource, rows: viewerProjection.rows }
-                  : undefined,
-              );
-              if (event.currentTarget.checked && completedPositions.has(selectedIndex)) setSelection(undefined);
-            }}
-          />
-          {m.library_collection_hide_finished_books()}
-        </label>
-      ) : null}
-      {hideFinished && !visibleMemberCount ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.library_collection_all_finished_hidden()}
-        </p>
-      ) : null}
-      {missingOccurrence ? (
-        <p role="status" data-collection-return="missing-occurrence" className="text-sm text-muted-foreground">
-          {m.library_collection_return_missing_occurrence()}
-        </p>
-      ) : null}
-      {visibleMemberCount ? (
-        <p data-slot="collection-reading-position-scope" className="text-sm text-muted-foreground">
-          {collectionPositionScopeMessage(positionScope)}
-        </p>
-      ) : null}
-      {visibleMemberCount === 0 ? null : layout === 'grid' ? (
-        <div
-          role="list"
-          className="min-w-0"
-          data-collection-members
-          data-collection-layout={layout}
-          onClickCapture={onReadNavigate}
-        >
-          <CoverGrid
-            ratio={collectionMemberRatio(
-              presentationKind ? { type: presentationKind } : null,
-              typeRatios,
-              listPresentations,
-            )}
-          >
-            {items}
-          </CoverGrid>
-        </div>
-      ) : (
-        <ul
-          className="min-w-0 divide-y divide-border [&_[data-slot=list-row]]:max-w-none [&_[data-slot=member-list-row-cover]]:max-w-[28vw] sm:[&_[data-slot=member-list-row-cover]]:max-w-none"
-          data-collection-members
-          data-collection-layout={layout}
-          onClickCapture={onReadNavigate}
-        >
-          {items}
-        </ul>
-      )}
-      {!selected && <div id={detailId} hidden />}
-    </section>
   );
 }

@@ -282,6 +282,7 @@ export const CorrectVolume: Story = {
     await expect(amount).toHaveValue('+196');
     await expectSelectValue(pages.getByRole('combobox', { name: m.correction_unit() }), '1');
     await expect(pages.getByRole('textbox', { name: m.correction_value() })).toHaveValue(mangaVolumeCitation);
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
     await userEvent.click(await enabled(canvas.getByRole('button', { name: m.facts_submit() })));
     await expect(await pages.findByText(m.correction_proposed())).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
@@ -347,6 +348,7 @@ export const StaleCorrection: Story = {
     await expect(pages.getByRole('textbox', { name: m.correction_value() })).toHaveValue(mangaVolumeCitation);
     await userEvent.clear(amount);
     await userEvent.type(amount, '+196');
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
     await userEvent.click(await enabled(canvas.getByRole('button', { name: m.facts_submit() })));
     const alert = await pages.findByRole('alert');
     await expect(alert).toBeVisible();
@@ -402,6 +404,7 @@ async function correctionFailure(canvasElement: HTMLElement, message: string) {
   const amount = await enabled(field.getByRole('textbox', { name: m.correction_amount() }));
   await userEvent.clear(amount);
   await userEvent.type(amount, '+196');
+  await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
   await userEvent.click(await enabled(canvas.getByRole('button', { name: m.facts_submit() })));
   await expect(await field.findByText(message)).toBeVisible();
   await expect(amount).toHaveValue('+196');

@@ -366,14 +366,12 @@ const structuredHtml =
   '<h2>First structured heading</h2><p>A <strong>formatted</strong> opening with a <a href="https://example.org/source">source</a>.</p><ul><li><p>First point</p></li><li><p>Second point</p></li></ul><table><tbody><tr><th><p>Column</p></th></tr><tr><td><p>Preserved cell</p></td></tr></tbody></table><pre><code>const draft = "unsaved";</code></pre>';
 
 async function mountComposer(fixture = port(), initialInput = input()) {
-  const risks: boolean[] = [];
   let activeInput = initialInput;
   let activePort = fixture.value;
   const content = () =>
     createElement(StudioWorkspace, {
       input: activeInput,
       port: activePort,
-      onDepartureRiskChange: (risk) => risks.push(risk),
     });
   const mounted = await mountAuthoringFixture(content());
   const { host } = mounted;
@@ -435,7 +433,11 @@ async function mountComposer(fixture = port(), initialInput = input()) {
     change,
     paste,
     insertText,
-    risks,
+    warnsOnBrowserDeparture: () => {
+      const event = new dom.window.Event('beforeunload', { cancelable: true });
+      dom.window.dispatchEvent(event);
+      return event.defaultPrevented;
+    },
     history: async (kind: 'historyUndo' | 'historyRedo') => {
       await act(async () => {
         const editor = field(m.studio_account_body());
@@ -514,7 +516,7 @@ test('real initial composer previews and creates one structured snapshot with al
   const v = await mountComposer(f);
   try {
     await v.fill();
-    expect(v.risks.at(-1)).toBe(true);
+    expect(v.warnsOnBrowserDeparture()).toBe(true);
     const editor = v.field(m.studio_account_body());
     await v.click(m.studio_workspace_preview());
     const preview = getByRole(v.form(), 'region', { name: m.studio_workspace_preview_region() });
@@ -565,7 +567,7 @@ test('real initial composer previews and creates one structured snapshot with al
     expect(acknowledged.querySelector('td')?.textContent).toBe('Preserved cell');
     expect(f.current()?.revision.exact.postId).toBe(postId);
     expect(f.current()?.revision.body).toEqual(command.body);
-    expect(v.risks.at(-1)).toBe(false);
+    expect(v.warnsOnBrowserDeparture()).toBe(false);
   } finally {
     await v.close();
   }
@@ -688,7 +690,7 @@ test('unknown creation replays its original structured intent and preserves late
     expect((v.field(m.studio_account_board()) as HTMLInputElement).value).toBe('a-later-destination');
     expect(v.field(m.studio_account_body()).textContent).toContain('Later unsent heading');
     expect(f.current()?.revision.body).toEqual(frozen.body);
-    expect(v.risks.at(-1)).toBe(true);
+    expect(v.warnsOnBrowserDeparture()).toBe(true);
   } finally {
     await v.close();
   }
@@ -718,7 +720,7 @@ test('definite failure retains the document and cancellation uses explicit disca
     expect(v.form().querySelector('[data-slot="post-reading-body"]')).toBeNull();
     expect((v.field(m.studio_account_title()) as HTMLInputElement).value).toBe('');
     expect(v.field(m.studio_account_body()).textContent).toBe('');
-    expect(v.risks.at(-1)).toBe(false);
+    expect(v.warnsOnBrowserDeparture()).toBe(false);
   } finally {
     await v.close();
   }
@@ -754,7 +756,7 @@ test('visit and locale replacement retire the unsent editor, old creation result
       );
       expect((v.field(m.studio_account_title()) as HTMLInputElement).value).toBe('');
       expect(document.activeElement).toBe(destination);
-      expect(v.risks.at(-1)).toBe(false);
+      expect(v.warnsOnBrowserDeparture()).toBe(false);
     } finally {
       release();
       await v.close();

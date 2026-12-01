@@ -408,6 +408,8 @@ test('community reaction keeps the exact command through uncertainty and reconci
 
 test('mounted community reactions make no initial reads and discard writes after reader and Context replacement', async () => {
   await act(async () => root.render(view('context-one', 'reader-one', 'like')));
+  expect(host.querySelectorAll('[data-slot="feed-action-bar"] [data-slot="reactions"]')).toHaveLength(1);
+  expect(host.querySelectorAll('[aria-label="Like 2"]')).toHaveLength(1);
   expect(requests).toBe(0);
   expect(reads).toBe(0);
   const love = chips().find((button) => button.textContent?.startsWith(m.reaction_love()));
@@ -432,6 +434,59 @@ test('mounted community reactions make no initial reads and discard writes after
       .filter((button) => button.getAttribute('aria-pressed') === 'true')
       .map((button) => button.textContent),
   ).toEqual([`${m.reaction_insightful()}4`]);
+});
+
+test('Subject reviews and discussions distinguish admitted zero, unknown counts and visitor advice in one bar', async () => {
+  type Props = Parameters<typeof SubjectCommunityInteractions>[0];
+  client.setQueryData(['session'], { state: 'signed-out' });
+  const href = '/en/threads/thread/reading';
+  const thread: Props['thread'] = {
+    id: threadId,
+    title: 'Reading',
+    authorId: 'author',
+    boardId: 'board',
+    createdAt: '2026-11-02T00:00:00.000Z',
+    summary: 'Excerpt',
+    licence: 'MIT',
+    reactions: {},
+    actions: { reply: 'sign_in_required', reaction: 'sign_in_required', watch: null, overflow: false },
+  };
+  for (const review of [false, true]) {
+    const show = (reactionsAsOf: Props['reactionsAsOf']) =>
+      act(async () => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <SubjectCommunityInteractions
+              review={review}
+              thread={thread}
+              subject={{ id: 'subject', label: 'Subject' }}
+              locale="en"
+              href={href}
+              contextId="context"
+              reader={null}
+              source="native-source"
+              reactionsAsOf={reactionsAsOf}
+            />
+          </QueryClientProvider>,
+        );
+      });
+    await show({ epoch: 1, position: '5' });
+    expect(host.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(1);
+    expect(host.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('0');
+    expect(host.textContent).not.toContain(m.subject_reactions_unavailable());
+    expect(host.querySelector('[data-slot="reactions"] button')).toBeNull();
+    await show(null);
+    expect(host.querySelector('[data-slot="vote-control"] output')).toBeNull();
+    expect(host.querySelector('[data-slot="feed-action-bar"] [role="status"]')?.textContent).toBe(
+      m.subject_reactions_unavailable(),
+    );
+    const reactLink = [...host.querySelectorAll('a')].find((link) => link.textContent === m.reaction_react());
+    expect(reactLink?.getAttribute('href')).toBe(
+      `/auth/sign-in?return_to=${encodeURIComponent(review ? href : `${href}#reply`)}`,
+    );
+  }
+  expect(requests).toBe(0);
+  expect(writes).toHaveLength(0);
 });
 
 test('community visits retire on replacement and unmount without reviving a previous matching URL', async () => {
