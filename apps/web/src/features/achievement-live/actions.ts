@@ -14,7 +14,13 @@ import type {
   AchievementVersionComparisonInput,
   AchievementVisibility,
 } from '../achievements';
-import { isAchievementVersionComparisonInput, matchesAchievementVersionComparison } from '../achievements/contracts';
+import {
+  isAchievementNoticeProofTarget,
+  isAchievementVersionComparisonInput,
+  matchesAchievementVersionComparison,
+  type AchievementNoticeProof,
+  type AchievementNoticeProofTarget,
+} from '../achievements/contracts';
 import type { AchievementReadResult, NativeAchievementCall } from './transport.server';
 
 export type AchievementPage<Row> = { rows: Row[]; next: string | null };
@@ -90,6 +96,21 @@ export const readAchievementBadges = createServerFn({ method: 'GET' })
 export const readAchievementUnlockNotices = createServerFn({ method: 'GET' }).handler(() =>
   achievementRequest<AchievementUnlockNotice[]>((client, options) => client.achievements.notices.get(options)),
 );
+
+export const readAchievementNoticeProof = createServerFn({ method: 'GET' })
+  .validator((value: AchievementNoticeProofTarget) => {
+    if (!isAchievementNoticeProofTarget(value)) throw new Error('Invalid achievement notice proof');
+    const { key, version, proofId } = value;
+    return { key, version, proofId };
+  })
+  .handler(async ({ data: { key, version, proofId } }): Promise<AchievementReadResult<AchievementNoticeProof>> => {
+    const result = await achievementRequest<AchievementNoticeProof>((client, options) =>
+      client.achievements.notices({ key }).proof.get({ ...options, query: { version, proofId } }),
+    );
+    return result.state === 'ready' && (result.value.key !== key || result.value.version !== Number(version))
+      ? { state: 'unavailable', stage: 'kernel-request' }
+      : result;
+  });
 
 function commandBody<Input extends object>(value: Input): Input {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid achievement request');
