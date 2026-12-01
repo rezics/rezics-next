@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PendingPage } from '../../shell/pending';
 import { createBooksPreview } from '../../zones/previews/books';
+import { followZoneHome } from '../zone-navigation';
 import { zonePreviewState, ZonePreview } from './preview';
 
 const SampleBookOverview = lazy(() =>
@@ -105,8 +106,7 @@ export const IndexBookReturn: Story = {
     expect(entry).toHaveAttribute('id', 'entry-work-dream-of-the-red-chamber');
     await waitFor(() => expect(entry).toHaveFocus());
 
-    const zone = within(canvas.getByRole('region', { name: 'Books Zone sample' }));
-    await follow(zone.getByRole('link', { name: 'Books' }));
+    await followZoneHome(canvasElement, follow);
     await heading('Books');
   },
 };

@@ -77,7 +77,7 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
     <section className="zone-sample" data-sample-zone={zone.slug} lang="en" aria-label={`${zone.name} Zone sample`}>
       <SecondaryNavigation
         menu={{
-          label: m.zone_navigation(),
+          label: m.zone_navigation({}, { locale: 'en' }),
           home: { label: zone.name, href: visit.href(), current: visit.path === '' },
           destinations,
         }}
