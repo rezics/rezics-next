@@ -2,6 +2,7 @@ import type { MarketTradeInstruction } from '../market/trade.ts';
 import type { MarketWork } from './market-store.ts';
 
 const key = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+const ledgerHoldKey = /^[\x20-\x7e]{1,255}$/;
 const instructionKey = /^market:[a-z_]+:[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const issuer = '00000000-0000-0000-0000-000000000000';
@@ -36,7 +37,7 @@ export function readFundsInstruction(work: MarketWork, bookId: string): MarketFu
   )
     return null;
   const { instruction } = work;
-  const { kind, money, decision, prerequisites, tradeId } = instruction;
+  const { kind, money, decision, prerequisites, tradeId, fundingMode, reservationId } = instruction;
   if (
     !(
       kind === 'prepare_funds' ||
@@ -52,7 +53,12 @@ export function readFundsInstruction(work: MarketWork, bookId: string): MarketFu
     ![money.assetId, tradeId].every((id) => key.test(id)) ||
     work.id !== `market:${kind}:${tradeId}` ||
     instruction.id !== work.id ||
-    instruction.reservationId !== `market:funds:${tradeId}` ||
+    (fundingMode === undefined
+      ? reservationId !== `market:funds:${tradeId}`
+      : fundingMode !== 'protected_allocation' ||
+        !bookId.startsWith('test:') ||
+        typeof reservationId !== 'string' ||
+        !ledgerHoldKey.test(reservationId)) ||
     ![instruction.buyerId, instruction.sellerId, money.feeAccountId].every((id) => uuid.test(id) && id !== issuer) ||
     new Set([instruction.buyerId, instruction.sellerId, money.feeAccountId]).size !== 3 ||
     instruction.prepareUntil <= 0n ||

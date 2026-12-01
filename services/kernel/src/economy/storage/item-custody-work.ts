@@ -11,9 +11,18 @@ type ItemClaim = NonNullable<MarketTradeInstruction['item']>;
 type ItemAction = 'prepare_item' | 'fence_item_abort' | 'release_item' | 'deliver_item';
 
 export type ItemWorkClaim = Readonly<{ bookId: string; instructionId: string; claimId: string }>;
+export type ItemReservationReleaseWork = Readonly<{
+  kind: 'release_item_reservation';
+  id: string;
+  bookId: string;
+  listingId: string;
+  owner: Readonly<{ kind: 'item'; id: string }>;
+  reservation: ItemClaim;
+}>;
+export type ItemCustodyWork = MarketWork | ItemReservationReleaseWork;
 export type ItemTradeInstruction = MarketTradeInstruction & Readonly<{ kind: ItemAction; item: ItemClaim }>;
 export type BoundItemWork =
-  | Readonly<{ kind: 'cancel'; item: ItemClaim }>
+  | Readonly<{ kind: 'release'; item: ItemClaim; managed: boolean }>
   | Readonly<{ kind: 'trade'; item: ItemClaim; instruction: ItemTradeInstruction }>;
 
 export function validItemWorkClaim(claim: ItemWorkClaim): boolean {
@@ -29,7 +38,7 @@ function validItemClaim(claim: ItemClaim, homeId: string): boolean {
   );
 }
 
-export function readBoundItemWork(work: MarketWork, homeId: string): BoundItemWork | null {
+export function readBoundItemWork(work: ItemCustodyWork, homeId: string): BoundItemWork | null {
   if (
     work.owner.kind !== 'item' ||
     work.owner.id !== homeId ||
@@ -37,9 +46,12 @@ export function readBoundItemWork(work: MarketWork, homeId: string): BoundItemWo
     !custodyKey.test(work.listingId)
   )
     return null;
-  if (work.kind === 'cancel_listing') {
-    return work.id === `market:cancel:${work.listingId}` && validItemClaim(work.reservation, homeId)
-      ? { kind: 'cancel', item: work.reservation }
+  if (work.kind === 'cancel_listing' || work.kind === 'release_item_reservation') {
+    const managed = work.kind === 'release_item_reservation';
+    if (managed && !work.bookId.startsWith('test:')) return null;
+    const action = managed ? 'release_reservation' : 'cancel';
+    return work.id === `market:${action}:${work.listingId}` && validItemClaim(work.reservation, homeId)
+      ? { kind: 'release', item: work.reservation, managed }
       : null;
   }
   const { instruction } = work;

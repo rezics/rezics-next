@@ -508,7 +508,7 @@ function observeNativeCollectionClient(client: NativeQueryClient, pool: Pool, de
         throw error;
       }
     }
-    if (!active) return invoke.apply(this, args);
+    if (!active) return invokeQuery();
     const beginning = /^BEGIN\b/i.test(sql);
     const control = sql === 'COMMIT' ? 'commit' : sql === 'ROLLBACK' ? 'rollback' : undefined;
     const finishing = control !== undefined && terminal?.work === active.work;

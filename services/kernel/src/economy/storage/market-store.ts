@@ -7,11 +7,14 @@ import {
   openMarketListing,
   pendingMarketTradeInstructions,
   purchaseMarketListing,
+  retainMarketTrade,
+  type MarketItemReservationProof,
   type MarketListing,
   type MarketListingProof,
   type MarketTrade,
   type MarketTradeAck,
   type MarketTradeInstruction,
+  type RetainedMarketTradeInput,
 } from '../market/trade.ts';
 import { decodeMarketRecord, encodeMarketRecord } from './market-codec.ts';
 
@@ -48,6 +51,8 @@ export type MarketWork = Readonly<{
 /** Authoritative owner lookups of durable proofs. Called outside the coordinator transaction. */
 export interface MarketOwnerProofs {
   findListingProof(input: ListingInput): Promise<MarketListingProof | null>;
+  findManagedListingProof?(input: RetainedMarketTradeInput): Promise<MarketItemReservationProof | null>;
+  hasProtectedAllocation?(input: RetainedMarketTradeInput): Promise<boolean>;
   findReceipt(work: MarketWork, receiptId: string): Promise<Receipt | null>;
 }
 
@@ -72,6 +77,8 @@ type WorkRow = Payload & {
 const ownerKey = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const workKey = /^market:[a-z_]+:[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const issuer = '00000000-0000-0000-0000-000000000000';
+const maxNativeDate = 253402300799999n;
 const claimLeaseMs = 30_000;
 const maxPage = 100;
 
@@ -170,24 +177,81 @@ async function findWork(
   return rows[0];
 }
 
-function listingReplay(listing: MarketListing, input: ListingInput): Result<{ listingId: string }> {
+function sameListingTerms(listing: MarketListing, input: ListingInput): boolean {
   const { item, price } = listing;
+  return (
+    listing.expiresAt === input.expiresAt &&
+    item.homeId === input.item.homeId &&
+    item.itemId === input.item.itemId &&
+    item.holderId === input.item.holderId &&
+    item.generation === input.item.generation &&
+    item.reservationId === input.item.reservationId &&
+    price.ledgerBookId === input.price.ledgerBookId &&
+    price.assetId === input.price.assetId &&
+    price.units === input.price.units &&
+    price.feeAccountId === input.price.feeAccountId &&
+    price.policyVersion === input.price.policyVersion &&
+    price.feeBps === input.price.feeBps
+  );
+}
+
+function listingReplay(listing: MarketListing, input: ListingInput): Result<{ listingId: string }> {
+  return listing.settlementOnly || !sameListingTerms(listing, input)
+    ? { kind: 'conflict' }
+    : ok({ listingId: listing.listingId });
+}
+
+async function retainedTradeReplay(
+  client: Query,
+  bookId: string,
+  listing: MarketListing,
+  input: RetainedMarketTradeInput,
+): Promise<Result<{ tradeId: string }>> {
+  const { tradeId, buyerId, prepareUntil } = input.buyer;
   if (
-    listing.expiresAt !== input.expiresAt ||
-    item.homeId !== input.item.homeId ||
-    item.itemId !== input.item.itemId ||
-    item.holderId !== input.item.holderId ||
-    item.generation !== input.item.generation ||
-    item.reservationId !== input.item.reservationId ||
-    price.ledgerBookId !== input.price.ledgerBookId ||
-    price.assetId !== input.price.assetId ||
-    price.units !== input.price.units ||
-    price.feeAccountId !== input.price.feeAccountId ||
-    price.policyVersion !== input.price.policyVersion ||
-    price.feeBps !== input.price.feeBps
-  )
+    !listing.settlementOnly ||
+    listing.status !== 'purchased' ||
+    listing.buyer.tradeId !== tradeId ||
+    listing.buyer.buyerId !== buyerId ||
+    listing.buyer.prepareUntil !== prepareUntil ||
+    !sameListingTerms(listing, { ...input, expiresAt: prepareUntil })
+  ) {
     return { kind: 'conflict' };
-  return ok({ listingId: listing.listingId });
+  }
+  const trade = await findTrade(client, bookId, tradeId);
+  return trade?.fundingReservationId === input.fundingReservationId ? ok({ tradeId }) : { kind: 'conflict' };
+}
+
+async function insertListing(client: Query, bookId: string, listing: MarketListing): Promise<boolean> {
+  const { rowCount } = await client.query(
+    `INSERT INTO economy.market_listing (book_id, listing_id, item_home_id, item_id, reservation_id, revision, payload)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) ON CONFLICT DO NOTHING`,
+    [
+      bookId,
+      listing.listingId,
+      listing.item.homeId,
+      listing.item.itemId,
+      listing.item.reservationId,
+      listing.revision.toString(),
+      encodeMarketRecord(listing),
+    ],
+  );
+  return rowCount === 1;
+}
+
+async function insertTrade(client: Query, bookId: string, trade: MarketTrade): Promise<boolean> {
+  const { rowCount } = await client.query(
+    `INSERT INTO economy.market_trade (book_id, trade_id, listing_id, revision, prepare_until, payload)
+     VALUES ($1, $2, $3, 0, $4, $5::jsonb) ON CONFLICT DO NOTHING`,
+    [
+      bookId,
+      trade.buyer.tradeId,
+      trade.terms.listingId,
+      trade.buyer.prepareUntil.toString(),
+      encodeMarketRecord(trade),
+    ],
+  );
+  return rowCount === 1;
 }
 
 async function saveListing(client: Query, bookId: string, previous: MarketListing, next: MarketListing): Promise<void> {
@@ -264,7 +328,11 @@ export function createMarketStore(database: MarketStoreDatabase, bookId: string,
   if (!isEconomyBookId(bookId)) throw new Error('Invalid market book ID');
 
   return {
-    readListing: (id: string) => database.read((client) => findListing(client, bookId, id)),
+    readListing: (id: string) =>
+      database.read(async (client) => {
+        const listing = await findListing(client, bookId, id);
+        return listing?.settlementOnly ? null : listing;
+      }),
     readOpenListings(input: MarketPage) {
       if (
         !ownerKey.test(input.itemHomeId) ||
@@ -298,21 +366,57 @@ export function createMarketStore(database: MarketStoreDatabase, bookId: string,
         const initial = openMarketListing({ ...input, now: await nativeMillis(client) }, proof);
         if (initial.kind !== 'ok') return initial;
         const listing = initial.value;
-        const { rowCount } = await client.query(
-          `INSERT INTO economy.market_listing (book_id, listing_id, item_home_id, item_id, reservation_id, revision, payload)
-           VALUES ($1, $2, $3, $4, $5, 0, $6::jsonb) ON CONFLICT DO NOTHING`,
-          [
-            bookId,
-            listing.listingId,
-            listing.item.homeId,
-            listing.item.itemId,
-            listing.item.reservationId,
-            encodeMarketRecord(listing),
-          ],
-        );
-        if (rowCount === 1) return ok({ listingId: listing.listingId });
+        if (await insertListing(client, bookId, listing)) return ok({ listingId: listing.listingId });
         const existing = await findListing(client, bookId, input.listingId);
         return existing ? listingReplay(existing, input) : { kind: 'conflict' };
+      });
+    },
+
+    /** Called by the trusted producer of a retained test trade. Both owners verify again when preparing. */
+    async retainTrade(input: RetainedMarketTradeInput): Promise<Result<{ tradeId: string }>> {
+      const { listingId, price, buyer, fundingReservationId } = input;
+      if (
+        !bookId.startsWith('test:') ||
+        price.ledgerBookId !== bookId ||
+        ![listingId, buyer.tradeId, fundingReservationId].every((id) => ownerKey.test(id)) ||
+        ![buyer.buyerId, input.item.holderId, price.feeAccountId].every((id) => uuid.test(id) && id !== issuer) ||
+        buyer.prepareUntil > maxNativeDate
+      ) {
+        return { kind: 'invalid_purchase' };
+      }
+      async function priorTrade(client: Query) {
+        const listing = await findListing(client, bookId, listingId);
+        return listing === null ? null : retainedTradeReplay(client, bookId, listing, input);
+      }
+      const prior = await database.read(priorTrade);
+      if (prior !== null) return prior;
+      const proof = await owners.findManagedListingProof?.(input);
+      if (!proof) return (await database.read(priorTrade)) ?? { kind: 'invalid_listing' };
+      if (!(await owners.hasProtectedAllocation?.(input)))
+        return (await database.read(priorTrade)) ?? { kind: 'invalid_purchase' };
+      return database.transaction(async (client) => {
+        await client.query(
+          `SELECT pg_advisory_xact_lock(hashtextextended(jsonb_build_array('market-retain', $1::text, $2::text)::text, 0))`,
+          [bookId, listingId],
+        );
+        const existing = await priorTrade(client);
+        if (existing !== null) return existing;
+        const retained = retainMarketTrade(input, proof, await nativeMillis(client));
+        if (retained.kind !== 'ok') return retained;
+        const { listing, trade } = retained.value;
+        if (!(await insertListing(client, bookId, listing))) {
+          return (await priorTrade(client)) ?? { kind: 'conflict' };
+        }
+        if (!(await insertTrade(client, bookId, trade))) {
+          // Only this transaction can see the parent before its trade and work commit.
+          await client.query('DELETE FROM economy.market_listing WHERE book_id = $1 AND listing_id = $2', [
+            bookId,
+            listingId,
+          ]);
+          return { kind: 'conflict' };
+        }
+        await syncTradeWork(client, bookId, trade);
+        return ok({ tradeId: buyer.tradeId });
       });
     },
 
@@ -324,12 +428,7 @@ export function createMarketStore(database: MarketStoreDatabase, bookId: string,
         if (result.kind !== 'ok') return result;
         if (result.value.replayed) return ok({ tradeId: result.value.tradeId });
         const { initialTrade } = result.value;
-        const { rowCount } = await client.query(
-          `INSERT INTO economy.market_trade (book_id, trade_id, listing_id, revision, prepare_until, payload)
-           VALUES ($1, $2, $3, 0, $4, $5::jsonb) ON CONFLICT DO NOTHING`,
-          [bookId, initialTrade.buyer.tradeId, id, request.prepareUntil.toString(), encodeMarketRecord(initialTrade)],
-        );
-        if (rowCount !== 1) return { kind: 'conflict' };
+        if (!(await insertTrade(client, bookId, initialTrade))) return { kind: 'conflict' };
         await saveListing(client, bookId, listing, result.value.listing);
         await syncTradeWork(client, bookId, initialTrade);
         return ok({ tradeId: initialTrade.buyer.tradeId });

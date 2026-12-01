@@ -257,6 +257,15 @@ Release losing and unused protection using bounded, replay-safe owner work. Reco
 after a lost response or worker interruption. Participant receipts distinguish the retained decision from completed
 effects and apply current request authorization on each read.
 
+The internal Market handoff accepts a retained trade in a test book. Item custody keeps an owner-managed
+reservation on the same exclusive item-generation row until authenticated work prepares or releases it. Market
+records the settlement-only trade and its preparation work together. Before handoff, the trusted source retains
+its disposition and fences the selected allocation against replacement and refund. The funds owner checks the exact book,
+buyer, asset, hold, trade reference and amount under the ledger hold lock. Preparation adopts that allocation.
+An escrow capture or a fenced abort resolves it under the same identity. Fixed-price purchase uses its own offer
+expiry and funding preparation. The handoff uses exact owner lookups and the existing leased settlement work.
+Existing private Economy admission gates participant receipts.
+
 Prove two admitted bidders, an unfunded bid, bids racing native cutoff, one item delivery or a no-sale, exact
 release of unused protection, and owner recovery after an interrupted close. Verify private receipts, exact fees,
 and conservation at the resulting balances. [Auction acceptance](goals/economy.md#timed-item-auction)
