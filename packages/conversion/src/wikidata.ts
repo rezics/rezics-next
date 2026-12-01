@@ -383,7 +383,8 @@ export function convertWikidata(
       const claimId = read(body, 'id', pointer);
       if (claimId !== undefined) {
         result.id = text(claimId, pointer, 255);
-        if (!new RegExp(`^${id}\\$[0-9a-fA-F-]{36}$`).test(result.id)) fail('Invalid Wikidata statement ID', pointer);
+        // Wikibase may retain a lowercase entity prefix on older statement IDs. Keep the source spelling.
+        if (!new RegExp(`^${id}\\$[0-9a-f-]{36}$`, 'i').test(result.id)) fail('Invalid Wikidata statement ID', pointer);
       }
       const qualifiers = read(body, 'qualifiers', pointer);
       if (qualifiers !== undefined) {
