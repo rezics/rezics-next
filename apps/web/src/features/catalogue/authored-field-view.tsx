@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { useCandidateWork, type CandidateWork } from '../../subject/candidate-lifetime';
 import {
   useEffect,
@@ -16,7 +17,7 @@ import { DocumentBody } from '../../document-body';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
-import { ContentItem, ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import type { Violation } from '@rezics/definitions/validate';
@@ -201,30 +202,13 @@ function DraftReviewCard({
       <section aria-label={m.authored_evidence({}, o)} className="space-y-3">
         <h3 className="font-semibold">{m.authored_evidence({}, o)}</h3>
         {prepared.statement.references.length ? (
-          <ol className="min-w-0 space-y-3">
-            {prepared.statement.references.map((reference, referenceIndex) => (
-              <li key={referenceIndex} className="min-w-0 border-s-2 border-border ps-3">
-                <p className="text-sm font-medium">
-                  {m.correction_references({}, o)} {referenceIndex + 1}
-                </p>
-                {reference.parts.length ? (
-                  <ol className="min-w-0 space-y-2">
-                    {reference.parts.map((part, partIndex) => (
-                      <li key={partIndex} className="min-w-0">
-                        <p className="text-sm text-muted-foreground">
-                          {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
-                            m.subject_value_unlabelled({}, o)}
-                        </p>
-                        <PartValue part={part} read={read} locale={locale} />
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p>{m.authored_no_citations({}, o)}</p>
-                )}
-              </li>
-            ))}
-          </ol>
+          <StatementReferenceGroups
+            references={prepared.statement.references}
+            locale={locale}
+            label={(id) => pageText(current.release.properties[id]?.labels, locale)}
+            value={(part) => <PartValue part={part} read={read} locale={locale} />}
+            emptyGroup={m.authored_no_citations({}, o)}
+          />
         ) : (
           <p>{m.authored_no_citations({}, o)}</p>
         )}
@@ -916,20 +900,13 @@ function AuthoredFieldLive({
         <summary className={summaryClassName}>{m.authored_current_citations({}, o)}</summary>
         <div className="min-w-0 py-2 [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:whitespace-normal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring">
           {current.selected.references.length ? (
-            <ul className="min-w-0 space-y-2">
-              {current.selected.references.map((reference, index) => (
-                <ContentItem
-                  key={index}
-                  title={m.authored_citation({}, o)}
-                  headingLevel={3}
-                  preview={reference.parts.map((part, index) => (
-                    <div key={index} className="min-w-0">
-                      <CandidateValue snak={part} related={current.public.related} locale={locale} />
-                    </div>
-                  ))}
-                />
-              ))}
-            </ul>
+            <StatementReferenceGroups
+              references={current.selected.references}
+              locale={locale}
+              label={(id) => pageText(current.release.properties[id]?.labels, locale)}
+              value={(part) => <CandidateValue snak={part} related={current.public.related} locale={locale} />}
+              emptyGroup={m.authored_no_citations({}, o)}
+            />
           ) : (
             <p>{m.authored_no_citations({}, o)}</p>
           )}

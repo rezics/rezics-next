@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime, useCurrentReadingVisible } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type MouseEvent } from 'react';
@@ -1824,18 +1825,14 @@ function RelationEditorLive({
                         {!!draft.references.length && (
                           <div className="space-y-2">
                             <p className="text-sm font-medium">{m.candidate_source({}, options)}</p>
-                            {draft.references.map((reference, index) => (
-                              <div key={index}>
-                                {reference.parts.map((snak, at) => (
-                                  <CandidateValue
-                                    key={at}
-                                    snak={snak}
-                                    related={current.public.related}
-                                    locale={locale}
-                                  />
-                                ))}
-                              </div>
-                            ))}
+                            <StatementReferenceGroups
+                              references={draft.references}
+                              locale={locale}
+                              label={(id) => pickText(current.names[id] ?? {}, locale)}
+                              value={(part) => (
+                                <CandidateValue snak={part} related={current.public.related} locale={locale} />
+                              )}
+                            />
                           </div>
                         )}
                         <Field>
@@ -2315,13 +2312,12 @@ function Statement({
           <CandidateValue snak={snak} related={publicRead.related} locale={locale} />
         </div>
       ))}
-      {statement.references.map((reference, index) => (
-        <div key={index}>
-          {reference.parts.map((snak, at) => (
-            <CandidateValue key={at} snak={snak} related={publicRead.related} locale={locale} />
-          ))}
-        </div>
-      ))}
+      <StatementReferenceGroups
+        references={statement.references}
+        locale={locale}
+        label={(id) => pickText(names[id] ?? {}, locale)}
+        value={(part) => <CandidateValue snak={part} related={publicRead.related} locale={locale} />}
+      />
     </div>
   );
 }

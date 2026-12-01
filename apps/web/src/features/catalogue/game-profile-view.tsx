@@ -1,3 +1,4 @@
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { candidateContext } from '../pages/visit-host-port';
 import { gameClassificationReturnHref, gameVisitSearch, type GameCurrentVisit } from './game-current-visit';
 import type { GameClassificationLocator } from './game-current-visit-descriptor';
@@ -901,20 +902,12 @@ function GameStatement({
           <GamePart key={index} part={part} read={read} locale={locale} />
         ))}
       </dl>
-      <ol className="space-y-3">
-        {statement.references.map((reference, index) => (
-          <li key={index} className="space-y-2 border-s-2 ps-3 text-sm">
-            <p className="text-muted-foreground">
-              {m.correction_references({}, o)} {index + 1}
-            </p>
-            <dl className="space-y-2">
-              {reference.parts.map((part, partIndex) => (
-                <GamePart key={partIndex} part={part} read={read} locale={locale} />
-              ))}
-            </dl>
-          </li>
-        ))}
-      </ol>
+      <StatementReferenceGroups
+        references={statement.references}
+        locale={locale}
+        label={(id) => pickText(read.release.properties[id]?.labels ?? read.public.related[id]?.labels ?? {}, locale)}
+        value={(part) => <CandidateValue snak={part} related={read.public.related} locale={locale} />}
+      />
     </li>
   );
 }
