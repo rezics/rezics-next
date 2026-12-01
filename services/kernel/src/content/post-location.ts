@@ -1,7 +1,13 @@
 import { routeOf } from '../route/route.ts';
 import { encodeCursor } from '../tokens/cursor.ts';
 import type { ReadContext } from './model.ts';
-import { ContentNotFoundError, readPost, snapshot, type ContentReadDependencies } from './reads.ts';
+import {
+  ContentNotFoundError,
+  readPost,
+  snapshot,
+  threadPostsCursorBinding,
+  type ContentReadDependencies,
+} from './reads.ts';
 import predecessor from './post-location.sql';
 
 // Two ordinary exact disclosure reads, each retaining its native ancestry cap of 33,
@@ -38,14 +44,7 @@ export async function locateThreadPost(
   const cursor = key
     ? encodeCursor(
         dependencies.tokens,
-        {
-          operation: 'content.posts',
-          parameters: {
-            threadId,
-            postId: null,
-            viewer: context.actor.kind === 'account' ? context.actor.accountId : null,
-          },
-        },
+        threadPostsCursorBinding(threadId, context.actor),
         { epoch: final.anchor.epoch, after: [key.at!, key.id] },
         dependencies.clock().getTime(),
       )
