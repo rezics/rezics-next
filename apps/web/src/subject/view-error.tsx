@@ -3,6 +3,7 @@ import { cn } from '@rezics/ui/utils';
 import { Link, useLocation, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { useId, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
+import { extractLocaleFromUrl, getLocale } from '../paraglide/runtime.js';
 
 const actionClass = 'hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal wrap-anywhere text-center';
 
@@ -53,6 +54,8 @@ export function createSubjectViewRecovery() {
 /** Restart requests a new authorized first page; it supplies no successful read or permission. */
 export function SubjectViewError({ reset }: ErrorComponentProps) {
   const location = useLocation();
+  const publicAddress = new URL(location.publicHref ?? location.href, 'https://rezics.invalid');
+  const options = { locale: extractLocaleFromUrl(publicAddress) ?? getLocale() };
   const router = useRouter();
   const headingId = useId();
   const recovery = useRef<ReturnType<typeof createSubjectViewRecovery> | null>(null);
@@ -73,7 +76,7 @@ export function SubjectViewError({ reset }: ErrorComponentProps) {
   return (
     <article aria-labelledby={headingId} className="mx-auto w-full max-w-2xl space-y-6 px-6 py-12">
       <h1 id={headingId} className="text-2xl font-semibold text-balance break-words">
-        {m.subject_view_unavailable()}
+        {m.subject_view_unavailable({}, options)}
       </h1>
       <div className="flex flex-wrap items-center gap-5">
         {/* Keep the action label stable while disabled, avoiding new locale copy for pending state. */}
@@ -84,7 +87,7 @@ export function SubjectViewError({ reset }: ErrorComponentProps) {
           aria-busy={retrying}
           className={actionClass}
         >
-          {m.subject_view_retry()}
+          {m.subject_view_retry({}, options)}
         </Button>
         <Link
           to={location.pathname}
@@ -96,7 +99,7 @@ export function SubjectViewError({ reset }: ErrorComponentProps) {
           hash={location.hash}
           className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
         >
-          {m.subject_view_restart()}
+          {m.subject_view_restart({}, options)}
         </Link>
       </div>
     </article>
