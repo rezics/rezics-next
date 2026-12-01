@@ -40,16 +40,26 @@ export async function readOwnerNativeFactPage(
   };
   // The native assignment PK includes legacy/unreserved and retained excluded originals too. Its label
   // key is structural coverage only; the filter later reads current full-key label truth independently.
-  const statement =
-    driver === 'label' ? (projectLabelAssignments ? identityLabelOriginals : labelOriginals) : nativeFacts;
-  const rows = await statement.run(client, input);
-  const facts = rows.map((row) => {
-    const { storedSubjectId, factId } = row;
+  const factKey = ({
+    storedSubjectId,
+    factId,
+  }: {
+    storedSubjectId: string | null;
+    factId: string | null;
+  }): CanonicalRawKey => {
     if (storedSubjectId === null || factId === null || routeOf(storedSubjectId) === null || routeOf(factId) === null)
       throw new TypeError('Invalid native owner fact key');
-    const key: CanonicalRawKey = { driver, storedSubjectId, factId };
-    return 'assignmentId' in row ? { key, assignment: { id: row.assignmentId, deleted: row.deleted } } : { key };
-  });
+    return { driver, storedSubjectId, factId };
+  };
+  const facts: { key: CanonicalRawKey; assignment?: { id: string | null; deleted: boolean } }[] =
+    driver === 'label' && projectLabelAssignments
+      ? (await identityLabelOriginals.run(client, input)).map((row) => ({
+          key: factKey(row),
+          assignment: { id: row.assignmentId, deleted: row.deleted === true },
+        }))
+      : (await (driver === 'label' ? labelOriginals : nativeFacts).run(client, input)).map((row) => ({
+          key: factKey(row),
+        }));
   return { rows: facts, after: facts.at(-1)?.key ?? after, exhausted: facts.length < limit };
 }
 export type OwnerIndexPhase = 'entry' | 'session' | 'copy' | 'label' | 'ready';
