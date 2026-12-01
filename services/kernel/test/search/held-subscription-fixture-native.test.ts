@@ -27,9 +27,14 @@ test('the owned Search worker opens a real held Subject subscription on an enfor
     const deadline = Date.now() + 60_000;
     for (;;) {
       const admitted = await fixture.inspect(
-        `SELECT j.subscription_protocol, r.job=m.job AS bound FROM search.generation_publication j
+        `SELECT j.subscription_protocol,
+                (m.physical_target,m.consumer)=(j.physical_target,j.consumer)
+                  AND (m.registration_generation,m.restore_generation)=(d.registration_generation,d.restore_generation)
+                  AS bound
+         FROM search.generation_publication j
          JOIN core.subject_subscription_v1 m ON m.job=j.job
-         JOIN core.subject_subscription_v1 r ON r.birth=m.birth
+         JOIN semantic.subject_source_preparation_v1 s ON (s.birth,s.bootstrap)=(m.birth,m.bootstrap)
+         JOIN core.subject_retention_domain d ON d.singleton AND NOT d.fenced
          WHERE j.partition_no=0 AND j.prefix=$1 AND j.family='subjects'`,
         [prefix],
       );

@@ -269,7 +269,10 @@ export async function createReleasedDiscoveryFixture(
   },
 ): Promise<ReleasedDiscoveryFixture> {
   if (options.version !== releasedDiscoveryVersion) throw new Error('Unsupported released discovery fixture version');
-  if (options.subjectSubscriptionProtocol === 1 && options.search !== 'native')
+  if (
+    options.subjectSubscriptionProtocol === 1 &&
+    (options.search !== 'native' || options.searchWorker !== 'owned-child')
+  )
     throw new TypeError('Held Subject subscription requires the owned native Search fixture');
   let closed = false;
   let closeDeadline: number | undefined;
