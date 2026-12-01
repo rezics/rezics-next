@@ -1389,6 +1389,100 @@ test('the default production route reads native contents and exact chapters, the
   }
 });
 
+test('Contents recovery retains the selected body and language preferences', async () => {
+  const { HostedBookVisitView, parseHostedBookSearch } = await import('../src/books/reader/route');
+  const selection = {
+    release: ids.release,
+    occurrence: ids.first,
+    bodyLanguage: 'fr',
+    bodyPost: ids.post,
+    bodyRevision: ids.revision,
+    bodySha256: 'a'.repeat(64),
+    language: 'automatic',
+    preferred: 'fr,en',
+    subject: ids.author,
+    catalogueReturn: '1',
+    catalogueCursor: illustrativeBookLastCursor,
+  };
+  const search = parseHostedBookSearch({
+    ...selection,
+    view: 'contents',
+    parent: ids.part,
+    cursor: illustrativeBookCursor,
+  });
+  host = document.createElement('main');
+  document.body.append(host);
+  root = createRoot(host);
+  const navigate = mock((_href: string) => {});
+  await act(async () =>
+    root!.render(
+      <HostedBookVisitView
+        visit={{ state: 'unavailable' }}
+        location={{ catalogueId: ids.catalogue, search }}
+        locale="en"
+        navigate={navigate}
+        reload={() => {}}
+      />,
+    ),
+  );
+  const recovery = (label: string) => [...host.querySelectorAll('a')].find((link) => link.textContent === label)!;
+  const first = recovery(m.book_reader_first_page());
+  expect(Object.fromEntries(new URL(first.href).searchParams)).toEqual({
+    ...selection,
+    view: 'contents',
+    parent: ids.part,
+  });
+  const chapter = recovery(m.book_reader_return_chapter());
+  expect(Object.fromEntries(new URL(chapter.href).searchParams)).toEqual({
+    ...selection,
+    view: 'chapter',
+    returnParent: ids.part,
+    returnCursor: illustrativeBookCursor,
+  });
+  await click(chapter);
+  expect(navigate).toHaveBeenCalledWith(chapter.getAttribute('href')!);
+});
+
+test('a signed-in reader can use passage bookmarks from a chapter link without a Subject', async () => {
+  const { HostedBookVisitView, hostedBookSearch } = await import('../src/books/reader/route');
+  const { observeHostedBookVisit } = await import('../src/books/reader/visit');
+  const actualRead = { ...(await import('../src/books/reader/native-read')) };
+  const book = createIllustrativeHostedBook();
+  const { api } = await book.ready;
+  const search = hostedBookSearch(await book.chapter());
+  const location = { catalogueId: ids.catalogue, search };
+  const viewer = { kind: 'session', subject: ids.author } as const;
+  const visit = await observeHostedBookVisit(api, { ...location, locale: 'en' }, viewer, m.book_reader_title());
+  if (visit.state !== 'ready') throw new Error('Expected an admitted exact chapter');
+  mock.module('../src/books/reader/native-read', () => ({
+    ...actualRead,
+    readNativeHostedBook: async ({ data }: Parameters<typeof actualRead.readNativeHostedBook>[0]) =>
+      readHostedBook(api, data.request, data.publicationTitle, new AbortController().signal),
+  }));
+  try {
+    client = new QueryClient();
+    client.setQueryData(['session'], { state: 'signed-in', subject: viewer.subject, csrfToken: 'reader-token' });
+    host = document.createElement('main');
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () =>
+      root!.render(
+        <QueryClientProvider client={client}>
+          <HostedBookVisitView visit={visit} location={location} locale="en" navigate={() => {}} reload={() => {}} />
+        </QueryClientProvider>,
+      ),
+    );
+    await waitForChapter('The keeper opened the eastern shutters.');
+    const summaries = [...host.querySelectorAll('[data-slot="reading-position"] summary')].map(
+      (summary) => summary.textContent,
+    );
+    expect(summaries).toEqual([m.book_reader_bookmarks(), m.book_reader_bookmarks_device_only()]);
+    expect(host.textContent).not.toContain(m.book_reader_checkpoint_save());
+  } finally {
+    mock.module('../src/books/reader/native-read', () => actualRead);
+  }
+});
+
 test('replacing route admission clears the old outline without an update during render', async () => {
   const { HostedBookVisitView, createHostedBookNavigation } = await import('../src/books/reader/route');
   const { observeHostedBookVisit } = await import('../src/books/reader/visit');

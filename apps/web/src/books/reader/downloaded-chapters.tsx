@@ -1,54 +1,18 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, Download } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import * as v from 'valibot';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { parseSearch } from '../../router-search';
-import { hostedBookVisitSchema } from './address';
 import {
   bridgeForNativeHost,
   notifyOfflineBookChange,
-  offlineChapterHref,
+  readDownloadedChapters,
   subscribeOfflineBookChanges,
+  type DownloadedChapter,
 } from './native-offline';
 
-const downloadSchema = v.strictObject({
-  href: v.pipe(v.string(), v.maxLength(1024)),
-  publicationTitle: v.pipe(v.string(), v.minLength(1), v.maxLength(512)),
-  chapterTitle: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
-});
-const listSchema = v.strictObject({
-  chapters: v.pipe(v.array(downloadSchema), v.maxLength(8)),
-});
-type DownloadedChapter = v.InferOutput<typeof downloadSchema>;
 type Observation = { state: 'ready'; chapters: DownloadedChapter[] } | { state: 'unavailable' };
-
-function isExactHref(href: string) {
-  const query = href.indexOf('?');
-  if (query < 0) return false;
-  const path = /^\/([^/]+)\/books\/([^/]+)\/read$/.exec(href.slice(0, query));
-  if (!path) return false;
-  const result = v.safeParse(hostedBookVisitSchema, {
-    locale: path[1],
-    catalogueId: path[2],
-    search: parseSearch(href.slice(query)),
-  });
-  return result.success && offlineChapterHref(result.output) === href;
-}
-
-function readChapterList(value: unknown): Observation {
-  const result = v.safeParse(listSchema, value, { abortEarly: true, abortPipeEarly: true });
-  if (!result.success) return { state: 'unavailable' };
-  const { chapters } = result.output;
-  const addresses = new Set<string>();
-  for (const { href } of chapters) {
-    if (addresses.has(href) || !isExactHref(href)) return { state: 'unavailable' };
-    addresses.add(href);
-  }
-  return { state: 'ready', chapters };
-}
 
 /** The native host supplies a bounded metadata list. Opening a row follows the ordinary exact Reader link. */
 export function DownloadedBookChapters({
@@ -95,7 +59,9 @@ export function DownloadedBookChapters({
     const { signal } = controller;
     void readWithin(() => list.call(bridge), signal, 5_000)
       .then((value) => {
-        if (!signal.aborted) setObservation(readChapterList(value));
+        if (signal.aborted) return;
+        const chapters = readDownloadedChapters(value);
+        setObservation(chapters ? { state: 'ready', chapters } : { state: 'unavailable' });
       })
       .catch(() => {
         if (!signal.aborted) setObservation({ state: 'unavailable' });
