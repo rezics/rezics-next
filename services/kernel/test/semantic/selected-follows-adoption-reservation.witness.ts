@@ -38,6 +38,20 @@ test('staged native selection guards writes and retains identity scope through p
     expect.objectContaining({ status: 409 }),
     { binding: false, job: false },
   ]);
+  const cancelledMerge = observations.find(({ name }) => name.startsWith('A stale Follows write loses'));
+  const contention = expect.objectContaining({
+    status: 503,
+    body: expect.objectContaining({ code: 'transaction_retry_exhausted', retryable: true }),
+  });
+  expect(cancelledMerge?.operations, report).toEqual([
+    expect.objectContaining({ status: 202 }),
+    expect.objectContaining({ state: 'preparing', vertices: expect.any(Array) }),
+    contention,
+    expect.objectContaining({ state: 'cancelling', vertices: expect.any(Array) }),
+    contention,
+    expect.objectContaining({ state: 'cancelled', vertices: expect.any(Array) }),
+    expect.objectContaining({ status: 200 }),
+  ]);
   const publishedMerge = observations.find(({ name }) => name.startsWith('The same endpoint merge publishes'));
   expect(publishedMerge?.operations, report).toEqual([
     expect.objectContaining({ status: 202 }),

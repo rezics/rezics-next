@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import {
+  cancelIdentityEpochAdmission,
+  stepIdentityEpochAdmission,
+} from '../../../src/semantic/identity-epoch-admission.ts';
 import { linkProjection } from '../../../src/semantic/links.ts';
 import { withReadTransaction } from '../../../src/semantic/read.ts';
 import { checkRelationIdentityQuotient } from '../../../src/semantic/relation-graph-constraint.ts';
@@ -160,8 +164,9 @@ export async function runSelectedFollowsWitness(
     await driver.grant('editor', ['context:accept', 'context:adopt'], driver.globalContext);
 
     const editor = await driver.fixtures.person('editor');
+    const acceptor = await driver.fixtures.person('acceptor');
     const routeKey = Buffer.from(driver.fixtures.runtime.routeKey, 'base64url');
-    const usedPartitions = new Set<number>();
+    const usedPartitions = new Set([editor.accountId, acceptor.accountId].map((id) => partitionOf(routeOf(id)!)));
     const subjects: string[] = [];
     for (const label of ['Selected follows A', 'Selected follows B', 'Selected follows C']) {
       let key = '';
@@ -993,25 +998,107 @@ export async function runSelectedFollowsWitness(
     observations.push(afterMerge);
     if (options.reserveIdentityAdmission) {
       afterMerge.cleanup = await clearSuccessful([pathBC], [pathSelectionBC]);
-      const retry = await merge(driver, [a, c], mergeKey);
-      const { id } = admitted(retry);
-      const readHold = async () =>
+      const readHold = async (id: string) =>
         (
-          await driver.fixtures.pool.query<{ state: string; vertices: string[] | null }>(
-            'SELECT state, follows_hold::text[] AS vertices FROM semantic.identity_epoch_job WHERE (partition_no,job_id)=($1,$2)',
+          await driver.fixtures.pool.query<{ state: string; epoch: string; vertices: string[] | null }>(
+            `SELECT state, epoch::text, follows_hold::text[] AS vertices
+             FROM semantic.identity_epoch_job WHERE (partition_no,job_id)=($1,$2)`,
             [partitionOf(routeOf(id)!), id],
           )
         ).rows[0];
-      const held = await readHold();
+
+      // Pause the writer after its snapshot sees no hold, then commit the merge.
+      const predicatesRead = Promise.withResolvers<void>();
+      const resumeAdoption = Promise.withResolvers<void>();
+      waitForCompetingReservation = async (candidate) => {
+        if (candidate !== pathBC.candidate) return;
+        predicatesRead.resolve();
+        await resumeAdoption.promise;
+      };
+      const racing = adopt(pathBC, 'editor');
+      let retry: HttpResponse;
+      let racingAdoption: OperationEvidence;
+      try {
+        const reachedPredicates = await Promise.race([
+          predicatesRead.promise.then(() => true),
+          racing.then(() => false),
+        ]);
+        if (!reachedPredicates)
+          throw new Error(`Competing adoption returned before reading the hold: ${JSON.stringify(await racing)}`);
+        retry = await merge(driver, [a, c], mergeKey);
+      } finally {
+        waitForCompetingReservation = undefined;
+        resumeAdoption.resolve();
+        racingAdoption = await racing;
+      }
+      const { id: cancelledId } = admitted(retry);
+      if (partitionOf(routeOf(cancelledId)!) === partitionOf(routeOf(b)!))
+        throw new Error('The adoption and identity admission must use distinct native homes');
+      const preparing = await readHold(cancelledId);
+      if (preparing?.state !== 'preparing' || ![a, b, c].every((vertex) => preparing.vertices?.includes(vertex)))
+        throw new Error(
+          `Native identity admission did not retain the affected Follows component: ${JSON.stringify(preparing)}`,
+        );
+      if (racingAdoption.status !== 503 || racingAdoption.body.code !== 'transaction_retry_exhausted')
+        throw new Error(
+          `A stale Follows writer did not return retryable contention: ${JSON.stringify(racingAdoption)}`,
+        );
+
+      const job = { jobId: cancelledId, epoch: BigInt(preparing.epoch) };
+      await cancelIdentityEpochAdmission(driver.fixtures.pool, job);
+      const cancelling = await readHold(cancelledId);
+      if (
+        cancelling?.state !== 'cancelling' ||
+        JSON.stringify(cancelling.vertices) !== JSON.stringify(preparing.vertices)
+      )
+        throw new Error(`Starting cancellation did not preserve the Follows hold: ${JSON.stringify(cancelling)}`);
+      const duringCancellation = await adopt(pathBC, 'acceptor');
+      if (duringCancellation.status !== 503 || duringCancellation.body.code !== 'transaction_retry_exhausted')
+        throw new Error(
+          `Cancelling identity job allowed an overlapping Follows write: ${JSON.stringify(duringCancellation)}`,
+        );
+      for (let step = 0; step < 100; step++) {
+        if ((await stepIdentityEpochAdmission(driver.fixtures.pool, job)).state === 'cancelled') break;
+      }
+      const cancelled = await readHold(cancelledId);
+      if (cancelled?.state !== 'cancelled' || JSON.stringify(cancelled.vertices) !== JSON.stringify(preparing.vertices))
+        throw new Error(`Native cancellation did not settle the retained Follows scope: ${JSON.stringify(cancelled)}`);
+      const reopened = await adopt(pathBC, 'acceptor');
+      if (reopened.status !== 200)
+        throw new Error(`Terminal cancellation did not reopen the original edge: ${JSON.stringify(reopened)}`);
+      await drain();
+      const afterCancellation = await capture(
+        'A stale Follows write loses to native admission and reopens after terminal cancellation',
+        driver.globalContext,
+        [
+          evidence(retry, 'retry native Subject merge'),
+          preparing,
+          racingAdoption,
+          cancelling,
+          duringCancellation,
+          cancelled,
+          reopened,
+        ],
+        path,
+        { requiredEdges: required },
+      );
+      if (afterCancellation.endpoints[a]!.canonical === afterCancellation.endpoints[c]!.canonical)
+        afterCancellation.violations.push('terminal cancellation changed the original canonical identities');
+      afterCancellation.cleanup = await clearSuccessful([pathBC], [reopened]);
+      observations.push(afterCancellation);
+
+      const next = await merge(driver, [a, c]);
+      const { id } = admitted(next);
+      const held = await readHold(id);
       if (held?.state !== 'preparing' || ![a, b, c].every((vertex) => held.vertices?.includes(vertex)))
         throw new Error(
           `Native identity admission did not retain the affected Follows component: ${JSON.stringify(held)}`,
         );
-      const racingAdoption = await adopt(pathBC, 'acceptor');
-      if (racingAdoption.status !== 503)
-        throw new Error(`Held Follows scope admitted a stale edge: ${JSON.stringify(racingAdoption)}`);
+      const duringPreparation = await adopt(pathBC, 'acceptor');
+      if (duringPreparation.status !== 503)
+        throw new Error(`Held Follows scope admitted an overlapping edge: ${JSON.stringify(duringPreparation)}`);
       const published = await awaitPublished(driver, id);
-      const settled = await readHold();
+      const settled = await readHold(id);
       if (settled?.state !== 'published' || JSON.stringify(settled.vertices) !== JSON.stringify(held.vertices))
         throw new Error(`Native publication did not settle the retained Follows scope: ${JSON.stringify(settled)}`);
       const afterPublication = await adopt(pathBC, 'acceptor');
@@ -1023,9 +1110,9 @@ export async function runSelectedFollowsWitness(
           'The same endpoint merge publishes after removal of the opposite path edge',
           driver.globalContext,
           [
-            evidence(retry, 'retry native Subject merge'),
+            evidence(next, 'admit a fresh native Subject merge'),
             held,
-            racingAdoption,
+            duringPreparation,
             evidence(published, 'read published native Subject merge'),
             settled,
             afterPublication,
