@@ -10,24 +10,23 @@ import {
   bookSummary,
   bookRealm,
 } from '../../../kernel/fixtures/book-showcase';
-import { bookDiscussionTitles, bookStorySubject } from '../../../kernel/fake/book-showcase';
+import { bookDiscussionTitles } from '../../../kernel/fake/book-showcase';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { BookStory, atView, bookReady, tabs } from '../../support/book-showcase-story';
-import { ClassicBookStory, classicBookReady } from '../../support/classic-book-story';
 import { pageReady } from '../../page';
 import { chooseSelectValue, expectSelectValue } from '../../select-option';
 
 const meta = {
-  title: 'Book/Details/Work Page',
+  title: 'Book/Works/The Atlas of Borrowed Days',
   id: 'pages-library-books',
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'The classics use sourced bibliographic facts and characters. Community activity and scores are authored Storybook examples. The Atlas of Borrowed Days and its editions are invented interaction fixtures. Both use the current API, definitions and viewer contracts. The real application shell, Book composition and router serve the complete visit. The Contents view uses three synthetic catalogue Parts with five interludes each; those rows contain no hosted chapter text, which remains in the Hosted Book Reader. Explore every tab, open an edition or series, and use browser Back/Forward. Review entries stay at their named state until you act. Interaction entries run scripted journeys with the same controls and fixtures. Use shared Locale, Theme and phone390/desktop1280 globals on every entry.',
+          'A generated work for testing permissions, native pagination and recovery. Three catalogue Parts group fifteen interludes. Use the explicitly named interaction stories for scripted navigation and readback.',
       },
     },
   },
@@ -60,35 +59,7 @@ async function historyTo(context: Context, direction: 'back' | 'forward', view: 
   await atView(context, view);
 }
 
-export const RichMember: Story = {
-  name: 'Dream of the Red Chamber · member',
-  render: () => <ClassicBookStory />,
-  play: classicBookReady(),
-};
-export const RichSignedOut: Story = {
-  name: 'Dream of the Red Chamber · signed out',
-  render: () => <ClassicBookStory member={false} />,
-  play: classicBookReady(undefined, false),
-};
-export const DreamOfTheRedChamber: Story = {
-  name: 'Dream of the Red Chamber',
-  render: () => <ClassicBookStory member={false} />,
-  play: classicBookReady(undefined, false),
-};
-export const WarAndPeace: Story = {
-  name: 'War and Peace',
-  render: () => <ClassicBookStory book="war-and-peace" />,
-  play: classicBookReady('war-and-peace'),
-};
-export const LesMiserables: Story = {
-  name: 'Les Misérables',
-  render: () => <ClassicBookStory book="les-miserables" />,
-  play: classicBookReady('les-miserables'),
-};
-export const Ulysses: Story = {
-  render: () => <ClassicBookStory book="ulysses" />,
-  play: classicBookReady('ulysses'),
-};
+export const Home: Story = { render: () => <BookStory />, play: bookReady };
 export const Editions: Story = {
   render: () => <BookStory view="editions" />,
   play: async (context) => {
@@ -99,17 +70,9 @@ export const Editions: Story = {
   },
 };
 export const Contents: Story = {
-  render: () => <ClassicBookStory view="contents" />,
-  play: async (context) => {
-    await atView(context, 'contents');
-    const outline = context.canvasElement.querySelector('[data-slot="literary-window"]');
-    await expect(outline).toBeVisible();
-    await expect(outline?.querySelectorAll('li[data-statement-id]')).toHaveLength(12);
-  },
-};
-export const Characters: Story = {
-  render: () => <ClassicBookStory view="characters" />,
-  play: (context) => atView(context, 'characters'),
+  parameters: { __id: 'book-works-the-atlas-of-borrowed-days--contents' },
+  render: () => <BookStory view="contents" />,
+  play: (context) => atView(context, 'contents'),
 };
 export const Credits: Story = {
   render: () => <BookStory view="credits" />,
@@ -120,13 +83,9 @@ export const Relations: Story = {
   play: (context) => atView(context, 'relations'),
 };
 export const Reviews: Story = {
-  render: () => <ClassicBookStory view="reviews" />,
-  play: async (context) => {
-    await atView(context, 'reviews');
-    await expect(
-      await within(context.canvasElement).findByRole('link', { name: 'A family seen from inside its household' }),
-    ).toBeVisible();
-  },
+  parameters: { __id: 'book-works-the-atlas-of-borrowed-days--reviews' },
+  render: () => <BookStory view="reviews" />,
+  play: (context) => atView(context, 'reviews'),
 };
 export const Discussion: Story = {
   render: () => <BookStory view="discussion" />,
@@ -161,15 +120,6 @@ export const EditionReturn: Story = {
     await expect(new URL(link.getAttribute('href')!, window.location.origin).searchParams.get('realm')).toBe(bookRealm);
   },
 };
-export const SparseData: Story = {
-  render: () => <BookStory state="sparse" member={false} />,
-  play: async (context) => {
-    await atView(context, 'overview');
-    await expect(
-      await within(context.canvasElement).findByRole('heading', { level: 1, name: 'A Map Still Unfolding' }),
-    ).toBeVisible();
-  },
-};
 export const SectionRetry: Story = {
   name: 'Independent editions failure and retry',
   render: () => <BookStory state="failure" view="editions" />,
@@ -184,15 +134,6 @@ export const PermissionLimited: Story = {
   name: 'Member with limited contribution permission',
   render: () => <BookStory state="limited" />,
   play: bookReady,
-};
-export const LongMultilingualText: Story = {
-  render: () => <BookStory state="long" />,
-  play: async (context) => {
-    await atView(context, 'overview');
-    await expect(await within(context.canvasElement).findByRole('heading', { level: 1 })).toHaveTextContent(
-      bookSummary(bookStorySubject('long').id, getLocale()).label.value,
-    );
-  },
 };
 export const MemberReadback: Story = {
   name: 'Member library and rating readback',

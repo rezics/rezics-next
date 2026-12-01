@@ -7,6 +7,7 @@ import { ReactionSummary } from './reaction-summary';
 import type { MemberPageTarget } from './member-list-query';
 import {
   pickLanguage,
+  pickText,
   pageDocumentReferences,
   planReads,
   platformRegistry,
@@ -117,6 +118,7 @@ export { pageText };
 type Frame = { typeLabel?: string; ratio?: CoverRatio };
 type Options = {
   locale: string;
+  contentLanguage?: string;
   subject?: string;
   messages: CoreMessages & SubjectMessages;
   link: PageLink;
@@ -276,7 +278,10 @@ function foldName(text: string): string {
 function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, options: Options) {
   const { subject, summary } = read;
   const original = originalLanguage(subject);
-  const label = pageText(subject.labels, options.locale, original);
+  const selected = options.contentLanguage ? pickText(subject.labels, options.contentLanguage, original) : undefined;
+  const label = selected?.text
+    ? { text: selected.text, lang: selected.lang === options.locale ? undefined : (selected.lang ?? undefined) }
+    : pageText(subject.labels, options.locale, original);
   const title = label.text || options.messages.unlabelled;
   const first = originalTitle(subject);
   const quiet = first && label.text && first.text !== label.text ? first : undefined;
@@ -854,6 +859,7 @@ export function PageData({
   directions,
   headerActions,
   readingView,
+  contentLanguage,
   artworkSource,
   children,
 }: {
@@ -899,6 +905,7 @@ export function PageData({
   directions?: ReleasedRelationDirectionResult[];
   /** Subject-only actions placed alongside the title in its header. */
   headerActions?: ReactNode;
+  contentLanguage?: string;
   /** Only Overview bounds fact previews; Details retains every admitted value. */
   readingView?: string;
   /** The authentic caller source retires non-cover image state even when metadata is identical. */
@@ -953,7 +960,13 @@ export function PageData({
     if (planned.kind === 'subject' && isRecord(result.body.subject) && isRecord(result.body.related)) {
       const read = prepareSubject(
         result.body as SubjectRead,
-        editionTranslator && planned.id === subject ? { ...options, editionTranslator } : options,
+        planned.id === subject
+          ? {
+              ...options,
+              ...(editionTranslator ? { editionTranslator } : {}),
+              ...(contentLanguage ? { contentLanguage } : {}),
+            }
+          : options,
         shown,
       );
       prepared.set(key, read);
@@ -1026,6 +1039,7 @@ export function PageData({
       : undefined;
   const overviewValue: overview.OverviewValue = {
     locale,
+    ...(contentLanguage ? { contentLanguage } : {}),
     // Public pages intentionally use a null reader partition; do not interpret that as a missing page identity.
     cacheReader: cacheReader ?? null,
     pageTarget: pageTarget ?? listTarget,

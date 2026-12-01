@@ -106,6 +106,7 @@ export type ThreadReactionsProps = {
   commandRecovery?: ReactionCommandRecovery;
   /** Native advice can withhold the signed-out entry without granting a writable viewer slot. */
   signInAllowed?: boolean;
+  readOnly?: boolean;
   reactionOrigin?: { key: string; reader: string | null; isCurrent(): boolean };
   presentation?: 'chips' | 'vote' | 'vote-plain';
   /** Override the Subject phone picker collapse; null keeps every admitted kind in the row. */
@@ -156,6 +157,7 @@ export function ThreadReactions(props: ThreadReactionsProps) {
     props.signedIn,
     props.personalReady ?? true,
     props.signInAllowed ?? true,
+    props.readOnly ?? false,
     props.reactionOrigin?.key ?? null,
     props.readAuthority ? null : props.sourceWatermark,
     props.optimistic ?? true,
@@ -206,6 +208,7 @@ function ReactionCaller({
   preparedTransport,
   sourceWatermark,
   signInAllowed,
+  readOnly = false,
   allowedKinds,
   canStart = true,
   allowDiscard,
@@ -519,10 +522,11 @@ function ReactionCaller({
         labels={reactionLabels(failed, locale ?? getLocale())}
         locale={locale ?? getLocale()}
         {...(presentation ? { presentation } : {})}
+        readOnly={readOnly}
         optimistic={optimistic}
         onChange={onChange}
         value={resolved ? resolved.snapshot.value : value}
-        {...(signedIn || signInAllowed === false ? {} : { signInHref: websiteSignInHref(returnTo) })}
+        {...(signedIn || readOnly || signInAllowed === false ? {} : { signInHref: websiteSignInHref(returnTo) })}
       />
       {recovery && !commandRecovery ? (
         <>

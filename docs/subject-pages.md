@@ -153,6 +153,12 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Read a literary work
 
+Book Overview keeps the shelf state and collection shortcut together. Library options disclose progress, copies
+and public collections. More → Book language offers admitted synopsis languages and updates the displayed title
+and synopsis without changing the interface locale. Reviews use unboxed rows, a linked title, a collapsible
+opening text and the shared feed engagement bar. The bar reads reactions and comment counts from the same native
+card; write controls remain subject to that card's current advice.
+
 The Book header gives cover, title, creators and the aggregate rating a stable reading order. Library actions
 stay grouped. Sharing, reactions, following, reporting and footprint recording open from More actions.
 Escape closes an open More actions disclosure and returns focus to its summary. Nested dialogs, menus and

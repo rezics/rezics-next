@@ -257,7 +257,7 @@ describe('Storybook catalogue', () => {
       'Zones/Anime',
     ]);
     for (const [id, title] of [
-      ['pages-library-books--rich-member', 'Book/Details/Work Page'],
+      ['pages-library-books--rich-member', 'Book/Works/Dream of the Red Chamber'],
       ['pages-discovery-home--signed-in', 'Feeds/Home/Home Feed'],
       [
         'discovery-browse-lists-configured-type-list--filtered-preview',
@@ -270,6 +270,14 @@ describe('Storybook catalogue', () => {
       expect(entries[id!], id).toMatchObject({ title });
       expect(entries[id!]?.tags, id).toContain('dev');
     }
+    const bookWorks = [...firstVisible.keys()].filter((title) => title.startsWith('Book/Works/'));
+    expect(bookWorks.slice(0, 4)).toEqual([
+      'Book/Works/Dream of the Red Chamber',
+      'Book/Works/War and Peace',
+      'Book/Works/Les Misérables',
+      'Book/Works/Ulysses',
+    ]);
+    for (const title of bookWorks) expect(firstVisible.get(title)?.name).toBe('Home');
     for (const [title, entry] of firstVisible) {
       if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(['Home', 'Catalogue'], title).toContain(entry.name);
     }

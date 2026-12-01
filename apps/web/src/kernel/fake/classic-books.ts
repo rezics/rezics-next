@@ -107,7 +107,7 @@ async function pageSubjectRead(id: string, locale: string, context?: string) {
 const bookComments: Record<string, readonly [string, string]> = {
   'dream-of-the-red-chamber': [
     'A family seen from inside its household',
-    'The garden brings different generations together before the novel begins to pull them apart. I kept returning to the poems and the ordinary conversations between the larger family scenes.',
+    'The garden brings different generations together before the novel begins to pull them apart. I kept returning to the poems and the ordinary conversations between the larger family scenes.\n\nThe younger characters can speak to each other in ways that would be impossible in front of their elders. That makes the garden feel like a place with rules of its own.\n\nThe household looks different when the poems lead the way back into the novel.',
   ],
   'war-and-peace': [
     'The shifts between drawing rooms and battlefields',
@@ -141,6 +141,10 @@ const openingThreads = classicBooks.flatMap((book) => {
       kind === 'review'
         ? bookComments[book.key]![1]
         : 'Which scene would you bring to a first reading-group meeting, and which edition are you reading?';
+    const vote =
+      kind === 'review' && book.key === 'dream-of-the-red-chamber'
+        ? { questionId: classicFixtureId(book.id, 540), units: 17, revision: 1 }
+        : null;
     return {
       ...row,
       id,
@@ -157,7 +161,20 @@ const openingThreads = classicBooks.flatMap((book) => {
                 state: 'available' as const,
                 subject: { id: subject.id, kind: 'schema:Book', label: classicSummary(subject.id).label },
               },
-              citation: { state: 'absent' as const },
+              citation: vote
+                ? {
+                    state: 'available' as const,
+                    question: {
+                      id: vote.questionId,
+                      revision: 1,
+                      label: 'How much did you like this work?',
+                      grain: 'work' as const,
+                      scale: { min: 1, max: 20, displayStep: 1 },
+                    },
+                    units: vote.units,
+                    voteRevision: vote.revision,
+                  }
+                : { state: 'absent' as const },
             },
           }
         : {}),
@@ -168,7 +185,7 @@ const openingThreads = classicBooks.flatMap((book) => {
         revisionId: classicFixtureId(book.id, 520 + index),
         body: fromPlainText(text, 'blocks'),
         licence: 'CC0-1.0',
-        voteCitation: null,
+        voteCitation: vote,
       },
     };
   });

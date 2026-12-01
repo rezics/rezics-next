@@ -81,6 +81,8 @@ export interface ReactionsProps {
   locale: string;
   /** When set, the viewer is signed out: chips are read-only and React links here. */
   signInHref?: string;
+  /** Display admitted counts and the viewer's selection without offering a write. */
+  readOnly?: boolean;
   /** The kinds the target admits, in display order. Other kinds are neither shown nor offered. Defaults to all. */
   kinds?: readonly ReactionKind[];
   /** Native action advice. Counts and the selected kind remain visible independently. */
@@ -228,6 +230,7 @@ export const Reactions = (props: ReactionsProps) => {
   const labels = resolveLabels(props.labels);
   const signInHref = props.signInHref;
   const signedOut = signInHref !== undefined;
+  const readOnly = props.readOnly === true;
   const kinds = admittedKinds(props.kinds);
   const disabled = props.disabled === true;
   const currentPropsRef = React.useRef<CurrentReactionProps>({
@@ -421,7 +424,11 @@ export const Reactions = (props: ReactionsProps) => {
       touchTargetClass,
       pressed && pressedClass,
     );
-    return signedOut ? (
+    return readOnly ? (
+      <span role="img" aria-label={name} className={className}>
+        <Icon aria-hidden className={cn(pressed && 'fill-current')} />
+      </span>
+    ) : signedOut ? (
       <a href={signInHref} aria-label={name} className={className}>
         <Icon aria-hidden className={cn(pressed && 'fill-current')} />
       </a>
@@ -476,8 +483,8 @@ export const Reactions = (props: ReactionsProps) => {
         const Icon = reactionIcons[kind];
         const name =
           count === undefined ? labels[kind] : `${labels[kind]} ${formatAccessibleCount(props.locale, count)}`;
-        if (signedOut) {
-          if (props.inlineKinds) {
+        if (signedOut || readOnly) {
+          if (props.inlineKinds && !readOnly) {
             return (
               <a
                 aria-label={name}
@@ -538,7 +545,7 @@ export const Reactions = (props: ReactionsProps) => {
           </Button>
         );
       })}
-      {props.inlineKinds ? null : signedOut ? (
+      {props.inlineKinds || readOnly ? null : signedOut ? (
         <a className={cn(buttonVariants({ variant: 'outline', size: pickerSize }), touchTargetClass)} href={signInHref}>
           {pickerLabel}
         </a>

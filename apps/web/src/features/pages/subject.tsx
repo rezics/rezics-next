@@ -76,6 +76,7 @@ import {
   type ReactNode,
 } from 'react';
 import { originalLanguage } from '../../subject/language';
+import { synopsisChoices } from './subject-summary-reading/model';
 import { defaultReader, type Reader } from '../../subject/reader';
 import type { RelationDefinition } from '../../subject/relations';
 import type { Related, Subject, Summary } from '../../subject/types';
@@ -722,6 +723,20 @@ export function SubjectPage({
     screen: !!read && isScreenType(read.subject.type),
   });
   const readingOverview = readingDomain !== undefined;
+  const synopsis = bookOverview && read ? synopsisChoices(read.subject, locale) : undefined;
+  const workLanguages =
+    synopsis?.kind === 'ready' ? [...new Set(synopsis.choices.map(({ language }) => language))] : [];
+  const languageScope = JSON.stringify([read?.subject.id, read?.subject.context, locale]);
+  const [workLanguage, setWorkLanguage] = useState<{ scope: string; language?: string }>({ scope: languageScope });
+  if (workLanguage.scope !== languageScope) setWorkLanguage({ scope: languageScope });
+  const contentLanguage =
+    workLanguage.scope === languageScope && workLanguages.includes(workLanguage.language ?? '')
+      ? workLanguage.language
+      : undefined;
+  const defaultWorkLanguage =
+    synopsis?.kind === 'ready'
+      ? synopsis.choices.find(({ statement }) => statement.id === synopsis.selectedId)?.language
+      : undefined;
   const peopleFamily = peopleOverviewFamily(read?.subject.type, view, !!page.account);
   const readingLayout = readingOverview || peopleFamily !== undefined;
   const workAddress =
@@ -1131,6 +1146,15 @@ export function SubjectPage({
       {...viewNavigation}
       active={view}
       book={!!literarySubject || !!mangaSubject || read?.subject.type === 'schema:Book'}
+      {...(workLanguages.length > 1 && defaultWorkLanguage
+        ? {
+            workLanguage: {
+              choices: workLanguages,
+              current: contentLanguage ?? defaultWorkLanguage,
+              choose: (language: string) => setWorkLanguage({ scope: languageScope, language }),
+            },
+          }
+        : {})}
     />
   ) : null;
   const invite =
@@ -1372,6 +1396,7 @@ export function SubjectPage({
                 editionTranslator={editionTranslator}
                 locale={locale}
                 readingView={view}
+                {...(contentLanguage ? { contentLanguage } : {})}
                 subject={page.subject}
                 {...(currentHref !== undefined ? { currentHref } : {})}
                 listTarget={

@@ -63,7 +63,12 @@ const config: StorybookConfig = {
         'Zones',
         ['Books', 'Anime', 'Directory', '*', 'Source Previews'],
         'Book',
-        ['Details', 'Reader', 'Components'],
+        [
+          'Works',
+          ['Dream of the Red Chamber', 'War and Peace', 'Les Misérables', 'Ulysses', 'The Meridian Register', '*'],
+          'Reader',
+          'Components',
+        ],
         'Feeds',
         ['Home', ['Home Feed'], 'Boards', 'Items'],
         'Lists',

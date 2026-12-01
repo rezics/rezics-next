@@ -894,6 +894,9 @@ function ZoneSubjectPage({
         verification={personal.verification}
       >
         <SubjectLibrarySlot
+          {...(subject.type === 'schema:Book' || subject.type === 'schema:BookSeries'
+            ? { presentation: 'book' as const }
+            : {})}
           subject={{ id: subject.id, type: subject.type, label: subjectPageTitle(page, subject.locale) }}
           locale={subject.locale}
           data={personal.library}

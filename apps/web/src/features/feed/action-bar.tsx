@@ -18,6 +18,7 @@ import {
   HeartIcon,
   LaughIcon,
   LibraryBigIcon,
+  MessageCircleIcon,
   LightbulbIcon,
   ReplyIcon,
   Share2Icon,
@@ -62,7 +63,7 @@ export type FeedActionBarProps = {
   reactionStatus?: HomeFeedReactionStatus | undefined;
   plain?: boolean | undefined;
   /** Detail pages retain the existing reply-intent owner. */
-  reply?: { onReply(): void; disabled?: boolean; label?: string } | { href: string } | undefined;
+  reply?: { onReply(): void; disabled?: boolean; label?: string } | { href: string; public?: boolean } | undefined;
   /** The source has withheld reply, including a guest sign-in invitation. */
   replyUnavailable?: boolean;
   /** Canonical link explicitly admitted for public sharing by the source. */
@@ -78,7 +79,7 @@ export type FeedActionBarProps = {
   /** Continue and other installed actions remain owned by the caller. */
   children?: ReactNode;
   /** Detail hosts can keep the reaction/menu cluster at top right and actions beside the body. */
-  layout?: 'row' | 'detail';
+  layout?: 'row' | 'detail' | 'engagement';
   /** Source owners retire retained actions synchronously when a page visit is replaced. */
   origin?: { key: string; reader?: string | null; isCurrent(): boolean } | undefined;
   /** Refresh the owning page after a source-local projection becomes available. */
@@ -380,6 +381,8 @@ function ActionVisit({
   isCurrent,
 }: FeedActionBarProps & { isCurrent(): boolean }) {
   const options = { locale: locale as Locale };
+  const engagement = layout === 'engagement';
+  const publicReply = reply && 'href' in reply && reply.public;
   const replyCountOperand =
     typeof replyCount === 'number'
       ? { kind: 'exact' as const, value: replyCount }
@@ -404,12 +407,22 @@ function ActionVisit({
       : `${new Intl.NumberFormat(locale, { notation: 'compact' }).format(safeReplyCount)}${replyCountIsLowerBound ? '+' : ''}`;
   const replyName =
     (reply && 'onReply' in reply ? reply.label : undefined) ??
-    (exactReplyCount === undefined ? replyLabel : `${replyLabel} ${exactReplyCount}`);
+    (publicReply && exactReplyCount !== undefined
+      ? replyCountIsLowerBound
+        ? m.board_thread_replies_lower_bound({ count: exactReplyCount.slice(0, -1) }, options)
+        : m.board_thread_replies({ count: exactReplyCount }, options)
+      : exactReplyCount === undefined
+        ? replyLabel
+        : `${replyLabel} ${exactReplyCount}`);
   const replyContent = (
     <>
-      <ReplyIcon aria-hidden />
-      <span>{replyLabel}</span>
-      {compactReplyCount === undefined ? null : (
+      {publicReply ? <MessageCircleIcon aria-hidden /> : <ReplyIcon aria-hidden />}
+      <span>
+        {publicReply && compactReplyCount !== undefined
+          ? m.board_thread_replies({ count: compactReplyCount }, options)
+          : replyLabel}
+      </span>
+      {compactReplyCount === undefined || publicReply ? null : (
         <span aria-hidden className="tabular-nums">
           {compactReplyCount}
         </span>
@@ -509,7 +522,7 @@ function ActionVisit({
   ];
   const actions = (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" data-slot="feed-secondary-actions">
-      {!signedIn && !replyUnavailable ? (
+      {!signedIn && !replyUnavailable && !publicReply ? (
         <a
           href={signIn}
           aria-label={replyName}
@@ -537,12 +550,12 @@ function ActionVisit({
         <a
           href={reply.href}
           aria-label={replyName}
-          data-slot="feed-reply-action"
+          data-slot={publicReply ? 'community-activity' : 'feed-reply-action'}
           className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), actionClass)}
         >
           {replyContent}
         </a>
-      ) : (
+      ) : engagement ? null : (
         <Button
           variant="ghost"
           size="sm"
@@ -555,7 +568,7 @@ function ActionVisit({
           {replyContent}
         </Button>
       )}
-      {!signedIn && !publicShareHref ? (
+      {engagement ? null : !signedIn && !publicShareHref ? (
         <a href={signIn} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), shareClass)}>
           <Share2Icon aria-hidden />
           {shareLabel}
@@ -608,7 +621,7 @@ function ActionVisit({
             plain={plain}
             presentation={reactionPresentation}
           />
-        ) : subjectTarget ? (
+        ) : engagement ? null : subjectTarget ? (
           subjectReactionFallback(subjectReactionProjection, locale, signedIn, href, onRetry, busy || pageBusy, current)
         ) : (
           <VoteControl
@@ -637,6 +650,7 @@ function ActionVisit({
           : null}
       </div>
       {actions}
+      {engagement ? activeOverflow : null}
       {layout === 'row'
         ? overflowPending
           ? null
