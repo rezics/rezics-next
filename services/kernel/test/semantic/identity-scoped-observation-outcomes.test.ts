@@ -10,6 +10,7 @@ import {
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { nativeSourceIdentity } from '../../src/library/canonical-source-store.ts';
+import { canonicalSourceCallAllowance } from '../../src/library/canonical-source-bounds.ts';
 import { readLibraryAdmittedDirectorySealedFirstApply } from '../../src/library/identity-admitted-directory.ts';
 import { stepLibraryIdentityEpoch } from '../../src/library/identity-epoch-participant.ts';
 import type { ForeignLibraryDriverManifest } from '../../src/library/identity-foreign-driver-manifest.ts';
@@ -648,7 +649,16 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
     const identity = nativeSourceIdentity(metadata);
     expect(identity).toMatchObject({ route, collectionId, accountId: account, scope: 'private_builtin' });
     const key = { source: { kind: 'library' as const, identity }, scopeId: 'collection-source' };
-    const registered = await registerCapturedSource(f, key, logicalSourceWork);
+    // Scheduled repair reuses the stored registration allowance. This witness advances
+    // the canonical Source plan as well as capturing raw input.
+    const { rawKeys, ...canonicalWork } = canonicalSourceCallAllowance();
+    const registered = await registerCapturedSource(f, key, () => ({
+      deadline: Date.now() + 5000,
+      allowance: {
+        reservationId: randomUUID(),
+        remaining: { ...canonicalWork, candidateKeys: rawKeys, witnessKeys: rawKeys },
+      },
+    }));
     const job = await prepare(f, original, terminal);
     expect(sourceHome).not.toBe(home);
     expect(partitionOf(routeOf(job.jobId)!)).toBe(home);
