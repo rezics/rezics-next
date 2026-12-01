@@ -14,7 +14,8 @@ import {
   aniListTitle,
   aniListValidityLabel,
 } from './meaning';
-import { AniListTargetSearch } from './target';
+import { ImportTargetById } from '../personal-list-import/target-by-id';
+import { SUBJECT_ID } from './contract';
 import type { AniListQuestion } from './contract';
 import { Input } from '@rezics/ui/shadcn/input';
 
@@ -163,7 +164,11 @@ export function AniListRowReview({
         ) : null}
         {started ? <p>{m.library_anilist_started_locked()}</p> : null}
         {canTarget && !started ? (
-          <AniListTargetSearch
+          <ImportTargetById
+            help={m.library_anilist_target_help()}
+            label={m.library_anilist_target_id()}
+            validId={SUBJECT_ID}
+            inputMarker="data-anilist-target"
             disabled={busy}
             value={draft.target}
             onChange={(target) => update({ ...draft, target })}

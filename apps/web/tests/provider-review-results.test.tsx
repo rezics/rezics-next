@@ -101,7 +101,8 @@ test('Provider results show only attempts that still need attention without chan
     const user = userEvent.setup({ document: window.document as unknown as Document });
     const button = (name: string) => canvas.getByRole('button', { name });
     const results = () => host.querySelector(`[aria-label="${m.provider_results({}, locale)}"]`)!;
-    const headings = () => [...results().querySelectorAll('article h3')].map((heading) => heading.textContent);
+    const headings = () =>
+      [...results().querySelectorAll('ul[aria-live=polite] > li > h3')].map((heading) => heading.textContent);
     const press = (name: string) => act(async () => user.click(button(name)));
     const filter = m.provider_attention_only({}, locale);
 

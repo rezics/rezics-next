@@ -1,4 +1,4 @@
-import { ImportPageNavigation, useImportPageFocus } from '../personal-list-import/page-navigation';
+import { ImportPageNavigation, ImportReviewHeader, useImportPageFocus } from '../personal-list-import/page-navigation';
 import type { ReactNode } from 'react';
 import type { AniListRow, AniListRowMeta } from './contract';
 import { ImportDetails, ImportEmpty } from '../personal-list-import/presentation';
@@ -32,18 +32,11 @@ export function AniListReviewPage({
   const metadata = new Map(snap.meta.map((row) => [row.ordinal, row]));
   return (
     <section className="space-y-6" data-anilist-stage="review">
-      <div className="space-y-2">
-        <h2 className="text-xl font-semibold">{m.library_import_review()}</h2>
-        <p className="text-sm text-muted-foreground">{m.library_import_review_help()}</p>
-      </div>
-      <p
-        ref={pageStatus}
-        role="status"
-        tabIndex={-1}
-        className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {m.library_anilist_page_status({ shown: snap.page.length, total: snap.count, after: snap.after + 1 })}
-      </p>
+      <ImportReviewHeader
+        statusRef={pageStatus}
+        help={m.library_import_review_help()}
+        status={m.library_anilist_page_status({ shown: snap.page.length, total: snap.count, after: snap.after + 1 })}
+      />
       {snap.cancelled ? <p role="status">{m.library_anilist_canceled()}</p> : null}
       <ImportDetails title={m.library_import_score()}>
         <div className="flex flex-wrap items-start justify-between gap-3" data-anilist-standard-question>
