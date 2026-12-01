@@ -321,6 +321,7 @@ test('signed-out votes, reply, Library and overflow keep the localized return ta
   await paint(<FeedActionBar {...props()} signedIn={false} locale="de" />);
   const signIn = '/auth/sign-in?return_to=%2Fen%2Fthreads%2Fthread%2Freading';
   expect(host.querySelector('a[aria-label]')?.getAttribute('href')).toBe(signIn);
+  expect(host.querySelector('[data-slot="feed-reply-action"]')?.getAttribute('href')).toBe(`${signIn}%23reply`);
   expect(
     [...host.querySelectorAll('a')].filter((a) => a.getAttribute('href') === signIn).length,
   ).toBeGreaterThanOrEqual(4);

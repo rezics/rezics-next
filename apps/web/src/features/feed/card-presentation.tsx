@@ -21,6 +21,7 @@ import { accountHref, subjectHref } from '../../subject/subject-href';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { threadLocation } from '../../threads/thread-href';
 import { LanguageTag } from '../pages/values';
+import { TextContentPreview } from './content-preview';
 
 export type FeedCardKind = 'work' | 'subject' | 'discussion' | 'reply' | 'review' | 'collection' | 'account' | 'space';
 
@@ -167,7 +168,7 @@ export function FeedCardVisual({
 }
 
 /** The summary supplies plain text, not a document or permission to fetch one. */
-export function FeedCardPreview({ item }: { item: FeedItem }) {
+export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: string }) {
   const summary = item.summary;
   const text =
     'excerpt' in summary
@@ -177,14 +178,16 @@ export function FeedCardPreview({ item }: { item: FeedItem }) {
         : 'address' in summary && 'summary' in summary
           ? summary.summary
           : undefined;
-  return text ? (
-    <p
-      className="line-clamp-4 max-w-prose whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]"
-      data-feed-card-preview
-    >
+  if (!text) return null;
+  const className = 'max-w-prose whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]';
+  if (item.destination.kind === 'thread' || item.destination.kind === 'post') {
+    return <TextContentPreview className={className} text={text} locale={locale} />;
+  }
+  return (
+    <p className={`line-clamp-4 ${className}`} data-feed-card-preview>
       <bdi>{text}</bdi>
     </p>
-  ) : null;
+  );
 }
 
 /** The reviewed Subject is a secondary destination; its label keeps the supplied language. */
