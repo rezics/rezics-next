@@ -1,7 +1,10 @@
 /** Generic calendar projection format, independent of catalogue subtype or property identity. */
-export declare const CALENDAR_INDEX_FORMAT = 1;
+export declare const CALENDAR_INDEX_FORMAT = 2;
+export declare const LEGACY_CALENDAR_INDEX_FORMAT = 1;
 /** An inert successor definition; never upgrades or certifies an existing physical generation. */
 export declare function calendarIndexDefinition(base: Record<string, unknown>): Record<string, unknown>;
+/** Historical formats may be inspected without admitting their coordinates for writing or reading. */
+export declare function readCalendarIndexFormat(mappings: unknown): 1 | 2 | null;
 /** Mapping compatibility alone is not population readiness or publication authority. */
 export declare function hasCalendarIndexFormat(mappings: unknown): boolean;
 export type CalendarPhysicalIdentity = Readonly<{
