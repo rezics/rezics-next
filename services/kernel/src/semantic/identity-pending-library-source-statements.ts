@@ -119,10 +119,10 @@ export const pendingLibrarySourceSQL = Object.freeze({
        =(i.home,i.source_key,i.scope,i.registration,i.job,i.epoch)
     AND (c.source_generation,c.capture_id,c.attempt,c.library_pending_claim_digest)
        =(i.generation,i.capture,i.attempt,i.digest)
-    AND NOT c.complete AND c.seal IS NULL
+    AND NOT c.complete
   JOIN semantic.identity_epoch_native_commit n
     ON (n.partition_no,n.transaction_id)=(c.partition_no,c.library_pending_claim_transaction_id)
-    AND n.xmin=c.xmin AND n.purpose='identity-scope-registration'
+    AND n.xmin=COALESCE(c.library_pending_claim_xid,c.xmin) AND n.purpose='identity-scope-registration'
   JOIN core.partition own ON own.partition_no=i.home AND own.write_state='active' AND own.moved_to IS NULL
     AND own.epoch=n.epoch AND own.position>=n.position
   WHERE NOT EXISTS (SELECT 1 FROM retained)`,

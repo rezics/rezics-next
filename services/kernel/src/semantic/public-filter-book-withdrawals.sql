@@ -77,6 +77,8 @@ WITH input AS (
         'route',route,'id',subject_id,'visibility',visibility,'revision',security_revision::text,
         'command',command_position::text)
       ORDER BY source_home,position) FROM visible) FROM budget WHERE budget.steps=(SELECT count(*) FROM visible)
+), population AS MATERIALIZED (
+  SELECT semantic.public_filter_population_is_fenced() AS fenced
 ), captured AS (
   INSERT INTO semantic.public_filter_bootstrap
     (partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,
@@ -86,7 +88,7 @@ WITH input AS (
   FROM parent p CROSS JOIN members m CROSS JOIN proof JOIN core.partition owner ON owner.partition_no=0
     AND owner.write_state='active' AND owner.epoch=:owner_epoch::integer
   WHERE NOT EXISTS(SELECT 1 FROM pending)
-    AND NOT semantic.public_filter_population_is_fenced()
+    AND NOT (SELECT fenced FROM population)
   ORDER BY m.definition
   ON CONFLICT(partition_no,request_key) WHERE state='begun' AND coverage_publication IS NOT NULL
   DO UPDATE SET request_key=EXCLUDED.request_key
@@ -94,8 +96,18 @@ WITH input AS (
     state,account_after,queried,publication_job::text,publication_observation,publication_execution,
     coverage_generation::text,coverage_after,coverage_root,coverage_sealed,coverage_publication::text,
     encode(sha256(convert_to(book_withdrawals::text,'UTF8')),'hex') AS withdrawal_digest
+), decision AS (
+  SELECT (SELECT input_key FROM pending) AS pending_key,
+    EXISTS(SELECT 1 FROM budget WHERE steps=(SELECT count(*) FROM reductions)) AS witnessed
 )
 SELECT m.definition::text,c.bootstrap,to_jsonb(c) AS retained,
-  EXISTS(SELECT 1 FROM pending WHERE input_key='["scope","subject"]')
-    OR EXISTS(SELECT 1 FROM budget WHERE steps=(SELECT count(*) FROM reductions)) AS awaiting
-FROM members m LEFT JOIN captured c ON c.read_definition=m.definition::text;
+  coalesce(d.pending_key='["scope","subject"]',false) OR d.witnessed AS awaiting,
+  CASE WHEN c.bootstrap IS NOT NULL THEN NULL
+    WHEN d.pending_key='["scope","subject"]' THEN 'subject_privacy_pending'
+    WHEN NOT d.witnessed THEN NULL
+    WHEN d.pending_key IS NOT NULL THEN 'coverage_privacy_pending'
+    WHEN NOT EXISTS(SELECT 1 FROM proof) THEN 'writer_visibility_incomplete'
+    WHEN (SELECT fenced FROM population) THEN 'population_fenced'
+    ELSE 'capture_owner_unavailable'
+  END AS withdrawal_gate
+FROM members m CROSS JOIN decision d LEFT JOIN captured c ON c.read_definition=m.definition::text;

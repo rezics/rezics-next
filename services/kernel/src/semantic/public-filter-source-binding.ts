@@ -342,6 +342,8 @@ export type PublicFilterSourceDefinition = Readonly<{
 export type PublicFilterBindingFailure = Readonly<{
   status: 'unready' | 'unavailable';
   reason: SourceBindingFailureReason;
+  /** Fixed native Book withdrawal diagnostic. It does not affect admission. */
+  withdrawalGate?: string;
   cost: PublicFilterCost;
 }>;
 export type PublicFilterSourceBinding = Readonly<{
@@ -1039,6 +1041,11 @@ export class PublicFilterSourceDefinitionError extends Error {
   }
 }
 class BindingError extends PublicFilterSourceDefinitionError {}
+class BookWithdrawalRefused extends BindingError {
+  constructor(readonly gate: string) {
+    super('owner_unavailable');
+  }
+}
 
 /** Load only an existing immutable read definition. The optional byte cap lets native callers
  * debit a fixed upper bound before the retained capture and dependency keys are read.
@@ -1190,6 +1197,7 @@ export function createNativePublicFilterSourceBinding(
       checkDeadline({ deadline });
       return result;
     } catch (error) {
+      if (error instanceof BookWithdrawalRefused) return { ...fail(error.reason, cost), withdrawalGate: error.gate };
       if (error instanceof BindingError) return fail(error.reason, cost);
       if (error instanceof TypeError || error instanceof RangeError) return fail('binding_mismatch', cost);
       const reason = ports.access.classifyUnavailability(error);
@@ -3447,7 +3455,12 @@ export function createNativePublicFilterSourceBinding(
     join: (request, context) => joinNative(request, context),
   };
   type CaptureMember = { bootstrap: string; definition: string; request_key: string; consumer: string };
-  type BookCutReply = { bootstrap: string | null; awaiting: boolean | null; row?: BootstrapRow | undefined };
+  type BookCutReply = {
+    bootstrap: string | null;
+    awaiting: boolean | null;
+    withdrawalGate: string | null;
+    row?: BootstrapRow | undefined;
+  };
   type BookCutGroup = {
     member: CaptureMember;
     cost: BindingCost;
@@ -3834,7 +3847,7 @@ export function createNativePublicFilterSourceBinding(
         if (collect && bookList) {
           // The group can spend the full bounded withdrawal proof. A failed
           // or missing attachment remains charged and proceeds to ordinary recovery.
-          if (inputLimit - cost.inputKeys < 210 + 2) throw new BindingError('owner_unavailable');
+          if (inputLimit - cost.inputKeys < 210 + 2) throw new BookWithdrawalRefused('withdrawal_input_budget');
           const answer = Promise.withResolvers<BookCutReply>();
           collect({
             member,
@@ -3845,10 +3858,11 @@ export function createNativePublicFilterSourceBinding(
                 try {
                   const rows = await nativeSourceQuery(store, captureBookWithdrawals, { ...captureInputs, members });
                   return {
-                    rows: rows.map(({ definition, bootstrap, awaiting, retained }) => ({
+                    rows: rows.map(({ definition, bootstrap, awaiting, retained, withdrawal_gate }) => ({
                       definition,
                       bootstrap,
                       awaiting,
+                      withdrawalGate: withdrawal_gate,
                       row: bootstrap ? (retained as BootstrapRow) : undefined,
                     })),
                     cost: shared,
@@ -3860,7 +3874,7 @@ export function createNativePublicFilterSourceBinding(
           });
           const captured = await answer.promise;
           if (captured.bootstrap) return attachedCut(captured.bootstrap, captured.row);
-          if (captured.awaiting) throw new BindingError('owner_unavailable');
+          if (captured.awaiting) throw new BookWithdrawalRefused(captured.withdrawalGate ?? 'owner_unavailable');
         } else {
           const statement = {
             name: independent
@@ -3928,11 +3942,12 @@ export function createNativePublicFilterSourceBinding(
           }
           if (bookList) {
             // Reserve the bounded visibility proof and the returned bootstrap before dispatch.
-            if (inputLimit - cost.inputKeys < 210 + 2) throw new BindingError('owner_unavailable');
+            if (inputLimit - cost.inputKeys < 210 + 2) throw new BookWithdrawalRefused('withdrawal_input_budget');
             const result = await nativeSourceQuery(db, captureBookWithdrawals, { ...captureInputs, members: [member] });
             const withdrawal = result[0];
             if (withdrawal?.bootstrap) return attachedCut(withdrawal.bootstrap, withdrawal.retained as BootstrapRow);
-            if (withdrawal?.awaiting) throw new BindingError('owner_unavailable');
+            if (withdrawal?.awaiting)
+              throw new BookWithdrawalRefused(withdrawal.withdrawal_gate ?? 'owner_unavailable');
           }
         }
         if (mixed) {

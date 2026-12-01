@@ -296,11 +296,13 @@ export class NativeCollectionWork {
     }
   }
 
-  /** Permanently end this callback-owned ledger; this never releases spent work. */
-  close(): void {
-    if (this.pending !== 0) throw new TypeError('Native work is still in flight');
+  /** End the callback-owned ledger. Already dispatched work retains its charges. */
+  close({ failed = false }: { failed?: boolean } = {}): void {
     this.closed = true;
     this.open = false;
+    // A bounded native callback can reject while a retired connection is draining.
+    // Existing handles may settle their charges, but cannot dispatch any more work.
+    if (!failed && this.pending !== 0) throw new TypeError('Native work is still in flight');
   }
 
   assertReady(): void {
