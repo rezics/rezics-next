@@ -42,6 +42,7 @@ export async function readDiscoveryCandidateCoverage(
     release_head: number;
     enrollment_root: string;
     receiver_generation: string;
+    receiver_receipt: string;
   }>(candidateCoverage.sql, [
     target.prefix,
     target.generation,

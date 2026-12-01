@@ -10,7 +10,9 @@ WITH input AS NOT MATERIALIZED (
   JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
 )
 SELECT r.id AS registration,b.bootstrap::text,d.read_definition::text AS definition,
-  d.release_digest,meaning.head AS release_head,c.root AS enrollment_root,r.coverage_generation::text AS receiver_generation
+  d.release_digest,meaning.head AS release_head,c.root AS enrollment_root,r.coverage_generation::text AS receiver_generation,
+  encode(sha256(convert_to(jsonb_build_array(o.observation,e.id,home.acknowledged_settlement,
+    seal.verified_root,settlement.evidence)::text,'UTF8')),'hex') AS receiver_receipt
 FROM input i
 JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation)=(0,i.prefix,i.generation)
   AND g.state IN ('reconciling','ready') AND (g.index_uuid,g.incarnation)=(i.uuid,i.allocation)

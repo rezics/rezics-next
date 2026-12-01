@@ -17,6 +17,13 @@ type ReplacementAttempt = {
   release_head: number | null;
   release_digest: string | null;
   privacy_revision: string | null;
+  registration: string | null;
+  consumer: string | null;
+  bootstrap: string | null;
+  definition: string | null;
+  enrollment_root: string | null;
+  receiver_generation: string | null;
+  receiver_receipt: string | null;
 };
 
 /** The older bounded publication owner uses the same Discovery alias lock. */
@@ -30,7 +37,8 @@ export async function lockDiscoveryReplacement(client: PoolClient, prefix: strin
 
 export async function readDiscoveryReplacement(client: PoolClient, prefix: string) {
   const { rows } = await client.query<ReplacementAttempt>(
-    `SELECT attempt,generation::float8,index_uuid,incarnation,previous_generation::float8,previous_uuid,previous_incarnation,release_head,release_digest,privacy_revision::text
+    `SELECT attempt,generation::float8,index_uuid,incarnation,previous_generation::float8,previous_uuid,previous_incarnation,release_head,release_digest,privacy_revision::text,registration,consumer,bootstrap,definition,
+       enrollment_root,receiver_generation::text,receiver_receipt
      FROM search.discovery_replacement WHERE prefix=$1`,
     [prefix],
   );
@@ -75,6 +83,14 @@ async function lockDiscoveryPrivacySnapshot(client: PoolClient) {
   return rows[0]?.locked === true;
 }
 
+async function lockDiscoveryReceiverSnapshot(client: PoolClient, registration: string) {
+  const { rows } = await client.query<{ locked: boolean }>(
+    "SELECT pg_try_advisory_xact_lock(hashtextextended('search.discovery-receiver:'||$1,0)) AS locked",
+    [registration],
+  );
+  return rows[0]?.locked === true;
+}
+
 const discoveryPrivacyRevision = '(SELECT coalesce(sum(revision),0)::text FROM search.discovery_privacy_revision)';
 
 /** The caller owns the alias transaction lock. Read and retain Source evidence in this exact reservation. */
@@ -113,15 +129,19 @@ export async function reserveDiscoveryReplacement(
   if (pair.rowCount !== 2) throw new SearchUnavailableError('Discovery replacement pair changed');
   if (registration) {
     await lockDefinitionActivation(client, 'read');
-    if (!(await lockDiscoveryPrivacySnapshot(client))) return { pending: true } as const;
+    if (
+      !(await lockDiscoveryPrivacySnapshot(client)) ||
+      !(await lockDiscoveryReceiverSnapshot(client, registration.registration))
+    )
+      return { pending: true } as const;
   }
   const proof = registration ? await readDiscoveryCandidateCoverage(client, target, registration) : undefined;
   const inserted = await client.query<{ attempt: string }>(
     `INSERT INTO search.discovery_replacement
        (prefix,generation,index_uuid,incarnation,previous_generation,previous_uuid,previous_incarnation,
-        registration,consumer,bootstrap,definition,release_digest,release_head,enrollment_root,receiver_generation,privacy_revision)
+        registration,consumer,bootstrap,definition,release_digest,release_head,enrollment_root,receiver_generation,privacy_revision,receiver_receipt)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,
-       CASE WHEN $8 IS NOT NULL THEN (${discoveryPrivacyRevision})::numeric END) RETURNING attempt`,
+       CASE WHEN $8 IS NOT NULL THEN (${discoveryPrivacyRevision})::numeric END,$16) RETURNING attempt`,
     [
       target.prefix,
       target.generation,
@@ -138,6 +158,7 @@ export async function reserveDiscoveryReplacement(
       proof?.release_head ?? null,
       proof?.enrollment_root ?? null,
       proof?.receiver_generation ?? null,
+      proof?.receiver_receipt ?? null,
     ],
   );
   return { pending: false, token: inserted.rows[0]!.attempt, hasCoverage: proof !== undefined } as const;
@@ -161,25 +182,40 @@ export async function currentDiscoveryReplacementCoverage(
   );
   const current = rows[0];
   if (!current) return false;
+  // The exact named receiver can advance or retire even when Terms and Privacy did not change.
+  const retained =
+    attempt.registration && attempt.consumer && attempt.definition
+      ? { registration: attempt.registration, consumer: attempt.consumer, definition: attempt.definition }
+      : undefined;
+  const named = phase === 'settle' ? (registration ?? retained) : retained;
+  if (!named) return false;
+  if (phase === 'settle' && !(await lockDiscoveryReceiverSnapshot(client, named.registration))) return false;
+  const proof = await readDiscoveryCandidateCoverage(client, target, named);
+  if (!proof || proof.release_head !== current.head || proof.release_digest !== current.digest) return false;
   if (
     current.head === attempt.release_head &&
     current.digest === attempt.release_digest &&
-    current.privacy_revision === attempt.privacy_revision
+    current.privacy_revision === attempt.privacy_revision &&
+    proof.registration === attempt.registration &&
+    named.consumer === attempt.consumer &&
+    proof.bootstrap === attempt.bootstrap &&
+    proof.definition === attempt.definition &&
+    proof.enrollment_root === attempt.enrollment_root &&
+    proof.receiver_generation === attempt.receiver_generation &&
+    proof.receiver_receipt === attempt.receiver_receipt
   )
     return true;
-  if (phase === 'before-alias' || !registration) return false;
-  const proof = await readDiscoveryCandidateCoverage(client, target, registration);
-  if (!proof || proof.release_head !== current.head || proof.release_digest !== current.digest) return false;
+  if (phase === 'before-alias') return false;
   const renewed = await client.query(
     `UPDATE search.discovery_replacement
-     SET (registration,consumer,bootstrap,definition,release_digest,release_head,enrollment_root,receiver_generation,privacy_revision)=
-         ($3,$4,$5,$6,$7,$8,$9,$10,$11)
+     SET (registration,consumer,bootstrap,definition,release_digest,release_head,enrollment_root,receiver_generation,privacy_revision,receiver_receipt)=
+         ($3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
      WHERE prefix=$1 AND attempt=$2`,
     [
       target.prefix,
       attempt.attempt,
       proof.registration,
-      registration.consumer,
+      named.consumer,
       proof.bootstrap,
       proof.definition,
       proof.release_digest,
@@ -187,6 +223,7 @@ export async function currentDiscoveryReplacementCoverage(
       proof.enrollment_root,
       proof.receiver_generation,
       current.privacy_revision,
+      proof.receiver_receipt,
     ],
   );
   return renewed.rowCount === 1;
