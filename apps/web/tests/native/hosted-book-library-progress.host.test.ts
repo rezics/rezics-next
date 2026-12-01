@@ -210,7 +210,10 @@ nativeTest(
     const completedRow = rows.and(otherPage.locator(`[data-progress-session-id="${sessionId}"]`));
     await completedRow.getByText('Completed', { exact: true }).first().waitFor();
     expect(await rows.count()).toBe(1);
-    await completedRow.locator(`a[href$="/library/progress/${sessionId}"]`).click();
+    // The stretched link shares the row with controls above its center.
+    const completedLink = completedRow.locator(`a[data-slot="list-row-link"][href$="/library/progress/${sessionId}"]`);
+    await completedLink.focus();
+    await completedLink.press('Enter');
     await otherPage.waitForURL(`**/library/progress/${sessionId}`);
     const read = otherPage.getByRole('link', { name: 'Read chapter', exact: true });
     await read.waitFor();
