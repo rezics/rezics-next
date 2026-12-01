@@ -29,6 +29,7 @@ import {
   retireAchievementDefinition,
 } from './definitions.ts';
 import {
+  readAchievementNoticeProof,
   readAchievementNotices,
   readAchievementProfile,
   readMemberAchievements,
@@ -72,7 +73,12 @@ const timestamp = t.String({ minLength: 1, maxLength: 40 });
 const reason = text(500);
 const display = { key, title, description, earnedAt: timestamp };
 const badge = t.Object(display, closed);
-const notice = t.Object({ ...display, id: t.String({ minLength: 1, maxLength: 96 }) }, closed);
+const proofId = t.String({ pattern: '^[0-9a-f]{64}$', minLength: 64, maxLength: 64 });
+const notice = t.Object({ ...display, id: t.String({ minLength: 1, maxLength: 96 }), version, proofId }, closed);
+const evidence = t.Array(t.Object({ source, reference: id, occurredAt: timestamp }, closed), {
+  maxItems: ACHIEVEMENT_SOURCES.length * MAX_ACHIEVEMENT_REQUIREMENT,
+});
+const noticeProof = t.Object({ ...display, version, evidence }, closed);
 const settings = { profile: t.Boolean(), inbox: t.Boolean() };
 const calendarDate = t.String({ minLength: 10, maxLength: 10, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' });
 const activeWindow = t.Optional(t.Object({ startsOn: calendarDate, endsOn: calendarDate }, closed));
@@ -107,11 +113,7 @@ const memberRow = t.Object(
     ...settings,
     state: t.Union([t.Literal('in-progress'), t.Literal('earned'), t.Literal('revoked')]),
     earnedAt: t.Optional(timestamp),
-    evidence: t.Optional(
-      t.Array(t.Object({ source, reference: id, occurredAt: timestamp }, closed), {
-        maxItems: ACHIEVEMENT_SOURCES.length * MAX_ACHIEVEMENT_REQUIREMENT,
-      }),
-    ),
+    evidence: t.Optional(evidence),
     corrections: t.Optional(
       t.Array(t.Object({ status: correctionStatus, reason, occurredAt: timestamp }, closed), {
         maxItems: ACHIEVEMENT_PAGE_SIZE,
@@ -258,17 +260,30 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
         response: { 200: t.Array(notice, { maxItems: ACHIEVEMENT_PAGE_SIZE }), ...failures },
         detail: detail('read_notices', 'account:read'),
       },
-      (ctx) =>
-        read(ctx, 'self', async (accountId) => {
-          const notices = await readAchievementNotices(deps.pool, accountId);
-          return notices.map(({ id, key, title, description, earnedAt }) => ({
-            id,
-            key,
-            title,
-            description,
-            earnedAt,
-          }));
-        }),
+      (ctx) => read(ctx, 'self', (accountId) => readAchievementNotices(deps.pool, accountId)),
+    )
+    .get(
+      '/v1/achievements/notices/:key/proof',
+      {
+        params: t.Object({ key }, closed),
+        query: t.Object({ version: queryVersion, proofId }, closed),
+        response: { 200: noticeProof, ...failures },
+        detail: detail('read_notice_proof', 'account:read'),
+      },
+      async (ctx) => {
+        const result = await read(ctx, 'self', (accountId) => {
+          const version = Number(ctx.query.version);
+          if (version > maximumVersion) throw new ProblemError('invalid_request');
+          return readAchievementNoticeProof(
+            deps.pool,
+            accountId,
+            { key: ctx.params.key, version, proofId: ctx.query.proofId },
+            ctx.job.deadline,
+          );
+        });
+        if (!result) throw new ProblemError('not_found');
+        return result;
+      },
     )
     .post(
       '/v1/achievements/visibility',

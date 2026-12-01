@@ -48,7 +48,9 @@ test('a revoked private award retains its explanation with no display controls',
 test('profile and notice render only their projection fields and leave empty surfaces absent', () => {
   for (const html of [
     renderToStaticMarkup(<ProfileAchievements badges={[earned]} />),
-    renderToStaticMarkup(<AchievementUnlockNotices notices={[{ ...earned, id: 'notice-1' }]} />),
+    renderToStaticMarkup(
+      <AchievementUnlockNotices notices={[{ ...earned, id: 'notice-1', proofId: 'a'.repeat(64) }]} />,
+    ),
   ]) {
     expect(html).toContain('First approved post');
     expect(html).not.toContain('owner-evidence-682');
