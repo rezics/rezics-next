@@ -132563,11 +132563,8 @@
                       "very_good",
                       "good",
                       "fair",
-                      "poor"
-                    ],
-                    "type": [
-                      "string",
-                      "null"
+                      "poor",
+                      null
                     ]
                   },
                   "note": {
@@ -132586,11 +132583,8 @@
                       "very_good",
                       "good",
                       "fair",
-                      "poor"
-                    ],
-                    "type": [
-                      "string",
-                      "null"
+                      "poor",
+                      null
                     ]
                   },
                   "source": {
@@ -135600,11 +135594,8 @@
                       "very_good",
                       "good",
                       "fair",
-                      "poor"
-                    ],
-                    "type": [
-                      "string",
-                      "null"
+                      "poor",
+                      null
                     ]
                   },
                   "note": {
@@ -135623,11 +135614,8 @@
                       "very_good",
                       "good",
                       "fair",
-                      "poor"
-                    ],
-                    "type": [
-                      "string",
-                      "null"
+                      "poor",
+                      null
                     ]
                   },
                   "revision": {
