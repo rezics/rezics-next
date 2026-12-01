@@ -5495,6 +5495,10 @@ CREATE TABLE library.identity_epoch_mapping_follow_cursor (
     exhausted boolean NOT NULL,
     transaction_id uuid NOT NULL,
     dispatch_after_unit integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_curs_dispatch_after_unit_not_null NOT NULL,
+    foreign_verified_after integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_c_foreign_verified_after_not_null NOT NULL,
+    foreign_verified_count integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_c_foreign_verified_count_not_null NOT NULL,
+    foreign_verified_digest text,
+    foreign_verified_eof boolean DEFAULT false CONSTRAINT identity_epoch_mapping_follow_cur_foreign_verified_eof_not_null NOT NULL,
     CONSTRAINT identity_epoch_mapping_follow_cursor_after_partition_check CHECK (((after_partition >= 0) AND (after_partition <= 4095))),
     CONSTRAINT identity_epoch_mapping_follow_cursor_after_unit_check CHECK ((after_unit >= 0)),
     CONSTRAINT identity_epoch_mapping_follow_cursor_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
@@ -5508,7 +5512,8 @@ CREATE TABLE library.identity_epoch_mapping_follow_cursor (
     CONSTRAINT identity_epoch_mapping_follow_cursor_dispatch_after_unit_check CHECK ((dispatch_after_unit >= 0)),
     CONSTRAINT identity_epoch_mapping_follow_cursor_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
     CONSTRAINT identity_epoch_mapping_follow_cursor_final_unit_check CHECK ((final_unit > 0)),
-    CONSTRAINT identity_epoch_mapping_follow_cursor_job_epoch_check CHECK ((job_epoch > 0))
+    CONSTRAINT identity_epoch_mapping_follow_cursor_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_verification_shape CHECK ((((foreign_verified_count = 0) AND (foreign_verified_after = 0) AND (foreign_verified_digest IS NULL) AND (NOT foreign_verified_eof)) OR (exhausted AND (foreign_verified_count > 0) AND (foreign_verified_count <= foreign_verified_after) AND (foreign_verified_after <= final_unit) AND (foreign_verified_digest IS NOT NULL) AND (foreign_verified_digest ~ '^[0-9a-f]{64}$'::text))))
 );
 
 
