@@ -214,6 +214,8 @@ test(
       for (const { path, destination, input, returnToInput } of visits) {
         const { page, origin } = await open(path, { viewport });
         try {
+          // Exercise both journeys as a signed-out visitor.
+          await page.context().clearCookies();
           const email = page.locator(input);
           const link = page.locator(`main a[href="${destination}"]`);
           const draft = 'reader@example.test';
@@ -222,8 +224,7 @@ test(
           const dialog = page.getByRole('alertdialog');
           const stay = dialog.getByRole('button', { name: 'Stay', exact: true });
           const leave = dialog.getByRole('button', { name: 'Leave', exact: true });
-          await stay.waitFor();
-          expect(await stay.evaluate((element) => element === document.activeElement)).toBe(true);
+          await stay.and(page.locator(':focus')).waitFor();
           expect(await dialog.evaluate((element) => element.innerText)).not.toContain(draft);
           const bounds = (await dialog.boundingBox())!;
           expect(bounds.x).toBeGreaterThanOrEqual(16);
@@ -238,9 +239,7 @@ test(
           await dialog.waitFor({ state: 'hidden' });
           expect(page.url()).toBe(origin + path);
           expect(await email.inputValue()).toBe(draft);
-          expect(await (returnToInput ? email : link).evaluate((element) => element === document.activeElement)).toBe(
-            true,
-          );
+          await (returnToInput ? email : link).and(page.locator(':focus')).waitFor();
 
           await link.click();
           await leave.click();
