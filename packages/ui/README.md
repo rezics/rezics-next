@@ -320,6 +320,7 @@ and keyboard users can reach it; keyboard order is subject, status, then the men
 keyboard focus and overflows, Home and End jump to the first and last loaded edges in the current reading direction.
 Native scrolling and the card links and actions retain their own keyboard behavior. Supply cards in product order.
 Keep pagination, recovery, follow-up focus and return addresses beside the feature's data source.
+The narrow `CoverPreview` shares Home and End travel. Its wider presentation is a grid.
 
 For a finite set, pass `layout="container"` for responsive tracks and `navigation={{ previous, next }}` for
 localized scroll controls. Set `placement: 'before'` when controls precede the shelf. The controls advance to
