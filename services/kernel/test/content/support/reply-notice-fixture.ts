@@ -185,6 +185,13 @@ export async function replyNoticeFixture() {
         const { bearer } = await system.auth.issue({ accountId, clientId: system.auth.ordinaryClient.id, scopes });
         return call(accountId, 'GET', path, undefined, undefined, bearer);
       },
+      async newReadClient(accountId: string) {
+        const clientId = `reply_notice_reader_${randomUUID()}`;
+        const scopes = system.auth.ordinaryScopes;
+        await system.nativeAuth.internal.registerClient({ clientId, firstParty: true, scopes: [...scopes] });
+        const { bearer } = await system.auth.issue({ accountId, clientId, scopes });
+        return (path: string) => call(accountId, 'GET', path, undefined, undefined, bearer);
+      },
       thread,
       post,
       envelope,

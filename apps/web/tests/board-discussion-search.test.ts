@@ -113,6 +113,50 @@ test('native invalid request restarts the same search only when a continuation w
   ]);
 });
 
+test('configured Board search forwards the exact question filter and retains native sparse progress', async () => {
+  const question = thread(1, 'Question with an accepted answer');
+  const questions = [{ threadId: question.id, status: 'answered' }];
+  let projection: typeof questions | undefined = questions;
+  let sparse = false;
+  const { client, reads } = fakeKernel((url) =>
+    url.pathname === boardPath
+      ? Response.json({ board })
+      : Response.json({
+          pinnedThreads: [],
+          threads: sparse ? [] : [question],
+          questions: projection,
+          next: cursor,
+          rankRefreshedAt: null,
+        }),
+  );
+  const signal = new AbortController().signal;
+  const input = { id: board.id, query, questionStatus: 'answered' as const };
+  expect(await loadBoardDiscussionSearch(client, input, signal)).toEqual({
+    board: { id: board.id, title: board.title },
+    threads: [{ id: question.id, title: question.title }],
+    questions,
+    next: cursor,
+  });
+  expect(Object.fromEntries(new URL(reads.at(-1)!.request.url).searchParams)).toEqual({
+    sort: 'newest',
+    limit: '20',
+    query,
+    questionStatus: 'answered',
+  });
+  sparse = true;
+  projection = [];
+  expect(await loadBoardDiscussionSearch(client, { ...input, cursor }, signal)).toMatchObject({
+    threads: [],
+    questions: [],
+    next: cursor,
+  });
+  expect(new URL(reads.at(-1)!.request.url).searchParams.get('cursor')).toBe(cursor);
+  sparse = false;
+  await expect(loadBoardDiscussionSearch(client, input, signal)).rejects.toMatchObject({ isNotFound: true });
+  projection = undefined;
+  await expect(loadBoardDiscussionSearch(client, input, signal)).rejects.toMatchObject({ isNotFound: true });
+});
+
 test('a protected or mismatched Board ends before any thread query', async () => {
   for (const refused of [
     { ...board, visibility: 'protected' },

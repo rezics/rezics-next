@@ -76,11 +76,18 @@ const order = {
   status: 'resting',
 } as const;
 const trade = { price: '575', lots: '2', baseUnits: '200', quoteUnits: '1150', settledAt: posted };
-const spot: SpotViewData = {
+const spot = {
   directory: { instruments: [instrument], next: null },
   selected: {
     instrument,
-    quote: { revision: '7', bestBid: '575', bestAsk: null, latestTrade: trade },
+    quote: {
+      revision: '7',
+      bestBid: '575',
+      bestAsk: null,
+      bids: [{ price: '575', remainingLots: '3' }],
+      asks: [],
+      latestTrade: trade,
+    },
     orders: { orders: [order], next: null },
     trades: { trades: [trade], next: null },
     order,
@@ -99,7 +106,7 @@ const spot: SpotViewData = {
       next: null,
     },
   },
-};
+} satisfies SpotViewData;
 
 export const Wallet: Story = {
   name: 'Wallet with a large history',
@@ -187,6 +194,10 @@ export const PartialFill: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const depth = within(canvas.getByRole('region', { name: m.economy_spot_depth_heading() }));
+    await expect(
+      within(depth.getByRole('table', { name: m.economy_spot_depth_asks() })).getByText(m.economy_empty_ask()),
+    ).toBeVisible();
     await expect(canvas.getByText(m.economy_partially_filled(), { exact: true })).toBeVisible();
     await expect(
       canvas.getByRole('link', { name: m.economy_statement_asset({ asset: 'TEST-CREDIT' }) }),
@@ -194,6 +205,65 @@ export const PartialFill: Story = {
       'href',
       `/${getLocale()}/economy/wallet?asset=TEST-CREDIT&transaction=5446187a-6c17-426a-8e8f-4b9b2dd49411#wallet-statement`,
     );
+  },
+};
+
+const populatedDepth = {
+  revision: '8',
+  bestBid: '9007199254740995',
+  bestAsk: '9007199254741000',
+  bids: [
+    { price: '9007199254740995', remainingLots: '18446744073709551614' },
+    { price: '9007199254740990', remainingLots: '15' },
+    { price: '9007199254740985', remainingLots: '23' },
+    { price: '9007199254740980', remainingLots: '4' },
+    { price: '9007199254740975', remainingLots: '2' },
+  ],
+  asks: [
+    { price: '9007199254741000', remainingLots: '9' },
+    { price: '9007199254741005', remainingLots: '15' },
+    { price: '9007199254741010', remainingLots: '24' },
+    { price: '9007199254741015', remainingLots: '13' },
+    { price: '9007199254741020', remainingLots: '1' },
+  ],
+  latestTrade: trade,
+} satisfies NonNullable<SpotViewData['selected']>['quote'];
+
+export const SpotDepth: Story = {
+  render: () => (
+    <EconomyFrame current="spot" locale={getLocale()} admission={admission}>
+      <SpotView
+        data={{ ...spot, selected: { ...spot.selected, quote: populatedDepth, order: null, fills: null } }}
+        search={{ instrument: instrument.instrumentId }}
+        locale={getLocale()}
+        subject="economy-story-depth"
+        admission={{ ...admission, place: false }}
+        submit={async () => ({ kind: 'uncertain' })}
+        refresh={() => undefined}
+        readAccepted={() => undefined}
+      />
+    </EconomyFrame>
+  ),
+  play: async ({ canvasElement }) => {
+    const book = within(canvasElement).getByRole('region', { name: m.economy_spot_depth_heading() });
+    const depth = within(book);
+    const units = (amount: string) => formatEconomyAmount(getLocale(), amount);
+    await expect(depth.getByText(m.economy_spot_depth_revision({ revision: units('8') }))).toBeVisible();
+    for (const [label, levels] of [
+      [m.economy_spot_depth_bids(), populatedDepth.bids],
+      [m.economy_spot_depth_asks(), populatedDepth.asks],
+    ] as const) {
+      const table = depth.getByRole('table', { name: label });
+      await expect(table).toHaveAccessibleDescription(m.economy_price_units({ asset: instrument.quoteAssetId }));
+      const rows = within(table).getAllByRole('row').slice(1);
+      const cells = rows.map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      );
+      await expect(cells).toEqual(levels.map(({ price, remainingLots }) => [units(price), units(remainingLots)]));
+    }
+    await expect(book.scrollWidth).toBeLessThanOrEqual(book.clientWidth + 1);
   },
 };
 

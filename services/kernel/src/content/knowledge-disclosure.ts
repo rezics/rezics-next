@@ -7,16 +7,23 @@ import {
 import { prepareKnowledgeSubjectDisclosure } from './knowledge-subject-disclosure.ts';
 import { snapshot } from './reads.ts';
 import { routeOf } from '../route/route.ts';
+import type { AccountActor } from '../request/access.ts';
 import { knowledgePublicSelection } from './knowledge-store.ts';
 import type { ReadContext } from './model.ts';
 import { knowledgeSubjectTargets, type KnowledgeDependencies } from './knowledge-model.ts';
 import {
   KNOWLEDGE_REFERENCE_DEFINITION,
   knowledgeProvenanceOrNull,
+  visitKnowledgeNodes,
   type KnowledgeReference,
   type KnowledgeReferenceTarget,
   type KnowledgeProvenance,
 } from './knowledge-portable.ts';
+
+type PendingPublication = Readonly<{
+  actor: AccountActor;
+  selection: Extract<KnowledgeMediaSelection, { representation: 'authoring' }>;
+}>;
 
 /** Metadata-only one-hop checks. These never load target bodies or follow their outgoing references. */
 async function referenceVisible(
@@ -59,20 +66,40 @@ async function referenceVisible(
   );
 }
 
-/** The public reader, export and copy share exactly this serialization boundary. */
+/** Public reads and prepublication review apply one disclosure projection. */
 export async function projectKnowledgePublicBody(
   deps: KnowledgeDependencies,
   snapshot: DocumentSnapshot,
   references: readonly KnowledgeReference[],
   deadline: number,
-  mediaContext?: KnowledgeMediaSelection,
+  mediaContext?: Extract<KnowledgeMediaSelection, { representation: 'public' }>,
+  pending?: PendingPublication,
 ): Promise<Readonly<{ snapshot: DocumentSnapshot; references: readonly KnowledgeReference[] }>> {
   const context = { actor: { kind: 'anonymous' as const }, deadline };
+  const pendingSelection = pending?.selection;
+  const pendingBlocks = new Set<string>();
+  if (pendingSelection) {
+    visitKnowledgeNodes(snapshot.doc, (node) => {
+      if (typeof node.attrs?.id === 'string') pendingBlocks.add(node.attrs.id);
+    });
+  }
+  const isPendingTarget = (target: KnowledgeReferenceTarget | null) =>
+    pendingSelection !== undefined &&
+    target !== null &&
+    target.kind !== 'subject' &&
+    target.documentId === pendingSelection.documentId &&
+    (target.kind === 'document' ||
+      (target.revisionId === pendingSelection.revisionId &&
+        target.sha256 === pendingSelection.sourceSha256 &&
+        (target.blockId === undefined || pendingBlocks.has(target.blockId))));
   const permitted: KnowledgeReference[] = [];
   for (const reference of references) {
     permitted.push({
       ...reference,
-      target: (await referenceVisible(deps, reference.target, context)) ? reference.target : null,
+      target:
+        isPendingTarget(reference.target) || (await referenceVisible(deps, reference.target, context))
+          ? reference.target
+          : null,
     });
   }
   const available = new Set(
@@ -82,10 +109,14 @@ export async function projectKnowledgePublicBody(
   const mediaLocations = new Map<string, { mediaId: string; selection: KnowledgeMediaSelection }>();
   const mediaLocation = (node: DocumentNode) => {
     const parsed = parseKnowledgeMediaSource(node.attrs?.src);
-    const selection = parsed?.selection ?? ownMediaContext;
-    return parsed && selection?.representation === 'public'
-      ? { mediaId: parsed.mediaId, selection, source: knowledgeMediaSource(parsed.mediaId, selection) }
-      : null;
+    if (!parsed || parsed.selection?.representation === 'authoring') return null;
+    const selection = parsed.selection ?? ownMediaContext ?? pendingSelection;
+    if (!selection) return null;
+    return {
+      mediaId: parsed.mediaId,
+      selection,
+      source: knowledgeMediaSource(parsed.mediaId, selection.representation === 'public' ? selection : undefined),
+    };
   };
   const collectMedia = (node: DocumentNode): void => {
     if (node.type === 'image' || node.type === 'media') {
@@ -119,14 +150,17 @@ export async function projectKnowledgePublicBody(
     for (let start = 0; start < groups.length; start += 4)
       await Promise.all(
         groups.slice(start, start + 4).map(async (group) => {
+          const selection = group.selection;
           const ids = await readKnowledgeMediaAvailability(
             deps,
-            context.actor,
+            selection.representation === 'authoring' && pending ? pending.actor : context.actor,
             [...group.ids],
-            group.selection,
+            selection,
             deadline,
           );
-          for (const id of ids) availableMedia.add(knowledgeMediaSource(id, group.selection));
+          for (const id of ids) {
+            availableMedia.add(knowledgeMediaSource(id, selection.representation === 'public' ? selection : undefined));
+          }
         }),
       );
   }

@@ -1,4 +1,4 @@
-import { type KnowledgeProvenance } from './knowledge-portable.ts';
+import { type KnowledgeReference, type KnowledgeProvenance } from './knowledge-portable.ts';
 import type { ReadContext } from './model.ts';
 import { type KnowledgeOutlinePageInput, type KnowledgeOwnedNotebookPageInput, type KnowledgePageInput, type KnowledgeReadContext, type KnowledgeStructureHistoryInput, type KnowledgeStructureChangeAction, type KnowledgeStructureChangeKind, type KnowledgeDependencies } from './knowledge-model.ts';
 /** A public read selects the live pointer or an exact revision retained in the current publication generation.
@@ -47,6 +47,38 @@ export declare function readKnowledgePublicDocument(deps: KnowledgeDependencies,
         epoch: number;
         position: bigint;
     }>[];
+}>;
+/** Select an exact same-owner revision under the complete active ancestry and account authority. */
+export declare function readKnowledgePrivateRevision(deps: KnowledgeDependencies, accountId: string, notebookId: string, documentId: string, context: ReadContext, revisionId?: string, action?: 'account:read' | 'account:update'): Promise<{
+    value: Readonly<{
+        route: number;
+        notebook_id: string;
+        owner_account_id: string;
+        subject_id: string;
+        structure_revision_id: string;
+        notebook_title: string;
+        document_id: string;
+        head_revision_id: string;
+        revision_id: string;
+        current_publication_id: string | null;
+        placement_id: string;
+        parent_id: string | null;
+        title: string;
+        language: string | null;
+        reference_manifest: readonly KnowledgeReference[];
+        copy_provenance: KnowledgeProvenance | null;
+        canonical_bytes: Buffer;
+        body_sha256: Buffer;
+        licence: string;
+        subject_ids: string[];
+        author_account_id: string | null;
+    }>;
+    anchor: Readonly<{
+        partition: import("../partition/partition.ts").Partition;
+        epoch: number;
+        position: bigint;
+    }>;
+    check: import("../request/access.ts").AccessCheck;
 }>;
 /** The private route is same-home only. Full ancestry and account authority are rechecked in the
  * notebook partition snapshot before exact current-head bytes are disclosed. */

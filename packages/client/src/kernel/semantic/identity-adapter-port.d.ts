@@ -35,6 +35,7 @@ export type NativeIdentityCommand = Readonly<{
     currentCommand(tx: CommandTransaction): CurrentCommand;
     currentCommandResources(tx: CommandTransaction): Readonly<{
         deadline: number;
+        pool?: Pool;
     }>;
     runCommand<T>(pool: Pool, options: NativeIdentityCommandOptions, body: (tx: CommandTransaction) => Promise<CommandResult<T>>): Promise<Readonly<{
         value: T;

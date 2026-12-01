@@ -3,7 +3,8 @@ import { MediaProblem } from '../../media/kernel.ts';
 import { isPlatformClosedError } from '../../kernel/platform-closed.ts';
 import type { SessionEnv } from '../../session/client.ts';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request.ts';
-import { receiveBoardOpeningPage } from '../board-opening';
+import { boardOpeningMatchesQuestionStatus, receiveBoardOpeningPage } from '../board-opening';
+import type { BoardQuestionStatus } from '../board-question-status';
 import { isInvalidBoardCursor, isMalformedBoardQuery } from '../board-reading';
 import { boardPinAdviceInput, receiveBoardPinAdvice, type BoardPinAdviceResult } from './advice';
 import {
@@ -72,7 +73,13 @@ function readOutcome(boardId: string, status: number, body: unknown): BoardPinBo
 }
 
 export async function readBoardPinBoardRequest(
-  input: { boardId: string; sort?: 'active' | 'hot' | 'new'; cursor?: string; signal?: AbortSignal },
+  input: {
+    boardId: string;
+    sort?: 'active' | 'hot' | 'new';
+    cursor?: string;
+    questionStatus?: BoardQuestionStatus;
+    signal?: AbortSignal;
+  },
   request: Request,
   sessionEnv: Partial<SessionEnv>,
   client: KernelClient,
@@ -83,7 +90,11 @@ export async function readBoardPinBoardRequest(
     await prepareSession(request, sessionEnv);
     const resource = client.boards({ id: input.boardId }).page;
     const authorization = viewerCredential(request);
-    const query = { sort: input.sort ?? 'active', ...(input.cursor === undefined ? {} : { cursor: input.cursor }) };
+    const query = {
+      sort: input.sort ?? 'active',
+      ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+      ...(input.questionStatus === undefined ? {} : { questionStatus: input.questionStatus }),
+    };
     const result = await resource.get({
       ...(query ? { query } : {}),
       ...(authorization ? { headers: { authorization } } : {}),
@@ -92,6 +103,7 @@ export async function readBoardPinBoardRequest(
     if (result.error) return readOutcome(input.boardId, result.status, result.error);
     if (!result.data || result.data.board.id !== input.boardId) return { state: 'unavailable' };
     const opening = receiveBoardOpeningPage(result.data);
+    if (!boardOpeningMatchesQuestionStatus(opening, input.questionStatus)) return { state: 'unavailable' };
     const reading = parseBoardPinBoard(input.boardId, { ...opening.threads, authors: opening.authors });
     return reading.state === 'ready' ? { ...reading, opening } : reading;
   } catch (error) {

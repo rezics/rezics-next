@@ -127,11 +127,12 @@ test('native leaf trash fences every representation and lagged discovery; restor
     200,
   );
   const publishPath = `/v1/knowledge/documents/${note.documentId}/publication:select`;
-  const publication = await f.command(
-    publishPath,
-    { expectedHeadRevisionId: v2.revisionId, expectedPublicationId: null, revisionId: note.revisionId },
-    200,
-  );
+  const reviewed = await f.reviewKnowledgePublication(w.notebook.notebookId, note.documentId, {
+    expectedHeadRevisionId: v2.revisionId,
+    expectedPublicationId: null,
+    revisionId: note.revisionId,
+  });
+  const publication = await f.command(publishPath, reviewed, 200);
   const source = createKnowledgeDiscoverySource({ pool: f.pool, access: f.system.access });
   const context = () => ({ deadline: Date.now() + 30_000 });
   const candidate = await source.selected(note.documentId, publication.publicationId, context());
@@ -202,15 +203,7 @@ test('native leaf trash fences every representation and lagged discovery; restor
       })
     ).status,
   ).toBe(404);
-  expect(
-    (
-      await f.call('POST', publishPath, {
-        expectedHeadRevisionId: v2.revisionId,
-        expectedPublicationId: null,
-        revisionId: note.revisionId,
-      })
-    ).status,
-  ).toBe(404);
+  expect((await f.call('POST', publishPath, reviewed)).status).toBe(404);
   expect(
     (
       await f.call('POST', `/v1/knowledge/notebooks/${w.notebook.notebookId}/documents`, {
@@ -278,15 +271,11 @@ test('native leaf trash fences every representation and lagged discovery; restor
   ])
     expect((await f.call('GET', path, undefined, { anonymous: true })).status).toBe(404);
   expect(await source.selected(note.documentId, publication.publicationId, context())).toBeNull();
-  const republished = await f.command(
-    publishPath,
-    {
-      expectedHeadRevisionId: v2.revisionId,
-      expectedPublicationId: publication.publicationId,
-      revisionId: note.revisionId,
-    },
-    200,
-  );
+  const republished = await f.selectKnowledgePublication(w.notebook.notebookId, note.documentId, {
+    expectedHeadRevisionId: v2.revisionId,
+    expectedPublicationId: publication.publicationId,
+    revisionId: note.revisionId,
+  });
   expect(republished.publicationId).not.toBe(publication.publicationId);
   expect(
     (await f.call('GET', `/v1/knowledge/documents/${note.documentId}`, undefined, { anonymous: true })).status,
@@ -312,11 +301,11 @@ test('subtree trash fences descendants and durable restore resumes privately aro
   const nestedChild = await w.create('Nested child', nested.placementId);
   const unrelated = await w.create('Unrelated branch');
   const publish = async (note: { documentId: string; revisionId: string }) =>
-    f.command(
-      `/v1/knowledge/documents/${note.documentId}/publication:select`,
-      { expectedHeadRevisionId: note.revisionId, expectedPublicationId: null, revisionId: note.revisionId },
-      200,
-    );
+    f.selectKnowledgePublication(w.notebook.notebookId, note.documentId, {
+      expectedHeadRevisionId: note.revisionId,
+      expectedPublicationId: null,
+      revisionId: note.revisionId,
+    });
   const childPublication = await publish({ documentId: child.documentId, revisionId: child.revisionId });
   await publish({ documentId: nestedChild.documentId, revisionId: nestedChild.revisionId });
 

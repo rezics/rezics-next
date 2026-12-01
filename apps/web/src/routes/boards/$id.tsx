@@ -42,7 +42,7 @@ export const Route = createFileRoute('/boards/$id')({
   // The router passes unvalidated keys through, so read the sort through the same check again.
   loaderDeps: ({ search }) => {
     const parsed = boardSearch(search);
-    return { cursor: parsed.cursor, sort: parsed.sort, query: parsed.query };
+    return { cursor: parsed.cursor, sort: parsed.sort, query: parsed.query, questionStatus: parsed.questionStatus };
   },
   loader: ({ params, deps, abortController, context }) => {
     if (deps.query) {
@@ -52,9 +52,17 @@ export const Route = createFileRoute('/boards/$id')({
           id: params.id,
           query,
           ...(deps.cursor === undefined ? {} : { cursor: deps.cursor }),
+          ...(deps.questionStatus === undefined ? {} : { questionStatus: deps.questionStatus }),
         },
         signal: abortController.signal,
-      }).then((result) => ({ discussionSearch: result, query }));
+      }).then((result) => ({
+        discussionSearch: result,
+        search: {
+          query,
+          ...(deps.cursor === undefined ? {} : { cursor: deps.cursor }),
+          ...(deps.questionStatus === undefined ? {} : { questionStatus: deps.questionStatus }),
+        },
+      }));
     }
     const mode = boardReadMode(context.queryClient, context.credentialMode);
     return readCommunityRoute(context.queryClient, mode, async (credentialMode) => {
@@ -64,6 +72,7 @@ export const Route = createFileRoute('/boards/$id')({
           id: params.id,
           ...(deps.cursor === undefined ? {} : { cursor: deps.cursor }),
           ...(deps.sort === undefined ? {} : { sort: deps.sort }),
+          ...(deps.questionStatus === undefined ? {} : { questionStatus: deps.questionStatus }),
           locale: getLocale(),
           credentialMode,
         },
@@ -71,7 +80,7 @@ export const Route = createFileRoute('/boards/$id')({
       );
       try {
         const read = await context.queryClient.ensureQueryData(
-          caller.queryOptions(boardPageQuery(params.id, deps.cursor, deps.sort, credentialMode)),
+          caller.queryOptions(boardPageQuery(params.id, deps.cursor, deps.sort, credentialMode, deps.questionStatus)),
         );
         caller.assertLoadCurrent();
         const result = await caller.resultFor(
@@ -79,6 +88,7 @@ export const Route = createFileRoute('/boards/$id')({
           credentialMode === 'anonymous' &&
             deps.cursor === undefined &&
             deps.sort === undefined &&
+            deps.questionStatus === undefined &&
             [...read.page.threads.pinnedThreads, ...read.page.threads.threads].some(
               (thread) => thread.availability === 'available' && thread.firstPost.availability === 'available',
             ),
@@ -112,12 +122,12 @@ export const Route = createFileRoute('/boards/$id')({
 
 function BoardPage() {
   const page = Route.useLoaderData();
-  const search = Route.useSearch();
+  const { returnTo } = boardSearch(Route.useSearch());
   if ('discussionSearch' in page)
     return (
       <BoardDiscussionSearchResults
         result={page.discussionSearch}
-        search={{ ...boardSearch(search), query: page.query }}
+        search={{ ...page.search, ...(returnTo === undefined ? {} : { returnTo }) }}
       />
     );
   return <BoardReadingPage page={page} />;
@@ -128,12 +138,12 @@ function BoardReadingPage({ page }: { page: BoardPageLoadResult }) {
   const location = useLocation();
   const router = useRouter();
   const id = Route.useParams().id;
-  const search = Route.useSearch();
+  const search = boardSearch(Route.useSearch());
   const sort = boardSortFromSearch(search.sort);
   const credentialMode = page.caller.credentialMode;
   const signedIn = session.state === 'signed-in' && !!session.subject;
   const refreshForSession = credentialMode === 'anonymous' && signedIn;
-  const returnTo = boardRequestHref(getLocale(), id, boardSearch(search));
+  const returnTo = boardRequestHref(getLocale(), id, search);
   return (
     <BoardPageCallerHost
       result={page}
@@ -142,6 +152,7 @@ function BoardReadingPage({ page }: { page: BoardPageLoadResult }) {
         id,
         ...(search.cursor === undefined ? {} : { cursor: search.cursor }),
         ...(sort === undefined ? {} : { sort }),
+        ...(search.questionStatus === undefined ? {} : { questionStatus: search.questionStatus }),
         locale: getLocale(),
         credentialMode,
       }}
@@ -162,11 +173,12 @@ function BoardReadingPage({ page }: { page: BoardPageLoadResult }) {
             reactionOrigin={reactionOrigin}
             discussionSearch={
               currentPage.board.visibility === 'published' && currentPage.board.availability === 'available' ? (
-                <BoardDiscussionSearchForm boardId={id} search={boardSearch(search)} />
+                <BoardDiscussionSearchForm boardId={id} search={search} />
               ) : null
             }
             navigation={{ href: returnTo }}
             {...(search.cursor === undefined ? {} : { cursor: search.cursor })}
+            {...(search.questionStatus === undefined ? {} : { questionStatus: search.questionStatus })}
             participation={(page) => <BoardParticipation community={page.community} returnTo={returnTo} />}
             watch={<BoardWatchControl boardId={id} returnTo={returnTo} session={session} authority={reactionOrigin} />}
             start={(page) => (
@@ -207,8 +219,8 @@ function BoardReadingPage({ page }: { page: BoardPageLoadResult }) {
 
 function BoardPageNotFound({ data }: { data?: unknown }) {
   const { id } = Route.useParams();
-  const { query, returnTo } = Route.useSearch();
-  if (!query) return <CommunityRouteNotFound data={data} />;
+  const { query, questionStatus, returnTo } = boardSearch(Route.useSearch());
+  if (!query && !questionStatus) return <CommunityRouteNotFound data={data} />;
   return (
     <>
       <NotFoundPage />
@@ -223,7 +235,7 @@ function BoardPageNotFound({ data }: { data?: unknown }) {
 }
 
 function BoardPageError({ error }: { error: unknown }) {
-  const search = Route.useSearch();
+  const search = boardSearch(Route.useSearch());
   const router = useRouter();
   if (search.query)
     return isPlatformClosedError(error) ? (
@@ -238,12 +250,13 @@ function BoardReadingError({ error }: { error: unknown }) {
   const router = useRouter();
   const client = useQueryClient();
   const id = Route.useParams().id;
-  const search = Route.useSearch();
+  const search = boardSearch(Route.useSearch());
   const sort = boardSortFromSearch(search.sort);
   const lifecycle = useBoardPageErrorLifecycle(error, {
     id,
     ...(search.cursor === undefined ? {} : { cursor: search.cursor }),
     ...(sort === undefined ? {} : { sort }),
+    ...(search.questionStatus === undefined ? {} : { questionStatus: search.questionStatus }),
     locale: getLocale(),
     credentialMode: boardReadMode(client, router.options.context.credentialMode),
   });
@@ -260,7 +273,16 @@ function BoardReadingError({ error }: { error: unknown }) {
               ? 'closed'
               : 'error'
       }
-      {...(restart ? { restart: { boardId: id, sort: sort ?? 'active', returnTo: search.returnTo } } : {})}
+      {...(restart
+        ? {
+            restart: {
+              boardId: id,
+              sort: sort ?? 'active',
+              returnTo: search.returnTo,
+              questionStatus: search.questionStatus,
+            },
+          }
+        : {})}
       {...(canRetry && !restart ? { onRetry: () => void lifecycle.retry(() => void router.invalidate()) } : {})}
     />
   );

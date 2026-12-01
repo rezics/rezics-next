@@ -189,7 +189,8 @@ nativeTest(
         'bob',
       );
       expect(ask.status, `accept the test seller's ask: ${await ask.text()}`).toBe(200);
-      expect(value(await work.match(instrumentId, 1n), 'rest the ask').status).toBe('resting');
+      const restingAsk = value(await work.match(instrumentId, 1n), 'rest the ask');
+      expect(restingAsk.status).toBe('resting');
 
       const session = await auth.signIn('alice', { returnTo: walletPath, sessionOnly: true });
       const page = session.continueOnPage();
@@ -204,6 +205,22 @@ nativeTest(
       await expectPage(statement.getByText(award.statementOperationId, { exact: true })).toBeVisible();
 
       await page.getByRole('link', { name: 'Spot market', exact: true }).click();
+      const book = page.getByRole('region', { name: 'Order book', exact: true });
+      const bids = book.getByRole('table', { name: 'Bids', exact: true });
+      const asks = book.getByRole('table', { name: 'Asks', exact: true });
+      await expectPage(book.getByText(`Book revision ${restingAsk.revision}`, { exact: true })).toBeVisible();
+      await expectPage(bids.locator('tbody td')).toHaveText(['No bids']);
+      await expectPage(asks.locator('tbody td')).toHaveText(['100', '2']);
+      await expectPage(asks).toHaveAccessibleDescription(`Prices are in ${programme.assetId} minor units per lot.`);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await book.evaluate((region) => region.scrollWidth <= region.clientWidth + 1)).toBe(true);
+        const [bidBox, askBox] = await Promise.all([bids.boundingBox(), asks.boundingBox()]);
+        if (!bidBox || !askBox) throw new Error('Both depth tables must have a visible layout');
+        if (width === 390) expect(askBox.y).toBeGreaterThan(bidBox.y + bidBox.height);
+        else expect(askBox.x).toBeGreaterThan(bidBox.x + bidBox.width);
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
       const orderForm = page.getByRole('region', { name: 'New order', exact: true });
       await orderForm.getByRole('combobox', { name: 'Side', exact: true }).selectOption('buy');
       await orderForm.getByLabel('Lots', { exact: true }).fill('5');
@@ -263,8 +280,12 @@ nativeTest(
       await expectPage(fact(selected, 'Status')).toHaveText('Partially filled');
       await expectPage(selected.getByText('Pending settlement', { exact: true })).toBeVisible();
       await expectPage(fact(selected.locator('ol > li'), 'Lots')).toHaveText('2');
+      await expectPage(book.getByText(`Book revision ${match.revision}`, { exact: true })).toBeVisible();
+      await expectPage(bids.locator('tbody td')).toHaveText(['120', '3']);
+      await expectPage(asks.locator('tbody td')).toHaveText(['No asks']);
       await selected.getByRole('button', { name: 'Cancel remaining lots', exact: true }).click();
       await expectPage(fact(selected, 'Status')).toHaveText('Canceled');
+      await expectPage(bids.locator('tbody td')).toHaveText(['No bids']);
 
       const claim = value(await work.claimFill(fillId), 'claim the protected partial fill');
       value(await work.settleFill(fillId, claim.token), 'settle the protected partial fill');
@@ -428,6 +449,7 @@ nativeTest(
       await expectPage(proceeds).toHaveCount(1);
       await expectPage(proceeds.getByText(settledSale.statementOperations.quote, { exact: true })).toBeVisible();
       await expectPage(fact(proceeds, 'Posted change')).toHaveText('88');
+      await sellerSession.context.close();
 
       await stack.authPersona('alice', 'renew');
       const otherAccountFill = await stack.kernel(`${ordersPath}/${sellId}/fills`, {}, 'alice');
@@ -447,8 +469,14 @@ nativeTest(
       await expectPage(page.getByRole('alert').getByText('Economy is unavailable for this account.')).toBeVisible();
       await expectPage(balance).toHaveCount(0);
       await expectPage(statement).toHaveCount(0);
+      await openEconomyPage(page, stack, marketPath);
+      await expectPage(page.getByRole('alert').getByText('Economy is unavailable for this account.')).toBeVisible();
+      await expectPage(book).toHaveCount(0);
     } finally {
       await pool.end();
     }
+    // Stop Auth while Web is still serving, then join the Web fixture's own bounded shutdown.
+    await auth.stop();
+    await stack.stop();
   },
 );

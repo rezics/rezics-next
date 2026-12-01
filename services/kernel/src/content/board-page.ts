@@ -13,8 +13,10 @@ import {
   listBoardOpeningThreads,
   readRealmBoard,
   type ContentBoardDependencies,
+  type BoardQuestion,
   type BoardThreadPage,
 } from './boards.ts';
+import type { BoardQuestionStatus } from './board-question-status.ts';
 import type { DocumentImagePresentation } from './media-presentation.ts';
 import { readDocumentMediaPresentations } from './media-presentation.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -35,7 +37,11 @@ import type { RealmParticipationReadDecision } from '../community/participation.
 import { createConversationActivityBatch, type ConversationActivitySelection } from './conversation-activity.ts';
 
 export type BoardOpeningSort = 'new' | 'active' | 'hot';
-export type BoardOpeningInput = Readonly<{ cursor?: string; sort?: BoardOpeningSort }>;
+export type BoardOpeningInput = Readonly<{
+  cursor?: string;
+  sort?: BoardOpeningSort;
+  questionStatus?: BoardQuestionStatus;
+}>;
 export type BoardAdvice = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
 export type BoardOpeningAuthor =
   | Readonly<{
@@ -76,6 +82,7 @@ export type BoardOpeningPage = Readonly<{
   pinRevision: string;
   pinnedThreads: readonly BoardOpeningCard[];
   threads: readonly BoardOpeningCard[];
+  questions?: readonly BoardQuestion[];
   next: string | null;
   rankRefreshedAt: string | null;
   reactionsAsOf: ReactionCountFreshness | null;
@@ -229,7 +236,8 @@ function imageProjection(
   const post = availablePost(thread);
   if (!post || post.mediaIds.length === 0) return { state: 'none', images: [] };
   const selected = post.mediaIds.map((id) => images.get(id));
-  if (selected.some((image) => !image || image.containerId !== post.threadId)) return { state: 'unavailable', images: [] };
+  if (selected.some((image) => !image || image.containerId !== post.threadId))
+    return { state: 'unavailable', images: [] };
   return { state: 'available', images: selected as DocumentImagePresentation[] };
 }
 
@@ -314,6 +322,7 @@ function assertSamePage(
     first.pinRevision !== current.pinRevision ||
     !isDeepStrictEqual(first.pinnedThreads, current.pinnedThreads) ||
     !isDeepStrictEqual(first.entries, current.entries) ||
+    !isDeepStrictEqual(first.questions, current.questions) ||
     (first.nextCursor === null) !== (current.nextCursor === null) ||
     first.rankRefreshedAt !== current.rankRefreshedAt
   )
@@ -345,10 +354,12 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
       : { ...dependencies, readConversationActivityBatch: createConversationActivityReader(dependencies) };
     const selectedBoard = await readRealmBoard(dependencies, boardId, context);
     if (!selectedBoard.value) throw new ContentNotFoundError();
-    const selectedPage = await listBoardOpeningThreads(dependencies, boardId, context, {
+    const listInput = {
       ...(input.cursor ? { cursor: input.cursor } : {}),
+      ...(input.questionStatus === undefined ? {} : { questionStatus: input.questionStatus }),
       sort,
-    });
+    };
+    const selectedPage = await listBoardOpeningThreads(dependencies, boardId, context, listInput);
     const selectedThreads = [...selectedPage.pinnedThreads, ...selectedPage.entries];
     const uniqueThreads = [...new Map(selectedThreads.map((thread) => [thread.id, thread])).values()];
     const actionThreads = uniqueThreads.filter(
@@ -394,10 +405,7 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
     const targetFreshness = new Map(counted.targetFreshness.map((item) => [item.id, item.source]));
 
     const finalBoard = await readRealmBoard(dependencies, boardId, context);
-    const finalPage = await listBoardOpeningThreads(dependencies, boardId, context, {
-      ...(input.cursor ? { cursor: input.cursor } : {}),
-      sort,
-    });
+    const finalPage = await listBoardOpeningThreads(dependencies, boardId, context, listInput);
     assertSamePage(selectedBoard.value, selectedPage, finalBoard.value, finalPage);
 
     const card = (thread: ThreadView): BoardOpeningCard => {
@@ -445,6 +453,7 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
       pinRevision: finalPage.pinRevision,
       pinnedThreads: finalPage.pinnedThreads.map(card),
       threads: finalPage.entries.map(card),
+      ...(finalPage.questions === undefined ? {} : { questions: finalPage.questions }),
       next: finalPage.nextCursor,
       rankRefreshedAt: finalPage.rankRefreshedAt,
       reactionsAsOf: counted.reactionsAsOf,

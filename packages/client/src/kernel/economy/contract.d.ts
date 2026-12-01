@@ -87,10 +87,18 @@ export type SpotTrade = Readonly<{
     quoteUnits: string;
     settledAt: string;
 }>;
+export declare const SPOT_DEPTH_LEVEL_LIMIT = 5;
+/** Outstanding lots across all resting orders at one native price. */
+export type SpotDepthLevel = Readonly<{
+    price: string;
+    remainingLots: string;
+}>;
 export type SpotQuote = Readonly<{
     revision: string;
     bestBid: string | null;
     bestAsk: string | null;
+    bids: SpotDepthLevel[];
+    asks: SpotDepthLevel[];
     latestTrade: SpotTrade | null;
 }>;
 /** Native keyset position with sub-millisecond precision. */

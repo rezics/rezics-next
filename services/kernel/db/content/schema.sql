@@ -2422,6 +2422,7 @@ CREATE TABLE content.conversation_notice_mute (
     account_id uuid NOT NULL,
     thread_id uuid NOT NULL,
     unmuted_at timestamp with time zone,
+    mute_id uuid DEFAULT gen_random_uuid() NOT NULL,
     CONSTRAINT conversation_notice_mute_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT conversation_notice_mute_unmuted_at_check CHECK (isfinite(unmuted_at))
 );
@@ -7561,6 +7562,13 @@ CREATE INDEX conversation_activity_public_post_page_idx ON content.post USING bt
 --
 
 CREATE INDEX conversation_activity_repair_idx ON content.conversation_activity_episode USING btree (route, thread_id, post_id) WHERE (opening AND (coverage_state = ANY (ARRAY['uncovered'::text, 'repairing'::text])));
+
+
+--
+-- Name: conversation_notice_mute_active_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX conversation_notice_mute_active_idx ON content.conversation_notice_mute USING btree (route, account_id, mute_id) WHERE (unmuted_at IS NULL);
 
 
 --

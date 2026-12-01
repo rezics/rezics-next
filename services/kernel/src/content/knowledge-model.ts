@@ -50,11 +50,12 @@ export type KnowledgeNotebookRenameReceipt = Readonly<{ notebookId: string; meta
 export type KnowledgeCreateDocumentInput = KnowledgeDocumentInput &
   Readonly<{ expectedStructureRevisionId: string; parentPlacementId: string | null }>;
 export type KnowledgeReviseDocumentInput = KnowledgeDocumentInput & Readonly<{ expectedHeadRevisionId: string }>;
-export type KnowledgePublicationInput = Readonly<{
-  expectedHeadRevisionId: string;
-  expectedPublicationId: string | null;
-  revisionId: string | null;
-}>;
+export type KnowledgePublicationInput = Readonly<
+  { expectedHeadRevisionId: string; expectedPublicationId: string | null } & (
+    | { revisionId: null; previewSha256?: never }
+    | { revisionId: string; previewSha256: string }
+  )
+>;
 
 export type KnowledgeCommandValue = Readonly<{
   notebookId?: string;
