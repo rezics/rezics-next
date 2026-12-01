@@ -49,6 +49,10 @@ const economy: EconomyWalletPort = {
     calls.push({ method: 'readStatement', input });
     return { kind: 'ok', value: { entries: [], next: null } };
   },
+  async readStatementEntry(input) {
+    calls.push({ method: 'readStatementEntry', input });
+    return { kind: 'ok', value: null };
+  },
   async transfer(input) {
     calls.push({ method: 'transfer', input });
     return { kind: 'ok', value: { operationId: input.operationId } };

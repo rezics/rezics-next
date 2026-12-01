@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import { economyHref, type MarketSearch } from './address';
+import { economyHref, walletStatementEntryHref, type MarketSearch } from './address';
 import { formatEconomyAmount } from './amount';
 import type { CommandOutcome } from './commands';
 import { EconomyFacts, EconomyLink, EconomySection, EconomyTime, PageMoves } from './frame';
@@ -123,7 +123,7 @@ function OrderFill({
             const asset = leg === 'base' ? instrument.baseAssetId : instrument.quoteAssetId;
             const operation = fill.statementOperations[leg];
             return (
-              <EconomyLink key={leg} href={economyHref(locale, { kind: 'wallet', search: { asset, operation } })}>
+              <EconomyLink key={leg} href={walletStatementEntryHref(locale, asset, operation)}>
                 {m.economy_statement_asset({ asset })}
               </EconomyLink>
             );

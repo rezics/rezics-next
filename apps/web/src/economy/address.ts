@@ -1,4 +1,10 @@
-export type WalletSearch = { asset?: string; after?: string; before?: string; operation?: string };
+export type WalletSearch = {
+  asset?: string;
+  after?: string;
+  before?: string;
+  operation?: string;
+  transaction?: string;
+};
 export type MarketSearch = {
   panel?: 'items' | 'prediction';
   prediction?: string;
@@ -15,6 +21,7 @@ export type MarketSearch = {
 export type EconomyDestination = { kind: 'wallet'; search: WalletSearch } | { kind: 'market'; search: MarketSearch };
 
 const assetId = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+const transactionId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const marketId = /^[a-f0-9]{64}$/;
 const spotId = /^[A-Za-z0-9_-]{1,64}$/;
 const positiveInteger = /^[1-9][0-9]{0,18}$/;
@@ -37,12 +44,14 @@ function cursor(value: unknown) {
 }
 
 export function walletSearch(value: Record<string, unknown>): WalletSearch {
-  const { asset, after, before, operation } = value;
+  const { asset, after, before, operation, transaction } = value;
+  const walletAsset = typeof asset === 'string' && assetId.test(asset) ? asset : undefined;
   return {
-    ...(typeof asset === 'string' && assetId.test(asset) ? { asset } : {}),
+    ...(walletAsset ? { asset: walletAsset } : {}),
     ...(typeof after === 'string' && assetId.test(after) ? { after } : {}),
     ...(isPositiveUnits(before) ? { before } : {}),
     ...(typeof operation === 'string' && operation.length <= 255 && operation ? { operation } : {}),
+    ...(walletAsset && typeof transaction === 'string' && transactionId.test(transaction) ? { transaction } : {}),
   };
 }
 
@@ -72,4 +81,11 @@ export function economyHref<T extends EconomyDestination>(locale: string, destin
     if (value) params.set(key, value);
   }
   return `/${locale}/economy/${destination.kind}${params.size ? `?${params}` : ''}`;
+}
+
+export function walletStatementEntryHref(locale: string, asset: string, transaction: string, after?: string) {
+  return (
+    economyHref(locale, { kind: 'wallet', search: { asset, transaction, ...(after ? { after } : {}) } }) +
+    '#wallet-statement'
+  );
 }
