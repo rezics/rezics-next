@@ -52,6 +52,7 @@ describe('Context curation through the generated native request seam', () => {
       [fixture.candidate.id, 'preferred'],
     ]);
     expect(contextOutcome(saved.contextReview, fixture.property, saved.contextReview.adoption?.mode)).toBe('replaced');
+    expect(saved.public?.subject.context).toBe(candidateContext);
     expect(
       saved.public?.subject.statements[fixture.property]?.some((statement) => statement.id === fixture.candidate.id),
     ).toBe(false);

@@ -39,6 +39,10 @@ runtime owner supplies an actual request correlation; nearby log lines supply no
 not locate a service defect. In particular, a successful revocation response does not establish the original
 family or Kernel-authority consequence without the formerly admitted bearer readback.
 
+Recovery and credential replacement qualify a stale password or session refusal only on Auth HTTP 401 with
+`authentication_denied`. Overload, transport errors and missing runtime prerequisites leave the evidence unknown.
+The replacement session read must include the native current-session marker.
+
 For Website revocation, require discovery from the configured issuer and refuse a mismatched issuer or missing
 `revocation_endpoint` before sending the refresh token. Send the six form fields `client_id`, `client_assertion_type`,
 `client_assertion`, `resource`, `token` and `token_type_hint=refresh_token` without browser Origin or cookies.
