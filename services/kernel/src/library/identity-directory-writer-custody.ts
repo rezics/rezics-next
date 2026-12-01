@@ -17,10 +17,7 @@ import { readLibraryAdmittedDirectorySealedFirstApply } from './identity-admitte
 import type { WorkDimensions } from './contract/work-dimensions.ts';
 import { readForeignLibraryCanonicalReadiness } from './identity-foreign-canonical-readiness.ts';
 import type { ForeignLibraryAdmissionTicket } from './identity-foreign-consumed-ticket.ts';
-import {
-  prepareForeignLibrarySourceWriterGuard,
-  readForeignLibrarySourceWriterGuard,
-} from './identity-foreign-source-writer-guard.ts';
+import { readForeignLibrarySourceWriterGuard } from './identity-foreign-source-writer-guard.ts';
 import {
   digestLibraryIdentityValue,
   equalLibraryIdentityValue,
@@ -176,7 +173,7 @@ export async function retainLibraryDirectoryWriterCustody(
   )
     return false;
   const guard = await readForeignLibrarySourceWriterGuard(pool, ready.readyEvidence, context);
-  if (!guard) return (await prepareForeignLibrarySourceWriterGuard(pool, ready.readyEvidence, context)) !== null;
+  if (!guard) return false;
 
   return local<boolean>(async (tx) => {
     if (!(await tx.query(lock, key)).rowCount) return noEffect(false);
