@@ -188,6 +188,7 @@ extraction and retains every source file's stories for shared IDs. The focused d
 Do not enable `experimentalReactComponentMeta` with the pinned TypeScript 7 package: it lacks the legacy compiler
 API (`ts.sys`) required by this alpha's component-meta generator, which otherwise returns component errors without
 props. Neither server-side docgen nor that experimental flag provides a working substitute with these pins.
+A pinned Storybook core patch completes legacy manifest writes before the static preview that consumes them.
 The static Web preview reuses those extracted props for its declared components rather than traversing all
 Vite modules with builder-side docgen. The screenshot test build skips component manifests and prop extraction because
 it captures the rendered stories. Builder-side docgen is deprecated for Storybook 12; revisit these flags when upgrading.
