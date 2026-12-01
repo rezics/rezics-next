@@ -1115,6 +1115,7 @@ export async function readForeignLibraryRoleClosure(
       registration: string;
       captureId: string;
       sealDigest?: string;
+      preparation?: Readonly<{ pageId: string; native: IdentityNativeReceipt }>;
       deadline: number;
     }>,
 ): Promise<Readonly<{
