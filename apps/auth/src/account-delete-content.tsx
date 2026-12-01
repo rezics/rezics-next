@@ -1,14 +1,6 @@
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthButton as Button } from './button';
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogAction,
-  AlertDialogCancel,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AuthDepartureDialog } from './auth-departure-dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useCallback, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -70,39 +62,21 @@ function DeletionDeparture({
     if (blocker.status === 'blocked') blocker.reset();
   };
   return (
-    <AlertDialog
+    <AuthDepartureDialog
       open={blocker.status === 'blocked'}
-      onOpenChange={(open) => {
-        if (!open) stay();
+      title={m.auth_account_delete_departure_heading()}
+      description={`${m.auth_organization_departure_description()} ${m.auth_account_operation_leave_notice()}`}
+      onStay={stay}
+      onLeave={() => {
+        if (blocker.status !== 'blocked') return;
+        leave();
+        blocker.proceed();
       }}
-    >
-      <AlertDialogContent
-        finalFocus={() => {
-          focus();
-          return false;
-        }}
-      >
-        <AlertDialogTitle>{m.auth_account_delete_departure_heading()}</AlertDialogTitle>
-        <AlertDialogDescription>
-          {m.auth_organization_departure_description()} {m.auth_account_operation_leave_notice()}
-        </AlertDialogDescription>
-        <AlertDialogFooter>
-          <AlertDialogCancel data-stay onClick={stay}>
-            {m.auth_organization_departure_stay()}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            data-leave
-            onClick={() => {
-              if (blocker.status !== 'blocked') return;
-              leave();
-              blocker.proceed();
-            }}
-          >
-            {m.auth_organization_departure_leave()}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      finalFocus={() => {
+        focus();
+        return false;
+      }}
+    />
   );
 }
 

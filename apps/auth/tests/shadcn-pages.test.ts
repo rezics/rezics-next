@@ -200,6 +200,62 @@ test(
   timeout,
 );
 
+test(
+  'sign-in and password recovery share a keyboard-safe departure prompt',
+  async () => {
+    const visits = [
+      { path: '/login', destination: '/recovery', input: '#login-email', returnToInput: false },
+      { path: '/recovery', destination: '/login', input: 'input[name="email"]', returnToInput: true },
+    ];
+    for (const viewport of [
+      { width: 390, height: 360 },
+      { width: 1280, height: 860 },
+    ]) {
+      for (const { path, destination, input, returnToInput } of visits) {
+        const { page, origin } = await open(path, { viewport });
+        try {
+          const email = page.locator(input);
+          const link = page.locator(`main a[href="${destination}"]`);
+          const draft = 'reader@example.test';
+          await email.fill(draft);
+          await link.click();
+          const dialog = page.getByRole('alertdialog');
+          const stay = dialog.getByRole('button', { name: 'Stay', exact: true });
+          const leave = dialog.getByRole('button', { name: 'Leave', exact: true });
+          await stay.waitFor();
+          expect(await stay.evaluate((element) => element === document.activeElement)).toBe(true);
+          expect(await dialog.evaluate((element) => element.innerText)).not.toContain(draft);
+          const bounds = (await dialog.boundingBox())!;
+          expect(bounds.x).toBeGreaterThanOrEqual(16);
+          expect(bounds.y).toBeGreaterThanOrEqual(16);
+          expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width - 16);
+          expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height - 16);
+          for (const button of [stay, leave]) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+          await page.keyboard.press('Tab');
+          await leave.and(page.locator(':focus')).waitFor();
+          await page.keyboard.press('Escape');
+          await dialog.waitFor({ state: 'hidden' });
+          expect(page.url()).toBe(origin + path);
+          expect(await email.inputValue()).toBe(draft);
+          expect(await (returnToInput ? email : link).evaluate((element) => element === document.activeElement)).toBe(
+            true,
+          );
+
+          await link.click();
+          await leave.click();
+          await page.waitForURL(origin + destination);
+          await page.locator('input[name="email"]').first().waitFor();
+          expect(await page.locator('input[name="email"]').first().inputValue()).toBe('');
+        } finally {
+          await page.context().close();
+        }
+      }
+    }
+  },
+  timeout,
+);
+
 test('every Auth page has no accessibility violations in either theme at phone and desktop widths', async () => {
   for (const locale of ['en', 'zh-Hans']) {
     for (const colorScheme of ['light', 'dark'] as const) {
