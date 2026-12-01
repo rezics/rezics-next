@@ -2,6 +2,12 @@ import type { Locale } from '../paraglide/runtime.js';
 
 /** Short navigation labels; existing editing, release and failure messages retain their owners. */
 const en = {
+  departure: {
+    title: 'Leave Studio?',
+    unsaved: 'Unsaved changes in this workspace will be lost when you leave.',
+    pending:
+      'A request is still running or its result is unknown. Stay to keep the option to retry. The request may still finish after you leave.',
+  },
   closeHistory: 'Close history',
   newDraft: 'New draft',
   returnToDocument: 'Return to documents',
@@ -19,6 +25,11 @@ const en = {
 export const workbenchCopy: Record<Locale, typeof en> = {
   en,
   'zh-Hant': {
+    departure: {
+      title: '要離開 Studio 嗎？',
+      unsaved: '離開時，此工作區內尚未儲存的變更將會遺失。',
+      pending: '請求仍在處理，或結果尚未確認。留在此頁可保留重試的機會。離開後，請求仍可能完成。',
+    },
     closeHistory: '關閉歷史記錄',
     newDraft: '新增草稿',
     returnToDocument: '返回文件',
@@ -33,6 +44,11 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     column: '專欄',
   },
   'zh-Hans': {
+    departure: {
+      title: '要离开 Studio 吗？',
+      unsaved: '离开时，此工作区内尚未保存的变更将会丢失。',
+      pending: '请求仍在处理，或结果尚未确认。留在此页可保留重试的机会。离开后，请求仍可能完成。',
+    },
     closeHistory: '关闭历史记录',
     newDraft: '新建草稿',
     returnToDocument: '返回文稿',
@@ -47,6 +63,12 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     column: '专栏',
   },
   ja: {
+    departure: {
+      title: 'Studio から移動しますか？',
+      unsaved: 'このワークスペースから移動すると、保存していない変更は失われます。',
+      pending:
+        '処理中のリクエストがあるか、結果を確認できていません。再試行するにはこのページに留まってください。移動後もリクエストが完了する場合があります。',
+    },
     closeHistory: '履歴を閉じる',
     newDraft: '新しい下書き',
     returnToDocument: '文書に戻る',
@@ -61,6 +83,12 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     column: '連載',
   },
   ko: {
+    departure: {
+      title: 'Studio에서 나가시겠어요?',
+      unsaved: '이 작업 공간에서 나가면 저장하지 않은 변경 사항이 사라집니다.',
+      pending:
+        '요청이 진행 중이거나 결과를 확인할 수 없습니다. 다시 시도하려면 이 페이지에 머무르세요. 나간 뒤에도 요청이 완료될 수 있습니다.',
+    },
     closeHistory: '기록 닫기',
     newDraft: '새 초안',
     returnToDocument: '문서로 돌아가기',
@@ -76,6 +104,12 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     column: '연재',
   },
   de: {
+    departure: {
+      title: 'Studio verlassen?',
+      unsaved: 'Nicht gespeicherte Änderungen in diesem Arbeitsbereich gehen beim Verlassen verloren.',
+      pending:
+        'Eine Anfrage läuft noch oder ihr Ergebnis ist unbekannt. Bleib hier, damit du es erneut versuchen kannst. Die Anfrage kann auch nach dem Verlassen abgeschlossen werden.',
+    },
     closeHistory: 'Verlauf schließen',
     newDraft: 'Neuer Entwurf',
     returnToDocument: 'Zurück zu den Dokumenten',
@@ -91,6 +125,12 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     column: 'Kolumne',
   },
   fr: {
+    departure: {
+      title: 'Quitter Studio ?',
+      unsaved: 'Les modifications non enregistrées dans cet espace de travail seront perdues si vous quittez la page.',
+      pending:
+        'Une demande est en cours ou son résultat reste inconnu. Restez sur la page pour pouvoir réessayer. La demande peut encore aboutir après votre départ.',
+    },
     closeHistory: 'Fermer l’historique',
     newDraft: 'Nouveau brouillon',
     returnToDocument: 'Revenir aux documents',
@@ -106,6 +146,12 @@ export const workbenchCopy: Record<Locale, typeof en> = {
     column: 'Chronique',
   },
   es: {
+    departure: {
+      title: '¿Salir de Studio?',
+      unsaved: 'Los cambios sin guardar en este espacio de trabajo se perderán al salir.',
+      pending:
+        'Hay una solicitud en curso o se desconoce su resultado. Quédate para poder volver a intentarlo. La solicitud puede completarse después de que salgas.',
+    },
     closeHistory: 'Cerrar historial',
     newDraft: 'Nuevo borrador',
     returnToDocument: 'Volver a los documentos',
