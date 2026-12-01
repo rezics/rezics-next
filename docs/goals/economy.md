@@ -45,3 +45,17 @@ concurrent transfer, holds racing expiry, conflicting provider data, outage afte
 at each cross-owner settlement step. Prove page and statement bounds as unrelated data grows, and measure hot book and
 instrument contention. Reconcile independent totals and restore in-flight obligations before any activation. Follow
 [phase ownership](../development/delivery.md#implementation-and-acceptance) for integration and native validation.
+
+### Timed item auction
+
+The [Economy auction contract](../economy.md#timed-item-auction) owns the custody, funds and close invariants.
+Rule adoption is open. The test-only increment has no executable auction evidence yet.
+
+- Economy owns a native witness for two admitted bidders and an unfunded bidder using one exact item generation
+  and one test asset. Race bids and close across native cutoff. Lose the close response, restart with the retained
+  decision, and interrupt a custody or funds effect after its owner commits. Check one result, one delivery or a
+  no-sale, the exact winner debit, seller proceeds and any fee, and released losing holds against independent book totals.
+- Kernel composition and Web owners prove the admitted journey through the installed client and shared Economy
+  surface. Exercise an ordinary account, revoked admission and a receipt requested by another participant.
+  Verify the winning, losing and no-sale states against the native result. Use the same deterministic asset and
+  isolate the fixture from published commerce.

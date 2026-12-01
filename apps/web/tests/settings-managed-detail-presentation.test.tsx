@@ -3,16 +3,13 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
-import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
-import { performanceAmbientTree } from './performance-ambient';
-
-const settingsAmbient = createBrowserSettingsAmbient();
 import type {
   DetailRequest,
   DetailResult,
   DetailSection,
   ManagementDetail,
 } from '../src/settings/managed-account-detail-read';
+import { performanceAmbientTree, settingsAmbient } from './performance-ambient';
 
 // Mounted presentation/interaction coverage. Browser geometry and native authority remain separate obligations.
 mock.module('@tanstack/react-start', () => start);
@@ -25,6 +22,7 @@ const globals = {
   window,
   document: window.document,
   navigator: window.navigator,
+  location: window.location,
   HTMLElement: window.HTMLElement,
   Element: window.Element,
   Node: window.Node,
@@ -40,6 +38,7 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { AccountsQueryProvider: QueryClientProvider } = await import('./fixtures/accounts-composition');
 const { createRoot } = await import('react-dom/client');
+const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
 const { ManagedAccountDetailCard } = await import('../src/settings/managed-account-detail');
 const { settingsContent } = await import('../src/settings/adapters/presentation');
 const { ManagedAccountReader } = await import('../src/settings/managed-account-detail-read');
@@ -52,6 +51,15 @@ const target = '019a0000-0000-7000-8000-000000000002';
 const missing = '019a0000-0000-7000-8000-000000000003';
 const longName = 'InternationaleLesegemeinschaftFürUnabhängigeVeröffentlichungen'.repeat(5);
 const backHref = '/de/settings?view=accounts&safe=a%2Bb#account';
+const staffSession = { state: 'signed-in', subject: viewer, csrfToken: 'settings-staff-session' };
+const readStaffNavigation = mock(async ({ data }: { data: { accountId: string; viewerId: string } }) => ({
+  accountId: data.accountId,
+  origin: { subject: viewer, csrfFingerprint: await privateReaderFingerprint(staffSession.csrfToken) },
+  eligibility: { lifecycle: true, erasure: false },
+  validUntil: Date.now() + 30_000,
+}));
+mock.module('../src/accounts/staff-navigation/actions', () => ({ readAccountStaffNavigation: readStaffNavigation }));
+
 function detail(): ManagementDetail {
   const account = { id: target, kind: 'actor' as const, displayName: longName, handle: 'indexer' };
   return {
@@ -77,23 +85,24 @@ const settle = async (action: () => unknown) => {
     await action();
   });
 };
-async function mount(reader: InstanceType<typeof ManagedAccountReader>) {
+async function mount(reader: InstanceType<typeof ManagedAccountReader>, client = new QueryClient()) {
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
-  const client = new QueryClient();
   await settle(() =>
     root.render(
-      <QueryClientProvider client={client}>
-        <AnonymousSessionContext value={true}>
-          <ManagedAccountDetailCard
-            reader={reader}
-            backHref={backHref}
-            initials={settingsContent.initials}
-            mediaFailure={settingsContent.mediaFailure}
-          />
-        </AnonymousSessionContext>
-      </QueryClientProvider>,
+      performanceAmbientTree(
+        <QueryClientProvider client={client}>
+          <AnonymousSessionContext value={true}>
+            <ManagedAccountDetailCard
+              reader={reader}
+              backHref={backHref}
+              initials={settingsContent.initials}
+              mediaFailure={settingsContent.mediaFailure}
+            />
+          </AnonymousSessionContext>
+        </QueryClientProvider>,
+      ),
     ),
   );
   return {
@@ -141,6 +150,28 @@ test('recognizable account and operator lead; supplied IDs stay selectable in cl
     expect(host.querySelector('a')?.className).toContain('min-h-11');
     expect(host.textContent).not.toContain('private-version');
     expect(host.querySelectorAll('a')).toHaveLength(1); // Identity presentation cannot invent management/navigation rights.
+  } finally {
+    await close();
+  }
+});
+
+test('Settings offers staff navigation only for the selected account and admitted action', async () => {
+  setLocale('de', { reload: false });
+  const reader = new ManagedAccountReader(viewer, target, async () => ready(), settingsAmbient);
+  await reader.load();
+  const client = new QueryClient();
+  client.setQueryData(['session'], staffSession);
+  const { host, close } = await mount(reader, client);
+  const expectedHref = `/de/platform/accounts/${target}`;
+  try {
+    const deadline = Date.now() + 1_000;
+    while (!host.querySelector(`a[href="${expectedHref}"]`) && Date.now() < deadline) {
+      await settle(() => Bun.sleep(5));
+    }
+    expect(readStaffNavigation.mock.calls.map(([input]) => input.data)).toEqual([
+      { accountId: target, viewerId: viewer },
+    ]);
+    expect([...host.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([backHref, expectedHref]);
   } finally {
     await close();
   }

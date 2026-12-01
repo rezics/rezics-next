@@ -346,6 +346,7 @@ export function useDefaultContainerLifecycleCaller(target: ContainerTarget) {
     connectionRevision,
     ready: ready && lifetime.current(),
     csrfToken: ready ? csrfToken : null,
+    subject: ready ? subject : null,
     locale,
   };
 }

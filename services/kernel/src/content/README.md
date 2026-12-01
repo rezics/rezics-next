@@ -1920,6 +1920,13 @@ container evidence but do not replace this current command-connection check.
 
 ## Post revision provenance
 
+An ordinary discussion author can change the opening title in the existing `post.revise` command for a saved
+draft or a published discussion. A title-bearing discussion revision requires the exact current opening
+revision (`If-Match` over HTTP). The normal Post author and current Access checks apply. A reply cannot change
+the Thread title. The opening revision and title commit together on the same Thread ID, including when the
+same command publishes a draft. The ordinary revision event supplies downstream current-state readback.
+The Website derives the canonical slug from the current title and resolves incoming links by Thread ID.
+
 Ordinary site edits omit `licence`, allowing the native revision command to inherit the stored SPDX identifier.
 New posts retain the site's default licence. This journey offers no relicensing control. Edits preserve the
 canonical document and its block IDs, and a 412 retains the author's draft for recovery.
@@ -2164,9 +2171,9 @@ The actual shared callsites are `createContentWork` → `registerReviewDiscovery
 `com.rezics.content.review-discovery.opened.v1`, and the `content.review-discovery.invalidate` DBOS workflow.
 No Search source interface, registration, generation writer or query consumer is changed. No route is added.
 The existing post-revision HTTP handler spreads `RevisionInputSchema` into `revisePost`; that handler and native
-`revisePost` callers are the shared title-revision callsites. An optional `title` revises only a review's opening
-post, under its existing author, revision precondition and authorization, in the same transaction as the body revision.
-It emits the existing original revision event, so a title-only edit still supplies a fresh current body revision.
+`revisePost` callers are the shared title-revision callsites. A review opening still accepts an optional `title`
+under its existing author, optional revision precondition and authorization. The title and body revision commit
+in the same transaction and emit the existing original revision event, including for a title-only edit.
 
 Thread creation, opening title/body revisions, opening publication, soft deletion, restoration, takedown and
 erasure invalidate their retained review identities. Replies have no opening-post dependency and therefore produce

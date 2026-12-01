@@ -24,11 +24,14 @@ native list. A repeated initial read object cannot seed another visit after repl
 a distinct initial object is an explicitly supplied new read generation for standalone callers.
 
 The Panel and standalone Control also bind the original locale. A locale change fences pending sends
-and settlements before rerender; rendering the new locale starts a fresh visit. Management exposure
-retains the initial native admission read before entry, so a permitted user can still open the original
-management region. Once entered, closing the region retires its private visit; reentry reads afresh.
+and settlements before rerender; rendering the new locale starts a fresh visit.
 
-Decision: retain the initial hidden-region admission read, then retire private ban facts, drafts and late work when an entered management region closes.
+The mounted Realm Home and its carrying Space reuse the current personal Viewer Actions batch that supplies
+report links. Exact `realm:ban` advice for `realm.bans` on that Realm opens the same management workspace for
+moderators. The panel then makes its existing private list request for each opening, including reentry after a close.
+The list supplies private facts and authorizes the displayed ban controls. Each command checks its own authority.
+Closing the workspace retires the list, pending responses, and drafts. Standalone older Home fixtures retain the
+hidden-region admission read. Realm setup, appearance and roster continue to use their own admission.
 
 Layout cleanup disconnects synchronously and invalidates connection tickets. Strict Mode may reconnect the same
 visit, restarting its outstanding read; previously disconnected work remains obsolete. A weak initial-read
