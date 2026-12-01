@@ -7,6 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 
 export const Route = createFileRoute('/offers/$id')({
+  codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   // Returning to an offer must admit its current terms before showing the purchase controls.
   staleTime: 0,
   gcTime: 0,
