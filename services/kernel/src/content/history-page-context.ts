@@ -3,6 +3,7 @@ import { readAccountDiscoverySummaries, readViewerActions } from './access-port.
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
+import { measurePostHistoryPhase as measureHistory } from '../request/post-history-timing.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { readSubjectSummaryObservation, type SubjectSummary } from '../semantic/summaries.ts';
 import { readVisibleRatingQuestion, ratingQuestionView } from '../rating/question-directory.ts';
@@ -365,12 +366,15 @@ async function readHistoryActions(
       ))
   )
     return { state: 'unavailable' as const, retryable: true, references: [] as const };
+  const access = { pool: dependencies.pool, ...runtime };
   try {
-    const result = await readViewerActions(
-      { pool: dependencies.pool, ...runtime },
-      actor,
-      refs.map(({ type, id }) => ({ type, id })),
-      deadline,
+    const result = await measureHistory('actions', () =>
+      readViewerActions(
+        access,
+        actor,
+        refs.map(({ type, id }) => ({ type, id })),
+        deadline,
+      ),
     );
     return {
       state: 'current' as const,
@@ -394,12 +398,16 @@ export async function readContentHistoryPage(
   limit = 20,
 ) {
   const readContext: ReadContext = { actor, deadline };
-  const selected = await listPostRevisions(dependencies, threadId, postId, readContext, cursor, limit);
+  const selected = await measureHistory('revision_selection', () =>
+    listPostRevisions(dependencies, threadId, postId, readContext, cursor, limit),
+  );
   if (selected.currentHead.availability === 'withheld') throw new ContentNotFoundError();
-  const firstThread: Anchored<ThreadView | null> = await readThread(dependencies, threadId, readContext);
+  const firstThread: Anchored<ThreadView | null> = await measureHistory('thread', () =>
+    readThread(dependencies, threadId, readContext),
+  );
   const initialThread = firstThread.value;
   if (!initialThread) throw new ContentNotFoundError();
-  const firstBoard = await readBoard(dependencies, initialThread.boardId, readContext);
+  const firstBoard = await measureHistory('board', () => readBoard(dependencies, initialThread.boardId, readContext));
   if (!firstBoard.value) throw new ContentNotFoundError();
 
   const authors = identityIds(selected.posts, selected.currentHead, initialThread.authorId);
@@ -414,7 +422,9 @@ export async function readContentHistoryPage(
   let identitySummaries: AccountSummaryMap = new Map();
   if (identityKeys.length) {
     try {
-      identitySummaries = await loadIdentitySummaries(dependencies, actor, identityKeys, deadline);
+      identitySummaries = await measureHistory('identity', () =>
+        loadIdentitySummaries(dependencies, actor, identityKeys, deadline),
+      );
       if (identityViews(authors, identitySummaries).some((author) => responseBytes(author) > MAX_AUTHOR_DISPLAY_BYTES))
         identityState = 'unavailable';
     } catch (error) {
@@ -427,9 +437,11 @@ export async function readContentHistoryPage(
   let subjectObservation: Awaited<ReturnType<typeof readSubjectSummaryObservation>> | undefined;
   if (subjects.length) {
     try {
-      subjectObservation = await readSubjectSummaryObservation(
-        { pool: dependencies.pool, routeKey: dependencies.routeKey, access: dependencies.access, actor, deadline },
-        subjects,
+      subjectObservation = await measureHistory('subjects', () =>
+        readSubjectSummaryObservation(
+          { pool: dependencies.pool, routeKey: dependencies.routeKey, access: dependencies.access, actor, deadline },
+          subjects,
+        ),
       );
       if (responseBytes(subjectViews(subjects, subjectObservation.summaries)) > MAX_SUBJECT_DISPLAY_BYTES)
         subjectState = 'unavailable';
@@ -443,7 +455,7 @@ export async function readContentHistoryPage(
   let mediaImages: readonly DocumentImagePresentation[] = [];
   if (media.length) {
     try {
-      mediaImages = await loadMedia(dependencies, actor, media, deadline);
+      mediaImages = await measureHistory('media', () => loadMedia(dependencies, actor, media, deadline));
       if (responseBytes(mediaImages) > MAX_MEDIA_DISPLAY_BYTES) {
         mediaState = 'unavailable';
         mediaImages = [];
@@ -458,7 +470,9 @@ export async function readContentHistoryPage(
   let questions: ReadonlyMap<string, RatingQuestionView | null> = new Map();
   if (initialThread.kind === 'review') {
     try {
-      questions = await readReviewQuestions(dependencies, actor, selected.posts, deadline);
+      questions = await measureHistory('ratings', () =>
+        readReviewQuestions(dependencies, actor, selected.posts, deadline),
+      );
       if (
         reviewItems(selected.posts, questions, new Set()).some((item) => responseBytes(item) > MAX_REVIEW_DISPLAY_BYTES)
       )
@@ -475,7 +489,9 @@ export async function readContentHistoryPage(
   // optional owner is explicitly unavailable; it is never serialized as a confirmed absence.
   if (identityState === 'current' && identityKeys.length) {
     try {
-      const current = await loadIdentitySummaries(dependencies, actor, identityKeys, deadline);
+      const current = await measureHistory('identity', () =>
+        loadIdentitySummaries(dependencies, actor, identityKeys, deadline),
+      );
       if (
         JSON.stringify(identityViews(identityKeys, identitySummaries)) !==
         JSON.stringify(identityViews(identityKeys, current))
@@ -494,8 +510,9 @@ export async function readContentHistoryPage(
     }
   }
   if (subjectState === 'current' && subjectObservation) {
+    const observed = subjectObservation;
     try {
-      if (!(await subjectObservation.current())) subjectState = 'unavailable';
+      if (!(await measureHistory('subjects', () => observed.current()))) subjectState = 'unavailable';
       else if (responseBytes(subjectViews(subjects, subjectObservation.summaries)) > MAX_SUBJECT_DISPLAY_BYTES)
         subjectState = 'unavailable';
     } catch (error) {
@@ -505,7 +522,7 @@ export async function readContentHistoryPage(
   }
   if (mediaState === 'current' && media.length) {
     try {
-      const current = await loadMedia(dependencies, actor, media, deadline);
+      const current = await measureHistory('media', () => loadMedia(dependencies, actor, media, deadline));
       if (JSON.stringify(mediaImages) !== JSON.stringify(current) || responseBytes(current) > MAX_MEDIA_DISPLAY_BYTES)
         mediaState = 'unavailable';
       else mediaImages = current;
@@ -516,7 +533,9 @@ export async function readContentHistoryPage(
   }
   if (reviewState === 'current' && questions.size) {
     try {
-      const current = await readReviewQuestions(dependencies, actor, selected.posts, deadline);
+      const current = await measureHistory('ratings', () =>
+        readReviewQuestions(dependencies, actor, selected.posts, deadline),
+      );
       if (
         JSON.stringify([...questions]) !== JSON.stringify([...current]) ||
         reviewItems(selected.posts, current, new Set()).some((item) => responseBytes(item) > MAX_REVIEW_DISPLAY_BYTES)
@@ -530,15 +549,17 @@ export async function readContentHistoryPage(
   }
   if (subjectState === 'unavailable' && initialThread.kind === 'review') reviewState = 'unavailable';
 
-  const finalThread = await readThread(dependencies, threadId, readContext);
+  const finalThread = await measureHistory('thread_currentness', () => readThread(dependencies, threadId, readContext));
   const finalConversation = finalThread.value;
-  const finalBoard = finalConversation ? await readBoard(dependencies, finalConversation.boardId, readContext) : null;
+  const finalBoard = finalConversation
+    ? await measureHistory('board_currentness', () => readBoard(dependencies, finalConversation.boardId, readContext))
+    : null;
   if (
     !finalConversation ||
     !finalBoard?.value ||
     threadWitness(initialThread) !== threadWitness(finalConversation) ||
     boardWitness(firstBoard.value) !== boardWitness(finalBoard.value) ||
-    !(await selected.revalidate())
+    !(await measureHistory('revision_currentness', () => selected.revalidate()))
   )
     throw new ContentNotFoundError();
 

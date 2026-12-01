@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pg, { type Pool, type PoolClient } from 'pg';
 import { ConfigError } from '../commerce/config.ts';
+import { checkoutWithPostHistoryTiming } from '../request/post-history-timing.ts';
 import { bindKernelTelemetry, kernelTelemetryEnabled } from '../telemetry.ts';
 import { observePostgresClient } from './telemetry.ts';
 import {
@@ -263,7 +264,7 @@ async function checkedOutConnection<T>(
   work: (client: PoolClient) => Promise<T>,
   accounting: QueryAccounting | undefined,
 ): Promise<T> {
-  const client = await pool.connect();
+  const client = await checkoutWithPostHistoryTiming(pool);
   const custody = { released: false };
   checkedOutClients.set(client, custody);
   const parent = heldPools.getStore();

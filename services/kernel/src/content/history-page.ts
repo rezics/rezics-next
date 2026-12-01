@@ -2,6 +2,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { Anchored, AnchoredPosition, Page, ReadContext } from './model.ts';
 import type { ItemView, PostEntry, RevisionView } from './reads.ts';
+import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
 
 type RevisionKey = Readonly<{ at: string; id: string }>;
 
@@ -156,7 +157,7 @@ export async function readNativePostRevisionPage(
       postWitness(currentSource.value) === postWitness(initial.value)
     );
   };
-  if (!(await revalidate())) return dependencies.unavailable();
+  if (!(await measurePostHistoryPhase('revision_currentness', revalidate))) return dependencies.unavailable();
   const frontier = selected.value.candidates.at(-1);
   return {
     entries,

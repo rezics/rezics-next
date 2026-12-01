@@ -1,4 +1,5 @@
 import { ProblemError } from './problem.ts';
+import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
 
 export const ADMISSION_LIMITS = { permits: 8, reserved: 2, bearer: 4, queue: 32 } as const;
 
@@ -88,7 +89,9 @@ export class Admission {
     context: JobContext,
     job: (yieldPermit: AdmissionYield) => T | Promise<T>,
   ): Promise<T> {
-    let release = await this.acquire(lane, context);
+    let release = await measurePostHistoryPhase(lane === 'reserved' ? 'reserved_admission' : 'normal_admission', () =>
+      this.acquire(lane, context),
+    );
     let active = true;
     let finished = false;
     const held: HeldNormalJob | undefined = lane === 'normal' ? { context } : undefined;

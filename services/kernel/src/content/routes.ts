@@ -93,6 +93,7 @@ import {
   READING_PAGE_REQUEST_BYTES,
 } from './reading-page.ts';
 import { readContentHistoryPage } from './history-page-context.ts';
+import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
 import { listPostRevisionHeaders } from './post-history-metadata.ts';
 import type { ReadingPageViewerActionRuntime } from './reading-page.ts';
 import { sourceFenceGovernanceRoutes } from './source-fence-governance-routes.ts';
@@ -1539,7 +1540,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
           admission.run('normal', job, async () => {
             set.headers['cache-control'] = 'private, no-store';
             const context = { actor, deadline: job.deadline };
-            const threadId = await containingThread(id, context);
+            const threadId = await measurePostHistoryPhase('containing_thread', () => containingThread(id, context));
             const page = await readContentHistoryPage(
               dependencies,
               threadId,

@@ -31,6 +31,7 @@ import { realmReadEligibility } from '../community/realm.ts';
 import { createReadEligibilityWork } from './read-eligibility-access-work.ts';
 import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import type { AccessContext } from '../request/access.ts';
+import { measurePostHistoryPhase as measureHistory } from '../request/post-history-timing.ts';
 import type { ContentEditionSource } from './edition-model.ts';
 import { prepareEditionSubject, type EditionSourceAuthorization } from './edition-subject.ts';
 import type {
@@ -828,12 +829,8 @@ async function prepare(
     ...(context.work ? { work: context.work } : {}),
   };
   if (erasedProof) {
-    const check = await accessExplicitCheck(
-      dependencies.access,
-      context.actor,
-      action,
-      resourceWithEligibility,
-      accessContext,
+    const check = await measureHistory('access_prepare', () =>
+      accessExplicitCheck(dependencies.access, context.actor, action, resourceWithEligibility, accessContext),
     );
     return async (client, time) => {
       const decision = await check(client, time);
@@ -841,7 +838,9 @@ async function prepare(
       return decision.allowed;
     };
   }
-  const check = await accessCheck(dependencies.access, context.actor, action, resourceWithEligibility, accessContext);
+  const check = await measureHistory('access_prepare', () =>
+    accessCheck(dependencies.access, context.actor, action, resourceWithEligibility, accessContext),
+  );
   if (context.work && !check.work) context.work.unavailable(`Content ${action} native work producer`);
   return check;
 }
@@ -868,7 +867,7 @@ async function observeBoard(
     )
       return null;
     try {
-      return (await check(client, time)) ? current : null;
+      return (await measureHistory('access_check', () => check(client, time))) ? current : null;
     } catch (error) {
       // A hard board denial conceals this candidate, including in filtered lists.
       if (error instanceof ContentNotFoundError) return null;
@@ -1565,7 +1564,7 @@ async function disclose(
     };
     const time =
       context.actor.kind === 'account' && board?.value && rows.some((row) => row.kind === 'post' && row.id === postId)
-        ? await readNativeAccessTime(baseContext, dependencies.clock)
+        ? await measureHistory('access_time', () => readNativeAccessTime(baseContext, dependencies.clock))
         : undefined;
     try {
       const accessContext: AccessContext = time ? { ...baseContext, time } : baseContext;
@@ -1640,7 +1639,7 @@ async function disclose(
           opening,
           rows[index] === current.posts[0] ? current.revision?.revision_restriction : null,
         ) ||
-        !(await checks[index]!(client))
+        !(await measureHistory('access_check', () => checks[index]!(client)))
       )
         return null;
     }
@@ -2831,8 +2830,10 @@ export async function listPostRevisions(
       now: () => dependencies.clock().getTime(),
       observe,
       select: (after, selectedLimit) =>
-        snapshot(dependencies, threadId, context, (client) =>
-          pageRevisionCandidates(client, { postId, after, limit: selectedLimit }),
+        measureHistory('revision_candidates', () =>
+          snapshot(dependencies, threadId, context, (client) =>
+            pageRevisionCandidates(client, { postId, after, limit: selectedLimit }),
+          ),
         ),
       unavailable: () => {
         throw new ContentNotFoundError();

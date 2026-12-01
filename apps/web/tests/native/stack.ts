@@ -2250,9 +2250,17 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     stream?.on('data', (chunk: Buffer) => {
       output = (output + chunk).slice(-12_000);
     });
-  if (options.observePersonalAccess && host.stderr) {
+  if (host.stderr) {
     createInterface({ input: host.stderr }).on('line', (line) => {
-      if (line.length <= 256 && line.startsWith('{"event":"library.logical-everything-unready",')) console.warn(line);
+      if (
+        options.observePersonalAccess &&
+        line.length <= 256 &&
+        line.startsWith('{"event":"library.logical-everything-unready",')
+      )
+        console.warn(line);
+      // A failed history request may leave the fixture host healthy.
+      if (line.length <= 4096 && line.startsWith('{"event":"deadline_exceeded",') && line.includes('"post_history":'))
+        console.error(line);
     });
   }
   // Process exit is the ownership boundary. The stdio `close` event can wait
