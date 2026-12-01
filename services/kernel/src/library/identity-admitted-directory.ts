@@ -195,6 +195,7 @@ type ReleasedTicketOperands = Readonly<{
   transaction_id: string;
   source_partition: number;
   source_owner_epoch: number;
+  original: string;
 }>;
 const digest = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 const decimal = (value: unknown): value is string => typeof value === 'string' && /^(0|[1-9][0-9]{0,19})$/.test(value);
@@ -579,7 +580,7 @@ async function readReleasedDirectoryPage(
 
 const ticketCosts = new Map<string, readonly [number, number]>([
   [positivePrefix.sql, [5, 256]],
-  [ticketOperands.sql, [1, 4352]],
+  [ticketOperands.sql, [1, 4416]],
   [findPositive.sql, [5, 4608]],
   [insertPositive.sql, [7, 256]],
 ]);
@@ -682,6 +683,7 @@ async function consumeNextTicket(
       ? 'ticket-progress'
       : 'ticket-pending';
   if (await consumeForeignLibraryAdmissionTicket(pool, ticket, work)) return 'ticket-progress';
-  if (!work.failure && (await retainLibraryEarlyTombstoneTicket(pool, ticket, work))) return 'ticket-progress';
+  if (!work.failure && (await retainLibraryEarlyTombstoneTicket(pool, ticket, operands.original, work)))
+    return 'ticket-progress';
   return 'ticket-pending';
 }

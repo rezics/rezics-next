@@ -5294,6 +5294,36 @@ CREATE TABLE library.identity_epoch_directory_writer_custody (
 
 
 --
+-- Name: identity_epoch_early_tombstone_adoption; Type: TABLE; Schema: library; Owner: -
+--
+
+
+CREATE TABLE library.identity_epoch_early_tombstone_adoption (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    early_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_ad_early_transaction_id_not_null NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_ado_copy_transaction_id_not_null NOT NULL,
+    proof_digest text NOT NULL,
+    source_partition integer CONSTRAINT identity_epoch_early_tombstone_adopti_source_partition_not_null NOT NULL,
+    source_epoch integer NOT NULL,
+    source_position bigint CONSTRAINT identity_epoch_early_tombstone_adoptio_source_position_not_null NOT NULL,
+    source_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_a_source_transaction_id_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_early_tombstone_adoption_check CHECK ((partition_no <> source_partition)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_check1 CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_proof_digest_check CHECK ((proof_digest ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_source_partition_check CHECK (((source_partition >= 0) AND (source_partition <= 4095))),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_source_position_check CHECK ((source_position > 0))
+);
+
+
+--
 -- Name: identity_epoch_early_tombstone_ticket; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -5312,6 +5342,29 @@ CREATE TABLE library.identity_epoch_early_tombstone_ticket (
     CONSTRAINT identity_epoch_early_tombstone_ticket_job_epoch_check CHECK ((job_epoch > 0)),
     CONSTRAINT identity_epoch_early_tombstone_ticket_proof_check CHECK (((jsonb_typeof(proof) = 'object'::text) AND (octet_length((proof)::text) <= 4096))),
     CONSTRAINT identity_epoch_early_tombstone_ticket_sequence_check CHECK ((sequence > 0))
+);
+
+
+--
+-- Name: identity_epoch_early_tombstone_withdrawal; Type: TABLE; Schema: library; Owner: -
+--
+
+
+CREATE TABLE library.identity_epoch_early_tombstone_withdrawal (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    early_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_wi_early_transaction_id_not_null NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_wit_copy_transaction_id_not_null NOT NULL,
+    proof_digest text NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_withdraw_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_check CHECK ((partition_no <> (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_proof_digest_check CHECK ((proof_digest ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_sequence_check CHECK ((sequence > 0))
 );
 
 
@@ -8793,11 +8846,29 @@ ALTER TABLE ONLY library.identity_epoch_directory_writer_custody
 
 
 --
+-- Name: identity_epoch_early_tombstone_adoption identity_epoch_early_tombstone_adoption_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+
+ALTER TABLE ONLY library.identity_epoch_early_tombstone_adoption
+    ADD CONSTRAINT identity_epoch_early_tombstone_adoption_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
+
+
+--
 -- Name: identity_epoch_early_tombstone_ticket identity_epoch_early_tombstone_ticket_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
 ALTER TABLE ONLY library.identity_epoch_early_tombstone_ticket
     ADD CONSTRAINT identity_epoch_early_tombstone_ticket_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
+
+
+--
+-- Name: identity_epoch_early_tombstone_withdrawal identity_epoch_early_tombstone_withdrawal_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+
+ALTER TABLE ONLY library.identity_epoch_early_tombstone_withdrawal
+    ADD CONSTRAINT identity_epoch_early_tombstone_withdrawal_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
 
 
 --
