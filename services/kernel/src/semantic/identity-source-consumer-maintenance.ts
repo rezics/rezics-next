@@ -404,12 +404,15 @@ export function withIdentitySourceConsumerMaintenance<T>(
   frames.set(token, frame);
   const funded = Object.freeze({ deadline: context.deadline, identityConsumerWork: token });
   return current.run(frame, async () => {
+    let completed = false;
     try {
-      return await body(funded);
+      const value = await body(funded);
+      completed = true;
+      return value;
     } finally {
       frame.active = false;
-      frame.library.close();
       frames.delete(token);
+      frame.library.close({ failed: !completed });
     }
   });
 }
