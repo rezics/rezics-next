@@ -14,7 +14,6 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { RelativeTime } from '@rezics/ui/relative-time';
-import { Bell, Flag, Gavel, MessageCircleReply } from 'lucide-react';
 import {
   inboxPageQuery,
   inboxPageQueryKey,
@@ -68,6 +67,7 @@ import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-no
 import { ConversationMute } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary } from './notice-summary';
+import { inboxNoticeDateFormat } from './notice-time';
 import { inboxNoticeDetailHref } from './inbox-notice-detail';
 import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
 import {
@@ -160,11 +160,7 @@ export function InboxRows({
   renderConversationMute?: (item: ResolvedInboxPage['items'][number]) => ReactNode;
 }) {
   const locale = getLocale();
-  const exactDate = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'full',
-    timeStyle: 'long',
-    timeZone: 'UTC',
-  });
+  const exactDate = inboxNoticeDateFormat(locale);
   return (
     <>
       <ol
@@ -261,24 +257,13 @@ export function InboxRows({
           const primaryLinkLabel = [text, context, actor.label, kind, reason?.text, readState, date]
             .filter(Boolean)
             .join('. ');
-          const fallbackVisual =
-            item.watch || item.kind === 'thread_watch' || item.kind === 'board_activity' ? (
-              <Bell aria-hidden="true" size={18} />
-            ) : item.reportId ? (
-              <Flag aria-hidden="true" size={18} />
-            ) : item.kind === 'moderation_decision' ? (
-              <Gavel aria-hidden="true" size={18} />
-            ) : (
-              <MessageCircleReply aria-hidden="true" size={18} />
-            );
           const visual = (
             <InboxNoticeActorVisual
               presentation={actor}
               size="sm"
               avatarClassName="mt-0.5 shrink-0"
               fallbackClassName="mt-1 shrink-0 text-muted-foreground"
-              fallback={fallbackVisual}
-              dataIconKind={item.reportId ? 'report_outcome' : item.kind}
+              notice={item}
             />
           );
           return (
@@ -375,7 +360,10 @@ export function InboxRows({
                   {chosenAction || conversationMute || (noticeDetailHref && hasComposedDisclosure) ? (
                     <div data-content-item-slot="actions" className="grid min-w-0 max-w-full justify-items-start gap-1">
                       {noticeDetailHref && hasComposedDisclosure ? (
-                        <a className="text-sm underline" href={noticeDetailHref(item.id)}>
+                        <a
+                          className="inline-flex min-h-11 max-w-full items-center rounded-sm text-sm underline wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+                          href={noticeDetailHref(item.id)}
+                        >
                           {m.inbox_notice_detail_heading()}
                         </a>
                       ) : null}
