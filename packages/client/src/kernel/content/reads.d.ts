@@ -178,7 +178,7 @@ type BoardDisclosureHint = Readonly<{
     onFinal?: (final: BoardDisclosureFinal) => void;
 }>;
 export declare function withBoardDisclosure<T>(boardId: BoardId, board: BoardView, work: () => Promise<T>, decisions?: ReadDecisions, options?: Pick<BoardDisclosureHint, 'query' | 'expectedRevisions' | 'onFinal'>): Promise<T>;
-export declare function prepareBoardPageDecisions(dependencies: ContentReadDependencies, context: ReadContext): Promise<ReadDecisions>;
+export declare function prepareBoardPageDecisions(dependencies: ContentReadDependencies, context: ReadContext, includeReportInspection?: boolean): Promise<ReadDecisions>;
 type ProtectedWorkOpening = Readonly<{
     kind: 'protected-work';
     actor: Extract<Actor, {

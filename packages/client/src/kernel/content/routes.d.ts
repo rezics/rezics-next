@@ -17360,6 +17360,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                     threadId: string;
                                     pinned: boolean;
                                     actions: ("pin" | "unpin")[];
+                                    reportsReadable?: true;
                                 }[];
                             };
                             400: Response | {

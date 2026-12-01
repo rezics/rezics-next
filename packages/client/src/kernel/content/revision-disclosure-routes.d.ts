@@ -17350,6 +17350,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     threadId: string;
                                     pinned: boolean;
                                     actions: ("pin" | "unpin")[];
+                                    reportsReadable?: true;
                                 }[];
                             };
                             400: Response | {

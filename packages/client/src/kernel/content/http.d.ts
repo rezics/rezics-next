@@ -17367,6 +17367,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         threadId: string;
                                         pinned: boolean;
                                         actions: ("pin" | "unpin")[];
+                                        reportsReadable?: true;
                                     }[];
                                 };
                                 400: Response | {

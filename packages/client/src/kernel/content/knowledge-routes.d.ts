@@ -17350,6 +17350,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                     threadId: string;
                                     pinned: boolean;
                                     actions: ("pin" | "unpin")[];
+                                    reportsReadable?: true;
                                 }[];
                             };
                             400: Response | {

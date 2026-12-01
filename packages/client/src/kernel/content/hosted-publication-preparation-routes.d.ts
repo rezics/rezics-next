@@ -17351,6 +17351,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     threadId: string;
                                     pinned: boolean;
                                     actions: ("pin" | "unpin")[];
+                                    reportsReadable?: true;
                                 }[];
                             };
                             400: Response | {
@@ -40123,6 +40124,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     threadId: string;
                                     pinned: boolean;
                                     actions: ("pin" | "unpin")[];
+                                    reportsReadable?: true;
                                 }[];
                             };
                             400: Response | {

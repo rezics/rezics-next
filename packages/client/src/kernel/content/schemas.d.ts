@@ -2612,6 +2612,7 @@ export declare const BoardPinAdviceResponseSchema: import("typebox").TUnion<[imp
         threadId: import("typebox").TString;
         pinned: import("typebox").TBoolean;
         actions: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TLiteral<"pin">, import("typebox").TLiteral<"unpin">]>>;
+        reportsReadable: import("typebox").TOptional<import("typebox").TLiteral<true>>;
     }>>;
 }>]>;
 export declare const BoardThreadPinInputSchema: import("typebox").TObject<{

@@ -17350,6 +17350,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     threadId: string;
                                     pinned: boolean;
                                     actions: ("pin" | "unpin")[];
+                                    reportsReadable?: true;
                                 }[];
                             };
                             400: Response | {
