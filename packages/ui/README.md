@@ -314,6 +314,35 @@ profile. The quiet, neutral chip sits in the caption after the title and byline 
 foreground or muted-foreground token. A long label wraps within the tile. When `href` is present, the chip is a separate link above the stretched subject link at the compact caption size, with a matching icon, so pointer
 and keyboard users can reach it; keyboard order is subject, status, then the menu.
 
+### Work shelves
+
+`CoverRow` presents the currently loaded cards as a named, horizontally snapping shelf. While the row itself has
+keyboard focus and overflows, Home and End jump to the first and last loaded edges in the current reading direction.
+Native scrolling and the card links and actions retain their own keyboard behavior. Supply cards in product order.
+Keep pagination, recovery, follow-up focus and return addresses beside the feature's data source.
+
+`SectionCarousel` combines `ContentSection` with a carousel that requests another page at the trailing scroll edge.
+The caller supplies the collection destination, cursor loader, card renderer and localized labels. The component
+retains up to 50 distinct cards and presents a link to the full collection when continuation ends. Its Work Shelf
+Carousel story exercises a fixture producer. Choose it only when a product calls for automatic append and a
+full-collection destination.
+
+#### Adoption
+
+| Reader task and caller                                                                                                                                                    | Existing implementation and next owner action                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resume a work from [Library or Continue](../../apps/web/src/library/continue.tsx)                                                                                         | `ContinueRow` uses `CoverRow` and `CoverCard` with progress, resume links and independent work menus. It browses the current loaded window, and the Continue route owns cursor-addressed replacement. Use the shared row for browsing. Library owns its pointer controls and may consolidate them when a second caller needs the same controls. |
+| Browse more [Realm or Space publications](../../apps/web/src/community/space-page.tsx)                                                                                    | `RealmShelf` appends to `CoverRow` using the publication continuation. Zones and Realms owns the explicit action, retry, focus on the first added work and exact work return addresses. Keep continuation with that owner.                                                                                                                      |
+| Browse a tab in the [Books Zone preview](../../apps/web/src/zones/previews/books.tsx)                                                                                     | `BookTabCarousel` still composes shadcn directly. First candidate for caller migration when Zones and Realms adopts the shared work shelf. Verify responsive card width, previous and next controls, tab-scoped links and their return target.                                                                                                  |
+| Browse a destination in [Zone discovery](../../apps/web/src/zones/previews/discovery-home.tsx) or open a [post photo](../../apps/web/src/threads/post-photo-carousel.tsx) | The hero rotates a featured destination and the post gallery opens media. Keep these interactions with their feature owners. The renderers need rotation and slide selection or image inspection.                                                                                                                                               |
+| Scan [configured lists and relation previews](../../apps/web/src/features/pages/cover-list.tsx)                                                                           | They already use `CoverCard`, `CoverGrid` and `CoverPreview`. Use the grid and narrow preview geometry for these surfaces. The feature owns the continuation and navigation outside the preview.                                                                                                                                                |
+| Scan linked text results in [Search](../../apps/web/src/search) or [Feeds](../../apps/web/src/features/feed)                                                              | `ContentItem` composes `ListRow` for named result destinations with independent controls. Reuse the existing row and preserve matching evidence or source attribution with the page owner.                                                                                                                                                      |
+| Read settings and adjacent page regions                                                                                                                                   | `ContentSection` groups headings, descriptions and actions in [Settings](../../apps/web/src/settings/settings-page.tsx). Reuse the section at the caller when it replaces duplicate section structure.                                                                                                                                          |
+
+The shared UI owner maintains these contracts and the common Storybook catalogue. Web feature owners maintain their
+feature adapters, routes and connected stories. The [Storybook Overview](../../apps/web/src/stories/overview.mdx)
+links the shared examples and the two product entry points.
+
 ## Navigation, selection and working context
 
 Navigation, disclosure and command selection are separate interactions. A document row opens its destination or

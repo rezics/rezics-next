@@ -333,6 +333,27 @@ describe('Storybook catalogue', () => {
     }
   }, 120_000);
 
+  test('finds Work Shelf by name in the composed catalogue and opens its shared example', async () => {
+    const ui = readIndex(resolve(output, 'ui/index.json')).entries;
+    expect(ui['media-cover-card--row']).toMatchObject({ title: 'Media/Cover Card', name: 'Work Shelf' });
+    expect(ui['data-display-section-carousel--reading-shelf']).toMatchObject({
+      title: 'Data Display/Work Shelf Carousel',
+    });
+
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${server.url}index.html?path=/docs/${docsId('Overview')}`);
+      const preview = page.frameLocator('#storybook-preview-iframe');
+      await preview.getByRole('link', { name: 'Work Shelf', exact: true }).waitFor();
+      await page.getByPlaceholder('Find components').fill('Work Shelf');
+      await page.getByRole('option').filter({ hasText: 'Work Shelf Carousel' }).waitFor();
+      await page.getByRole('option').filter({ hasText: 'Cover Card' }).click();
+      await preview.getByRole('region', { name: 'Work shelf', exact: true }).waitFor();
+    } finally {
+      await page.close();
+    }
+  }, 120_000);
+
   test('keeps complete page and pattern folders with compact canonical titles', async () => {
     const stories = Object.values(readIndex(resolve(output, 'index.json')).entries).filter(
       (entry) => entry.type === 'story',
@@ -610,9 +631,11 @@ describe('Storybook catalogue', () => {
           `${path} story module is indexed: ${moduleSuffix}`,
         ).toBe(true);
       }
-      for (const [, uiPath, storyId] of source.matchAll(/(\/ui\/)?\?path=\/story\/([\w-]+)/g)) {
-        const catalogue = uiPath ? ui : index;
-        expect(catalogue.entries[storyId!]?.type, `${path} links to story ${storyId}`).toBe('story');
+      for (const [, uiPath, type, uiRef, storyId] of source.matchAll(
+        /(\/ui\/)?\?path=\/(story|docs)\/(ui_)?([\w-]+)/g,
+      )) {
+        const catalogue = uiPath || uiRef ? ui : index;
+        expect(catalogue.entries[storyId!]?.type, `${path} links to ${type} ${storyId}`).toBe(type);
       }
     }
     expect(Object.values(index.entries).some((entry) => entry.type === 'docs' && entry.title === 'Overview')).toBe(

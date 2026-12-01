@@ -602,12 +602,15 @@ test('Recipe creation and current correction share complete frames with independ
     await cancelRemoval(methodA);
     await reviewRecipe(a);
     const reviewRegion = () => within(a).getByRole('region', { name: m.recipe_review_title() });
-    const jump = () => within(reviewRegion()).getAllByRole('button', { name: m.facts_review_open_field() });
-    await act(async () => user.click(jump()[0]!));
+    const languageJump = within(reviewRegion()).getByRole('button', {
+      name: `${m.facts_review_open_field()} · ${m.catalogue_create_language()}`,
+    });
+    await act(async () => user.click(languageJump));
     expect(window.document.activeElement).toBe(input(a, m.catalogue_create_language()));
     expect((within(a).getByRole('button', { name: m.recipe_title() }) as HTMLButtonElement).disabled).toBe(true);
     await reviewRecipe(a);
-    await act(async () => user.click(jump()[1]!));
+    const firstFact = within(reviewRegion()).getAllByRole('button', { name: m.facts_review_open_field() })[0]!;
+    await act(async () => user.click(firstFact));
     expect(ownIngredient.contains(window.document.activeElement as unknown as Node)).toBe(true);
     await replace(input(ownIngredient, m.correction_value()), 'Revised water');
     expect((within(a).getByRole('button', { name: m.recipe_title() }) as HTMLButtonElement).disabled).toBe(true);

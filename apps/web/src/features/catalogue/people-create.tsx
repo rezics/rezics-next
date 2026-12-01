@@ -422,8 +422,15 @@ export function PeopleCreate({
             setFailure(errors.length ? { ok: false, reason: 'invalid', errors } : undefined);
             return { item, errors };
           },
-          review: ({ item, stale }) => (
-            <PeopleCreateReview item={item as PeopleItem} read={read} locale={locale} stale={stale} onJump={jump} />
+          review: ({ item, stale, editTerm }) => (
+            <PeopleCreateReview
+              item={item as PeopleItem}
+              read={read}
+              locale={locale}
+              stale={stale}
+              editTerm={editTerm}
+              onJump={jump}
+            />
           ),
           fields: (type, disabled, canEdit, invalidate) => {
             const fields = drafts[type] ?? {};

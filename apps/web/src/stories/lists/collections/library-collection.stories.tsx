@@ -171,7 +171,14 @@ export const SignedIn: Story = {
 };
 export const SignedOut: Story = {
   name: 'Signed Out',
-  play: libraryCollectionReady,
+  play: async (context) => {
+    await libraryCollectionReady(context);
+    const hero = context.canvasElement.querySelector<HTMLElement>('[data-slot="collection-hero"]')!;
+    const header = within(hero);
+    await expect(header.getByRole('heading', { level: 1, name: 'Books I come back to' })).toBeVisible();
+    await expect(header.queryByRole('button', { name: m.library_collection_add_items() })).toBeNull();
+    await expect(header.queryByRole('link', { name: m.library_rule_edit() })).toBeNull();
+  },
   render: () => <PageStory visitor="Signed Out" path={pagePaths['library-collection']} />,
 };
 export const PublicItemListExport: Story = {

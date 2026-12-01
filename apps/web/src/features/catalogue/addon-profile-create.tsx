@@ -115,13 +115,14 @@ export function AddonProfileCreate({
             ...(baseDraft ? [baseDraft.statement] : []),
           ]);
         },
-        review: ({ item, stale }) => (
+        review: ({ item, stale, editTerm }) => (
           <AddonCreateReview
             item={item as GameItem}
             captured={captured.current}
             release={release}
             locale={locale}
             stale={stale}
+            editTerm={editTerm}
             suggested={read.work}
             chosen={chosenBase}
             factsId={factsId}

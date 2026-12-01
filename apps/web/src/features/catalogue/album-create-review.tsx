@@ -1,3 +1,4 @@
+import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { pickText } from '@rezics/composition';
@@ -27,7 +28,7 @@ export function AlbumCreateReview({
   release,
   locale,
   stale,
-  onJumpTerm,
+  editTerm,
   onJumpFact,
   onBack,
 }: {
@@ -36,7 +37,7 @@ export function AlbumCreateReview({
   release: Release;
   locale: string;
   stale: boolean;
-  onJumpTerm: (language: string) => void;
+  editTerm: EditCreateTerm;
   onJumpFact: (id: string) => void;
   onBack: () => void;
 }) {
@@ -48,13 +49,6 @@ export function AlbumCreateReview({
       staleMessage.current?.focus();
     wasStale.current = stale;
   }, [stale]);
-  const languages = [
-    ...new Set([
-      ...Object.keys(item.labels),
-      ...Object.keys(item.descriptions ?? {}),
-      ...Object.keys(item.aliases ?? {}),
-    ]),
-  ];
   return (
     <section
       data-album-create-review
@@ -79,32 +73,7 @@ export function AlbumCreateReview({
           <code className="break-all">{item.type}</code>
         </p>
       </div>
-      <div className="min-w-0 space-y-3">
-        <h3 className="text-sm font-semibold">{m.catalogue_create_terms({}, o)}</h3>
-        {languages.map((language) => (
-          <ContentItemFrame key={language} as="div" className="min-w-0 space-y-1 rounded-xl bg-muted/30 p-3">
-            <p className="text-sm text-muted-foreground">{language}</p>
-            {item.labels[language] && (
-              <p lang={language} className="font-medium">
-                {item.labels[language]}
-              </p>
-            )}
-            {item.descriptions?.[language] && (
-              <p lang={language} className="text-sm">
-                {item.descriptions[language]}
-              </p>
-            )}
-            {!!item.aliases?.[language]?.length && (
-              <p lang={language} className="text-sm">
-                {item.aliases[language]!.join(' · ')}
-              </p>
-            )}
-            <Button type="button" variant="outline" className={wrap} onClick={() => onJumpTerm(language)}>
-              {m.people_profile_review_open({}, o)}
-            </Button>
-          </ContentItemFrame>
-        ))}
-      </div>
+      <CreateTermsReview terms={item} heading={m.catalogue_create_terms({}, o)} locale={locale} editTerm={editTerm} />
       <div className="min-w-0 space-y-3">
         <h3 className="text-sm font-semibold">{m.album_initial_facts({}, o)}</h3>
         {rows.map((row, index) => {

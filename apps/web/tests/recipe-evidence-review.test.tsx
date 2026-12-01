@@ -40,6 +40,7 @@ function fixture(property = 'schema:recipeIngredient') {
     read: { release, source: null, public: { related: {}, subject: { type: 'schema:Recipe' } } },
     locale,
     onJump,
+    editTerm: () => undefined,
     stale: false,
   };
 }
@@ -47,7 +48,7 @@ function fixture(property = 'schema:recipeIngredient') {
 test('create and correction preserve property meaning, rank, fallback language and ordered evidence', () => {
   const props = fixture();
   const before = JSON.stringify(props.row.statement);
-  const created = render(<RecipeCreateReview {...props} terms={[]} rows={[props.row]} />);
+  const created = render(<RecipeCreateReview {...props} terms={{ labels: {} }} rows={[props.row]} />);
   expect(created).toContain('<code class="break-all">schema:recipeIngredient</code>');
   expect(created).toContain('lang="ja">同一の項目');
   expect(created).toContain('unknown:original-property</code>');
@@ -110,7 +111,9 @@ test('authored current and proposed documents retain safe bodies and only suppli
     licence: 'CC0-1.0',
     document: { unsafe: '<script>bad</script>' },
   }).value;
-  const invalid = render(<RecipeCreateReview {...props} rows={[{ ...props.row, original: false }]} terms={[]} />);
+  const invalid = render(
+    <RecipeCreateReview {...props} rows={[{ ...props.row, original: false }]} terms={{ labels: {} }} />,
+  );
   expect(invalid).toContain(m.correction_error_invalid_format());
   expect(invalid).not.toContain('<script>');
   expect(invalid).toContain(m.facts_review_open_field());

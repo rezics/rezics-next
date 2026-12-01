@@ -1,3 +1,4 @@
+import type { EditCreateTerm } from './create-terms-review';
 import { useCreationHost } from './creation-host/use-creation-host';
 import { useCallback, useMemo } from 'react';
 import { pickText } from '@rezics/composition';
@@ -153,7 +154,7 @@ function MusicContextCreateSessionLive({ locale, initial }: { locale: string; in
                 factsId,
               );
             },
-            review: (state: { item: InitialSubject; stale: boolean }) => {
+            review: (state: { item: InitialSubject; stale: boolean; editTerm: EditCreateTerm }) => {
               const snapshot = prepared.current;
               if (!snapshot) return null;
               return (
@@ -163,6 +164,7 @@ function MusicContextCreateSessionLive({ locale, initial }: { locale: string; in
                   release={snapshot.release}
                   locale={locale}
                   stale={state.stale || !metadata.ready || snapshot.digest !== metadataRevision}
+                  editTerm={state.editTerm}
                   factsId={factsId}
                   onJump={host.jumpToField}
                 />

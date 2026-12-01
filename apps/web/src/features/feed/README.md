@@ -105,9 +105,10 @@ its occurrence in the return address. Empty, withheld and unavailable previews k
 rows carry no card and keep only the unavailable curator line.
 
 Home discussion and review cards also consume the selected thread's `conversationActivity` summary. A current
-public cohort shows its admitted reply count and original last-contribution time; lower-bound counts retain a
-visible `+` and an accessible lower-bound label. Withheld activity shows no count or time and keeps retry on the
-exact conversation destination. The page adapter does not read replies or infer activity from loaded cards.
+public cohort shows its admitted reply count and original last-contribution time. On a thread card the count appears
+in the reply action. On a reply card the count describes the whole conversation and stays in the activity metadata.
+Lower-bound counts retain a visible `+` and the exact accessible operand. Withheld activity shows no count or time
+and keeps retry on the exact conversation destination. The page adapter performs no additional reply reads.
 The Web activity parser reads the installed `conversationActivity` value as unknown and fails closed on missing or
 malformed fields.
 
@@ -167,7 +168,8 @@ No command runs on mount or on a session observation. Account/token replacement 
 `reply` accepts an existing reply-intent callback or an admitted link; missing reply destinations remain unavailable.
 An optional safe native `replyCount` may be exact or a lower bound. Exact and compact operands retain locale formatting;
 lower bounds append `+` to both visible and accessible counts. Zero remains visible as zero; absence, unsupported,
-negative or unsafe values remain unavailable. The count does not replace or wrap the reply link.
+negative or unsafe values remain unavailable. A guest reply link carries its admitted destination, including any
+reply or exact-post fragment, through sign-in. The detail button retains its existing composer callback.
 `library` accepts the existing Library control or its owner destination. `overflow` accepts the installed author/report
 menu so detail hosts keep edit, erasure and report ownership. Reporting is never a visible action button. Without a
 delivered command/configuration the default menu labels report, mute and hide as unavailable. It never hides a row
@@ -245,6 +247,28 @@ and at most its bounded readback; sharing owns no kernel reads. The focused acti
 mounted rows, session/source retirement, receipt settlement/refusal, exact unknown retry, Home Continue, sign-in and
 browser sharing recovery. Story responses are visibly prepared; inspect the signed-in/out, voted, refused, phone,
 dark, long-string and keyboard variants at 390 and 1280 through the normal verifier.
+
+## Content previews
+
+Home thread and reply cards and Board openings use `TextContentPreview`. Short excerpts are visible directly.
+Longer excerpts get a teaser ending on a grapheme boundary and a native disclosure that keeps focus on the same
+control when it opens or closes. The expanded content stays within the caller's existing response: Home uses the
+summary excerpt and Board uses the opening's bounded text projection. The title opens the full conversation.
+Board keeps ownership of spoiler reveal and source replacement. Expanding issues no read.
+
+`Feeds/Items/Content Preview` enters both real routes with prepared Kernel responses for the same recorded thread.
+The scenarios exercise keyboard disclosure, detail navigation, the action row, and current or unavailable counts.
+
+### Route and owner handoff
+
+| Priority | Mounted caller | Installed behavior and owner action |
+| --- | --- | --- |
+| 1 | Home `routes/index.tsx` via `HomeFeed`; Board `routes/boards/$id.tsx` via `BoardFeed` | Both use the shared preview and engagement bar. Home puts a thread count in its reply action. Board forwards the native comment operand and preserves its Board return. An explicit zero in a partial reaction map uses the existing inline reaction controls, so it updates with the current selection while omitted kinds retain no numeral. |
+| 2 | Thread `routes/threads/$id_.$slug.tsx` via `PostReadingFrame` | The post already uses the shared bar with its admitted reaction target and reply callback. Its full document, exact revisions and rating provenance belong to the detail view. |
+| 3 | Book overview and Reviews tab via `subject-review-row.tsx` and `subject-community-interactions.tsx` | Book (#05) has installed the engagement layout with native citations and a public reply link. In `SubjectReviewBody`, `ContentPreviewDisclosure` can take the permitted teaser and admitted rich body or truncation link within the existing spoiler gate. Keep the units and scale tied to the native citation. |
+| 3 | Book Discussion tab via `subject-community-card-view.tsx` and `subject-community-interactions.tsx` | Book (#05) owns adoption of the shared action row here. Preserve the admitted reply and watch advice, withheld retry and last-activity time. Link the count to the row's admitted thread when it describes that thread. |
+| 3 | Board `GET /v1/boards/:id/page` and reaction readback through `GET /v1/threads/:id` | Kernel Content owns the count contract. Web shows explicit zeros once when supplied. The present native count adapters strip zeros, so native acceptance of a known-zero kind after readback requires both responses to preserve explicit zero while omitting kinds of unknown coverage. |
+| 4 | Public contributions via `accounts/public-profile/contributions/row.tsx`; review results via `search/discovery.ts` | Accounts owns public contribution summaries and their contextual actions. Search owns result navigation. Both can adopt the shared text preview when their rows supply an admitted expandable excerpt. |
 
 ## Post images
 

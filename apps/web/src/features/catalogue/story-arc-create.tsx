@@ -133,12 +133,13 @@ export function StoryArcCreate({
           type === storyArcType
             ? storyArcCreateControl(pointer, active.release, locale, store.getSnapshot(), store.prepared())
             : undefined,
-        review: ({ item, stale }) => (
+        review: ({ item, stale, editTerm }) => (
           <StoryArcCreateReview
             item={item as StoryArcInitialItem}
             release={active.release}
             locale={locale}
             stale={stale}
+            editTerm={editTerm}
             {...(store.identity(item as StoryArcInitialItem)
               ? { identity: store.identity(item as StoryArcInitialItem)! }
               : {})}

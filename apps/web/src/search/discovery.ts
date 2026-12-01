@@ -766,8 +766,12 @@ async function readDiscoveryPage(
   }
 }
 
-export function readDiscovery(request: DiscoveryRequest, send: DiscoverySender) {
-  return readDiscoveryPage(request, send, true);
+export function readDiscovery(
+  request: DiscoveryRequest,
+  send: DiscoverySender,
+  { restartRating = true }: { restartRating?: boolean } = {},
+) {
+  return readDiscoveryPage(request, send, restartRating);
 }
 
 /** Mutation reconciliation reads exactly one complete native page. A retired cut requires an explicit restart. */

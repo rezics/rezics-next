@@ -3,6 +3,8 @@ import { boardCommunitySource } from './board-community-source';
 import { validBoardPinRevision } from './board-pins/contract';
 import { matchesBoardQuestionStatus, receiveBoardQuestions, type BoardQuestionStatus } from './board-question-status';
 
+const unavailableReactionCounts = Object.freeze({});
+
 export type BoardOpeningCard = BoardPageResponse['threads'][number];
 export type BoardOpeningReactionOrigin = Readonly<{
   key: string;
@@ -132,7 +134,8 @@ export function boardOpeningReaction(card: BoardOpeningCard, signedIn: boolean, 
     origin.isCurrent();
   return {
     target: card.interaction.target,
-    counts: counts.state === 'as-of' ? { ...counts.values } : {},
+    // Keep the retained map identity so a row rerender preserves the settled point read.
+    counts: counts.state === 'as-of' ? counts.values : unavailableReactionCounts,
     completeCounts: false,
     value: card.interaction.viewer.state === 'current' ? card.interaction.viewer.reaction : null,
     personalReady: admitted,

@@ -1,3 +1,4 @@
+import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { pickText } from '@rezics/composition';
@@ -33,7 +34,7 @@ export function CharacterCreateReview({
   release,
   locale,
   stale,
-  onJumpTerm,
+  editTerm,
   onJumpFact,
   onBack,
 }: {
@@ -42,14 +43,11 @@ export function CharacterCreateReview({
   release: Release;
   locale: string;
   stale: boolean;
-  onJumpTerm: (language: string) => void;
+  editTerm: EditCreateTerm;
   onJumpFact: (id: number) => void;
   onBack: () => void;
 }) {
   const o = { locale: locale as never };
-  const languages = Object.keys(item.labels);
-  const descriptions: Record<string, string> = item.descriptions ?? {};
-  const aliases: Record<string, string[]> = item.aliases ?? {};
   return (
     <section
       data-slot="character-create-review"
@@ -65,40 +63,12 @@ export function CharacterCreateReview({
           {m.character_create_review_stale({}, o)}
         </p>
       )}
-      <section className="min-w-0 space-y-3">
-        <ContentItemHeading level={3} className="text-base font-semibold">
-          {m.character_create_review_terms({}, o)}
-        </ContentItemHeading>
-        <ol className="min-w-0 space-y-3">
-          {languages.map((language) => (
-            <li key={language}>
-              <ContentItemFrame as="div" className="min-w-0 space-y-2 rounded-xl bg-muted/30 p-4">
-                <p className="font-medium" lang={language}>
-                  {item.labels[language]}
-                </p>
-                <p className="text-sm text-muted-foreground">{language}</p>
-                {descriptions[language] && (
-                  <p className="text-sm" lang={language}>
-                    {descriptions[language]}
-                  </p>
-                )}
-                {(aliases[language] ?? []).length > 0 && (
-                  <ul className="list-disc ps-5 text-sm">
-                    {aliases[language]!.map((alias) => (
-                      <li key={alias} lang={language}>
-                        {alias}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <Button type="button" variant="outline" className={wrap} onClick={() => onJumpTerm(language)}>
-                  {m.character_create_review_open({}, o)}
-                </Button>
-              </ContentItemFrame>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <CreateTermsReview
+        terms={item}
+        heading={m.character_create_review_terms({}, o)}
+        locale={locale}
+        editTerm={editTerm}
+      />
       <ol className="min-w-0 space-y-4">
         {facts.map(({ id, fact }, index) => {
           const definition = release.properties[fact.property.id];

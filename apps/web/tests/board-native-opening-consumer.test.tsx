@@ -109,6 +109,20 @@ test('a Board keeps the selected reaction without inventing a count for it', asy
   expect(applyReactionChange({ like: 3 }, 'love', 'like', false)).toEqual({ like: 4 });
 });
 
+test('a Board renders partial known-zero reactions once through the reaction group', async () => {
+  const response = boardOpeningExample('current', 1);
+  const card = response.pinnedThreads[0]!;
+  card.interaction.counts = { state: 'as-of', values: { like: 0, love: 2 }, source: { epoch: 2, position: '12' } };
+  card.interaction.viewer = { state: 'current', reaction: 'like' };
+  const html = await render(receiveBoardOpeningPage(response));
+  expect(html.split(`${m.reaction_like()} 0`)).toHaveLength(2);
+  expect(html).toContain(`aria-label="${m.reaction_like()} 0"`);
+  expect(html).toContain(`aria-label="${m.reaction_love()} 2"`);
+  expect(html).toContain(`aria-label="${m.reaction_downvote()}"`);
+  expect(html).not.toContain(`${m.reaction_downvote()} 0`);
+  expect(html).not.toContain('<output');
+});
+
 test('same-input retry, all native sorts, sparse continuation, exhaustion and explicit invalid-cursor restart', async () => {
   for (const sort of ['active', 'hot', 'new'] as const) {
     const calls: URL[] = [];

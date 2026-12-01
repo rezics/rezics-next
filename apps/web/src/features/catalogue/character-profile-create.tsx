@@ -1011,10 +1011,13 @@ function CharacterProfileCreateLive({
           release={release}
           locale={locale}
           stale={review.status === 'stale' || review.fingerprint !== fingerprint}
-          onJumpTerm={(language) => {
-            const term = terms.find((row) => row.language.trim() === language);
-            if (!term || !isCurrent()) return;
-            form.current?.ownerDocument.getElementById(`${termsId}-language-${term.id}`)?.focus();
+          editTerm={(language, field) => {
+            const matchingRows = terms.filter((row) => row.language.trim() === language);
+            const [term] = matchingRows;
+            if (!term || matchingRows.length !== 1 || locked) return undefined;
+            return () => {
+              if (isCurrent()) form.current?.ownerDocument.getElementById(`${termsId}-${field}-${term.id}`)?.focus();
+            };
           }}
           onJumpFact={(id) => {
             if (!isCurrent()) return;

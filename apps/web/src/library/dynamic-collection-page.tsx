@@ -1,6 +1,4 @@
 import { CollectionLayoutSelect } from './collection-layout-select';
-import { Cover } from '@rezics/ui/cover';
-import { coverSrc } from '../media/cover-src';
 import { FilteredLibraryRemovalControl } from './bulk-filtered-library-removal-view';
 import { CollectionFilteredStatus } from './bulk-filtered-status-view';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -8,7 +6,6 @@ import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { PageHeading } from '../shell/page-heading';
 import { displayLibraryTitle } from './title';
 import type { DynamicCollectionPage as DynamicCollectionPageData } from './dynamic-collection';
 import type { DynamicMembersResult } from './collection-load';
@@ -18,12 +15,11 @@ import { LibraryNavigation } from './library-nav';
 import { useCurrentLibraryNavigation } from './pins-current';
 import { FollowTargetControl } from './follow-target-control';
 import { CollectionReadActions, CollectionReadMembers } from './collection-page';
-import { EmptyState } from '@rezics/ui/empty-state';
+import { CollectionMembersStatus } from './collection-members-status';
 import { collectionComparisonHref } from './collection-comparison/model';
 import { collectionViewerProjection } from './collection-viewer/model';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
-import { AccountRef } from './account-ref';
-import { CollectionDescriptionReader } from './collection-description-reader';
+import { CollectionHeader } from './collection-header';
 import { BulkFilteredAdd } from './bulk-filtered-add-view';
 import { isOrdinarySavedQuery, RuleEditLink, savedQueryResultsAddress } from './saved-query-results';
 import { admitsCollectionOperation } from './collection-records';
@@ -303,27 +299,13 @@ function DynamicCollectionPageLifetime({
     <div className="w-full min-w-0 space-y-6 text-foreground">
       <LibraryNavigation current={{ collectionId: current.id }} pins={pins} collections={collections} />
       <article className="w-full min-w-0 space-y-6 text-foreground">
-        <header className="min-w-0">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-3">
-              <div className="w-16 shrink-0 sm:w-24" data-collection-cover-source={current.coverSource}>
-                <Cover
-                  subject={{
-                    id: current.id,
-                    title: current.title,
-                    types: current.presentationKind ? [current.presentationKind] : [],
-                  }}
-                  cover={current.cover ?? null}
-                  src={coverSrc}
-                  size="fill"
-                  decorative
-                />
-              </div>
-              <PageHeading ref={resultsHeading} tabIndex={-1}>
-                {current.title}
-              </PageHeading>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <CollectionHeader
+          collection={current}
+          description={current.description}
+          {...(current.curator ? { curator: current.curator } : {})}
+          headingRef={resultsHeading}
+          actions={
+            <>
               <PinControlView control={pinActions} />
               <RuleEditLink
                 collection={savedIdentity}
@@ -343,14 +325,10 @@ function DynamicCollectionPageLifetime({
               <CollectionReadActions
                 onShare={() => copyLink(`/${locale}/collections/${encodeURIComponent(current.id)}`)}
               />
-            </div>
-          </div>
-          {current.curator ? (
-            <div className="mt-3">
-              <AccountRef account={current.curator} avatar />
-            </div>
-          ) : null}
-          <CollectionDescriptionReader description={current.description} className="mt-3" />
+              <FollowTargetControl targetId={current.id} following={current.following ?? null} />
+            </>
+          }
+        >
           {canPublishBuiltin && readCurrent && current.revision !== undefined && current.visibility ? (
             <BuiltinCollectionMetadata
               collectionId={current.id}
@@ -371,8 +349,7 @@ function DynamicCollectionPageLifetime({
             dynamic
             kind={current.presentationKindSource === 'owner' ? current.presentationKind : null}
           />
-          <FollowTargetControl targetId={current.id} following={current.following ?? null} />
-        </header>
+        </CollectionHeader>
         <SavedQueryManagement
           key={observation}
           page={current}
@@ -470,10 +447,10 @@ function DynamicCollectionPageLifetime({
         />
         {current.preparing ? (
           current.filterStatus === 'preparing' ? null : (
-            <EmptyState title={m.library_dynamic_preparing()} density="compact" role="status" />
+            <CollectionMembersStatus state="preparing" headingLevel={2} />
           )
         ) : current.unavailable ? (
-          <EmptyState title={m.library_dynamic_unavailable()} density="compact" role="alert" tone="attention" />
+          <CollectionMembersStatus state="unavailable" headingLevel={2} />
         ) : membersReady && current.members.length ? (
           <CollectionReadMembers
             members={current.members}

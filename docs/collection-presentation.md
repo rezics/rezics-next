@@ -42,6 +42,33 @@ rechecks the pin with the Entry and reads the distinct original releases for up 
 Definitions batch outside the account read transaction. The batch checks published existence for every digest
 and retrieves up to four uncached bodies per request. A row with cold evidence beyond that budget stays visible.
 
+### Shared reading surfaces
+
+The Collection route uses one `CollectionHeader` for curated, built-in and saved-query readers. It lays out the
+Collection cover, page heading, disclosed curator and metadata, description and admitted actions. The reader supplies
+those values and owns destinations, capability checks and recovery. A focusable heading remains available to
+saved-query result-window navigation. `CollectionMembersStatus` presents preparation and read failures with the same
+announcement semantics. Curated reload still uses its active read fence, and dynamic results keep their bounded retry
+and filter feedback.
+
+| Reader task and callers | Existing components and migration |
+| --- | --- |
+| Read a Collection at `/collections/$id` as a visitor or curator, or visit a built-in or saved query | Use the shared header and member status first. Both readers already mount `CollectionReadMembers` with `MemberReadingItem` and `MemberReadingDetail`. Keep the curator workbench and its occurrence IDs, draft order, receipts and Undo with the curated editor. |
+| Browse Everything or a personal label at `/library` | `ShelfEntries` and `LabelShelfEntries` use `CoverCard`, `ShelfListRow`, `ShelfTable` and the same localized title and destination selectors. The list, grid and table carry the supplied title language. The entry and label assignment keep their own identifiers, selections and writes. |
+| Find a Collection at `/library/collections`, `/collections` or on a Subject | My Collections uses `CollectionBrowseList`. The public directory mounts Search's `CollectionDiscoveryCard`, and the Subject's public Collection disclosure uses `ContentItem`. The directory card retains its bounded, disclosure-checked member preview and destinations. The Subject disclosure retains its compact item, exact count evidence and independent cursor. |
+| Resume work at `/library/continue` or open `/library/progress` or `/library/following` | Continue uses `CoverRow` and `CoverCard` with independently admitted resume links. Progress and Following have separate reading and recovery workspaces. They retain session identity, follow eligibility and their own read windows. |
+
+The route-backed examples in **Lists → Collections → Collection Page** and **Lists → Collections → Saved Query
+Results** exercise the shared header as an anonymous reader and a signed-in owner. **Library → Labels → Label
+Shelf** shows the same private shelf item components used in the default Library. Existing page examples supply
+recordings or contract-shaped fixture data.
+
+| Receiving module | Caller and contract |
+| --- | --- |
+| #04 Search and results | `CollectionFilters` and `CollectionFilterFeedback` are mounted by `CollectionPage` and `DynamicCollectionPage`. A shared result-refinement surface must accept the current admitted Type, canonical filter operands and preparation/rejected-address state, and preserve layout, cursor-reset and return rules. `PublicCollectionDiscoveryWorkspace` supplies separate Search directory operands and an admitted current preview via `CollectionDiscoveryCard`. |
+| #08 Import | `showcase-import-return/rows.tsx` and `inspection.tsx` already mount the shared member item and detail. Any import adoption must preserve each imported row's own identity, result or retry state, and exact return destination. |
+| #01 Shared UI | Continue's `ContinueSection` and `HostedCheckpointBooks` use different paging and resume scopes. Any common book strip must keep the original exact reading targets, omit links without admitted resume access and retain focus across the existing owner-controlled pagination. |
+
 ### Browser verification plan
 
 The Web manager publishes one combined Storybook and runs `.temp/storybook-sections/verify.ts` for the following

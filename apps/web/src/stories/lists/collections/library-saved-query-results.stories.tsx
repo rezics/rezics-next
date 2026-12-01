@@ -62,9 +62,13 @@ export const OwnerReady: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved query' })).toBeVisible();
+    const title = await canvas.findByRole('heading', { level: 1, name: 'Saved query' });
+    const hero = context.canvasElement.querySelector<HTMLElement>('[data-slot="collection-hero"]')!;
+    await expect(title).toHaveAttribute('tabindex', '-1');
+    await expect(hero).toContainElement(title);
     await expect(canvas.getByRole('link', { name: 'The Long Way to a Small, Quiet Library' })).toBeVisible();
-    const edit = canvas.getByRole('link', { name: m.library_rule_edit() });
+    const actions = within(hero.querySelector<HTMLElement>('[data-slot="collection-actions"]')!);
+    const edit = actions.getByRole('link', { name: m.library_rule_edit() });
     await expect(edit).toBeVisible();
     await expect(edit).toHaveAttribute('href', expect.stringMatching(/\/collections\/dynamic-saved\/rule$/));
     edit.focus();

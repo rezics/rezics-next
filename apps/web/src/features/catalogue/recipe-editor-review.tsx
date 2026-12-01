@@ -6,7 +6,8 @@ import { DocumentBody } from '../../document-body';
 import { m } from '../../paraglide/messages.js';
 import { DefinitionMeaning } from './definition-meaning';
 import { recipeEvidenceChanges, type RecipeProperty } from './recipe-editor';
-import type { TermDraft } from './create-subject';
+import type { InitialSubject } from './create-subject';
+import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { PartValue, type StatementFieldsRead } from './statement-editor-view';
 import type { SnakInput, StatementInput } from './statement-editor';
 import { StatementSummary } from './statement-summary';
@@ -184,13 +185,15 @@ export function RecipeCreateReview({
   read,
   locale,
   stale,
+  editTerm,
   onJump,
 }: {
-  terms: (TermDraft & { id: number })[];
+  terms: Pick<InitialSubject, 'labels' | 'descriptions' | 'aliases'>;
   rows: RecipeReviewRow[];
   read: StatementFieldsRead;
   locale: string;
   stale: boolean;
+  editTerm: EditCreateTerm;
   onJump: (target: string) => void;
 }) {
   const o = { locale: locale as never };
@@ -205,41 +208,7 @@ export function RecipeCreateReview({
           {m.recipe_review_stale({}, o)}
         </p>
       )}
-      <ContentItemFrame as="div" className="min-w-0 space-y-4 rounded-xl border border-border bg-muted/30 p-4 sm:p-5">
-        <ContentItemHeading level={3} className="text-base font-semibold">
-          {m.catalogue_create_terms({}, o)}
-        </ContentItemHeading>
-        <div className="min-w-0 space-y-4 text-sm">
-          {terms.map((term, index) => (
-            <div key={term.id} className="min-w-0 space-y-3 border-b border-border pb-4 last:border-b-0 last:pb-0">
-              <h4 className="font-medium">
-                {m.catalogue_create_terms({}, o)} {index + 1}
-              </h4>
-              <dl lang={term.language || undefined} className="grid min-w-0 gap-x-4 gap-y-3 sm:grid-cols-2">
-                <div className="min-w-0 space-y-1">
-                  <dt className="text-muted-foreground">{m.catalogue_create_language({}, o)}</dt>
-                  <dd className="min-w-0">{term.language}</dd>
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <dt className="text-muted-foreground">{m.catalogue_create_label({}, o)}</dt>
-                  <dd className="min-w-0">{term.label}</dd>
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <dt className="text-muted-foreground">{m.catalogue_create_description({}, o)}</dt>
-                  <dd className="min-w-0">{term.description}</dd>
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <dt className="text-muted-foreground">{m.catalogue_create_aliases({}, o)}</dt>
-                  <dd className="min-w-0 whitespace-pre-wrap">{term.aliases}</dd>
-                </div>
-              </dl>
-              <Button type="button" variant="outline" className={wrap} onClick={() => onJump(`term-${term.id}`)}>
-                {m.facts_review_open_field({}, o)}
-              </Button>
-            </div>
-          ))}
-        </div>
-      </ContentItemFrame>
+      <CreateTermsReview terms={terms} heading={m.catalogue_create_terms({}, o)} locale={locale} editTerm={editTerm} />
       <div className="min-w-0 space-y-4">
         {rows.map((row) => {
           const label = pickText(row.definition.labels, locale);
