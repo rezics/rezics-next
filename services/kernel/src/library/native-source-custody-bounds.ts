@@ -1195,6 +1195,7 @@ function operationBindings() {
         [fencesQuery, 'fences'],
         [readQuery, 'read'],
         [startQuery, 'start'],
+        [openCanonicalEverything, 'openCanonicalEverything'],
         [advanceQuery, 'advance'],
         [finishQuery, 'finish'],
         [proofQuery, 'proof'],
