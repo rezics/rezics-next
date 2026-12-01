@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { openWorkbenchHistory, returnFromWorkbenchHistory, WorkbenchHistoryUnavailable } =
+const { openWorkbenchHistory, returnFromWorkbenchHistory, WorkbenchHistory } =
   await import('../src/moderation/workbench-history');
 const { workbenchSearch } = await import('../src/moderation/workbench-queue/scope');
 
@@ -41,12 +41,25 @@ test('history is not admitted outside a selected board', () => {
   expect(workbenchSearch({ queue: 'reports', history: true }).history).toBeUndefined();
 });
 
-test('the missing native binding is explicit and offers retry and same-queue return', () => {
-  const markup = renderToStaticMarkup(
-    createElement(WorkbenchHistoryUnavailable, { onRetry: () => {}, onReturn: () => {} }),
-  );
+test('the mounted history presents same-page recovery for an unavailable read and one restart for a stale cursor', () => {
+  const render = (state: 'unavailable' | 'stale') =>
+    renderToStaticMarkup(
+      createElement(WorkbenchHistory, {
+        page: { state, entries: [], next: null },
+        search: workbenchSearch({ board: 'board', history: true, historyCursor: 'expired' }),
+        windows: { previous: false, refresh: false, first: true },
+        onSearch: () => {},
+        onRetry: () => {},
+        onReturn: () => {},
+      }),
+    );
+  const markup = render('unavailable');
   expect(markup).toContain('role="alert"');
   expect(markup).toContain(m.moderation_workbench_history_unavailable());
   expect(markup).toContain(m.moderation_queue_retry());
   expect(markup).toContain(m.moderation_workbench_history_return());
+  const stale = render('stale');
+  expect(stale).toContain(m.moderation_queue_restart());
+  expect(stale).not.toContain(m.moderation_workbench_first());
+  expect(stale).not.toContain(m.moderation_workbench_refresh_window());
 });
