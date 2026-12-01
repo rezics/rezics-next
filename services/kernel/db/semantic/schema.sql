@@ -10410,7 +10410,9 @@ CREATE TABLE semantic.identity_scope_forward (
     directory_home integer,
     directory_generation uuid,
     directory_group uuid,
+    directory_reroute boolean DEFAULT false NOT NULL,
     CONSTRAINT identity_scope_directory_intent CHECK ((((directory_home IS NULL) AND (directory_generation IS NULL) AND (directory_group IS NULL)) OR ((directory_home IS NOT NULL) AND (directory_generation IS NOT NULL) AND (directory_group IS NOT NULL)))),
+    CONSTRAINT identity_scope_directory_reroute_check CHECK (((NOT directory_reroute) OR ((original IS NOT NULL) AND (ticket IS NULL) AND sending_known AND (directory_home IS NOT NULL)))),
     CONSTRAINT identity_scope_forward_directory_home_check CHECK (((directory_home >= 0) AND (directory_home <= 4095)))
 );
 

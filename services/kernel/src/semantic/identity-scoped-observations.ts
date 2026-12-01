@@ -423,6 +423,7 @@ type Dependency = {
   directory_home: number | null;
   directory_generation: string | null;
   directory_group: string | null;
+  directory_reroute: boolean;
 };
 
 type FrozenLibrarySource = {
@@ -600,6 +601,42 @@ async function proofCurrent(
   return held.status === 'held';
 }
 
+/** Resolve a candidate location. The eventual directory command locks and checks its actual generation. */
+async function readEnrollmentDirectory(pool: Pool, original: string, deadline: number, measured: Work) {
+  const mapping = await withReadTransaction(
+    pool,
+    async (tx) =>
+      (
+        await query(
+          tx,
+          measured,
+          `SELECT control_partition,control_group
+      FROM semantic.identity_epoch_mapping WHERE route=$1 AND original=$2`,
+          [routeOf(original), original],
+        )
+      ).rows[0],
+    deadline,
+  );
+  if (!mapping || mapping.control_partition === null || mapping.control_group === null) return null;
+  const home: number = mapping.control_partition;
+  const group: string = mapping.control_group;
+  const current = await withReadTransaction(
+    pool,
+    async (tx) =>
+      (
+        await query(
+          tx,
+          measured,
+          `SELECT generation FROM semantic.identity_epoch_group
+      WHERE partition_no=$1 AND terminal=$2 AND ready AND pending_job IS NULL`,
+          [home, group],
+        )
+      ).rows[0],
+    deadline,
+  );
+  return current ? { home, group, generation: current.generation as string } : null;
+}
+
 /** Native directory ticket, independently reread after its producer command has released. */
 async function enroll(
   pool: Pool,
@@ -608,44 +645,15 @@ async function enroll(
   dep: Dependency,
   deadline: number,
   measured: Work,
-): Promise<object | null> {
-  if (!dep.sending_known) return null; // Pre-upgrade uncertain sends have no safe invented home.
+) {
+  if (!dep.sending_known || dep.directory_reroute) return null;
   let home = dep.directory_home ?? dep.dependency_home;
   let group = dep.directory_group ?? HOME;
   let generation = dep.directory_generation ?? HOME;
   if (dep.original && dep.directory_home === null) {
-    const original = dep.original;
-    const mapping = await withReadTransaction(
-      pool,
-      async (tx) =>
-        (
-          await query(
-            tx,
-            measured,
-            `SELECT control_partition,control_group,owner_epoch
-      FROM semantic.identity_epoch_mapping WHERE route=$1 AND original=$2`,
-            [routeOf(original), original],
-          )
-        ).rows[0],
-    );
-    if (!mapping || mapping.control_partition === null || mapping.control_group === null) return null;
-    home = mapping.control_partition;
-    group = mapping.control_group;
-    const current = await withReadTransaction(
-      pool,
-      async (tx) =>
-        (
-          await query(
-            tx,
-            measured,
-            `SELECT generation FROM semantic.identity_epoch_group
-      WHERE partition_no=$1 AND terminal=$2 AND ready AND pending_job IS NULL`,
-            [home, group],
-          )
-        ).rows[0],
-    );
-    if (!current) return null;
-    generation = current.generation;
+    const target = await readEnrollmentDirectory(pool, dep.original, deadline, measured);
+    if (!target) return null;
+    ({ home, group, generation } = target);
   }
   if (home === null) return null;
   const k = identityScopeAddress(key);
@@ -669,6 +677,7 @@ async function enroll(
           `UPDATE semantic.identity_scope_forward
             SET directory_home=$6,directory_generation=$7,directory_group=$8
             WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND dependency=$5
+              AND NOT directory_reroute
               AND (directory_home IS NULL OR (directory_home,directory_generation,directory_group)=($6,$7,$8))`,
           [...params(key), row.registration, dep.dependency, home, generation, group],
         );
@@ -849,7 +858,7 @@ async function enroll(
     throw cause;
   });
   if (!issued.value) return null;
-  return withReadTransaction(
+  const ticket = await withReadTransaction(
     pool,
     async (tx) =>
       (
@@ -885,7 +894,9 @@ async function enroll(
           ],
         )
       ).rows[0] ?? null,
+    deadline,
   );
+  return ticket ? { ticket, home, group, generation } : null;
 }
 
 /** Additive public-output locator ABI. The delivered native factory still decides support and custody. */
@@ -1314,6 +1325,82 @@ async function releaseDirectory(
   );
 }
 
+/** A late Source may still own an uncertain send on a superseded Mapping directory. Keep
+ * that binding until the original bridge commits its release, and fence delayed old tickets.
+ */
+async function rerouteLibraryEnrollment(
+  pool: Pool,
+  key: S.IdentityScopeKey,
+  row: Head,
+  dep: Dependency,
+  deadline: number,
+  measured: Work,
+): Promise<string | undefined> {
+  if (
+    key.source.kind !== 'library' ||
+    key.source.identity.scope !== 'private_builtin' ||
+    key.source.identity.incarnation !== `${key.source.identity.collectionId}:everything` ||
+    key.scopeId !== 'collection-source' ||
+    (row.state !== 'enrolling' && row.state !== 'repair') ||
+    row.active !== 0 ||
+    !dep.original ||
+    !dep.sending_known ||
+    dep.directory_home === null
+  )
+    return;
+  if (dep.directory_reroute) {
+    if (!(await releaseDirectory(pool, key, row, dep, deadline, measured))) return;
+  } else {
+    const current = await readEnrollmentDirectory(pool, dep.original, deadline, measured);
+    if (!current || (current.home === dep.directory_home && current.generation === dep.directory_generation)) return;
+  }
+  const admission = prepayIdentityScopeNativeAssociation(pool, deadline);
+  const committed = await withSingleCommandAttempt(() =>
+    runCommand(pool, { partition: identityScopeAddress(key).partition, deadline: admission.deadline }, async (tx) => {
+      bindIdentityScopeNativeAssociation(tx, admission);
+      const locked = await head(tx, key, measured, true);
+      if (
+        !locked ||
+        (locked.state !== 'enrolling' && locked.state !== 'repair') ||
+        locked.active !== 0 ||
+        locked.registration !== row.registration ||
+        locked.capture_id !== row.capture_id ||
+        !same(locked.source, key.source)
+      )
+        return noEffect(false);
+      const changed = await query(
+        tx,
+        measured,
+        `UPDATE semantic.identity_scope_forward
+        SET directory_reroute=NOT $9::boolean,
+            directory_home=CASE WHEN $9 THEN NULL ELSE directory_home END,
+            directory_generation=CASE WHEN $9 THEN NULL ELSE directory_generation END,
+            directory_group=CASE WHEN $9 THEN NULL ELSE directory_group END
+        WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND dependency=$5
+          AND (directory_home,directory_generation,directory_group)=($6,$7,$8)
+          AND directory_reroute=$9 AND ticket IS NULL AND sending_known`,
+        [
+          ...params(key),
+          row.registration,
+          dep.dependency,
+          dep.directory_home,
+          dep.directory_generation,
+          dep.directory_group,
+          dep.directory_reroute,
+        ],
+      );
+      if (changed.rowCount !== 1) return noEffect(false);
+      return {
+        value: true,
+        events: [
+          recordIdentityScopeNativeAssociation(tx, admission, key, 'enrollment', { dependency: dep.dependency }),
+        ],
+      };
+    }),
+  );
+  return committed.value ? committed.transactionId : undefined;
+}
+
 export function createIdentityScopedObservations(
   pool: Pool,
   suppliedNativePublicOutput?: NativePublicOutputPort,
@@ -1516,7 +1603,7 @@ export function createIdentityScopedObservations(
           await query(
             tx,
             measured,
-            `SELECT dependency,original,dependency_home,sending_known,directory_home,directory_generation,directory_group FROM semantic.identity_scope_forward
+            `SELECT dependency,original,dependency_home,sending_known,directory_home,directory_generation,directory_group,directory_reroute FROM semantic.identity_scope_forward
       WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND ticket IS NULL ORDER BY dependency LIMIT 1`,
             [...params(key), row!.registration],
           )
@@ -1524,7 +1611,10 @@ export function createIdentityScopedObservations(
     );
     if (dep) {
       const ticket = await enroll(pool, key, row, dep, deadline, measured);
-      if (!ticket) return { status: 'pending', work: measured };
+      if (!ticket) {
+        const progressTransaction = await rerouteLibraryEnrollment(pool, key, row, dep, deadline, measured);
+        return { status: 'pending', ...(progressTransaction ? { progressTransaction } : {}), work: measured };
+      }
       const nativeAssociation3 = prepayIdentityScopeNativeAssociation(pool, deadline);
       const committed = await withSingleCommandAttempt(() =>
         runCommand(pool, { partition: k.partition, deadline: nativeAssociation3.deadline }, async (tx) => {
@@ -1541,8 +1631,18 @@ export function createIdentityScopedObservations(
           const enrolled = await query(
             tx,
             measured,
-            `UPDATE semantic.identity_scope_forward SET ticket=$6 WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND dependency=$5 AND ticket IS NULL`,
-            [...params(key), row!.registration, dep.dependency, json(ticket)],
+            `UPDATE semantic.identity_scope_forward SET ticket=$6
+            WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND dependency=$5
+              AND ticket IS NULL AND NOT directory_reroute AND (directory_home,directory_generation,directory_group)=($7,$8,$9)`,
+            [
+              ...params(key),
+              row!.registration,
+              dep.dependency,
+              json(ticket.ticket),
+              ticket.home,
+              ticket.generation,
+              ticket.group,
+            ],
           );
           if (enrolled.rowCount === 0) return noEffect(false);
           return {
