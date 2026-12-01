@@ -7,7 +7,7 @@ import { AuthButton as Button } from './button';
 import { AuthPage } from './frame';
 import { AuthValidatedDeparture } from './auth-native-departure-dialog';
 import { ErrorAlert } from './alert';
-import { PasswordInput } from './password-input';
+import { PasswordSignInFields } from './password-sign-in-fields';
 import { m } from './paraglide/messages.js';
 import { loadManagementSession, type ManagementSessionResult } from './management-operations';
 import { normalizeSignupHandle } from './signup';
@@ -655,35 +655,26 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
               <p>{m.auth_automated_responsibility()}</p>
               {reauth ? (
                 <form onSubmit={(event) => void authenticate(event)} className="space-y-4">
-                  <Field>
-                    <FieldLabel htmlFor="automated-email">{m.auth_login_email()}</FieldLabel>
-                    <Input
-                      id="automated-email"
-                      type="email"
-                      autoComplete="username"
-                      required
-                      disabled={busy}
-                      value={email}
-                      onChange={(event) => {
+                  <PasswordSignInFields
+                    email={{
+                      id: 'automated-email',
+                      disabled: busy,
+                      value: email,
+                      onChange: (event) => {
                         work.current = { ...work.current, email: event.target.value };
                         setEmail(event.target.value);
-                      }}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="automated-password">{m.auth_login_password()}</FieldLabel>
-                    <PasswordInput
-                      id="automated-password"
-                      autoComplete="current-password"
-                      required
-                      disabled={busy}
-                      value={password}
-                      onChange={(event) => {
+                      },
+                    }}
+                    password={{
+                      id: 'automated-password',
+                      disabled: busy,
+                      value: password,
+                      onChange: (event) => {
                         work.current = { ...work.current, password: event.target.value };
                         setPassword(event.target.value);
-                      }}
-                    />
-                  </Field>
+                      },
+                    }}
+                  />
                   <Button type="submit" disabled={busy}>
                     {m.auth_members_reauthenticate()}
                   </Button>

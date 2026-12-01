@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ImportSourceChecks, ImportSourceEvidence } from '../rich-private-entry/source-confirm';
 import type { MalOwnVoteReadback, MalPreviewRow, MalQuestion } from './contract';
-import { MalAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { malKindLabel, malMatchLabel, malOriginalScoreLabel, malVoteReadKey } from './meaning';
 import { MalReviewedLabels } from './labels';
 import { malSourcePreview } from './source';
@@ -187,12 +187,12 @@ export function MalConfirmPage({
         onTimestamps={(timestamps) => onConfirmSource({ timestamps })}
       />
       <div className="flex flex-wrap gap-3">
-        <MalAction type="button" variant="outline" disabled={busy} onClick={onBack}>
+        <ImportAction type="button" variant="outline" disabled={busy} onClick={onBack}>
           {m.library_mal_return_review()}
-        </MalAction>
-        <MalAction type="button" disabled={gated} onClick={() => onConfirm(new Set(scoreConsents))} aria-busy={busy}>
+        </ImportAction>
+        <ImportAction type="button" disabled={gated} onClick={() => onConfirm(new Set(scoreConsents))} aria-busy={busy}>
           {busy ? m.library_mal_confirming() : m.library_mal_confirm()}
-        </MalAction>
+        </ImportAction>
       </div>
     </section>
   );

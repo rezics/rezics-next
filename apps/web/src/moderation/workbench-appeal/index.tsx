@@ -1,13 +1,19 @@
 import type { MouseEvent } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
 import { AppealDate, AppealEvidence } from '../appeal-evidence';
 import { AppealResolution } from '../appeal-resolution';
 import { appealTarget, type Appeal, type AppealAppellantIdentity, type AppealTargetContext } from '../appeals-read';
 import { workbenchAppealFromPage } from './read-model';
-import { ModerationActionRegion, ModerationActionTarget, ModerationReference, moderationLink } from '../presentation';
+import {
+  ModerationActionRegion,
+  ModerationActionTarget,
+  ModerationReadNotice,
+  ModerationReference,
+  moderationControl,
+  moderationLink,
+} from '../presentation';
 
 export function WorkbenchAppeal({
   appealId,
@@ -206,32 +212,20 @@ export function WorkbenchAppealStatus({
           : m.moderation_workbench_appeal_unavailable();
   return (
     <article className="space-y-5">
-      <a className="inline-flex items-center underline underline-offset-4" href={queueHref}>
+      <a className={moderationLink} href={queueHref}>
         {m.moderation_workbench_history_return()}
       </a>
-      <ContentItemFrame as="div" role={state === 'empty' ? 'status' : 'alert'} className="space-y-3 p-4 sm:p-6">
-        <ContentItemHeading level={2} className="text-base font-semibold">
-          {message}
-        </ContentItemHeading>
+      <ModerationReadNotice message={message} role={state === 'empty' ? 'status' : 'alert'}>
         {state === 'stale' && onRestart ? (
-          <Button
-            className="h-auto min-h-7 max-w-full whitespace-normal break-words"
-            variant="outline"
-            onClick={onRestart}
-          >
+          <Button className={moderationControl} variant="outline" onClick={onRestart}>
             {m.moderation_queue_restart()}
           </Button>
         ) : state === 'unavailable' && onRetry ? (
-          <Button
-            data-workbench-retry
-            className="h-auto min-h-7 max-w-full whitespace-normal break-words"
-            variant="outline"
-            onClick={onRetry}
-          >
+          <Button data-workbench-retry className={moderationControl} variant="outline" onClick={onRetry}>
             {m.moderation_queue_retry()}
           </Button>
         ) : null}
-      </ContentItemFrame>
+      </ModerationReadNotice>
     </article>
   );
 }

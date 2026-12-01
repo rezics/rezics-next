@@ -4,7 +4,7 @@ import type { AniListRow, AniListRowMeta } from './contract';
 import { ImportDetails, ImportEmpty } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type { AniListJourneySnapshot } from './controller';
-import { AniListAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { AniListRowReview, type RowDraft } from './row';
 
 export function AniListReviewPage({
@@ -62,9 +62,9 @@ export function AniListReviewPage({
               </p>
             )}
           </div>
-          <AniListAction type="button" variant="outline" disabled={busy} onClick={onRefreshQuestion}>
+          <ImportAction type="button" variant="outline" disabled={busy} onClick={onRefreshQuestion}>
             {m.library_anilist_question_refresh()}
-          </AniListAction>
+          </ImportAction>
         </div>
       </ImportDetails>
       {snap.page.length === 0 ? <ImportEmpty /> : null}

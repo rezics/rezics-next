@@ -3,7 +3,7 @@ import { ImportDetails, ImportTarget } from '../personal-list-import/presentatio
 import { m } from '../../paraglide/messages.js';
 import { ImportSourceChecks, ImportSourceEvidence } from '../rich-private-entry/source-confirm';
 import type { BangumiRowMeta } from './contract';
-import { BangumiAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { bangumiMatchLabel, bangumiMediumLabel, bangumiStateLabel } from './meaning';
 import { BangumiScoreConfirmation } from './score';
 
@@ -79,12 +79,12 @@ export function BangumiConfirmPage({
         onTimestamps={(timestamps) => onConfirmSource({ timestamps })}
       />
       <div className="flex flex-wrap gap-3">
-        <BangumiAction type="button" variant="outline" disabled={busy} onClick={onBack}>
+        <ImportAction type="button" variant="outline" disabled={busy} onClick={onBack}>
           {m.library_bangumi_return_review()}
-        </BangumiAction>
-        <BangumiAction type="button" disabled={gated} onClick={onConfirm} aria-busy={busy}>
+        </ImportAction>
+        <ImportAction type="button" disabled={gated} onClick={onConfirm} aria-busy={busy}>
           {busy ? m.library_bangumi_confirming() : m.library_bangumi_confirm()}
-        </BangumiAction>
+        </ImportAction>
       </div>
     </section>
   );

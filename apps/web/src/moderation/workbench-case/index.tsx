@@ -11,7 +11,6 @@ import {
   type ReactNode,
 } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { csrfHeaders } from '../../threads/composer';
@@ -22,7 +21,7 @@ import type { PrivateReportPage, Report, ReportReadInput, ReportTargetValue } fr
 import { reportPageIsCurrent, reportReadKey } from '../reports-read';
 import type { ReportQueueAction } from '../reports-view-action';
 import { ReportReviewCard } from '../reports-view-card';
-import { ModerationScope, moderationControl, moderationLink } from '../presentation';
+import { ModerationReadNotice, ModerationScope, moderationControl, moderationLink } from '../presentation';
 import { createPrivateReaderLifetime } from '../private-reader-lifetime';
 import type { ReportNavigation } from '../reports-page';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from '../reports-bulk-controls';
@@ -385,14 +384,7 @@ export function WorkbenchCaseStatus({
         {m.moderation_workbench_history_return()}
       </WorkbenchCaseReturnLink>
       <h1 className="text-2xl font-semibold">{m.moderation_queue_submission()}</h1>
-      <ContentItemFrame
-        as="div"
-        role={state === 'loading' || state === 'empty' ? 'status' : 'alert'}
-        className="space-y-3 p-4 sm:p-6"
-      >
-        <ContentItemHeading level={2} className="text-base font-semibold">
-          {message}
-        </ContentItemHeading>
+      <ModerationReadNotice message={message} role={state === 'loading' || state === 'empty' ? 'status' : 'alert'}>
         {state === 'stale' && onRestart ? (
           <Button className={moderationControl} variant="outline" onClick={onRestart}>
             {m.moderation_queue_restart()}
@@ -402,7 +394,7 @@ export function WorkbenchCaseStatus({
             {m.moderation_queue_retry()}
           </Button>
         ) : null}
-      </ContentItemFrame>
+      </ModerationReadNotice>
     </main>
   );
 }

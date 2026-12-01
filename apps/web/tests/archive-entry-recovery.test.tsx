@@ -66,7 +66,7 @@ test('Every locale mounts native file admission and explains the supported branc
       const fileInput = html.match(/<input(?=[^>]*type="file")[^>]*>/)?.[0];
       expect(fileInput).toBeDefined();
       expect(fileInput).not.toContain(' disabled=""');
-      expect(html).toContain('aria-describedby="archive-file-help"');
+      expect(fileInput).toMatch(/aria-describedby="[^"]*\barchive-file-guidance\b/);
       expect(html).toContain('aria-current="step"');
       expect(html).toContain('<details open=""');
       expect(html).not.toContain('id="archive-rows"');

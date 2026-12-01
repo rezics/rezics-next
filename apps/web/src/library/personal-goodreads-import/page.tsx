@@ -1,3 +1,4 @@
+import { ImportFileField } from '../../features/import-review/file-field';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -11,7 +12,7 @@ import {
   ImportReviewHeader,
   useImportPageFocus,
 } from '../personal-list-import/page-navigation';
-import { ImportEmpty, ImportFileField, ImportJourney, ImportUploadPanel } from '../personal-list-import/presentation';
+import { ImportEmpty, ImportJourney, ImportUploadPanel } from '../personal-list-import/presentation';
 import { usePersonalImportVisit, type VndbVisit } from '../personal-list-import/visit';
 import { GOODREADS_CSV_BYTES, GOODREADS_MAX_ROWS } from './limits';
 import type { GoodreadsOutcome, GoodreadsPreview, GoodreadsReply, GoodreadsRequest, GoodreadsRow } from './native';
@@ -338,7 +339,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
               guidance={m.library_goodreads_file_help({ rows: GOODREADS_MAX_ROWS })}
               accept=".csv,text/csv"
               disabled={busy}
-              readFailed={notice === 'file'}
+              error={notice === 'file' ? m.library_vndb_file_read_error() : undefined}
               onChange={(event) => {
                 setFile(event.currentTarget.files?.[0] ?? null);
                 setNotice(null);
