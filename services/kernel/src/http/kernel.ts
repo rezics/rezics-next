@@ -126,6 +126,8 @@ import { libraryArchiveCollectionRecoveryRoutes } from '../library/library-archi
 import { personalLibraryRoutes } from '../library/personal-routes.ts';
 import { aniListImportRoutes } from '../library/list-import-anilist-routes.ts';
 import { vndbImportRoutes } from '../library/list-import-vndb-routes.ts';
+import { goodreadsImportRoutes } from '../library/list-import-goodreads-routes.ts';
+import { createGoodreadsCatalogueReader, goodreadsRowIsbn } from '../composition/library-goodreads.ts';
 import { createDefaultShelfReads, type ShelfNativeReadBindings } from '../library/shelf-reader-defaults.ts';
 import { createContentShelfTitleSource, type ContentShelfTitleInputs } from '../library/shelf-title-content-source.ts';
 import { composeNativeContentShelfTitleInputs } from '../composition/content.ts';
@@ -1115,7 +1117,25 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     ...(dependencies.shelfTypeDigest === undefined ? {} : { shelfTypeDigest: dependencies.shelfTypeDigest }),
     ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),
   });
-  const labels = personalLabelRoutes(vndbImports as unknown as ReturnType<typeof definitionRoutes>, {
+  const goodreadsImports = goodreadsImportRoutes(vndbImports as unknown as ReturnType<typeof definitionRoutes>, {
+    pool: dependencies.pool,
+    tokens,
+    clock,
+    now: () => clock().getTime(),
+    access: () => resolveAccess({ actions: actionCatalogue(goodreadsImports), realmRoleReader }),
+    normalizeIsbn: goodreadsRowIsbn,
+    match: (access) =>
+      createGoodreadsCatalogueReader({
+        pool: dependencies.pool,
+        access,
+        routeKey: dependencies.routeKey,
+        clock,
+        ...(dependencies.search ? { search: dependencies.search } : {}),
+      }),
+    ...(dependencies.shelfTypeDigest === undefined ? {} : { shelfTypeDigest: dependencies.shelfTypeDigest }),
+    ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),
+  });
+  const labels = personalLabelRoutes(goodreadsImports as unknown as ReturnType<typeof definitionRoutes>, {
     routeKey: dependencies.routeKey,
     pool: dependencies.pool,
     tokens,
@@ -1311,6 +1331,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof malImportRoutes> &
   ReturnType<typeof aniListImportRoutes> &
   ReturnType<typeof vndbImportRoutes> &
+  ReturnType<typeof goodreadsImportRoutes> &
   ReturnType<typeof libraryExportRoutes> &
   ReturnType<typeof libraryArchiveMergeRoutes> &
   ReturnType<typeof passageNotebookRoutes> &

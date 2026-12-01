@@ -1,7 +1,18 @@
 import { afterEach, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
+import { acquireDirectoryLease } from '../tools/goal/src/lease.ts';
 import { stageCheckGit } from './check-git.ts';
 
 const script = join(import.meta.dir, 'finish-worktree.ts');
@@ -112,6 +123,54 @@ test('a task owner can publish and retire their worktree while the primary check
   expect(readFileSync(primaryFile, 'utf8')).toBe(editing);
   expect(git(f.root, 'status', '--porcelain')).toBe('M shared.txt');
   expect(existsSync(f.work)).toBe(false);
+});
+
+test('locally retires a published task while the train is held', () => {
+  const f = fixture();
+  const source = f.commit(f.work, 'task.txt', 'task source');
+  const noUpdatePrimary = ['--no-update-primary'];
+  const trainPath = join(f.root, '.temp', 'goal', 'train.lease');
+  const train = acquireDirectoryLease(trainPath);
+  try {
+    expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('Lease held: ' + trainPath);
+    expect(f.refs()).toEqual({ dev: f.base, live: f.base, local: source, remote: '' });
+
+    git(f.work, 'push', 'origin', source + ':refs/heads/dev', branch);
+    expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('Lease held: ' + trainPath);
+    expect(f.refs()).toEqual({ dev: f.base, live: source, local: source, remote: source });
+    git(f.work, 'push', 'origin', ':' + ref);
+
+    const peer = join(f.root, '.temp', 'publisher');
+    git(f.root, 'clone', '-b', 'dev', f.origin, peer);
+    git(peer, 'config', 'user.name', 'Closeout Test');
+    git(peer, 'config', 'user.email', 'closeout@example.test');
+    git(peer, 'config', 'commit.gpgsign', 'false');
+    const published = f.commit(peer, 'later.txt', 'later dev source');
+    git(peer, 'push', 'origin', 'dev');
+    const tracking = git(f.root, 'rev-parse', 'refs/remotes/origin/dev');
+    expect(f.finish().message).toContain('Lease held: ' + trainPath);
+
+    const taskPath = join(
+      f.root,
+      '.temp',
+      'finish-worktree',
+      createHash('sha256').update(ref).digest('hex') + '.lease',
+    );
+    const task = acquireDirectoryLease(taskPath);
+    try {
+      expect(f.finish(branch, f.work, noUpdatePrimary).message).toContain('Lease held: ' + taskPath);
+      expect(f.finish().message).toContain('Lease held: ' + taskPath);
+    } finally {
+      task.release();
+    }
+    const run = f.finish(branch, f.work, noUpdatePrimary);
+    expect(run.status, run.message).toBe(0);
+    expect(f.refs()).toEqual({ dev: f.base, live: published, local: '', remote: '' });
+    expect(git(f.root, 'rev-parse', 'refs/remotes/origin/dev')).toBe(tracking);
+    expect(existsSync(f.work)).toBe(false);
+  } finally {
+    train.release();
+  }
 });
 
 test('retries failed publication and then exact remote retirement after source removal', () => {

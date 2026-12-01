@@ -205,6 +205,8 @@ nativeTest(
       {
         id: expect.any(String),
         key: definition.key,
+        version: definition.version,
+        proofId: expect.stringMatching(/^[0-9a-f]{64}$/),
         title: definition.title,
         description: definition.description,
         earnedAt: expect.any(String),
@@ -214,6 +216,21 @@ nativeTest(
     await open(member, '/en/inbox');
     await browserExpect(member.getByText(noticeTitle, { exact: true })).toBeVisible({ timeout: 30_000 });
     await browserExpect(member.getByText(evidenceReference, { exact: true })).toHaveCount(0);
+    const viewProof = member.getByRole('link', { name: `View achievement proof for ${definition.title}`, exact: true });
+    await browserExpect(viewProof).toBeVisible();
+    const proofHref = await viewProof.getAttribute('href');
+    const proofUrl = new URL(proofHref!, stack.web);
+    expect(proofUrl.pathname).toBe('/en/achievements');
+    expect(Object.fromEntries(proofUrl.searchParams)).toEqual({
+      key: definition.key,
+      version: String(definition.version),
+      proofId: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+    expect(proofUrl.href).not.toContain(evidenceReference);
+    await viewProof.click();
+    await member.waitForURL(proofUrl.href);
+    await browserExpect(member.getByRole('heading', { name: definition.title, exact: true })).toBeVisible();
+    await browserExpect(member.getByText(evidenceReference, { exact: true })).toBeVisible();
     const beforeMemberProfile = (await stack.sampleKernelRequests()).length;
     const profile = await open(member, profilePath).catch(async (error) => {
       const profileRequests = (await stack.sampleKernelRequests())
@@ -240,6 +257,9 @@ nativeTest(
     await observedDeniedRead(beforeOtherInbox, '/v1/achievements/notices');
     await browserExpect(other.getByRole('link', { name: 'View your achievements', exact: true })).toHaveCount(0);
     await browserExpect(other.getByText(noticeTitle, { exact: true })).toHaveCount(0);
+    await open(other, proofUrl.pathname + proofUrl.search);
+    await browserExpect(other.getByText('This achievement proof is unavailable.', { exact: true })).toBeVisible();
+    await browserExpect(other.getByText(evidenceReference, { exact: true })).toHaveCount(0);
 
     await open(member, '/en/achievements');
     const currentAward = member.getByRole('listitem').filter({
@@ -262,6 +282,9 @@ nativeTest(
     await open(member, '/en/inbox');
     await browserExpect(member.getByRole('link', { name: 'View your achievements', exact: true })).toBeVisible();
     await browserExpect(member.getByText(noticeTitle, { exact: true })).toHaveCount(0);
+    await open(member, proofUrl.pathname + proofUrl.search);
+    await browserExpect(member.getByText('This achievement proof is unavailable.', { exact: true })).toBeVisible();
+    await browserExpect(member.getByText(evidenceReference, { exact: true })).toHaveCount(0);
   },
   lifecycle,
 );

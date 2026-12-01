@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { encodeCursor } from '../../src/tokens/cursor.ts';
+import { accountToken } from '../support/admitted-access.ts';
 import { testRouteKey } from '../support/test-kernel.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 
@@ -19,6 +20,84 @@ beforeAll(async () => {
 afterAll(async () => {
   await native?.close();
 });
+
+test('an exact loan address reads the current revision and survives return and copy deletion', async () => {
+  const owner = await native.identity(['subject:read', ...scopes]);
+  const route = routeOf(owner.actor.accountId)!;
+  const outsider = await native.identity(['subject:read', 'copy:list'], undefined, route);
+  const readOnly = await accountToken({ ...owner.actor, scopes: ['subject:read', 'copy:list'] });
+  const send = (method: string, path: string, body?: unknown) => native.send(owner.bearer, method, path, body);
+  const subjectId = await native.createSubject('game', 'Exact loan reminder');
+  const createdCopy = await send('POST', '/v1/copies', { subjectId, kind: 'physical', status: 'owned' });
+  expect(createdCopy.status).toBe(201);
+  const { copy } = (await createdCopy.json()) as { copy: { id: string; revision: number } };
+  const counterparty = { kind: 'name', name: '  Private reminder counterparty  ' };
+  const created = await send('POST', '/v1/copy-loans', {
+    copyId: copy.id,
+    copyRevision: copy.revision,
+    direction: 'borrowed',
+    counterparty,
+    startedOn: '2026-10-20',
+    dueOn: '2026-10-25',
+  });
+  expect(created.status).toBe(201);
+  const { loan } = (await created.json()) as { loan: { id: string; revision: number } };
+  const path = `/v1/copy-loans/${loan.id}`;
+  expect((await send('GET', `${path}?accountId=${owner.actor.accountId}`)).status).toBe(400);
+  expect((await send('GET', `/v1/copy-loans/${newId(route)}`)).status).toBe(404);
+  const foreign = await native.send(outsider.bearer, 'GET', path);
+  expect(foreign.status).toBe(404);
+  expect(foreign.headers.get('cache-control')).toBe('private, no-store');
+  expect(await foreign.text()).not.toContain(counterparty.name.trim());
+
+  const extended = await send('PATCH', path, { revision: loan.revision, dueOn: '2026-10-28' });
+  expect(extended.status).toBe(200);
+  const { loan: current } = (await extended.json()) as { loan: { revision: number } };
+  const list = await send('GET', '/v1/copy-loans?filter=open');
+  expect(list.status).toBe(200);
+  const open = (await list.json()) as { items: unknown[]; boundary: { today: string } };
+  const exact = await send('GET', path);
+  expect(exact.status).toBe(200);
+  expect(exact.headers.get('cache-control')).toBe('private, no-store');
+  expect(await exact.json()).toEqual({ item: open.items[0], boundary: open.boundary });
+  const viewer = await native.send(readOnly, 'GET', path);
+  expect(viewer.status).toBe(200);
+  const viewerRead = await viewer.json();
+  expect(viewerRead).toMatchObject({
+    item: {
+      loan: {
+        id: loan.id,
+        revision: current.revision,
+        dueOn: '2026-10-28',
+        counterparty,
+        actions: { extend: { allowed: false }, return: { allowed: false } },
+      },
+    },
+  });
+  expect(viewerRead).not.toHaveProperty('item.loan.actions.void');
+
+  const returnedOn = open.boundary.today;
+  const stale = await send('POST', `${path}/return`, { revision: loan.revision, returnedOn });
+  expect(stale.status).toBe(409);
+  const returned = await send('POST', `${path}/return`, { revision: current.revision, returnedOn });
+  expect(returned.status).toBe(200);
+  expect((await send('DELETE', `/v1/copies/${copy.id}?revision=${copy.revision}`)).status).toBe(204);
+  const after = await send('GET', path);
+  expect(after.status).toBe(200);
+  expect(await after.json()).toMatchObject({
+    item: {
+      loan: {
+        id: loan.id,
+        copyId: copy.id,
+        revision: current.revision + 1,
+        returnedOn,
+        state: 'returned',
+        actions: { return: { allowed: false, reason: 'returned' } },
+      },
+      copy: { id: copy.id, state: 'deleted' },
+    },
+  });
+}, 120_000);
 
 test('mounted private loan journey replays receipts, orders by the UTC due boundary, and retains returned history', async () => {
   const subjectId = await native.createSubject('game', 'Loan fixture');

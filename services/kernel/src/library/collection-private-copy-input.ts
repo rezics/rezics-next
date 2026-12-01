@@ -13,7 +13,7 @@ export type CollectionPrivateCopy = CollectionCopySelection &
 
 export type CollectionCopyPreview = Readonly<{
   source: { id: string; revision: number; title: string };
-  members: readonly { id: string; subjectId: string }[];
+  members: { id: string; subjectId: string }[];
   previewSha256: string;
 }>;
 

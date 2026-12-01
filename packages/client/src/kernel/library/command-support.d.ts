@@ -66,6 +66,7 @@ export declare function createLibraryCommandRunner(config: {
         kind: string;
         requestKey: string;
         digest: string;
+        deadline?: number;
         prepare: (attempt: CommandAttempt) => Promise<P>;
         authorize: (tx: CommandTransaction, attempt: CommandAttempt, prepared: P) => Promise<void>;
     }) => Promise<CommandOutcome<T> | null>;

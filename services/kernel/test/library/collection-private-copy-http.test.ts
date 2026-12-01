@@ -25,9 +25,9 @@ test('a public Collection subset becomes an independent private copy with curren
     expect((await fixture.send('steward', 'POST', '/v1/platform/exposure/collections:open')).status).toBe(200);
 
     const collectionsPath = '/v1/collections';
-    const sourceTitle = 'Alice’s public reading list';
+    const initialSourceTitle = 'Alice’s public reading list';
     const { collection: source } = await result<CollectionDetail>(
-      await fixture.send(alice.bearer, 'POST', collectionsPath, { title: sourceTitle, visibility: 'public' }),
+      await fixture.send(alice.bearer, 'POST', collectionsPath, { title: initialSourceTitle, visibility: 'public' }),
       201,
     );
     const sourcePath = `${collectionsPath}/${source.id}`;
@@ -52,11 +52,27 @@ test('a public Collection subset becomes an independent private copy with curren
     const excluded = await append(otherSubject, 'Unselected occurrence', first.id);
     const duplicate = await append(duplicateSubject, 'Alice’s duplicate note', excluded.id);
     const last = await append(otherSubject, 'Alice’s last note', duplicate.id);
-    const { collection: currentSource } = await result<CollectionDetail>(
+    const { collection: beforeChange } = await result<CollectionDetail>(
       await fixture.send(alice.bearer, 'GET', sourcePath),
     );
     const previewPath = `${sourcePath}/copy-preview`;
-    const selection = { sourceRevision: currentSource.revision, memberIds: [last.id, duplicate.id, first.id] };
+    const staleSelection = { sourceRevision: beforeChange.revision, memberIds: [last.id, duplicate.id, first.id] };
+    const stalePreview = await result<CopyPreview>(await fixture.send(bob.bearer, 'POST', previewPath, staleSelection));
+    const sourceTitle = 'Alice’s revised public reading list';
+    const { collection: currentSource } = await result<CollectionDetail>(
+      await fixture.send(alice.bearer, 'PATCH', sourcePath, { revision: beforeChange.revision, title: sourceTitle }),
+    );
+    expect(
+      await result(
+        await fixture.send(bob.bearer, 'POST', collectionsPath, {
+          title: 'Stale copy',
+          visibility: 'private',
+          copy: { sourceCollectionId: source.id, ...staleSelection, previewSha256: stalePreview.previewSha256 },
+        }),
+        409,
+      ),
+    ).toMatchObject({ code: 'conflict' });
+    const selection = { ...staleSelection, sourceRevision: currentSource.revision };
     const tooManyIds = Array.from({ length: 11 }, () => newId(routeOf(source.id)!));
     expect(
       await result(await fixture.send(bob.bearer, 'POST', previewPath, { ...selection, memberIds: tooManyIds }), 400),
