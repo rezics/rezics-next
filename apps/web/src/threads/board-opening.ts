@@ -1,6 +1,7 @@
 import type { BoardPageResponse } from '@rezics/client';
 import { boardCommunitySource } from './board-community-source';
 import { validBoardPinRevision } from './board-pins/contract';
+import { matchesBoardQuestionStatus, receiveBoardQuestions, type BoardQuestionStatus } from './board-question-status';
 
 export type BoardOpeningCard = BoardPageResponse['threads'][number];
 export type BoardOpeningReactionOrigin = Readonly<{
@@ -9,6 +10,14 @@ export type BoardOpeningReactionOrigin = Readonly<{
   isCurrent(): boolean;
 }>;
 type AvailableAuthor = Extract<BoardOpeningCard['authors']['thread'], { state: 'available' }>;
+
+function visibleBoardThreadIds(threads: readonly BoardOpeningCard['thread'][]): ReadonlySet<string> {
+  return new Set(
+    threads.flatMap((thread) =>
+      thread.availability === 'available' && thread.firstPost.availability === 'available' ? [thread.id] : [],
+    ),
+  );
+}
 
 function retainOpeningCard(card: BoardOpeningCard): BoardOpeningCard {
   const counts = card.interaction.counts;
@@ -73,6 +82,16 @@ export function receiveBoardOpeningPage(response: BoardPageResponse, now = new D
   // a malformed HTTP response is rejected instead of opening an unbound pin-management visit.
   const pinRevision = response.pinRevision;
   if (!validBoardPinRevision(pinRevision)) throw new Error('Invalid Board page pin revision');
+  const questions =
+    'questions' in response &&
+    receiveBoardQuestions(
+      response.questions,
+      visibleBoardThreadIds(
+        [...openingRows.pinnedThreads, ...openingRows.threads].flatMap(({ thread }) =>
+          thread.boardId === response.board.id && thread.kind === 'discussion' ? [thread] : [],
+        ),
+      ),
+    );
   return {
     board: response.board,
     community: boardCommunitySource(response.board),
@@ -86,6 +105,7 @@ export function receiveBoardOpeningPage(response: BoardPageResponse, now = new D
       next: response.next,
       rankRefreshedAt: response.rankRefreshedAt,
       pinRevision,
+      ...(questions ? { questions } : {}),
     },
     authors,
     now,
@@ -93,6 +113,15 @@ export function receiveBoardOpeningPage(response: BoardPageResponse, now = new D
 }
 
 export type ReceivedBoardOpeningPage = ReturnType<typeof receiveBoardOpeningPage>;
+
+export function boardOpeningMatchesQuestionStatus(
+  page: ReceivedBoardOpeningPage,
+  expected: BoardQuestionStatus | undefined,
+): boolean {
+  if (expected === undefined) return true;
+  const rows = visibleBoardThreadIds([...page.threads.pinnedThreads, ...page.threads.threads]);
+  return matchesBoardQuestionStatus(page.threads.questions, expected, rows.size);
+}
 
 /** Advice never opens a signed-in mutation slot without the reaction owner's reconciliation contract. */
 export function boardOpeningReaction(card: BoardOpeningCard, signedIn: boolean, origin: BoardOpeningReactionOrigin) {

@@ -8,22 +8,41 @@ import { recordPageReadCacheControl } from '../security/page-cache';
 import { boardDiscussionQuery } from './board-navigation';
 import { validBoardPinId } from './board-pins/contract';
 import { BOARD_ORDINARY_PAGE_LIMIT, BOARD_READING_CURSOR_LIMIT, boardProblemCode } from './board-reading';
+import {
+  boardQuestionStatus,
+  matchesBoardQuestionStatus,
+  receiveBoardQuestions,
+  type BoardQuestion,
+  type BoardQuestionStatus,
+} from './board-question-status';
 
 type SearchBoard = { id: string; title: string | null };
 export type BoardDiscussionSearchResult =
-  | { board: SearchBoard; threads: { id: string; title: string }[]; next: string | null }
+  | { board: SearchBoard; threads: { id: string; title: string }[]; next: string | null; questions?: BoardQuestion[] }
   | { board: SearchBoard; state: 'restart' };
 
-function validateSearchInput(input: { id: string; query: string; cursor?: string }) {
+function validateSearchInput(input: {
+  id: string;
+  query: string;
+  cursor?: string;
+  questionStatus?: BoardQuestionStatus;
+}) {
   const query = boardDiscussionQuery(input?.query);
+  const questionStatus = boardQuestionStatus(input?.questionStatus);
   if (
     !validBoardPinId(input?.id) ||
     !query ||
+    (input.questionStatus !== undefined && !questionStatus) ||
     (input.cursor !== undefined &&
       (typeof input.cursor !== 'string' || !input.cursor || input.cursor.length > BOARD_READING_CURSOR_LIMIT))
   )
     throw notFound();
-  return { id: input.id, query, ...(input.cursor === undefined ? {} : { cursor: input.cursor }) };
+  return {
+    id: input.id,
+    query,
+    ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+    ...(questionStatus === undefined ? {} : { questionStatus }),
+  };
 }
 
 export async function loadBoardDiscussionSearch(
@@ -46,12 +65,15 @@ export async function loadBoardDiscussionSearch(
       limit: BOARD_ORDINARY_PAGE_LIMIT,
       query: data.query,
       ...(data.cursor === undefined ? {} : { cursor: data.cursor }),
+      ...(data.questionStatus === undefined ? {} : { questionStatus: data.questionStatus }),
     },
     fetch,
   });
   if (page.status === 403 || page.status === 404) throw notFound();
   if (data.cursor && page.status === 400 && boardProblemCode(page.error) === 'invalid_request')
     return { board: admitted, state: 'restart' };
+  if (data.questionStatus && page.status === 400 && boardProblemCode(page.error) === 'invalid_request')
+    throw notFound();
   if (!page.data) throw new Error('Board discussion search failed');
 
   const matches = new Map<string, { id: string; title: string }>();
@@ -66,7 +88,17 @@ export async function loadBoardDiscussionSearch(
     )
       matches.set(thread.id, { id: thread.id, title: thread.title });
   }
-  return { board: admitted, threads: [...matches.values()], next: page.data.next };
+  const questions = receiveBoardQuestions(
+    'questions' in page.data ? page.data.questions : undefined,
+    new Set(matches.keys()),
+  );
+  if (!matchesBoardQuestionStatus(questions, data.questionStatus, matches.size)) throw notFound();
+  return {
+    board: admitted,
+    threads: [...matches.values()],
+    next: page.data.next,
+    ...(questions === undefined ? {} : { questions }),
+  };
 }
 
 export const readBoardDiscussionSearchPage = createServerFn({ method: 'GET' })
