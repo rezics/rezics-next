@@ -218,10 +218,18 @@ export async function readContext(
  * Authorization and absent-Context policy remain with the caller. Reuse this snapshot across a mutation's views.
  */
 export async function readContextDefaults(client: ContextQueryClient, id: string): Promise<ContextRecord['defaults']> {
+  return (await readContextDefaultsSnapshot(client, id)) ?? {};
+}
+
+/** Read the Context defaults without collapsing an unavailable Context into an empty policy. */
+export async function readContextDefaultsSnapshot(
+  client: ContextQueryClient,
+  id: string,
+): Promise<ContextRecord['defaults'] | null> {
   if (id === CONTEXT_GLOBAL_ID) return {};
   const route = routeOf(id);
-  if (route === null) return {};
-  return (await readContextOnClient(client, route, id, async () => true, contextAccess()))?.context.defaults ?? {};
+  if (route === null) return null;
+  return (await readContextOnClient(client, route, id, async () => true, contextAccess()))?.context.defaults ?? null;
 }
 
 export async function contextSnapshot(

@@ -867,6 +867,10 @@ independent forward and inverse reads over the three Subjects. In a provisioned 
 `bun test ./test/semantic/selected-follows-native.witness.ts` from `services/kernel`. Run it explicitly while the
 atomic boundary is pending so its unresolved outcomes stay visible without failing unrelated routine checks.
 
+The witness also reads the addressed original Follows slots in one native snapshot. It checks the exact
+selected statement and original endpoints against both projected directions. That observation covers only
+its supplied slots and reports partial graph and owner coverage.
+
 A fact is stored once, on the side the release names as canonical. The other side is a read of the inverse, never a second statement, so the two directions cannot disagree. The inverse is served from inbound-edge rows in the target's partition, maintained from the forward statement and rebuildable from it.
 
 Decision: a Person's released `wdt:P106` occupation targeting exactly `skos:Concept` is admitted as a native relation; other classification statements remain descriptive facts.
