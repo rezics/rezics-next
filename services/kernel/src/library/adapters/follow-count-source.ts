@@ -112,44 +112,49 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
 
 /** Every target attempt re-reads current source, even a delayed first positive. */
 export async function reconcileFollowCountSource(deps: CountRuntime, key: CountKey): Promise<CountReplacement | null> {
-  return countTransaction(deps, countRoute(key.accountId), 'library.follow-count.reconcile', async (tx) => {
-    const owner = await lockCountOwner(tx, key.accountId);
-    if (owner.terminal) return null;
-    const args = [owner.route, key.accountId, key.targetType, key.targetId];
-    const source = (
-      await tx.query<{ revision: string; source_following: boolean; desired_eligible: boolean }>(
-        `SELECT revision::text,source_following,desired_eligible FROM library.follow_count_source
-       WHERE route=$1 AND account_id=$2 AND target_type=$3 AND target_id=$4 FOR UPDATE`,
-        args,
-      )
-    ).rows[0];
-    if (!source) return null; // Unobserved absence cannot authorize a revision or target.
-    const raw = (
-      await tx.query<{ state: string; target_type: string }>(
-        'SELECT state,target_type FROM library.follow WHERE route=$1 AND account_id=$2 AND target_id=$3',
-        [owner.route, key.accountId, key.targetId],
-      )
-    ).rows[0];
-    const following = raw?.target_type === key.targetType && raw.state === 'following';
-    const eligible = owner.active && following;
-    let revision = source.revision;
-    if (source.source_following !== following || source.desired_eligible !== eligible) {
-      const updated = await tx.query<{ revision: string }>(
-        `UPDATE library.follow_count_source SET revision=revision+1,
-        source_following=$5,desired_eligible=$6,pending_since=LEAST(pending_since,statement_timestamp())
-        WHERE route=$1 AND account_id=$2 AND target_type=$3 AND target_id=$4 RETURNING revision::text`,
-        [...args, following, eligible],
+  return countTransaction(deps, countRoute(key.accountId), 'library.follow-count.reconcile', (tx) =>
+    reconcileFollowCountSourceAt(tx, key),
+  );
+}
+
+/** The caller owns the live account-home transaction. */
+export async function reconcileFollowCountSourceAt(tx: Client, key: CountKey): Promise<CountReplacement | null> {
+  const owner = await lockCountOwner(tx, key.accountId);
+  if (owner.terminal) return null;
+  const args = [owner.route, key.accountId, key.targetType, key.targetId];
+  const source = (
+    await tx.query<{ revision: string; source_following: boolean; desired_eligible: boolean }>(
+      `SELECT revision::text,source_following,desired_eligible FROM library.follow_count_source
+     WHERE route=$1 AND account_id=$2 AND target_type=$3 AND target_id=$4 FOR UPDATE`,
+      args,
+    )
+  ).rows[0];
+  if (!source) return null; // Unobserved absence cannot authorize a revision or target.
+  const raw = (
+    await tx.query<{ state: string; target_type: string }>(
+      'SELECT state,target_type FROM library.follow WHERE route=$1 AND account_id=$2 AND target_id=$3',
+      [owner.route, key.accountId, key.targetId],
+    )
+  ).rows[0];
+  const following = raw?.target_type === key.targetType && raw.state === 'following';
+  const eligible = owner.active && following;
+  let revision = source.revision;
+  if (source.source_following !== following || source.desired_eligible !== eligible) {
+    const updated = await tx.query<{ revision: string }>(
+      `UPDATE library.follow_count_source SET revision=revision+1,
+      source_following=$5,desired_eligible=$6,pending_since=LEAST(pending_since,statement_timestamp())
+      WHERE route=$1 AND account_id=$2 AND target_type=$3 AND target_id=$4 RETURNING revision::text`,
+      [...args, following, eligible],
+    );
+    revision = updated.rows[0]!.revision;
+    if (source.source_following !== following)
+      await tx.query(
+        `UPDATE library.follow_count_owner
+      SET observed_live_count=observed_live_count+$3 WHERE route=$1 AND account_id=$2`,
+        [owner.route, key.accountId, following ? 1 : -1],
       );
-      revision = updated.rows[0]!.revision;
-      if (source.source_following !== following)
-        await tx.query(
-          `UPDATE library.follow_count_owner
-        SET observed_live_count=observed_live_count+$3 WHERE route=$1 AND account_id=$2`,
-          [owner.route, key.accountId, following ? 1 : -1],
-        );
-    }
-    return { ...key, revision, eligible };
-  });
+  }
+  return { ...key, revision, eligible };
 }
 
 export async function acknowledgeFollowCount(deps: CountRuntime, replacement: CountReplacement) {

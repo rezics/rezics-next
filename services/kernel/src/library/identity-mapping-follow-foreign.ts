@@ -25,6 +25,11 @@ import {
   readForeignFollowOldSource,
   type ForeignFollowOldSource,
 } from './identity-foreign-follow-old.ts';
+import {
+  readForeignFollowNewAccountSource,
+  retainForeignFollowNewAccount,
+  type ForeignFollowNewSource,
+} from './identity-foreign-follow-new-account.ts';
 import { withMappingFollowWork as turn } from './identity-mapping-follow-work.ts';
 
 type Picked = {
@@ -51,7 +56,12 @@ type Delivery = {
   position: string | null;
   transaction_id: string | null;
 };
-type OwnerTurn = 'progress' | 'waiting' | IdentityNativeReceipt | { old: ForeignFollowOldSource };
+type OwnerTurn =
+  | 'progress'
+  | 'waiting'
+  | IdentityNativeReceipt
+  | { old: ForeignFollowOldSource }
+  | { nextAccount: ForeignFollowNewSource };
 
 // One real command per boundary, including Core checkout, callbacks and cleanup.
 // The owner stage reserves one recipient. Reading its current Mapping identity is a point.
@@ -191,6 +201,9 @@ export async function advanceForeignLibraryMappingFollows(
           const pending = await readForeignFollowOldSource(tx, job, selected.unit, change);
           if (pending === false) return noEffect('waiting');
           if (pending) return noEffect({ old: pending });
+          const account = await readForeignFollowNewAccountSource(tx, job, selected.unit, change);
+          if (account === false) return noEffect('waiting');
+          if (account) return noEffect({ nextAccount: account });
           return noEffect({
             partition: owner,
             epoch: saved.epoch!,
@@ -253,6 +266,8 @@ export async function advanceForeignLibraryMappingFollows(
   if (!applied || applied.value === 'waiting') return false;
   if (applied.value === 'progress') return true;
   if ('old' in applied.value) return applyForeignFollowOldTarget(pool, job, applied.value.old, source);
+  if ('nextAccount' in applied.value)
+    return retainForeignFollowNewAccount(pool, job, applied.value.nextAccount, source);
 
   // Only a separately committed owner EOF is eligible for the job-home duplicate suppressor.
   const eof = applied.value;
