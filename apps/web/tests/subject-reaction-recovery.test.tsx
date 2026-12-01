@@ -50,7 +50,6 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-mock.module('../src/kernel/query', () => ({ personalRead: { enabled: true } }));
 mock.module('../src/features/pages/subject-queries', () => ({
   subjectOwnReactionQuery: (id: string, locale: string, scope: { reader: string | null; scopeKey: string }) => ({
     queryKey: ['recovery-test-own-reaction', id, locale, scope.scopeKey],
@@ -76,6 +75,7 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, useQueryClient, useQuery } = await import('@tanstack/react-query');
 const { useSubjectReactionReader } = await import('../src/features/pages/subject-reaction-reader');
 const { SubjectHeaderActions } = await import('../src/features/pages/subject-reactions-view');
+const { ReadingDomainContext } = await import('../src/features/pages/reading-overview');
 const { m } = await import('../src/paraglide/messages.js');
 
 type Session = { state: 'signed-in'; subject: string; csrfToken: string };
@@ -115,6 +115,71 @@ async function until(check: () => boolean) {
   while (!check() && Date.now() < deadline) await tick();
   expect(check()).toBe(true);
 }
+
+test('Book More actions closes on Escape and returns focus without dismissing nested controls', async () => {
+  const host = window.document.createElement('main');
+  window.document.body.append(host);
+  const root = createRoot(host as unknown as HTMLElement);
+  const escape = (target: Element) =>
+    target.dispatchEvent(
+      new window.KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Escape',
+      }),
+    );
+  try {
+    await act(async () =>
+      root.render(
+        <ReadingDomainContext.Provider value="book">
+          <SubjectHeaderActions
+            id="book-one"
+            signedIn
+            returnTo="/en/subjects/book-one"
+            reactions={null}
+            verification={{ sitekey: '', scriptUrl: '' }}
+            bookExtras={
+              <>
+                <button id="book-share" type="button">
+                  Share
+                </button>
+                <div role="dialog">
+                  <button id="confirm-cover" type="button">
+                    Confirm
+                  </button>
+                </div>
+              </>
+            }
+          >
+            <button id="library-entry" type="button">
+              Library entry
+            </button>
+          </SubjectHeaderActions>
+        </ReadingDomainContext.Provider>,
+      ),
+    );
+    const disclosure = host.querySelector('details')!;
+    const summary = disclosure.querySelector('summary')!;
+    const library = host.querySelector<HTMLButtonElement>('#library-entry')!;
+    const confirm = disclosure.querySelector<HTMLButtonElement>('#confirm-cover')!;
+    const share = disclosure.querySelector<HTMLButtonElement>('#book-share')!;
+    disclosure.open = true;
+    library.focus();
+    expect(escape(library)).toBe(true);
+    confirm.focus();
+    expect(escape(confirm)).toBe(true);
+    expect(disclosure.open).toBe(true);
+    expect(window.document.activeElement).toBe(confirm);
+    share.focus();
+    expect(escape(share)).toBe(false);
+    expect(disclosure.open).toBe(false);
+    expect(window.document.activeElement).toBe(summary);
+    expect(disclosure.querySelector('#book-share')).toBe(share);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
 
 test('Subject and Zone headers retry failed own-reaction reads without reviving old sessions', async () => {
   const host = window.document.createElement('main');

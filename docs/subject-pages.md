@@ -155,6 +155,8 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 The Book header gives cover, title, creators and the aggregate rating a stable reading order. Library actions
 stay grouped. Sharing, reactions, following, reporting and footprint recording open from More actions.
+Escape closes an open More actions disclosure and returns focus to its summary. Nested dialogs, menus and
+disclosures retain their own Escape behavior.
 Aliases, citation export, synopsis evidence and correction stay available through their reading disclosures.
 The linked review post supplies its licence. The review preview and full list use the review itself for discovery.
 

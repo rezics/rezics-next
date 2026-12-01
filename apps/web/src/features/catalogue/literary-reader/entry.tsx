@@ -331,6 +331,7 @@ export function LiteraryReaderEntry({
       );
     };
   const [focusMissing, setFocusMissing] = useState(false);
+  const workIdentity = literaryWorkIdentity(work, locale);
   useEffect(() => {
     if (!requestedFocus || readingRetired || typeof document === 'undefined') {
       setFocusMissing(false);
@@ -347,7 +348,7 @@ export function LiteraryReaderEntry({
   return (
     <LiteraryReader
       key={captured.current.generation}
-      identity={literaryWorkIdentity(work, locale)}
+      identity={workIdentity}
       locale={locale}
       view={presentationView}
       composed={matching === true}
@@ -374,13 +375,15 @@ export function LiteraryReaderEntry({
           {presentationView === 'overview' && (
             <LiteraryOverviewDestinations
               subject={work.id}
+              label={workIdentity.title.text}
               locale={locale}
               context={context}
               realm={realm}
+              series={grain === 'series'}
               views={[
-                ...(activeMembers ? ['contents'] : []),
-                ...(activeEditions || editionHref ? ['editions'] : []),
-                ...(work.statements['rezics:crossMediaCounterpart']?.length ? ['relations'] : []),
+                ...(activeMembers ? [{ view: 'contents' } as const] : []),
+                ...(activeEditions || editionHref ? [{ view: 'editions' } as const] : []),
+                ...(work.statements['rezics:crossMediaCounterpart']?.length ? [{ view: 'relations' } as const] : []),
               ]}
             />
           )}

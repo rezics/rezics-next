@@ -8,12 +8,16 @@ import { literaryAddress } from './navigation';
 import { literaryStyle } from './style';
 import { HostedBookSubjectReaderLink } from '../../../books/reader/route';
 import { BookShelfLink } from '../../../books/catalogue/shelf-link';
+import { formatCount } from '../../count';
+import type { ViewTab } from '../../pages/views';
 
 /** Fresh destinations deliberately omit preview node/cursor: the full view owns its native plan. */
 export function LiteraryOverviewDestinations({
   subject,
+  label,
   locale,
   views,
+  series = false,
   context,
   realm,
   anchor = false,
@@ -22,8 +26,10 @@ export function LiteraryOverviewDestinations({
   source,
 }: {
   subject: string;
+  label: string;
   locale: string;
-  views: readonly string[];
+  views: readonly ViewTab[];
+  series?: boolean;
   context?: SelectedContext | null | undefined;
   realm?: string | undefined;
   anchor?: boolean;
@@ -48,10 +54,13 @@ export function LiteraryOverviewDestinations({
   }, [requestedFocus, contextMatches, subject, source]);
   const o = { locale: locale as never };
   const destinations = [
-    { view: 'contents', label: m.subject_contents({}, o) },
-    { view: 'editions', label: m.subject_editions({}, o) },
-    { view: 'relations', label: m.subject_relations({}, o) },
-  ].filter(({ view }) => views.includes(view));
+    { view: 'contents', title: series ? m.book_contents_published_volumes({}, o) : m.subject_contents({}, o) },
+    { view: 'editions', title: m.subject_editions({}, o) },
+    { view: 'relations', title: m.subject_relations({}, o) },
+  ].flatMap((destination) => {
+    const tab = views.find(({ view }) => view === destination.view);
+    return tab ? [{ ...destination, count: formatCount(tab.count, locale) }] : [];
+  });
   if (!destinations.length && !requestedFocus && !hostedReader && !shelfType) return null;
   return (
     <nav
@@ -80,16 +89,17 @@ export function LiteraryOverviewDestinations({
             {shelfType && <BookShelfLink locale={locale} type={shelfType} />}
           </li>
         )}
-        {destinations.map(({ view, label }) => (
+        {destinations.map(({ view, title, count }) => (
           <li key={view}>
             <a
               className={cn(literaryStyle.link, 'w-full justify-between gap-4')}
-              href={literaryAddress({ id: subject, label: '', locale, view, realm, context }).replace(
+              href={literaryAddress({ id: subject, label, locale, view, realm, context }).replace(
                 /#literary-reader$/,
                 view === 'relations' ? '' : '#literary-reader',
               )}
             >
-              {label}
+              <span className="min-w-0 flex-1">{title}</span>
+              {count && <span className="text-muted-foreground tabular-nums">{count}</span>}
               <span aria-hidden="true">→</span>
             </a>
           </li>

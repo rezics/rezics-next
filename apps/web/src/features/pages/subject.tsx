@@ -1766,10 +1766,11 @@ export function SubjectPage({
                                 hostedReader
                                 shelfType={literaryDefinitions ? literarySubject.type : undefined}
                                 subject={literarySubject.id}
+                                label={subjectPageTitle(page, locale)}
                                 locale={locale}
                                 context={page.context}
                                 realm={realm}
-                                views={(tabs ?? []).map(({ view }) => view).filter((view) => view !== 'contents')}
+                                views={(tabs ?? []).filter(({ view }) => view !== 'contents')}
                               />
                             )}
                           </BookOverviewSections>
