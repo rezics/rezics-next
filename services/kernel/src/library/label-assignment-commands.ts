@@ -18,6 +18,7 @@ import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { receiptKeysFor } from '../command/receipt-key.ts';
+import { admitGroup } from './access-port.ts';
 import {
   createLibraryCommandRunner,
   LibraryNotFoundError,
@@ -147,6 +148,7 @@ export function createLabelAssignmentCommands(deps: {
     const guard = importGuard && 'subjectId' in importGuard ? importGuard : undefined;
     const malLabelFence = importGuard && 'subject' in importGuard ? importGuard : undefined;
     const admission = importGuard && 'prepare' in importGuard ? importGuard : undefined;
+    const consolidation = expectedSource !== undefined || (operation === 'unassign' && expectedTarget !== undefined);
     const account = owner(actor, 'library_entry:update');
     id(labelId);
     const parsed = input(value, operation !== 'assign');
@@ -367,11 +369,24 @@ export function createLabelAssignmentCommands(deps: {
         async prepare(attempt) {
           try {
             const deadline = commandAttemptDeadline(attempt);
-            if (operation === 'unassign') {
+            if (consolidation) {
+              // A preparation refusal is evaluated only in the fresh command body.
+              await admitGroup({
+                pool,
+                access: () => deps.access,
+                actor: account,
+                clock,
+                deadline,
+                group: 'personal_library',
+                clientAction: 'library_entry:update',
+              });
+            }
+            if (operation === 'unassign' || consolidation) {
               const resolved = await withRequestDeadline(deadline, () =>
                 resolveSubject(deps, account, parsed.subjectId, attempt.time),
               );
               if (!resolved) throw new LibraryNotFoundError();
+              if (consolidation && resolved.subjectId !== parsed.subjectId) throw new LibraryConflictError();
               return { subjectId: resolved.subjectId };
             }
             if (guard) {

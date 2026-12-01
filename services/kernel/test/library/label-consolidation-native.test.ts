@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
+import { PlatformClosedError } from '../../src/access/contract/errors.ts';
 import { createPersonalLabelCommands } from '../../src/library/label-commands.ts';
 import { createLabelAssignmentCommands } from '../../src/library/label-assignment-commands.ts';
 import { ownedQueries } from '../../src/library/erasure-owned-queries.ts';
@@ -80,6 +81,59 @@ async function readAssignments(labelId: string) {
     revision: number;
   }>;
 }
+
+test('native consolidation effects re-admit exposure while their exact receipts still replay', async () => {
+  const source = await label('Exposure source');
+  const target = await label('Exposure target');
+  const assigned = await select(source.id, await f.createSubject('unprofiled'));
+  const pendingTarget = await select(source.id, await f.createSubject('unprofiled'));
+  const pendingSource = await select(source.id, await f.createSubject('unprofiled'));
+  const commands = assignments();
+  const assign = (item: typeof assigned, key: string) =>
+    commands.assignLabelForConsolidation(
+      f.owner.actor,
+      target.id,
+      { subjectId: item.subjectId },
+      target.revision,
+      { labelId: source.id, assignmentId: item.assignmentId, revision: item.revision, labelRevision: source.revision },
+      null,
+      key,
+    );
+  const unassign = (item: typeof assigned, assignedTarget: { id: string; revision: number }, key: string) =>
+    commands.unassignLabelAtRevision(f.owner.actor, source.id, item, source.revision, key, {
+      labelId: target.id,
+      assignmentId: assignedTarget.id,
+      revision: assignedTarget.revision,
+      labelRevision: target.revision,
+    });
+  const originalAssignKey = entryKey();
+  const originalUnassignKey = entryKey();
+  const originalTarget = await assign(assigned, originalAssignKey);
+  const originalSource = await unassign(assigned, originalTarget.value.assignment, originalUnassignKey);
+  const pendingSourceTarget = await assign(pendingSource, entryKey());
+  const pendingAssignKey = entryKey();
+  const pendingUnassignKey = entryKey();
+
+  await f.setLibraryOpen(false);
+  try {
+    await expect(assign(pendingTarget, pendingAssignKey)).rejects.toBeInstanceOf(PlatformClosedError);
+    await expect(
+      unassign(pendingSource, pendingSourceTarget.value.assignment, pendingUnassignKey),
+    ).rejects.toBeInstanceOf(PlatformClosedError);
+    expect(await assign(assigned, originalAssignKey)).toEqual({ ...originalTarget, replayed: true });
+    expect(await unassign(assigned, originalTarget.value.assignment, originalUnassignKey)).toEqual({
+      ...originalSource,
+      replayed: true,
+    });
+  } finally {
+    await f.setLibraryOpen(true);
+  }
+
+  expect((await assign(pendingTarget, pendingAssignKey)).replayed).toBe(false);
+  expect((await unassign(pendingSource, pendingSourceTarget.value.assignment, pendingUnassignKey)).replayed).toBe(
+    false,
+  );
+}, 120000);
 
 test('confirmed selected moves reopen through both native readers and preserve already-on-target identity', async () => {
   const source = await label('Move source ' + crypto.randomUUID()),
