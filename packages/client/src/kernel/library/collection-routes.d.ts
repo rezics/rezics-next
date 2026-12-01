@@ -8850,6 +8850,118 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
 } & {
     v1: {
         collections: {
+            ":collectionId": {
+                "copy-preview": {
+                    post: {
+                        body: {
+                            sourceRevision: number;
+                            memberIds: string[];
+                        };
+                        params: {
+                            collectionId: string;
+                        };
+                        query: unknown;
+                        headers: unknown;
+                        response: {
+                            200: {
+                                source: {
+                                    id: string;
+                                    revision: number;
+                                    title: string;
+                                };
+                                members: {
+                                    id: string;
+                                    subjectId: string;
+                                }[];
+                                previewSha256: string;
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            409: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        collections: {
             post: {
                 body: {
                     title: string;
@@ -8857,6 +8969,16 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                     visibility: "private" | "public" | "unlisted";
                     presentationKind?: string | null;
                     coverMediaId?: string | null;
+                } | {
+                    title: string;
+                    description?: string | null;
+                    visibility: "private";
+                    copy: {
+                        sourceRevision: number;
+                        memberIds: string[];
+                        sourceCollectionId: string;
+                        previewSha256: string;
+                    };
                 } | {
                     title: string;
                     description?: string | null;
@@ -9838,6 +9960,10 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                 orderEpoch: number;
                                 createdAt: string;
                                 updatedAt: string;
+                                copiedFrom?: {
+                                    id: string;
+                                    title: string;
+                                };
                             } | {
                                 curator?: {
                                     id: string;
