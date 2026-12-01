@@ -431,8 +431,9 @@ function ReportActionsVisit({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      // StrictMode also cleans up the initial closed mount before its menu can open.
+      if (reportOpenRef.current) openIncarnation.current += 1;
       reportOpenRef.current = false;
-      openIncarnation.current += 1;
       tokenRevision.current += 1;
       tokenRef.current = '';
       idempotencyKey.current = '';
@@ -590,7 +591,7 @@ function ReportActionsVisit({
         idempotencyKey.current = crypto.randomUUID();
         reset.current = null;
         setToken({ value: '', revision: tokenRevision.current });
-        setCeremony(openIncarnation.current);
+        setCeremony(ceremonyRef.current);
         setReportId(null);
         setReportError(null);
         setRetryError(null);
