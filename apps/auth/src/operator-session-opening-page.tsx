@@ -4,15 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { flushSync } from 'react-dom';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogAction,
-  AlertDialogCancel,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AuthDepartureDialog } from './auth-departure-dialog';
 import { AuthButton as Button } from './button';
 import { AuthPage } from './frame';
 import { ErrorAlert } from './alert';
@@ -169,45 +161,34 @@ function OpeningDeparture({
     if (blocker.status === 'blocked') blocker.reset();
   };
   return (
-    <AlertDialog
+    <AuthDepartureDialog
       open={blocker.status === 'blocked'}
-      onOpenChange={(open) => {
-        if (!open) stay();
-      }}
-    >
-      <AlertDialogContent
-        finalFocus={() => {
-          const target = previous.current;
-          if (
-            !leaving.current &&
-            target?.isConnected &&
-            target.matches('input:not(:disabled),button:not(:disabled),[tabindex]')
-          )
-            target.focus();
-          else focus();
-          return false;
-        }}
-      >
-        <AlertDialogTitle>{m.auth_opening_departure_heading()}</AlertDialogTitle>
-        <AlertDialogDescription>
+      title={m.auth_opening_departure_heading()}
+      description={
+        <>
           {m.auth_organization_departure_description()}{' '}
           {uncertain() ? m.auth_opening_departure_uncertain() : m.auth_account_operation_leave_notice()}
-        </AlertDialogDescription>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={stay}>{m.auth_organization_departure_stay()}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              if (blocker.status !== 'blocked') return;
-              leaving.current = true;
-              retire();
-              blocker.proceed();
-            }}
-          >
-            {m.auth_organization_departure_leave()}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </>
+      }
+      onStay={stay}
+      onLeave={() => {
+        if (blocker.status !== 'blocked') return;
+        leaving.current = true;
+        retire();
+        blocker.proceed();
+      }}
+      finalFocus={() => {
+        const target = previous.current;
+        if (
+          !leaving.current &&
+          target?.isConnected &&
+          target.matches('input:not(:disabled),button:not(:disabled),[tabindex]')
+        )
+          target.focus();
+        else focus();
+        return false;
+      }}
+    />
   );
 }
 

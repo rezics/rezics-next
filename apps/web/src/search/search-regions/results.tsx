@@ -1,10 +1,10 @@
 import { SearchCoverage } from '../search-context/coverage';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { EmptyState } from '@rezics/ui/empty-state';
 import { cn } from '@rezics/ui/utils';
 import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { ResultList } from '../results.tsx';
+import { ResultEmptyState } from '../result-empty-state';
 import { SearchSort } from '../sort.tsx';
 import { type LegacySearchPage } from '../discovery';
 import { SearchRecovery } from '../search-recovery-view';
@@ -287,14 +287,7 @@ export function SearchResultsRegion({
           </>
         ) : result?.subjects.length === 0 ? (
           <>
-            <EmptyState
-              title={m.search_no_results({}, options)}
-              headingLevel={3}
-              density="compact"
-              role="status"
-              className="border"
-              actions={bookRecoveryAction}
-            />
+            <ResultEmptyState locale={locale} actions={bookRecoveryAction} />
             {!bookRecoveryAction &&
             data &&
             executedState &&

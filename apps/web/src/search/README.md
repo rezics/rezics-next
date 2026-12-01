@@ -67,6 +67,10 @@ are independent controls. Search keeps the executed query and the availability a
 The Web [Retry-After parser](../kernel/retry-after.ts) and [wait hook](../kernel/use-retry-wait.ts) share the
 minimum-delay behavior with other page reads.
 
+Search outcomes use `ResultEmptyState` for admitted empty result pages. Search's configured Type Lists use the
+same feedback and describe a sparse window when the route supplies a continuation destination. Zone scopes keep
+their own location and cursor. A failed Type List section in a routed Zone retries the current address.
+
 The UI library's `SearchResultRow` owns subject result layout. The Web adapter supplies localized labels, covers,
 match evidence, facts and destinations. Account, collection, review and space results use the shared `ContentItem`
 with their admitted summaries. The results region supplies reader actions to those rows. Open the UI library's
@@ -336,6 +340,10 @@ locale or request replacement, cancellation, leaving Search and a reader's focus
 
 A failed forward read retains its last admitted return address; uncertain authority clears rows and labels, and
 Previous re-reads that address rather than restoring its prior render. Refusal and restart keep explicit recovery.
+
+Global Search, Character and Person Search, and the group windows of Release Search render their navigation
+through `ResultWindowNavigation`. The renderer uses the visit's links, keyboard activation and busy state. Each
+route supplies its localized position and actions, including Release Search's explicit retry during preparation.
 
 ## Query sharing
 
