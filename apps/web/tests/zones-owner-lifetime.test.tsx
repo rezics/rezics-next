@@ -2,6 +2,7 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
+import * as start from '../.storybook/react-start';
 import type {
   LifecycleMutation,
   LifecycleReading,
@@ -41,6 +42,7 @@ const globals = {
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+mock.module('@tanstack/react-start', () => start);
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -847,6 +849,24 @@ test('mounted editor lifecycle stays on its captured owner visit after replaceme
     });
     await flush();
     expect(visit.host.textContent).not.toContain('Restore zone');
+  } finally {
+    await visit.close();
+  }
+});
+
+test('a mounted Zone editor returns to its exact address after sign-out', async () => {
+  const address = `/my/zones/${fixtureZoneId}/edit?marker=preview%2Bnotes#layout`;
+  const visit = await mountedVisit(address);
+  try {
+    backendViewer = { state: 'signed-out', csrfToken: null };
+    await settle(() => visit.client.setQueryData(sessionQuery.queryKey, backendViewer));
+    const signIn = () => visit.host.querySelector<HTMLAnchorElement>('a[href^="/auth/sign-in?"]');
+    await until(() => signIn() !== null);
+
+    const href = new URL(signIn()!.href);
+    expect(href.pathname).toBe('/auth/sign-in');
+    expect(href.searchParams.get('return_to')).toBe(address);
+    expect(visit.host.querySelector('#zone-label-en')).toBeNull();
   } finally {
     await visit.close();
   }
