@@ -1292,9 +1292,15 @@ The final cursor represents directory inventory. For a foreign logical Everythin
 can separately resolve its active unsafe preparation, the pending job's exact committed copy, and the original
 directory owner's claimed ticket. It releases each snapshot, rereads the job copy, then holds the Source preparation
 again in the Library planner's owner command alongside the complete current RAW capture, account and Collection
-fences. The Source progress row retains the digest and native transaction of that exact pending claim. The claim
-does not allocate a working canonical generation or grant RAW mapping, serving, receiving or fixed participant
-completion. Those stages still need their own native role proofs.
+fences. The Source progress row retains the digest and native transaction of that exact pending claim. The
+planner can then build one private RAW key per turn in the normal working generation. It checks the original at each
+admitted input generation, including the old generation retained by Mapping after header turnover, and reads the
+native Mapping transaction for an affected original. For an unaffected original, it repeats the released Source
+and published control observations and applies Semantic's normal mapping classifier. The Source owner rechecks
+the copied job claim, complete capture, generation and exact plan frontier before committing that key and its
+mapping evidence digest. The working generation stays held by the exact local Source attempt. Foreign RAW
+exhaustion leaves the manifest pending. Serving, receiving and fixed participant completion still require
+their own native role proofs.
 
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page

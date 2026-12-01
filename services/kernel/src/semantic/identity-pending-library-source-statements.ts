@@ -51,7 +51,11 @@ export const pendingLibrarySourceSQL = Object.freeze({
                        'epoch',sealed.epoch,'position',sealed.position::text) AS root_seal,
     c.generation::text,c.sequence::text,c.transaction_id::text AS copy_transaction_id,c.directory_receipt,
     f.terminal::text,f.basis_version::text,f.owner_epoch,f.prearm_sequence::text,
-    f.prearm_transaction_id::text,f.prearm_epoch,f.prearm_position::text
+    f.prearm_transaction_id::text,f.prearm_epoch,f.prearm_position::text,
+    (SELECT jsonb_agg(jsonb_build_object(
+      'home',saved.control_partition,'terminal',saved.terminal,'generation',saved.generation,
+      'version',saved.basis_version::text,'ownerEpoch',saved.owner_epoch
+    ) ORDER BY saved.terminal) FROM saved_inputs saved) AS inputs
   FROM input i
   JOIN semantic.identity_epoch_control control
     ON (control.partition_no,control.pending_job,control.pending_epoch)=(i.home,i.job,i.epoch)
@@ -92,12 +96,13 @@ export const pendingLibrarySourceSQL = Object.freeze({
   retain: `WITH input AS (
     SELECT $1::integer AS home,$2::text AS source_key,$3::text AS scope,$4::uuid AS registration,
            $5::uuid AS job,$6::bigint AS epoch,$7::text AS generation,$8::uuid AS capture,
-           $9::jsonb AS attempt,$10::text AS digest,$11::uuid AS transaction_id
+           $9::jsonb AS attempt,$10::text AS digest,$11::uuid AS transaction_id,$12::boolean AS can_retain
   ), retained AS (
     INSERT INTO semantic.identity_scope_completion AS progress
       (partition_no,source_key,scope_id,registration,job_id,job_epoch,source_generation,capture_id,attempt,
        library_pending_claim_digest,library_pending_claim_transaction_id)
     SELECT home,source_key,scope,registration,job,epoch,generation,capture,attempt,digest,transaction_id FROM input
+    WHERE can_retain
     ON CONFLICT(partition_no,source_key,scope_id,registration,job_id,job_epoch) DO UPDATE
       SET library_pending_claim_digest=excluded.library_pending_claim_digest,
           library_pending_claim_transaction_id=excluded.library_pending_claim_transaction_id

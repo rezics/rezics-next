@@ -23,8 +23,14 @@ JOIN semantic.identity_epoch_prearm_directory d
  AND d.cancel_sequence=0 AND d.cancelled_transaction_id IS NULL
  AND d.sequence=i.final_sequence AND d.sealed_transaction_id=i.final_transaction
 JOIN semantic.identity_epoch_group g
-  ON (g.partition_no,g.terminal,g.generation,g.version,g.owner_epoch,g.pending_job,g.pending_epoch)
-     =(i.home,i.terminal,i.generation,i.basis_version,i.owner_epoch,i.job,i.epoch)
+  ON (g.partition_no,g.terminal,g.owner_epoch,g.pending_job,g.pending_epoch)
+     =(i.home,i.terminal,i.owner_epoch,i.job,i.epoch)
+ AND ((g.generation,g.version)=(i.generation,i.basis_version)
+      OR (g.generation<>i.generation AND g.version-i.basis_version=1 AND EXISTS (
+        SELECT 1 FROM semantic.identity_epoch_mapping_generation old_generation
+        WHERE (old_generation.partition_no,old_generation.generation,old_generation.job_id,old_generation.terminal)
+              =(i.home,i.generation,i.job,i.terminal)
+      )))
 JOIN semantic.identity_epoch_prearm_bridge b
   ON (b.partition_no,b.generation,b.job_id,b.job_epoch,b.scope_digest,b.terminal,b.basis_version,b.owner_epoch)
      =(i.home,i.generation,i.job,i.epoch,i.scope_digest,i.terminal,i.basis_version,i.owner_epoch)
