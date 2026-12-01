@@ -28,7 +28,7 @@ On-demand provider acquisition through the CLI and the catalogue Source reader a
   its local read failure through its existing review controller. No file or command is sent on a local read failure.
 - `ImportReviewHeader` gives all personal review pages a named stage and an announced, focusable window
   summary. The caller retains its count, coordinate and selected effects. `ImportTargetById` serves Bangumi,
-  AniList and MyAnimeList where manual matching is admitted. VNDB reads the exact search selection. Goodreads
+  AniList and MyAnimeList where manual matching is admitted, including the independent AniList label review. VNDB reads the exact search selection. Goodreads
   offers only Editions from its preview.
 - `ImportJourney`, `ImportDetails`, `ImportPageNavigation` and `ImportPageReadRecovery` are the existing shared
   stage indicator, evidence disclosure and bounded review navigation. Goodreads, Bangumi, AniList and MAL keep
@@ -47,7 +47,7 @@ retry. The MyAnimeList mounted test covers local read failure and a successful r
 mounted AniList, Bangumi, MyAnimeList and VNDB suites and the provider review results and Context-choice suites.
 Check the Goodreads and MyAnimeList page stories at phone390 and desktop1280 for file drop, review focus and
 confirmation and the official Evidence, Partial Results and Person Comparison stories for narrow-screen evidence and
-recovery. Use the same published revision for both threads of evidence.
+recovery. The integration owner schedules these checks once against the combined source revision.
 
 Before the local memory stop, Goodreads passed 7 tests. A clean baseline at `fb3b7ebcb2989` reproduced the AniList
 score-format control fixture failure, Bangumi expired-evidence fixture failure, MyAnimeList missing
