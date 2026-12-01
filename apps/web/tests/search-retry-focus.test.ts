@@ -18,7 +18,10 @@ const globals = {
   window,
   document: window.document,
   HTMLElement: window.HTMLElement,
+  Element: window.Element,
   Node: window.Node,
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -70,6 +73,7 @@ async function show(
     query?: string;
     session?: string | null;
     readerOwner?: string;
+    kindControls?: boolean;
     onRetry?: () => PromiseLike<unknown> | void;
   },
 ) {
@@ -88,6 +92,7 @@ async function show(
             onRetry: extra?.onRetry ?? (() => {}),
             session: extra?.session ?? null,
             readerOwner: extra?.readerOwner,
+            ...(extra?.kindControls ? { filtersOnly: true, initiallyOpen: true, overlay: true } : {}),
           }),
         ),
       ),
@@ -136,6 +141,25 @@ afterAll(() => {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
     else Reflect.deleteProperty(globalThis, key);
   }
+});
+
+test('Discovery replaces its kind directory with the admitted result page', async () => {
+  const admitted = { ...discoveryExample, kinds: { ...discoveryExample.kinds, next: 'exact-kind-cursor' } };
+  const ready = (pageValue: typeof admitted) => page({ status: 'ready' }, { status: 'ready', page: pageValue });
+  const more = () => [...host.querySelectorAll('button')].find((button) => button.textContent === 'More types');
+  const controls = { kindControls: true };
+  await show(ready(admitted), controls);
+  const first = more();
+  expect(first).toBeDefined();
+
+  await show(ready(structuredClone(admitted)), controls);
+  expect(more() === first).toBe(true);
+
+  // A new result page can carry the same directory window and native checkpoint.
+  await show(ready({ ...admitted, hits: admitted.hits.slice(1) }), controls);
+  expect(more()).toBeDefined();
+  expect(first?.isConnected).toBe(false);
+  expect(more() === first).toBe(false);
 });
 
 test('keyboard result Retry restores the current region or surviving action without stealing focus', async () => {
