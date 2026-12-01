@@ -1,7 +1,12 @@
+import {
+  hostedProgressSourceFields,
+  hostedReadingId as id,
+  hostedReadingDigest as digest,
+  hostedReadingBodyLanguage as bodyLanguage,
+} from './hosted-reading-schema.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import type { KernelClock } from '../clock.ts';
@@ -27,20 +32,11 @@ import {
   validateHostedReadingSave,
 } from './hosted-reading.ts';
 import { requireHostedReadingPort } from './hosted-reading-bind.ts';
-import {
-  createPassageBookmarks,
-  PASSAGE_BOOKMARK_LIMIT,
-  PASSAGE_BOOKMARK_NAME_LIMIT,
-} from './passage-bookmarks.ts';
+import { createPassageBookmarks, PASSAGE_BOOKMARK_LIMIT, PASSAGE_BOOKMARK_NAME_LIMIT } from './passage-bookmarks.ts';
 
 const closed = { additionalProperties: false } as const;
-const id = t.String({
-  pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-});
-const digest = t.String({ pattern: '^[0-9a-f]{64}$' });
 const revision = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
 const readPosition = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
-const bodyLanguage = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
 const position = t.Object(
   {
     blockId: t.String({ minLength: 1, maxLength: HOSTED_READING_POSITION_BLOCK_MAX }),
@@ -49,13 +45,7 @@ const position = t.Object(
   closed,
 );
 const address = {
-  catalogueId: id,
-  publicationRevisionId: id,
-  occurrenceId: id,
-  bodyLanguage: t.Optional(bodyLanguage),
-  targetPostId: id,
-  targetRevisionId: id,
-  targetSha256: digest,
+  ...hostedProgressSourceFields,
   documentPosition: t.Union([position, t.Null()]),
 };
 const passageEdition = { catalogueId: id, publicationRevisionId: id };
@@ -305,7 +295,10 @@ export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedR
           set.headers['cache-control'] = 'private, no-store';
           const query = new URL(request.url).searchParams;
           const keys = Object.keys(passageEdition);
-          if ([...query.keys()].some((key) => !keys.includes(key)) || keys.some((key) => query.getAll(key).length !== 1))
+          if (
+            [...query.keys()].some((key) => !keys.includes(key)) ||
+            keys.some((key) => query.getAll(key).length !== 1)
+          )
             throw new ProblemError('invalid_request');
         },
         response: {

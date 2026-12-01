@@ -1,0 +1,99 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useOperation } from '../../kernel/exposure';
+import { startHostedReaderProgress } from '../../library/progress-server';
+import type { HostedProgressSource } from '../../library/hosted-checkpoint-source';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import { useSession } from '../../session/query';
+import type { BookChapterPage } from './source';
+
+type Owner = {
+  viewer: string;
+  subjectId: string;
+  locale: Locale;
+  isCurrent: () => boolean;
+  navigate: (href: string) => void;
+};
+
+export function HostedReaderProgress({ page, ...owner }: Owner & { page: BookChapterPage }) {
+  const session = useSession();
+  const canStart = useOperation('progress_session.create');
+  const requestKey = useRef<string>(undefined);
+  const { publication, selection } = page.address;
+  if (
+    !canStart ||
+    !publication.releaseRevisionId ||
+    session.state !== 'signed-in' ||
+    session.subject !== owner.viewer ||
+    !session.csrfToken
+  )
+    return null;
+  const source: HostedProgressSource = {
+    catalogueId: publication.id,
+    publicationRevisionId: publication.releaseRevisionId,
+    occurrenceId: selection.occurrenceId,
+    ...(selection.bodyLanguage === undefined ? {} : { bodyLanguage: selection.bodyLanguage }),
+    targetPostId: selection.body.postId,
+    targetRevisionId: selection.body.revisionId,
+    targetSha256: selection.body.sha256,
+  };
+  return (
+    <StartProgress
+      key={session.csrfToken}
+      {...owner}
+      source={source}
+      credential={session.csrfToken}
+      requestKey={() => (requestKey.current ??= crypto.randomUUID())}
+    />
+  );
+}
+
+function StartProgress({
+  viewer,
+  subjectId,
+  locale,
+  isCurrent,
+  navigate,
+  credential,
+  source,
+  requestKey,
+}: Owner & { credential: string; source: HostedProgressSource; requestKey: () => string }) {
+  const pending = useRef<AbortController | null>(null);
+  const [state, setState] = useState<'ready' | 'pending' | 'unavailable'>('ready');
+  useLayoutEffect(() => () => pending.current?.abort(), []);
+  const options = { locale };
+
+  async function start() {
+    if (pending.current || !isCurrent()) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setState('pending');
+    try {
+      const result = await startHostedReaderProgress({
+        data: { viewer, subjectId, source, idempotencyKey: requestKey() },
+        headers: { 'X-CSRF-Token': credential },
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || !isCurrent()) return;
+      if (result.ok) {
+        navigate(`/${locale}/library/progress/${encodeURIComponent(result.id)}`);
+        return;
+      }
+      setState('unavailable');
+    } catch {
+      if (!controller.signal.aborted && isCurrent()) setState('unavailable');
+    } finally {
+      pending.current = null;
+    }
+  }
+
+  return (
+    <div className="grid justify-items-start gap-2">
+      <Button type="button" disabled={state === 'pending'} onClick={() => void start()}>
+        {m.library_progress_start_heading({}, options)}
+      </Button>
+      {state === 'unavailable' ? <p role="status">{m.book_reader_progress_unavailable({}, options)}</p> : null}
+    </div>
+  );
+}

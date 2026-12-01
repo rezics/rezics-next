@@ -5,6 +5,7 @@ import {
   parseHostedBookSearch,
   readHostedBookVisit,
 } from '../books/reader/route';
+import { HostedReaderProgress } from '../books/reader/progress';
 import { DownloadedBookChapters } from '../books/reader/downloaded-chapters';
 import { loadOfflineBookVisit, OfflineBookVisitView, useOfflineBookConnectivity } from '../books/reader/native-offline';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -64,7 +65,12 @@ function BookReaderRoute() {
     return (
       <>
         {downloads}
-        <OfflineBookVisitView key={JSON.stringify([locale, id, search])} visit={visit} locale={locale} reload={reload} />
+        <OfflineBookVisitView
+          key={JSON.stringify([locale, id, search])}
+          visit={visit}
+          locale={locale}
+          reload={reload}
+        />
       </>
     );
   const navigation = hostedBookNavigationForRouter(
@@ -72,6 +78,8 @@ function BookReaderRoute() {
     client,
     visit.state === 'ready' ? visit.admission.viewer.kind : 'session',
   );
+  const reader = visit.state === 'ready' ? visit.admission.viewer : null;
+  const subjectId = visit.state === 'ready' ? visit.subjectId : undefined;
   return (
     <>
       {downloads}
@@ -82,6 +90,21 @@ function BookReaderRoute() {
         locale={locale}
         navigate={navigate}
         reload={reload}
+        {...(reader?.kind === 'session' && subjectId
+          ? {
+              renderProgress: (page, isCurrent) => (
+                <HostedReaderProgress
+                  key={JSON.stringify([reader.subject, subjectId, page.address])}
+                  page={page}
+                  viewer={reader.subject}
+                  subjectId={subjectId}
+                  locale={locale}
+                  isCurrent={isCurrent}
+                  navigate={navigate}
+                />
+              ),
+            }
+          : {})}
       />
     </>
   );

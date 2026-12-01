@@ -1,3 +1,5 @@
+import { validateHostedProgressSource } from './hosted-reading-validate.ts';
+import type { HostedProgressSource } from './contract/hosted-reading.ts';
 import { jsonParameter } from '../database/json.ts';
 import {
   consumeSessionWork,
@@ -265,6 +267,7 @@ export async function insertSession(
     last_changed_at: sourceTimes?.lastChangedAt ?? context.time,
     transaction_id: context.transactionId,
     library_profile_pin: acceptedPin,
+    hosted_source: session.hostedSource ?? null,
     additional_measures: (session.additionalMeasures ?? []).map((measure) => ({
       unit: measure.unit,
       amount: null,
@@ -309,9 +312,15 @@ export async function readSessionFact(
   client: Client,
   route: number,
   sessionId: string,
-): Promise<{ session: ProgressSession; pin: LibraryProfilePin | null } | null> {
+): Promise<{ session: ProgressSession; pin: LibraryProfilePin | null; hostedSource?: HostedProgressSource } | null> {
   const row = await sessionReadPlan({ route, session_id: sessionId }).run(queryClient(client));
-  return row ? { session: asSession(row), pin: decodeLibraryProfilePin(row.libraryProfilePin) } : null;
+  return row
+    ? {
+        session: asSession(row),
+        pin: decodeLibraryProfilePin(row.libraryProfilePin),
+        ...(row.hostedSource == null ? {} : { hostedSource: validateHostedProgressSource(row.hostedSource) }),
+      }
+    : null;
 }
 
 export async function readSessionJournal(

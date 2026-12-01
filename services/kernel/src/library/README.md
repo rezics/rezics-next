@@ -57,6 +57,14 @@ Decision: Progress HTTP fixtures build Access through Kernel's post-catalogue fa
 
 Decision: Progress HTTP mode coverage compiles a separate `ex:ProgressHttpSubject` with `fixture.progress-http` admitting scalar `minute`, `chapter` and `volume` with optional totals, cursor `page`, and completed units `volume`, `chapter` and `episode`; mounted Subject creation verifies native initialization, stored session pins identify that release/profile/type, and `schema:Book` remains page-only.
 
+Hosted Book Progress starts through the ordinary private Session command. A caller may supply a single exact
+hosted chapter source. Current Subject access and the Content catalogue association, release, occurrence and
+target metadata are prepared before the owner transaction. The accepted source is stored with the Session,
+participates in start receipt identity, and cannot be changed through record or completion. A full owner point
+read checks that same association and current Content access before supplying the original chapter for reopening.
+A withheld source suppresses the link while leaving the private Progress fact available. Checkpoints retain their
+own position and lifetime.
+
 Decision: mounted private progress reads require an account; anonymous session reads follow the route's 401 contract, while signed-in foreign IDs remain concealed as 404. Each progress HTTP case resets its owned session/log records before asserting exact occurrence pages.
 
 Decision: native Collection preparation consumes Library's `PreparationWorkCapability` and `ScopeWorkCapability`.
