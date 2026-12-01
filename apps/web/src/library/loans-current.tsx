@@ -22,7 +22,7 @@ import { loansFilterCopy } from './loans-filter-copy';
 
 const subscribe = () => () => {};
 const closed: LoansOrigin = { isCurrent: () => false, headers: () => null };
-const operations = ['copy.list', 'copy.create', 'copy.update'] as const;
+const operations = ['copy.list', 'copy.get', 'copy.create', 'copy.update'] as const;
 
 function matches(value: LoansCurrentRead | undefined, subject: string, address: LoansAddress) {
   return (

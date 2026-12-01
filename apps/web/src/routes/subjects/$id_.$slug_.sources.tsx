@@ -15,6 +15,8 @@ import { canonicalRedirect, subjectHref } from '../../subject/subject-href';
 import { sourceObservationSelection } from '../../features/catalogue/source-observation/contract';
 import type { SourceObservationRequest } from '../../features/catalogue/source-observation/contract';
 import { inspectSubjectSourceObservation } from '../../features/catalogue/source-observation/action';
+import { loadSourceUpdates, submitSourceUpdate } from '../../features/catalogue/source-updates-actions';
+import type { SourceUpdateReportsPort } from '../../features/catalogue/source-update-reports';
 import { SUMMARY_VISIT_ADDRESS_BYTE_CAP } from '../../features/pages/subject-summary-reading/visit';
 import { subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 
@@ -147,6 +149,20 @@ function SourcesPresentation({
   const { realm } = search;
   const locale = getLocale();
   const session = useSession();
+  const { id } = Route.useParams();
+  const expectedReader = session.state === 'signed-in' ? session.subject : null;
+  const currentSubject = result.kind === 'ready' && result.page.id === id && !realm && !returnTo;
+  const reports = useMemo<SourceUpdateReportsPort | undefined>(() => {
+    if (!currentSubject || (session.state !== 'signed-out' && !expectedReader)) return undefined;
+    const address = { id, locale, expectedReader: expectedReader ?? null };
+    const read = () => loadSourceUpdates({ data: address, headers: csrfHeaders() });
+    if (!expectedReader) return { read };
+    return {
+      read,
+      write: (input, key) =>
+        submitSourceUpdate({ data: { ...address, expectedReader, input, key }, headers: csrfHeaders() }),
+    };
+  }, [currentSubject, expectedReader, id, locale, session.state]);
   const selection = sourceObservationSelection(search);
   const observation =
     result.kind === 'ready' && selection
@@ -179,6 +195,7 @@ function SourcesPresentation({
       locale={locale}
       {...(returnTo ? { returnTo } : {})}
       {...(observation ? { observation } : {})}
+      {...(reports ? { reports } : {})}
       {...retry}
     />
   );

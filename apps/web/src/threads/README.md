@@ -86,6 +86,18 @@ The generated `BoardPageResponse` and `boards({ id }).page.get` supply each expl
 request. The receiver, scoped author/media projections, action advice and retry/restart contract are documented in
 [Native Board opening receiver](board-opening.md). Native and rendered acceptance remain separate from prepared examples.
 
+## Find discussions on a public Board
+
+The ordinary Board offers a form to find matches in opening posts. A submitted query uses the anonymous native
+Board and Board threads reads. Results show current public threads, including admitted matching pins, in bounded
+windows. Continuing preserves the query and opaque cursor, including when a window has no matches. Restarting
+an invalid cursor keeps the query and the originating page. A result opens the ordinary Thread and carries the
+exact search window and row in its existing Board return address. Search result pages use no-store and noindex.
+
+The mounted Board and Thread return witness covers an older result reached through a sparse first window and
+cursor restart. The native Board query and disclosure contract owns text matching and cursor validity.
+[Mounted witness](../../tests/board-thread-return.test.tsx) · [Native Board HTTP](../../../../services/kernel/test/content/boards-http.test.ts)
+
 ## Board row sharing
 
 Clipboard failures reveal an inline read-only URL field, focus/select it after menu dismissal, and return focus to

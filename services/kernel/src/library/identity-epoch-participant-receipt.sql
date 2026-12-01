@@ -14,6 +14,9 @@ WHERE s.partition_no=$1 AND s.job_id=$2 AND s.job_epoch=$3
   AND (s.frontier->'after'='["directory",16,"admitted-inputs"]'::jsonb
     OR (jsonb_array_length(s.frontier->'after')=8
       AND (s.frontier->'after'->0,s.frontier->'after'->1,s.frontier->'after'->2,s.frontier->'after'->3)
-        =('"directory"'::jsonb,'16'::jsonb,'"admitted-inputs"'::jsonb,'"foreign-follow"'::jsonb)))
+        =('"directory"'::jsonb,'16'::jsonb,'"admitted-inputs"'::jsonb,'"foreign-follow"'::jsonb))
+    OR (jsonb_array_length(s.frontier->'after')=7
+      AND (s.frontier->'after'->0,s.frontier->'after'->1,s.frontier->'after'->2,s.frontier->'after'->3)
+        =('"directory"'::jsonb,'16'::jsonb,'"admitted-inputs"'::jsonb,'"foreign-follow-coverage"'::jsonb)))
 ORDER BY s.native_position,s.transaction_id
 LIMIT 1;
