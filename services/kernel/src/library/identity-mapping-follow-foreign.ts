@@ -35,6 +35,13 @@ import {
   readForeignFollowNewTargetSource,
   type ForeignFollowNewTargetSource,
 } from './identity-foreign-follow-new-target.ts';
+import {
+  acknowledgeForeignFollowNewTarget,
+  readForeignFollowNewAckSource,
+  type ForeignFollowNewAckSource,
+} from './identity-foreign-follow-new-ack.ts';
+import readTerminal from './identity-foreign-follow-terminal-read.sql';
+import createTerminal from './identity-foreign-follow-terminal-create.sql';
 import { withMappingFollowWork as turn } from './identity-mapping-follow-work.ts';
 
 type Picked = {
@@ -64,10 +71,11 @@ type Delivery = {
 type OwnerTurn =
   | 'progress'
   | 'waiting'
-  | IdentityNativeReceipt
+  | { eof: IdentityNativeReceipt; terminal: IdentityNativeReceipt }
   | { old: ForeignFollowOldSource }
   | { nextAccount: ForeignFollowNewSource }
-  | { nextTarget: ForeignFollowNewTargetSource };
+  | { nextTarget: ForeignFollowNewTargetSource }
+  | { nextAck: ForeignFollowNewAckSource };
 
 // One real command per boundary, including Core checkout, callbacks and cleanup.
 // The owner stage reserves one recipient. Reading its current Mapping identity is a point.
@@ -93,8 +101,8 @@ const ownerWork: WorkDimensions = {
 const observedOwnerWork: WorkDimensions = {
   ...selectionWork,
   nativeRows: 44,
-  nativePoints: 37,
-  statements: 20,
+  nativePoints: 39,
+  statements: 22,
   emptySeeks: 18,
 };
 const eofWork: WorkDimensions = {
@@ -213,11 +221,45 @@ export async function advanceForeignLibraryMappingFollows(
           const target = await readForeignFollowNewTargetSource(tx, job, selected.unit, change);
           if (target === false) return noEffect('waiting');
           if (target) return noEffect({ nextTarget: target });
+          const ack = await readForeignFollowNewAckSource(tx, job, selected.unit, change);
+          if (ack === false) return noEffect('waiting');
+          if (ack) return noEffect({ nextAck: ack });
+
+          const deliveryKey = [...ownerKey, saved.transaction_id];
+          const [terminal] = (
+            await tx.query<{
+              delivery_transaction_id: string;
+              epoch: number | null;
+              position: string | null;
+              transaction_id: string | null;
+            }>(readTerminal.sql, deliveryKey)
+          ).rows;
+          if (!terminal) {
+            const recorded = await tx.query(createTerminal.sql, [...deliveryKey, transactionId]);
+            if (recorded.rowCount !== 1) return noEffect('waiting');
+            recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
+            return { value: 'progress', events: [effect(job, owner)] };
+          }
+          if (
+            terminal.delivery_transaction_id !== saved.transaction_id ||
+            !terminal.epoch ||
+            !terminal.position ||
+            !terminal.transaction_id
+          )
+            return noEffect('waiting');
           return noEffect({
-            partition: owner,
-            epoch: saved.epoch!,
-            position: BigInt(saved.position!),
-            transactionId: saved.transaction_id!,
+            eof: {
+              partition: owner,
+              epoch: saved.epoch!,
+              position: BigInt(saved.position!),
+              transactionId: saved.transaction_id!,
+            },
+            terminal: {
+              partition: owner,
+              epoch: terminal.epoch,
+              position: BigInt(terminal.position),
+              transactionId: terminal.transaction_id,
+            },
           });
         }
 
@@ -279,10 +321,12 @@ export async function advanceForeignLibraryMappingFollows(
     return retainForeignFollowNewAccount(pool, job, applied.value.nextAccount, source);
   if ('nextTarget' in applied.value) return applyForeignFollowNewTarget(pool, job, applied.value.nextTarget, source);
 
-  // Only a separately committed owner EOF is eligible for the job-home duplicate suppressor.
-  const eof = applied.value;
+  if ('nextAck' in applied.value) return acknowledgeForeignFollowNewTarget(pool, job, applied.value.nextAck, source);
+
+  // The exact owner EOF and later terminal disposition were independently committed.
+  const { eof, terminal } = applied.value;
   const observed = await turn(source, eofWork, () =>
-    run(pool, { partition: home, deadline }, async (tx) => {
+    run(pool, { partition: home, deadline }, async (tx, { transactionId }) => {
       const saved = await tx.query(copyEof.sql, [
         ...key,
         selected.unit,
@@ -291,8 +335,14 @@ export async function advanceForeignLibraryMappingFollows(
         eof.epoch,
         eof.position.toString(),
         eof.transactionId,
+        terminal.epoch,
+        terminal.position.toString(),
+        terminal.transactionId,
+        transactionId,
       ]);
-      return saved.rowCount === 1 ? { value: true, events: [effect(job, home)] } : noEffect(false);
+      if (saved.rowCount !== 1) return noEffect(false);
+      recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
+      return { value: true, events: [effect(job, home)] };
     }),
   );
   return observed?.value ?? false;
