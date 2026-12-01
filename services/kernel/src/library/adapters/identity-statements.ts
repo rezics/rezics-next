@@ -1,6 +1,7 @@
 /** Identity SQL catalog. Core owns arithmetic; composition binds this catalog to the application. */
 
 import { memoizedValue } from '../../memoized.ts';
+import { LIBRARY_ADMITTED_DIRECTORY_METADATA } from '../contract/identity-admitted-directory-bounds.ts';
 import type { IdentityNativeCatalog, IdentitySqlWork } from '../contract/index.ts';
 import { libraryIdentitySQL } from '../identity-native-planner-statements.ts';
 import { libraryAdmittedDirectorySQL } from '../identity-admitted-directory-statements.ts';
@@ -68,12 +69,20 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
       resultBytes,
       ...extra,
     });
+  const metadata = LIBRARY_ADMITTED_DIRECTORY_METADATA;
+  const released = {
+    nativeRows: 17,
+    nativePoints: 15,
+    identityMetadataRows: metadata.releasedPage,
+    emptySeeks: 15,
+    resultBytes: 640,
+  };
   return Object.freeze({
     libraryAdmittedDirectoryCheckpoint: {
       sql: libraryAdmittedDirectorySQL.checkpoint,
       nativeRows: 5,
       nativePoints: 5,
-      identityMetadataRows: 5,
+      identityMetadataRows: metadata.checkpoint,
       emptySeeks: 5,
       resultBytes: 2304,
     },
@@ -81,7 +90,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
       sql: libraryAdmittedDirectorySQL.inputs,
       nativeRows: 3,
       nativePoints: 1,
-      identityMetadataRows: 3,
+      identityMetadataRows: metadata.inputs,
       emptySeeks: 1,
       resultBytes: 1536,
     },
@@ -98,24 +107,24 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
       sql: libraryAdmittedDirectorySQL.jobSeal,
       nativeRows: 5,
       nativePoints: 5,
-      identityMetadataRows: 5,
+      identityMetadataRows: metadata.jobSeal,
       emptySeeks: 5,
       resultBytes: 384,
     },
     libraryAdmittedDirectoryReleasedPage: {
       sql: libraryAdmittedDirectorySQL.releasedPage,
-      nativeRows: 17,
-      nativePoints: 15,
-      identityMetadataRows: 17,
-      emptySeeks: 15,
-      resultBytes: 640,
+      ...released,
       candidateKeys: 1,
+    },
+    libraryAdmittedDirectoryReleasedEOF: {
+      sql: libraryAdmittedDirectorySQL.releasedEOF,
+      ...released,
     },
     libraryAdmittedDirectoryCopy: {
       sql: libraryAdmittedDirectorySQL.copy,
       nativeRows: 3,
       nativePoints: 3,
-      identityMetadataRows: 3,
+      identityMetadataRows: metadata.copy,
       emptySeeks: 3,
       resultBytes: 128,
     },
@@ -123,7 +132,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
       sql: libraryAdmittedDirectorySQL.insert,
       nativeRows: 3,
       nativePoints: 3,
-      identityMetadataRows: 3,
+      identityMetadataRows: metadata.insert,
       emptySeeks: 1,
       resultBytes: 64,
     },

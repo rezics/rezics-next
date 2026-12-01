@@ -1,3 +1,4 @@
+import { LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS } from './contract/identity-admitted-directory-bounds.ts';
 import page from './identity-admitted-directory-page.sql';
 import releasedPage from '../semantic/identity-epoch-pending-directory-page.sql';
 
@@ -28,7 +29,7 @@ export const libraryAdmittedDirectorySQL = Object.freeze({
   inputs: `SELECT terminal::text,generation::text,basis_version::text,control_partition,owner_epoch,
     prearm_sequence::text,prearm_transaction_id::text,prearm_epoch,prearm_position::text
     FROM semantic.identity_epoch_input WHERE (partition_no,job_id)=($1,$2)
-    ORDER BY terminal LIMIT 3`,
+    ORDER BY terminal LIMIT ${LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS + 1}`,
   jobSeal: `SELECT j.recorded_transaction_id::text AS transaction_id,j.scope_digest,
     jsonb_build_object('partition',j.partition_no,'transactionId',c.transaction_id,'epoch',c.epoch,'position',c.position::text) AS seal
     FROM semantic.identity_epoch_job j
@@ -47,6 +48,14 @@ export const libraryAdmittedDirectorySQL = Object.freeze({
     FOR SHARE OF j,s,c,p`,
   page: page.sql,
   releasedPage: releasedPage.sql,
+  // Pin the terminal sentinel inside the native proof and keep its durable digest.
+  releasedEOF: `WITH released_eof AS (
+    ${releasedPage.sql.replace(/;\s*$/, '')}
+    AND i.sequence=i.final_sequence AND page.original IS NULL AND v.source_receipt IS NULL
+  )
+  SELECT page_id,true AS empty,disposition_transaction_id,disposition_epoch,disposition_position,
+         NULL::jsonb AS source_receipt,digest
+  FROM released_eof`,
   copy: `SELECT c.transaction_id::text AS copy_transaction_id
     FROM semantic.identity_epoch_prearm_custody c
     JOIN semantic.identity_epoch_native_commit n
