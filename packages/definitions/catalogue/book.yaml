@@ -24,6 +24,7 @@ classes:
       - stylisticallyComparableTo
       - representativeEdition
       - author
+      - character
       - abstract
       - openLibraryId
       - bangumiSubjectId

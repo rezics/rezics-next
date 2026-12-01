@@ -1,6 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import synopsis from './book-synopsis.json';
+import { catalogueStressSubjects, isCatalogueStressSubject } from './book-catalogue-stress';
 import recordedDefinitions from '../recorded/definitions-release.json';
 
 /** Invented bibliography shared by the real-page showcase and its transport. */
@@ -311,6 +312,7 @@ export const bookSubjects: Subject[] = [
   long,
   subject(bookId(20), 'skos:Concept', 'Literary fantasy'),
   subject(bookId(21), 'skos:Concept', 'Memory and belonging'),
+  ...catalogueStressSubjects(digest),
 ];
 export const bookSubjectMap = new Map(bookSubjects.map((item) => [item.id, item]));
 /** Keep Book page property and qualifier names available through the page's existing related-label fallback. */
@@ -340,7 +342,13 @@ export const isBookShowcase = (id: string | undefined) => id !== undefined && bo
 export function bookSummary(id: string, locale = 'en'): LabelledSummary {
   const item = bookSubjectMap.get(id)!;
   const language = item.labels[locale] ? locale : 'en';
-  const creativeWork = ['schema:Book', 'schema:BookSeries', 'bf:Instance'].includes(item.type);
+  const creativeWork = [
+    'schema:Book',
+    'schema:BookSeries',
+    'bf:Instance',
+    'schema:ComicSeries',
+    'schema:PublicationVolume',
+  ].includes(item.type);
   return {
     id,
     type: item.type,
@@ -348,7 +356,7 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
     label: { value: item.labels[language]!, language },
     creativeWork,
     cover:
-      creativeWork && id !== bookSparse.id
+      creativeWork && id !== bookSparse.id && !isCatalogueStressSubject(id)
         ? {
             media: bookId(70 + (item.type === 'bf:Instance' ? 1 : item.type === 'schema:BookSeries' ? 2 : 0)),
             width: 640,

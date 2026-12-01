@@ -15,6 +15,7 @@ import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { BookStory, atView, bookReady, tabs } from '../../support/book-showcase-story';
+import { ClassicBookStory, classicBookReady } from '../../support/classic-book-story';
 import { pageReady } from '../../page';
 import { chooseSelectValue, expectSelectValue } from '../../select-option';
 
@@ -26,7 +27,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'An invented, comprehensive bibliography combining characteristics of several books. All names, editions, community writing and cover artwork are synthetic interface fixtures, using the current API, definitions and viewer contracts; they are not recorded responses or native API acceptance. The real application shell, Book composition and router serve the complete visit. The Contents view uses three synthetic catalogue Parts with five interludes each; those rows contain no hosted chapter text, which remains in the Hosted Book Reader. Explore every tab, open an edition or series, and use browser Back/Forward. Review entries stay at their named state until you act. Interaction entries run scripted journeys with the same controls and fixtures. Use shared Locale, Theme and phone390/desktop1280 globals on every entry.',
+          'The classics use sourced bibliographic facts and characters. Community activity and scores are authored Storybook examples. The Atlas of Borrowed Days and its editions are invented interaction fixtures. Both use the current API, definitions and viewer contracts. The real application shell, Book composition and router serve the complete visit. The Contents view uses three synthetic catalogue Parts with five interludes each; those rows contain no hosted chapter text, which remains in the Hosted Book Reader. Explore every tab, open an edition or series, and use browser Back/Forward. Review entries stay at their named state until you act. Interaction entries run scripted journeys with the same controls and fixtures. Use shared Locale, Theme and phone390/desktop1280 globals on every entry.',
       },
     },
   },
@@ -49,6 +50,8 @@ const supportedViews: View[] = [
 
 async function visit(context: Context, view: View) {
   const link = tabs(context.canvasElement).querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
+  const overflow = link.closest('details');
+  if (overflow && !overflow.open) await userEvent.click(overflow.querySelector('summary')!);
   await userEvent.click(link);
   await atView(context, view);
 }
@@ -58,17 +61,33 @@ async function historyTo(context: Context, direction: 'back' | 'forward', view: 
 }
 
 export const RichMember: Story = {
-  name: 'Book · member',
-  render: () => <BookStory />,
-  play: bookReady,
+  name: 'Dream of the Red Chamber · member',
+  render: () => <ClassicBookStory />,
+  play: classicBookReady(),
 };
 export const RichSignedOut: Story = {
-  name: 'Book · signed out',
-  render: () => <BookStory member={false} />,
-  play: async (context) => {
-    await bookReady(context);
-    await expect(within(context.canvasElement).queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
-  },
+  name: 'Dream of the Red Chamber · signed out',
+  render: () => <ClassicBookStory member={false} />,
+  play: classicBookReady(undefined, false),
+};
+export const DreamOfTheRedChamber: Story = {
+  name: 'Dream of the Red Chamber',
+  render: () => <ClassicBookStory member={false} />,
+  play: classicBookReady(undefined, false),
+};
+export const WarAndPeace: Story = {
+  name: 'War and Peace',
+  render: () => <ClassicBookStory book="war-and-peace" />,
+  play: classicBookReady('war-and-peace'),
+};
+export const LesMiserables: Story = {
+  name: 'Les Misérables',
+  render: () => <ClassicBookStory book="les-miserables" />,
+  play: classicBookReady('les-miserables'),
+};
+export const Ulysses: Story = {
+  render: () => <ClassicBookStory book="ulysses" />,
+  play: classicBookReady('ulysses'),
 };
 export const Editions: Story = {
   render: () => <BookStory view="editions" />,
@@ -80,16 +99,16 @@ export const Editions: Story = {
   },
 };
 export const Contents: Story = {
-  render: () => <BookStory view="contents" />,
+  render: () => <ClassicBookStory view="contents" />,
   play: async (context) => {
     await atView(context, 'contents');
-    const canvas = within(context.canvasElement);
-    await expect(await canvas.findByRole('link', { name: bookParts[0]!.labels.en! })).toBeVisible();
-    await expect(await canvas.findByRole('link', { name: bookParts[1]!.labels.en! })).toBeVisible();
+    const outline = context.canvasElement.querySelector('[data-slot="literary-window"]');
+    await expect(outline).toBeVisible();
+    await expect(outline?.querySelectorAll('li[data-statement-id]')).toHaveLength(12);
   },
 };
 export const Characters: Story = {
-  render: () => <BookStory view="characters" />,
+  render: () => <ClassicBookStory view="characters" />,
   play: (context) => atView(context, 'characters'),
 };
 export const Credits: Story = {
@@ -101,11 +120,11 @@ export const Relations: Story = {
   play: (context) => atView(context, 'relations'),
 };
 export const Reviews: Story = {
-  render: () => <BookStory view="reviews" />,
+  render: () => <ClassicBookStory view="reviews" />,
   play: async (context) => {
     await atView(context, 'reviews');
     await expect(
-      await within(context.canvasElement).findByRole('link', { name: 'A city worth getting lost in' }),
+      await within(context.canvasElement).findByRole('link', { name: 'A family seen from inside its household' }),
     ).toBeVisible();
   },
 };

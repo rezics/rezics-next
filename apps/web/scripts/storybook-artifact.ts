@@ -203,6 +203,7 @@ export async function readStorybookArtifactIdentity(
     'apps/web/.storybook',
     'apps/web/src',
     'apps/web/public',
+    'fixtures/literature',
     'apps/auth/src',
   ]) {
     const absolute = join(root, path);

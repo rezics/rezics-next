@@ -101,8 +101,16 @@ export function ReadingOverviewRoot({ children }: { children?: ReactNode }) {
 }
 
 export function ReadingOverviewSections({ children }: { children?: ReactNode }) {
+  const domain = useContext(ReadingDomainContext);
   return (
-    <div data-slot="reading-overview-sections" className="min-w-0 space-y-8 border-t border-border pt-8 sm:space-y-10">
+    <div
+      data-slot="reading-overview-sections"
+      className={
+        domain === 'book'
+          ? 'min-w-0 space-y-9 sm:space-y-11'
+          : 'min-w-0 space-y-8 border-t border-border pt-8 sm:space-y-10'
+      }
+    >
       {children}
     </div>
   );

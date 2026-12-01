@@ -95,6 +95,8 @@ import { CompositionRender, type PageDocument } from './render';
 import { linkClass, linkColor, PlainLink, spoilerLevel, type PageLink } from './shared';
 import { ViewTabs, viewNavigationHref, type ViewTabLabels } from './view-tabs';
 import { ReadingCommunity } from './reading-community';
+import { SubjectPurchaseSlot } from './subject-slots';
+import { BookContentsFormats } from './book-contents-formats';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
   SubjectCommunityContext,
@@ -107,7 +109,7 @@ import { ContextNavigation, contextHref } from './context-navigation';
 import { candidateContext } from '../../subject/candidates';
 import { subjectVisitReturn, withSubjectVisitReturn, zoneVisitReturn } from './subject-visit-navigation';
 import { MangaReaderEntry } from './work-reading-binding';
-import { isMangaReaderType } from '../catalogue/manga-reader/model';
+import { isMangaReaderType, mangaReaderWindowScope } from '../catalogue/manga-reader/model';
 import { mangaReaderAddress } from '../catalogue/manga-reader/navigation';
 import type { WorkFranchiseReadingProps, WorkFranchiseSelection } from './showcase-work';
 import { WorkFranchiseOverview } from './showcase-work/overview';
@@ -489,6 +491,7 @@ export function SubjectPage({
   curation,
   connections,
   subjectLabel,
+  detailIdentity,
   framed = false,
   verification,
   fileSource,
@@ -512,6 +515,8 @@ export function SubjectPage({
   connections?: ReactNode;
   /** The current frame's label for list-only documents that do not repeat the subject read. */
   subjectLabel?: string;
+  /** The guarded Overview supplies identity when a literary detail document reads only lists. */
+  detailIdentity?: ReturnType<typeof subjectBody>;
   /** The containing view already renders the subject's identity. */
   framed?: boolean;
   /** One validated file identity carried by a disclosed same-locale return link. */
@@ -568,15 +573,23 @@ export function SubjectPage({
       })
     : undefined;
   const visitReturn = subjectVisitReturn(returnTo, locale);
-  const mangaSubject = read && !page.account && isMangaReaderType(read.subject.type) ? read.subject : undefined;
-  const literaryCatalogue = read && page.catalogue?.type === read.subject.type ? page.catalogue : undefined;
+  const bookRead =
+    read ??
+    ((view === 'contents' || view === 'editions') &&
+    detailIdentity?.subject.id === page.subject &&
+    (!page.context || detailIdentity.subject.context === page.context.id)
+      ? detailIdentity
+      : undefined);
+  const mangaSubject =
+    bookRead && !page.account && isMangaReaderType(bookRead.subject.type) ? bookRead.subject : undefined;
+  const literaryCatalogue = bookRead && page.catalogue?.type === bookRead.subject.type ? page.catalogue : undefined;
   const literaryDefinitions = literaryCatalogue?.state === 'released' ? literaryCatalogue.definitions : undefined;
   const literarySubject =
-    read &&
+    bookRead &&
     !page.account &&
-    (literaryReaderType(read.subject.type, read.summary?.types) ||
-      literaryGrain(read.subject.type, literaryDefinitions))
-      ? read.subject
+    (literaryReaderType(bookRead.subject.type, bookRead.summary?.types) ||
+      literaryGrain(bookRead.subject.type, literaryDefinitions))
+      ? bookRead.subject
       : undefined;
   const literaryReturn = literarySubject
     ? literaryAddress({
@@ -1113,7 +1126,13 @@ export function SubjectPage({
             ).href,
         }
       : undefined;
-  const bar = viewNavigation ? <ViewTabs {...viewNavigation} active={view} /> : null;
+  const bar = viewNavigation ? (
+    <ViewTabs
+      {...viewNavigation}
+      active={view}
+      book={!!literarySubject || !!mangaSubject || read?.subject.type === 'schema:Book'}
+    />
+  ) : null;
   const invite =
     overview && invitation && hasOnlyTitle(page) ? (
       <Empty data-slot="invitation" className="border p-6">
@@ -1131,8 +1150,22 @@ export function SubjectPage({
       const owned = literaryWindows(profileRelationWindows(page, { includeAliases: true }), literaryDefinitions);
       return literaryDetailDocument(selectedDocument, new Set(owned.map(({ node }) => node)));
     }
+    if (mangaSubject && view === 'contents') {
+      const owned = mangaReaderWindowScope(profileRelationWindows(page), relations ?? EMPTY_RELATION_DEFINITIONS, view);
+      return literaryDetailDocument(selectedDocument, new Set(owned.map(({ node }) => node)));
+    }
     return selectedDocument;
-  }, [readingOverview, readingDomain, selectedDocument, literarySubject, literaryDefinitions, view, page]);
+  }, [
+    readingOverview,
+    readingDomain,
+    selectedDocument,
+    literarySubject,
+    literaryDefinitions,
+    mangaSubject,
+    view,
+    page,
+    relations,
+  ]);
   const CompositionRoot = readingOverview ? BookOverviewRoot : PageRoot;
   const composition = overview && !framed ? splitHeaderDocument(renderedDocument) : { remaining: renderedDocument };
   const readingParts = useMemo(() => readingOverviewParts(composition.remaining), [composition.remaining]);
@@ -1267,6 +1300,52 @@ export function SubjectPage({
       ) : null}
     </>
   );
+  const literaryReading =
+    literarySubject && ((!bookOverview && overview) || view === 'contents' || view === 'editions') ? (
+      <LiteraryReaderEntry
+        work={literarySubject}
+        related={bookRead!.related}
+        source={page}
+        locale={locale}
+        context={page.context}
+        definitions={literaryDefinitions}
+        descriptorState={literaryCatalogue?.state}
+        digest={literaryDefinitions ? literaryCatalogue?.digest : undefined}
+        directions={literaryDefinitions ? literaryCatalogue?.directions : undefined}
+        windows={profileRelationWindows(page, { includeAliases: true })}
+        reader={reader ?? defaultReader}
+        view={view}
+        compactContents={view === 'contents'}
+        {...(realm !== undefined ? { realm } : {})}
+        continuation={page.continuation}
+        selectedNode={selectedNode}
+        selectedStreamProperty={selectedStreamProperty}
+        selectedStreamDirection={selectedStreamDirection}
+        viewer={page.requestedReader ?? null}
+      />
+    ) : null;
+  const mangaReading =
+    mangaSubject && (view === 'overview' || view === 'contents' || view === 'editions') ? (
+      <MangaReaderEntry
+        source={page}
+        subject={mangaSubject}
+        label={subjectPageTitle(page, locale)}
+        locale={locale}
+        view={view}
+        context={page.context?.id ?? mangaSubject.context ?? null}
+        {...(realm !== undefined ? { realm } : {})}
+        continuation={page.continuation}
+        viewer={page.requestedReader ?? null}
+        admission={readingAdmission}
+        {...(currentHref !== undefined ? { currentHref } : {})}
+        release={page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined}
+        propertyLabels={page.catalogue?.state === 'released' ? page.catalogue.definitions?.properties : undefined}
+        definitions={relations ?? EMPTY_RELATION_DEFINITIONS}
+        windows={profileRelationWindows(page)}
+        reader={reader ?? defaultReader}
+        link={ContextLink}
+      />
+    ) : null;
   const afterHeader = overview ? (
     <>
       {bar}
@@ -1337,7 +1416,7 @@ export function SubjectPage({
                   headerActions: (
                     <>
                       {renderedActions}
-                      {citationExport}
+                      {!bookOverview && citationExport}
                     </>
                   ),
                 })}
@@ -1380,28 +1459,35 @@ export function SubjectPage({
                       </h1>
                     </header>
                   )}
-                  {literarySubject && ((!bookOverview && overview) || view === 'contents' || view === 'editions') ? (
-                    <LiteraryReaderEntry
-                      work={literarySubject}
-                      related={read!.related}
-                      source={page}
+                  {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
+                    <BookContentsFormats
+                      key={JSON.stringify([bookRead.subject.id, page.context?.id, realm, readingAdmission])}
+                      subjectId={bookRead.subject.id}
                       locale={locale}
-                      context={page.context}
-                      definitions={literaryDefinitions}
-                      descriptorState={literaryCatalogue?.state}
-                      digest={literaryDefinitions ? literaryCatalogue?.digest : undefined}
-                      directions={literaryDefinitions ? literaryCatalogue?.directions : undefined}
-                      windows={profileRelationWindows(page, { includeAliases: true })}
-                      reader={reader ?? defaultReader}
-                      view={view}
-                      {...(realm !== undefined ? { realm } : {})}
-                      continuation={page.continuation}
-                      selectedNode={selectedNode}
-                      selectedStreamProperty={selectedStreamProperty}
-                      selectedStreamDirection={selectedStreamDirection}
-                      viewer={page.requestedReader ?? null}
-                    />
-                  ) : null}
+                      onlineFirst={
+                        (bookRead.subject.type === 'schema:Book' ||
+                          bookRead.subject.type === 'schema:PublicationVolume') &&
+                        profileRelationWindows(page).every(
+                          ({ status, rows, next }) => status === 200 && rows.length === 0 && !next,
+                        )
+                      }
+                      kind={
+                        mangaSubject
+                          ? 'manga'
+                          : literaryGrain(bookRead.subject.type, literaryDefinitions) === 'series'
+                            ? 'series'
+                            : 'book'
+                      }
+                    >
+                      {literaryReading}
+                      {mangaReading}
+                    </BookContentsFormats>
+                  ) : (
+                    <>
+                      {literaryReading}
+                      {mangaReading}
+                    </>
+                  )}
                   {overview && read && !page.account && recipeReading ? (
                     <PublicationOverlayView
                       reading={{ kind: 'recipe', fields: recipeReading.fields }}
@@ -1455,29 +1541,6 @@ export function SubjectPage({
                       {...(reader && reader !== defaultReader ? { readerSpoiler: reader.spoilerLevel } : {})}
                       link={ContextLink}
                       {...(onWorkContinue ? { onContinue: onWorkContinue } : {})}
-                    />
-                  ) : null}
-                  {mangaSubject && (view === 'overview' || view === 'contents' || view === 'editions') ? (
-                    <MangaReaderEntry
-                      source={page}
-                      subject={mangaSubject}
-                      label={subjectPageTitle(page, locale)}
-                      locale={locale}
-                      view={view}
-                      context={page.context?.id ?? mangaSubject.context ?? null}
-                      {...(realm !== undefined ? { realm } : {})}
-                      continuation={page.continuation}
-                      viewer={page.requestedReader ?? null}
-                      admission={readingAdmission}
-                      {...(currentHref !== undefined ? { currentHref } : {})}
-                      release={page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined}
-                      propertyLabels={
-                        page.catalogue?.state === 'released' ? page.catalogue.definitions?.properties : undefined
-                      }
-                      definitions={relations ?? EMPTY_RELATION_DEFINITIONS}
-                      windows={profileRelationWindows(page)}
-                      reader={reader ?? defaultReader}
-                      link={ContextLink}
                     />
                   ) : null}
                   {visitReturn && !framed ? (
@@ -1661,15 +1724,6 @@ export function SubjectPage({
                               components={pageComponents(framed)}
                               root={CompositionRoot}
                             />
-                            {literarySubject && (
-                              <LiteraryOverviewGaps
-                                work={literarySubject}
-                                related={read!.related}
-                                catalogue={page.catalogue}
-                                reader={reader ?? defaultReader}
-                                locale={locale}
-                              />
-                            )}
                             {domainReading}
                             {read && (
                               <WorkRatingSourcesProvider
@@ -1702,6 +1756,7 @@ export function SubjectPage({
                                 {...viewNavigation}
                                 community={page.community}
                                 queryKey={communityQueryKey}
+                                withoutReviews={bookOverview}
                               />
                             )}
                             {literarySubject && (
@@ -1714,7 +1769,7 @@ export function SubjectPage({
                                 locale={locale}
                                 context={page.context}
                                 realm={realm}
-                                views={(tabs ?? []).map(({ view }) => view)}
+                                views={(tabs ?? []).map(({ view }) => view).filter((view) => view !== 'contents')}
                               />
                             )}
                           </BookOverviewSections>
@@ -1734,6 +1789,23 @@ export function SubjectPage({
                   )}
                   {readingLayout ? (
                     <ReadingOverviewTools locale={locale}>
+                      {bookOverview && citationExport}
+                      {bookOverview && read && (
+                        <SubjectPurchaseSlot
+                          context={{ subjectId: read.subject.id, subjectType: read.subject.type, locale }}
+                          region="private"
+                        />
+                      )}
+                      {literarySubject && (
+                        <LiteraryOverviewGaps
+                          work={literarySubject}
+                          related={read!.related}
+                          catalogue={page.catalogue}
+                          reader={reader ?? defaultReader}
+                          locale={locale}
+                        />
+                      )}
+
                       {overviewTags}
                       {contextAndNames}
                       {editorialActions}

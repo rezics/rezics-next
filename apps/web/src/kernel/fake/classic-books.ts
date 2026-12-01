@@ -1,0 +1,450 @@
+import {
+  PAGE_GLOBAL_CONTEXT,
+  definedViews,
+  planReads,
+  platformRegistry,
+  profileDigest,
+  resolveView,
+  type PageContinuation,
+  type PresentationProfile,
+  type View,
+} from '@rezics/composition';
+import profileJson from '@rezics/composition/profiles/platform.json';
+import type { KernelClient } from '@rezics/client';
+import { fromPlainText, serializeDocument } from '@rezics/document';
+import type { SubjectPageData } from '../../features/pages/subject';
+import type { CommunityKind } from '../../features/pages/subject-community';
+import type { FakeRoute } from '../fake-modules';
+import {
+  classicBookDefinitions,
+  classicBooks,
+  classicFixtureId,
+  classicRelationRows,
+  classicSubjectRead,
+  classicSummary,
+  isClassicBookSubject,
+} from '../fixtures/classic-books';
+import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
+import { authoredReadingPage } from './thread-reading-page';
+import { storyViewerId } from './identities';
+import { recordedBookState } from './library-entry-states';
+
+const profile = profileJson as PresentationProfile;
+const { digest, release } = classicBookDefinitions;
+const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
+const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
+
+type AuthoredDocument = NonNullable<
+  Awaited<ReturnType<ReturnType<KernelClient['documents']>['get']>>['data']
+>['document'];
+const synopsisSources = classicBooks.flatMap((work) =>
+  Object.entries(work.synopsis).map(([language, text], index) => ({
+    id: classicFixtureId(work.id, 400 + index),
+    candidateId: classicFixtureId(work.id, 420 + index),
+    work,
+    language,
+    text,
+  })),
+);
+const synopsisCache = new Map<string, Promise<AuthoredDocument>>();
+
+function synopsisDocument(source: (typeof synopsisSources)[number]): Promise<AuthoredDocument> {
+  const known = synopsisCache.get(source.id);
+  if (known) return known;
+  const document = (async (): Promise<AuthoredDocument> => {
+    const body = fromPlainText(source.text, 'blocks');
+    const bytes = new TextEncoder().encode(serializeDocument(body));
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return {
+      id: source.id,
+      subjectId: source.work.id,
+      candidateId: source.candidateId,
+      revision: 1,
+      origin: 'account',
+      author: communityAuthor.id,
+      licence: 'CC0-1.0',
+      language: source.language,
+      digest: Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join(''),
+      availability: 'available',
+      body,
+    };
+  })();
+  synopsisCache.set(source.id, document);
+  return document;
+}
+
+async function pageSubjectRead(id: string, locale: string, context?: string) {
+  const read = classicSubjectRead(id, locale, context);
+  const sources = synopsisSources.filter((source) => source.work.id === id);
+  if (!sources.length) return read;
+  const documents = await Promise.all(sources.map(synopsisDocument));
+  const property = { id: 'schema:abstract', data_type: release.properties['schema:abstract']!.datatype };
+  return {
+    ...read,
+    subject: {
+      ...read.subject,
+      descriptions: {},
+      statements: {
+        ...read.subject.statements,
+        [property.id]: documents.map((document) => ({
+          id: document.candidateId,
+          property,
+          rank: 'normal' as const,
+          value: {
+            type: 'value' as const,
+            content: { language: document.language, document: document.id, digest: document.digest },
+          },
+          qualifiers: [],
+          references: [],
+          rezics: { release: digest, revision: 1 },
+        })),
+      },
+    },
+    documents: Object.fromEntries(documents.map((document) => [document.candidateId, document])),
+  };
+}
+
+const bookComments: Record<string, readonly [string, string]> = {
+  'dream-of-the-red-chamber': [
+    'A family seen from inside its household',
+    'The garden brings different generations together before the novel begins to pull them apart. I kept returning to the poems and the ordinary conversations between the larger family scenes.',
+  ],
+  'war-and-peace': [
+    'The shifts between drawing rooms and battlefields',
+    'The novel changes scale so quickly that a conversation can overturn the certainty of a battlefield account. The effect is strongest when Pierre tries to reconcile what he has read with what he has seen.',
+  ],
+  'les-miserables': [
+    'What mercy changes',
+    'The Bishop’s encounter with Valjean gives the book a question it keeps returning to. Javert tells us what the law demands, while the people Valjean meets ask what responsibility demands.',
+  ],
+  ulysses: [
+    'The city is a way into the book',
+    'Following Bloom from place to place made the changes of style easier to read. The recurring streets and small errands give the formal experiments somewhere to return.',
+  ],
+};
+
+const comments = {
+  state: 'current',
+  cohort: 'public',
+  count: { kind: 'exact', value: 0 },
+  lastActivityAt: null,
+  source: { epoch: 1, position: '1' },
+} as const;
+
+const openingThreads = classicBooks.flatMap((book) => {
+  const subject = { id: book.id, label: book.title.en! };
+  return (['review', 'discussion'] as const).map((kind, index) => {
+    const row = communityThread(kind, false, subject);
+    const id = classicFixtureId(book.id, 500 + index);
+    const title = kind === 'review' ? bookComments[book.key]![0] : `Reading ${subject.label} together`;
+    const text =
+      kind === 'review'
+        ? bookComments[book.key]![1]
+        : 'Which scene would you bring to a first reading-group meeting, and which edition are you reading?';
+    return {
+      ...row,
+      id,
+      title,
+      licence: 'CC0-1.0',
+      viewerReaction: null,
+      ...(row.card?.state === 'current'
+        ? { card: { ...row.card, comments, currentness: { ...row.card.currentness, comments: 'current' as const } } }
+        : {}),
+      ...(kind === 'review'
+        ? {
+            reviewContext: {
+              target: {
+                state: 'available' as const,
+                subject: { id: subject.id, kind: 'schema:Book', label: classicSummary(subject.id).label },
+              },
+              citation: { state: 'absent' as const },
+            },
+          }
+        : {}),
+      firstPost: {
+        ...row.firstPost,
+        id: classicFixtureId(book.id, 510 + index),
+        threadId: id,
+        revisionId: classicFixtureId(book.id, 520 + index),
+        body: fromPlainText(text, 'blocks'),
+        licence: 'CC0-1.0',
+        voteCitation: null,
+      },
+    };
+  });
+});
+
+function threadPage(id: string, kind: CommunityKind, place: string) {
+  return communityThreadPage(
+    kind,
+    { id, label: classicSummary(id).label.value },
+    place === PAGE_GLOBAL_CONTEXT
+      ? openingThreads.filter((thread) => thread.kind === kind && thread.subjectIds.includes(id))
+      : [],
+    null,
+    place,
+  );
+}
+
+function relations(id: string, property: string, inverse: boolean, locale: string, limit: number, cursor?: string) {
+  const rows = classicRelationRows(id, property, inverse, locale);
+  const prefix = `classic:${id}:${property}:${inverse ? 'in' : 'out'}:`;
+  const offset = cursor?.startsWith(prefix) ? Number(cursor.slice(prefix.length)) : cursor ? rows.length : 0;
+  const page = rows.slice(offset, offset + limit);
+  return {
+    [inverse ? 'links' : 'relations']: page,
+    count: { value: rows.length, exact: true },
+    next: offset + page.length < rows.length ? `${prefix}${offset + page.length}` : null,
+    freshness,
+  };
+}
+
+type PageInput = {
+  target: { subject?: string; view?: View; realm?: string };
+  languages?: string[];
+  continuation?: PageContinuation;
+};
+
+export async function classicBookPage({ target, languages, continuation }: PageInput, locale = languages?.[0] ?? 'en') {
+  const id = target.subject;
+  if (!isClassicBookSubject(id)) return;
+  const read = await pageSubjectRead(id, locale, target.realm);
+  const type = read.subject.type;
+  const template = { type, bases: release.types[type]!.bases };
+  const resolved = resolveView(profile, template, target.view ?? 'overview');
+  if (!resolved) return;
+  const context: NonNullable<SubjectPageData['context']> = target.realm
+    ? { id: target.realm, population: { kind: 'realm', id: target.realm, title: 'World Literature' } }
+    : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
+  const plan = planReads(platformRegistry, resolved.document, {
+    subject: id,
+    context,
+    ...(continuation ? { continuation } : {}),
+  });
+  const selected = continuation ? plan.nodes[continuation.node] : undefined;
+  const reads: SubjectPageData['reads'] = {};
+  type Direction = NonNullable<NonNullable<SubjectPageData['catalogue']>['directions']>[number];
+  const directions = new Map<string, Direction>();
+  for (const [key, descriptor] of Object.entries(plan.reads)) {
+    if (descriptor.kind === 'subject') {
+      reads[key] = { status: 200, body: read };
+    } else if (descriptor.kind === 'links' || descriptor.kind === 'relations') {
+      const inverse = descriptor.kind === 'links';
+      const direction = inverse ? 'inverse' : 'forward';
+      directions.set(`${descriptor.property}:${direction}`, {
+        state: 'admitted',
+        property: descriptor.property,
+        direction,
+        inverse: release.properties[descriptor.property]?.relation?.inverse ?? null,
+        sourceTypes: [],
+        targetTypes: [],
+        release: digest,
+        qualifiers: [],
+      });
+      reads[key] =
+        selected && selected !== key
+          ? { status: 204, body: null }
+          : {
+              status: 200,
+              body: relations(id, descriptor.property, inverse, locale, descriptor.limit, descriptor.cursor),
+            };
+    } else if (selected && selected !== key) {
+      reads[key] = { status: 204, body: null };
+    } else if (descriptor.kind === 'subjectThreads') {
+      reads[key] = { status: 200, body: threadPage(id, descriptor.threadKind, descriptor.place) };
+    } else if (descriptor.kind === 'collections') {
+      reads[key] = { status: 200, body: { collections: [], count: { value: 0, exact: true }, next: null } };
+    }
+  }
+  return {
+    subject: id,
+    context,
+    profile: profileDigest(profile),
+    template: { scope: resolved.scope, key: resolved.key },
+    document: resolved.document,
+    views: definedViews(profile, template),
+    catalogue: { state: 'released', type, digest, definitions: release, directions: [...directions.values()] },
+    reads,
+    ...(continuation ? { continuation } : {}),
+  } satisfies SubjectPageData;
+}
+
+function freshLibraryEntries() {
+  return new Map(
+    classicBooks.map(({ id }) => [
+      id,
+      {
+        state: recordedBookState(1)!,
+        revision: 1,
+        incarnationId: classicFixtureId(id, 970),
+      },
+    ]),
+  );
+}
+let libraryEntries = freshLibraryEntries();
+
+export function prepareClassicBookFixture() {
+  const visit = freshLibraryEntries();
+  libraryEntries = visit;
+  return () => {
+    if (libraryEntries === visit) libraryEntries = freshLibraryEntries();
+  };
+}
+
+const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
+  const id = match?.[1];
+  if (!isClassicBookSubject(id) || classicSummary(id).type !== 'schema:Book') return;
+  if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+  const visit = libraryEntries;
+  const previous = visit.get(id);
+  if (request.method === 'DELETE') {
+    visit.delete(id);
+    return {
+      status: 204,
+      headers: {
+        'Library-Entry-Deletion-Id': classicFixtureId(id, 980),
+        'Library-Entry-Deletion-Revision': String((previous?.revision ?? 0) + 1),
+      },
+    };
+  }
+  if (request.method === 'PUT') {
+    const { state } = (await request.json()) as { state: string };
+    visit.set(id, {
+      state,
+      revision: (previous?.revision ?? 0) + 1,
+      incarnationId: previous?.incarnationId ?? crypto.randomUUID(),
+    });
+  }
+  const entry = visit.get(id);
+  if (!entry) return { status: 404, code: 'not_found' };
+  return {
+    status: 200,
+    libraryEntry: {
+      subjectId: id,
+      ...entry,
+      createdAt: '2026-10-20T12:00:00.000Z',
+      updatedAt: '2026-11-10T12:00:00.000Z',
+      subject: classicSummary(id, language(request)),
+    },
+  };
+};
+
+export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/libraryEntries\/([^/]+)\/personal$/,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (!isClassicBookSubject(id) || classicSummary(id).type !== 'schema:Book') return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      if (!libraryEntries.has(id)) return { status: 404, code: 'not_found' };
+      return {
+        status: 200,
+        personalEntry: {
+          subjectId: id,
+          annotationRevision: 0,
+          annotationUpdatedAt: null,
+          note: null,
+          priority: null,
+          sourceObservations: [],
+        },
+      };
+    },
+  },
+  ...(['copies', 'progressSessions', 'libraryLabelAssignments'] as const).map((resource): FakeRoute => ({
+    method: 'GET',
+    path: `/v1/${resource}`,
+    story: ({ request }) => {
+      const id = new URL(request.url).searchParams.get('subjectId');
+      if (!isClassicBookSubject(id ?? undefined)) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      return { status: 200, [resource === 'libraryLabelAssignments' ? 'assignments' : resource]: [], next: null };
+    },
+  })),
+  ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+    method,
+    path: /^\/v1\/libraryEntries\/([^/]+)$/,
+    story: libraryAnswer,
+  })),
+  {
+    method: 'POST',
+    path: '/v1/pages:read',
+    story: async ({ request }) => {
+      const input = (await request.json()) as PageInput;
+      const page = await classicBookPage(input, input.languages?.[0] ?? language(request));
+      return page ? { status: 200, ...page } : undefined;
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/documents\/([^/]+)$/,
+    story: async ({ match }) => {
+      const source = synopsisSources.find((item) => item.id === match?.[1]);
+      if (source) return { status: 200, document: await synopsisDocument(source) };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)$/,
+    story: async ({ request, match }) => {
+      const id = match?.[1];
+      if (isClassicBookSubject(id)) return { status: 200, ...(await pageSubjectRead(id, language(request))) };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/reactions$/,
+    story: ({ match }) => (isClassicBookSubject(match?.[1]) ? { status: 200, counts: [], watermark: null } : undefined),
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/([^/]+)\/(links|relations|threads|collections)$/,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (!isClassicBookSubject(id)) return;
+      const query = new URL(request.url).searchParams;
+      const target = match?.[2];
+      if (target === 'collections')
+        return { status: 200, collections: [], count: { value: 0, exact: true }, next: null };
+      if (target === 'threads')
+        return {
+          status: 200,
+          ...threadPage(
+            id,
+            query.get('kind') === 'review' ? 'review' : 'discussion',
+            query.get('place') ?? PAGE_GLOBAL_CONTEXT,
+          ),
+        };
+      const limit = Math.max(1, Math.min(24, Number(query.get('limit')) || 12));
+      return {
+        status: 200,
+        ...relations(
+          id,
+          query.get('property') ?? '',
+          target === 'links',
+          language(request),
+          limit,
+          query.get('cursor') ?? undefined,
+        ),
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts)?$/,
+    story: ({ request, match }) => {
+      const thread = openingThreads.find((row) => row.id === match?.[1]);
+      if (!thread) return;
+      if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
+      if (!match?.[2]) return { status: 200, thread };
+      const page = authoredReadingPage(thread, [], [{ ...communityAuthor, avatar: null }]);
+      page.conversationActivity = comments;
+      if (request.headers.has('authorization')) {
+        page.viewer = { kind: 'account', id: storyViewerId };
+        page.watch = { state: 'unavailable', retryable: true };
+        page.currentness.watch = 'unavailable';
+      }
+      return { status: 200, __responseBody: page };
+    },
+  },
+];

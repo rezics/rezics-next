@@ -1,5 +1,5 @@
 import { m } from '../../../paraglide/messages.js';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { SelectedContext } from '@rezics/composition';
 import type { Related } from '../../../subject/types';
 import { CandidateValue } from '../../pages/scalar-value';
@@ -18,6 +18,8 @@ import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { LiteraryAssertionInspection } from '../literary-visit/inspection';
 import { literaryFocusId } from '../literary-visit/navigation';
 import { literaryStyle } from './style';
+import { VolumeContents } from '../../../books/reader/volume-contents';
+import { literaryGrain } from './model';
 
 const action = literaryStyle.link;
 
@@ -146,6 +148,7 @@ export function LiteraryNativeWindow({
   previousHref,
   continued = false,
   showVolumeGaps = false,
+  compact = false,
 }: {
   comparison?: ReactNode;
   window: LiteraryWindow;
@@ -161,11 +164,14 @@ export function LiteraryNativeWindow({
   previousHref?: string | undefined;
   continued?: boolean | undefined;
   showVolumeGaps?: boolean;
+  compact?: boolean;
 }) {
   const { native, state } = window;
   const property = definitions.properties[native.property];
   const title = pageText(native.direction === 'inverse' ? property?.relation?.inverseLabels : property?.labels, locale);
   const o = { locale: locale as never };
+  const [openVolume, setOpenVolume] = useState<string>();
+  const volumes = showVolumeGaps && native.property === 'wdt:P179' && native.direction === 'inverse';
   const volumeGaps = showVolumeGaps ? literaryVolumeGaps(window, continued) : undefined;
   const Link: PageLink = ({ href, ...props }) => <ExactEditionLink href={href} {...props} />;
   return (
@@ -195,7 +201,7 @@ export function LiteraryNativeWindow({
         </div>
       )}
       {(state === 'ready' || state === 'preparing') && window.rows.length > 0 && (
-        <ul className="space-y-3">
+        <ul className={compact ? 'divide-y divide-border rounded-lg border border-border' : 'space-y-3'}>
           {window.rows.map((row) => {
             const type = pageText(definitions.types[row.type]?.labels, locale);
             const rowFocus = `${native.node}:${row.statement.id}`;
@@ -206,6 +212,26 @@ export function LiteraryNativeWindow({
             const holder = native.direction === 'inverse' ? row.label.text : rootLabel;
             const candidate = native.direction === 'inverse' ? rootLabel : row.label.text;
             const gap = volumeGaps?.get(row.key);
+            const volume = volumes && literaryGrain(row.type, definitions) === 'work';
+            const evidence = (
+              <>
+                {(type.text || row.label.lang) && (
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                    {type.text && <span lang={type.lang}>{type.text}</span>}
+                    {row.label.lang && <LanguageTag lang={row.label.lang} locale={locale} />}
+                  </div>
+                )}
+                <LiteraryAssertionView
+                  assertion={row}
+                  showValue={false}
+                  definitions={definitions}
+                  locale={locale}
+                  link={RowLink}
+                  membership={property?.relation?.group === 'membership'}
+                  inspection={{ holder, candidate }}
+                />
+              </>
+            );
             return (
               <Fragment key={row.key}>
                 {gap && (
@@ -220,33 +246,42 @@ export function LiteraryNativeWindow({
                 )}
                 <li
                   data-statement-id={row.statement.id}
-                  className="min-w-0 space-y-3 rounded-lg border border-border p-4 sm:p-5"
+                  className={
+                    compact
+                      ? 'min-w-0 space-y-1 px-4 py-1.5 sm:px-5'
+                      : 'min-w-0 space-y-3 rounded-lg border border-border p-4 sm:p-5'
+                  }
                 >
                   <a
                     id={literaryFocusId(rowFocus)}
                     href={literaryDestination(row.id, row.label.text, locale, rowReturn, realm, context)}
                     lang={row.label.lang}
-                    className={action}
+                    className={volume ? `${action} font-work-title text-xl font-semibold` : action}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
                     {row.label.text || m.subject_value_unlabelled({}, o)}
                   </a>
-                  {(type.text || row.label.lang) && (
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                      {type.text && <span lang={type.lang}>{type.text}</span>}
-                      {row.label.lang && <LanguageTag lang={row.label.lang} locale={locale} />}
-                    </div>
+                  {volume && (
+                    <VolumeContents
+                      subjectId={row.id}
+                      locale={locale}
+                      open={openVolume === row.key}
+                      onOpenChange={(open) =>
+                        setOpenVolume((current) => (open ? row.key : current === row.key ? undefined : current))
+                      }
+                    />
                   )}
-                  <LiteraryAssertionView
-                    assertion={row}
-                    showValue={false}
-                    definitions={definitions}
-                    locale={locale}
-                    link={RowLink}
-                    membership={property?.relation?.group === 'membership'}
-                    inspection={{ holder, candidate }}
-                  />
+                  {compact || volume ? (
+                    <details className="text-sm">
+                      <summary className="w-fit cursor-pointer py-0.5 text-xs text-muted-foreground hover:text-foreground">
+                        {m.subject_details({}, o)}
+                      </summary>
+                      <div className="space-y-2 py-2">{evidence}</div>
+                    </details>
+                  ) : (
+                    evidence
+                  )}
                 </li>
               </Fragment>
             );
