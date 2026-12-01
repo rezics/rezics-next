@@ -59,6 +59,7 @@ export function hostedSubjectChapterHref(
   row: Extract<HostedOccurrence, { kind: 'chapter'; availability: 'available' }>,
   cursor: string | null,
   locale: Locale,
+  workReturn?: string,
 ): string {
   return hostedBookHref(catalogue.catalogueId, locale, {
     view: 'chapter',
@@ -71,5 +72,6 @@ export function hostedSubjectChapterHref(
     ...(row.parentId ? { returnParent: row.parentId } : {}),
     ...(cursor ? { returnCursor: cursor } : {}),
     subject: subjectId,
+    ...(workReturn ? { workReturn } : {}),
   });
 }

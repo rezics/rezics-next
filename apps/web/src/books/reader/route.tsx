@@ -8,6 +8,7 @@ import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueRe
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft } from 'lucide-react';
 import { BookPublicationsList } from './book-publications-list';
+import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
@@ -15,6 +16,7 @@ import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
 import { HostedBookDiscussion } from './discussion';
 import {
+  bookWorkReturn,
   hostedBookAddressHref,
   hostedBookHref,
   hostedBookSearch,
@@ -238,6 +240,7 @@ export function HostedBookVisitView({
       : location?.search.view === 'catalogues'
         ? { subjectId: location.catalogueId, cursor: location.search.cursor ?? null }
         : null;
+  const workReturn = bookWorkReturn(location?.search.workReturn, locale);
   const catalogueReturn = chooser ? null : bookCatalogueReturn(location?.search ?? {});
   const catalogueScope = chooser ?? catalogueReturn;
   if (catalogueScope) {
@@ -285,12 +288,18 @@ export function HostedBookVisitView({
     (address, contentsReturn, focus) => {
       coordinates.captureFocus(focus);
       const href = withBookCatalogueReturn(
-        hostedBookAddressHref(address, locale, contentsReturn, visit.state === 'ready' ? visit.subjectId : undefined),
+        hostedBookAddressHref(
+          address,
+          locale,
+          contentsReturn,
+          visit.state === 'ready' ? visit.subjectId : undefined,
+          workReturn,
+        ),
         catalogueReturn,
       );
       navigate(href);
     },
-    [locale, navigate, visit, coordinates, catalogueReturn],
+    [locale, navigate, visit, coordinates, catalogueReturn, workReturn],
   );
   const focusOnRead = coordinates.focusOnRead(readingScope ?? undefined);
   const reread = (focus: BookReaderFocus = null) => {
@@ -300,7 +309,7 @@ export function HostedBookVisitView({
   const options = { locale };
   const linkClass =
     'inline-flex max-w-full items-center whitespace-normal underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [overflow-wrap:anywhere]';
-  const ordinaryActivation = (event: MouseEvent<HTMLAnchorElement>) =>
+  const ordinaryActivation = (event: MouseEvent<HTMLElement>) =>
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
   const failure =
     visit.state === 'denied'
@@ -313,12 +322,10 @@ export function HostedBookVisitView({
   if (chooser) {
     const page = visit.state === 'catalogues' ? visit.page : null;
     const previous = coordinates.catalogues.previous(chooser.cursor);
-    const href = (cursor: string | null) => hostedBookSubjectHref(chooser.subjectId, locale, cursor ?? undefined);
-    const traverse = (
-      event: MouseEvent<HTMLAnchorElement>,
-      cursor: string | null,
-      movement: 'next' | 'exact' | 'first',
-    ) => {
+    const next = page?.nextCursor;
+    const href = (cursor: string | null) =>
+      hostedBookSubjectHref(chooser.subjectId, locale, cursor ?? undefined, workReturn);
+    const traverse = (event: MouseEvent<HTMLElement>, cursor: string | null, movement: 'next' | 'exact' | 'first') => {
       if (!ordinaryActivation(event)) return;
       event.preventDefault();
       coordinates.captureCatalogueFocus(null, event.detail === 0);
@@ -335,7 +342,7 @@ export function HostedBookVisitView({
       >
         <a
           className="inline-flex min-h-11 w-fit max-w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          href={`/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(chooser.subjectId)}`}
+          href={workReturn ?? `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(chooser.subjectId)}`}
         >
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
           {m.publication_back({}, options)}
@@ -358,6 +365,7 @@ export function HostedBookVisitView({
                     hostedBookHref(item.catalogueId, locale, {
                       subject: page.subjectId,
                       release: item.revisionId,
+                      workReturn,
                     }),
                     chooser,
                   );
@@ -381,60 +389,60 @@ export function HostedBookVisitView({
             <p className="text-sm text-muted-foreground">{m.book_reader_catalogues_recovery({}, options)}</p>
           </>
         )}
-        {!page || previous || chooser.cursor !== null || page.nextCursor ? (
-          <nav aria-label={m.book_reader_catalogues_heading({}, options)} className="flex min-w-0 flex-wrap gap-3">
-            {!page ? (
-              <Button
-                variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
-                onClick={(event) => {
-                  coordinates.captureCatalogueFocus(null, event.detail === 0);
-                  reload();
-                }}
-              >
-                {m.book_reader_retry({}, options)}
-              </Button>
-            ) : null}
-            {previous ? (
-              <a
-                className={linkClass}
-                href={href(previous.cursor)}
-                onClick={(event) => traverse(event, previous.cursor, 'exact')}
-              >
-                {m.book_reader_catalogues_previous({}, options)}
-              </a>
-            ) : null}
-            {chooser.cursor !== null || !page ? (
-              <a className={linkClass} href={href(null)} onClick={(event) => traverse(event, null, 'first')}>
-                {m.book_reader_catalogues_first({}, options)}
-              </a>
-            ) : null}
-            {page?.nextCursor ? (
-              <a
-                className={linkClass}
-                href={href(page.nextCursor)}
-                onClick={(event) => traverse(event, page.nextCursor, 'next')}
-              >
-                {m.book_reader_catalogues_more({}, options)}
-              </a>
-            ) : null}
-          </nav>
-        ) : null}
+        <ContentsPagination
+          locale={locale}
+          publications
+          label={m.book_reader_catalogues_heading({}, options)}
+          actions={[
+            !page && {
+              kind: 'retry',
+              onClick: (event) => {
+                coordinates.captureCatalogueFocus(null, event.detail === 0);
+                reload();
+              },
+            },
+            previous && {
+              kind: 'previous',
+              href: href(previous.cursor),
+              onClick: (event) => traverse(event, previous.cursor, 'exact'),
+            },
+            (chooser.cursor !== null || !page) && {
+              kind: 'first',
+              href: href(null),
+              onClick: (event) => traverse(event, null, 'first'),
+            },
+            next
+              ? {
+                  kind: 'more',
+                  href: href(next),
+                  onClick: (event) => traverse(event, next, 'next'),
+                }
+              : null,
+          ]}
+        />
       </section>
     );
   }
-  const catalogueReturnLink = catalogueReturn ? (
+  const catalogueReturnHref = catalogueReturn
+    ? hostedBookSubjectHref(catalogueReturn.subjectId, locale, catalogueReturn.cursor ?? undefined, workReturn)
+    : null;
+  const catalogueReturnLink = catalogueReturnHref ? (
     <a
       className={linkClass}
-      href={hostedBookSubjectHref(catalogueReturn.subjectId, locale, catalogueReturn.cursor ?? undefined)}
+      href={catalogueReturnHref}
       onClick={(event) => {
         if (!ordinaryActivation(event)) return;
         event.preventDefault();
         coordinates.captureCatalogueFocus(location?.catalogueId ?? null, event.detail === 0);
-        navigate(hostedBookSubjectHref(catalogueReturn.subjectId, locale, catalogueReturn.cursor ?? undefined));
+        navigate(catalogueReturnHref);
       }}
     >
       {m.book_reader_catalogues_return({}, options)}
+    </a>
+  ) : null;
+  const workReturnLink = workReturn ? (
+    <a className={linkClass} href={workReturn}>
+      {m.publication_back({}, options)}
     </a>
   ) : null;
   if (visit.state !== 'ready') {
@@ -444,6 +452,7 @@ export function HostedBookVisitView({
       location && contents
         ? hostedBookHref(location.catalogueId, locale, {
             ...search,
+            workReturn,
             view: 'contents',
             cursor: undefined,
             returnParent: undefined,
@@ -454,6 +463,7 @@ export function HostedBookVisitView({
       location && contents && search.occurrence
         ? hostedBookHref(location.catalogueId, locale, {
             ...search,
+            workReturn,
             view: 'chapter',
             parent: undefined,
             cursor: undefined,
@@ -479,6 +489,7 @@ export function HostedBookVisitView({
                 : m.book_reader_unavailable({}, options)}
         </p>
         <div className="flex min-w-0 flex-wrap gap-2">
+          {workReturnLink}
           {catalogueReturnLink}
           <Button
             className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
@@ -543,11 +554,14 @@ export function HostedBookVisitView({
           ) : null}
         </div>
       ) : null}
-      {catalogueReturnLink ? (
+      {workReturnLink || catalogueReturnLink ? (
         <nav
           className="mx-auto flex max-w-[52rem] flex-wrap gap-2 px-4 pt-4 sm:px-8"
-          aria-label={m.book_reader_catalogues_heading({}, options)}
+          aria-label={
+            catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : m.publication_back({}, options)
+          }
         >
+          {workReturnLink}
           {catalogueReturnLink}
         </nav>
       ) : null}
@@ -558,7 +572,7 @@ export function HostedBookVisitView({
         locale={locale}
         hrefForAddress={(address, contentsReturn) =>
           withBookCatalogueReturn(
-            hostedBookAddressHref(address, locale, contentsReturn ?? origin, visit.subjectId),
+            hostedBookAddressHref(address, locale, contentsReturn ?? origin, visit.subjectId, workReturn),
             catalogueReturn,
           )
         }
@@ -634,6 +648,7 @@ export function HostedBookVisitView({
                                   bodySha256: address.targetSha256,
                                   language,
                                   preferred,
+                                  workReturn,
                                 }),
                                 catalogueReturn,
                               );
