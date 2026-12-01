@@ -18,6 +18,7 @@ import { advanceScheduledLibraryIdentityOwnerPublication } from '../../src/libra
 import { libraryIdentityRoles } from '../../src/library/owner-identity.ts';
 import { stepOwnerIndex } from '../../src/library/owner-index.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
+import { readOwnerWinnerSeal } from '../../src/library/identity-owner-winner-seal.ts';
 import { runOperationalTransaction } from '../../src/command/operational.ts';
 import {
   advanceScheduledIdentityScopeRepair,
@@ -706,6 +707,19 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
       ['output', false],
     ]);
     expect(completed?.manifest.drivers.find(({ driver }) => driver === 'entry')?.firstApplyEffects).toBe('1');
+
+    const { rows: [sealed] } = await f.pool.query<{ winner: unknown; frontier: unknown[] }>(
+      `SELECT p.foreign_readback->'ownerWinner' AS winner, s.frontier->'after' AS frontier
+       FROM library.identity_scope_plan p
+       JOIN library.identity_scope_seal s
+         ON (s.route,s.collection_id,s.plan_key,s.generation,s.version) =
+            (p.route,p.collection_id,p.plan_key,p.generation,p.version)
+        AND s.transaction_id=p.seal_transaction_id AND s.xmin=p.xmin
+       WHERE (p.route,p.collection_id,p.job_id,p.job_epoch,p.capture_id)=($1,$2,$3,$4,$5)
+         AND p.state='sealed'`,
+      [route, collectionId, job.jobId, job.epoch.toString(), registered.captureId],
+    );
+    expect(sealed && readOwnerWinnerSeal(sealed.winner, sealed.frontier)).toMatchObject({ state: 'matched', version: 1 });
 
     const receive = (turn: 'select-ticket' | LibraryDirectoryTicketTurn) =>
       withIdentitySourceConsumerMaintenance(
