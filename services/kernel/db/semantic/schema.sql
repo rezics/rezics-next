@@ -10334,8 +10334,10 @@ CREATE TABLE semantic.identity_scope_completion (
     library_pending_claim_digest text,
     library_pending_claim_transaction_id uuid,
     library_pending_claim_xid xid,
+    foreign_driver_manifest jsonb,
     CONSTRAINT identity_scope_completion_after_key_check CHECK ((octet_length((after_key)::text) <= 512)),
     CONSTRAINT identity_scope_completion_attempt_check CHECK ((octet_length((attempt)::text) <= 1024)),
+    CONSTRAINT identity_scope_completion_foreign_driver_manifest_check CHECK (((foreign_driver_manifest IS NULL) OR ((jsonb_typeof(foreign_driver_manifest) = 'object'::text) AND (octet_length((foreign_driver_manifest)::text) <= 2048) AND COALESCE((jsonb_array_length((foreign_driver_manifest -> 'drivers'::text)) = 6), false)))),
     CONSTRAINT identity_scope_completion_library_pending_claim_check CHECK ((((library_pending_claim_digest IS NULL) AND (library_pending_claim_transaction_id IS NULL)) OR ((library_pending_claim_digest IS NOT NULL) AND (library_pending_claim_transaction_id IS NOT NULL) AND (library_pending_claim_digest ~ '^[0-9a-f]{64}$'::text)))),
     CONSTRAINT identity_scope_completion_seal_check CHECK ((octet_length((seal)::text) <= 4096)),
     CONSTRAINT identity_scope_completion_version_check CHECK ((version > 0))
@@ -16443,6 +16445,13 @@ CREATE CONSTRAINT TRIGGER definition_release_erasure_capture AFTER INSERT OR UPD
 --
 
 CREATE TRIGGER discovery_receiver_bootstrap AFTER INSERT OR DELETE OR UPDATE OF state, queried, owner_epoch, coverage_generation, coverage_root, coverage_sealed, account_after, coverage_after, publication_job, coverage_publication, read_definition, consumer, snapshot_kind ON semantic.public_filter_bootstrap FOR EACH ROW EXECUTE FUNCTION search.lock_discovery_receiver_change();
+
+
+--
+-- Name: public_filter_home_enrollment discovery_receiver_enrollment_retention; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_receiver_enrollment_retention AFTER DELETE OR UPDATE OF partition_no, bootstrap, registration_partition, registration, read_definition, owner_epoch, source_position, native_revision, native_claim_revision, complete, creation_position, native_enqueue_revision, receipt, creation_consumer ON semantic.public_filter_home_enrollment FOR EACH ROW EXECUTE FUNCTION search.lock_discovery_repair_retention_change();
 
 
 --

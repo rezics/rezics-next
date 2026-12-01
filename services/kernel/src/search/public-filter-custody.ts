@@ -651,7 +651,7 @@ export async function readWithPublicationWriterRepair<T>(job: string, read: () =
 }
 
 /** The sole native guard: owner verification runs between released and freshly reopened local homes. */
-type VerificationRow = { revision: string; progress: string | null };
+type VerificationRow = { revision: string; evidence_revision: string; progress: string | null };
 type RepairVerificationProgress = {
   identity: string;
   linked: number;
@@ -882,7 +882,7 @@ export async function readPublicFilterRepairSettlement(
       });
       let row = (
         await db.query<VerificationRow>(
-          `SELECT revision::text,progress FROM search.public_filter_repair_verification
+          `SELECT revision::text,evidence_revision::text,progress FROM search.public_filter_repair_verification
            WHERE (partition_no,observation,execution)=($1,$2,$3) FOR UPDATE`,
           keyValues,
         )
@@ -891,7 +891,7 @@ export async function readPublicFilterRepairSettlement(
         row = (
           await db.query<VerificationRow>(
             `INSERT INTO search.public_filter_repair_verification(partition_no,observation,execution)
-             VALUES ($1,$2,$3) RETURNING revision::text,progress`,
+             VALUES ($1,$2,$3) RETURNING revision::text,evidence_revision::text,progress`,
             keyValues,
           )
         ).rows[0]!;
@@ -901,7 +901,7 @@ export async function readPublicFilterRepairSettlement(
         row = (
           await db.query<VerificationRow>(
             `UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=NULL
-             WHERE (partition_no,observation,execution)=($1,$2,$3) RETURNING revision::text,progress`,
+             WHERE (partition_no,observation,execution)=($1,$2,$3) RETURNING revision::text,evidence_revision::text,progress`,
             keyValues,
           )
         ).rows[0]!;
@@ -915,6 +915,7 @@ export async function readPublicFilterRepairSettlement(
         sourceVersion,
         sourceTargets,
         revision: row.revision,
+        evidenceRevision: row.evidence_revision,
         rowProgress: row.progress,
         progress: progress ?? {
           identity,
@@ -1367,7 +1368,9 @@ export async function readPublicFilterRepairSettlement(
         fence: {
           transaction: transaction.id,
           incarnation: physical.incarnation,
-          ...(allocation === undefined ? {} : { allocation, engineCheckpoint: engineVersion }),
+          ...(allocation === undefined
+            ? {}
+            : { allocation, engineCheckpoint: engineVersion, evidenceRevision: current.evidenceRevision }),
           writeAlias: physical.writeAlias,
           sourceEpoch: retained.definition.source.epoch,
           refresh,
