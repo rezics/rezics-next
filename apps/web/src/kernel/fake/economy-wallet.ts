@@ -55,6 +55,10 @@ const movements = [
   { kind: 'withdrawal_return', postedDelta: '2050', heldDelta: '0' },
 ] satisfies Pick<Entry, 'kind' | 'postedDelta' | 'heldDelta'>[];
 
+function walletFixtureTransaction(position: number) {
+  return `80000000-0000-4000-8000-${String(position).padStart(12, '0')}`;
+}
+
 function largeEntries(): Entry[] {
   return Array.from({ length: walletFixtureSize.entries }, (_, index) => {
     const position = index + 1;
@@ -65,7 +69,7 @@ function largeEntries(): Entry[] {
       operationId:
         position === walletFixtureSize.entries ? walletFixtureLongOperation : `fixture-operation-${position}`,
       recordedAt: new Date(Date.UTC(2026, 10, 1, index * 2)).toISOString(),
-      ...(movement.kind === 'withdrawal_return' ? { relatedOperationId: `fixture-operation-${position - 1}` } : {}),
+      ...(movement.kind === 'withdrawal_return' ? { relatedOperationId: walletFixtureTransaction(position - 1) } : {}),
     };
   }).reverse();
 }
@@ -133,14 +137,15 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/economy\/wallets(?:\/([^/]+)(\/statement)?)?$/,
+    path: /^\/v1\/economy\/wallets(?:\/([^/]+)(\/statement(?:\/([^/]+))?)?)?$/,
     story: ({ request, match }) => {
       if (!active || !request.headers.has('authorization')) return;
       const params = new URL(request.url).searchParams;
       const { directory, statement } = active;
       const limit = Number(params.get('limit') ?? 20);
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) return { status: 400 };
-      if (!match?.[1]) {
+      const asset = match?.[1];
+      if (!asset) {
         const after = params.get('after') ?? '';
         const { shown, next } = page(
           directory.filter((row) => row.asset.id > after),
@@ -149,11 +154,15 @@ export const routes: FakeRoute[] = [
         );
         return { status: 200, balances: shown, next };
       }
-      const balance = directory.find((row) => row.asset.id === decodeURIComponent(match[1]!));
+      const balance = directory.find((row) => row.asset.id === decodeURIComponent(asset));
       if (!balance) return { status: 404 };
-      if (!match[2]) return { status: 200, ...balance };
-      const before = params.get('before');
+      if (!match?.[2]) return { status: 200, ...balance };
       const history = balance.asset.id === primaryBalance.asset.id ? statement : [];
+      if (match[3]) {
+        const receipt = history.find((entry) => walletFixtureTransaction(Number(entry.position)) === match[3]);
+        return receipt ? { status: 200, ...receipt } : { status: 404 };
+      }
+      const before = params.get('before');
       const { shown, next } = page(
         before === null ? history : history.filter((entry) => BigInt(entry.position) < BigInt(before)),
         limit,

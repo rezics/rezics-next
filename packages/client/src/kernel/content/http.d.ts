@@ -8717,7 +8717,9 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                         params: {
                             id: string;
                         };
-                        query: unknown;
+                        query: {
+                            includeRelatedCases?: "true";
+                        };
                         headers: unknown;
                         response: {
                             200: {
@@ -8729,6 +8731,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         canDismiss: boolean;
                                         canTakeDown: boolean;
                                     }>;
+                                    relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
                                 }>;
                             };
                             400: Response | {

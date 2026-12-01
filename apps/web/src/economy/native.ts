@@ -54,12 +54,21 @@ async function admission(client: KernelClient, subject: string): Promise<Economy
 async function wallet(client: KernelClient, search: WalletSearch) {
   const wallets = client.economy.wallets;
   const selected = search.asset ? wallets({ assetId: search.asset }) : null;
+  const readStatement =
+    selected &&
+    (search.transaction
+      ? selected
+          .statement({ transactionId: search.transaction })
+          .get({ fetch })
+          .then(resultData)
+          .then((entry) => ({ entries: [entry], next: null }))
+      : selected.statement
+          .get({ query: { limit, ...(search.before ? { before: search.before } : {}) }, fetch })
+          .then(resultData));
   const [directory, balance, statement] = await Promise.all([
     wallets.get({ query: { limit, ...(search.after ? { after: search.after } : {}) }, fetch }).then(resultData),
     selected?.get({ fetch }).then(resultData) ?? null,
-    selected?.statement
-      .get({ query: { limit, ...(search.before ? { before: search.before } : {}) }, fetch })
-      .then(resultData) ?? null,
+    readStatement,
   ]);
   return { directory, balance, statement };
 }

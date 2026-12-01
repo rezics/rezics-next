@@ -100,8 +100,8 @@ export declare function readReport(dependencies: ReportDependencies, reportId: R
  * before the private row is retained; a missing current target does not turn a
  * retained, independently authorized report into a concealed report. */
 export declare function readModerationReportReference(dependencies: ReportDependencies, reportId: ReportId, context: ReadContext): Promise<Anchored<ReportView | null>>;
-/** Read the newest independent cases on the selected report's exact readable target. */
-export declare function readRelatedReportCases(dependencies: ReportDependencies, reportId: ReportId, context: ReportReadContext): Promise<readonly RelatedReportCase[]>;
+/** Read the newest independent cases on an exact readable target. Null means the lookup was not admitted. */
+export declare function readRelatedReportCases(dependencies: ReportDependencies, reportId: ReportId, context: ReportReadContext): Promise<readonly RelatedReportCase[] | null>;
 export type ReportTargetInspection = Readonly<{
     state: 'available' | 'taken-down' | 'erased' | 'withheld' | 'unavailable';
     value: unknown | null;

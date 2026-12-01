@@ -8710,7 +8710,9 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                     params: {
                         id: string;
                     };
-                    query: unknown;
+                    query: {
+                        includeRelatedCases?: "true";
+                    };
                     headers: unknown;
                     response: {
                         200: {
@@ -8722,6 +8724,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                     canDismiss: boolean;
                                     canTakeDown: boolean;
                                 }>;
+                                relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
                             }>;
                         };
                         400: Response | {

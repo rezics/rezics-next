@@ -154,6 +154,9 @@ export interface EconomyWalletPort {
         before?: string;
         limit: number;
     }>): Promise<EconomyResult<WalletStatement>>;
+    readStatementEntry(input: WalletKey & Readonly<{
+        transactionId: string;
+    }>): Promise<EconomyResult<WalletEntry | null>>;
     transfer(input: WalletCommand & Readonly<{
         recipientId: string;
         amount: string;

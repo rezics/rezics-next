@@ -20,6 +20,7 @@ import type { LiveLibrarySource } from './identity-epoch-participant.ts';
 import pick from './identity-mapping-follow-foreign-pick.sql';
 import localCursor from './identity-mapping-follow-foreign-cursor.sql';
 import copyEof from './identity-mapping-follow-foreign-eof.sql';
+import verifyPage from './identity-foreign-follow-verify-page.sql';
 import {
   applyForeignFollowOldTarget,
   readForeignFollowOldSource,
@@ -152,8 +153,22 @@ export async function advanceForeignLibraryMappingFollows(
       return { value: next, events: [effect(job, home)] };
     }),
   );
-  const selected = dispatch?.value;
-  if (!selected?.verified) return false;
+  if (!dispatch) return false;
+  const selected = dispatch.value;
+  if (!selected) {
+    // Enrollment has reached EOF and no delivery remains. Verify one original
+    // in unit order, then persist the exact prefix in the same native cursor.
+    const proof = await turn(source, selectionWork, () =>
+      run(pool, { partition: home, deadline }, async (tx, { transactionId }) => {
+        const updated = await tx.query(verifyPage.sql, [...key, transactionId]);
+        if (updated.rowCount !== 1) return noEffect(false);
+        recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
+        return { value: true, events: [effect(job, home)] };
+      }),
+    );
+    return proof?.value === true;
+  }
+  if (!selected.verified) return false;
   const route = routeOf(selected.original);
   const owner = selected.mapping_partition;
   if (route === null || partitionOf(route) !== owner || owner === home) return false;
