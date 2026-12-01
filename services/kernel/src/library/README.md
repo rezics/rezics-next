@@ -1211,8 +1211,10 @@ Its immutable source ID is the actual Collection ID for this handler. An absent 
 In the same admitted native receiving transaction, the handler locks the actual source and active owner account,
 retains both working/ready generation bases, clears both ready/build pointers and checkpoints, marks mapping pending,
 and registers structural `(original,source,incarnation,role)` existence. A sealed native role operation also applies
-an idempotent owner candidate support delta, keyed by source incarnation and native fact; candidate reads recheck
-live original truth and the current `owner_write_seq` winner. Facts, original IDs, pins, sessions, copies, values and
+an idempotent owner candidate support delta, keyed by source incarnation and native fact. Each private role checks
+the exact original fact before adding support. Label assignments require their own live parent, and ordered Entry
+clears retain their reduction evidence. Candidate reads recheck live original truth and the current
+`owner_write_seq` winner. Facts, original IDs, pins, sessions, copies, values and
 write sequences remain untouched. The receiving effect/frontier and these local changes commit atomically. Replays
 resolve that receipt before mutation, so a lost response cannot invalidate a newer build. Source/receiving/control
 custody precedes queue completion. The partial pending index selects one raw work key without scanning completed
