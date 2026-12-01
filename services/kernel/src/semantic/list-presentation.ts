@@ -40,34 +40,23 @@ import { identitySourceSupportJob } from './identity-source-support-scope.ts';
 import {
   makeMappingGuard,
   readGuardedListHomes,
-  readListHomesWithRevision,
   type ListHome,
   type HomeReader,
   type MappingGuard,
 } from './list-presentation-identity.ts';
 import { isRelationProperty, type FactRow } from './item.ts';
 import { indexedStatement } from './search-source.ts';
-import { effectiveGlobalSlotFactsBatch } from './slots.ts';
+import { effectiveGlobalSlotFactsBatch, readListPagePacket, type ListPageHeads } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { readLabels } from './subject.ts';
 import readFloors from './public-filter-identity-floors.sql';
+import { readOpeningListInput, readGuardedListInput, type ListInputHeader as Header } from './list-input-page.ts';
 import subjectsSQL from './list-presentation-subjects.sql';
 import relationsSQL from './list-presentation-relations.sql';
+import relationCheckpointHoldersSQL from './list-relation-checkpoint-holders.sql';
 import provenanceSQL from './list-presentation-provenance.sql';
 
 type Dependencies = CopyWorkListPresentationDependencies;
-type Header = {
-  id: string;
-  type: string;
-  visibility: string;
-  security: string;
-  release: string | null;
-  revision: number | null;
-  source_epoch: number | null;
-  source_position: string | null;
-  redirect: string | null;
-  account: string | null;
-};
 type Origin = {
   id: string;
   candidate: string;
@@ -78,6 +67,19 @@ type Origin = {
   disclosed: boolean | null;
   retracted: boolean;
 };
+type ListRelationLocator = {
+  id: string;
+  property: string;
+  slot: string;
+  candidate: string;
+  order_key: string;
+  source_revision: number;
+  source_security_revision: string;
+};
+type ListRelationCheckpoint = { partition_no: number; epoch: number | null; position: string };
+type ListRelationCheckpointHolder =
+  | (ListRelationCheckpoint & { section: 0 })
+  | { section: 1; route: number; id: string; has_present: boolean };
 type Selected = { id: string; property: string; fact: FactRow; origin: Origin };
 type SubjectObservation = {
   header: Header;
@@ -188,6 +190,8 @@ async function observeSubjects(
     labels?: boolean | ReadonlySet<string>;
     workPlan?: ReturnType<typeof createListWorkPlanner> | undefined;
     readHomes?: HomeReader;
+    readInput?: (client: AccessClient, homes: number[], routes: number[], ids: string[]) =>
+      Promise<{ homes: readonly ListHome[]; headers: Header[] | undefined }>;
     beforeHeaders?: (client: AccessClient) => Promise<void>;
     afterAdmission?: (
       client: AccessClient,
@@ -239,16 +243,18 @@ async function observeSubjects(
           ),
         );
       }
+    let pageHeaders: Header[] | undefined;
+    const readInput = options.readInput;
     const observed = await snapshot(
       deps,
       homes,
       async (client, partitions) => {
         if (options.beforeHeaders) await options.beforeHeaders(client);
-        const { rows } = await client.query<Header>({
+        const rows = pageHeaders ?? (await client.query<Header>({
           name: 'semantic_list_presentation_subjects_v1',
           text: subjectsSQL.sql,
           values: [routes, list],
-        });
+        })).rows;
         const revisions = new Map(
           rows.filter((row) => row.visibility === 'visible').map((row) => [row.id, row.security]),
         );
@@ -295,26 +301,44 @@ async function observeSubjects(
           }));
         });
         const relations = requested.filter(({ property }) => isRelationProperty(release, property));
-        const locators = relations.length
-          ? (
-              await client.query<{
-                id: string;
-                property: string;
-                slot: string;
-                candidate: string;
-                order_key: string;
-                source_revision: number;
-                source_security_revision: string;
-              }>(relationsSQL.sql, [json(relations), workPlan ? 4 : 3])
-            ).rows
-          : [];
+        let preparedHeads: ListPageHeads | undefined;
+        let locators: ListRelationLocator[] = [];
         if (relations.length) {
           const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
-          const checkpoints = await client.query<{ partition_no: number; epoch: number; position: string }>(
-            'SELECT partition_no, epoch, position::text FROM core.consumer_checkpoint WHERE partition_no=ANY($1::integer[]) AND consumer=$2',
-            [relationHomes, 'semantic_links'],
-          );
-          const byHome = new Map(checkpoints.rows.map((row) => [row.partition_no, row]));
+          const holders = new Map(relations.map(({ route, id }) => [id, route]));
+          const scalarSlots = requested.filter(row => !isRelationProperty(release, row.property))
+            .map(row => ({ subject: row.id, property: row.property }));
+          const packet = await readListPagePacket<ListRelationCheckpointHolder>(client, relationCheckpointHoldersSQL.sql, [
+            relationHomes,
+            'semantic_links',
+            [...holders.values()],
+            [...holders.keys()],
+          ], scalarSlots, relations, workPlan ? 4 : 3);
+          const byHome = new Map<number, ListRelationCheckpoint>();
+          const seen = new Set<string>();
+          const absent = new Set<string>();
+          for (const row of packet.rows) {
+            if (row.section === 0) {
+              byHome.set(row.partition_no, row);
+              continue;
+            }
+            // Only one exact false bit may suppress a locator. Missing or ambiguous bits keep stock lookup.
+            if (row.section !== 1 || !holders.has(row.id)) continue;
+            if (seen.has(row.id)) {
+              absent.delete(row.id);
+              continue;
+            }
+            seen.add(row.id);
+            if (holders.get(row.id) === row.route && row.has_present === false) absent.add(row.id);
+          }
+          const covered = relations.filter(({ id }) => !absent.has(id));
+          if (!covered.length) preparedHeads = packet.prepared;
+          if (covered.length && packet.locators) {
+            locators = packet.locators;
+          } else if (covered.length) {
+            locators = (await client.query<ListRelationLocator>(relationsSQL.sql, [json(covered), workPlan ? 4 : 3]))
+              .rows;
+          }
           // An empty range needs the same proof as a populated one. Observe each authorized
           // Subject's write position, and verify any uncovered suffix once per home on this snapshot.
           const relationSubjects = new Set(relations.map(({ id }) => id));
@@ -336,6 +360,7 @@ async function observeSubjects(
             if (through > (behind.get(home)?.through ?? after))
               behind.set(home, { partition: home, epoch, after, through });
           }
+          if (behind.size) preparedHeads = undefined;
           if (behind.size && !(await readUnaffectingProjectionSuffixes(client, [...behind.values()], linksUnaffected)))
             unready();
           for (const locator of locators) {
@@ -380,7 +405,7 @@ async function observeSubjects(
             ...(slot === undefined ? {} : { slot }),
           })),
         );
-        const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses) : [];
+        const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses, preparedHeads) : [];
         const selected: { id: string; property: string; fact: FactRow }[] = [];
         let index = 0;
         for (const { request, observation, relation, allLocators, chosenLocators, slots } of groups) {
@@ -434,7 +459,11 @@ async function observeSubjects(
         }
         return visible;
       },
-      options.readHomes,
+      readInput ? async (client, needed) => {
+        const page = await readInput(client, needed, routes, list);
+        pageHeaders = page.headers;
+        return page.homes;
+      } : options.readHomes,
     );
     for (const id of list) results.set(id, observed.get(id) ?? null);
   }
@@ -549,7 +578,7 @@ export async function prepareNativeListPresentationFacts(
       workPlan,
       ...(nativeSnapshot
         ? {
-            readHomes: readListHomesWithRevision,
+            readInput: readOpeningListInput,
             afterAdmission: async (client, keys, partitions) => {
               observedMapping = await observeListIdentityMappingsInSnapshot(client, keys, (evidence) => {
                 guard = makeMappingGuard(evidence, partitions);
@@ -771,11 +800,17 @@ export async function prepareNativeListPresentationFacts(
               ? {
                   ...(closingGuard
                     ? {
-                        readHomes: async (client: AccessClient, homes: number[]) => {
+                        ...(itemIds.length === 0 ? {
+                          readInput: async (client: AccessClient, homes: number[], routes: number[], ids: string[]) => {
+                            const page = await readGuardedListInput(client, homes, routes, ids, closingGuard);
+                            unchanged = page.same;
+                            return page;
+                          },
+                        } : { readHomes: async (client: AccessClient, homes: number[]) => {
                           const checked = await readGuardedListHomes(client, homes, closingGuard);
                           unchanged = checked.same;
                           return checked.rows;
-                        },
+                        } }),
                       }
                     : {}),
                   labels: new Set(relatedIds),

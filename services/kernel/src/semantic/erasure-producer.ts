@@ -182,6 +182,7 @@ async function sourceVersion(tx: CommandTransaction, store: string, key: string)
   const keyColumn = store === 'write_basis' ? 'record_key' : 'erasure_key';
   const partitioned =
     store === 'write_basis' ||
+    store === 'record_source_set_member' ||
     (store.startsWith('identity_epoch_') && !['identity_epoch_mapping', 'identity_epoch_home_gate'].includes(store));
   const home = partitioned
     ? 'partition_no=$1'

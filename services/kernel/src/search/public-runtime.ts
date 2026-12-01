@@ -53,6 +53,7 @@ import { createQueryPrivacyConsumer, type QueryPrivacyConsumer } from './query-p
 import { searchSourcePublicationApplication } from './source-publication-application.ts';
 import {
   defaultHomeDiscoveryPlan,
+  bookFilterPopulationPlan,
   discoveryHomeRegistration,
   type DiscoveryHomeRegistration,
 } from './discovery-candidate-coverage.ts';
@@ -89,6 +90,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
   prepareDefaultHome(
     target: DiscoveryTarget,
     context: PublicFilterConsumerContext,
+    population?: 'home' | 'book-filters',
   ): Promise<PublicFilterConsumerJob | undefined>;
   resolveDefaultHomeCandidateRegistration(
     target: DiscoveryTarget,
@@ -565,7 +567,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         return current;
       });
     },
-    prepareDefaultHome(target, context) {
+    prepareDefaultHome(target, context, population = 'home') {
       return track(async () => {
         const producers = config.discoveryProducers;
         if (!producers || target.prefix !== config.prefix) return;
@@ -585,8 +587,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           scope.metadataKinds,
           active ? undefined : 'population',
         );
+        // Pre-activation Home enrollment waits for the full configured owner set. Book enrollment can use
+        // the catalogue of a reduced allocation, with every owner bound to that allocation still required.
         if (
-          (!active &&
+          (population === 'home' &&
+            !active &&
             Object.keys(producers.metadataProducers).some((kind) => !Object.hasOwn(owners.metadataProducers, kind))) ||
           scope.metadataKinds.some((kind) => !owners.metadataProducers[kind]) ||
           !discoveryCapabilityMatches(scope, scope.capability, owners.capabilityWitnesses)
@@ -601,7 +606,10 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           accounts: producers.accounts,
           omittedKinds: owners.omittedKinds,
         });
-        const plan = defaultHomeDiscoveryPlan(registry);
+        const plan =
+          population === 'home'
+            ? defaultHomeDiscoveryPlan(registry)
+            : bookFilterPopulationPlan(registry, release.release);
         if (!plan) return;
         const operations = await create(
           discoveryIndexName(config.prefix, scope.generation),
@@ -612,8 +620,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           'enrollment',
         );
         try {
-          // Admit the native root for the default catalogue Home page. Only its
-          // durable repair locator leaves this enrollment attempt.
+          // Enrollment produces only the durable repair locator for this population.
           const capture = await operations.captureDiscovery({ plan, snapshot: 'pit' }, context);
           return capture.status === 'preparing' ? capture.repair : undefined;
         } finally {

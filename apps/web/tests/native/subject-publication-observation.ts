@@ -33,6 +33,7 @@ export async function readSubjectPublicationFrontier(
            SELECT incarnation FROM search.public_filter_target WHERE partition_no=0 AND physical_target=$1
          ), publication AS MATERIALIZED (
            SELECT j.job,j.source_home,j.phase,j.fence,j.pass,j.home,j.after_id,j.revision,
+                  j.fenced_pass,j.pit IS NOT NULL AS pit_open,j.engine_after IS NOT NULL AS engine_has_cursor,
                   j.consumer,j.observation,j.native_incarnation
            FROM search.generation_publication j WHERE (j.partition_no,j.job)=(0,$4::uuid)
          ), registration AS MATERIALIZED (
@@ -79,6 +80,7 @@ export async function readSubjectPublicationFrontier(
          )
          SELECT jsonb_build_object(
            'phase',j.phase,'fenced',j.fence IS NOT NULL,
+           'fencedPass',j.fenced_pass,'pitOpen',j.pit_open,'engineHasCursor',j.engine_has_cursor,
            'subjectPass',j.pass::text,'subjectHome',j.home,'subjectAfterId',j.after_id,'subjectRevision',j.revision::text,
            'sourceState',s.state,'sourcePinned',s.publication_job IS NOT NULL,
            'accountAfter',s.account_after,'coverage',s.coverage_after,'sealed',s.coverage_sealed,

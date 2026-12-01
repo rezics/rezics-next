@@ -1,0 +1,148 @@
+-- Ordinary public summaries with complete label dictionaries and explicit requested languages.
+-- Correlation keeps the original-language subplan local to the addressed Subject.
+WITH input AS NOT MATERIALIZED (
+  SELECT :context_id::uuid AS context_id
+)
+SELECT s.subject_id::text AS id, s.type,
+       COALESCE(labels.body, '{}'::jsonb) AS labels,
+       CASE WHEN labels.label_count <= 1 OR labels.body ?| :requested_language_keys::text[]
+            THEN NULL::text
+            ELSE (
+              -- One fact_pkey range for the original-language slot, including its expansion marker.
+              WITH language_slot AS MATERIALIZED (
+                SELECT statement_id, body, operation, log_seq FROM semantic.fact
+                WHERE route = requested.route AND subject_id = requested.id AND slot_id = requested.original
+                  AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+                ORDER BY log_seq DESC
+              ), live AS (
+                SELECT statement_id AS id, body, log_seq::bigint AS ordinal FROM (
+                  SELECT DISTINCT ON (statement_id) statement_id, body, operation, log_seq
+                  FROM language_slot
+                  WHERE NOT EXISTS (SELECT 1 FROM language_slot WHERE operation = 'expand')
+                  ORDER BY statement_id, log_seq DESC
+                ) AS compact WHERE operation = 'assert'
+                UNION ALL
+                SELECT c.candidate_id, c.statement || jsonb_build_object('rank', selected.entry->>'rank'), selected.ordinal
+                FROM LATERAL (
+                  SELECT mode, selection FROM semantic.adoption
+                  WHERE route = requested.route AND subject_id = requested.id AND slot_id = requested.original
+                    AND context_id = input.context_id
+                    AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+                    AND EXISTS (SELECT 1 FROM language_slot WHERE operation = 'expand')
+                  ORDER BY head DESC LIMIT 1
+                ) AS adoption
+                CROSS JOIN LATERAL jsonb_array_elements(adoption.selection) WITH ORDINALITY AS selected(entry, ordinal)
+                JOIN LATERAL (
+                  SELECT candidate_id, statement FROM semantic.candidate
+                  WHERE route = requested.route AND subject_id = requested.id
+                    AND candidate_id >= (selected.entry->>'candidate')::uuid
+                    AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+                  ORDER BY candidate_id LIMIT 1
+                ) AS c ON c.candidate_id = (selected.entry->>'candidate')::uuid
+                WHERE adoption.mode = 'replace'
+              )
+              SELECT body->'value'->>'content' AS language FROM live
+              WHERE COALESCE(body->>'rank', 'normal') <> 'deprecated'
+                AND body->'value'->>'type' = 'value' AND jsonb_typeof(body->'value'->'content') = 'string'
+                AND NOT EXISTS (
+                  SELECT 1 FROM semantic.hidden_candidate
+                  WHERE route = requested.route AND subject_id = requested.id AND candidate_id = live.id
+                    AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+                  UNION ALL
+                  SELECT 1 FROM semantic.record_lifecycle
+                  WHERE route=requested.route AND subject_id=requested.id AND candidate_id=live.id
+                    AND state IN ('deleted','purging','purged')
+                    AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+                  UNION ALL
+                  SELECT 1 FROM semantic.statement_disclosure d
+                  WHERE route = requested.route AND subject_id = requested.id AND candidate_id = live.id AND (NOT d.disclosed OR EXISTS (SELECT 1 FROM semantic.retraction t
+                    WHERE t.route = d.route AND t.route >= requested.partition_no * 16 AND t.route < (requested.partition_no + 1) * 16 AND t.subject_id = d.subject_id AND t.candidate_id = d.candidate_id))
+                    AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+                )
+              ORDER BY (body->>'rank' = 'preferred') DESC NULLS LAST, ordinal, id
+              LIMIT 1
+            )
+       END AS original,
+       COALESCE(choices.body, '[]'::jsonb) AS choices
+FROM jsonb_to_recordset(:subjects::jsonb) AS requested(
+  route integer, partition_no integer, id uuid, image uuid, original uuid, publication_date uuid, representatives jsonb
+)
+CROSS JOIN input
+JOIN LATERAL (
+  SELECT subject_id, type FROM semantic.subject
+  WHERE route = requested.route AND subject_id = requested.id AND visibility = 'visible'
+    AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+  LIMIT 1
+) AS s ON true
+LEFT JOIN LATERAL (
+  SELECT jsonb_object_agg(label.language, label.body) AS body, count(*) AS label_count
+  FROM semantic.current_label_fact AS label
+  WHERE label.route = requested.route AND label.subject_id = requested.id
+    AND label.route >= requested.partition_no * 16 AND label.route < (requested.partition_no + 1) * 16
+) AS labels ON true
+LEFT JOIN LATERAL (
+  SELECT jsonb_agg(jsonb_build_object('property', slots.property, 'statement', live.body, 'id', live.id)
+                   ORDER BY slots.property, live.ordinal, live.id) AS body
+  FROM (
+    SELECT 'schema:image'::text AS property, requested.image AS slot, 0 AS ordinal
+    UNION ALL
+    SELECT 'schema:datePublished', requested.publication_date, 0
+    WHERE requested.publication_date IS NOT NULL AND s.type = ANY(:publication_date_types::text[])
+    UNION ALL
+    SELECT 'rezics:representativeEdition', representatives.slot_id, representatives.ordinal
+    FROM jsonb_to_recordset(requested.representatives) AS representatives(slot_id uuid, ordinal integer)
+  ) AS slots(property, slot, ordinal)
+  CROSS JOIN LATERAL (
+    SELECT operation FROM semantic.fact
+    WHERE route = requested.route AND subject_id = requested.id AND slot_id = slots.slot
+      AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+    ORDER BY log_seq DESC LIMIT 1
+  ) AS head
+  CROSS JOIN LATERAL (
+    SELECT compact.statement_id AS id, compact.body, compact.log_seq AS ordinal
+    FROM (
+      SELECT DISTINCT ON (statement_id) statement_id, body, log_seq, operation
+      FROM semantic.fact
+      WHERE route = requested.route AND subject_id = requested.id AND slot_id = slots.slot
+        AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+        AND head.operation <> 'expand'
+      ORDER BY statement_id, log_seq DESC
+    ) AS compact
+    WHERE compact.operation = 'assert'
+    UNION ALL
+    SELECT c.candidate_id, c.statement || jsonb_build_object('rank', selected.entry->>'rank'),
+           selected.ordinal::integer
+    FROM LATERAL (
+      SELECT mode, selection FROM semantic.adoption
+      WHERE route = requested.route AND subject_id = requested.id AND slot_id = slots.slot
+        AND context_id = input.context_id AND head.operation = 'expand'
+        AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+      ORDER BY head DESC LIMIT 1
+    ) AS adoption
+    CROSS JOIN LATERAL jsonb_array_elements(adoption.selection) WITH ORDINALITY AS selected(entry, ordinal)
+    JOIN LATERAL (
+      SELECT candidate_id, statement FROM semantic.candidate
+      WHERE route = requested.route AND subject_id = requested.id
+        AND candidate_id >= (selected.entry->>'candidate')::uuid
+        AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+      ORDER BY candidate_id LIMIT 1
+    ) AS c ON c.candidate_id = (selected.entry->>'candidate')::uuid
+    WHERE adoption.mode = 'replace'
+  ) AS live
+  WHERE COALESCE(live.body->>'rank', 'normal') <> 'deprecated'
+    AND NOT EXISTS (
+      SELECT 1 FROM semantic.hidden_candidate
+      WHERE route = requested.route AND subject_id = requested.id AND candidate_id = live.id
+        AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+      UNION ALL
+      SELECT 1 FROM semantic.record_lifecycle
+      WHERE route=requested.route AND subject_id=requested.id AND candidate_id=live.id
+        AND state IN ('deleted','purging','purged')
+        AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+      UNION ALL
+      SELECT 1 FROM semantic.statement_disclosure d
+      WHERE route = requested.route AND subject_id = requested.id AND candidate_id = live.id AND (NOT d.disclosed OR EXISTS (SELECT 1 FROM semantic.retraction t
+        WHERE t.route = d.route AND t.route >= requested.partition_no * 16 AND t.route < (requested.partition_no + 1) * 16 AND t.subject_id = d.subject_id AND t.candidate_id = d.candidate_id))
+        AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+    )
+  ) AS choices ON true;

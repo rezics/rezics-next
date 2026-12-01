@@ -14,10 +14,13 @@ import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
 import { currentTerms } from './search-source-terms.ts';
 import { withoutErasedStatementAgents } from './search-statement-attribution.ts';
 import anchors from './search-candidate-anchors.sql';
+import oneHeader from './search-candidate-one-header.sql';
+import oneContent from './search-candidate-one-content.sql';
 import terms from './search-candidate-terms.sql';
 import statements from './search-candidate-statements.sql';
 
 const textProperties = ['schema:name', 'schema:alternateName', 'schema:inLanguage'];
+const bookFilterProperties = [...textProperties, 'schema:wordCount'];
 const termLimit = 257;
 const statementLimit = 65;
 
@@ -28,7 +31,7 @@ export function searchCandidatePage(
 ) {
   async function read(
     input: readonly string[],
-    includeTerms: boolean,
+    properties: readonly string[] | undefined,
     deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
   ) {
     if (input.length > SUBJECT_CANDIDATE_BATCH) throw new RangeError('Subject candidate batch exceeds 256 keys');
@@ -47,16 +50,33 @@ export function searchCandidatePage(
         // Keep all window statements on exact key seeks, including a narrow but
         // very dense home. An inherited snapshot keeps the owner's planner settings.
         if (!inherited) await client.query('SET LOCAL enable_seqscan = off');
-        const partitions = new Map((await readPartitions(client, homes)).map((row) => [row.partitionNo, row]));
+        const one = properties === textProperties && ids.length === 1 ? { route: routes[0]!, id: ids[0]!, home: homes[0]! } : undefined;
+        const header = one ? await nativeSourceQuery(client, oneHeader, one) : undefined;
+        if (one && !header) throw new CommandUnavailableError('fenced', one.home);
+        const partitions =
+          header && one
+            ? new Map([[one.home, header]])
+            : new Map((await readPartitions(client, homes)).map((row) => [row.partitionNo, row]));
         const snapshots = new Map(
           homes.map((partition) => {
             const row = partitions.get(partition);
-            if (!row) throw new CommandUnavailableError('fenced', partition);
+            if (!row || row.position === null) throw new CommandUnavailableError('fenced', partition);
             if (row.writeState === 'moved') throw new CommandUnavailableError('moved', partition, row.movedTo);
-            return [partition, { partition, position: row.position, subjects: [] as IndexedSubject[] }] as const;
+            return [
+              partition,
+              { partition, position: BigInt(row.position), subjects: [] as IndexedSubject[] },
+            ] as const;
           }),
         );
-        const headers = await nativeSourceQuery(client, anchors, { routes, subject_ids: ids });
+        const headers = header
+          ? [header].flatMap((row) => {
+              if (row.id === null) return [];
+              const { route, id, type, visibility, securityRevision } = row;
+              if (route === null || type === null || visibility === null || securityRevision === null)
+                throw new Error('Incomplete Subject candidate header');
+              return [{ route, id, type, visibility, securityRevision, redirect: row.redirect, ready: row.ready }];
+            })
+          : await nativeSourceQuery(client, anchors, { routes, subject_ids: ids });
         const pending = headers.find((row) => !row.ready);
         if (pending) return { pending } as const;
 
@@ -76,16 +96,34 @@ export function searchCandidatePage(
           snapshots.get(partitionOf(row.route))!.subjects.push(subject);
           subjects.set(subject.id, subject);
         }
-        if (!includeTerms || !headers.length) return { snapshots } as const;
+        if (!properties || !headers.length) return { snapshots } as const;
 
         // Relational names require the complete relation reader and its fences.
         const runtime = routeKey && (await activeRelease(client));
-        if (runtime && textProperties.some((property) => relationFacetProperty(runtime.release, property))) return null;
+        if (runtime && properties.some((property) => relationFacetProperty(runtime.release, property))) return null;
+        if (
+          properties === bookFilterProperties &&
+          (!runtime || !relationFacetProperty(runtime.release, 'schema:keywords'))
+        )
+          return null;
         const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
-        const facts = Map.groupBy(
-          await nativeSourceQuery(client, terms, { ...keys, term_limit: termLimit }),
-          (row) => row.id,
-        );
+        const packet = one
+          ? await nativeSourceQuery(client, oneContent, {
+              route: one.route,
+              id: one.id,
+              term_limit: termLimit,
+              properties: textProperties,
+              property_limit: statementLimit,
+            })
+          : undefined;
+        const termRows = packet
+          ? packet.flatMap(({ stream, subject_id: id, kind, language, operation, body }) => {
+              if (stream !== 0) return [];
+              if (kind === null || operation === null) throw new Error('Incomplete Subject candidate term');
+              return [{ id, kind, language, operation, body }];
+            })
+          : await nativeSourceQuery(client, terms, { ...keys, term_limit: termLimit });
+        const facts = Map.groupBy(termRows, (row) => row.id);
         if ([...facts.values()].some((rows) => rows.length === termLimit)) return null;
         for (const [id, rows] of facts) {
           const subject = id === null ? undefined : subjects.get(id);
@@ -94,11 +132,13 @@ export function searchCandidatePage(
         }
 
         const selected = (
-          await nativeSourceQuery(client, statements, {
-            ...keys,
-            properties: textProperties,
-            property_limit: statementLimit,
-          })
+          packet
+            ? packet.filter(({ stream }) => stream === 1)
+            : await nativeSourceQuery(client, statements, {
+                ...keys,
+                properties: [...properties],
+                property_limit: statementLimit,
+              })
         ).map((row) => {
           const { route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count } = row;
           if (
@@ -145,7 +185,7 @@ export function searchCandidatePage(
   }
 
   const readAnchors: NonNullable<SubjectSource['readAnchors']> = async (ids, deadline) => {
-    const result = (await read(ids, false, deadline))!;
+    const result = (await read(ids, undefined, deadline))!;
     return new Map(
       [...result].map(([partition, { position, subjects }]) => [
         partition,
@@ -164,6 +204,8 @@ export function searchCandidatePage(
     );
   };
   const readCandidateTerms: NonNullable<SubjectSource['readCandidateTerms']> = (ids, deadline) =>
-    read(ids, true, deadline);
-  return { readAnchors, readCandidateTerms };
+    read(ids, textProperties, deadline);
+  const readBookFilterCandidates: NonNullable<SubjectSource['readBookFilterCandidates']> = (ids, deadline) =>
+    read(ids, bookFilterProperties, deadline);
+  return { readAnchors, readCandidateTerms, readBookFilterCandidates };
 }

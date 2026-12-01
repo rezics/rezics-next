@@ -37,7 +37,7 @@ export type BoundPublicRequest = Readonly<{
 export type DefaultPublicFilterRuntime = Readonly<{
     /** Pins the active mixed physical allocation; retained roots must still address that allocation. */
     openDiscovery(registry: DiscoveryRegistry, scope: DiscoveryTarget, digest: string, context: PublicFilterConsumerContext, queried?: PublicFilterQueriedObservation, enrollmentOnly?: boolean): Promise<PublicDiscoveryConsumerOperations>;
-    prepareDefaultHome(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<PublicFilterConsumerJob | undefined>;
+    prepareDefaultHome(target: DiscoveryTarget, context: PublicFilterConsumerContext, population?: 'home' | 'book-filters'): Promise<PublicFilterConsumerJob | undefined>;
     resolveDefaultHomeCandidateRegistration(target: DiscoveryTarget, registry: DiscoveryRegistry, context: PublicFilterConsumerContext): Promise<DiscoveryHomeRegistration | undefined>;
     publication: SearchGenerationPublication;
     enrollPublication(job: GenerationPublicationJob, context: PublicFilterConsumerContext, active: () => boolean): Promise<{

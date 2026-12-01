@@ -7,8 +7,9 @@ Subject's prepared action to the outer applied marker. This interval cannot dist
 custody and external visibility. The archived Subject events have prepare/prepared and apply/applied only;
 the separate measured Discovery bulk interval is not a proxy for Subject.
 
-Enable `REZICS_SUBJECT_RELAY_TIMING=1` on the disposable worker used for a matched diagnostic. It uses the
-existing native command-timing collector for dispatch, receipt retention and settlement. Each sample reports
+The historical diagnostic used `REZICS_SUBJECT_RELAY_TIMING=1` and its native command-timing collector for dispatch, receipt retention and settlement. The current ordinary worker exposes trusted scheduler and projection observations through the fixture composition. For a current receipt, join grant claims and releases to physical settlement and a covering checkpoint for the same original Book. Only complete intervals in the same clock can contribute a duration. [Current observation port](../../../services/kernel/src/search/subject-schedule-observation.ts) · [Receipt format](../../../scripts/performance/README.md)
+
+Each historical sample reports
 monotonic intervals in one Subject relay invocation: action preparation, allocation checks, dispatch
 (including its nested native writer gate), the actual external bulk including `refresh=wait_for`, receipt
 retention, settlement, and successful apply return to checkpoint result. A failed or busy outcome is not a
@@ -24,17 +25,15 @@ or recovery attempt may not visit every ordinary stage; measure ordinary success
 timings are captured. Do not feed this output into serving behavior, enable it in production, or compare
 instrumented and uninstrumented wall time as a speed-up.
 
-## Short proof and next decision
+## Historical fixture selection
 
-Portable ordering, censoring and bounds test:
+The original diagnostic checkout used this portable test for ordering, censoring and interval bounds.
 
 ```sh
 bun --no-env-file test services/kernel/test/search/subject-relay-phase.test.ts
 ```
 
-When a registered native check host is available, pass this exact opt-in and selection through the approved check
-driver. The real Subject writer fixture verifies both ordinary delivery and that a lost dispatch COMMIT before
-external submission keeps the same original settlement/recovery behavior:
+The subsequent registered B run used the following opt-in with its scoped native case. The fixture exercised ordinary delivery and the loss of a dispatch COMMIT before external submission.
 
 ```sh
 REZICS_SUBJECT_RELAY_TIMING=1 bun run --cwd services/kernel check --tests-only \

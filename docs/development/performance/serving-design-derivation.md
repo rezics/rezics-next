@@ -54,6 +54,110 @@ boundary, a relation insertion invalidating a negative, and an A → B → A rel
 are three controls for this property. A payload hash can detect changed bytes. The authority head
 also has to detect a change of authority with unchanged bytes.
 
+## Common-family publication
+
+The frequent reader journeys and Create need different work bounds at the same physical cut. For chronological
+Realm and Board pages, use the owning scope, timestamp and unique identity in the index order. Seek the next
+page directly and compose the complete public result with current owner disclosure. For Detail, resolve the
+current version and address its admitted dependency set. Grow unrelated Boards, other relations and historical
+versions independently while holding the returned page and live dependency set fixed. For Search, benchmark
+the exact ordinary ranked family including title, tag and word count, along with a bounded general path.
+The application must price an admitted complex query's candidate proof and competing resources even when it
+returns an empty page. [Measured Board and Search paths](relationship-search.md) ·
+[Complete Detail observations](public-detail-batching.md)
+
+Consider two publication mechanisms against the same guest request and stock score view.
+
+| Mechanism | Prediction | Reject when |
+| --- | --- | --- |
+| Retain the common Discovery alias and publish only with current receipts for both Home and Book. Prepare the exact candidate with the normal worker, retain both original receipts in the alias attempt, and revalidate the same physical copy, release, privacy and receiver evidence before dispatch and settlement, including first activation and lost responses. | This uses today's shared physical scorer and should eliminate swaps to a copy lacking either family's initial proof while the predecessor remains valid. | A continuously published catalogue can stall a compatible successor indefinitely, or an unrelated family takes away service from a still-provable Book view. A single extra check outside the retained activation transaction leaves a race. |
+| Publish a ready read view per common family. Keep the stock Discovery analyzer, ranking corpus, engine fields and total order. Attach the complete Book candidate filter and its ordered source/eligibility delta to the same proved engine reader. Pin its population identity, physical index and release through the cursor. Keep a previous compatible Book view during rebuild when the owner can prove its relevant changes or provide the exact continuation/restart outcome. | Availability no longer depends on the unrelated family's readiness. Native admission and FINAL need a bounded comparison of that family's baseline and relevant changes. Preparation is shared across changing search literals instead of fetched as a new source proof for each literal. | A stale view can omit a higher-ranked newly eligible candidate, disclose a withdrawal, change relevance evidence or order, or allow a cursor onto another snapshot silently. Also reject if the change log grows without bound inside requests or the queue cannot catch up while ordinary writes continue. |
+
+Use independently published family views as the architectural target. Compare the two independent family receipts
+on one physical copy and release first. A shared alias with both exact receipts is the smallest control if those
+receipts remain current during routine churn. Independent readiness lets a proved Book view continue when Home needs
+repair. Retain ordinary publication in both arms. A Book-only
+physical corpus can change term statistics and ranking even when all returned documents are Books. It requires a
+demonstration of scoring equivalence before replacing the shared scorer. OpenSearch can freeze the indexed reader
+with a PIT. Current authorization, eligibility and the effect of changes relative to the original execution
+still belong to the native owners. [Book evidence and current refusal boundary](relationship-search.md#physical-activation-and-book-readiness) ·
+[OpenSearch PIT](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/) ·
+[OpenSearch alias operations](https://docs.opensearch.org/latest/im-plugin/index-alias/)
+
+Use the ordinary six-Book fixture for the first matched native probe. Run it through the normal guest HTTP entry
+and publisher. Record per-generation Book visibility, exact family proof, time to first usable response and the
+full body. Check ties across the real cursor and coverage for a verified empty or final page. Inject a relevant
+edit making a predecessor eligible between START and FINAL and a withdrawal before disclosure. The allowed
+result is the exact page under its owner observation or the corresponding typed readiness/restart outcome.
+A fresh traversal after publication must see the eligible predecessor. A lost alias response or worker restart
+must preserve exact physical identity and avoid dispatching on a superseded target. An already successful
+ordinary title request, a quick 503, and a low call count on one hit supply no evidence for this compound journey.
+Once the fixture passes, price the complete path under concurrent ordinary publication. The historical
+`750/150/100` mix remains a separate capacity result.
+
+### Durable Create and publication
+
+The current birth gate serializes `home % 64` before the request has completed native preparation and commit.
+The SQL identity-basis update also writes a shared shard hash over its prior hash and the ordered change. The
+fresh singleton birth compensates its structural revision and still advances the hash and the home generation.
+A home-only application lock would leave that shared database mutation. First compare a shortened section
+preserving the existing shard basis, with immutable work prepared before admission and fresh authority proved
+after any wait. Compare distinct homes in the same stripe, distinct stripes, and two Books in one home, each
+through the ordinary command and exact lost-response replay. Price all leases and attempts. At 40 creates/s in
+one home, mean hold on that home's ordered resource must be below 25 ms. The mixed model's conditional
+allocation is 55 HTTP database session-ms per timely Create, including the cost of failed attempts and late
+winners in the same window. If the shard update itself remains the limiting serialized resource, a different
+identity proof needs an owner-reviewed replacement for the current digest, including strict cursor invalidation,
+the certified-birth exception for a fresh Search, and rejection of a fence/reopen cycle. A naive double read
+of every home would increase the identity input from 128 to 8,192 rows. [Gate and writer costs](transactions-and-web.md) ·
+[Command gate](../../../services/kernel/src/command/gate.ts) ·
+[Native identity-basis controls](../../../services/kernel/test/semantic/identity-basis.test.ts)
+
+Separately, give each required index lane recoverable ready work addressed by home, event position and target
+incarnation. Release session or grant custody during transport only when the persisted intent and exact physical
+write address fence in-flight operations through erasure and replacement. Batch already-ready items across homes
+where physical writes overlap. Advance each lane's contiguous clock only after per-item verification and required
+visibility. In the registered 166-birth cohort the two lanes consumed 764 grant-ms per birth. At 100 births/s,
+nine exclusive grants allow a combined 90 ms per birth before other work. The measured Discovery visibility
+stage accounted for 96.2 ms of that charge. Eliminating it with all remaining costs fixed would still need
+about 7.4 times the exclusive budget. Preserve per-item exact-ID visibility, prove another home progresses
+during lost acknowledgement, and measure which leases, physical sends and settlement work actually disappear.
+Two homes, two births per home, target rotation and a lost partial bulk acknowledgement give a bounded control.
+[Relay evidence and custody](indexing-and-relays.md)
+
+### Ten billion logical records on A
+
+Specify the number of Subjects, relationships, terms, history versions, receipts and other records separately.
+At ten billion total logical records, every additional retained 1 KiB per logical record alone adds 10.24 TB
+decimal (9.31 TiB). Sum measured per-class heap and overflow, each index and both required Search projections.
+Budget distinct peak space for shadow generations, pinned readers, transient merges, dead space, WAL and free
+capacity. Cross the real memory-residency boundary using the same useful workload with concurrent durable writes,
+index refresh, recovery and maintenance. Record non-resident reads, write and merge bytes, queue age and drain,
+and the ordinary response tails under skew. A 72-Book run can falsify an architecture that already refuses that
+journey. It cannot locate a physical capacity knee. [Physical and logical acceptance](../../goals/performance.md#large-data-acceptance) ·
+[Architecture growth model](../../architecture.md#first-release-growth)
+
+## Historical Search and Performance sources
+
+The original check wrappers use their first parent's tree without an extra staged overlay. The Performance branch
+retains the exact histories below where a prior receipt depends on the original tree or an open topic still needs
+its original implementation. Source reachability and native verdicts are separate facts.
+
+| Check source | Current disposition |
+| --- | --- |
+| `0a07f4cd` | Retain the mapped-identity comparison at `44a7aea2a180c` and the timing input at `29cae9e3f963c`. It tests co-locating canonical mapping and physical identity. The current guarded empty-scope path still checks the physical mapping. A new comparison must preserve that check, the exact copy and the post-search observation. The historical wrapper also anchors earlier receipts. |
+| `11a57816` | Retain the exact Book cutoff and Auth setup history. The current native fixture selects the original job and validates its incarnation before inspecting Source. The cutoff observer now also reports fenced pass, open PIT and whether the engine has a cursor for that same job. These flags distinguish waiting on a fence from index enumeration. They expose no PIT or cursor value. Keep the old per-operation timing source available for the publisher comparison. |
+| `4180c2f1` | Retain the Access clock checkout versus post-checkout breakdown at `9fe946072e4ad` for the Create comparison. The old development-wide 200 ms pool setting conflicts with the current cold-start allowance. Keep the lifecycle introduced by `d4205fd6a8afd`. Price any replacement timing through the current pool and command boundary with matched durable originals. |
+| `5265dfb1` | The three authored page-checker patches match the published `1eca722acf527`, `12a6e90554b7` and `ccbadfeccf006` by stable patch identity. They handle a navigation timeout, the Auth request and the current checker. Preserve the exact older tree for the already-retired `b4ed7e38` receipt, which named this history as its source. |
+| `a6d652eb` | Current Review-while-invalidating behavior is published through `25d2bc76dc0ba`, `a47416266ad11`, `9a0412b55b2cd` and `0976b31cc561f`. The original joined Home trace has a distinct predecessor at `16add47eca11c`. Keep that source for comparing the old cut and for earlier source receipts. Use the current Review owner and guarded restart behavior when evaluating a successor. |
+| `a9e9d580` | The mounted growth fixture and exact optional-property patches have the same stable patch identities as `023093961e395` and `fba6943cfd88` in the retained `b01480e2` lineage. That lineage adds an independently reached deep cursor and an exhausted page behind withheld candidates, so it is the continuing fixture. |
+| `b01480e2` | Keep the exact forward-page growth fixture and exhausted-cursor change at `329567509fce`. Apply its mounted denial, hidden, deep and empty controls to the current ordered Global relation reader in `19a5d0a707ca7`, checking the current schema, cursor and disclosure shape before native measurement. The Commerce startup-cycle fix already has a published implementation and initialization check at `f72e21c9e2f4`. |
+| `d9bc95e5` | Retain the original mixed Home phase trace at `69690060951b` for its historical sample and earlier source receipts. Current readiness diagnosis uses generation-bound phase and native cut observations in `dbf1930e3a947` and `3f0ef93b5d13e`, plus family-specific proof. Old phase intervals depend on their measurement boundary and do not establish current latency. |
+
+[Native Book cutoff observer](../../../apps/web/tests/native/subject-publication-observation.ts) ·
+[Current mixed finalization trace](../../../services/kernel/src/search/discovery-finalization-trace.ts) ·
+[Ordered relation read](../../../services/kernel/src/semantic/links.ts)
+
 ## What the receipts constrain
 
 - **Registered A route isolation.** At 263/53/35 offered/s without the worker, PostgreSQL,

@@ -1,7 +1,8 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, spyOn, test } from 'bun:test';
 import * as accountDiscovery from '../../src/search/account-discovery.ts';
 import * as generations from '../../src/search/generations.ts';
 import * as indexer from '../../src/search/indexer.ts';
+import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
 
 const INTERVAL = 60_000;
 const generation = {
@@ -109,7 +110,7 @@ const search = {
       body: {
         [name]: {
           settings: { index: suffix ? { refresh_interval: '100ms' } : { uuid: target.uuid } },
-          mappings: { _meta: { incarnation: target.incarnation } },
+          mappings: { _meta: { incarnation: target.incarnation, calendar_range_format: CALENDAR_INDEX_FORMAT } },
         },
       },
     };
@@ -230,21 +231,74 @@ test('resume during an unresolved discovery pause wins after drains settle; stop
   }
 });
 
-test('Home preparation reconciles the current active physical generation once per maintenance interval', async () => {
+test('Home and Book preparations reconcile the current physical generation once per maintenance interval', async () => {
   availableGenerations = [generation, { ...secondGeneration, state: 'replaying' }];
-  const prepareDefaultHome = mock(async (_target: accountDiscovery.DiscoveryTarget, _deadline: number) => true);
+  const prepareDefaultHome = mock(
+    async (_target: accountDiscovery.DiscoveryTarget, _deadline: number, _population: string) => true,
+  );
   const active = runner(5, undefined, { prepareDefaultHome } as unknown as RunnerOptions['publicPreparation']);
   try {
     await active.refresh();
     await active.refresh();
-    expect(prepareDefaultHome.mock.calls).toEqual([[generation, expect.any(Number)]]);
+    expect(prepareDefaultHome.mock.calls).toEqual([
+      [generation, expect.any(Number), 'home'],
+      [generation, expect.any(Number), 'book-filters'],
+    ]);
     availableGenerations = [secondGeneration];
     await active.refresh();
     expect(prepareDefaultHome.mock.calls).toEqual([
-      [generation, expect.any(Number)],
-      [secondGeneration, expect.any(Number)],
+      [generation, expect.any(Number), 'home'],
+      [generation, expect.any(Number), 'book-filters'],
+      [secondGeneration, expect.any(Number), 'home'],
+      [secondGeneration, expect.any(Number), 'book-filters'],
     ]);
   } finally {
+    await active.stop();
+  }
+});
+
+test('an interrupted Home attempt leaves Book filters due on the same physical generation', async () => {
+  availableGenerations = [generation];
+  const attempts: string[] = [];
+  const prepareDefaultHome = mock(
+    async (_target: accountDiscovery.DiscoveryTarget, _deadline: number, population = 'home') => {
+      attempts.push(population);
+      if (attempts.length === 1) throw new Error('interrupted preparation');
+      return true;
+    },
+  );
+  const active = runner(5, undefined, { prepareDefaultHome } as unknown as RunnerOptions['publicPreparation']);
+  try {
+    await expect(active.refresh()).rejects.toThrow('interrupted preparation');
+    await active.refresh();
+    await active.refresh();
+    expect(attempts).toEqual(['home', 'book-filters']);
+  } finally {
+    await active.stop();
+  }
+});
+
+test('untried Book filters run first after a Home preparation used the turn deadline', async () => {
+  availableGenerations = [generation];
+  const attempts: string[] = [];
+  const realNow = Date.now;
+  let offset = 0;
+  const clock = spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
+  const prepareDefaultHome = async (_target: accountDiscovery.DiscoveryTarget, deadline: number, population: string) => {
+    attempts.push(population);
+    if (attempts.length === 1) offset = deadline - realNow() + 1;
+    return true;
+  };
+  const active = runner(5, undefined, { prepareDefaultHome } as unknown as RunnerOptions['publicPreparation']);
+  try {
+    await expect(active.refresh()).rejects.toThrow();
+    expect(attempts).toEqual(['home']);
+    // The next turn arrives after Home is due again. The previously untried family still goes first.
+    offset += 30_001;
+    await active.refresh();
+    expect(attempts).toEqual(['home', 'book-filters', 'home']);
+  } finally {
+    clock.mockRestore();
     await active.stop();
   }
 });

@@ -1,4 +1,4 @@
-import type { DiscoveryFilterDocument, FilterRelease } from '@rezics/filter';
+import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
 import {
@@ -39,6 +39,7 @@ import { projectMatchEvidence } from './match-evidence.ts';
 import type { CreditSearchWitness } from './credit-search.ts';
 import { creditMatchView, verifyCreditedHit } from './credit-hit.ts';
 import { createCurrentSourceReader } from './disclosure/current-source.ts';
+import { bookFilterPredicate } from './book-filter-predicate.ts';
 
 function unavailable(): never {
   throw new SearchUnavailableError('Current discovery owner evidence is unavailable or malformed');
@@ -127,20 +128,27 @@ async function readSubjectHome(
 
 async function readSubjectTerms(
   source: SubjectSource,
-  keys: readonly { id: string }[],
+  keys: readonly Pick<DiscoveryKey, 'id' | 'kind'>[],
   filter: DiscoveryFilterDocument | undefined,
-  context: DiscoveryReadContext,
+  release: FilterRelease,
+  context: DiscoveryReadContext & { conceptFilter?: ConceptFilterExecution },
   admit: AdmitHomeRead = (work) => work(),
 ) {
-  const read = source.readCandidateTerms?.bind(source);
-  if (
-    !read ||
-    !keys.length ||
-    (filter && !typePredicate(filter)) ||
-    context.textField ||
-    (context.textQuery && context.currentTextProjection !== 'terms')
-  )
+  if (!keys.length || context.textField || (context.textQuery && context.currentTextProjection !== 'terms'))
     return null;
+  let read = source.readCandidateTerms?.bind(source);
+  if (filter && !typePredicate(filter)) {
+    if (
+      context.conceptFilter ||
+      !bookFilterPredicate(filter) ||
+      !relationFacetProperty(release, 'schema:keywords') ||
+      relationFacetProperty(release, 'schema:wordCount') ||
+      !keys.every(({ kind }) => kind === 'schema:Book' || release.types[kind]?.bases?.includes('schema:Book'))
+    )
+      return null;
+    read = source.readBookFilterCandidates?.bind(source);
+  }
+  if (!read) return null;
   const ids = [...new Set(keys.map(({ id }) => id))];
   if (ids.length > REQUEST_SOURCE_KEYS) return null;
   const terms = await admit(() => read(ids, context.deadline));
@@ -248,7 +256,8 @@ export async function currentDiscoveryPrimaryCandidates(
     if (!selected.length) continue;
     const entry = registry.entries.find((value) => value.owner === owner);
     if (!entry) unavailable();
-    const terms = entry.owner === 'semantic' ? await readSubjectTerms(entry.source, selected, filter, context) : null;
+    const terms =
+      entry.owner === 'semantic' ? await readSubjectTerms(entry.source, selected, filter, release, context) : null;
     for (const [partition, group] of partitioned(selected)) {
       const ids = [...new Set(group.map(({ id }) => id))];
       if (entry.owner === 'semantic') {
@@ -320,6 +329,7 @@ export async function currentDiscoveryPrimaryCandidates(
             count: entry.source.count.bind(entry.source),
             // read() owns the initial primary snapshot; its next read must reach the live source.
             readCandidateTerms: async () => null,
+            readBookFilterCandidates: async () => null,
             ...(entry.source.matchRelationFacets
               ? { matchRelationFacets: entry.source.matchRelationFacets.bind(entry.source) }
               : {}),
@@ -466,7 +476,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
   };
   if (source) {
     const keys = semantic.map(({ key }) => key);
-    const terms = await readSubjectTerms(source, keys, filter, context, input.admitHomeRead);
+    const terms = await readSubjectTerms(source, keys, filter, release, context, input.admitHomeRead);
     await readCandidateHomes(
       semantic.map((candidate) => ({ id: candidate.key.id, candidate })),
       async (partition, group) => {
@@ -480,6 +490,9 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     );
     const initialSource = (): SubjectSource => ({
       count: source.count.bind(source),
+      ...(terms && source.readAnchors
+        ? { readAnchors: (ids: readonly string[]) => source.readAnchors!(ids, context.deadline) }
+        : {}),
       ...(source.prepareRelationFacets ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) } : {}),
       ...(source.matchRelationFacets ? { matchRelationFacets: source.matchRelationFacets.bind(source) } : {}),
       read: createCurrentSourceReader({

@@ -26,12 +26,27 @@ export function observePostgresPools(Pool, now = () => performance.now()) {
     }
     const leases = new WeakMap();
     const hold = counter();
-    const acquire = (client) => leases.set(client, now());
+    let activeHolds = 0;
+    let lastChange = 0;
+    let serviceMs = 0;
+    const serviceAt = (at) => serviceMs + activeHolds * (at - lastChange);
+    function changeActive(at, delta) {
+      serviceMs = serviceAt(at);
+      lastChange = at;
+      activeHolds += delta;
+    }
+    const acquire = (client) => {
+      const at = now();
+      if (!leases.has(client)) changeActive(at, 1);
+      leases.set(client, at);
+    };
     const release = (_, client) => {
       const start = leases.get(client);
       if (start !== undefined) {
+        const at = now();
+        changeActive(at, -1);
         leases.delete(client);
-        add(hold, now() - start);
+        add(hold, at - start);
       }
     };
     pool.on('acquire', acquire);
@@ -40,7 +55,7 @@ export function observePostgresPools(Pool, now = () => performance.now()) {
       options.connectionString && URL.canParse(options.connectionString)
         ? new URL(options.connectionString).pathname
         : options.database;
-    row = { id: ++serial, db, pool, acquire, release, hold, checkout: counter() };
+    row = { id: ++serial, db, pool, acquire, release, hold, serviceAt, checkout: counter() };
     byOptions.set(options, row);
     active.add(row);
     return row;
@@ -68,6 +83,7 @@ export function observePostgresPools(Pool, now = () => performance.now()) {
   Pool.prototype.connect = connect;
   return {
     snapshot() {
+      const at = now();
       const pools = [];
       const counts = {};
       for (const row of active) {
@@ -84,6 +100,7 @@ export function observePostgresPools(Pool, now = () => performance.now()) {
           physical,
           leased: physical - pool.idleCount,
           waiting: pool.waitingCount,
+          holdServiceMs: row.serviceAt(at),
         });
         counts['checkout' + id] = { ...row.checkout };
         counts['hold' + id] = { ...row.hold };

@@ -5,7 +5,7 @@ import { SharedArray } from 'k6/data';
 import execution from 'k6/execution';
 import http from 'k6/http';
 import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
-import { hasCurrentSubjectEvidence, matchesPublicSearchOrder } from './search-evidence.js';
+import { checkPublicTypeLabels, hasCurrentSubjectEvidence, matchesPublicSearchPage } from './search-evidence.js';
 import { arrivalBudget, offeredByOperation } from './arrival-budget.js';
 
 function positiveInteger(name, fallback) {
@@ -25,7 +25,35 @@ const accounts = new SharedArray('actors', () => {
 });
 const rawCorpus = __ENV.MIXED_PUBLIC_READ_FIXTURE;
 const rankFixture = __ENV.MIXED_PUBLIC_RANK_FIXTURE;
+const rankBoundary = __ENV.MIXED_PUBLIC_RANK_BOUNDARY;
+if (rankBoundary !== undefined && (rankBoundary !== 'exhausted' || !rankFixture))
+  throw new Error('MIXED_PUBLIC_RANK_BOUNDARY=exhausted requires a public rank fixture');
 const detailFixture = __ENV.MIXED_PUBLIC_DETAIL_FIXTURE;
+const typeLabelFixture = __ENV.MIXED_PUBLIC_TYPE_LABEL_FIXTURE;
+if (typeLabelFixture && !rawCorpus)
+  throw new Error('MIXED_PUBLIC_TYPE_LABEL_FIXTURE requires the public Discovery workload');
+const typeLabels = typeLabelFixture
+  ? new SharedArray('public type labels', () => {
+      const text = open(typeLabelFixture);
+      const reference = JSON.parse(text);
+      if (!/^sha256:[0-9a-f]{64}$/.test(reference.release)) throw new Error('Invalid Definitions identity');
+      for (const languages of ['en', 'zh-Hant,en']) {
+        const types = reference.byLanguage?.[languages];
+        if (!types || typeof types !== 'object' || Array.isArray(types) || !Object.keys(types).length)
+          throw new Error('Missing public type label dictionary for ' + languages);
+        for (const labels of Object.values(types))
+          if (
+            !labels ||
+            typeof labels !== 'object' ||
+            Array.isArray(labels) ||
+            Object.keys(labels).length > 1 ||
+            Object.values(labels).some((label) => typeof label !== 'string')
+          )
+            throw new Error('Malformed type label');
+      }
+      return [{ ...reference, sha256: sha256(text, 'hex') }];
+    })[0]
+  : undefined;
 if (rankFixture && !rawCorpus) throw new Error('MIXED_PUBLIC_RANK_FIXTURE requires the original public catalogue');
 if (detailFixture && !rawCorpus) throw new Error('MIXED_PUBLIC_DETAIL_FIXTURE requires the original public catalogue');
 const subjects = new SharedArray('subjects', () => {
@@ -71,6 +99,9 @@ const setupLimit = positiveInteger('MIXED_READY_MS', probeLimit);
 const replayFallback = __ENV.MIXED_REPLAY_FALLBACK ?? 'per-actor';
 if (!['per-actor', 'shared'].includes(replayFallback)) throw new Error('Invalid MIXED_REPLAY_FALLBACK');
 const seedBatchSize = 4;
+const ackCapture = __ENV.MIXED_ACK_CAPTURE_ID;
+if (ackCapture !== undefined && !/^[a-zA-Z0-9_-]{1,64}$/.test(ackCapture))
+  throw new Error('MIXED_ACK_CAPTURE_ID must contain 1 to 64 letters, digits, underscores or hyphens');
 
 // One dispatch per slot. Count the occurrence of each operation in this cycle once, outside the measured loop.
 const profiles = {
@@ -84,6 +115,9 @@ if (!Object.hasOwn(profiles, profile)) throw new Error('Invalid MIXED_PROFILE');
 if (profile === 'capacity' && !rawCorpus) throw new Error('Capacity acceptance requires MIXED_PUBLIC_READ_FIXTURE');
 if (profile === 'capacity' && target && (!rankFixture || !detailFixture))
   throw new Error('Scored capacity acceptance requires frozen Search orders and full public Detail digests');
+const deterministicRunId = __ENV.MIXED_RUN_ID;
+if (deterministicRunId !== undefined && !/^[0-9a-f]{16}$/.test(deterministicRunId))
+  throw new Error('MIXED_RUN_ID must be exactly 16 lowercase hexadecimal characters');
 const mix = profiles[profile].split(' ');
 const mixCounts = {};
 const slots = mix.map((name) => {
@@ -103,6 +137,8 @@ const operations = Object.fromEntries(
     },
   ]),
 );
+const checkedTypeLabels = typeLabels ? new Counter('mixed_public_type_labels_checked') : null;
+const wrongTypeLabels = typeLabels ? new Counter('mixed_public_type_label_pages_rejected') : null;
 const started = new Counter('mixed_started');
 const windowStart = new Gauge('mixed_window_start_ms');
 const settled = new Counter('mixed_settled');
@@ -284,14 +320,20 @@ function searchBody(subject, languages) {
   return { text: subject.text, filter: { type: { in: ['schema:Book'] } }, languages: ['en'], limit: 10 };
 }
 
-function containsSubject(response, subject, discovery, expectedOrder, requireEvidence) {
+function containsSubject(response, subject, discovery, expectedOrder, requireEvidence, labelLanguages) {
   if (response.status !== 200) return false;
   const page = value(response);
   if (discovery) {
     const hits = page?.hits;
+    if (typeLabels && labelLanguages) {
+      const check = checkPublicTypeLabels(hits, labelLanguages, typeLabels.byLanguage);
+      checkedTypeLabels.add(check.checked);
+      wrongTypeLabels.add(check.valid ? 0 : 1);
+      if (!check.valid) return false;
+    }
     return (
       Array.isArray(hits) &&
-      (!expectedOrder || matchesPublicSearchOrder(hits, expectedOrder)) &&
+      (!expectedOrder || matchesPublicSearchPage(page, expectedOrder, rankBoundary === 'exhausted')) &&
       hits.some(
         (hit) =>
           hit?.key?.owner === 'semantic' &&
@@ -328,6 +370,7 @@ function search(account, subject, limit = timeout, languages) {
       Boolean(languages),
       rankFixture ? subject.expectedOrder : undefined,
       false,
+      languages,
     ),
   };
 }
@@ -383,7 +426,7 @@ async function observeIndex(account, book, ack, measured, limit = probeLimit) {
 
 export async function setup() {
   const receipts = mixCounts.replay ? prepareReplayReceipts() : [];
-  const run = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  const run = deterministicRunId ?? crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   const key = `q${run}seed`;
   const { id, response, acknowledgedAt } = create(accounts[0], key);
   if (!id)
@@ -421,7 +464,7 @@ export function mixed({ run, seed, receipts }) {
   const subject = subjects.length ? subjects[occurrence % subjects.length] : { id: seed.id, text: seed.key };
   started.add(1);
   const start = Date.now();
-  let response, ok;
+  let response, ok, createAck;
   if (name === 'subject') {
     response = request('subject.read', `/v1/subjects/${subject.id}`, 'GET');
     ok =
@@ -450,7 +493,10 @@ export function mixed({ run, seed, receipts }) {
     const made = create(account, key);
     response = made.response;
     ok = made.id !== null;
-    if (ok) lastReceipt = { account: actor, id: made.id, key };
+    if (ok) {
+      lastReceipt = { account: actor, id: made.id, key };
+      if (ackCapture) createAck = made;
+    }
   } else {
     (lastReceipt ? previousCreateReplays : seedReplays).add(1);
     const receipt = lastReceipt ?? receipts[replayFallback === 'shared' ? 0 : actor];
@@ -468,6 +514,23 @@ export function mixed({ run, seed, receipts }) {
   const successfulInWindow = ok && end < execution.scenario.startTime + seconds * 1000 ? 1 : 0;
   completedInWindow.add(successfulInWindow);
   operations[name].completedInWindow.add(successfulInWindow);
+  if (createAck) {
+    console.info(
+      'Mixed Create ACK ' +
+        JSON.stringify({
+          capture: ackCapture,
+          run,
+          windowStartMs: execution.scenario.startTime,
+          ordinal: index,
+          actorId: account.id,
+          subjectId: createAck.id,
+          startedAtMs: start,
+          acknowledgedAtMs: createAck.acknowledgedAt,
+          scoredAtMs: end,
+          responseSha256: sha256(response.body, 'hex'),
+        }),
+    );
+  }
   if (p95Budget) operations[name].withinBudget.add(successfulInWindow === 1 && end - start < p95Budget);
   if (!ok) {
     const status = response.status;
@@ -543,6 +606,8 @@ export function handleSummary({ metrics }) {
       'hex',
     ),
     profile,
+    ...(ackCapture && { createAckCapture: ackCapture }),
+    ...(deterministicRunId && { runIncarnation: deterministicRunId }),
     mixPer20Arrivals: mixCounts,
     offeredRps: rate,
     durationSeconds: seconds,
@@ -570,6 +635,15 @@ export function handleSummary({ metrics }) {
       ),
     }),
     searchOrderChecked: Boolean(rankFixture),
+    searchExhaustionChecked: rankBoundary === 'exhausted',
+    ...(typeLabels && {
+      publicTypeLabelCheck: {
+        release: typeLabels.release,
+        fixtureSha256: typeLabels.sha256,
+        matchedCurrentTypeTerms: values('mixed_public_type_labels_checked').count ?? 0,
+        rejectedPages: values('mixed_public_type_label_pages_rejected').count ?? 0,
+      },
+    }),
     ...(rankFixture && {
       searchOrderSha256: sha256(
         JSON.stringify(Array.from(subjects, ({ id, expectedOrder }) => [id, expectedOrder])),
