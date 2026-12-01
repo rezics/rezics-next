@@ -1217,7 +1217,9 @@ manifest keep the label ID, and serving references and candidate support use the
 An exact deleted assignment with no occurrence ID has a separate generation-owned negative witness.
 It participates in the bounded owner fold and never supplies candidate support. An unidentified live assignment
 keeps the plan pending for the Label owner's bounded reservation cutover. Pre-cutover held seals retain their
-existing receiving and cancellation custody and are ineligible for publication staging. Only an identified
+receiving custody and are ineligible for publication staging. Admission cancellation applies while the job is
+PREPARING. A sealed PENDING plan requires a Semantic control disposition of its existing effects and hold before
+a fresh plan can take custody. Only an identified
 assignment with its own live parent supplies support. Ordered Entry clears retain
 their reduction evidence. Candidate reads recheck live original truth and the current
 `owner_write_seq` winner. Facts, original IDs, pins, sessions, copies, values and
@@ -1263,8 +1265,10 @@ can continue their canonical repairs while the fixed participant remains pending
 
 After a match, ordinary maintenance can stage the logical generation's exact publication basis once Semantic's
 committed scope finish and current ready capture resolve through its native receipt reader. It locks that receipt
-and compares the exact generation seal before writing the private stage. A later turn repeats the native validation
-and reads the stage through the committed Core transaction before recording readback. This evidence stays attached
+and compares the exact generation seal. The same command independently proves the copied job-home pre-arm page for
+the finished Source ticket and saves its input generation, directory sequence and copy transaction. A later turn
+repeats those native checks and reads the stage through the committed Core transaction before recording readback.
+This evidence stays attached
 to the held scope. It supplies the generation and capture basis for publication, while the serving head and the fixed
 participant still require complete all-role coverage.
 

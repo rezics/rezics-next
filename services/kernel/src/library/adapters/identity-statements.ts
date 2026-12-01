@@ -101,6 +101,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     nextOwnerReadback: part('nextOwnerReadback', 2, 2, 0, 6144, 2),
     advanceOwnerReadback: part('advanceOwnerReadback', 2, 2, 0, 128),
     nextOwnerPublication: part('nextOwnerPublication', 5, 5, 2, 6144, 5),
+    ownerPublicationCopiedTicket: part('ownerPublicationCopiedTicket', 14, 14, 14, 256, 14),
     ownerPublicationLocator: part('ownerPublicationLocator', 3, 3, 0, 1536, 3),
     ownerPublicationReceipt: part('ownerPublicationReceipt', 3, 3, 0, 32, 3),
     ownerStatePage: part('ownerStatePage', 5, 4, 0, 256, 4, { candidateKeys: 1 }),
