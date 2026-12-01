@@ -569,9 +569,10 @@
     "@dbos-inc/dbos-sdk@5.5.3-preview": "patches/@dbos-inc%2Fdbos-sdk@5.5.3-preview.patch",
     "elysia@2.0.0-rc.6": "patches/elysia@2.0.0-rc.6.patch",
     "@xmcl/file-transfer@2.0.3": "patches/@xmcl%2Ffile-transfer@2.0.3.patch",
+    "@storybook/react-vite@11.0.0": "patches/@storybook%2Freact-vite@11.0.0.patch",
+    "reylo@0.7.0": "patches/reylo@0.7.0.patch",
     "typebox@1.4.7": "patches/typebox@1.4.7.patch",
     "react-docgen@8.0.4": "patches/react-docgen@8.0.4.patch",
-    "reylo@0.7.0": "patches/reylo@0.7.0.patch",
     "@storybook/react@11.0.0": "patches/@storybook%2Freact@11.0.0.patch",
   },
   "overrides": {

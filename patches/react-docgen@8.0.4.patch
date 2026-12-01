@@ -1,5 +1,6 @@
 # The generated namespace is a runtime value. Resolving it as a prop definition
 # walks every Paraglide re-export because the importer skips namespace exports.
+# Reuse Babel's binding analysis before scanning a scope for assignments.
 --- a/dist/importer/makeFsImporter.js
 +++ b/dist/importer/makeFsImporter.js
 @@ -91,6 +91,9 @@
@@ -12,3 +13,15 @@
          // Prevent recursive imports
          if (seen.has(resolvedSource)) {
              return null;
+--- a/dist/utils/resolveToValue.js
++++ b/dist/utils/resolveToValue.js
+@@ -90,7 +90,8 @@
+             // The variable may be assigned a different value after initialization.
+             // We are first trying to find all assignments to the variable in the
+             // block where it is defined (i.e. we are not traversing into statements)
+-            resolvedPath = findLastAssignedValue(binding.scope.path, path);
++            if (!binding.constant)
++                resolvedPath = findLastAssignedValue(binding.scope.path, path);
+             if (!resolvedPath) {
+                 const bindingMap = binding.path.getOuterBindingIdentifierPaths(true);
+                 resolvedPath = findScopePath(bindingMap[path.node.name]);
