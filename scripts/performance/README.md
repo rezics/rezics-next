@@ -315,3 +315,12 @@ with each lane. Do not credit ready/shadow settlements as serving progress. Coun
 visible only when the real scoped Search and Discovery APIs each return the expected ID. Preserve the native
 Search publication and ACK tests, including restart, partial sink response and visibility-fenced ACK. Do not
 promote a scheduling change if it improves foreground throughput by starving live delivery or rebuild.
+
+
+## Reviewed paired mixed qualification
+
+Use a common published seed and a fresh writable PostgreSQL and OpenSearch copy for each cell and release. The paired storage owner checks the physical targets and release before the serving callback, then checks the same source and store lifetimes on return. Two arms compare baseline and the combined release. Four arms additionally attribute the changes to each owner. [Matched reopens](../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/matched-reopen/README.md)
+
+Before setup creates its readiness Book, the reviewed issuer checks the actual 72-query corpus, ordered actors, Detail digests, Search rank vectors, Definitions labels, cell parameters and the arm's source and archive against the independently reviewed inputs. The HTTP schedule, individual response grading and publication probes come from the original issuer. Reopened data, normally issued sessions and independent answers covering the scored interval must all belong to the measured release. [Reviewed issuer and real k6 checks](../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/reviewed-issuer/README.md)
+
+Record durable Book births, physical settlements and first covering checkpoints separately for each publication lane. Include earlier Books still pending at the start. Reconcile opening debt plus births minus first covers with closing debt and retain the whole-window age evidence. A growing checkpoint queue fails publication even if every Book settles during the subsequent drain. Bind each lane to its own physical target, epochs, run and observed cuts. Unknown timing or a missing lane leaves the run unqualified. [Joint grader and controls](../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/joint-cohort-continuation/README.md)
