@@ -1,12 +1,16 @@
 import { useId } from 'react';
 import { EmptyState } from '@rezics/ui/empty-state';
+import { CatalogueFilterForm, CatalogueFilterTextField } from '../../search/catalogue-filter-form';
 import { PublicResultWindow } from '../../search/public-result-window';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import {
+  continuePublicCollectionDirectory,
+  parsePublicCollectionDirectoryAddress,
   publicCollectionDirectoryHref,
+  selectPublicCollectionDirectory,
   type PublicCollectionDirectorySelection,
 } from '../../search/contracts/collection-directory';
-import type { FormEvent, MouseEvent, Ref, ReactNode } from 'react';
+import type { MouseEvent, Ref, ReactNode } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
@@ -14,16 +18,12 @@ import { locales } from '../../paraglide/runtime.js';
 import type { PublicCollectionDiscoveryState } from './read';
 import type { Coordinate, Movement } from './window-navigation';
 import { PublicCollectionDiscoveryWorkspace } from './discovery-workspace';
-import { Input } from '@rezics/ui/shadcn/input';
-import {
-  continuePublicCollectionDirectory,
-  parsePublicCollectionDirectoryAddress,
-  selectPublicCollectionDirectory,
-} from '../../search/contracts/collection-directory';
 
 function messageOptions(locale: string) {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
 }
+
+const identityPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 
 export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
   state,
@@ -62,9 +62,7 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
   const hrefFor = (coordinate: Coordinate) =>
     navigation?.href(coordinate) ??
     publicCollectionDirectoryHref(locale, continuePublicCollectionDirectory(selection, coordinate ?? undefined));
-  const applySelection = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
+  const applySelection = (form: FormData) => {
     const parsed = parsePublicCollectionDirectoryAddress({
       presentationKind: form.get('presentationKind'),
       curator: form.get('curator'),
@@ -91,23 +89,23 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
   const filtersApplied =
     selection.presentationKind !== undefined || selection.curator !== undefined || selection.subject !== undefined;
   const refinement = (
-    <form
-      key={JSON.stringify(selection)}
-      data-slot="public-collection-discovery-filters"
+    <CatalogueFilterForm
+      action={publicCollectionDirectoryHref(locale)}
+      committedKey={JSON.stringify(selection)}
       className="grid min-w-0 gap-4"
-      onSubmit={applySelection}
+      onCommit={applySelection}
+      submitLabel={m.collection_discovery_apply({}, options)}
+      submitClassName="w-full"
     >
       <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1">
-        <label className="grid min-w-0 gap-1 text-sm font-medium">
-          {m.collection_discovery_kind_label({}, options)}
-          <Input
-            name="presentationKind"
-            defaultValue={selection.presentationKind ?? ''}
-            maxLength={256}
-            placeholder={m.collection_discovery_kind_placeholder({}, options)}
-            className="min-w-0"
-          />
-        </label>
+        <CatalogueFilterTextField
+          name="presentationKind"
+          label={m.collection_discovery_kind_label({}, options)}
+          value={selection.presentationKind ?? ''}
+          maxLength={256}
+          placeholder={m.collection_discovery_kind_placeholder({}, options)}
+          className="gap-1"
+        />
         <Field className="grid min-w-0 gap-1 text-sm font-medium">
           <FieldLabel id={`${orderSelectId}-label`} htmlFor={orderSelectId} className="font-medium">
             {m.collection_discovery_order_label({}, options)}
@@ -143,34 +141,27 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
           </span>
         </summary>
         <div className="mt-3 grid min-w-0 gap-3">
-          <label className="grid min-w-0 gap-1 text-sm font-medium">
-            {m.collection_discovery_curator_label({}, options)}
-            <Input
-              name="curator"
-              defaultValue={selection.curator ?? ''}
-              maxLength={36}
-              pattern="[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-              placeholder={m.collection_discovery_identity_placeholder({}, options)}
-              className="min-w-0"
-            />
-          </label>
-          <label className="grid min-w-0 gap-1 text-sm font-medium">
-            {m.collection_discovery_subject_label({}, options)}
-            <Input
-              name="subject"
-              defaultValue={selection.subject ?? ''}
-              maxLength={36}
-              pattern="[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-              placeholder={m.collection_discovery_identity_placeholder({}, options)}
-              className="min-w-0"
-            />
-          </label>
+          <CatalogueFilterTextField
+            name="curator"
+            label={m.collection_discovery_curator_label({}, options)}
+            value={selection.curator ?? ''}
+            maxLength={36}
+            pattern={identityPattern}
+            placeholder={m.collection_discovery_identity_placeholder({}, options)}
+            className="gap-1"
+          />
+          <CatalogueFilterTextField
+            name="subject"
+            label={m.collection_discovery_subject_label({}, options)}
+            value={selection.subject ?? ''}
+            maxLength={36}
+            pattern={identityPattern}
+            placeholder={m.collection_discovery_identity_placeholder({}, options)}
+            className="gap-1"
+          />
         </div>
       </details>
-      <Button type="submit" className="w-full">
-        {m.collection_discovery_apply({}, options)}
-      </Button>
-    </form>
+    </CatalogueFilterForm>
   );
   const canRetry =
     state.status === 'preparing' ||
