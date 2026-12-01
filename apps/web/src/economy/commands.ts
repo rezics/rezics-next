@@ -1,4 +1,11 @@
-import { isMarketId, isNativeEconomyId, isPositiveUnits, isPredictionMarketId, isSpotId } from './address';
+import {
+  isAuctionClose,
+  isMarketId,
+  isNativeEconomyId,
+  isPositiveUnits,
+  isPredictionMarketId,
+  isSpotId,
+} from './address';
 
 type OrderSide = 'buy' | 'sell';
 
@@ -14,6 +21,18 @@ export type CancelOrder = { kind: 'cancel'; instrument: string; order: string };
 export type BuyItem = { kind: 'buy-item'; listing: string; revision: string; key: string };
 type ListItem = { kind: 'list-item'; item: string; generation: string; asset: string; amount: string; key: string };
 type CancelListing = { kind: 'cancel-listing'; item: string; listing: string; revision: string; key: string };
+export type ListAuction = {
+  kind: 'list-auction';
+  item: string;
+  generation: string;
+  asset: string;
+  openingAmount: string;
+  closesAt: string;
+  feePolicyVersion: string;
+  key: string;
+};
+type BidAuction = { kind: 'bid-auction'; auction: string; asset: string; amount: string; key: string };
+type CancelAuction = { kind: 'cancel-auction'; auction: string; key: string };
 type PlacePrediction = {
   kind: 'place-prediction';
   market: string;
@@ -22,7 +41,8 @@ type PlacePrediction = {
   expectedOpposingStake: string;
 };
 export type SellerCommand = ListItem | CancelListing;
-type RetainedCommand = PlaceOrder | BuyItem | SellerCommand;
+export type AuctionCommand = ListAuction | BidAuction | CancelAuction;
+type RetainedCommand = PlaceOrder | BuyItem | SellerCommand | AuctionCommand;
 export type EconomyCommand = RetainedCommand | CancelOrder | PlacePrediction;
 export type CommandOutcome =
   | { kind: 'accepted'; id: string }
@@ -57,9 +77,41 @@ function readSellerCommand(value: object, kind: SellerCommand['kind']): SellerCo
     : null;
 }
 
+function readAuctionCommand(value: object, kind: AuctionCommand['kind']): AuctionCommand | null {
+  if (!('key' in value) || !isCommandKey(value.key)) return null;
+  const { key } = value;
+  if (kind === 'list-auction') {
+    if (
+      !('item' in value) ||
+      !isNativeEconomyId(value.item) ||
+      !('generation' in value) ||
+      !isPositiveUnits(value.generation) ||
+      !('asset' in value) ||
+      !isNativeEconomyId(value.asset) ||
+      !('openingAmount' in value) ||
+      !isPositiveUnits(value.openingAmount) ||
+      !('closesAt' in value) ||
+      !isAuctionClose(value.closesAt) ||
+      !('feePolicyVersion' in value) ||
+      !isPositiveUnits(value.feePolicyVersion)
+    )
+      return null;
+    const { item, generation, asset, openingAmount, closesAt, feePolicyVersion } = value;
+    return { kind, item, generation, asset, openingAmount, closesAt, feePolicyVersion, key };
+  }
+  if (!('auction' in value) || !isMarketId(value.auction)) return null;
+  const { auction } = value;
+  if (kind === 'cancel-auction') return { kind, auction, key };
+  return 'asset' in value && isNativeEconomyId(value.asset) && 'amount' in value && isPositiveUnits(value.amount)
+    ? { kind, auction, asset: value.asset, amount: value.amount, key }
+    : null;
+}
+
 export function readCommand(value: unknown): EconomyCommand | null {
   if (!value || typeof value !== 'object' || !('kind' in value)) return null;
   if (value.kind === 'list-item' || value.kind === 'cancel-listing') return readSellerCommand(value, value.kind);
+  if (value.kind === 'list-auction' || value.kind === 'bid-auction' || value.kind === 'cancel-auction')
+    return readAuctionCommand(value, value.kind);
   if (
     value.kind === 'buy-item' &&
     'listing' in value &&

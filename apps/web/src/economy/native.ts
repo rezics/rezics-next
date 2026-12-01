@@ -14,6 +14,13 @@ export type EconomyAdmission = {
   readOwnedItem: boolean;
   listItem: boolean;
   cancelListing: boolean;
+  auctions?: boolean;
+  readAuction?: boolean;
+  readOwnAuctions?: boolean;
+  readAuctionOptions?: boolean;
+  listAuction?: boolean;
+  bidAuction?: boolean;
+  cancelAuction?: boolean;
   prediction: boolean;
   placePrediction?: boolean;
   place: boolean;
@@ -52,6 +59,13 @@ async function admission(client: KernelClient, subject: string): Promise<Economy
     readOwnedItem: operations.has('market.read_owned_item'),
     listItem: operations.has('market.list'),
     cancelListing: operations.has('market.cancel'),
+    ...(operations.has('market.read_auctions') ? { auctions: true } : {}),
+    ...(operations.has('market.read_auction') ? { readAuction: true } : {}),
+    ...(operations.has('market.read_my_auctions') ? { readOwnAuctions: true } : {}),
+    ...(operations.has('market.read_auction_options') ? { readAuctionOptions: true } : {}),
+    ...(operations.has('market.list_auction') ? { listAuction: true } : {}),
+    ...(operations.has('market.bid_auction') ? { bidAuction: true } : {}),
+    ...(operations.has('market.cancel_auction') ? { cancelAuction: true } : {}),
     prediction: operations.has('prediction.read_market'),
     ...(operations.has('prediction.place_order') ? { placePrediction: true } : {}),
     place: operations.has('spot.place_order'),
@@ -139,16 +153,30 @@ async function prediction(client: KernelClient, marketId: string) {
   return resultData(await client.economy.prediction({ marketId }).get({ fetch }));
 }
 
+async function auctions(client: KernelClient, search: MarketSearch, allowed: EconomyAdmission) {
+  const route = client.economy.market.auctions;
+  const [open, own, selected, options, owned] = await Promise.all([
+    route.get(page(search.auctionOffers)).then(resultData),
+    allowed.readOwnAuctions ? route.mine.get(page(search.auctionReceipts)).then(resultData) : null,
+    search.auction ? route({ auctionId: search.auction }).get({ fetch }).then(resultData) : null,
+    allowed.listAuction && allowed.readAuctionOptions ? route.options.get({ fetch }).then(resultData) : null,
+    allowed.listAuction && allowed.readOwnedItem ? seller(client, search) : null,
+  ]);
+  return { open, own, selected, options, owned: owned?.ownedItem ?? null };
+}
+
 export type PredictionViewData = Awaited<ReturnType<typeof prediction>>;
 export type WalletViewData = Awaited<ReturnType<typeof wallet>>;
 export type SpotViewData = Awaited<ReturnType<typeof spot>>;
 export type ItemViewData = Awaited<ReturnType<typeof items>>;
 export type SellerViewData = Awaited<ReturnType<typeof seller>>;
+export type AuctionViewData = Awaited<ReturnType<typeof auctions>>;
 export type EconomyPage =
   | { kind: 'wallet'; admission: EconomyAdmission; data: WalletViewData }
   | { kind: 'spot'; admission: EconomyAdmission; data: SpotViewData }
   | { kind: 'prediction'; admission: EconomyAdmission; data: PredictionViewData }
   | { kind: 'items'; admission: EconomyAdmission; data: ItemViewData; seller: SellerViewData | null }
+  | { kind: 'auctions'; admission: EconomyAdmission; data: AuctionViewData }
   | { kind: 'denied' | 'missing' | 'unavailable' };
 
 export async function readEconomy(
@@ -166,6 +194,10 @@ export async function readEconomy(
       if (!allowed.prediction) return { kind: 'denied' };
       if (!destination.search.prediction) return { kind: 'missing' };
       return { kind: 'prediction', admission: allowed, data: await prediction(client, destination.search.prediction) };
+    }
+    if (destination.search.panel === 'auctions') {
+      if (!allowed.auctions || (destination.search.auction && !allowed.readAuction)) return { kind: 'denied' };
+      return { kind: 'auctions', admission: allowed, data: await auctions(client, destination.search, allowed) };
     }
     if (destination.search.panel === 'items' || (!allowed.spot && allowed.items)) {
       if (!allowed.items) return { kind: 'denied' };
@@ -189,12 +221,16 @@ export async function runEconomyCommand(client: KernelClient, command: EconomyCo
   try {
     const result = await sendCommand(client, command);
     if (!result.error && result.data) {
+      if ('auctionId' in result.data) return { kind: 'accepted', id: result.data.auctionId };
       if ('tradeId' in result.data) return { kind: 'accepted', id: result.data.tradeId };
       if ('listingId' in result.data) return { kind: 'accepted', id: result.data.listingId };
       if ('orderId' in result.data) return { kind: 'accepted', id: result.data.orderId };
       if (command.kind === 'place-prediction') return { kind: 'accepted', id: command.market };
     }
-    if (result.status === 404 && (command.kind === 'list-item' || command.kind === 'cancel-listing'))
+    if (
+      result.status === 404 &&
+      (command.kind === 'list-item' || command.kind === 'cancel-listing' || command.kind === 'list-auction')
+    )
       return { kind: 'rejected' };
     if ([401, 403, 404].includes(result.status)) return { kind: 'denied' };
     if ([409, 422].includes(result.status)) return { kind: 'conflict' };
@@ -206,6 +242,26 @@ export async function runEconomyCommand(client: KernelClient, command: EconomyCo
 }
 
 function sendCommand(client: KernelClient, command: EconomyCommand) {
+  if (command.kind === 'list-auction') {
+    return client.economy.market.auctions.post(
+      {
+        operationId: command.key,
+        itemId: command.item,
+        generation: command.generation,
+        assetId: command.asset,
+        openingAmount: command.openingAmount,
+        closesAt: command.closesAt,
+        feePolicyVersion: command.feePolicyVersion,
+      },
+      { fetch },
+    );
+  }
+  if (command.kind === 'bid-auction' || command.kind === 'cancel-auction') {
+    const route = client.economy.market.auctions({ auctionId: command.auction });
+    return command.kind === 'bid-auction'
+      ? route.bids.post({ operationId: command.key, assetId: command.asset, amount: command.amount }, { fetch })
+      : route.cancel.post({ operationId: command.key }, { fetch });
+  }
   if (command.kind === 'list-item') {
     return client.economy.market.listings.post(
       { itemId: command.item, generation: command.generation, assetId: command.asset, amount: command.amount },
