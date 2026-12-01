@@ -29,6 +29,7 @@ import {
 import { RatingDistribution } from './rating-distribution';
 import { OverviewContext } from './overview-context';
 import type { ReadingDomain } from './reading-overview';
+import { OverviewSection } from './overview-section';
 
 type SourceChoice = { key: string; label: string; Icon: LucideIcon; data?: WorkRatingSource; mean: number | undefined };
 
@@ -132,26 +133,28 @@ export function WorkRatings({
         )
       : undefined;
   return (
-    <section
+    <OverviewSection
       id="work-ratings"
       data-slot="work-ratings"
-      aria-labelledby="work-ratings-title"
-      className="@container/ratings flex min-w-0 scroll-mt-24 flex-col gap-5 border-t border-border pt-7 sm:gap-6 sm:pt-9"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
-        <h2 id="work-ratings-title" className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
-          {m.work_ratings_title({}, options)}
-        </h2>
-        {reviewsHref && (
+      headingId="work-ratings-title"
+      title={m.work_ratings_title({}, options)}
+      headingClassName="leading-tight sm:text-3xl"
+      className="@container/ratings flex scroll-mt-24 flex-col gap-5 space-y-0 border-t border-border pt-7 sm:gap-6 sm:pt-9"
+      action={
+        reviewsHref && (
           <a
             href={reviewEntry ? reviewsHref + '#write-review' : reviewsHref}
-            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-11 max-w-full whitespace-normal')}
+            className={cn(
+              buttonVariants({ variant: 'outline', size: 'sm' }),
+              'h-auto min-h-11 max-w-full text-start whitespace-normal wrap-anywhere',
+            )}
           >
             {reviewEntry && <PencilLine aria-hidden="true" data-icon="inline-start" />}
             {reviewEntry ? m.thread_review_write({}, options) : m.subject_ratings_reviews({}, options)}
           </a>
-        )}
-      </div>
+        )
+      }
+    >
       <Tabs
         value={active.key}
         onValueChange={(key) => {
@@ -389,6 +392,6 @@ export function WorkRatings({
           )}
         </details>
       )}
-    </section>
+    </OverviewSection>
   );
 }
