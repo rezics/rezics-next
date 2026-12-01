@@ -67,17 +67,25 @@ export function parsePreparedCitedProposal(value: unknown): PreparedCitedProposa
   )
     throw new OnDemandInputError('Expected a non-empty idempotency key of at most 255 printable ASCII characters.');
   const citation = publicCitation(value.citation);
-  let statement: PreparedCitedProposal['statement'];
   try {
-    const bytes = JSON.stringify({ statement: value.statement });
-    if (Buffer.byteLength(bytes) > RECORD_BYTE_LIMIT) throw new RangeError();
-    statement = JSON.parse(bytes).statement;
-    if (checkStatementInput(statement, undefined).violations.length > 0 || !hasCitation(statement.references, citation))
+    const serialized = JSON.stringify({
+      subjectId: value.subjectId,
+      idempotencyKey: value.idempotencyKey,
+      citation,
+      statement: value.statement,
+    });
+    // The CLI writes a newline after the JSON. Every prepared file must fit its reader.
+    if (Buffer.byteLength(serialized) + 1 > RECORD_BYTE_LIMIT) throw new RangeError();
+    const proposal: PreparedCitedProposal = JSON.parse(serialized);
+    if (
+      checkStatementInput(proposal.statement, undefined).violations.length > 0 ||
+      !hasCitation(proposal.statement.references, citation)
+    )
       throw new TypeError();
+    return proposal;
   } catch {
-    throw new OnDemandInputError('Expected one valid statement with the exact citation and a body of at most 1 MiB.');
+    throw new OnDemandInputError('Expected one valid proposal with the exact citation and a file of at most 1 MiB.');
   }
-  return { subjectId: value.subjectId, idempotencyKey: value.idempotencyKey, citation, statement };
 }
 
 export function prepareCitedProposal(

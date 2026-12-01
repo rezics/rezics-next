@@ -18856,10 +18856,10 @@ export declare function createRatingModule(options: {
                     state: 'published' | 'cleared';
                     figure: Readonly<{
                         provider: 'vndb';
-                        association: import("./source-classification-contract.ts").ClassificationAssociation;
+                        association: import("@rezics/definitions/source-classification").ClassificationAssociation;
                         observation: {
                             digest: string;
-                            sourceVersion: import("./source-classification-contract.ts").ClassificationObservation['sourceVersion'];
+                            sourceVersion: import("@rezics/definitions/source-classification").ClassificationObservation['sourceVersion'];
                         };
                         sourceAlias: string;
                         sourceRecordId: string;
@@ -18898,9 +18898,9 @@ export declare function createRatingModule(options: {
             }>;
             clear: (input: import("./source-classification.ts").ClearSourceClassification) => Promise<import("../command/command.ts").CommandOutcome<import("./source-classification.ts").SourceClassificationMutation>>;
             readExact: (input: Omit<import("./source-classification.ts").ReadSourceClassificationBatch, 'associations' | 'limit'> & {
-                association: import("./source-classification-contract.ts").ClassificationAssociation;
-            }) => Promise<import("./source-classification-contract.ts").SourceClassificationRead>;
-            readBatch: (input: import("./source-classification.ts").ReadSourceClassificationBatch) => Promise<readonly import("./source-classification-contract.ts").SourceClassificationRead[]>;
+                association: import("@rezics/definitions/source-classification").ClassificationAssociation;
+            }) => Promise<import("@rezics/definitions/source-classification").SourceClassificationRead>;
+            readBatch: (input: import("./source-classification.ts").ReadSourceClassificationBatch) => Promise<readonly import("@rezics/definitions/source-classification").SourceClassificationRead[]>;
         };
         ownVotes: {
             page(actor: import("../request/access.ts").Actor, input: {

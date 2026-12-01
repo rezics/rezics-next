@@ -260,6 +260,7 @@ export const SEMANTIC_EVENTS = {
   ),
   [RECORD_DELETED]: Type.Union([contextLifecycle, candidateLifecycle]),
   [RECORD_RESTORED]: Type.Union([contextLifecycle, candidateLifecycle]),
+  'com.rezics.source-update.reported.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.source-record.metadata-changed.v1': Type.Object(
     {
       source: Type.String({ pattern: '^[a-z][a-z0-9_-]{0,31}$' }),

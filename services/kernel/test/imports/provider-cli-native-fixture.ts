@@ -358,6 +358,7 @@ export async function openProviderCli(source: Exclude<SourceId, 'vndb'>, convert
     }
     return {
       runtime,
+      api,
       state,
       editor,
       invoke,

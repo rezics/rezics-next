@@ -1844,6 +1844,7 @@ export declare function EVENT_TYPES(): Readonly<{
         deletedAt: Type.TUnion<[Type.TString, Type.TNull]>;
         purgeAfter: Type.TUnion<[Type.TString, Type.TNull]>;
     }>]>;
+    readonly 'com.rezics.source-update.reported.v1': Type.TObject<{}>;
     readonly 'com.rezics.source-record.metadata-changed.v1': Type.TObject<{
         source: Type.TString;
         external_id: Type.TString;

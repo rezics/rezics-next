@@ -21,6 +21,7 @@ test('a real ordinary importer fills reviewed SourceRecords after validated inpu
   };
   const importer = new Importer({
     path: cli.state,
+    destination: { origin: cli.api },
     transport: {
       setSourceRecordMetadata: transport.setSourceRecordMetadata,
       readFence: (tuple) =>
