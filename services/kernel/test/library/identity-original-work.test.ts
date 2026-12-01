@@ -234,6 +234,13 @@ test('native custody statements share one closed nine-axis operation plan and re
   expect(branchUse.statement(nativeSourceCustodyQueries().read)).toBe(false);
 
   const queries = nativeSourceCustodyQueries();
+  const canonicalFirstPage = createNativeSourceCustodyOperationUse('captureCanonicalEverythingFirstPage');
+  expect(canonicalFirstPage.statement(queries.start)).toBe(false);
+  expect(canonicalFirstPage.statement(queries.openCanonicalEverything)).toBe(true);
+  expect(canonicalFirstPage.statement(queries.openCanonicalEverything)).toBe(false);
+  expect(canonicalFirstPage.statement(query)).toBe(true);
+  expect(nativeSourceCustodyOperationAllows('capturePage', queries.openCanonicalEverything)).toBe(false);
+
   const reachedPage = createNativeSourceCustodyOperationUse('capturePage');
   expect(reachedPage.checkout()).toBe(true);
   for (const statement of [
