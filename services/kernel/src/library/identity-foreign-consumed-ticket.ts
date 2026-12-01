@@ -69,9 +69,9 @@ const ticketCosts = new Map<string, readonly [number, number]>([
   [lock, [1, 256]],
   [copiedTicket.sql, [4, 256]],
   [roleReceipt.sql, [8, 7168]],
-  [find.sql, [3, 1024]],
+  [find.sql, [4, 1024]],
   [prefix.sql, [3, 256]],
-  [insert.sql, [5, 256]],
+  [insert.sql, [6, 256]],
 ]);
 function ticketFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
   const cost = ticketCosts.get(sql);
