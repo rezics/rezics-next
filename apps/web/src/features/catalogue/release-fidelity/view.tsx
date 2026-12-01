@@ -12,6 +12,8 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { CandidateValue } from '../../pages/data';
 import { ViewHeading } from '../../pages/view-heading';
+import { OverviewSection } from '../../pages/overview-section';
+import { SourceRecordList } from '../source-record-list';
 import { releaseVisitFromHash, releaseReturnHref, type ReleaseVisit } from './navigation';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { SpoilerGate } from '../../pages/values';
@@ -872,26 +874,14 @@ function ReleaseFidelityLive({
                   </section>
                 ) : null,
               )}
-              <section className="space-y-2" data-slot="release-sources">
-                <ContentItemHeading level={2} className="text-lg font-semibold">
-                  {m.release_fidelity_sources({}, o)}
-                </ContentItemHeading>
-                {!read.sources.length && <p>{m.sources_no_citations({}, o)}</p>}
-                <ul className="space-y-2">
-                  {read.sources.map((source) => (
-                    <li key={source.url} className="min-w-0">
-                      <a href={source.url} className={linkClass} rel="nofollow">
-                        {source.name}
-                      </a>
-                      {source.licence?.id && (
-                        <p className="text-sm text-muted-foreground">
-                          {source.licence.id}
-                          {source.attribution ? ` · ${source.attribution}` : ''}
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+              <OverviewSection
+                data-slot="release-sources"
+                headingId={`${headingId}-sources-title`}
+                title={m.release_fidelity_sources({}, o)}
+                headingClassName="text-lg"
+                className="space-y-2"
+              >
+                <SourceRecordList sources={read.sources} empty={m.sources_no_citations({}, o)} rel="nofollow" />
                 <h3 ref={sourcesHeading} tabIndex={-1} className="sr-only">
                   {m.subject_sources({}, o)}
                 </h3>
@@ -904,7 +894,7 @@ function ReleaseFidelityLive({
                     {m.subject_sources({}, o)}: {m.release_fidelity_visit_unsupported({}, o)}
                   </p>
                 )}
-              </section>
+              </OverviewSection>
               <section className="min-w-0 space-y-3" data-slot="release-related">
                 <h2 ref={listHeading} tabIndex={-1} className="text-lg font-semibold ">
                   {m.release_fidelity_related({}, o)}
