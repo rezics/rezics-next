@@ -75,4 +75,16 @@ export const libraryIdentitySQL = Object.freeze({
       FROM pending s JOIN library.identity_scope_plan p
         ON (p.route,p.collection_id,p.plan_key)=(s.source_route,s.source_id,s.plan_key)
        AND p.job_id=$2 AND p.job_epoch=$3 AND p.account_id=s.owner_id AND p.state='sealed'`,
+  ownerStatePage: `WITH next_original AS MATERIALIZED (
+        SELECT r.stored_subject_id AS original
+        FROM library.canonical_source_reference r
+        WHERE (r.route,r.collection_id,r.generation,r.canonical_subject_id)=($1,$2,$3,$4)
+          AND r.stored_subject_id>COALESCE($5::uuid,'00000000-0000-0000-0000-000000000000')
+        ORDER BY r.stored_subject_id,r.driver,r.fact_id LIMIT 1
+      )
+      SELECT r.original::text,(e.subject_id IS NOT NULL) AS live,e.owner_write_seq::text AS sequence,
+             (e.library_profile_pin IS NOT NULL) AS pinned,c.owner_write_seq::text AS clear_sequence
+      FROM next_original r
+      LEFT JOIN library.entry e ON (e.route,e.account_id,e.subject_id)=($1,$6,r.original)
+      LEFT JOIN library.entry_clear c ON (c.route,c.account_id,c.subject_id)=($1,$6,r.original)`,
 } as const);

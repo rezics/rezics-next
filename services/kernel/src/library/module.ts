@@ -20,6 +20,7 @@ import {
   type LibrarySourceFrame,
 } from './identity-epoch-participant.ts';
 import type { LibraryScopeEffectsKey, LibraryExpectedEffectAfter } from './identity-scope-effects.ts';
+import { readLibraryIdentityOwnerStatePage, type LibraryIdentityOwnerStateCursor } from './identity-owner-readback.ts';
 
 export type { LibrarySourceFrame, LibraryCommandRunner } from './identity-epoch-participant.ts';
 
@@ -100,6 +101,15 @@ export function createLibraryIdentityEpochReceiver({
         selection,
         resolveLiveLibrarySource(frame, pool, context, command),
       );
+    },
+    async readOwnerStatePage(
+      key: LibraryScopeEffectsKey,
+      canonical: string,
+      after: LibraryIdentityOwnerStateCursor | null,
+      context: IdentitySourceConsumerMaintenanceContext,
+    ) {
+      const source = resolveLiveLibrarySource(frame, pool, context, command);
+      return readLibraryIdentityOwnerStatePage(pool, key, canonical, after, source.work);
     },
   });
 }

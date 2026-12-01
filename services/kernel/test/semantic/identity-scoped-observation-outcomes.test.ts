@@ -9,6 +9,8 @@ import {
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { nativeSourceIdentity } from '../../src/library/canonical-source-store.ts';
+import { createLibraryIdentityEpochReceiver } from '../../src/library/module.ts';
+import type { LibraryIdentityOwnerStateCursor } from '../../src/library/identity-owner-readback.ts';
 import { stepOwnerIndex } from '../../src/library/owner-index.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { runOperationalTransaction } from '../../src/command/operational.ts';
@@ -20,6 +22,10 @@ import {
   cancelIdentityEpochAdmission,
 } from '../../src/semantic/identity-epoch-admission.ts';
 import { readIdentityPrearmTicket } from '../../src/semantic/identity-epoch-prearm-contract.ts';
+import {
+  identitySourceConsumerLibraryWork,
+  withIdentitySourceConsumerMaintenance,
+} from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import type { IdentityScopeKey, IdentityScopeObservation } from '../../src/semantic/identity-scope-types.ts';
 import { epochFixture, digest, release, type EpochFixture } from './support/identity-epoch.ts';
 import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
@@ -125,9 +131,9 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     const { account } = await libraryCutoverInput(f, []);
     const collectionId = builtinCollectionId(account, { kind: 'everything' });
     await f.pool.query(
-      `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
-       VALUES($1,$2,$3,'planned',1,now(),now(),$4)`,
-      [route, account, original, randomUUID()],
+      `INSERT INTO library.entry_clear(route,account_id,subject_id,owner_write_seq,transaction_id)
+       VALUES($1,$2,$3,1,$5),($1,$2,$4,2,$5)`,
+      [route, account, original, terminal, randomUUID()],
     );
     const client = await createWorkClient(f.pool.options.connectionString!, f.pool);
     try {
@@ -190,6 +196,38 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     expect(await plan()).toEqual([
       { state: 'sealed', capture_id: registered.captureId, source_identity: identity, exhausted: false },
     ]);
+    const receiver = createLibraryIdentityEpochReceiver({
+      pool: f.pool,
+      frame: { libraryWork: identitySourceConsumerLibraryWork },
+    });
+    const nativeKey = { job, sourceIdentity: identity, scope: key.scopeId };
+    const statePage = (after: LibraryIdentityOwnerStateCursor | null) =>
+      withIdentitySourceConsumerMaintenance(
+        { pool: f.pool, env: {}, independentLibraryReceiver: true },
+        { deadline: work().deadline },
+        (context) => receiver.readOwnerStatePage(nativeKey, terminal, after, context),
+      );
+    const first = await statePage(null);
+    if (first.state !== 'original') throw new Error(`Native owner state page returned ${first.state}`);
+    const second = await statePage(first.after);
+    if (second.state !== 'original') throw new Error(`Native owner state page returned ${second.state}`);
+    expect([first.candidate, second.candidate]).toEqual(
+      [
+        { original, sequence: '1', kind: 'clear' },
+        { original: terminal, sequence: '2', kind: 'clear' },
+      ].sort((a, b) => (a.original < b.original ? -1 : 1)),
+    );
+    expect(await statePage({ ...first.after, canonical: original })).toMatchObject({ state: 'unavailable' });
+    expect(await statePage(second.after)).toMatchObject({
+      state: 'exhausted',
+      generation: second.after.generation,
+    });
+    // The ordinary original writer advances Source currentness after the sealed read.
+    await f.pool.query(
+      'UPDATE library.entry_clear SET owner_write_seq=3 WHERE (route,account_id,subject_id)=($1,$2,$3)',
+      [route, account, original],
+    );
+    expect(await statePage(first.after)).toMatchObject({ state: 'unavailable' });
     expect(
       (await identityEpochStore().readJob(f.pool, job))?.participants['library-private-follow-counts'],
     ).toBeUndefined();

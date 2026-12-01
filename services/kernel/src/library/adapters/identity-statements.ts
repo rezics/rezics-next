@@ -94,6 +94,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     receiveScopeCursor: part('receiveScopeCursor', 1, 1, 0, 2304),
     advanceReceiveScope: part('advanceReceiveScope', 2, 3, 0, 128),
     nextReceiveScope: part('nextReceiveScope', 2, 2, 0, 4608, 2),
+    ownerStatePage: part('ownerStatePage', 4, 3, 0, 256, 3, { candidateKeys: 1 }),
   });
 }
 
