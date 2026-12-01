@@ -50,6 +50,25 @@ workspace typecheck requirement takes precedence over the earlier typing deferra
 its generation prerequisites. Existing protocol, challenges, continuation and mounted-lifetime regression assertions
 remain unchanged.
 
+### Leaving an in-progress task
+
+`src/auth-departure-dialog.tsx` presents the Stay or Leave decision for sign-in, sign-up, recovery, step-up,
+consent, account rename and deletion, organization creation and deletion, and operated session opening.
+Stay receives initial focus. Escape has the same effect as Stay. Long copy wraps and scrolls inside the prompt
+on a short viewport. Each journey supplies its warning, focus destination and decision callbacks. Leaving
+retires local work according to that journey's rules. A possibly sent request can still finish.
+
+The [Sign-in Page departure choice](src/stories/account/sign-in/sign-in-entry.stories.tsx) mounts the real
+sign-in page with synthetic signed-out advice. `tests/shadcn-pages.test.ts` exercises the served sign-in and
+password recovery pages at phone and desktop widths with fake native responses. The mounted departure tests
+cover credential drafts, exact continuation, unknown results and late completion separately.
+
+The first migrations use the existing Alert Dialog primitive. Security's in-tree modal restores inert state
+and body scroll on pagehide. Automated account creation and operator transfer validate the caller before
+blocking, and the organization roster shares a pending decision with local roster actions. These four prompts
+need dedicated browser checks for focus, pagehide or local action settlement before changing their modal lifecycle.
+See the corresponding Security, Automated account creation, Organization membership and Operator transfer sections.
+
 ## Mounted operation lifetime
 
 These are adopted browser requirements; documentation establishes no native, browser or shared-suite pass.
