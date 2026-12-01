@@ -289,6 +289,7 @@ export type CheckRunHistoricalSnapshotRetirement = {
         commit: string;
         evidence: string;
       }
+    | { kind: 'retained-owner-history'; ref: string; commit: string; evidence: string }
     | {
         kind: 'reviewed-equivalent';
         commit: string;
@@ -541,13 +542,14 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
   const source = closedObjectWithOptional(
     item.sourceCoverage,
     ['kind', 'commit', 'evidence'],
-    ['working', 'paths'],
-    'published source disposition',
+    ['working', 'paths', 'ref'],
+    'source disposition',
   );
   const { threadId, turnId, itemId, exitCode } = executor;
   const { kind, commit } = source;
   const reviewedEquivalent = kind === 'reviewed-equivalent';
-  const evidence = boundedText(source.evidence, 'published source evidence', 1024);
+  const retainedOwnerHistory = kind === 'retained-owner-history';
+  const evidence = boundedText(source.evidence, 'source evidence', 1024);
   const uploadTranscriptSha256 =
     item.uploadTranscriptSha256 === undefined
       ? undefined
@@ -573,6 +575,9 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     hasUnproducedReturns !== (kind === 'reviewed-return-source') ||
     (kind !== 'reviewed-working' && source.working !== undefined) ||
     reviewedEquivalent !== (source.paths !== undefined) ||
+    retainedOwnerHistory !== (source.ref !== undefined) ||
+    (retainedOwnerHistory &&
+      (!uploadTranscriptSha256 || typeof source.ref !== 'string' || !source.ref.startsWith('refs/heads/'))) ||
     (cancelledRunTranscriptSha256
       ? !(
           ((exitCode === REMOTE_TRANSPORT_FAILURE || exitCode === 130) && kind === 'exact-history') ||
@@ -584,6 +589,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
             (kind !== 'exact-history' &&
               kind !== 'exact-cherry-pick' &&
               kind !== 'reviewed-return-source' &&
+              !retainedOwnerHistory &&
               !reviewedEquivalent))
         : (exitCode !== 129 &&
             exitCode !== 130 &&
@@ -674,6 +680,8 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     if (paths.length > CHECK_RUN_SETTLEMENT_MAX_ITEMS || paths.length !== new Set(paths).size)
       throw new Error('check-run-settlement: invalid reviewed working path coverage');
     sourceCoverage = { kind, commit, evidence, working };
+  } else if (retainedOwnerHistory) {
+    sourceCoverage = { kind, commit, evidence, ref: boundedText(source.ref, 'retained owner branch', 255) };
   } else {
     sourceCoverage = { kind, commit, evidence };
   }
@@ -3368,6 +3376,7 @@ export function verifyHistoricalSnapshotRetirement(
   if (prior && record.snapshotCustody === 'removed') return decision;
   const cancellation = record.cancellation;
   const cleanup = record.physicalCleanup;
+  const retainedOwnerHistory = decision.sourceCoverage.kind === 'retained-owner-history';
   const reviewedEquivalent = decision.sourceCoverage.kind === 'reviewed-equivalent';
   const reviewedLegacySlot = reviewedEquivalent && upload;
   const reviewedCancellation = reviewedEquivalent && !reviewedLegacySlot;
@@ -3396,8 +3405,11 @@ export function verifyHistoricalSnapshotRetirement(
   if (
     record.phase !== 'unknown' ||
     (record.snapshotCustody !== 'owned' &&
-      !((decision.unproducedReturns || reviewedLegacySlot) && record.snapshotCustody === null)) ||
-    (reviewedLegacySlot && cleanup?.remote.status !== 'verified') ||
+      !(
+        (decision.unproducedReturns || reviewedLegacySlot || retainedOwnerHistory) &&
+        record.snapshotCustody === null
+      )) ||
+    ((reviewedLegacySlot || retainedOwnerHistory) && cleanup?.remote.status !== 'verified') ||
     !record.candidateWorkspace ||
     !cleanupMatches ||
     !cleanup?.reconciliationTransportChildReaped ||
@@ -3522,6 +3534,14 @@ function historicalPreCommandTransportFailureMatches(
     /^remote-check: connection to ([^ ]+) failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after [1-9][0-9]* ms without increasing transfer bytes \(last observed byte count: (?:none|[0-9]+)\)$/.exec(
       record.failure,
     );
+  if (decision.sourceCoverage.kind === 'retained-owner-history') {
+    return (
+      noCommandStart &&
+      reaped?.[1] === decision.physical.host &&
+      lines.at(-2) === frozen &&
+      lines.at(-1) === record.failure
+    );
+  }
   const baseLookup =
     record.failure ===
     `remote-check: connection to ${decision.physical.host} failed during base lookup before a result`;

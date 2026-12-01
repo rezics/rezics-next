@@ -1807,6 +1807,7 @@ test.each(['exact-history', 'reviewed-staged'] as const)(
 
 const historicalTransportScenarios = [
   'watchdog',
+  'retained owner history',
   'earlier replay',
   'base lookup',
   'socket upload',
@@ -1819,12 +1820,13 @@ const historicalTransportScenarios = [
 ] as const;
 
 test.each(historicalTransportScenarios)(
-  'historical transport retirement requires the exact %s transcript and published source',
+  'historical transport retirement requires the exact %s transcript and source coverage',
   testHistoricalUploadRetirement,
 );
 
 async function testHistoricalUploadRetirement(step: (typeof historicalTransportScenarios)[number]) {
   const earlierReplay = step === 'earlier replay';
+  const retainedOwnerHistory = step === 'retained owner history';
   const socketUpload = step === 'socket upload';
   const packingTimeout = step === 'packing timeout';
   const reviewedWorking = step === 'reviewed working' || packingTimeout;
@@ -1878,6 +1880,8 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   }
   const published = git(candidate, ['rev-parse', 'HEAD']);
   git(candidate, ['update-ref', 'refs/remotes/origin/dev', published]);
+  const ownerBranch = 'codex/retained-owner';
+  if (retainedOwnerHistory) git(candidate, ['checkout', '-b', ownerBranch, sourceRevision]);
   const { invocationId, nonce } = await registerCheckRunInvocation(
     { ...binding(), sourceRevision, indexTree: frozen.indexTree, sourceSha256: frozen.sourceHash },
     { ...options, candidateWorkspace: candidate, snapshot, returns: [] },
@@ -1903,6 +1907,7 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   const failure = {
     'base lookup': 'remote-check: connection to a failed during base lookup before a result',
     'earlier replay': watchdogFailure,
+    'retained owner history': watchdogFailure,
     'interrupted run': '',
     'interrupted SIGINT': '',
     'reviewed working': '',
@@ -1951,6 +1956,10 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   );
   if (observed.disposition !== 'physical-cleanup') throw new Error('expected exact physical cleanup');
   const cleaned = await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
+  if (retainedOwnerHistory) {
+    const record = join(stateDirectory, `${invocationId}.json`);
+    writeFileSync(record, JSON.stringify({ ...cleaned, snapshotCustody: null }));
+  }
   const decision: CheckRunHistoricalSnapshotRetirement = {
     schema: 1,
     invocationId,
@@ -1980,6 +1989,13 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
           evidence: 'Published raw old/new objects match the source.',
         },
   };
+  if (retainedOwnerHistory)
+    decision.sourceCoverage = {
+      kind: 'retained-owner-history',
+      ref: `refs/heads/${ownerBranch}`,
+      commit: sourceRevision,
+      evidence: 'The surviving owner checkout retains the exact source privately.',
+    };
   const decisionFile = join(stateDirectory, 'upload-decision.json');
   const transcriptFile = join(stateDirectory, 'original-upload.log');
   const retire = (value: CheckRunHistoricalSnapshotRetirement, output = transcript) => {
@@ -2013,9 +2029,13 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     );
   }
   expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: unrelated } }).status).not.toBe(0);
-  if (step === 'base lookup' || slotTake || packingTimeout || socketUpload) {
+  if (step === 'base lookup' || slotTake || packingTimeout || socketUpload || retainedOwnerHistory) {
     const afterLaunch = `remote-check: running on a\n${transcript}`;
     expect(retire({ ...decision, uploadTranscriptSha256: digest(afterLaunch) }, afterLaunch).status).not.toBe(0);
+  }
+  if (decision.sourceCoverage.kind === 'retained-owner-history') {
+    const missingBranch = { ...decision.sourceCoverage, ref: 'refs/heads/published' };
+    expect(retire({ ...decision, sourceCoverage: missingBranch }).stderr).toContain('retained owner checkout');
   }
   if (socketUpload) {
     const wrongHost = transcript.replace('55.634 s on a', '55.634 s on b');

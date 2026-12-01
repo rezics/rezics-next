@@ -479,6 +479,14 @@ single-parent replay with byte-identical raw Git changes. The replay and the ori
 of the pinned `origin/dev` commit.
 Snapshot retirement preserves the original unknown result and local SSH identity.
 
+For an artifact-free upload stopped by the rsync watchdog, the owner may retain the exact private source on
+their existing checked-out branch. Use `sourceCoverage.kind: "retained-owner-history"`, the full local branch
+`ref`, its expected tip as `commit`, and the owner's review evidence. Use the original exit-75 command evidence
+and upload transcript. The command checks the branch's ancestry, frozen fingerprint, original empty caller
+receipt, reaped rsync, and verified remote cleanup. For an oversized transcript, preserve the full log digest
+and omit only rsync progress frames from the supplied copy. Retirement releases the duplicate worktree.
+The owner branch, original native outcome and original local SSH identity retain their recorded state.
+
 The same command can release a cancelled Git packing timeout with reviewed working-source coverage. An executor exit
 of 124 must come with the exact frozen-source notice, recorded packing error and wrapper exit 143, in order, before
 command launch. The controller must already confirm cancellation before command launch and verify remote cleanup.

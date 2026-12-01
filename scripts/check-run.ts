@@ -1497,6 +1497,28 @@ async function assertPublishedSnapshot(
     throw new CheckRunUnavailable('check-run: frozen snapshot is not exact source retained in origin/dev history');
 }
 
+async function assertRetainedOwnerSnapshot(
+  record: CheckRunInvocationRecord,
+  { ref, commit }: Extract<CheckRunHistoricalSnapshotRetirement['sourceCoverage'], { kind: 'retained-owner-history' }>,
+): Promise<void> {
+  const { workspace, scratch } = record.snapshot!;
+  const { sourceRevision, indexTree, sourceSha256 } = record.binding;
+  const owner = dirname(dirname(scratch));
+  const branchMatches = () =>
+    gitResult(owner, ['check-ref-format', ref], sourceReplayGitEnv).exitCode === 0 &&
+    gitResult(owner, ['symbolic-ref', '--quiet', 'HEAD'], sourceReplayGitEnv).stdout.toString().trim() === ref &&
+    git(owner, ['rev-parse', '--verify', `${ref}^{commit}`], sourceReplayGitEnv) === commit;
+  if (
+    !branchMatches() ||
+    gitResult(workspace, ['merge-base', '--is-ancestor', sourceRevision, commit], sourceReplayGitEnv).exitCode !== 0 ||
+    git(workspace, ['rev-parse', `${sourceRevision}^{tree}`], sourceReplayGitEnv) !== indexTree ||
+    git(workspace, ['status', '--porcelain=v1', '--untracked-files=normal'], sourceReplayGitEnv) !== '' ||
+    (await inputFingerprint(workspace, workspaceFiles(workspace))) !== sourceSha256 ||
+    !branchMatches()
+  )
+    throw new CheckRunUnavailable('check-run: frozen source is not exact history in the retained owner checkout');
+}
+
 const historicalOpenApi = 'contracts/openapi.json';
 
 function schemaTransition(workspace: string, base: string, tip: string, path: string): string | undefined {
@@ -1712,7 +1734,11 @@ async function assertHistoricalSnapshotSource(
   const snapshot = record.snapshot!;
   const options = { allowMissingCandidate: decision.unproducedReturns !== undefined };
   assertExactSnapshotWorktree(record, options);
-  if (decision.sourceCoverage.kind === 'reviewed-equivalent' && decision.uploadTranscriptSha256 !== undefined) {
+  const coverage = decision.sourceCoverage;
+  if (
+    coverage.kind === 'retained-owner-history' ||
+    (coverage.kind === 'reviewed-equivalent' && decision.uploadTranscriptSha256 !== undefined)
+  ) {
     const caller = readOutputTreeFile(snapshot.scratch, 'caller-return-state.json', 64 * 1024);
     const expected = {
       version: 1,
@@ -1733,7 +1759,8 @@ async function assertHistoricalSnapshotSource(
       throw new CheckRunUnavailable('check-run: reviewed legacy snapshot has changes outside its recorded index');
   }
   if (decision.unproducedReturns) await assertUnproducedReturnSnapshot(record, decision);
-  else await assertPublishedSnapshot(record, decision.sourceCoverage);
+  else if (coverage.kind === 'retained-owner-history') await assertRetainedOwnerSnapshot(record, coverage);
+  else await assertPublishedSnapshot(record, coverage);
   assertExactSnapshotWorktree(record, options);
   if (!decision.unpublishedGit && hasCheckGitPublicationJournals(snapshot.workspace))
     throw new CheckRunUnavailable('check-run: frozen workspace still owns Git publication journals');
