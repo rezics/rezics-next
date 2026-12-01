@@ -116,7 +116,22 @@ export function SubjectHeaderActions({
         {children}
       </div>
       {literary ? (
-        <details className="group min-w-0">
+        <details
+          className="group min-w-0"
+          onKeyDown={(event) => {
+            const panel = event.currentTarget;
+            const target = event.target;
+            if (event.key !== 'Escape' || event.defaultPrevented || !panel.open || !(target instanceof Element)) return;
+            if (!panel.contains(target)) return;
+            const nested = target.closest(
+              'details[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+            );
+            if (nested && nested !== panel && panel.contains(nested)) return;
+            event.preventDefault();
+            panel.open = false;
+            panel.querySelector<HTMLElement>(':scope > summary')?.focus();
+          }}
+        >
           <summary className="flex min-h-8 w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
             {m.subject_book_more_actions({}, options)}
             <ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180" />
