@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   focusedChildTestCommand,
   focusedChildTestFile,
+  focusedInvocations,
   focusedTestCommands,
   prepareFocusedRun,
   runFocusedCommand,
@@ -76,6 +77,41 @@ test('explicit test files keep CLI flags but cannot share module mocks', () => {
   );
   expect(focusedTestCommands(['bun', 'test', 'tests/one.test.ts'])).toEqual([['bun', 'test', 'tests/one.test.ts']]);
   expect(focusedTestCommands(['bun', 'run', 'typecheck'])).toEqual([['bun', 'run', 'typecheck']]);
+});
+
+test('mixed focused private-network invocation keeps only explicit host tests on the host network', () => {
+  const portableFile = 'tests/concept-visit-hierarchy-return.test.tsx';
+  const hostFile = 'tests/native/source-concept-explorer.host.test.ts';
+  const command = ['bun', 'test', '--timeout', '10000', portableFile, hostFile];
+  const portableArgs = ['bun', 'test', '--timeout', '10000', portableFile];
+  const hostArgs = [
+    'bun',
+    'test',
+    '--path-ignore-patterns=node_modules/**',
+    '--config=./bunfig.host.toml',
+    '--timeout',
+    '10000',
+    hostFile,
+  ];
+
+  const [portable, host] = focusedInvocations(command, false, true);
+  expect(portable?.hostNetwork).toBe(false);
+  expect(portable?.args[0]).toBe('unshare');
+  expect(portable?.args.slice(-portableArgs.length)).toEqual(portableArgs);
+  expect(host).toEqual({ args: hostArgs, hostNetwork: true });
+
+  const wrapShared = ['bun', 'scripts/with-dev-server.ts', '--'];
+  expect(focusedInvocations(command, true, true)).toEqual([
+    { args: [...wrapShared, ...portableArgs], hostNetwork: false },
+    { args: [...wrapShared, ...hostArgs], hostNetwork: true },
+  ]);
+  const [hostOnly] = focusedInvocations(['bun', 'test', hostFile], false, true);
+  expect(hostOnly?.hostNetwork).toBe(false);
+  expect(hostOnly?.args[0]).toBe('unshare');
+  expect(focusedInvocations(command, false, false)).toEqual([
+    { args: portableArgs, hostNetwork: false },
+    { args: hostArgs, hostNetwork: false },
+  ]);
 });
 
 function fakeWebApp() {

@@ -44,8 +44,8 @@ type Props = {
 
 const loading: DiscoveryState = { status: 'loading' };
 const worksActionClass =
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
-const worksSelectClass = 'w-full min-w-0 max-w-full';
+  'h-auto min-h-11 min-w-11 max-w-full justify-start whitespace-normal py-2 text-start [overflow-wrap:anywhere]';
+const worksSelectClass = 'h-auto min-h-11 w-full min-w-0 max-w-full';
 
 function requestCondition(value: string | undefined): FilterDocument | undefined {
   if (!value) return;

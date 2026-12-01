@@ -76,7 +76,7 @@ function TagDetails({
           href={queryHref(concept.href, conceptQuery)}
           lang={label.lang ?? undefined}
           dir="auto"
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), compactWrap)}
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), compactWrap, 'min-h-11 min-w-11')}
         >
           {label.text}
         </a>
