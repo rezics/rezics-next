@@ -37,6 +37,10 @@ viewer-scoped native summary and a deliberate retry when that read fails. A vali
 absolute wait on the current viewer; expiry enables that retry and does not fetch. Count, page and acknowledgement
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 
+Inbox list rows and notice details share the actor visual and use UTC for the exact event time. The list keeps its
+compact relative time and full accessible event time. Notice Details, Back to Inbox and the admitted destination
+use keyboard-reachable links with 44 px targets.
+
 The notice detail opens one installed exact-notice read for the current viewer and retains the originating filter
 and cursor for Back. A failed read retries only that notice. The detail uses the existing private acknowledgement
 boundary, keeps the original idempotency key after an unknown result and retires the callback when the detail closes

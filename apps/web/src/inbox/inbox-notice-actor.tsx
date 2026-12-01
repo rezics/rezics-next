@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
-import type { ReactNode } from 'react';
+import { Bell, Flag, Gavel, MessageCircleReply } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { ResolvedInboxPage } from './inbox-read';
 import type { InboxContentPort } from './ports/content';
@@ -62,15 +62,13 @@ export function InboxNoticeActorVisual({
   size,
   avatarClassName,
   fallbackClassName,
-  fallback,
-  dataIconKind,
+  notice,
 }: {
   presentation: InboxNoticeActorPresentation;
   size: 'sm' | 'default';
   avatarClassName?: string;
   fallbackClassName?: string;
-  fallback?: ReactNode;
-  dataIconKind?: string;
+  notice: Pick<ResolvedInboxPage['items'][number], 'watch' | 'kind' | 'reportId'>;
 }) {
   if (presentation.hasAvatar)
     return (
@@ -79,9 +77,20 @@ export function InboxNoticeActorVisual({
         <AvatarFallback>{presentation.initials}</AvatarFallback>
       </Avatar>
     );
-  return fallback ? (
+  const iconKind = notice.reportId ? 'report_outcome' : notice.kind;
+  const Icon =
+    iconKind === 'report_outcome'
+      ? Flag
+      : notice.watch || iconKind === 'thread_watch' || iconKind === 'board_activity'
+        ? Bell
+        : iconKind === 'moderation_decision'
+          ? Gavel
+          : MessageCircleReply;
+  return (
     <span aria-hidden="true" className={fallbackClassName}>
-      {dataIconKind ? <span data-icon-kind={dataIconKind}>{fallback}</span> : fallback}
+      <span data-icon-kind={iconKind}>
+        <Icon size={18} />
+      </span>
     </span>
-  ) : null;
+  );
 }

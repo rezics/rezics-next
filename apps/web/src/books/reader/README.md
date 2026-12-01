@@ -204,6 +204,32 @@ acceptance to the dev verifier, overriding generic worker verification instructi
 sources and exact-link/block-anchor repairs. Manual review stories use illustrative installed contracts; they do not
 establish native publication acceptance. No new API, progress store, automatic save or authorization rule is introduced.
 
+### Chapter contents and publication selection
+
+The reader outline and the Subject Contents tab use [ChapterContentsList](chapter-contents-list.tsx) for occurrence
+rows, unavailable states and branch disclosure. The shared control keeps keyboard focus on the trigger and follows
+text direction for the horizontal arrows. Enter and Space use ordinary button activation. A row can contain both a
+chapter destination and a separate branch trigger. Each caller supplies its own exact links, admitted text, selected
+occurrence and branch actions. Disclosure adds no requests of its own.
+
+| Priority | Reader task and production caller                                                             | Current contract and coverage                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1        | Find a chapter in `BookOutlineView` at `/books/$id/read`                                      | Keep the reader's selected occurrence, local windows, exact continuation and requester focus. [Hosted Book Reader stories](../../stories/book/reader/hosted-book-reader.stories.tsx) use the same reader.                                                                                                                                                                                                                                                   |
+| 1        | Browse Web chapters or expand Chapters under a published volume using `HostedSubjectContents` | `BookContentsFormats` routes Book, BookSeries and Manga to this component. Literary and Manga volume rows also reach it through `VolumeContents`. One child branch per level opens on demand. Each request replaces one at-most-20-row window, while depth stays bounded at 16. [The Meridian Register](../../stories/book/works/the-meridian-register.stories.tsx) covers a 1,000-chapter series, an inline published volume and its standalone Book page. |
+| 2        | Choose a hosted publication from the reader route or inline on a Subject                      | [BookPublicationsList](book-publications-list.tsx) renders both discovery windows in source order. The reader route supplies canonical links and an exact chooser return. Inline choices expose their pressed state and load one root branch. A sole publication on an exhaustive first page opens inline automatically. Empty and sparse discovery windows still follow the supplied cursor.                                                               |
+| Retain   | Select a chapter language or reopen a saved position                                          | The reader's bounded language selector and exact Library checkpoint own separate actions. Changing language mints an exact body address. Resuming uses the saved publication, occurrence, body and private block position.                                                                                                                                                                                                                                  |
+| Retain   | Discover a bibliographic edition or open a purchased fixed document                           | The [literary catalogue](../../features/catalogue/literary-reader/README.md) owns semantic Editions windows and comparison. [ContentEditionReader](../../content-editions/edition-view.tsx) serves the exact protected document and Commerce return from `/editions/$id`. Its [Storybook states](../../stories/content/editions/content-edition.stories.tsx) use the same reader.                                                                           |
+
+Inline chapter links carry the immutable publication, occurrence, Post revision and digest plus the originating
+branch parent and cursor. A chapter shared across a series and a volume keeps two occurrence IDs. The volume's
+standalone and nested Contents callers use the same volume placement. The reader's Contents action returns to the
+exact branch window. Browser Back returns to the Subject page. An explicit link back to the exact Subject Details
+view or expanded volume would require the Subject Details owner (#05) to supply its admitted public visit address
+to `BookContentsFormats` and the literary and Manga `VolumeContents` callers. The Book reader (#09) would carry it
+independently of `returnParent`, `returnCursor` and chooser return. The reader consumes the Shell context-navigation
+port (#02) and the Library checkpoint port (#07). Studio (#10) supplies exact public release links from its existing
+publication surface.
+
 ## Controls and progress
 
 ### Passage bookmarks
