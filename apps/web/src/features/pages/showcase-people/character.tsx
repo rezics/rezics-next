@@ -19,6 +19,7 @@ import { CharacterPublicReading, type CharacterAssociations } from '../../catalo
 import { CharacterReadingBinding } from '../character-reading-binding';
 import { OverviewContext } from '../overview-context';
 import { ProfileDetails } from '../shared';
+import { OverviewSection } from '../overview-section';
 
 /** Supplied facts and the existing bounded associations share one native fact visit. */
 export function CharacterReader(input: ProfileReading & { associations?: CharacterAssociations }) {
@@ -137,16 +138,15 @@ export function CharacterOverview({
       heading.current?.focus();
   }, [lifetime.key, lifetime.available]);
   return (
-    <section
-      className="min-w-0 space-y-4"
+    <OverviewSection
       data-slot="character-reader"
+      headingId="character-profile"
+      headingProps={{ ref: heading, tabIndex: -1 }}
+      title={m.showcase_people_character({}, { locale: reading.locale as never })}
       onFocusCapture={(event) => {
         focused.current = event.target;
       }}
     >
-      <h2 id="character-profile" ref={heading} tabIndex={-1} className="text-2xl font-semibold">
-        {m.showcase_people_character({}, { locale: reading.locale as never })}
-      </h2>
       {lifetime.available ? (
         <ProfileDefinitions key={lifetime.key} locale={reading.locale} load={load} release={release}>
           {(definitions) => <CharacterReader {...reading} release={definitions} associations={{ source, viewer }} />}
@@ -154,6 +154,6 @@ export function CharacterOverview({
       ) : (
         <p role="status">{m.candidate_value_unavailable({}, { locale: reading.locale as never })}</p>
       )}
-    </section>
+    </OverviewSection>
   );
 }
