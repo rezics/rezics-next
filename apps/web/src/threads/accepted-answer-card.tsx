@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { exactRevisionHref } from './exact-revision-href';
 import type { AcceptedAnswerPreview } from './thread-page';
@@ -14,7 +14,15 @@ const copy: Readonly<Record<string, typeof english>> = {
   es: { heading: 'Respuesta aceptada', open: 'Abrir la respuesta aceptada' },
 };
 
-export function AcceptedAnswerCard({ answer, locale }: { answer: AcceptedAnswerPreview; locale: string }) {
+export function AcceptedAnswerCard({
+  answer,
+  locale,
+  action,
+}: {
+  answer: AcceptedAnswerPreview;
+  locale: string;
+  action?: ReactNode;
+}) {
   const headingId = useId();
   const labels = copy[locale] ?? english;
   return (
@@ -31,9 +39,12 @@ export function AcceptedAnswerCard({ answer, locale }: { answer: AcceptedAnswerP
           <bdi>{answer.excerpt}</bdi>
         </p>
       ) : null}
-      <a href={exactRevisionHref(answer, locale)} className="text-sm font-medium underline underline-offset-4">
-        {labels.open}
-      </a>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <a href={exactRevisionHref(answer, locale)} className="text-sm font-medium underline underline-offset-4">
+          {labels.open}
+        </a>
+        {action}
+      </div>
     </aside>
   );
 }

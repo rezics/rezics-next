@@ -33,6 +33,8 @@ import {
   retainLibrarySealedFirstApplyTicket,
 } from './identity-directory-sealed-first-apply.ts';
 
+import { retainLibraryEarlyTombstoneTicket } from './identity-early-tombstone-ticket.ts';
+
 type Input = {
   terminal: string;
   generation: string;
@@ -675,8 +677,11 @@ async function consumeNextTicket(
     directoryTransactionId: operands.transaction_id,
     context,
   };
-  const consumed = firstApply
-    ? await retainLibrarySealedFirstApplyTicket(pool, ticket, firstApply, work)
-    : await consumeForeignLibraryAdmissionTicket(pool, ticket, work);
-  return consumed ? 'ticket-progress' : 'ticket-pending';
+  if (firstApply)
+    return (await retainLibrarySealedFirstApplyTicket(pool, ticket, firstApply, work))
+      ? 'ticket-progress'
+      : 'ticket-pending';
+  if (await consumeForeignLibraryAdmissionTicket(pool, ticket, work)) return 'ticket-progress';
+  if (!work.failure && (await retainLibraryEarlyTombstoneTicket(pool, ticket, work))) return 'ticket-progress';
+  return 'ticket-pending';
 }

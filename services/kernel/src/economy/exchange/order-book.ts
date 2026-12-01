@@ -1,3 +1,4 @@
+import { spotFeePerLot, spotOrderAmounts } from '@rezics/money';
 import { isEconomyBookId } from '../contract.ts';
 
 export const SPOT_MATCH_FILL_LIMIT = 32;
@@ -123,10 +124,6 @@ function validFee(fee: bigint): boolean {
   return fee >= 0n && fee <= basisPoints;
 }
 
-function perLotFee(quoteUnits: bigint, feeBps: bigint): bigint {
-  return (quoteUnits * feeBps + basisPoints - 1n) / basisPoints;
-}
-
 function validInstrument(instrument: SpotInstrument): boolean {
   return (
     keyPattern.test(instrument.id) &&
@@ -162,24 +159,16 @@ export function quoteSpotReservation(
   }>
 > {
   if (!validInstrument(instrument)) return { kind: 'invalid_instrument' };
-  if (
-    (terms.side !== 'buy' && terms.side !== 'sell') ||
-    !positiveUnits(terms.price) ||
-    !positiveUnits(terms.lots) ||
-    terms.price % instrument.quoteUnitsPerPriceTick !== 0n ||
-    !positiveUnits(terms.price * terms.lots) ||
-    !positiveUnits(instrument.baseUnitsPerLot * terms.lots)
-  )
-    return { kind: 'invalid_order' };
-
-  const highestFee = instrument.makerFeeBps > instrument.takerFeeBps ? instrument.makerFeeBps : instrument.takerFeeBps;
-  const buying = terms.side === 'buy';
-  const unitsPerLot = buying ? terms.price + perLotFee(terms.price, highestFee) : instrument.baseUnitsPerLot;
-  const units = unitsPerLot * terms.lots;
-  if (!positiveUnits(units)) return { kind: 'invalid_order' };
+  if (terms.side !== 'buy' && terms.side !== 'sell') return { kind: 'invalid_order' };
+  const amounts = spotOrderAmounts(instrument, terms);
+  if (amounts.kind !== 'ok') return { kind: 'invalid_order' };
   return {
     kind: 'ok',
-    value: { assetId: buying ? instrument.quoteAssetId : instrument.baseAssetId, unitsPerLot, units },
+    value: {
+      assetId: terms.side === 'buy' ? instrument.quoteAssetId : instrument.baseAssetId,
+      unitsPerLot: amounts.holdPerLot,
+      units: amounts.holdUnits,
+    },
   };
 }
 
@@ -285,8 +274,8 @@ function proposeFill(instrument: SpotInstrument, maker: SpotOrder, taker: SpotOr
   const price = maker.price;
   const baseUnits = instrument.baseUnitsPerLot * lots;
   const quoteUnits = price * lots;
-  const makerFee = perLotFee(price, instrument.makerFeeBps) * lots;
-  const takerFee = perLotFee(price, instrument.takerFeeBps) * lots;
+  const makerFee = spotFeePerLot(price, instrument.makerFeeBps) * lots;
+  const takerFee = spotFeePerLot(price, instrument.takerFeeBps) * lots;
   const buyerMakes = maker.side === 'buy';
   const buyerFeeUnits = buyerMakes ? makerFee : takerFee;
   const sellerFeeUnits = buyerMakes ? takerFee : makerFee;

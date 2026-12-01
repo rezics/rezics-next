@@ -1,9 +1,10 @@
 import { expect } from 'bun:test';
 import { Pool } from 'pg';
-import type { Locator } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
 import { lockNativeEconomyAdmission } from '../../../../services/kernel/src/access/gates/economy-admission.ts';
 import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/governance-reach.ts';
+import type { SpotOrderFill } from '../../../../services/kernel/src/economy/contract.ts';
 import { createEconomyLedger } from '../../../../services/kernel/src/economy/ledger.ts';
 import { createRewardCreditIssuePort } from '../../../../services/kernel/src/economy/reward-programme/issue.ts';
 import { createSpotStore } from '../../../../services/kernel/src/economy/storage/spot-store.ts';
@@ -24,6 +25,7 @@ const programme = {
 const baseAssetId = 'test-item';
 const instrumentId = 'test-credit';
 const walletPath = `/en/economy/wallet?asset=${programme.assetId}`;
+const marketPath = `/en/economy/market?instrument=${instrumentId}`;
 const ordersPath = `/v1/economy/spot/${instrumentId}/orders`;
 const expectPage = browserExpect.configure({ timeout: 45_000 });
 
@@ -60,8 +62,48 @@ function fact(region: Locator, label: string) {
   return region.getByText(label, { exact: true }).locator('xpath=following-sibling::dd[1]');
 }
 
+function orderWrites(stack: NativeWebStack) {
+  return stack
+    .kernelRequests()
+    .filter(
+      ({ method, url, fixtureRequest }) =>
+        method === 'POST' && !fixtureRequest && (url === ordersPath || url.startsWith(`${ordersPath}/`)),
+    );
+}
+
+async function openEconomyPage(page: Page, stack: NativeWebStack, path: string) {
+  page.setDefaultTimeout(45_000);
+  const url = new URL(path, stack.web);
+  const opened = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  expect(opened?.status()).toBe(200);
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+  expect(new URL(page.url()).pathname).toBe(url.pathname);
+}
+
+async function placeReviewedOrder(page: Page, stack: NativeWebStack, form: Locator) {
+  try {
+    await Promise.all([
+      page.waitForURL((url) => url.pathname === '/en/economy/market' && url.searchParams.has('order')),
+      form.getByRole('button', { name: 'Place order', exact: true }).click(),
+    ]);
+  } catch (cause) {
+    await stack.syncKernelRequests();
+    const writes = orderWrites(stack).map(({ responseStatus }) => responseStatus);
+    const alerts = await form.getByRole('alert').allTextContents();
+    throw new Error(
+      `The order receipt did not open. Kernel responses ${JSON.stringify(writes)}. Form alerts ${JSON.stringify(alerts)}.`,
+      { cause },
+    );
+  }
+  const url = new URL(page.url());
+  const id = url.searchParams.get('order');
+  expect(url.searchParams.get('instrument')).toBe(instrumentId);
+  expect(id).toMatch(/^[a-f0-9]{64}$/);
+  return { url, id: id! };
+}
+
 nativeTest(
-  'a signed-in tester buys two lots, releases the remainder and sees the exact linked Wallet posting',
+  'admitted buyers and sellers review native units, release unfilled lots and reopen the exact Wallet postings',
   600_000,
   async () => {
     const stack = await startNativeWebStack({ economy: binding });
@@ -129,7 +171,7 @@ nativeTest(
           baseAssetId,
           quoteAssetId: programme.assetId,
           baseUnitsPerLot: 2n,
-          quoteUnitsPerPriceTick: 1n,
+          quoteUnitsPerPriceTick: 5n,
           makerFeeBps: 100n,
           takerFeeBps: 200n,
           feeAccountId: crypto.randomUUID(),
@@ -151,14 +193,7 @@ nativeTest(
 
       const session = await auth.signIn('alice', { returnTo: walletPath, sessionOnly: true });
       const page = session.continueOnPage();
-      page.setDefaultTimeout(45_000);
-      const opened = await page.goto(new URL(walletPath, stack.web).href, {
-        waitUntil: 'domcontentloaded',
-        timeout: 120_000,
-      });
-      expect(opened?.status()).toBe(200);
-      await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-      expect(new URL(page.url()).pathname).toBe('/en/economy/wallet');
+      await openEconomyPage(page, stack, walletPath);
       const balance = page
         .getByRole('region', { name: 'Asset balances', exact: true })
         .getByRole('listitem')
@@ -172,28 +207,35 @@ nativeTest(
       const orderForm = page.getByRole('region', { name: 'New order', exact: true });
       await orderForm.getByRole('combobox', { name: 'Side', exact: true }).selectOption('buy');
       await orderForm.getByLabel('Lots', { exact: true }).fill('5');
-      await orderForm.getByLabel(/Limit price/).fill('120');
-      try {
-        await Promise.all([
-          page.waitForURL((url) => url.pathname === '/en/economy/market' && url.searchParams.has('order')),
-          orderForm.getByRole('button', { name: 'Place order', exact: true }).click(),
-        ]);
-      } catch (cause) {
-        await stack.syncKernelRequests();
-        const writes = stack
-          .kernelRequests()
-          .filter(({ method, url, fixtureRequest }) => method === 'POST' && url === ordersPath && !fixtureRequest)
-          .map(({ responseStatus }) => responseStatus);
-        const alerts = await orderForm.getByRole('alert').allTextContents();
-        throw new Error(
-          `The order receipt did not open. Kernel responses ${JSON.stringify(writes)}. Form alerts ${JSON.stringify(alerts)}.`,
-          { cause },
-        );
-      }
-      const orderUrl = new URL(page.url());
-      const orderId = orderUrl.searchParams.get('order')!;
-      expect(orderUrl.searchParams.get('instrument')).toBe(instrumentId);
-      expect(orderId).toMatch(/^[a-f0-9]{64}$/);
+      const limitPrice = orderForm.getByLabel(/Limit price/);
+      const reviewOrder = orderForm.getByRole('button', { name: 'Review order', exact: true });
+      await limitPrice.fill('119');
+      await expectPage(reviewOrder).toBeDisabled();
+      await expectPage(orderForm.getByRole('status')).toHaveText('Enter a limit price in increments of 5 minor units.');
+      await limitPrice.fill('125');
+      await reviewOrder.click();
+      const buyReview = orderForm.getByRole('region', { name: 'Review order', exact: true });
+      await expectPage(fact(buyReview, 'Required hold')).toHaveText(`640 ${programme.assetId} minor units`);
+      await buyReview.getByRole('button', { name: 'Edit order', exact: true }).click();
+      await expectPage(limitPrice).toHaveValue('125');
+      await limitPrice.fill('120');
+      await reviewOrder.click();
+      await expectPage(fact(buyReview, 'Side')).toHaveText('Buy');
+      await expectPage(fact(buyReview, 'Lots')).toHaveText('5');
+      await expectPage(fact(buyReview, 'Limit price')).toHaveText(`120 ${programme.assetId} minor units per lot`);
+      await expectPage(fact(buyReview, 'Base quantity')).toHaveText(`10 ${baseAssetId} minor units`);
+      await expectPage(fact(buyReview, 'Quote value at limit')).toHaveText(`600 ${programme.assetId} minor units`);
+      await expectPage(fact(buyReview, 'Maker fee at limit')).toHaveText(
+        `10 ${programme.assetId} minor units (100 bps)`,
+      );
+      await expectPage(fact(buyReview, 'Taker fee at limit')).toHaveText(
+        `15 ${programme.assetId} minor units (200 bps)`,
+      );
+      await expectPage(fact(buyReview, 'Required hold')).toHaveText(`615 ${programme.assetId} minor units`);
+      await expectPage(fact(buyReview, 'Policy version')).toHaveText('1');
+      await stack.syncKernelRequests();
+      expect(orderWrites(stack)).toHaveLength(0);
+      const { url: orderUrl, id: orderId } = await placeReviewedOrder(page, stack, buyReview);
 
       await page.goto(new URL(walletPath, stack.web).href);
       await expectPage(fact(balance, 'Posted')).toHaveText('1,000');
@@ -236,13 +278,12 @@ nativeTest(
       await stack.authPersona('alice', 'renew');
       const fills = await stack.kernel(`${ordersPath}/${orderId}/fills`, {}, 'alice');
       expect(fills.status).toBe(200);
-      const body = (await fills.json()) as {
-        fills: { status: string; lots: string; statementOperations: { quote: string } }[];
-      };
-      const operation = body.fills[0]?.statementOperations.quote;
-      expect(body.fills).toHaveLength(1);
-      expect(body.fills[0]?.status).toBe('settled');
-      expect(body.fills[0]?.lots).toBe('2');
+      const body = (await fills.json()) as { fills: SpotOrderFill[] };
+      const buyFill = body.fills[0];
+      const operation = buyFill?.status === 'settled' ? buyFill.statementOperations.quote : undefined;
+      expect(body.fills).toMatchObject([
+        { status: 'settled', lots: '2', price: '100', baseUnits: '4', quoteUnits: '200', quoteFeeUnits: '4' },
+      ]);
       expect(operation).toBeTruthy();
       expect(linkedUrl.searchParams.get('transaction')).toBe(operation);
       expect(linkedUrl.hash).toBe('#wallet-statement');
@@ -275,16 +316,129 @@ nativeTest(
       await expectPage(fact(posting, 'Posted change')).toHaveText('-204');
       await expectPage(statement.getByRole('listitem')).toHaveCount(1);
 
+      const bid = await stack.kernel(
+        ordersPath,
+        {
+          method: 'POST',
+          headers: commandHeaders(),
+          body: JSON.stringify({ side: 'buy', price: '90', lots: '1' }),
+        },
+        'alice',
+      );
+      expect(bid.status, `accept the test buyer's bid: ${await bid.text()}`).toBe(200);
+      const [restBid] = value(await work.readyMatches(), 'read the resting-bid continuation');
+      expect(value(await work.match(instrumentId, restBid!.revision), 'rest the bid').status).toBe('resting');
+
+      const sellerSession = await auth.signIn('bob', { returnTo: marketPath, sessionOnly: true });
+      const sellerPage = sellerSession.continueOnPage();
+      await openEconomyPage(sellerPage, stack, marketPath);
+      const sellForm = sellerPage.getByRole('region', { name: 'New order', exact: true });
+      await sellForm.getByRole('combobox', { name: 'Side', exact: true }).selectOption('sell');
+      await sellForm.getByLabel('Lots', { exact: true }).fill('3');
+      await sellForm.getByLabel(/Limit price/).fill('80');
+      await sellForm.getByRole('button', { name: 'Review order', exact: true }).click();
+      const sellReview = sellForm.getByRole('region', { name: 'Review order', exact: true });
+      await expectPage(fact(sellReview, 'Side')).toHaveText('Sell');
+      await expectPage(fact(sellReview, 'Lots')).toHaveText('3');
+      await expectPage(fact(sellReview, 'Limit price')).toHaveText(`80 ${programme.assetId} minor units per lot`);
+      await expectPage(fact(sellReview, 'Base quantity')).toHaveText(`6 ${baseAssetId} minor units`);
+      await expectPage(fact(sellReview, 'Quote value at limit')).toHaveText(`240 ${programme.assetId} minor units`);
+      await expectPage(fact(sellReview, 'Maker fee at limit')).toHaveText(
+        `3 ${programme.assetId} minor units (100 bps)`,
+      );
+      await expectPage(fact(sellReview, 'Taker fee at limit')).toHaveText(
+        `6 ${programme.assetId} minor units (200 bps)`,
+      );
+      await expectPage(fact(sellReview, 'Required hold')).toHaveText(`6 ${baseAssetId} minor units`);
+      await expectPage(fact(sellReview, 'Policy version')).toHaveText('1');
       await stack.syncKernelRequests();
-      const writes = stack
-        .kernelRequests()
-        .filter(
-          ({ method, url, fixtureRequest }) =>
-            method === 'POST' && !fixtureRequest && (url === ordersPath || url === `${ordersPath}/${orderId}/cancel`),
-        );
-      expect(writes.map(({ url, responseStatus }) => [url, responseStatus])).toEqual([
+      expect(orderWrites(stack)).toHaveLength(2);
+      const { url: sellUrl, id: sellId } = await placeReviewedOrder(sellerPage, stack, sellReview);
+
+      await stack.authPersona('bob', 'renew');
+      const baseWallet = `/v1/economy/wallets/${baseAssetId}`;
+      const reservedStock = await stack.kernel(baseWallet, {}, 'bob');
+      expect(reservedStock.status).toBe(200);
+      expect(await reservedStock.json()).toMatchObject({ posted: '6', available: '0', held: '6' });
+
+      const [takeBid] = value(await work.readyMatches(), 'read the browser ask continuation');
+      const sellMatch = value(
+        await work.match(instrumentId, takeBid!.revision),
+        'match the browser ask against the bid',
+      );
+      expect(sellMatch.fillIds).toHaveLength(1);
+      const sellFillId = sellMatch.fillIds[0]!;
+      const sellRead = await stack.kernel(`${ordersPath}/${sellId}`, {}, 'bob');
+      expect(sellRead.status).toBe(200);
+      const sellOrder = (await sellRead.json()) as { sequence: string };
+      expect(sellOrder).toMatchObject({
+        orderId: sellId,
+        side: 'sell',
+        lots: '3',
+        remainingLots: '2',
+        status: 'resting',
+      });
+
+      await sellerPage.goto(sellUrl.href, { waitUntil: 'domcontentloaded' });
+      const sold = sellerPage.getByRole('region', { name: `Sell order #${sellOrder.sequence}`, exact: true });
+      const sellerFill = sold.locator('ol > li');
+      await expectPage(fact(sold, 'Status')).toHaveText('Partially filled');
+      await expectPage(sellerFill.getByText('Pending settlement', { exact: true })).toBeVisible();
+      await expectPage(fact(sellerFill, 'Execution price')).toHaveText('90');
+      await expectPage(fact(sellerFill, 'Lots')).toHaveText('1');
+      await expectPage(fact(sellerFill, `${programme.assetId} fee in minor units`)).toHaveText('2');
+      await sold.getByRole('button', { name: 'Cancel remaining lots', exact: true }).click();
+      await expectPage(fact(sold, 'Status')).toHaveText('Canceled');
+      await expectPage(sold.getByRole('button', { name: 'Cancel remaining lots', exact: true })).toHaveCount(0);
+
+      const cancelled = await stack.kernel(`${ordersPath}/${sellId}`, {}, 'bob');
+      expect(cancelled.status).toBe(200);
+      expect(await cancelled.json()).toMatchObject({ remainingLots: '2', status: 'cancelled' });
+      const releasedStock = await stack.kernel(baseWallet, {}, 'bob');
+      expect(releasedStock.status).toBe(200);
+      expect(await releasedStock.json()).toMatchObject({ posted: '6', available: '4', held: '2' });
+
+      const sellClaim = value(await work.claimFill(sellFillId), 'claim the protected sell fill');
+      value(await work.settleFill(sellFillId, sellClaim.token), 'settle the protected sell fill');
+      await sellerPage.getByRole('button', { name: 'Refresh', exact: true }).click();
+      await expectPage(sellerFill.getByText('Settled', { exact: true })).toBeVisible();
+
+      const sellFills = await stack.kernel(`${ordersPath}/${sellId}/fills`, {}, 'bob');
+      expect(sellFills.status).toBe(200);
+      const sellBody = (await sellFills.json()) as { fills: SpotOrderFill[] };
+      expect(sellBody.fills).toMatchObject([
+        { status: 'settled', lots: '1', price: '90', baseUnits: '2', quoteUnits: '90', quoteFeeUnits: '2' },
+      ]);
+      const settledSale = sellBody.fills[0];
+      if (settledSale?.status !== 'settled') throw new Error('The sell fill has no settled statement operations');
+      const stock = await stack.kernel(baseWallet, {}, 'bob');
+      expect(stock.status).toBe(200);
+      expect(await stock.json()).toMatchObject({ posted: '4', available: '4', held: '0' });
+
+      const sellerProceeds = sold.getByRole('link', { name: `${programme.assetId} statement`, exact: true });
+      const sellerProceedsUrl = new URL((await sellerProceeds.getAttribute('href'))!, stack.web);
+      expect(sellerProceedsUrl.pathname).toBe('/en/economy/wallet');
+      expect(sellerProceedsUrl.searchParams.get('asset')).toBe(programme.assetId);
+      expect(sellerProceedsUrl.searchParams.get('transaction')).toBe(settledSale.statementOperations.quote);
+      expect(sellerProceedsUrl.hash).toBe('#wallet-statement');
+      await sellerProceeds.click();
+      await sellerPage.waitForURL(sellerProceedsUrl.href);
+      const sellerStatement = sellerPage.getByRole('region', { name: `${programme.assetId} statement`, exact: true });
+      const proceeds = sellerStatement.getByRole('listitem');
+      await expectPage(proceeds).toHaveCount(1);
+      await expectPage(proceeds.getByText(settledSale.statementOperations.quote, { exact: true })).toBeVisible();
+      await expectPage(fact(proceeds, 'Posted change')).toHaveText('88');
+
+      await stack.authPersona('alice', 'renew');
+      const otherAccountFill = await stack.kernel(`${ordersPath}/${sellId}/fills`, {}, 'alice');
+      expect(otherAccountFill.status).toBe(404);
+
+      await stack.syncKernelRequests();
+      expect(orderWrites(stack).map(({ url, responseStatus }) => [url, responseStatus])).toEqual([
         [ordersPath, 200],
         [`${ordersPath}/${orderId}/cancel`, 200],
+        [ordersPath, 200],
+        [`${ordersPath}/${sellId}/cancel`, 200],
       ]);
 
       await stack.authPersona('governor', 'renew');

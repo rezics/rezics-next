@@ -5270,6 +5270,52 @@ CREATE TABLE library.identity_epoch_directory_sealed_first_apply (
 
 
 --
+-- Name: identity_epoch_directory_writer_custody; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_directory_writer_custody (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    directory_transaction_id uuid CONSTRAINT identity_epoch_directory_writ_directory_transaction_id_not_null NOT NULL,
+    positive_ticket_transaction_id uuid CONSTRAINT identity_epoch_directory_wr_positive_ticket_transactio_not_null NOT NULL,
+    first_apply_transaction_id uuid CONSTRAINT identity_epoch_directory_wr_first_apply_transaction_id_not_null NOT NULL,
+    source_guard jsonb NOT NULL,
+    digest text NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_directory_writer_custody_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_directory_writer_custody_digest_check CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_directory_writer_custody_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_directory_writer_custody_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_directory_writer_custody_source_guard_check CHECK (((jsonb_typeof(source_guard) = 'object'::text) AND (octet_length((source_guard)::text) <= 256)))
+);
+
+
+--
+-- Name: identity_epoch_early_tombstone_ticket; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_early_tombstone_ticket (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_tic_copy_transaction_id_not_null NOT NULL,
+    disposition text NOT NULL,
+    proof jsonb NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_early_tombstone_ticket_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_disposition_check CHECK ((disposition = ANY (ARRAY['tombstone-wins'::text, 'seal-wins'::text]))),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_proof_check CHECK (((jsonb_typeof(proof) = 'object'::text) AND (octet_length((proof)::text) <= 4096))),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_sequence_check CHECK ((sequence > 0))
+);
+
+
+--
 -- Name: identity_epoch_foreign_consumed_ticket; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -8736,6 +8782,22 @@ ALTER TABLE ONLY library.identity_epoch_admitted_directory_positive
 
 ALTER TABLE ONLY library.identity_epoch_directory_sealed_first_apply
     ADD CONSTRAINT identity_epoch_directory_sealed_first_apply_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation);
+
+
+--
+-- Name: identity_epoch_directory_writer_custody identity_epoch_directory_writer_custody_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_directory_writer_custody
+    ADD CONSTRAINT identity_epoch_directory_writer_custody_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation);
+
+
+--
+-- Name: identity_epoch_early_tombstone_ticket identity_epoch_early_tombstone_ticket_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_early_tombstone_ticket
+    ADD CONSTRAINT identity_epoch_early_tombstone_ticket_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
 
 
 --

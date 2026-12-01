@@ -1,0 +1,235 @@
+import type { Pool, PoolClient } from 'pg';
+import { classifyUnavailability } from '../access/unavailable.ts';
+import { noEffect, registerCommandCallback } from '../command/command.ts';
+import { statementBytes } from '../database/statement-bytes.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
+import {
+  identityJobPartition,
+  recordIdentityEpochNativeCommit,
+  serializeIdentityValue as json,
+} from '../semantic/identity-adapters/index.ts';
+import type { IdentityFrontier, IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
+import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
+import {
+  identitySourceConsumerLibraryWork,
+  isPrepaidIdentitySourceConsumerMaintenance,
+} from '../semantic/identity-source-consumer-maintenance.ts';
+import { builtinCollectionId } from './builtin-identity.ts';
+import type { NativeCollectionWork } from './collection-native-work.ts';
+import type { WorkDimensions } from './contract/work-dimensions.ts';
+import type { ForeignLibraryAdmissionTicket } from './identity-foreign-consumed-ticket.ts';
+import copy from './identity-epoch-foreign-consumed-copy.sql';
+import source from './identity-early-tombstone-source.sql';
+import find from './identity-early-tombstone-ticket-find.sql';
+import insert from './identity-early-tombstone-ticket-insert.sql';
+import { libraryIdentityCommand, libraryIdentityPlanKey } from './identity-native-planner.ts';
+
+type Disposition = 'tombstone-wins' | 'seal-wins';
+type NativeJSON = Omit<IdentityNativeReceipt, 'position'> & { position: string };
+type Source = Readonly<{
+  disposition: Disposition;
+  receipt_id: string;
+  tombstone_transaction: string;
+  authn_epoch: string;
+  plan: Readonly<{
+    generation: string;
+    version: string;
+    phase: string;
+    frontier: IdentityFrontier;
+    oldHead: string | null;
+    hasOldState: boolean;
+  }> | null;
+  seal: NativeJSON | null;
+}>;
+type Proof = Readonly<{
+  pageId: string;
+  directoryTransactionId: string;
+  preparation: NativeJSON;
+  captureId: string;
+  registration: string;
+  planKey: string;
+  old: 'retained';
+  otherHomes: 'retained';
+  source: Source;
+}>;
+type Stored = {
+  copy_transaction_id: string;
+  disposition: Disposition;
+  proof: Proof;
+  transaction_id: string | null;
+  epoch: number | null;
+  position: string | null;
+  proven: boolean;
+};
+const lock = `SELECT 1 FROM semantic.identity_epoch_job
+  WHERE (partition_no,job_id,epoch)=($1,$2,$3) AND state='pending' AND prearm_phase='claiming' FOR UPDATE`;
+const costs = new Map<string, readonly [number, number]>([
+  [lock, [1, 128]],
+  [copy.sql, [4, 256]],
+  [source.sql, [17, 3072]],
+  [find.sql, [3, 4608]],
+  [insert.sql, [9, 256]],
+]);
+export function libraryEarlyTombstoneFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
+  const cost = costs.get(sql);
+  if (!cost) return undefined;
+  const [points, output] = cost;
+  return {
+    candidateKeys: 0,
+    identityMetadataRows: sql === copy.sql ? points : 0,
+    nativeRows: points,
+    nativePoints: points,
+    witnessKeys: 0,
+    statements: 1,
+    bytes: statementBytes(sql) + Buffer.byteLength(json(values)) + output,
+    emptySeeks: points,
+  };
+}
+
+/** A native handoff for an unfinished Source. The receiving owners still owe their dispositions. */
+export async function readLibraryEarlyTombstoneTicket(
+  tx: Pick<PoolClient, 'query'>,
+  job: IdentityJobRef,
+  generation: string,
+  sequence: string,
+) {
+  const partition = identityJobPartition(job);
+  const [row] = (await tx.query<Stored>(find.sql, [partition, job.jobId, job.epoch.toString(), generation, sequence]))
+    .rows;
+  if (!row?.proven || !row.transaction_id || !row.epoch || !row.position) return null;
+  return {
+    disposition: row.disposition,
+    proof: row.proof,
+    copyTransactionId: row.copy_transaction_id,
+    native: { partition, transactionId: row.transaction_id, epoch: row.epoch, position: BigInt(row.position) },
+  };
+}
+
+/** Retain an exact prepared ticket's account tombstone and surviving Source frontier.
+ * A committed seal is recorded as its own operand and retains all receiving custody. */
+export async function retainLibraryEarlyTombstoneTicket(
+  pool: Pool,
+  input: ForeignLibraryAdmissionTicket,
+  work: NativeCollectionWork,
+): Promise<boolean> {
+  const {
+    job,
+    sourceIdentity,
+    scope,
+    captureId,
+    registration,
+    preparation,
+    directoryTransactionId,
+    directoryDisposition,
+    generation,
+    sequence,
+    context,
+  } = input;
+  const home = identityJobPartition(job);
+  const accountRoute = routeOf(sourceIdentity.accountId);
+  const collectionRoute = routeOf(sourceIdentity.collectionId);
+  if (
+    scope !== 'collection-source' ||
+    sourceIdentity.scope !== 'private_builtin' ||
+    sourceIdentity.incarnation !== `${sourceIdentity.collectionId}:everything` ||
+    sourceIdentity.collectionId !== builtinCollectionId(sourceIdentity.accountId, { kind: 'everything' }) ||
+    accountRoute === null ||
+    collectionRoute !== sourceIdentity.route ||
+    partitionOf(accountRoute) !== partitionOf(sourceIdentity.route) ||
+    preparation.native.partition !== partitionOf(sourceIdentity.route) ||
+    preparation.native.epoch !== sourceIdentity.ownerEpoch ||
+    preparation.native.position <= 0n ||
+    preparation.native.partition === home ||
+    isPrepaidIdentitySourceConsumerMaintenance(pool) ||
+    identitySourceConsumerLibraryWork(pool, context.identityConsumerWork, context.deadline) !== work
+  )
+    return false;
+  const key = [home, job.jobId, job.epoch.toString()];
+  const ticketKey = [...key, generation, sequence];
+  const copyKey = [
+    home,
+    job.jobId,
+    generation,
+    sequence,
+    preparation.pageId,
+    json(directoryDisposition),
+    json(preparation.native),
+  ];
+  const local = <T>(body: Parameters<typeof libraryIdentityCommand<T>>[3]) =>
+    libraryIdentityCommand(pool, work, home, body, libraryEarlyTombstoneFootprint);
+  try {
+    const priorCopy = await local<string | null>(async (tx) => {
+      if (!(await tx.query(lock, key)).rowCount) return noEffect(null);
+      if ((await tx.query(find.sql, ticketKey)).rowCount) return noEffect(null);
+      const [admitted] = (await tx.query<{ transaction_id: string }>(copy.sql, copyKey)).rows;
+      return noEffect(admitted?.transaction_id ?? null);
+    });
+    if (!priorCopy) return false;
+    const sourceKey = identityScopeAddress({
+      source: { kind: 'library', identity: sourceIdentity },
+      scopeId: scope,
+    }).source;
+    const planKey = libraryIdentityPlanKey(input);
+    const observed = await libraryIdentityCommand<Source | null>(
+      pool,
+      work,
+      preparation.native.partition,
+      async (tx) => {
+        const { rows } = await tx.query<Source>(source.sql, [
+          preparation.native.partition,
+          sourceIdentity.route,
+          sourceIdentity.collectionId,
+          accountRoute,
+          sourceIdentity.accountId,
+          sourceIdentity.ownerEpoch,
+          sourceKey,
+          registration,
+          job.jobId,
+          job.epoch.toString(),
+          captureId,
+          json(sourceIdentity),
+          planKey,
+          directoryTransactionId,
+          preparation.pageId,
+          preparation.native.transactionId,
+          preparation.native.position.toString(),
+        ]);
+        return noEffect(rows.length === 1 ? rows[0]! : null);
+      },
+      libraryEarlyTombstoneFootprint,
+    );
+    if (!observed) return false;
+    const proof: Proof = {
+      pageId: preparation.pageId,
+      directoryTransactionId,
+      preparation: { ...preparation.native, position: preparation.native.position.toString() },
+      captureId,
+      registration,
+      planKey,
+      old: 'retained',
+      otherHomes: 'retained',
+      source: observed,
+    };
+    return local<boolean>(async (tx) => {
+      if (!(await tx.query(lock, key)).rowCount) return noEffect(false);
+      const [admitted] = (await tx.query<{ transaction_id: string }>(copy.sql, copyKey)).rows;
+      if (admitted?.transaction_id !== priorCopy || (await tx.query(find.sql, ticketKey)).rowCount)
+        return noEffect(false);
+      recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
+      registerCommandCallback(tx, async (id) => {
+        const retained = await tx.query(insert.sql, [...ticketKey, priorCopy, observed.disposition, json(proof), id]);
+        if (retained.rowCount !== 1) throw new Error('Early Library tombstone handoff lost exact ticket custody');
+      });
+      return {
+        value: true,
+        events: [
+          { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
+        ],
+      };
+    });
+  } catch (error) {
+    if (work.failure || classifyUnavailability(error)) return false;
+    throw error;
+  }
+}
