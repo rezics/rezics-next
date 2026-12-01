@@ -18,7 +18,7 @@ import { readRelease } from './definition-release-read.ts';
 import { factDataTypes, relationSlotForApi, SubjectInputError, type FactRow } from './item.ts';
 import { holderFacts, holderKeys, labelOrderKey } from './link-keys.ts';
 import { contextLinkChanges, linkChangeEvents, linkChanges } from './link-changes.ts';
-import { globalContextAnchor, readContextDefaults, type ContextRecord } from './context.ts';
+import { globalContextAnchor, publicContextEligibility, readContextDefaults, type ContextRecord } from './context.ts';
 import { withReadTransaction } from './read.ts';
 import listRelationContexts from './relation-context-list.sql';
 import { readLabels } from './public-subject-facts.ts';
@@ -275,7 +275,7 @@ export type StatementConsentActions =
   | { state: 'available'; disclosed: boolean; operations: ('statement.disclose' | 'statement.retract')[] }
   | { state: 'refused' | 'terminal' | 'unavailable' };
 
-async function targetOwnedBy(client: PoolClient, target: string, account: string) {
+async function targetOwnedBy(client: CommandTransaction, target: string, account: string) {
   const agents = await accountAgentsForSubjects(client, [target]);
   return agents.get(target)?.account === account;
 }
@@ -302,9 +302,16 @@ export async function readStatementConsentActions(
 
   try {
     const accessContext = { pool, deadline };
+    const resource = globalContextAnchor.resource;
     const [contextRead, propose] = await Promise.all([
-      accessCheck(access, actor, 'context:read', globalContextAnchor.resource, accessContext),
-      accessCheck(access, actor, 'statement:propose', globalContextAnchor.resource, accessContext),
+      accessCheck(
+        access,
+        actor,
+        'context:read',
+        { ...resource, eligibility: publicContextEligibility(resource) },
+        accessContext,
+      ),
+      accessCheck(access, actor, 'statement:propose', resource, accessContext),
     ]);
     return await withReadTransaction(
       pool,

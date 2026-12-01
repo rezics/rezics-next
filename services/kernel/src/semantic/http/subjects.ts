@@ -3073,6 +3073,7 @@ function subjectRoutes(
           operationId: 'statement.consent_actions',
           'x-action': 'subject:read',
           'x-exposure': 'public',
+          'x-private-response': true,
           security: [{ bearerAuth: [] }, {}],
         },
       },
