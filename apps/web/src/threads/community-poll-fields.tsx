@@ -5,6 +5,8 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { useId, useRef } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { pollSubjectLookup } from './community-poll-subject';
 import {
   communityPollLabelLimit,
   communityPollMaxOptions,
@@ -14,6 +16,7 @@ import {
   type CommunityPollDraft,
 } from './community-poll-draft';
 import { searchContentSubjects } from './content-subject-search';
+import { useThreadCreationVisit } from './thread-creation-lifetime';
 
 type DraftOption = CommunityPollDraft['options'][number];
 
@@ -29,6 +32,7 @@ export function CommunityPollFields({
   isEditable: () => boolean;
 }) {
   const field = useId();
+  const viewerId = useThreadCreationVisit().lifetime?.accountId;
   const nextKey = useRef(0);
   const emptyChoice = (): DraftOption => ({ key: ++nextKey.current, kind: 'text', label: '' });
   const update = (next: CommunityPollDraft | null) => {
@@ -108,8 +112,20 @@ export function CommunityPollFields({
                   label={m.thread_poll_option_lookup({ number })}
                   search={async (text, signal) => {
                     if (!isEditable()) return [];
-                    const subjects = await searchContentSubjects(text, signal);
-                    return isEditable() ? subjects : [];
+                    const lookup = pollSubjectLookup(text, window.location.origin);
+                    if (lookup.kind === 'invalid') return [];
+                    if (lookup.kind === 'name') {
+                      const subjects = await searchContentSubjects(text, signal);
+                      return isEditable() ? subjects : [];
+                    }
+                    const { readCommunityPollSubject } = await import('./community-poll-transport');
+                    signal.throwIfAborted();
+                    if (!viewerId || !isEditable()) return [];
+                    const subject = await readCommunityPollSubject({
+                      data: { subjectId: lookup.subjectId, viewerId, locale: getLocale() },
+                      signal,
+                    });
+                    return isEditable() && subject ? [subject] : [];
                   }}
                   src={coverSrc}
                   value={option.subject ? [option.subject] : []}

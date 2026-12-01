@@ -13401,7 +13401,7 @@
   "thread_poll_heading": "Sondage",
   "thread_poll_option": "Option {number}",
   "thread_poll_option_label": "Libellé de l’option {number}",
-  "thread_poll_option_lookup": "Rechercher un sujet pour l’option {number}",
+  "thread_poll_option_lookup": "Nom, lien ou UUID du sujet pour l’option {number}",
   "thread_poll_option_subject": "Sujet du catalogue",
   "thread_poll_option_text": "Texte",
   "thread_poll_optional_commentary": "Commentaire (facultatif)",

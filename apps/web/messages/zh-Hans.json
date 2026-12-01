@@ -13401,7 +13401,7 @@
   "thread_poll_heading": "投票",
   "thread_poll_option": "选项 {number}",
   "thread_poll_option_label": "选项 {number} 的文字",
-  "thread_poll_option_lookup": "搜索选项 {number} 的目录条目",
+  "thread_poll_option_lookup": "选项 {number} 的条目名称、链接或 UUID",
   "thread_poll_option_subject": "目录条目",
   "thread_poll_option_text": "文字",
   "thread_poll_optional_commentary": "说明（选填）",

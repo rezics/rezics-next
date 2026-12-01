@@ -5,9 +5,12 @@ import { SESSION_COOKIE } from '../src/session/cookies';
 import {
   changeCommunityPollRequest,
   readCommunityPollRequest,
+  readExactPollSubject,
   validatePollCommand,
+  validatePollSubjectReader,
   type PollCommand,
 } from '../src/threads/community-poll-request';
+import { pollSubjectLookup } from '../src/threads/community-poll-subject';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const threadId = id(1);
@@ -134,4 +137,47 @@ test('thread publication carries the exact Character reference with its empty op
       ],
     },
   });
+});
+
+test('only an exact matching Subject is offered for a REZICS link or UUID', async () => {
+  const subjectId = id(3);
+  expect(pollSubjectLookup('Haruko', 'https://site.test')).toEqual({ kind: 'name' });
+  expect(pollSubjectLookup(subjectId.toUpperCase(), 'https://site.test')).toEqual({ kind: 'exact', subjectId });
+  expect(
+    pollSubjectLookup(`https://rezics.com/zh-Hant/subjects/${subjectId}/haruko?view=credits`, 'https://site.test'),
+  ).toEqual({ kind: 'exact', subjectId });
+  expect(pollSubjectLookup(`/en/subjects/${subjectId}/haruko`, 'https://site.test')).toEqual({
+    kind: 'exact',
+    subjectId,
+  });
+  expect(pollSubjectLookup(`https://foreign.test/en/subjects/${subjectId}/haruko`, 'https://site.test')).toEqual({
+    kind: 'invalid',
+  });
+
+  const calls: Request[] = [];
+  const type = 'https://www.wikidata.org/entity/Q95074';
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      calls.push(request);
+      if (calls.length === 2)
+        return new Response(null, { status: 308, headers: { location: `https://kernel.test/v1/subjects/${id(4)}` } });
+      return Response.json({ subject: { id: calls.length === 3 ? id(4) : subjectId, type, labels: { en: 'Haruko' } } });
+    },
+  });
+  const reader = validatePollSubjectReader({ subjectId, viewerId, locale: 'en' });
+  expect(await readExactPollSubject({ ...reader, viewerId: id(9) }, browser('GET'), sessionEnv, client)).toBeNull();
+  expect(calls).toHaveLength(0);
+  expect(await readExactPollSubject(reader, browser('GET'), sessionEnv, client)).toMatchObject({
+    id: subjectId,
+    title: 'Haruko',
+    types: [type],
+  });
+  expect(new URL(calls[0]!.url).pathname).toBe(`/v1/subjects/${subjectId}`);
+  expect(calls[0]!.headers.get('authorization')).toBe('Bearer fixture-bearer');
+  expect(calls[0]!.redirect).toBe('manual');
+  expect(await readExactPollSubject(reader, browser('GET'), sessionEnv, client)).toBeNull();
+  expect(calls).toHaveLength(2);
+  expect(await readExactPollSubject(reader, browser('GET'), sessionEnv, client)).toBeNull();
+  expect(calls).toHaveLength(3);
 });

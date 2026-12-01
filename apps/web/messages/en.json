@@ -13677,7 +13677,7 @@
   "thread_poll_heading": "Poll",
   "thread_poll_option": "Option {number}",
   "thread_poll_option_label": "Label for option {number}",
-  "thread_poll_option_lookup": "Find a subject for option {number}",
+  "thread_poll_option_lookup": "Subject name, link, or UUID for option {number}",
   "thread_poll_option_subject": "Catalogue subject",
   "thread_poll_option_text": "Text",
   "thread_poll_optional_commentary": "Commentary (optional)",

@@ -13401,7 +13401,7 @@
   "thread_poll_heading": "Umfrage",
   "thread_poll_option": "Option {number}",
   "thread_poll_option_label": "Text für Option {number}",
-  "thread_poll_option_lookup": "Katalogeintrag für Option {number} suchen",
+  "thread_poll_option_lookup": "Name, Link oder UUID des Katalogeintrags für Option {number}",
   "thread_poll_option_subject": "Katalogeintrag",
   "thread_poll_option_text": "Text",
   "thread_poll_optional_commentary": "Kommentar (optional)",

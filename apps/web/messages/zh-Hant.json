@@ -13401,7 +13401,7 @@
   "thread_poll_heading": "投票",
   "thread_poll_option": "選項 {number}",
   "thread_poll_option_label": "選項 {number} 的文字",
-  "thread_poll_option_lookup": "搜尋選項 {number} 的目錄主題",
+  "thread_poll_option_lookup": "選項 {number} 的主題名稱、連結或 UUID",
   "thread_poll_option_subject": "目錄主題",
   "thread_poll_option_text": "文字",
   "thread_poll_optional_commentary": "說明（選填）",

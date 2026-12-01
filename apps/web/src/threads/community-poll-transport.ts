@@ -6,8 +6,10 @@ import type { SessionEnv } from '../session/client';
 import {
   changeCommunityPollRequest,
   readCommunityPollRequest,
+  readExactPollSubject,
   validatePollCommand,
   validatePollReader,
+  validatePollSubjectReader,
 } from './community-poll-request';
 
 export const readCommunityPoll = createServerFn({ method: 'GET' })
@@ -22,4 +24,11 @@ export const changeCommunityPoll = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
     return changeCommunityPollRequest(data, getRequest(), env as Partial<SessionEnv>, kernelClient());
+  });
+
+export const readCommunityPollSubject = createServerFn({ method: 'GET' })
+  .validator(validatePollSubjectReader)
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    return readExactPollSubject(data, getRequest(), env as Partial<SessionEnv>, kernelClient(data.locale));
   });

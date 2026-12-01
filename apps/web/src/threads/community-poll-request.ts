@@ -1,4 +1,8 @@
 import type { KernelClient } from '@rezics/client';
+import { pickText } from '@rezics/composition';
+import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { m } from '../paraglide/messages.js';
+import { locales, type Locale } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 
@@ -116,4 +120,51 @@ export async function changeCommunityPollRequest(
     return 'unavailable';
   }
   return 'unavailable';
+}
+
+export function validatePollSubjectReader(input: unknown): { subjectId: string; viewerId: string; locale: Locale } {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !('subjectId' in input) ||
+    typeof input.subjectId !== 'string' ||
+    !nativeId.test(input.subjectId) ||
+    !('viewerId' in input) ||
+    typeof input.viewerId !== 'string' ||
+    !nativeId.test(input.viewerId) ||
+    !('locale' in input)
+  )
+    throw new Error('Invalid poll Subject lookup');
+  const locale = locales.find((locale) => locale === input.locale);
+  if (!locale) throw new Error('Invalid poll Subject locale');
+  return { subjectId: input.subjectId.toLowerCase(), viewerId: input.viewerId.toLowerCase(), locale };
+}
+
+export async function readExactPollSubject(
+  { subjectId, viewerId, locale }: ReturnType<typeof validatePollSubjectReader>,
+  request: Request,
+  env: Partial<SessionEnv>,
+  client: KernelClient,
+): Promise<EntityPickerSubject | null> {
+  await prepareSession(request, env);
+  const authorization = viewerCredential(request);
+  if (!authorization || sessionSubject(request) !== viewerId) return null;
+  request.signal.throwIfAborted();
+  const result = await client.subjects({ id: subjectId }).get({
+    query: { language: locale, includeViewerActions: false },
+    headers: { authorization },
+    fetch: { cache: 'no-store', redirect: 'manual', signal: request.signal },
+  });
+  request.signal.throwIfAborted();
+  if (result.status === 308 || result.status === 401 || result.status === 403 || result.status === 404) return null;
+  if (result.status !== 200 || result.error || !result.data) throw new Error('Poll Subject read unavailable');
+  const { subject, summary } = result.data;
+  if (subject.id !== subjectId) return null;
+  return {
+    id: subjectId,
+    title: summary?.label?.value || pickText(subject.labels, locale).text || m.subject_value_unlabelled({}, { locale }),
+    types: summary?.types.length ? summary.types : [subject.type],
+    typeLabel: '',
+    cover: summary?.cover ?? null,
+  };
 }

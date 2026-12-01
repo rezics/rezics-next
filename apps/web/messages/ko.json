@@ -13401,7 +13401,7 @@
   "thread_poll_heading": "투표",
   "thread_poll_option": "선택지 {number}",
   "thread_poll_option_label": "선택지 {number}의 문구",
-  "thread_poll_option_lookup": "선택지 {number}의 항목 검색",
+  "thread_poll_option_lookup": "선택지 {number}의 항목 이름, 링크 또는 UUID",
   "thread_poll_option_subject": "카탈로그 항목",
   "thread_poll_option_text": "텍스트",
   "thread_poll_optional_commentary": "설명(선택 사항)",

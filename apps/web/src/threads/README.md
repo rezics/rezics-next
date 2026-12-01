@@ -31,7 +31,8 @@ preserves the original hydration and editing assertions while preventing timed-o
 ## Community polls
 
 The discussion composer adds the optional poll to the original thread creation command. It keeps Subject selection
-in the existing catalogue picker and sends only the selected Subject ID. A complete poll permits an empty opening
+in the existing catalogue picker and sends only the selected Subject ID. Site links and UUIDs use one exact Subject
+read under the current viewer and exclude redirects. A complete poll permits an empty opening
 document, so commentary is optional. Further edits to the opening document use the ordinary post editor.
 
 The composed reading page's `hasPoll` marker admits one point read from the current thread visit. The marker gives no

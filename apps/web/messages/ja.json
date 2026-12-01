@@ -13401,7 +13401,7 @@
   "thread_poll_heading": "投票",
   "thread_poll_option": "選択肢 {number}",
   "thread_poll_option_label": "選択肢 {number} のテキスト",
-  "thread_poll_option_lookup": "選択肢 {number} の項目を検索",
+  "thread_poll_option_lookup": "選択肢 {number} の項目名・リンク・UUID",
   "thread_poll_option_subject": "カタログ項目",
   "thread_poll_option_text": "テキスト",
   "thread_poll_optional_commentary": "コメント（任意）",
