@@ -1,13 +1,12 @@
 import { expect, test } from 'bun:test';
 import { runSelectedFollowsWitness } from './support/selected-follows.ts';
 
-test('staged native adoption checks both owner orders and exposes the remaining writer dependencies', async () => {
+test('staged native selection guards adoption and Context reaccept before independent identity publication', async () => {
   const observations = await runSelectedFollowsWitness({ reserveAdoptions: true });
   const report = JSON.stringify(observations, null, 2);
   const merge = observations.at(-1)!;
-  const decision = observations.find(({ name }) => name.startsWith('A Context decision restores'));
   expect(
-    observations.filter((item) => item !== merge && item !== decision).flatMap(({ violations }) => violations),
+    observations.slice(0, -1).flatMap(({ violations }) => violations),
     report,
   ).toEqual([]);
   const concurrent = observations.find(({ name }) => name.startsWith('concurrently adopted'));
@@ -21,11 +20,12 @@ test('staged native adoption checks both owner orders and exposes the remaining 
     expect.objectContaining({ status: 409 }),
   ]);
 
-  // Both other owners still bypass this staged adoption reservation.
-  expect(decision?.operations, report).toEqual(
-    Array.from({ length: 4 }, () => expect.objectContaining({ status: 200 })),
-  );
-  expect(decision?.violations, report).toContainEqual(expect.stringContaining('native Follows graph is cycle'));
+  const refused = observations.find(({ name }) => name.startsWith('Context reaccept is refused'));
+  expect(refused?.operations.at(-1), report).toMatchObject({ status: 409 });
+  const restored = observations.find(({ name }) => name.startsWith('The same Context reaccept restores'));
+  expect(restored?.operations, report).toEqual([expect.objectContaining({ status: 200 })]);
+
+  // Identity publication still bypasses the staged selection reservation.
   expect(merge.operations[0], report).toMatchObject({ status: 202 });
   expect(merge.violations, report).toContainEqual(expect.stringContaining('native Follows graph is cycle'));
 }, 360_000);

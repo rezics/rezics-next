@@ -3,7 +3,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { linkProjection } from '../../../src/semantic/links.ts';
 import { withReadTransaction } from '../../../src/semantic/read.ts';
 import { checkRelationIdentityQuotient } from '../../../src/semantic/relation-graph-constraint.ts';
-import { installStagedFollowsAdoptionReservation } from '../../../src/semantic/selected-follows-adoption-reservation.ts';
+import { installStagedFollowsReservation } from '../../../src/semantic/selected-follows-adoption-reservation.ts';
 import {
   discoverSelectedFollowsInSnapshot,
   SELECTED_FOLLOWS_GRAPH_BUDGET,
@@ -145,9 +145,9 @@ export async function runSelectedFollowsWitness(
   await withIdentityHttp(async (driver) => {
     let waitForCompetingReservation: ((candidate: string) => Promise<void>) | undefined;
     if (options.reserveAdoptions)
-      installStagedFollowsAdoptionReservation(driver.fixtures.pool, {
-        async afterPredicates({ selection }) {
-          if (selection.length === 1) await waitForCompetingReservation?.(selection[0]!.candidate);
+      installStagedFollowsReservation(driver.fixtures.pool, {
+        async afterPredicates(candidates) {
+          if (candidates.length === 1) await waitForCompetingReservation?.(candidates[0]!);
         },
       });
     const follows = bundledRelease.properties[FOLLOWS] as
@@ -768,37 +768,48 @@ export async function runSelectedFollowsWitness(
       const rejectedHead = (reject.body.acceptance as { head?: unknown } | undefined)?.head;
       if (typeof rejectedHead !== 'number') throw new Error('Context rejection did not return its native head');
       const local = await adopt(opposite, 'acceptor');
-      const restoreDecision = requireStatus(
-        await driver.request(
+      const restoreHeaders = idempotencyHeaders();
+      const restoreDecision = () =>
+        driver.request(
           'acceptor',
           'POST',
           `${decisionPath}:accept`,
           { context: community, expected_head: rejectedHead },
-          idempotencyHeaders(),
-        ),
-        200,
-        'reaccept the inherited Follows candidate in the Context',
-      );
+          restoreHeaders,
+        );
+      const refused = requireStatus(await restoreDecision(), 409, 'refuse to restore a cycle-closing inherited edge');
       await drain();
-      const reopened = await capture(
-        'A Context decision restores a previously rejected inherited edge',
+      const blocked = await capture(
+        'Context reaccept is refused while the opposite edge is selected',
         community,
         [
           chosen,
           evidence(reject, 'reject inherited candidate'),
           local,
-          evidence(restoreDecision, 'reaccept inherited candidate'),
+          evidence(refused, 'reaccept inherited candidate'),
         ],
         [inheritedDecision, opposite],
-        {
-          cyclePair: [a, b],
-          requiredEdges: [
-            [a, b],
-            [b, a],
-          ],
-        },
+        { requiredEdges: [[b, a]], forbiddenEdges: [[a, b]] },
       );
-      reopened.cleanup = await clearSuccessful([opposite, inheritedDecision], [local, chosen]);
+      blocked.cleanup = await clearSuccessful([opposite], [local]);
+      observations.push(blocked);
+
+      const restored = requireStatus(
+        await restoreDecision(),
+        200,
+        'retry the same reaccept after removing the opposite edge',
+      );
+      const restoredHead = (restored.body.acceptance as { head?: unknown } | undefined)?.head;
+      if (restoredHead !== rejectedHead + 1) throw new Error('Refused Context reaccept advanced the native head');
+      await drain();
+      const reopened = await capture(
+        'The same Context reaccept restores the inherited edge after removal',
+        community,
+        [evidence(restored, 'retry reaccept of inherited candidate')],
+        [inheritedDecision, opposite],
+        { requiredEdges: [[a, b]], forbiddenEdges: [[b, a]] },
+      );
+      reopened.cleanup = await clearSuccessful([inheritedDecision], [chosen]);
       observations.push(reopened);
     }
 

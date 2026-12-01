@@ -874,11 +874,12 @@ sixteen-slot cap. Missing or moved owners, overflow and unsettled identities rem
 slot reader by itself has partial graph and owner coverage. An observed graph describes the specified Context and
 current release in that snapshot. A later mutation still needs an atomic reservation.
 
-The explicit adoption reservation witness enables the staged guard on its isolated pool. The authorized
-adoption transaction locks native topology and reads the Follows slot and Context predicates before changing
-selection. It checks the resulting graph before the same commit. A Global write includes Contexts registered
-on other Follows slots, up to eight distinct Contexts. The witness retains a Context decision that restores an
-inherited edge and an admitted identity merge as negative controls until those owners join the same boundary.
+The explicit reservation witness enables the staged guard on its isolated pool. An authorized adoption or
+Context reaccept at the current rejected head locks native topology and reads the Follows slot and Context
+predicates before writing. The same transaction checks the resulting graph before committing. A Global write
+includes Contexts registered on other Follows slots, up to eight distinct Contexts. The witness checks that
+the same reaccept succeeds after removal of the opposite edge and retains an admitted identity merge as a
+negative control until the identity owner joins the boundary.
 
 A fact is stored once, on the side the release names as canonical. The other side is a read of the inverse, never a second statement, so the two directions cannot disagree. The inverse is served from inbound-edge rows in the target's partition, maintained from the forward statement and rebuildable from it.
 

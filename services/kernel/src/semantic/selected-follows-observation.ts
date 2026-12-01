@@ -79,7 +79,7 @@ async function readNativeFollowsSlots(tx: CommandTransaction) {
 }
 
 /** Global selection can affect a Context registered on any Follows slot. */
-export async function readSelectedFollowsAdoptionContexts(
+export async function readSelectedFollowsMutationContexts(
   tx: CommandTransaction,
   context: string,
 ): Promise<readonly string[] | null> {
