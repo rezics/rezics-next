@@ -290,7 +290,7 @@ test('source references survive edits and erasure and old creation replay cannot
 });
 
 test('board projection SQL is partition bound and candidate pages do not join source partitions', async () => {
-  for (const name of ['upsert-board-thread', 'page-board-threads']) {
+  for (const name of ['upsert-board-thread', 'page-board-threads', 'page-board-thread-keys']) {
     const { default: query } = await import(`../../src/content/${name}.sql`);
     expect(await checkStatement(db.admin, query)).toMatchObject({ bound: true });
     expect(query.sql).not.toMatch(/\b(?:JOIN|OFFSET|COUNT)\b/i);
