@@ -2237,8 +2237,13 @@ default Home Source proves a fresh cut. The current observed alias then determin
 that pair or commits native activation directly. Recovery preserves the observed binding while it renews custody.
 First install and replacements without a retained Coverage cut use existing readiness.
 
-Privacy appends and receiver mutations can still change Coverage independently. Requiring their currentness
-at the alias and native publication boundaries needs their own reservation or invalidation participation.
+Native privacy heads and live pending entries advance a persistent per-home revision in the owner transaction.
+Account and Claim enqueues enter through the same pending table. Coverage admission takes the Terms lock and
+then a short Privacy snapshot lock. Alias dispatch compares the retained revision while Privacy writers can
+continue independently. If Privacy changes during the request or after a lost reply, native activation waits for
+a fresh Home cut under the same locks and the same physical attempt. The old alias or the candidate alias can
+then be reconciled exactly. The receiver still needs its own authority check for mutations outside the privacy
+stream, including baseline replacement and independent acknowledgement or registration retirement.
 
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;

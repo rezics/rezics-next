@@ -16414,6 +16414,20 @@ CREATE CONSTRAINT TRIGGER definition_release_erasure_capture AFTER INSERT OR UPD
 
 
 --
+-- Name: public_filter_privacy_head discovery_replacement_privacy_head; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_replacement_privacy_head AFTER INSERT OR DELETE OR UPDATE OF partition_no, "position", owner_epoch, population_fenced ON semantic.public_filter_privacy_head FOR EACH ROW EXECUTE FUNCTION search.advance_discovery_privacy_revision();
+
+
+--
+-- Name: public_filter_privacy_pending discovery_replacement_privacy_pending; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER discovery_replacement_privacy_pending AFTER INSERT OR DELETE OR UPDATE OF partition_no, input_key, owner_epoch, through_position, enqueue_revision, native_revision, native_claim_revision, live ON semantic.public_filter_privacy_pending FOR EACH ROW EXECUTE FUNCTION search.advance_discovery_privacy_revision();
+
+
+--
 -- Name: erasure_source_commit erasure_source_native_commit; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
