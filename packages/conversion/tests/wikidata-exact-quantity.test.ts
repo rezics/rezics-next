@@ -39,6 +39,40 @@ const stringSnak = (property: string, value: string) => ({
   datavalue: { type: 'string', value },
 });
 
+test('a retained real Wikidata revision keeps historical claim IDs and exact value evidence', async () => {
+  const fixture = new URL('../../../specs/fixtures/imports/wikidata/Q76-2565156187.jsonl', import.meta.url);
+  const source = (await Bun.file(fixture).json()) as FixtureEntity;
+  const personClaim = source.claims.P31?.[0];
+  expect(personClaim?.id).toMatch(/^q76\$/);
+
+  const output = convert(source);
+  const sourceUrl = 'https://www.wikidata.org/wiki/Q76?oldid=2565156187';
+  expect(output.record_revision).toBe('2565156187');
+  expect(output.sourceMetadata).toMatchObject({ license: 'CC0-1.0', url: sourceUrl });
+  expect(output.normalizedRecord).toMatchObject({ claims: { P31: [{ id: personClaim?.id }] } });
+  const statements = output.proposals.flatMap((command) => (command.op === 'propose' ? [command.statement] : []));
+  expect(statements.find((statement) => statement.property.id === 'schema:birthDate')?.value).toMatchObject({
+    type: 'value',
+    content: { timezone: 0, before: 0, after: 0, precision: 11 },
+  });
+  const heights = statements.filter((statement) => statement.property.id === 'schema:height');
+  expect(heights).toHaveLength(2);
+  for (const height of heights) {
+    expect(height.value).toMatchObject({
+      type: 'value',
+      content: { amount: expect.any(String), unit: expect.any(String) },
+    });
+    expect(height.references?.flatMap((reference) => reference.parts)).toContainEqual({
+      property: { id: 'schema:url' },
+      value: { type: 'value', content: sourceUrl },
+    });
+  }
+
+  if (typeof personClaim?.id !== 'string') throw new Error('The fixture must retain the original statement ID');
+  personClaim.id = personClaim.id.replace(/^q76\$/, 'q77$');
+  expect(() => convert(source)).toThrow('Invalid Wikidata statement ID');
+});
+
 test('unqualified exact quantity remains an ordinary admitted conversion', () => {
   const output = convert(entity());
   const count = output.proposals.find(

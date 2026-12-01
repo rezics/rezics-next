@@ -20,6 +20,7 @@ import { createLabelAssignmentCommands } from './label-assignment-commands.ts';
 import { enrichAndReAdmitLabelRead, selectedLabelReadHomeEpoch } from './label-read-admission.ts';
 import { createLabelConsolidationReview, LABEL_CONSOLIDATION_REVIEW_LIMITS } from './label-consolidation-review.ts';
 import { createLabelConsolidationCommands } from './label-consolidation.ts';
+import { LABEL_CONSOLIDATION_SUBJECT_BINDING } from './label-consolidation-subject.ts';
 import { libraryEntryTileSchema } from './library-entry-tiles.ts';
 import { fullView, subjectFields, viewQuery } from './views.ts';
 import { normalizePersonalLabelName, normalizePersonalLabelPrefix } from './label-store.ts';
@@ -77,6 +78,7 @@ function assignmentPage() {
 const expected = t.Object({ subjectId: id, assignmentId: id, revision }, closed);
 const reviewAssignment = t.Union([t.Object({ ...identity.properties, effective: t.Boolean() }, closed), t.Null()]);
 const reviewLabel = t.Object({ ...identity.properties, name: t.String() }, closed);
+const subjectBinding = t.String({ pattern: LABEL_CONSOLIDATION_SUBJECT_BINDING.source });
 const confirmationEvidence = t.Object(
   {
     selection: t.String({ pattern: '^[0-9a-f]{64}$' }),
@@ -86,6 +88,7 @@ const confirmationEvidence = t.Object(
       t.Object(
         {
           selected: expected,
+          subjectBinding: t.Optional(subjectBinding),
           source: t.Object({ ...identity.properties, effective: t.Boolean() }, closed),
           target: reviewAssignment,
           outcome: t.Union([t.Literal('movable'), t.Literal('already_on_target')]),
@@ -427,6 +430,7 @@ export function personalLabelRoutes(
                 t.Object(
                   {
                     selected: expected,
+                    subjectBinding: t.Union([subjectBinding, t.Null()]),
                     source: reviewAssignment,
                     target: reviewAssignment,
                     outcome: t.Union([

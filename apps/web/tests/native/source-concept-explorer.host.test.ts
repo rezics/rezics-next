@@ -331,6 +331,14 @@ async function walkTaggedWorks() {
     catalogueEntries.concepts({ id: parent, label: parentLabel, locale: 'en' }).href,
     fixture.stack.web,
   ).pathname;
+  const filteredConcept = new URL(conceptPath, fixture.stack.web);
+  filteredConcept.search = new URLSearchParams({
+    role: 'schema:genre',
+    property: 'schema:genre',
+    scheme,
+    type: 'schema:Book',
+    children: 'true',
+  }).toString();
   const bookName = new RegExp(`^Tagged Book ${marker} `);
   const resultIds = (links: import('playwright').Locator) =>
     links.evaluateAll((elements) =>
@@ -370,6 +378,7 @@ async function walkTaggedWorks() {
     await ui(next).toBeEnabled();
     const box = await next.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await fixture.stack.injectKernelFailureOnce({
       method: 'POST',
@@ -401,6 +410,18 @@ async function walkTaggedWorks() {
     await hydrate(page);
     await ui(page.getByRole('heading', { name: parentLabel, exact: true })).toBeVisible();
     await ui(results).toBeVisible();
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const desktop = await page.goto(filteredConcept.href, { waitUntil: 'domcontentloaded' });
+    expect(desktop?.status()).toBe(200);
+    await hydrate(page);
+    await ui(page.locator('html')).toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+    await ui(links).toHaveCount(conceptWorksLimit);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
   const anonymous = await fixture.auth.newContext('anonymous');
