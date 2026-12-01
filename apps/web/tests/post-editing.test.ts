@@ -681,25 +681,7 @@ test(
       const slot = postSlot(page);
       await openOverflow(slot);
       await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-      await inlineEditor(slot).waitFor({ state: 'visible' });
-      expect(await inlineEditor(slot).innerText()).toContain('Existing contribution');
-      await inlineEditor(slot).fill('A revised contribution');
-      await saveEdit(slot).click();
-      await slot.getByText('A revised contribution', { exact: true }).waitFor();
-
-      const revision = calls.find((call) => call.method === 'POST' && call.path === `/v1/posts/${id(12)}/revisions`)!;
-      expect(revision).toMatchObject({
-        authorization: `Bearer ${access}`,
-        ifMatch: `"${id(112)}"`,
-        body: { licence, mediaIds: [] },
-      });
-      expect(JSON.parse(revision.key!)).toMatch(/^[0-9a-f-]{36}$/i);
-      expect(JSON.stringify(revision.body)).toContain('A revised contribution');
-      expect(revision.body).not.toHaveProperty('title');
-
       const title = 'Reading together';
-      await openOverflow(slot);
-      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
       const titleInput = slot.getByRole('textbox', { name: 'Title', exact: true });
       expect(await titleInput.inputValue()).toBe('A shared reading');
       await titleInput.fill('   ');
@@ -711,9 +693,27 @@ test(
         (url) => url.pathname === renamedPath && url.searchParams.get('boardReturn') === boardReturn,
       );
       await page.getByRole('heading', { name: title, exact: true }).waitFor();
+      await slot.getByText('Existing contribution', { exact: true }).waitFor();
+      const revisions = () =>
+        calls.filter((call) => call.method === 'POST' && call.path === `/v1/posts/${id(12)}/revisions`);
+      expect(revisions()[0]).toMatchObject({ ifMatch: `"${id(112)}"`, body: { title } });
+
+      await openOverflow(slot);
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      await inlineEditor(slot).waitFor({ state: 'visible' });
+      expect(await inlineEditor(slot).innerText()).toContain('Existing contribution');
+      await inlineEditor(slot).fill('A revised contribution');
+      await saveEdit(slot).click();
       await slot.getByText('A revised contribution', { exact: true }).waitFor();
-      const retitle = calls.find((call) => call.path === revision.path && call !== revision);
-      expect(retitle).toMatchObject({ ifMatch: `"${id(900)}"`, body: { title } });
+      const revision = revisions()[1]!;
+      expect(revision).toMatchObject({
+        authorization: `Bearer ${access}`,
+        ifMatch: `"${id(901)}"`,
+        body: { licence, mediaIds: [] },
+      });
+      expect(JSON.parse(revision.key!)).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(JSON.stringify(revision.body)).toContain('A revised contribution');
+      expect(revision.body).not.toHaveProperty('title');
 
       await page.goto(new URL(oldPath, page.url()).href, { waitUntil: 'domcontentloaded' });
       await page.waitForURL(

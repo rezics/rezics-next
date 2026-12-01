@@ -495,11 +495,11 @@ function start(): (route?: LaunchRoute) => void {
       cancelChapterCheck();
       const visit = pin ? { pin, restoring } : undefined;
       pinnedNavigation = visit;
-      setSubjectEntry(false);
+      if (!restoring) setSubjectEntry(false);
       void contents.loadURL(href).catch(() => {
         if (visit && pinnedNavigation === visit && !contents.isDestroyed()) {
           pinnedNavigation = undefined;
-          if (visit.restoring) navigate(origins.webOrigin);
+          if (visit.restoring) navigate(origins.webOrigin, undefined, true);
           else pinNotice(window, 'The pinned Subject could not be opened.');
           return;
         }
@@ -510,6 +510,7 @@ function start(): (route?: LaunchRoute) => void {
     const hasPin = (pin: WorkspacePin) => state.pins?.some((item) => sameSubjectPin(pin, item));
     const openPin = async (pin: WorkspacePin, restoring = false) => {
       if (!hasPin(pin)) return;
+      if (!restoring) cancelChapterCheck();
       const outcome = await verifyPin(pin);
       if (!outcome || !hasPin(pin)) return;
       if (outcome === 'public') {
@@ -519,9 +520,10 @@ function start(): (route?: LaunchRoute) => void {
       if (outcome === 'concealed') forgetPin(pin, true);
       if (
         restoring ||
+        !contents.getURL() ||
         (outcome === 'concealed' && sameSubjectPin(pin, subjectPinAt(contents.getURL(), origins.webOrigin)))
       )
-        navigate(origins.webOrigin);
+        navigate(origins.webOrigin, undefined, restoring);
       pinNotice(
         window,
         outcome === 'concealed' ? 'This Subject is no longer public.' : 'The pinned Subject could not be checked.',
@@ -609,15 +611,15 @@ function start(): (route?: LaunchRoute) => void {
       .catch(() => {});
     const restoreSubject = () => {
       if (restoredPin) void openPin(restoredPin, true);
-      else retry();
+      else navigate(lastWebsiteUrl, undefined, true);
     };
     if (restoredChapter) {
       void verifyChapter(restoredChapter).then((outcome) => {
-        if (outcome === 'public') navigate(origins.webOrigin + restoredChapter);
+        if (outcome === 'public') navigate(origins.webOrigin + restoredChapter, undefined, true);
         else if (outcome === 'concealed') {
           removeChapter(restoredChapter);
           restoreSubject();
-        } else if (outcome === 'unavailable') navigate(origins.webOrigin);
+        } else if (outcome === 'unavailable') navigate(origins.webOrigin, undefined, true);
       });
     } else {
       restoreSubject();
