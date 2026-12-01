@@ -309,7 +309,7 @@ export function HostedBookVisitView({
   const options = { locale };
   const linkClass =
     'inline-flex max-w-full items-center whitespace-normal underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [overflow-wrap:anywhere]';
-  const ordinaryActivation = (event: MouseEvent<HTMLAnchorElement>) =>
+  const ordinaryActivation = (event: MouseEvent<HTMLElement>) =>
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
   const failure =
     visit.state === 'denied'
@@ -325,11 +325,7 @@ export function HostedBookVisitView({
     const next = page?.nextCursor;
     const href = (cursor: string | null) =>
       hostedBookSubjectHref(chooser.subjectId, locale, cursor ?? undefined, workReturn);
-    const traverse = (
-      event: MouseEvent<HTMLAnchorElement>,
-      cursor: string | null,
-      movement: 'next' | 'exact' | 'first',
-    ) => {
+    const traverse = (event: MouseEvent<HTMLElement>, cursor: string | null, movement: 'next' | 'exact' | 'first') => {
       if (!ordinaryActivation(event)) return;
       event.preventDefault();
       coordinates.captureCatalogueFocus(null, event.detail === 0);

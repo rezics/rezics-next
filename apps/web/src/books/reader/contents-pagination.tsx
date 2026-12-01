@@ -6,10 +6,8 @@ import type { Locale } from '../../paraglide/runtime.js';
 
 type PageAction = {
   kind: 'previous' | 'first' | 'retry' | 'more';
-} & (
-  | { href: string; onClick: MouseEventHandler<HTMLAnchorElement> }
-  | { onClick: MouseEventHandler<HTMLButtonElement>; disabled?: boolean; branchResult?: boolean }
-);
+  onClick: MouseEventHandler<HTMLElement>;
+} & ({ href: string } | { disabled?: boolean; branchResult?: boolean });
 
 const chapterLabels = {
   previous: m.book_reader_previous_page,
