@@ -141,11 +141,14 @@ test('complete supplied current, selected and reference identities remain readab
   expect(host.textContent).toContain(chosen.id);
   expect(referenceInput().value).toBe(chosen.id);
   expect(referenceInput().dir).toBe('ltr');
-  expect(host.querySelector('details')!.open).toBe(false);
+  expect(host.querySelector('details')!.open).toBe(true);
   for (const identity of host.querySelectorAll('bdi[dir="ltr"]'))
     expect([saved.id, chosen.id]).toContain(identity.textContent!);
-  for (const text of [m.setup_context_hint(), m.setup_context_changed(), m.setup_context_keep_draft()])
-    outsideDetails(text);
+  const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+  expect(Array.from(search.labels!, (label) => label.textContent)).toContain(m.space_setup_context_label());
+  expect(search.placeholder).toBe(m.setup_context_placeholder());
+  outsideDetails(m.setup_context_changed());
+  outsideDetails(m.setup_context_keep_draft());
   await click(button(m.setup_context_clear()));
   expect(picker.getSnapshot().current?.id).toBe(saved.id);
   expect(picker.getSnapshot().selected).toBeNull();

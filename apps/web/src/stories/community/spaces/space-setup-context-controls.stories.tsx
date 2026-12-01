@@ -118,15 +118,16 @@ const longObservation: NonNullable<Story['play']> = async ({ canvasElement }) =>
   const canvas = within(canvasElement);
   await expect(canvas.getByText(saved.label)).toBeVisible();
   await expect(canvas.getByText(chosen.label)).toBeVisible();
-  await expect(canvas.getByText(m.setup_context_hint())).toBeVisible();
   await expect(canvas.getByText(m.setup_context_changed())).toBeVisible();
   await expect(canvas.getByText(m.setup_context_keep_draft())).toBeVisible();
   const details = canvasElement.querySelector('details')!;
+  const summary = details.querySelector('summary')!;
+  await expect(details.open).toBe(true);
+  await userEvent.click(summary);
   await expect(details.open).toBe(false);
   await layout(canvasElement);
   canvas.getByRole('searchbox', { name: m.space_setup_context_label() }).focus();
   await userEvent.tab();
-  const summary = canvasElement.querySelector('summary')!;
   await focusVisible(summary);
   await userEvent.keyboard('{Enter}');
   await expect(details.open).toBe(true);

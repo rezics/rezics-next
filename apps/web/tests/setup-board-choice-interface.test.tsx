@@ -135,7 +135,9 @@ test('Complete usable setup Board choice controls: actual scheme and concept cho
     expect(host.textContent).not.toContain(m.space_setup_board_choice_updating());
     for (const [index, radio] of radios().entries()) {
       const label = radio.closest('label')!;
-      expect(label.htmlFor).toBe(radio.id);
+      const input = label.querySelector<HTMLInputElement>('input[type="radio"]')!;
+      expect(label.htmlFor).toBe(input.id);
+      expect(input.value).toBe(choices[index]!.id);
       expect(label.textContent).toBe(choices[index]!.label);
       expect(host.textContent).not.toContain(choices[index]!.id);
     }
@@ -145,7 +147,7 @@ test('Complete usable setup Board choice controls: actual scheme and concept cho
     expect(radios()[1]!.getAttribute('aria-checked')).toBe('true');
     await click(button(m.space_setup_board_choice_clear()));
     expect(onChange).toHaveBeenLastCalledWith(null);
-    inline(kind === 'scheme' ? m.space_setup_board_scheme_choices_hint() : m.space_setup_concept_hint());
+    inline(kind === 'scheme' ? m.space_setup_board_scheme_choices_hint() : m.space_setup_board_choice_local_hint());
   }
 });
 
@@ -164,7 +166,6 @@ test('full supplied long and unbroken labels remain in selected and radio text, 
       await tick(280);
       expect(radios()[0]!.closest('label')!.textContent).toBe(label);
       expect(host.textContent!.split(label)).toHaveLength(3);
-      inline(m.space_setup_concept_hint());
       inline(m.space_setup_board_choice_local_hint());
       expect(host.querySelector('[title], details, [data-slot="tooltip-content"]')).toBeNull();
     }

@@ -155,8 +155,8 @@ export const ConceptSelection: Story = {
     const view = within(canvasElement);
     await userEvent.click(await view.findByRole('radio', { name: supplied[0]!.label }));
     await expect(args.onChange).toHaveBeenLastCalledWith(supplied[0]);
-    await expect(view.getByRole('searchbox')).toHaveAccessibleDescription(
-      `${m.space_setup_concept_hint()} ${m.space_setup_board_choice_local_hint()}`,
+    await expect(view.getByRole('searchbox', { name: m.space_setup_concept_label() })).toHaveAccessibleDescription(
+      m.space_setup_board_choice_local_hint(),
     );
   },
 };
