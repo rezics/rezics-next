@@ -7610,6 +7610,15 @@ export declare function progressRoutes(app: ReturnType<typeof definitionRoutes>,
                     mode: "completed_units" | "cursor_position" | "scalar_amount";
                     unit: string;
                     total?: string | null;
+                    hostedSource?: {
+                        catalogueId: string;
+                        publicationRevisionId: string;
+                        occurrenceId: string;
+                        bodyLanguage?: string;
+                        targetPostId: string;
+                        targetRevisionId: string;
+                        targetSha256: string;
+                    };
                     additionalMeasures?: {
                         unit: string;
                         total?: string | null;
@@ -8382,6 +8391,15 @@ export declare function progressRoutes(app: ReturnType<typeof definitionRoutes>,
                                     structure: 'unverified';
                                     recording: import("./contract/continue.ts").ContinueProgressRecording;
                                 }>;
+                                hostedSource?: {
+                                    catalogueId: string;
+                                    publicationRevisionId: string;
+                                    occurrenceId: string;
+                                    bodyLanguage?: string;
+                                    targetPostId: string;
+                                    targetRevisionId: string;
+                                    targetSha256: string;
+                                };
                             };
                         };
                         400: Response | {

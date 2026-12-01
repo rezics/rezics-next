@@ -6,6 +6,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { ProgressMeasurePresentation, ProgressPresentation, ProgressSession } from './progress-model.ts';
 import * as store from './progress-store.ts';
 import type { LibraryProfilePin } from './profile.ts';
+import type { HostedProgressSource } from './contract/hosted-reading.ts';
 type Dependencies = {
     pool: Pool;
     access: Access;
@@ -72,6 +73,7 @@ export declare function createSessionCommands(config: Dependencies): {
     inspectSession: (actor: Actor, sessionId: string) => Promise<{
         session: ProgressSession;
         pin: LibraryProfilePin | null;
+        hostedSource?: HostedProgressSource;
     }>;
     readSessionJournal: (actor: Actor, sessionId: string) => Promise<Readonly<{
         sessionId: string;
@@ -89,7 +91,9 @@ export declare function createSessionCommands(config: Dependencies): {
     readPresentedSession: <T>(actor: Actor, sessionId: string, render: (session: ProgressSession, presentation: ProgressPresentation, disclosure: {
         subject: boolean;
         versionSubject: boolean;
-    }, measurePresentations: readonly ProgressMeasurePresentation[]) => Promise<T>) => Promise<T>;
+    }, measurePresentations: readonly ProgressMeasurePresentation[], hostedSource: HostedProgressSource | undefined) => Promise<T>, { includeHostedSource }?: {
+        includeHostedSource?: boolean;
+    }) => Promise<T>;
     listSessions: (actor: Actor, subjectId: string, options?: Page) => Promise<{
         sessions: ProgressSession[];
         next: string | null;

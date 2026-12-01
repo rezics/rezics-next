@@ -583,8 +583,7 @@ async function readOne(client: KernelClient, sessionId: string, authorization: s
     headers: { authorization },
     fetch: { cache: 'no-store', redirect: 'manual' },
   });
-  const session = readLibraryResult(result).progressSession;
-  return session as typeof session & { hostedSource?: unknown };
+  return readLibraryResult(result).progressSession;
 }
 
 async function readChanges(client: KernelClient, sessionId: string, authorization: string, cursor?: string) {

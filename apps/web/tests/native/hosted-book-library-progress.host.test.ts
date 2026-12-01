@@ -104,6 +104,8 @@ nativeTest(
       201,
       'Create an unrelated Subject with the same Book progress profile',
     ).subject.id;
+    expect((await stack.kernel(`/v1/subjects/${unrelated}`, {}, 'bob')).status).toBe(200);
+
     async function rejectStart(subject: string, digest: string) {
       const response = await stack.kernel(
         '/v1/progressSessions',
@@ -168,6 +170,36 @@ nativeTest(
     expect(completed.completedAt).toBeString();
     expect((await stack.kernel(detailPath, {}, 'alice')).status).toBe(404);
 
+    const revised = admitted(
+      await catalogue
+        .occurrences({ occurrenceId })
+        .$bindLanguage.post(
+          {
+            expectedRevisionId: translated.revisionId,
+            language: 'fr',
+            title: `${title} · Nouvelle édition`,
+            target,
+            makeDefault: true,
+          },
+          { headers: idempotency() },
+        ),
+      200,
+      'Revise the published chapter title for a newer release',
+    );
+    const latest = admitted(
+      await catalogue.$publish.post(
+        {
+          expectedRevisionId: revised.revisionId,
+          expectedPublicationId: publication.revisionId,
+          occurrenceIds: [occurrenceId],
+        },
+        { headers: idempotency() },
+      ),
+      200,
+      'Publish another release while retaining the recorded chapter',
+    );
+    expect(latest.revisionId).not.toBe(publication.revisionId);
+
     const second = await auth.signIn('bob', {
       returnTo: `/en/library/progress?subjectId=${subjectId}`,
       context: await auth.newContext('bob'),
@@ -189,6 +221,7 @@ nativeTest(
     const detailUrl = otherPage.url();
     await read.click();
     await otherPage.waitForURL(reopened.href);
+    await otherPage.getByRole('heading', { name: title, exact: true }).waitFor();
     await otherPage.locator('article.book-reading-display').getByText(text, { exact: true }).waitFor();
     expect(await otherPage.locator('[lang="fr"]').filter({ hasText: text }).count()).toBeGreaterThan(0);
     expect((await member.libraryHostedReading.metadata.get({ query: { subjectId } })).data).toEqual(checkpointBefore);
