@@ -1,3 +1,4 @@
+import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { pickText } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -23,6 +24,7 @@ export function MusicContextCreateReview({
   release,
   locale,
   stale,
+  editTerm,
   factsId,
   onJump,
 }: {
@@ -31,6 +33,7 @@ export function MusicContextCreateReview({
   release: Release;
   locale: string;
   stale: boolean;
+  editTerm: EditCreateTerm;
   factsId: string;
   onJump: (id: string) => void;
 }) {
@@ -42,13 +45,6 @@ export function MusicContextCreateReview({
     source: null,
     public: { subject: { type: item.type }, related: {} },
   };
-  const languages = [
-    ...new Set([
-      ...Object.keys(item.labels),
-      ...Object.keys(item.descriptions ?? {}),
-      ...Object.keys(item.aliases ?? {}),
-    ]),
-  ];
   const withdrawn = musicContextCreateUnsupported(item, release);
   return (
     <section
@@ -80,67 +76,12 @@ export function MusicContextCreateReview({
           {m.music_context_create_review_open({}, o)}
         </Button>
       </div>
-      <div className="min-w-0 space-y-3">
-        <h3 className="font-semibold">{m.music_context_create_review_terms({}, o)}</h3>
-        {languages.map((language, index) => (
-          <ContentItemFrame key={language} as="div" className="min-w-0 space-y-2 rounded-xl bg-muted/30 p-3">
-            <p className="text-sm text-muted-foreground">{language}</p>
-            {item.labels[language] && (
-              <p lang={language} className="font-medium">
-                {item.labels[language]}
-              </p>
-            )}
-            {item.descriptions?.[language] && <p lang={language}>{item.descriptions[language]}</p>}
-            {!!item.aliases?.[language]?.length && (
-              <ul lang={language} className="list-disc ps-5">
-                {item.aliases[language]!.map((alias: string, aliasIndex: number) => (
-                  <li key={aliasIndex}>{alias}</li>
-                ))}
-              </ul>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {item.labels[language] && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={actionClass}
-                  onClick={() => onJump(`create-label-${index}`)}
-                >
-                  {m.music_context_create_review_open({}, o)} · {m.catalogue_create_label({}, o)}
-                </Button>
-              )}
-              {item.descriptions?.[language] && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={actionClass}
-                  onClick={() => onJump(`create-description-${index}`)}
-                >
-                  {m.music_context_create_review_open({}, o)} · {m.catalogue_create_description({}, o)}
-                </Button>
-              )}
-              {!!item.aliases?.[language]?.length && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={actionClass}
-                  onClick={() => onJump(`create-aliases-${index}`)}
-                >
-                  {m.music_context_create_review_open({}, o)} · {m.catalogue_create_aliases({}, o)}
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                className={actionClass}
-                onClick={() => onJump(`create-language-${index}`)}
-              >
-                {m.music_context_create_review_open({}, o)} · {m.catalogue_create_language({}, o)}
-              </Button>
-            </div>
-          </ContentItemFrame>
-        ))}
-      </div>
+      <CreateTermsReview
+        terms={item}
+        heading={m.music_context_create_review_terms({}, o)}
+        locale={locale}
+        editTerm={editTerm}
+      />
       <div className="min-w-0 space-y-3">
         <h3 className="font-semibold">{m.music_context_create_review_facts({}, o)}</h3>
         {!Object.keys(item.statements).length && <p>{m.music_context_create_no_fields({}, o)}</p>}

@@ -1,3 +1,4 @@
+import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { pickText } from '@rezics/composition';
@@ -127,6 +128,7 @@ export function GameCreateReview({
   read,
   locale,
   stale,
+  editTerm,
   onJump,
 }: {
   item: GameItem;
@@ -134,6 +136,7 @@ export function GameCreateReview({
   read: Extract<GameRead, { ok: true }>;
   locale: string;
   stale: boolean;
+  editTerm: EditCreateTerm;
   onJump: (id: string) => void;
 }) {
   const o = { locale: locale as never };
@@ -147,13 +150,6 @@ export function GameCreateReview({
     source: null,
     public: { related: read.public?.related ?? {}, subject: { type: item.type } },
   };
-  const languages = [
-    ...new Set([
-      ...Object.keys(item.labels),
-      ...Object.keys(item.descriptions ?? {}),
-      ...Object.keys(item.aliases ?? {}),
-    ]),
-  ];
   const holders = new Map<string, GameCreateRow[]>();
   for (const row of rows) {
     const property = row.statement.property.id;
@@ -194,32 +190,12 @@ export function GameCreateReview({
           {m.game_profile_review_open({}, o)}
         </Button>
       </div>
-      <div className="min-w-0 space-y-3">
-        <h3 className="text-sm font-semibold">{m.game_profile_review_terms({}, o)}</h3>
-        {languages.map((language, index) => (
-          <ContentItemFrame key={language} as="div" className="min-w-0 space-y-1 rounded-xl bg-muted/30 p-3">
-            <p className="text-sm text-muted-foreground">{language}</p>
-            {item.labels[language] && (
-              <p lang={language} className="font-medium">
-                {item.labels[language]}
-              </p>
-            )}
-            {item.descriptions?.[language] && (
-              <p lang={language} className="text-sm">
-                {item.descriptions[language]}
-              </p>
-            )}
-            {!!item.aliases?.[language]?.length && (
-              <p lang={language} className="text-sm">
-                {item.aliases[language]!.join(' · ')}
-              </p>
-            )}
-            <Button type="button" variant="outline" className={wrap} onClick={() => onJump(`create-label-${index}`)}>
-              {m.game_profile_review_open({}, o)}
-            </Button>
-          </ContentItemFrame>
-        ))}
-      </div>
+      <CreateTermsReview
+        terms={item}
+        heading={m.game_profile_review_terms({}, o)}
+        locale={locale}
+        editTerm={editTerm}
+      />
       <div className="min-w-0 space-y-3">
         <h3 className="text-sm font-semibold">{m.game_profile_review_facts({}, o)}</h3>
         {Object.entries(item.statements).map(([property, statements]) => {

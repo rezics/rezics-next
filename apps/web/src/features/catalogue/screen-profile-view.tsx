@@ -689,12 +689,13 @@ function ScreenProfileLive({
             ...(read.seriesId
               ? {}
               : {
-                  review: ({ item, stale }) => (
+                  review: ({ item, stale, editTerm }) => (
                     <ScreenCreateReview
                       item={item as ScreenItem}
                       release={read.release}
                       locale={locale}
                       stale={stale}
+                      editTerm={editTerm}
                       onJump={jump}
                       factId={(property, index) => {
                         const match = (drafts[item.type] ?? []).filter((row) => row.statement.property.id === property)[

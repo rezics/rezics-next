@@ -23,7 +23,7 @@ export function LiteraryCreateReview({
   release: Release;
   locale: string;
   stale: boolean;
-  editTerm: EditCreateTerm;
+  editTerm?: EditCreateTerm;
   onJump: (id: string) => void;
   factId: (property: string, index: number) => string;
 }) {
@@ -65,7 +65,12 @@ export function LiteraryCreateReview({
           {m.literary_review_open({}, o)}
         </Button>
       </div>
-      <CreateTermsReview terms={item} heading={m.literary_review_terms({}, o)} locale={locale} editTerm={editTerm} />
+      <CreateTermsReview
+        terms={item}
+        heading={m.literary_review_terms({}, o)}
+        locale={locale}
+        {...(editTerm ? { editTerm } : {})}
+      />
       <div className="min-w-0 space-y-3">
         <h3 className="text-sm font-semibold">{m.literary_review_facts({}, o)}</h3>
         {Object.entries(item.statements ?? {}).map(([property, rows]) => {
