@@ -216,6 +216,26 @@ function CandidateReviewLive({
           : m.candidate_adopt({}, options)
         : m.candidate_accept({}, options);
 
+  function withdrawPrivateReview() {
+    session.current = undefined;
+    request.current = null;
+    setRead(undefined);
+    setCandidate(undefined);
+    setLifecycleCandidate(undefined);
+    setConfirmation(null);
+    setDrafts({});
+    setResult(undefined);
+  }
+
+  function hasExactCandidate(value: Extract<CandidateRead, { ok: true }>, field: string) {
+    return (
+      !exactCandidate ||
+      value.page?.candidates.some(
+        (item) => item.id === exactCandidate && item.retracted === null && item.statement.property.id === field,
+      )
+    );
+  }
+
   async function load(field = property, cursor?: string) {
     if (!work.live() || running.current || request.current) return;
     running.current = true;
@@ -230,20 +250,21 @@ function CandidateReviewLive({
       const next = await transport.read(field || undefined, cursor, session.current, work);
       if (!work.live()) return;
       if (!next.ok) {
-        setRead(undefined);
         setFailure(next);
-        if (next.reason === 'denied') setDrafts({});
+        if (!isContextReview && (next.clearPrivate || next.reason === 'denied')) withdrawPrivateReview();
+        else {
+          setRead(undefined);
+          if (next.reason === 'denied') setDrafts({});
+        }
         return;
       }
       session.current = next.session ?? session.current;
-      if (
-        exactCandidate &&
-        !next.page?.candidates.some(
-          (item) => item.id === exactCandidate && item.retracted === null && item.statement.property.id === field,
-        )
-      ) {
-        setRead(undefined);
-        setCandidate(undefined);
+      if (!hasExactCandidate(next, field)) {
+        if (!isContextReview) withdrawPrivateReview();
+        else {
+          setRead(undefined);
+          setCandidate(undefined);
+        }
         setFailure({ ok: false, reason: 'unavailable' });
         return;
       }
@@ -364,7 +385,15 @@ function CandidateReviewLive({
         const latest = await transport.read(property, undefined, session.current, work);
         if (!work.live()) return;
         if (!latest.ok) {
+          if (!isContextReview && (latest.clearPrivate || latest.reason === 'denied')) withdrawPrivateReview();
           setActionFailure(latest.reason === 'denied' ? 'denied' : 'unavailable');
+          restoreConfirmationFocus.current = true;
+          setConfirmation(null);
+          return;
+        }
+        if (!isContextReview && !hasExactCandidate(latest, property)) {
+          withdrawPrivateReview();
+          setFailure({ ok: false, reason: 'unavailable' });
           restoreConfirmationFocus.current = true;
           setConfirmation(null);
           return;
@@ -430,7 +459,8 @@ function CandidateReviewLive({
           request.current = null;
           setRequiresReload(true);
         }
-        if (next.reason === 'denied') {
+        if (!isContextReview && (next.clearPrivate || next.reason === 'denied')) withdrawPrivateReview();
+        else if (next.reason === 'denied') {
           setRead(undefined);
           setCandidate(undefined);
           setDrafts({});
