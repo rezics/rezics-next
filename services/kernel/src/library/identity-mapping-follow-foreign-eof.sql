@@ -16,10 +16,10 @@ WITH input AS NOT MATERIALIZED (
 UPDATE library.identity_epoch_mapping_follow_original_handoff h
 SET enrollment_xid=COALESCE(h.enrollment_xid,h.xmin),
     owner_eof_epoch=COALESCE(h.owner_eof_epoch,i.eof_epoch),owner_eof_position=COALESCE(h.owner_eof_position,i.eof_position),
-    owner_eof_transaction_id=COALESCE(h.owner_eof_transaction_id,i.eof_transaction),old_target_dispatch_complete=true,new_account_dispatch_complete=true
+    owner_eof_transaction_id=COALESCE(h.owner_eof_transaction_id,i.eof_transaction),old_target_dispatch_complete=true,new_account_dispatch_complete=true,new_target_dispatch_complete=true
 FROM admitted j,input i
 WHERE (h.partition_no,h.job_id,h.job_epoch,h.unit)=(j.partition_no,j.job_id,j.epoch,i.unit)
-  AND h.transaction_id=i.transaction_id AND h.mapping_partition=i.owner AND NOT h.new_account_dispatch_complete
+  AND h.transaction_id=i.transaction_id AND h.mapping_partition=i.owner AND NOT h.new_target_dispatch_complete
   AND (h.owner_eof_transaction_id IS NULL OR
        (h.owner_eof_epoch,h.owner_eof_position,h.owner_eof_transaction_id)=(i.eof_epoch,i.eof_position,i.eof_transaction))
 RETURNING h.unit;

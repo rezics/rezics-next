@@ -19,13 +19,13 @@ WITH pending AS MATERIALIZED (
     (SELECT h.unit,h.original,h.previous_terminal,h.terminal,h.mapping_partition,h.mapping_epoch,h.mapping_position,
             h.mapping_transaction_id,h.transaction_id,COALESCE(h.enrollment_xid,h.xmin) AS enrollment_xid,0 AS priority
      FROM library.identity_epoch_mapping_follow_original_handoff h
-     WHERE (h.partition_no,h.job_id,h.job_epoch)=(j.partition_no,j.job_id,j.epoch) AND NOT h.new_account_dispatch_complete
+     WHERE (h.partition_no,h.job_id,h.job_epoch)=(j.partition_no,j.job_id,j.epoch) AND NOT h.new_target_dispatch_complete
        AND h.unit>j.dispatch_after_unit ORDER BY h.unit LIMIT 1)
     UNION ALL
     (SELECT h.unit,h.original,h.previous_terminal,h.terminal,h.mapping_partition,h.mapping_epoch,h.mapping_position,
             h.mapping_transaction_id,h.transaction_id,COALESCE(h.enrollment_xid,h.xmin) AS enrollment_xid,1 AS priority
      FROM library.identity_epoch_mapping_follow_original_handoff h
-     WHERE (h.partition_no,h.job_id,h.job_epoch)=(j.partition_no,j.job_id,j.epoch) AND NOT h.new_account_dispatch_complete
+     WHERE (h.partition_no,h.job_id,h.job_epoch)=(j.partition_no,j.job_id,j.epoch) AND NOT h.new_target_dispatch_complete
        AND h.unit<=j.dispatch_after_unit ORDER BY h.unit LIMIT 1)
     ORDER BY priority,unit LIMIT 1
   ) q

@@ -130,6 +130,15 @@ async function writeNewPair(
   return true;
 }
 
+/** Install one revision-ordered pair at an already admitted Mapping target. */
+export async function applyMappedFollowPair(
+  tx: FollowIdentityClient,
+  input: { original: string; targetId: string; accountId: string; revision: bigint; eligible: boolean },
+): Promise<boolean> {
+  await lockTotals(tx, [input.targetId]);
+  return writeNewPair(tx, input);
+}
+
 /** Re-key one bounded indexed page. Global discovery returns locators only; a foreign owner/target is
  * retained as a precise handoff. Source rows remain on their account home and negative rows are included.
  */
