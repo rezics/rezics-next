@@ -176,6 +176,23 @@ test('review-post context preserves exact parent destinations and current spoile
   expect(retired).not.toContain('Spoiler text stays hidden');
 });
 
+test('a mismatched selected reply cannot disclose its supplied parent', () => {
+  const post = followingPost(populated);
+  const other = '00000000-0000-7000-8000-000000000019';
+  for (const mismatched of [
+    { ...post, key: { ...post.key, id: other } },
+    { ...post, destination: { ...post.destination, id: other } },
+    { ...post, destination: { ...post.destination, postId: other } },
+    { ...post, destination: { ...post.destination, threadId: other } },
+  ]) {
+    const markup = html(mismatched);
+    expect(markup).toContain('Selected reply excerpt');
+    expect(markup).not.toContain('data-feed-card-parent=');
+    expect(markup).not.toContain(ids.parent);
+    expect(markup).not.toContain('Current parent author');
+  }
+});
+
 test('parent absence, removal and concealment disclose only supplied fields in the actual card', () => {
   const post = followingPost(populated);
   for (const parent of [{ state: 'removed', id: ids.parent }, { state: 'withheld' }] as const) {

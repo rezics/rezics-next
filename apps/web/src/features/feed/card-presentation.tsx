@@ -300,15 +300,26 @@ export function FeedCardParentContext({
 }) {
   const [revealed, setRevealed] = useState(false);
   const excerptId = useId();
-  if (item.destination.kind !== 'post' || !('parentContext' in item.summary)) return null;
-  const context = item.summary.parentContext;
+  const { destination, key, summary } = item;
+  if (
+    destination.kind !== 'post' ||
+    key.owner !== 'content' ||
+    key.kind !== 'post' ||
+    key.id !== summary.id ||
+    destination.id !== summary.id ||
+    destination.postId !== summary.id ||
+    !('threadId' in summary) ||
+    destination.threadId !== summary.threadId ||
+    !('parentContext' in summary)
+  )
+    return null;
+  const context = summary.parentContext;
   if (!context || context.kind !== 'reply') return null;
   const parent = context.parent;
   const options = { locale: locale as Locale };
   if (parent.state === 'withheld')
     return <p data-feed-card-parent="withheld">{m.thread_reply_parent_unavailable({}, options)}</p>;
 
-  const destination = item.destination;
   const parentHref = threadLocation(
     locale,
     { id: destination.threadId, title: destination.title },
