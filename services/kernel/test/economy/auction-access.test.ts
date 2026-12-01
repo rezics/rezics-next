@@ -113,7 +113,7 @@ test('mounted auctions are opt-in and show only the viewer’s sealed bid', asyn
     const closed = mount();
     expect((await request(path, buyerToken, undefined, closed)).status).toBe(404);
     expect(openApiDocument(closed).paths[path]).toBeUndefined();
-    expect((await request(path)).status).toBe(401);
+    expect((await request(path)).status).toBe(403);
     expect((await request(path, ordinaryToken)).status).toBe(403);
     expect((await request(`${path}/options`, buyerToken)).status).toBe(200);
 
