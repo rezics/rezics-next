@@ -1,5 +1,29 @@
 import pendingSource from '../semantic/identity-scoped-pending-library-plan.sql';
 
+/** Start from the one working generation and its one plan. Superseded scope history is never scanned. */
+export function ownerPublicationCandidateSQL(route: string, collection: string, account: string): string {
+  return `WITH working AS MATERIALIZED (
+        SELECT g.route,g.collection_id,g.generation,g.version FROM library.canonical_source_generation g
+        WHERE (g.route,g.collection_id,g.logical_owner_id)=(${route},${collection},${account})
+          AND g.state='working' AND g.source_exhausted AND g.driver='done'
+      )
+      SELECT p.job_id::text,p.job_epoch::text,p.plan_key,s.owner_readback,p.source_identity,p.scope,p.capture_id::text
+      FROM working g
+      JOIN library.identity_scope_plan p USING(route,collection_id,generation)
+      JOIN library.identity_epoch_participant_scope s
+        ON (s.partition_no,s.job_id,s.job_epoch,s.source_route,s.source_id,s.plan_key)=
+           ((p.route >> 4),p.job_id,p.job_epoch,p.route,p.collection_id,p.plan_key)
+      JOIN semantic.identity_epoch_job j
+        ON (j.partition_no,j.job_id,j.epoch)=(s.partition_no,s.job_id,s.job_epoch)
+      JOIN semantic.identity_epoch_control c
+        ON (c.partition_no,c.pending_job,c.pending_epoch)=(s.partition_no,s.job_id,s.job_epoch)
+      WHERE p.state='sealed' AND p.version=g.version AND j.state='pending' AND p.account_id=${account}
+        AND p.scope='collection-source' AND p.source_identity->>'scope'='private_builtin'
+        AND s.owner_id=p.account_id AND s.exhausted AND s.owner_readback->>'generation'=g.generation::text
+        AND s.owner_readback->>'state'='folded' AND s.owner_readback->'verification'->>'state'='matched'
+        AND s.owner_readback->'publication'->>'state' IS DISTINCT FROM 'readback'`;
+}
+
 /** Exact native SQL identities. Each cost counts index/foreign-key/control probes inclusively.
  * Range descriptors add one EOF slot to the admitted LIMIT; point descriptors never scale with result rows.
  * Zero witnessKeys: these are structural native operations, never permission or membership witnesses.
@@ -110,18 +134,7 @@ export const libraryIdentitySQL = Object.freeze({
   advanceOwnerReadback: `UPDATE library.identity_epoch_participant_scope SET owner_readback=$7::jsonb
         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5 AND plan_key=$6
           AND exhausted AND owner_readback=$8::jsonb RETURNING plan_key`,
-  nextOwnerPublication: `WITH selected AS MATERIALIZED (
-        SELECT partition_no,job_id,job_epoch,source_route,source_id,owner_id,plan_key,owner_readback
-        FROM library.identity_epoch_participant_scope
-        WHERE source_route=$1 AND source_id=$2 AND owner_id=$3 AND exhausted
-          AND owner_readback->>'state'='folded' AND owner_readback->'verification'->>'state'='matched'
-          AND owner_readback->'publication'->>'state' IS DISTINCT FROM 'readback'
-        ORDER BY job_id,job_epoch,plan_key LIMIT 1
-      )
-      SELECT s.job_id::text,s.job_epoch::text,s.plan_key,s.owner_readback,p.source_identity,p.scope,p.capture_id::text
-      FROM selected s JOIN library.identity_scope_plan p
-        ON (p.route,p.collection_id,p.plan_key)=(s.source_route,s.source_id,s.plan_key)
-       AND p.job_id=s.job_id AND p.job_epoch=s.job_epoch AND p.account_id=s.owner_id AND p.state='sealed'`,
+  nextOwnerPublication: ownerPublicationCandidateSQL('$1', '$2', '$3'),
   ownerPublicationLocator: `SELECT s.registration::text,s.revision::text,a.attempt,
         r.directory_transaction::text,r.page_id,r.ordinal
       FROM semantic.identity_scope_summary s

@@ -10109,13 +10109,6 @@ CREATE INDEX identity_epoch_participant_scope_owner ON library.identity_epoch_pa
 
 
 --
--- Name: identity_epoch_participant_scope_owner_publication; Type: INDEX; Schema: library; Owner: -
---
-
-CREATE INDEX identity_epoch_participant_scope_owner_publication ON library.identity_epoch_participant_scope USING btree (source_route, source_id, owner_id, job_id, job_epoch, plan_key) WHERE (exhausted AND ((owner_readback ->> 'state'::text) = 'folded'::text) AND (((owner_readback -> 'verification'::text) ->> 'state'::text) = 'matched'::text) AND (((owner_readback -> 'publication'::text) ->> 'state'::text) IS DISTINCT FROM 'readback'::text));
-
-
---
 -- Name: identity_epoch_participant_scope_owner_readback; Type: INDEX; Schema: library; Owner: -
 --
 

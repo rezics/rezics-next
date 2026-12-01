@@ -1260,9 +1260,10 @@ and reads the stage through the committed Core transaction before recording read
 to the held scope. It supplies the generation and capture basis for publication, while the serving head and the fixed
 participant still require complete all-role coverage.
 
-The existing canonical Source sweep runs this operation for the one exact logical Collection at its saved cursor,
-including clear-only owners with staged work. The scope seek starts with that Collection and account. A pending
-receipt consumes that Collection's turn, and the sweep continues from the next Collection key.
+The existing canonical Source sweep offers this operation to the exact logical Collection at its saved cursor,
+including clear-only owners with an active stage. Selection starts at the unique working generation and checks
+its exact sealed plan and pending job reservation. Retained terminal and superseded plans remain available for
+custody. When staging makes no progress, the sweep runs ordinary repair for that Collection before advancing.
 
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page

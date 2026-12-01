@@ -32,6 +32,7 @@ import {
 } from './canonical-source-store.ts';
 import { CANONICAL_SOURCE_REPAIR_STEP, canonicalSourceCallAllowance } from './canonical-source-bounds.ts';
 import { advanceScheduledLibraryIdentityOwnerPublication } from './identity-owner-canonical-publication.ts';
+import { ownerPublicationCandidateSQL } from './identity-native-planner-statements.ts';
 import { librarySemanticObservations } from './semantic-observation.ts';
 import { COLLECTION_PUBLICATION_WORKFLOW } from './contract/index.ts';
 import publicationRecoverySQL from './collection-publication-recovery.sql';
@@ -312,12 +313,9 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
          ORDER BY route,collection_id,priority LIMIT 1
        ) c
        LEFT JOIN LATERAL (
-         SELECT true AS pending FROM library.identity_epoch_participant_scope s
-         WHERE (s.source_route,s.source_id,s.owner_id)=(c.route,c.collection_id,c.curator_account_id)
-           AND c.builtin_kind='logical_everything' AND s.exhausted
-           AND s.owner_readback->>'state'='folded' AND s.owner_readback->'verification'->>'state'='matched'
-           AND s.owner_readback->'publication'->>'state' IS DISTINCT FROM 'readback'
-         LIMIT 1
+         SELECT true AS pending WHERE c.builtin_kind='logical_everything' AND EXISTS (
+           ${ownerPublicationCandidateSQL('c.route', 'c.collection_id', 'c.curator_account_id')}
+         )
        ) publication ON true
        LEFT JOIN access.account a ON (a.route,a.account_id)=(c.route,c.curator_account_id)
          AND a.state='active' AND NOT a.authn_fenced
@@ -335,13 +333,16 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
         if ((await advanceFrozenCollection(context, row)) !== 'waiting') return input;
         await retireSupersededPublication(context, row);
       }
-      if (row.owner && row.owner_publication)
-        await advanceScheduledLibraryIdentityOwnerPublication(context, {
-          route: row.route,
-          collectionId: row.collection,
-          accountId: row.owner,
-        });
-      else if (row.owner) await page({ accounts: [row.owner], collectionId: row.collection });
+      if (row.owner) {
+        const advanced =
+          row.owner_publication &&
+          (await advanceScheduledLibraryIdentityOwnerPublication(context, {
+            route: row.route,
+            collectionId: row.collection,
+            accountId: row.owner,
+          }));
+        if (!advanced) await page({ accounts: [row.owner], collectionId: row.collection });
+      }
       return { ...input, partition: partitionOf(row.route), route: row.route, collection: row.collection };
     },
     { name: 'library.canonicalSourceSweepPage', ...COMMAND_STEP_RETRIES },
