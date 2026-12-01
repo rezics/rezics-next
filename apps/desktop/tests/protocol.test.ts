@@ -1,12 +1,24 @@
 import { describe, expect, test } from 'bun:test';
 import { developmentProfileName } from '../src/development-profile';
-import { externalWebLink, isTrustedNavigation, parseSubjectLink, subjectLinkFromArguments } from '../src/protocol';
+import {
+  externalWebLink,
+  isTrustedNavigation,
+  launchLinkFromArguments,
+  parseBookChapterLink,
+  parseSubjectLink,
+} from '../src/protocol';
 
 const webOrigin = 'https://rezics.com';
 const authOrigin = 'https://auth.rezics.com';
 const app = 'rezics-desktop://open';
 const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
 const overview = `/subjects/${id}`;
+const release = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02';
+const occurrence = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e03';
+const post = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e04';
+const revision = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e05';
+const chapterPath = `/fr/books/${id}/read`;
+const chapter = `${chapterPath}?view=chapter&release=${release}&occurrence=${occurrence}&bodyPost=${post}&bodyRevision=${revision}&bodySha256=${'a'.repeat(64)}&bodyLanguage=zh-Hans`;
 
 test('keeps each development origin pair in its own persistent profile', () => {
   const web = 'http://127.0.0.1:3000';
@@ -100,16 +112,60 @@ describe('Desktop Subject links', () => {
   test('accepts one link from argv and rejects ambiguous launches', () => {
     const custom = `${app}${overview}`;
     const web = `${webOrigin}${overview}`;
-    expect(subjectLinkFromArguments(['rezics', '--test-launch', custom], webOrigin)?.href).toBe(web);
-    expect(subjectLinkFromArguments(['rezics', web], webOrigin)?.id).toBe(id);
-    expect(subjectLinkFromArguments(['rezics', custom, web], webOrigin)).toBeUndefined();
+    expect(launchLinkFromArguments(['rezics', '--test-launch', custom], webOrigin)?.href).toBe(web);
+    expect(launchLinkFromArguments(['rezics', web], webOrigin)).toEqual({ id, href: web });
+    expect(launchLinkFromArguments(['rezics', custom, web], webOrigin)).toBeUndefined();
     expect(
-      subjectLinkFromArguments(['rezics', custom, 'rezics-desktop://open/subjects/bad'], webOrigin),
+      launchLinkFromArguments(['rezics', custom, 'rezics-desktop://open/subjects/bad'], webOrigin),
     ).toBeUndefined();
-    expect(subjectLinkFromArguments(['rezics', custom, custom], webOrigin)).toBeUndefined();
-    expect(subjectLinkFromArguments(['rezics'], webOrigin)).toBeUndefined();
+    expect(launchLinkFromArguments(['rezics', custom, custom], webOrigin)).toBeUndefined();
+    expect(launchLinkFromArguments(['rezics'], webOrigin)).toBeUndefined();
   });
 });
+
+test('passes exact shared chapter links to Web and retains only their frozen coordinates', () => {
+  const link = chapter + '&language=de&preferred=de%2Cen&returnCursor=c29tZQ%3D%3D&catalogueReturn=1';
+  for (const origin of [webOrigin, app]) {
+    expect(launchLinkFromArguments(['rezics', origin + link], webOrigin)).toEqual({
+      href: webOrigin + link,
+      chapter,
+    });
+  }
+  const implicit = chapter.replace('view=chapter&', '').replace('&bodyLanguage=zh-Hans', '');
+  expect(parseBookChapterLink(app + implicit, webOrigin)).toEqual({
+    href: webOrigin + implicit,
+    chapter: chapter.replace('&bodyLanguage=zh-Hans', ''),
+  });
+  expect(launchLinkFromArguments(['rezics', app + link, webOrigin + overview], webOrigin)).toBeUndefined();
+});
+
+test.each([
+  chapterPath,
+  chapter.replace(/&bodySha256=[^&]+/u, ''),
+  chapter.replace('view=chapter', 'view=contents'),
+  chapter.replace('/fr/', '/zz/'),
+  chapter.replace('/fr/', '/fr/%2e/'),
+  chapter.replace('/read', '/read/'),
+  chapter.replace('zh-Hans', 'zh-hans'),
+  chapter + '#block',
+  chapter + '&view=chapter',
+  chapter + '&%76iew=chapter',
+  chapter + '&returnCursor=%FF',
+  chapter + '&returnCursor=%0A',
+  chapter + '&preferred=en',
+  chapter + '&language=en&preferred=en%2Cen',
+  chapter + '&unsupported=1',
+])('refuses unsupported exact chapter launch %s', (relative) => {
+  expect(parseBookChapterLink(app + relative, webOrigin)).toBeUndefined();
+  expect(parseBookChapterLink(webOrigin + relative, webOrigin)).toBeUndefined();
+});
+
+test.each(['https://rezics.com.foreign.test', 'https://evil.test@rezics.com', 'file://open', 'rezics-desktop://x'])(
+  'refuses exact chapter launch authority %s',
+  (origin) => {
+    expect(parseBookChapterLink(origin + chapter, webOrigin)).toBeUndefined();
+  },
+);
 
 test('only exact Web and issuer origins may navigate the product view', () => {
   const origins = { webOrigin, authOrigin };
