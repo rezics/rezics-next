@@ -1,5 +1,6 @@
 import pendingSource from '../semantic/identity-scoped-pending-library-plan.sql';
 import labelOriginals from './identity-native-label-originals.sql';
+import ownerPublicationCopiedTicket from './identity-owner-publication-copied-ticket.sql';
 
 export const libraryIdentityLabelReferenceEncoding = 'native-assignment-v1';
 
@@ -25,7 +26,8 @@ export function ownerPublicationCandidateSQL(route: string, collection: string, 
         AND p.scope='collection-source' AND p.source_identity->>'scope'='private_builtin'
         AND s.owner_id=p.account_id AND s.exhausted AND s.owner_readback->>'generation'=g.generation::text
         AND s.owner_readback->>'state'='folded' AND s.owner_readback->'verification'->>'state'='matched'
-        AND s.owner_readback->'publication'->>'state' IS DISTINCT FROM 'readback'`;
+        AND (s.owner_readback->'publication'->>'state' IS DISTINCT FROM 'readback'
+          OR s.owner_readback->'publication'->'basis'->'copiedTicket' IS NULL)`;
 }
 
 /** Exact native SQL identities. Each cost counts index/foreign-key/control probes inclusively.
@@ -163,6 +165,7 @@ export const libraryIdentitySQL = Object.freeze({
         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5 AND plan_key=$6
           AND exhausted AND owner_readback=$8::jsonb RETURNING plan_key`,
   nextOwnerPublication: ownerPublicationCandidateSQL('$1', '$2', '$3'),
+  ownerPublicationCopiedTicket: ownerPublicationCopiedTicket.sql,
   ownerPublicationLocator: `SELECT s.registration::text,s.revision::text,a.attempt,
         r.directory_transaction::text,r.page_id,r.ordinal
       FROM semantic.identity_scope_summary s

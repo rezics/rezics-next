@@ -45,6 +45,7 @@ type PublicationBasis = Readonly<{
   completionRevision: string;
   completionVersion: string;
   sealDigest: string;
+  copiedTicket: Readonly<{ generation: string; sequence: string; transactionId: string }>;
 }>;
 type Publication = Readonly<{ basis: PublicationBasis }> &
   (
@@ -199,6 +200,28 @@ async function advanceLibraryIdentityOwnerPublication(
         return noEffect(false);
       const held = await holdCommittedIdentityScopeReceipt(tx, pool, { evidence: observed.evidence, context });
       if (held.status !== 'held') return noEffect(false);
+      const { completion } = locator;
+      if (completion.kind !== 'repair') return noEffect(false);
+      const address = identityScopeAddress(locator.expected.key);
+      const [copied] = (
+        await tx.query<{ generation: string; sequence: string; transaction_id: string }>(
+          libraryIdentitySQL.ownerPublicationCopiedTicket,
+          [
+            address.partition,
+            address.source,
+            address.scope,
+            locator.registration,
+            plan.capture_id,
+            json(locator.expected.key.source),
+            job.jobId,
+            job.epoch.toString(),
+            completion.receiving.directoryTransactionId,
+            completion.receiving.pageId,
+            completion.receiving.ordinal,
+          ],
+        )
+      ).rows;
+      if (!copied) return noEffect(false);
 
       const basis: PublicationBasis = {
         captureId: plan.capture_id,
@@ -208,6 +231,11 @@ async function advanceLibraryIdentityOwnerPublication(
         completionRevision: held.evidence.completionRevision.toString(),
         completionVersion: held.evidence.completionVersion.toString(),
         sealDigest: held.evidence.sealDigest,
+        copiedTicket: {
+          generation: copied.generation,
+          sequence: copied.sequence,
+          transactionId: copied.transaction_id,
+        },
       };
       const args = [home, job.jobId, job.epoch.toString(), source.route, source.collectionId, plan.plan_key];
       const prior = readback.publication;
