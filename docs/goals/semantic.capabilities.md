@@ -72,7 +72,8 @@ keys, credential fingerprints, operands and independent native responses; served
 Multiline failures remain one table row and HTTP page failures cannot count as success. Consent acceptance uses the
 account's discovered agent and an uncited private assertion, then checks public absence, disclosure and retraction.
 Walk Kernel GET `/v1/definitions` is the supported active-release producer, equivalent to `/v1/definitions/active`;
-a missing-route 404 is not readiness. Kernel starts before worker discovery. The stack restores generated bindings
+a missing-route 404 is not readiness. The native Auth host binds the isolated Work process to Auth through private
+IPC before serving the walk's Kernel HTTP endpoint. The stack restores generated bindings
 and releases its slot even if another cleanup fails. Fixtures and typing are not native or browser passes.
 The native fixture runs the standard link relay and supplies dedicated receipt keys. The walk HTTP client retains
 causal sessions per credential and records failed requests before throwing, without storing bearer secrets.
