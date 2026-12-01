@@ -1972,6 +1972,22 @@ Each change checks the selection ID and a successful withdrawal retains a new se
 shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
 reader links to the exact revision. Votes and ratings are independent.
 
+The same setting enables public question states in the Board reading and discussion-search responses. The native
+list and search accept an optional `questionStatus` operand and return `questions` for the configured Board,
+including an empty array when the page contains no classified questions. Other Boards omit `questions` and reject
+the operand. Questions and replies must pass current anonymous disclosure. `answered` means the exact selected
+reply revision remains publicly readable. Otherwise a current public reply yields `unaccepted`, and an exhausted
+native reply range with no such reply yields `no-public-replies`. Protected replies and inaccessible revisions
+contribute no public witness. Clearing or losing public access to a selection reclassifies the thread on the next
+read. The status payload carries the thread ID and status.
+
+The predicate runs inside native Board candidate selection, before an admitted row uses a page slot. It uses the
+same candidate order, text predicate, pin cohort, and raw frontier as the existing lists. A sparse page may carry
+a continuation. Both chronological and ranked cursors bind the selected question status. The producer reads
+indexed reply keys in fixed chunks up to a positive witness or exhaustion under the request deadline and confirms
+the selection, the public Post witnesses, and the thread home's position. A changed source or an unavailable read
+requires a retry. Reply pages and reaction or activity projections supply no status authority.
+
 ### Public review discovery
 
 `createReviewDiscoverySource` exports the Search producer contract: `ReviewDiscoverySource`, `IndexedReview`,

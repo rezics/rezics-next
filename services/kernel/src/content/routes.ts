@@ -1665,6 +1665,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             return {
               pinnedThreads: [...page.pinnedThreads] as ThreadView[],
               threads: [...page.entries] as ThreadView[],
+              ...(page.questions === undefined ? {} : { questions: [...page.questions] }),
               next: page.nextCursor,
               rankRefreshedAt: page.rankRefreshedAt,
             };
@@ -1711,6 +1712,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             for (const anchor of page.anchors) session.record(sessionComponent(anchor));
             const response = {
               ...page,
+              ...(page.questions === undefined ? {} : { questions: [...page.questions] }),
               pinnedThreads: page.pinnedThreads.map((card) => ({
                 ...card,
                 media: {
