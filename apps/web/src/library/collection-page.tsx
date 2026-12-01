@@ -1,11 +1,10 @@
 import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collection-applications';
 import { cn } from '@rezics/ui/utils';
-import { CollectionLayoutSelect } from './collection-layout-select';
+import { CollectionReadingToolbar } from './collection-reading-toolbar';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionEditReview } from './showcase-collection/edit-review';
 import { collectionComparisonHref } from './collection-comparison/model';
-import { FilteredLibraryRemovalControl } from './bulk-filtered-library-removal-view';
-import { CollectionFilteredStatus } from './bulk-filtered-status-view';
+import { CollectionFilteredActions } from './collection-filtered-actions';
 import { collectionTextIssue } from './collection-text-input';
 import {
   batchRemoveCollectionMembers,
@@ -93,7 +92,6 @@ import {
   collectionViewerHasPersonalAction,
   collectionViewerProjection,
 } from './collection-viewer/model';
-import { BulkFilteredAdd } from './bulk-filtered-add-view';
 import {
   BulkOccurrenceRemoveJourney,
   bulkOccurrenceRemoveRestoreAvailable,
@@ -1780,7 +1778,11 @@ function CollectionPageLifetime({
         ) : null}
 
         {!editing ? (
-          <div data-slot="collection-toolbar" className="flex min-w-0 items-center justify-between gap-2">
+          <CollectionReadingToolbar
+            value={layout}
+            href={(next) => collectionViewAddress(page.id, next, cursor, search)}
+            onValueChange={onLayoutChange}
+          >
             {page.filterProperties && page.filterParams ? (
               <CollectionFilters
                 id={page.id}
@@ -1791,12 +1793,7 @@ function CollectionPageLifetime({
                 viewerKey={session.state === 'signed-in' ? (session.subject ?? 'signed-in') : 'anonymous'}
               />
             ) : null}
-            <CollectionLayoutSelect
-              value={layout}
-              href={(next) => collectionViewAddress(page.id, next, cursor, search)}
-              onValueChange={onLayoutChange}
-            />
-          </div>
+          </CollectionReadingToolbar>
         ) : null}
         <CollectionFilterFeedback
           id={page.id}
@@ -2504,29 +2501,13 @@ function CollectionPageLifetime({
             actions={
               <>
                 {filteredOccurrenceActions}
-                <BulkFilteredAdd
-                  source={{ id: page.id, ...(page.filter === undefined ? {} : { filter: page.filter }) }}
-                  address={JSON.stringify([page.id, cursor, search, queryKey])}
-                  disabled={
-                    page.filterStatus !== undefined ||
-                    (page.filterIgnored?.length ?? 0) > 0 ||
-                    (page.memberState ?? 'ready') !== 'ready'
-                  }
-                  isCurrent={() => admission.retained() && (sourceCurrent?.() ?? true)}
-                />
-                <FilteredLibraryRemovalControl
-                  source={{ id: page.id, ...(page.filter === undefined ? {} : { filter: page.filter }) }}
-                  boundary={JSON.stringify([page.visibility, cursor, search, queryKey])}
-                  eligible={
-                    (page.memberState ?? 'ready') === 'ready' && !page.filterStatus && !page.filterIgnored?.length
-                  }
-                  isCurrent={() => isCurrent()}
-                />
-                <CollectionFilteredStatus
+                <CollectionFilteredActions
                   page={page}
                   address={JSON.stringify([page.id, cursor, search, queryKey])}
-                  ready={(page.memberState ?? 'ready') === 'ready'}
+                  removalBoundary={JSON.stringify([page.visibility, cursor, search, queryKey])}
+                  readReady={readPageReady}
                   isCurrent={() => admission.retained() && (sourceCurrent?.() ?? true)}
+                  isRemovalCurrent={() => isCurrent()}
                 />
               </>
             }
