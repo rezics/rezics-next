@@ -7,6 +7,7 @@ import { validateRequestSourceSnapshot } from '../../src/search/request-source-s
 import { subjectPartition, type IndexedSubject } from '../../src/search/source.ts';
 import { holdsCurrentStatements } from '../../src/search/current-leaf.ts';
 import { compileCurrentFilter } from '../../src/search/current-filter-plan.ts';
+import { isPointQuantity } from '../../src/semantic/search-quantity.ts';
 
 const property = 'schema:datePublished';
 const native = (time: string, precision: number) => ({
@@ -145,6 +146,13 @@ test('uncertain quantity qualifiers preserve negation only for the matching stat
       qualifiers: [{ property: qualifier, range: { unit: '2', gte: 1 } }],
     }),
   ).toBe(false);
+});
+
+test('raw Work Context amounts keep exact decimal strings only for point quantities', () => {
+  const amount = '+1.0000000000000001';
+  expect(isPointQuantity(amount, {})).toBe(true);
+  expect(isPointQuantity(amount, { lowerBound: amount + '0', upperBound: amount })).toBe(true);
+  expect(isPointQuantity(amount, { lowerBound: '+1', upperBound: '+1.5' })).toBe(false);
 });
 
 test('precise compilation needs active physical identity and complete unique population in every pool', async () => {

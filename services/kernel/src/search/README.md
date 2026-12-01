@@ -2592,6 +2592,7 @@ Every item retains `statementId`, `sourceId`, `direction: outgoing`, `property: 
 statement, with independent empty/unsupported/unavailable states. Values distinguish `somevalue`, `novalue`,
 `unsupported`, and `value`. Actual values are `item` (asserted `originalId`, current terminal `id`, Type identity and labels), `text`, exact
 signed-decimal `quantity` (string `amount` and `unit`), or Gregorian `time` (`year`, optional `month`, optional `day`).
+Quantity bounds must denote the same point as the stored amount. A range is unsupported in this wire projection.
 Missing calendar components are precision; unsupported calendars are explicitly unsupported. No credited name or
 role is borrowed from another credit. The property's identity is the role: contributor stays contributor.
 Associations are only the stored forward statement, with the actual target Type; inverse links are never inferred.

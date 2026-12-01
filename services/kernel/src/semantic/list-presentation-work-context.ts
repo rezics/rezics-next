@@ -6,6 +6,7 @@ import {
 } from '@rezics/definitions';
 import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
 import { readNativeCalendarDate } from '@rezics/filter';
+import { isPointQuantity } from './search-quantity.ts';
 import type {
   CopyWorkSearchEvidencePort,
   CopyWorkWorkContext,
@@ -154,7 +155,8 @@ function valueOf(raw: unknown, property: string, release: Release, evidence: Cop
         typeof content.unit === 'string' &&
         /^[+-](?:0|[1-9]\d*)(?:\.\d+)?$/.test(content.amount) &&
         content.amount.length <= 256 &&
-        content.unit.length <= 256
+        content.unit.length <= 256 &&
+        isPointQuantity(content.amount, content)
         ? { state: 'value', kind: 'quantity', amount: content.amount, unit: content.unit }
         : { state: 'unsupported' };
     default:
