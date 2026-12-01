@@ -9,3 +9,10 @@ export class IdentityEpochStoreError extends Error {
     super(detail);
   }
 }
+
+/** A native Library turn committed work without completing the fixed participant. */
+export class LibraryIdentityWorkAdvanced extends IdentityEpochStoreError {
+  constructor(detail: string) {
+    super('identity_epoch_unavailable', detail);
+  }
+}

@@ -905,6 +905,16 @@ async function advanceNativePlan(
           transactionId,
           next.version,
         ]);
+        if (metadata.createdAt === null)
+          await tx.query(libraryIdentitySQL.receiveScope, [
+            home,
+            input.job.jobId,
+            input.job.epoch.toString(),
+            s.route,
+            s.collectionId,
+            s.accountId,
+            locked.plan_key,
+          ]);
       });
     }
     return { value: driver === 'done' ? ('sealed' as const) : ('pending' as const), events: [event(input.job)] };

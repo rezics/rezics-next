@@ -87,6 +87,7 @@ function dimension(env: Environment, key: string, fallback: number, maximum: num
 export function readIdentitySourceMaintenanceConfig(
   env: Environment,
   independentSearchWriter = false,
+  independentLibraryReceiver = false,
 ): IdentitySourceMaintenanceConfig {
   // The independent writer can assemble or revalidate eight selected values in an owned turn.
   // Per key: seven disclosure/selection points, four provenance points and one source fence.
@@ -96,6 +97,9 @@ export function readIdentitySourceMaintenanceConfig(
     : 0;
   const points = libraryDefaults.NATIVE_POINTS + additionalPoints;
   const seeks = libraryDefaults.EMPTY_SEEKS + additionalPoints;
+  // One Library turn can verify a manifest page and then adopt it, or verify
+  // that page and its final seal. Each verification charges 1 + 16 + 2 metadata rows.
+  const libraryMetadataRows = independentLibraryReceiver ? 38 : libraryDefaults.IDENTITY_METADATA_ROWS;
   return Object.freeze({
     native: Object.freeze({
       rows: dimension(env, 'NATIVE_ROWS', nativeDefaults.ROWS, nativeDefaults.ROWS),
@@ -106,7 +110,10 @@ export function readIdentitySourceMaintenanceConfig(
     }),
     library: Object.freeze({
       candidateKeys: dimension(env, 'LIBRARY_CANDIDATE_KEYS', libraryDefaults.CANDIDATE_KEYS, 1),
-      identityMetadataRows: dimension(env, 'LIBRARY_IDENTITY_METADATA_ROWS', libraryDefaults.IDENTITY_METADATA_ROWS, 0),
+      identityMetadataRows:
+        env[`${prefix}LIBRARY_IDENTITY_METADATA_ROWS`] === undefined
+          ? libraryMetadataRows
+          : dimension(env, 'LIBRARY_IDENTITY_METADATA_ROWS', 0, libraryMetadataRows),
       nativeRows: dimension(env, 'LIBRARY_NATIVE_ROWS', libraryDefaults.NATIVE_ROWS, 8192),
       nativePoints: dimension(env, 'LIBRARY_NATIVE_POINTS', points, points),
       witnessKeys: dimension(env, 'LIBRARY_WITNESS_KEYS', libraryDefaults.WITNESS_KEYS, 1),

@@ -975,6 +975,7 @@ function endCaptureRequest(entry: Json | undefined, response: Response, value: J
   Object.assign(entry, {
     status: response.status,
     response: captureResponse(value),
+    locationPresent: response.headers.has('location'),
     result: 'responded',
     elapsedMs: Date.now() - Date.parse(String(entry.startedAt)),
     // Native Auth deliberately omits request context from its diagnostic stream.
