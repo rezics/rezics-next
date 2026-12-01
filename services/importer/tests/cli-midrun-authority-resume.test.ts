@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
-import { ImportSession } from '../src/import-session.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
 
 // Local protocol proof only: the frozen kernel test owns real Auth/Access/worker acceptance.
 test('CLI denial closes handles and retains prepared writes and baseline for a sealed resume', async () => {

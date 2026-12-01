@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import type { KernelClient, ReviewedPersonMerge } from '@rezics/client';
-import { createImportTransport, importCommandPages, ImportTransportError } from '../src/import-client.ts';
-import { CredentialServiceError } from '../src/credentials.ts';
-import { formatSeedError } from '../src/seed-cli.ts';
+import { createImportTransport, importCommandPages, ImportTransportError } from '../src/api/import-client.ts';
+import { CredentialServiceError } from '../src/api/credentials.ts';
+import { formatSeedError } from '../src/dev-fixtures/seed/seed-cli.ts';
 import type {
   ClassificationAssociation,
   ImportSourceClassificationPutResult,
   ImportSourceClassificationClearResult,
-} from '../src/import-contract.ts';
+} from '../src/api/import-contract.ts';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Assert<T extends true> = T;

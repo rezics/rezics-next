@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/bangumi';
-import { emptyCrossMediaPlan, seedCrossMedia, type CrossMediaPort } from '../src/cross-media-seed.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { emptyCrossMediaPlan, seedCrossMedia, type CrossMediaPort } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import {
   bangumiGameEnvironmentReferenceKey,
   createShowcaseBangumiGameEnvironmentLookup,
-} from '../src/showcase-bangumi-game-environment.ts';
+} from '../src/dev-fixtures/showcase/bangumi/showcase-bangumi-game-environment.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { Importer } from '../src/importer.ts';
+import { Importer } from '../src/runtime/importer.ts';
 
 const targetId = 990401;
 /** Authored Game infobox; not an observation of a public Bangumi record. */

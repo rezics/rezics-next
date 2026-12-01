@@ -8,8 +8,8 @@ import { decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import type { BatchCommand, BatchWriteRequest } from '@rezics/definitions/bulk';
 import { converter_revision as bangumiRevision } from '../../../../packages/conversion/src/bangumi.ts';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
+import { IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { identitySupport } from './identity-fixture.ts';
 

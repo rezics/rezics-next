@@ -2,8 +2,8 @@ import { createPublicKey, randomUUID, verify } from 'node:crypto';
 import { resolve } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli, type ImportCliObserver } from '../src/cli.ts';
-import { IMPORTER_SCOPES } from '../src/credentials.ts';
-import { MAX_IMPORT_BODY_BYTES, MAX_IMPORT_DEADLINE_MS, MAX_IMPORT_RESPONSE_BYTES } from '../src/import-fetch.ts';
+import { IMPORTER_SCOPES } from '../src/api/credentials.ts';
+import { MAX_IMPORT_BODY_BYTES, MAX_IMPORT_DEADLINE_MS, MAX_IMPORT_RESPONSE_BYTES } from '../src/api/import-fetch.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import type {
   ApiRequestObservation,

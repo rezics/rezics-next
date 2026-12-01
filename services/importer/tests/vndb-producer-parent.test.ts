@@ -10,7 +10,7 @@ import {
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import { vndbReleasePortFixture } from './support/vndb-release.ts';
 
@@ -201,15 +201,7 @@ test('authored COPY headers feed the production dump reader and sealed parent re
       staff_extlinks: ['id\tlink', ''],
       vn_extlinks: ['id\tlink', ''],
     };
-    const needed = [
-      'anime',
-      'staff',
-      'staff_alias',
-      'vn_anime',
-      'vn_relations',
-      'vn_seiyuu',
-      'vn_staff',
-    ];
+    const needed = ['anime', 'staff', 'staff_alias', 'vn_anime', 'vn_relations', 'vn_seiyuu', 'vn_staff'];
     for (const name of needed) files[name] ??= ['id', ''];
     for (const [name, [header, body]] of Object.entries(files)) {
       await writeFile(join(vndb, `${name}.header`), `${header}\n`);

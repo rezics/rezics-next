@@ -3,8 +3,8 @@ import { expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { InspectionStore } from '../src/inspection-store.ts';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
+import { InspectionStore } from '../src/ops/inspection/inspection-store.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { runImportCli } from '../src/cli.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');

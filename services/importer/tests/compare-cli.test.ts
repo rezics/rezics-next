@@ -1,12 +1,12 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { editionPageCountDiffers, projectPageCountSelection } from '../src/plan-edition-review.ts';
+import { editionPageCountDiffers, projectPageCountSelection } from '../src/ops/planning/plan-edition-review.ts';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { parseCompareArgs, runCompareCli } from '../src/compare-cli.ts';
-import { DumpPreview } from '../src/dump-preview.ts';
+import { parseCompareArgs, runCompareCli } from '../src/ops/planning/compare-cli.ts';
+import { DumpPreview } from '../src/ops/planning/dump-preview.ts';
 
 const fixture = (path: string) => new URL(`../../../specs/fixtures/imports/${path}`, import.meta.url);
 

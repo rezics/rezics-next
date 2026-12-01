@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { BrowserContext } from 'playwright';
-import { grantOrdinaryOwnerActions } from '../../../../services/importer/src/ordinary-owner-grants.ts';
+import { grantOrdinaryOwnerActions } from '../../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
 import {
   communityOwnerActions,
   seedCommunityEntities,

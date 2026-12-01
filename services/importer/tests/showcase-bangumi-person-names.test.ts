@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { convertCrossMediaEntity } from '../../../packages/conversion/src/cross-media-entities.ts';
 import { developmentShowcaseSelection } from '../../../scripts/datasets/cross-media-seed.ts';
-import { emptyCrossMediaPlan } from '../src/cross-media-seed.ts';
-import { acquireBangumiPersonCareerSources } from '../src/showcase-bangumi-careers.ts';
-import { acquireBangumiCoverSources } from '../src/showcase-media.ts';
-import { ShowcaseJournal } from '../src/showcase-publication.ts';
+import { emptyCrossMediaPlan } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { acquireBangumiPersonCareerSources } from '../src/dev-fixtures/showcase/bangumi/showcase-bangumi-careers.ts';
+import { acquireBangumiCoverSources } from '../src/dev-fixtures/showcase/showcase-media.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
 
 const evidence = JSON.parse(
   await readFile(new URL('../../../specs/fixtures/imports/bangumi/person-names.json', import.meta.url), 'utf8'),

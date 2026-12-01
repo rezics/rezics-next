@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { converter_revision } from '@rezics/conversion/cross-media-entities';
-import { CrossMediaDumpFiles } from '../src/cross-media-seed.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { planVndbReleaseLanguage } from '../src/vndb-release-language.ts';
+import { CrossMediaDumpFiles } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { planVndbReleaseLanguage } from '../src/dev-fixtures/showcase/vndb/vndb-release-language.ts';
 import { vndbReleasePortFixture } from './support/vndb-release.ts';
-import { importVndbReleaseLanguage } from '../src/selected-import.ts';
+import { importVndbReleaseLanguage } from '../src/dev-fixtures/seed/selected-import.ts';
 
 /** Authored COPY tables. These are not observed public dump evidence. */
 async function authoredCopy(

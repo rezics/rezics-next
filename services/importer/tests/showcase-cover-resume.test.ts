@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { convertBangumi } from '@rezics/conversion/bangumi';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
-import { resumeSelectedCover } from '../src/cross-media-covers.ts';
-import { createMediaResolver } from '../src/media-resolver.ts';
-import { RecordBindings } from '../src/record-bindings.ts';
+import { resumeSelectedCover } from '../src/dev-fixtures/seed/cross-media-covers.ts';
+import { createMediaResolver } from '../src/runtime/media-resolver.ts';
+import { RecordBindings } from '../src/runtime/record-bindings.ts';
 
 test('unchanged selected cover recovers its original receipt across a rejected replacement', async () => {
   const db = new Database(':memory:');

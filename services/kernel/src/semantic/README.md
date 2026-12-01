@@ -597,6 +597,29 @@ Semantic writes use the route action and authority below. When the authority and
 
 `POST /v1/subjects` keeps that Global Context command anchor and advertises the same parent to `viewerActions` through `x-authority-resource-types: semantic.context` and `x-authority-resource-id` of the seeded Global Context. Created subject and revision resource types remain the command products. A type label or subject read does not grant creation.
 
+## External source update reports
+
+`POST /v1/subjects/:id/source-updates` records a contributor's report that an external record was modified on a
+given day. Supply the existing Subject ID, an exact public HTTP(S) evidence URL in `evidenceUrl`, a calendar-valid
+`sourceModifiedOn` in `YYYY-MM-DD` format, and the ordinary quoted `Idempotency-Key`. Kernel stores the URL
+as supplied and returns `201 {id, recordedAt}` with the server command time. The native write basis records the
+verified actor, client and any delegated requester. The existing Global `statement:propose` grant and current
+`subject:read` eligibility both apply before receipt lookup. The ordinary account-agent write restriction also
+applies. An authorized exact retry returns the original acknowledgement.
+
+`GET /v1/subjects/:id/source-updates` returns `{reports: [{id, evidenceUrl, sourceModifiedOn, recordedAt}]}` to a
+current `subject:read` reader. It examines up to 20 latest submissions in recorded-time and ID order and omits
+those whose reporter is fenced or inactive. Reporter identity stays in native authorship. The exact original Subject
+must remain visible and unredirected. Receipt, event and write basis use native account-erasure custody, and removal
+of the write basis removes the report. The response contains no freshness verdict and the report causes no
+catalogue revision, proposal, selection, polling or automatic action. A reader can use the evidence in an
+independent ordinary proposal.
+
+The report insertion and read address the Subject's home. The read uses one indexed Subject window and at most
+20 exact write-basis and Account probes, with one bounded snapshot. The write uses one native command, exact
+Subject authorization and one report, receipt and event. The mounted test exercises independent reporter and editor
+sessions, replay, revocation, withholding and rejection of invalid input.
+
 ## Identity references
 
 `readSubjectReference(pool: Pool, id: string, authorize: (client: PoolClient) => Promise<boolean>, requestDeadline?: number): Promise<{ id: string; component: SubjectComponent } | null>`

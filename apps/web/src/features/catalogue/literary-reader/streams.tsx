@@ -15,6 +15,7 @@ export function LiteraryStreams({
   definitions,
   locale,
   heading,
+  compact = false,
   stateFor,
   hrefFor,
   children,
@@ -24,64 +25,72 @@ export function LiteraryStreams({
   definitions: LiteraryDefinitions;
   locale: string;
   heading: string;
+  compact?: boolean;
   stateFor: (native: ProfileRelationWindow) => LiteraryState;
   hrefFor: (native: ProfileRelationWindow, current: boolean) => string;
   children: ReactNode;
 }) {
   const o = { locale: locale as never };
+  const navigation = (
+    <nav aria-label={heading}>
+      <ul className="grid min-w-0 gap-2 sm:grid-cols-2">
+        {candidates.map((native) => {
+          const property = definitions.properties[native.property];
+          const label = pageText(
+            native.direction === 'inverse' ? property?.relation?.inverseLabels : property?.labels,
+            locale,
+          );
+          const directionLabel =
+            native.direction === 'inverse'
+              ? m.literary_grain_direction_inverse({}, o)
+              : m.literary_grain_direction_forward({}, o);
+          const current =
+            active?.node === native.node &&
+            active.property === native.property &&
+            active.direction === native.direction;
+          const state = stateFor(native);
+          return (
+            <li
+              key={`${native.node}:${native.property}:${native.direction}`}
+              data-stream-node={native.node}
+              data-stream-property={native.property}
+              data-stream-direction={native.direction}
+              className="min-w-0 rounded-lg border border-border p-2"
+            >
+              <a
+                href={hrefFor(native, current)}
+                aria-current={current ? 'page' : undefined}
+                aria-label={`${m.literary_grain_stream_read({}, o)}: ${label.text}, ${directionLabel}`}
+                className={cn(style.link, 'w-full flex-wrap gap-x-3 gap-y-1', current && 'bg-muted text-foreground')}
+              >
+                <span lang={label.lang}>{label.text || m.subject_relations({}, o)}</span>
+                <span className="text-muted-foreground">{directionLabel}</span>
+                {current && <span className="text-foreground">{m.literary_grain_stream_selected({}, o)}</span>}
+              </a>
+              {state !== 'ready' && (
+                <div className="px-3 pt-1">
+                  <LiteraryStatus state={state} locale={locale} />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
   return (
     <section data-slot="literary-streams" className="min-w-0 space-y-5 sm:space-y-6" aria-label={heading}>
-      {candidates.length > 1 && (
-        <nav aria-label={heading}>
-          <ul className="grid min-w-0 gap-2 sm:grid-cols-2">
-            {candidates.map((native) => {
-              const property = definitions.properties[native.property];
-              const label = pageText(
-                native.direction === 'inverse' ? property?.relation?.inverseLabels : property?.labels,
-                locale,
-              );
-              const directionLabel =
-                native.direction === 'inverse'
-                  ? m.literary_grain_direction_inverse({}, o)
-                  : m.literary_grain_direction_forward({}, o);
-              const current =
-                active?.node === native.node &&
-                active.property === native.property &&
-                active.direction === native.direction;
-              const state = stateFor(native);
-              return (
-                <li
-                  key={`${native.node}:${native.property}:${native.direction}`}
-                  data-stream-node={native.node}
-                  data-stream-property={native.property}
-                  data-stream-direction={native.direction}
-                  className="min-w-0 rounded-lg border border-border p-2"
-                >
-                  <a
-                    href={hrefFor(native, current)}
-                    aria-current={current ? 'page' : undefined}
-                    aria-label={`${m.literary_grain_stream_read({}, o)}: ${label.text}, ${directionLabel}`}
-                    className={cn(
-                      style.link,
-                      'w-full flex-wrap gap-x-3 gap-y-1',
-                      current && 'bg-muted text-foreground',
-                    )}
-                  >
-                    <span lang={label.lang}>{label.text || m.subject_relations({}, o)}</span>
-                    <span className="text-muted-foreground">{directionLabel}</span>
-                    {current && <span className="text-foreground">{m.literary_grain_stream_selected({}, o)}</span>}
-                  </a>
-                  {state !== 'ready' && (
-                    <div className="px-3 pt-1">
-                      <LiteraryStatus state={state} locale={locale} />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      )}
+      {candidates.length > 1 &&
+        (compact ? (
+          <details>
+            <summary className="w-fit cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+              {m.subject_more_views({}, o)}
+            </summary>
+            <div className="pt-3">{navigation}</div>
+          </details>
+        ) : (
+          navigation
+        ))}
       {!candidates.length && (
         <p role="status" className={`${style.muted} py-2`}>
           {m.literary_reader_no_stream({}, o)}

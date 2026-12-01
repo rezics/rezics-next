@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { createImportTransport, ImportTransportError } from '../src/import-client.ts';
+import { createImportTransport, ImportTransportError } from '../src/api/import-client.ts';
 import { createImportPipelineDriver, type WriteSimulation } from './pipeline-driver.ts';
 
 async function fixture(

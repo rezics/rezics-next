@@ -1,7 +1,7 @@
-import { releasedReviewedVocabulary } from '../src/reviewed-vocabulary-port.ts';
+import { releasedReviewedVocabulary } from '../src/ops/review/reviewed-vocabulary-port.ts';
 import { expect, test } from 'bun:test';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import type { ReviewedCandidatePage, ReviewedSubjectRead } from '../src/import-client.ts';
+import type { ReviewedCandidatePage, ReviewedSubjectRead } from '../src/api/import-client.ts';
 import {
   bangumiGameSourceGenreReference,
   bangumiGameSourceGenreScheme,
@@ -13,9 +13,9 @@ import {
   parseBangumiGameGenreBindings,
   prepareShowcaseBangumiGameGenres,
   reviewedBangumiGameGenreBindings,
-} from '../src/showcase-bangumi-game-genres.ts';
-import { isUnavailableIdentifierResolution, type ImportIdentifierResolution } from '../src/importer.ts';
-import { createSelectedFamilySourceRegistration, createSourceRegistration } from '../src/source-registry.ts';
+} from '../src/dev-fixtures/showcase/bangumi/showcase-bangumi-game-genres.ts';
+import { isUnavailableIdentifierResolution, type ImportIdentifierResolution } from '../src/runtime/importer.ts';
+import { createSelectedFamilySourceRegistration, createSourceRegistration } from '../src/providers/source-registry.ts';
 import { reviewedStatementFixture } from './transport-driver.ts';
 
 const globalContext = '00000000-0000-8000-8000-000000000000';

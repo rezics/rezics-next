@@ -3,20 +3,20 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, statSync, rmSync } 
 import { join, resolve } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { parseStagingRetirementArgs } from '../src/staging-retirement-cli.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { parseStagingRetirementArgs } from '../src/ops/retention/staging-retirement-cli.ts';
 import {
   STAGING_RETIREMENT_DELETE_PHASES,
   applyStagingRetirementPlan,
   type StagingRetirementDeletePhase,
-} from '../src/staging-retirement.ts';
-import { captureFileIdentity } from '../src/staging-checkpoint.ts';
-import { RETENTION_LOCAL_MAINTENANCE } from '../src/retention.ts';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+} from '../src/ops/retention/staging-retirement.ts';
+import { captureFileIdentity } from '../src/runtime/staging-checkpoint.ts';
+import { RETENTION_LOCAL_MAINTENANCE } from '../src/ops/retention/retention.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { STAGING_RETIRED_GENERATION } from '../src/staging-checkpoint.ts';
+import { STAGING_RETIRED_GENERATION } from '../src/runtime/staging-checkpoint.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 const source = 'wikidata';

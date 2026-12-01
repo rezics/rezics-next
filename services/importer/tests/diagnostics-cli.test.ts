@@ -5,9 +5,9 @@ import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { Importer } from '../src/importer.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 
@@ -377,7 +377,7 @@ test('Open Library CLI quarantines one invalid ISBN and replays valid neighbours
               },
             },
           }),
-        fetch: (async () => {
+        fetch: (async (_input: Parameters<typeof fetch>[0]): Promise<Response> => {
           throw new Error('Local quarantine proof must not contact Auth or the API');
         }) as typeof fetch,
       });

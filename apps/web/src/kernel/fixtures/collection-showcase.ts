@@ -1,6 +1,7 @@
 import type { SubjectRead } from '@rezics/client';
 import type { CollectionMember } from '../../library/reads';
 import definitions from '../recorded/definitions-release.json';
+import { classicBooks, classicSummary, isClassicBookSubject } from './classic-books';
 
 /** An invented catalogue, shared by list envelopes and the ordinary Subject destinations. */
 export const reviewId = (value: number) => `0193c000-0000-7000-8000-${String(value).padStart(12, '0')}`;
@@ -25,11 +26,11 @@ export type ReviewItem = {
   type: ReviewType;
   labels: Record<string, string>;
   description: string;
-  creator?: (typeof reviewCreators)[number];
+  creator?: { id: string; label: string };
   creatorProperty?: 'schema:author' | 'schema:director';
   year?: number;
   words?: number;
-  genre: (typeof reviewGenres)[number];
+  genre?: (typeof reviewGenres)[number];
   art?: number;
   color: string;
 };
@@ -150,6 +151,16 @@ reviewBooks[0]!.labels.ja = '静かな港の地図帳';
 reviewBooks[0]!.labels['zh-Hant'] = '寧靜港灣的地圖集';
 reviewBooks[0]!.labels['zh-Hans'] = '宁静港湾的地图集';
 reviewBooks[6]!.labels.ja = '最後の潮の向こうからの手紙 — 名前と記憶と帰郷の年代記';
+
+export const classicCatalogueBooks: ReviewItem[] = classicBooks.map((work) => ({
+  id: work.id,
+  type: 'schema:Book',
+  labels: work.title,
+  description: work.synopsis.en ?? '',
+  creator: { id: work.author.id, label: work.author.label.en ?? '' },
+  year: work.year,
+  color: '#584231',
+}));
 
 export const reviewMedia: ReviewItem[] = [
   item(
@@ -273,11 +284,12 @@ export function reviewFacts(entry: ReviewItem): Facts {
     ];
   if (entry.year !== undefined) facts['schema:datePublished'] = [{ kind: 'time', year: entry.year }];
   if (entry.words !== undefined) facts['schema:wordCount'] = [{ kind: 'quantity', amount: entry.words, unit: '1' }];
-  facts['schema:genre'] = [{ kind: 'item', id: entry.genre.id, labels: { en: entry.genre.label } }];
+  if (entry.genre) facts['schema:genre'] = [{ kind: 'item', id: entry.genre.id, labels: { en: entry.genre.label } }];
   return facts;
 }
 
 export function reviewSummary(entry: ReviewItem, locale = 'en') {
+  if (isClassicBookSubject(entry.id)) return classicSummary(entry.id, locale);
   const language = entry.labels[locale] ? locale : 'en';
   return {
     id: entry.id,
@@ -357,7 +369,7 @@ export function reviewSubjectRead(id: string, locale = 'en'): SubjectRead | unde
     );
   if (entry?.words !== undefined)
     rows.push(statement('schema:wordCount', { amount: `+${entry.words}`, unit: '1' }, rows.length));
-  if (entry) rows.push(statement('schema:genre', entry.genre.id, rows.length));
+  if (entry?.genre) rows.push(statement('schema:genre', entry.genre.id, rows.length));
   const labels = entry?.labels ?? { en: reference!.label };
   const language = labels[locale] ? locale : 'en';
   return {

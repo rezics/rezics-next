@@ -10,8 +10,8 @@ import { converter_revision as olRevision } from '../../../../packages/conversio
 import { converter_revision as wdRevision } from '../../../../packages/conversion/src/wikidata.ts';
 import type { Statement, Subject } from '../../../../specs/semantic-driver.ts';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES, VNDB_IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
+import { IMPORTER_SCOPES, VNDB_IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 

@@ -4,16 +4,21 @@ import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { admitDumpCompression, decodeDumpBytes, parseDumpCompression } from '../src/compressed-dump.ts';
-import { DumpInputError, fileChunks, openDump, type DumpInputFailureIdentity } from '../src/dump-input.ts';
-import { readDump } from '../src/dumps.ts';
+import { admitDumpCompression, decodeDumpBytes, parseDumpCompression } from '../src/providers/dumps/compressed-dump.ts';
+import {
+  DumpInputError,
+  fileChunks,
+  openDump,
+  type DumpInputFailureIdentity,
+} from '../src/providers/dumps/dump-input.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
 import {
   createZstdDumpCounters,
   decodeZstdDumpChunks,
   probeZstdExecutable,
   resolveZstdExecutable,
   type ZstdSpawn,
-} from '../src/zstd-input.ts';
+} from '../src/providers/dumps/zstd-input.ts';
 
 const encode = (text: string) => new TextEncoder().encode(text);
 const fixture = fileURLToPath(new URL('./zstd-child-fixture.ts', import.meta.url));

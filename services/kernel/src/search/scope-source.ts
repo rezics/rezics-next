@@ -47,7 +47,7 @@ import type { PublicFilterSourceDefinition } from '../semantic/public-filter-sou
 import { ScopeWork, scopeAllowance, zeroScopeWork } from './scope-work.ts';
 import { evaluateScopeSubjects } from './scope-execution.ts';
 import { compileCurrentOwnerFilter, type CurrentOwnerFilterPlan } from './current-filter-plan.ts';
-import { discoveryIndexUuid, subjectGenerations, subjectIndexName } from './indices.ts';
+import { readCalendarPhysicalIndexUuid, subjectGenerations, subjectIndexName } from './indices.ts';
 import { searchSubjectHits } from './query.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import type { LeafOptions, LeafProgress, LeafWork } from '../semantic/scope-leaf-evidence.ts';
@@ -360,7 +360,8 @@ export function createSearchScopeSource({
     }
     if (!value.basis.nativeOwner) {
       work.consume({ ...zeroScopeWork(), statements: 1, nativePoints: 1 });
-      if ((await discoveryIndexUuid(client, value.basis.index, engineWork(work))) !== value.uuid) unavailable();
+      if ((await readCalendarPhysicalIndexUuid(client, value.basis.index, engineWork(work))) !== value.uuid)
+        unavailable();
     }
     await currentNativeWork();
   }
@@ -540,7 +541,7 @@ export function createSearchScopeSource({
     const index = subjectIndexName(prefix, request.generation);
     const target = async () => {
       work.consume({ ...zeroScopeWork(), statements: 1, nativePoints: 1 });
-      if ((await discoveryIndexUuid(client, index, engineWork(work))) !== request.indexUuid)
+      if ((await readCalendarPhysicalIndexUuid(client, index, engineWork(work))) !== request.indexUuid)
         throw new SearchOperationError('search_restart_required');
     };
     const readHits = async (ids: readonly string[], withText: boolean): Promise<readonly SearchHit[]> => {
@@ -991,7 +992,7 @@ export function createSearchScopeSource({
         const generation = generations.active;
         const index = subjectIndexName(prefix, generation);
         work.consume({ ...zeroScopeWork(), statements: 1, nativePoints: 1 });
-        const uuid = await discoveryIndexUuid(client, index, engineWork(work));
+        const uuid = await readCalendarPhysicalIndexUuid(client, index, engineWork(work));
         indexed = { generation, index, uuid };
       }
       const sort: SearchScopeOrder = structuredClone(options?.order ?? { kind: 'id' });

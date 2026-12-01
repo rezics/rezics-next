@@ -1,30 +1,37 @@
 import type { ApiRuntimeFailure } from './api-runtime-support.ts';
 import type { BatchReference } from '@rezics/definitions/bulk';
 import { expect, test } from 'bun:test';
-import { createImportTransport, type ReviewedCandidatePage } from '../../../importer/src/import-client.ts';
+import { createImportTransport, type ReviewedCandidatePage } from '../../../importer/src/api/import-client.ts';
 import { currentCandidates, fixtureFetch, valueContent } from './type-helpers.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { crossMediaAliases, planCrossMediaSeed, seedCrossMedia } from '../../../importer/src/cross-media-seed.ts';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
-import type { ShowcaseAssertion } from '../../../importer/src/showcase-contract.ts';
-import { relationSlot, statementOnPublicRead } from '../../../importer/src/showcase-current-reads.ts';
+import {
+  crossMediaAliases,
+  planCrossMediaSeed,
+  seedCrossMedia,
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
+import type { ShowcaseAssertion } from '../../../importer/src/dev-fixtures/showcase/showcase-contract.ts';
+import {
+  relationSlot,
+  statementOnPublicRead,
+} from '../../../importer/src/dev-fixtures/showcase/showcase-current-reads.ts';
 import {
   prepareShowcaseVndbCreditVocabulary,
   publishedShowcaseVndbCreditReferences,
-} from '../../../importer/src/showcase-vndb-credits.ts';
+} from '../../../importer/src/dev-fixtures/showcase/vndb/showcase-vndb-credits.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import {
   creditTypeTaxonomy,
   readCreditTypeBindingsDetailed,
   vndbStaffCreditConverterRevision,
-} from '../../../importer/src/vndb-staff-credits.ts';
+} from '../../../importer/src/dev-fixtures/showcase/vndb/vndb-staff-credits.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';

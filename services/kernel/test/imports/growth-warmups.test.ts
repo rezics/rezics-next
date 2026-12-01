@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { RunStore } from '../../../importer/src/run-store.ts';
+import { RunStore } from '../../../importer/src/runtime/run-store.ts';
 import { createGrowthLedgerPopulation } from './growth-ledger-population.ts';
 
 test('growth seeds unrelated keys and history in the measured source without replacing its active run', () => {

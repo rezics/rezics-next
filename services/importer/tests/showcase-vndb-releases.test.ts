@@ -12,25 +12,29 @@ import {
   vndbReleasePlatformSchemeUri,
   vndbReleasePlatformTaxonomy,
 } from '@rezics/conversion/support';
-import { planCrossMediaSeed, type CrossMediaPort, type CrossMediaTables } from '../src/cross-media-seed.ts';
+import {
+  planCrossMediaSeed,
+  type CrossMediaPort,
+  type CrossMediaTables,
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import {
   developmentStatusConceptUri,
   developmentStatusSchemeUri,
   developmentStatusTaxonomy,
-} from '../src/vndb-release-fidelity.ts';
+} from '../src/dev-fixtures/showcase/vndb/vndb-release-fidelity.ts';
 import {
   catalogueVndbReleaseGroups,
   composeShowcaseVndbReleaseContext,
   groupsFromVndbReleaseBindings,
   prepareShowcaseVndbReleaseClassifications,
   sameShowcaseVndbReleaseClassifications,
-} from '../src/showcase-vndb-releases.ts';
-import { captureShowcaseCommands, ShowcaseJournal } from '../src/showcase-publication.ts';
-import { createImportTransport, ImportTransportError } from '../src/import-client.ts';
-import { planVndbReleasePlatforms } from '../src/vndb-release-platforms.ts';
+} from '../src/dev-fixtures/showcase/vndb/showcase-vndb-releases.ts';
+import { captureShowcaseCommands, ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
+import { createImportTransport, ImportTransportError } from '../src/api/import-client.ts';
+import { planVndbReleasePlatforms } from '../src/dev-fixtures/showcase/vndb/vndb-release-platforms.ts';
 import { vndbReleasePortFixture } from './support/vndb-release.ts';
 import { sourceObservationFixture } from './transport-driver.ts';
-import { seedShowcaseVndbReleases } from '../src/selected-import.ts';
+import { seedShowcaseVndbReleases } from '../src/dev-fixtures/seed/selected-import.ts';
 
 type Row = Record<string, unknown>;
 

@@ -1,5 +1,9 @@
-import { emptyCrossMediaPlan, type CrossMediaPort, type CrossMediaTables } from '../src/showcase-contract.ts';
-import { seedShowcaseVndbReleases } from '../src/selected-import.ts';
+import {
+  emptyCrossMediaPlan,
+  type CrossMediaPort,
+  type CrossMediaTables,
+} from '../src/dev-fixtures/showcase/showcase-contract.ts';
+import { seedShowcaseVndbReleases } from '../src/dev-fixtures/seed/selected-import.ts';
 
 /** A single selected work for publication tests that start after family selection. */
 export async function seedVndbPublicationFixture(path: string, port: CrossMediaPort) {

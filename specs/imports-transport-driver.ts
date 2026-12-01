@@ -1,7 +1,7 @@
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import type { BatchWriteRequest, BatchWriteResult, FieldGroup } from '@rezics/definitions/bulk';
 import type { MediaImportRequest, MediaImportStatus } from '@rezics/definitions/media-import';
-import { createImportFetch } from '../services/importer/src/import-fetch';
+import { createImportFetch } from '../services/importer/src/api/import-fetch';
 
 /** Observations of public client operations, not a second portable wire schema. */
 export interface ImportTransport {

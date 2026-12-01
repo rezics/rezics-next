@@ -6,7 +6,7 @@ import {
   type CountedCheck,
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
-import { RecordStore } from '../src/record-store';
+import { RecordStore } from '../src/runtime/record-store';
 import { createSqliteProbe } from './support/sqlite-growth';
 
 test('SQLite probe counts executed rows and statements and rejects growing scans', () => {

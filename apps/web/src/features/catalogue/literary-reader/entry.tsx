@@ -54,6 +54,7 @@ export function LiteraryReaderEntry({
   selectedStreamProperty,
   selectedStreamDirection,
   viewer = null,
+  compactContents = false,
 }: {
   work: Subject;
   related?: Related;
@@ -73,6 +74,7 @@ export function LiteraryReaderEntry({
   selectedStreamProperty?: string | undefined;
   selectedStreamDirection?: 'forward' | 'inverse' | undefined;
   viewer?: string | null;
+  compactContents?: boolean;
 }) {
   const overview = useOverview('');
   const value = overview?.value;
@@ -349,6 +351,7 @@ export function LiteraryReaderEntry({
       locale={locale}
       view={presentationView}
       composed={matching === true}
+      compactContents={compactContents}
       editionHref={editionHref ?? undefined}
       factsHref={factsHref ?? undefined}
       retired={readingRetired}
@@ -516,6 +519,7 @@ export function LiteraryReaderEntry({
                       previousHref={previousHref}
                       continued={view !== 'overview' && continuation?.node === native.node}
                       showVolumeGaps={grain === 'series'}
+                      compact={compactContents}
                     />
                   );
                 };
@@ -527,6 +531,7 @@ export function LiteraryReaderEntry({
                     definitions={definitions}
                     locale={locale}
                     heading={heading}
+                    compact={compactContents}
                     stateFor={windowState}
                     hrefFor={(native, current) =>
                       addressFor(native, routeFor(native), current, current ? currentFocus : undefined)

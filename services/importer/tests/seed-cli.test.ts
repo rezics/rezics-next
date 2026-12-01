@@ -1,11 +1,14 @@
 import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { createHash } from 'node:crypto';
-import { ImportTransportError } from '../src/import-client.ts';
-import { Importer } from '../src/importer.ts';
-import { formatSeedError, SeedFinalization, seedImportRunFailure } from '../src/seed-cli.ts';
-import { formatSeedFailure, remainingRequestFromPreparedCommand } from '../src/seed-remaining-request.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { formatSeedError, SeedFinalization, seedImportRunFailure } from '../src/dev-fixtures/seed/seed-cli.ts';
+import {
+  formatSeedFailure,
+  remainingRequestFromPreparedCommand,
+} from '../src/dev-fixtures/seed/seed-remaining-request.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 test('seed phase wrappers retain the transport classifier, actual failure phase and private cause', () => {

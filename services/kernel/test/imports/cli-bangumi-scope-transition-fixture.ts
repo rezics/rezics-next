@@ -7,8 +7,8 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { BatchCommand, BatchStatement, Source } from '@rezics/definitions/bulk';
 import { converter_revision } from '../../../../packages/conversion/src/bangumi.ts';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
+import { IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -169,7 +169,7 @@ export async function runJourney() {
             converterRevisions.push(registration.converter_revision);
             expect(registration.source).toBe('bangumi');
             expect(converterModule).toBe(import.meta.resolve('../../../../packages/conversion/src/bangumi.ts'));
-            expect(decoderModule).toBe(import.meta.resolve('../../../importer/src/dumps.ts'));
+            expect(decoderModule).toBe(import.meta.resolve('../../../importer/src/providers/dumps/dumps.ts'));
             const store = importer.session.store;
             const seal = store.seal.bind(store);
             store.seal = (run, request) => {

@@ -13,6 +13,7 @@ import { WorkFranchiseReading } from '../../features/pages/showcase-work';
 import { SubjectFrame, SubjectViewPage } from '../../features/pages/subject-frame';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { SubjectLibraryLeaf } from '../../features/pages/subject-library-leaf';
+import { subjectBody } from '../../features/pages/subject-read';
 import { subjectTabs } from '../../features/pages/views';
 import {
   subjectCanonicalQuery,
@@ -290,6 +291,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       reader,
       view,
       page: loaded.page,
+      detailIdentity: view === 'contents' || view === 'editions' ? subjectBody(loaded.overview) : undefined,
       communityQueryKey: communityQuery.queryKey,
       shareCard: loaded.shareCard,
       type: typeData,
@@ -338,6 +340,7 @@ function SubjectViewRoute() {
     relations,
     reader: initialReader,
     page,
+    detailIdentity,
     verification,
     communityQueryKey,
   } = Route.useLoaderData();
@@ -377,6 +380,7 @@ function SubjectViewRoute() {
     <SubjectViewPage
       communityQueryKey={communityQueryKey}
       page={page}
+      detailIdentity={detailIdentity}
       currentHref={currentHref}
       readingAdmission={JSON.stringify([browserSession.state, browserSession.subject, browserSession.csrfToken])}
       selectedNode={node}

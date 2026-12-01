@@ -11,7 +11,7 @@ import type { MediaImportAccepted, MediaImportRequest } from '@rezics/definition
 import { bundledRelease, bundledDigest } from '@rezics/definitions/bundled';
 import { converter_revision } from '../../../../packages/conversion/src/open-library.ts';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import type { RecordRow } from '../../../importer/src/record-store.ts';
+import type { RecordRow } from '../../../importer/src/runtime/record-store.ts';
 import type { Subject } from '../../../../specs/semantic-driver.ts';
 import { CONTENT_WORKFLOWS } from '../../src/content/work-contract.ts';
 import type { CandidateObservation, CandidatePageResult } from '../../src/semantic/candidate-contract.ts';

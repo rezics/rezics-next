@@ -1,9 +1,12 @@
-import { runCrossMediaSeedCli, type CrossMediaSeedCliOptions } from '../../services/importer/src/cross-media-seed.ts';
+import {
+  runCrossMediaSeedCli,
+  type CrossMediaSeedCliOptions,
+} from '../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createKernelClient } from '@rezics/client';
-import { createAccountTokenProvider, IMPORTER_SCOPES } from '../../services/importer/src/credentials.ts';
-import { createImportTransport } from '../../services/importer/src/import-client.ts';
+import { createAccountTokenProvider, IMPORTER_SCOPES } from '../../services/importer/src/api/credentials.ts';
+import { createImportTransport } from '../../services/importer/src/api/import-client.ts';
 import {
   formatSeedFailure,
   mergeRemainingRequest,
@@ -11,42 +14,45 @@ import {
   remainingRequestFromTransport,
   seedBatchRemainingRequest,
   writeSeedRemainingRequest,
-} from '../../services/importer/src/seed-remaining-request.ts';
-import { createImportFetch } from '../../services/importer/src/import-fetch.ts';
+} from '../../services/importer/src/dev-fixtures/seed/seed-remaining-request.ts';
+import { createImportFetch } from '../../services/importer/src/api/import-fetch.ts';
 import {
   formatSeedReadinessError,
   SeedReadinessError,
   waitForKernelReadiness,
-} from '../../services/importer/src/seed-readiness.ts';
+} from '../../services/importer/src/dev-fixtures/seed/seed-readiness.ts';
 import {
   developmentPersonalListScopes,
   readShowcasePersonalListExport,
   seedShowcasePersonalList,
   type ShowcasePersonalListUpload,
-} from '../../services/importer/src/showcase-personal-list.ts';
+} from '../../services/importer/src/dev-fixtures/showcase/showcase-personal-list.ts';
 import {
   ReviewedCatalogueCommandError,
   formatReviewedCatalogueCommandError,
   seedReviewedCatalogue,
-} from '../../services/importer/src/reviewed-catalogue.ts';
+} from '../../services/importer/src/ops/review/reviewed-catalogue.ts';
 import {
   installReviewedCatalogueComposition,
   releasedReviewedVocabulary,
-} from '../../services/importer/src/showcase-cross-media.ts';
-import { createSeedDenialDiagnostics } from '../../services/importer/src/showcase-denial-diagnostics.ts';
+} from '../../services/importer/src/dev-fixtures/showcase/showcase-cross-media.ts';
+import { createSeedDenialDiagnostics } from '../../services/importer/src/dev-fixtures/showcase/showcase-denial-diagnostics.ts';
 import {
   formatSeedArtifactHandoff,
   formatSeedError,
   seedTransportError,
-} from '../../services/importer/src/seed-cli.ts';
+} from '../../services/importer/src/dev-fixtures/seed/seed-cli.ts';
 import {
   observeSeedPreparation,
   seedPreparationFailure,
   type EnterSeedPreparation,
-} from '../../services/importer/src/seed-preparation.ts';
+} from '../../services/importer/src/dev-fixtures/seed/seed-preparation.ts';
 import { fetchCrossMediaDumps, type CrossMediaDumpPaths } from './fetch-dumps.ts';
 import { releaseWalkFileCache } from '../walk-memory.ts';
-import { ShowcaseJournal, type ShowcasePublicationResult } from '../../services/importer/src/showcase-publication.ts';
+import {
+  ShowcaseJournal,
+  type ShowcasePublicationResult,
+} from '../../services/importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import {
   createDevelopmentShowcaseClient,
   DEVELOPMENT_SHOWCASE_SCOPES,

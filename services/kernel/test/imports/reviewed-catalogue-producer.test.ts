@@ -12,17 +12,17 @@ import {
   Importer,
   isUnavailableIdentifierResolution,
   type ImportIdentifierResolution,
-} from '../../../importer/src/importer.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
-import { createImportTransport } from '../../../importer/src/import-client.ts';
+} from '../../../importer/src/runtime/importer.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
+import { createImportTransport } from '../../../importer/src/api/import-client.ts';
 import {
   seedReviewedCatalogue,
   createReviewedCatalogueLookup,
   readReviewedBangumiBinding,
   reviewedCatalogueOwner,
   type ReviewedCataloguePort,
-} from '../../../importer/src/reviewed-catalogue.ts';
+} from '../../../importer/src/ops/review/reviewed-catalogue.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { statementSlotId } from '../../src/semantic/item.ts';

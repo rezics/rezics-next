@@ -7,4 +7,4 @@ export {
   type DevelopmentShowcaseContext,
   type DevelopmentShowcaseResult,
   type ShowcaseRequest,
-} from '../../services/importer/src/showcase-persona.ts';
+} from '../../services/importer/src/dev-fixtures/showcase/showcase-persona.ts';

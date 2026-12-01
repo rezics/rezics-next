@@ -58,7 +58,9 @@ export type FacetValue = {
     kind: 'code';
 } | ({
     kind: 'time';
-} & CalendarDate) | QuantityFacetValue;
+} & CalendarDate) | {
+    kind: 'time-unproven';
+} | QuantityFacetValue;
 /** One adopted statement value. The semantic source fills `facet` and `qualifiers`. */
 export type IndexedStatement = {
     property: string;

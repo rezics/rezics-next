@@ -6,22 +6,22 @@ import { join } from 'node:path';
 import type { BatchCommand, BatchStatement, BatchWriteResult } from '@rezics/definitions/bulk';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { bangumiRecordUrl } from '@rezics/conversion/cross-media-entities';
-import type { ReviewedSubjectRead } from '../src/import-client.ts';
-import { showcaseLimits } from '../src/showcase-contract.ts';
+import type { ReviewedSubjectRead } from '../src/api/import-client.ts';
+import { showcaseLimits } from '../src/dev-fixtures/showcase/showcase-contract.ts';
 import {
   crossMediaAliases,
   planCrossMediaSeed,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
-import { createPublicBulkClient } from '../src/public-bulk-client.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient } from '../src/api/public-bulk-client.ts';
 import {
   buildShowcaseManifest,
   showcaseStatementMatches,
   showcaseDigest,
   showcaseVocabularyExternalId,
   type ShowcaseVocabularyRequirement,
-} from '../src/showcase-manifest.ts';
+} from '../src/dev-fixtures/showcase/showcase-manifest.ts';
 import { sourceDigest, vndbPublicTagConceptUri, vndbPublicTagScheme } from '@rezics/conversion/support';
 import {
   captureShowcaseCommands,
@@ -36,13 +36,21 @@ import {
   sourceCitationMatchesRecord,
   ShowcaseJournal,
   type ShowcaseReviewPort,
-} from '../src/showcase-publication.ts';
-import { prepareShowcaseTagParentPublications, prepareShowcaseTags } from '../src/showcase-tags.ts';
-import { finalizeSeedResult, formatSeedArtifactHandoff, formatSeedError, SeedFinalization } from '../src/seed-cli.ts';
+} from '../src/dev-fixtures/showcase/showcase-publication.ts';
+import {
+  prepareShowcaseTagParentPublications,
+  prepareShowcaseTags,
+} from '../src/dev-fixtures/showcase/showcase-tags.ts';
+import {
+  finalizeSeedResult,
+  formatSeedArtifactHandoff,
+  formatSeedError,
+  SeedFinalization,
+} from '../src/dev-fixtures/seed/seed-cli.ts';
 
 import { seedVndbPublicationFixture } from './showcase-vndb-publication-fixture.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { seedShowcaseVndbReleases } from '../src/selected-import.ts';
+import { seedShowcaseVndbReleases } from '../src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = '00000000-0000-8000-8000-000000000000';
 const nativeDataType = (property: string) => bundledRelease.properties[property]!.datatype;
@@ -248,7 +256,9 @@ test('selected dump candidates publish exact intent, resume retryable steps, and
     const statements = Object.fromEntries(
       Object.entries(subject.statements).map(([property, rows]) => [
         property,
-        rows.map((row) => nativeRow(property, row)).filter((row) => typeof row.id !== 'string' || !rejected.has(row.id)),
+        rows
+          .map((row) => nativeRow(property, row))
+          .filter((row) => typeof row.id !== 'string' || !rejected.has(row.id)),
       ]),
     );
     if (/^[vr][1-9][0-9]*$/u.test(subject.sourceExternalId)) {
@@ -1964,24 +1974,23 @@ for (const siblingDecision of ['accepted', 'undecided'] as const) {
     const accepted = new Set<string>();
     type Selection = { candidate: string; rank: 'normal' | 'preferred' | 'deprecated' }[];
     const adopted = new Map<string, { head: number; selection: Selection }>();
-    const read = () =>
-      ({
-        subject: {
-          id: subjectId,
-          type: nativeType,
-          labels,
-          statements: Object.fromEntries(
-            [...adopted].map(([property, adoption]) => [
-              property,
-              adoption.selection.map(({ candidate, rank }) => ({
-                ...candidates.get(candidate)!.statement,
-                id: candidate,
-                rank,
-              })),
-            ]),
-          ),
-        },
-      });
+    const read = () => ({
+      subject: {
+        id: subjectId,
+        type: nativeType,
+        labels,
+        statements: Object.fromEntries(
+          [...adopted].map(([property, adoption]) => [
+            property,
+            adoption.selection.map(({ candidate, rank }) => ({
+              ...candidates.get(candidate)!.statement,
+              id: candidate,
+              rank,
+            })),
+          ]),
+        ),
+      },
+    });
     const metadata = sourceRecordMetadataFixture();
     const port = {
       async batch(request: { commands: readonly BatchCommand[] }): Promise<BatchWriteResult> {

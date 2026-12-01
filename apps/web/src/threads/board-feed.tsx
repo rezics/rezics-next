@@ -2,9 +2,10 @@ import { subjectCommunityVisitReturn } from '../features/pages/subject-visit-nav
 import { useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { FeedActionBar } from '../features/feed/action-bar';
+import { FeedActionBar, feedFeedbackEntries } from '../features/feed/action-bar';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { websiteSignInHref } from '../session/return-target';
 import { BoardSortNav, type BoardSort } from './board-sort';
 import { Byline, fullDateTime, timeText } from './byline';
 import { threadLocation, threadTitle } from './thread-href';
@@ -217,7 +218,20 @@ function ThreadCard({
             {...(reply ? { reply } : {})}
             replyUnavailable={!!openingCard && !reply}
             publicShareHref={canonicalHref}
-            overflow={<CopyDiscussionLink href={canonicalHref} />}
+            allowGuestOverflow
+            overflow={
+              <CopyDiscussionLink
+                href={canonicalHref}
+                extraEntries={
+                  signedIn
+                    ? []
+                    : [
+                        { type: 'link', label: m.report_action(), href: websiteSignInHref(canonicalHref) },
+                        ...feedFeedbackEntries(locale, false, canonicalHref),
+                      ]
+                }
+              />
+            }
           >
             {counts?.state === 'unavailable' ? (
               <span className="text-xs text-muted-foreground">{m.feed_action_votes_unavailable()}</span>

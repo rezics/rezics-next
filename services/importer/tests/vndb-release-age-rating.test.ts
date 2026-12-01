@@ -6,14 +6,21 @@ import { join } from 'node:path';
 import type { BatchCommand, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { SourceRecord } from '@rezics/conversion';
 import { convertCrossMediaEntity, converter_revision as entityRevision } from '@rezics/conversion/cross-media-entities';
-import { CrossMediaDumpFiles, crossMediaAliases, type CrossMediaPort } from '../src/cross-media-seed.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { Importer } from '../src/importer.ts';
-import type { ImportTransport, SourceRegistration } from '../src/import-contract.ts';
-import { planVndbReleaseFidelity, readVndbReleaseBindings } from '../src/vndb-release-fidelity.ts';
+import {
+  CrossMediaDumpFiles,
+  crossMediaAliases,
+  type CrossMediaPort,
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import type { ImportTransport, SourceRegistration } from '../src/api/import-contract.ts';
+import {
+  planVndbReleaseFidelity,
+  readVndbReleaseBindings,
+} from '../src/dev-fixtures/showcase/vndb/vndb-release-fidelity.ts';
 import { vndbReleaseReadbackFixture } from './support/vndb-release.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { importVndbReleaseFidelity } from '../src/selected-import.ts';
+import { importVndbReleaseFidelity } from '../src/dev-fixtures/seed/selected-import.ts';
 
 async function authoredCopy(directory: string, age = '15') {
   const db = join(directory, 'db');

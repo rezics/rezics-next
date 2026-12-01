@@ -5,12 +5,18 @@ import {
   reviewedVocabularyRevision,
   reviewedVocabularyScheme,
 } from '@rezics/definitions/reviewed-vocabulary';
-import { preflightReviewedCatalogue, reviewedCatalogueRevision } from '../src/reviewed-catalogue.ts';
-import { releasedReviewedVocabulary, reviewedSchemeIndex } from '../src/reviewed-vocabulary-port.ts';
-import { composeReviewedCatalogueHost, composeShowcaseVndbReleaseHost } from '../src/showcase-cross-media.ts';
-import { catalogueVndbReleaseGroups } from '../src/showcase-vndb-releases.ts';
-import { developmentStatusSchemeUri, developmentStatusTaxonomy } from '../src/vndb-release-fidelity.ts';
-import type { ReviewedCataloguePort } from '../src/reviewed-catalogue.ts';
+import { preflightReviewedCatalogue, reviewedCatalogueRevision } from '../src/ops/review/reviewed-catalogue.ts';
+import { releasedReviewedVocabulary, reviewedSchemeIndex } from '../src/ops/review/reviewed-vocabulary-port.ts';
+import {
+  composeReviewedCatalogueHost,
+  composeShowcaseVndbReleaseHost,
+} from '../src/dev-fixtures/showcase/showcase-cross-media.ts';
+import { catalogueVndbReleaseGroups } from '../src/dev-fixtures/showcase/vndb/showcase-vndb-releases.ts';
+import {
+  developmentStatusSchemeUri,
+  developmentStatusTaxonomy,
+} from '../src/dev-fixtures/showcase/vndb/vndb-release-fidelity.ts';
+import type { ReviewedCataloguePort } from '../src/ops/review/reviewed-catalogue.ts';
 
 test('released vocabulary is the complete inventory the catalogue preflight admits', () => {
   const vocabulary = releasedReviewedVocabulary();

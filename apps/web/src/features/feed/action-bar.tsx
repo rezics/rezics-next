@@ -71,6 +71,8 @@ export type FeedActionBarProps = {
   library?: { href: string } | { control: ReactNode } | undefined;
   /** Existing author/report menu. Its owner retains edit, erasure and report ceremonies. */
   overflow?: ReactNode;
+  /** The row's owner supplies a public-safe overflow for signed-out viewers. */
+  allowGuestOverflow?: boolean;
   /** Anonymous SSR has not yet observed the browser session; do not offer a stranger menu. */
   overflowPending?: boolean;
   /** Continue and other installed actions remain owned by the caller. */
@@ -366,6 +368,7 @@ function ActionVisit({
   publicShareHref,
   library,
   overflow,
+  allowGuestOverflow = false,
   overflowPending = false,
   children,
   layout = 'row',
@@ -447,8 +450,7 @@ function ActionVisit({
   const signIn = websiteSignInHref(href ?? `/${locale}`);
   const shareHref = publicShareHref ?? href;
   const available = origin?.isCurrent() ?? true;
-  // A detail host owns report admission for its exact thread or post, including guests.
-  const activeOverflow = layout === 'detail' || signedIn ? overflow : undefined;
+  const activeOverflow = layout === 'detail' || signedIn || allowGuestOverflow ? overflow : undefined;
   const shareLabel = <span className="sr-only sm:not-sr-only">{m.thread_reading_share({}, options)}</span>;
   const shareClass = actionClass;
 

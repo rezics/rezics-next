@@ -6,17 +6,17 @@ import {
   emptyCrossMediaPlan,
   crossMediaAliases,
   type CrossMediaSeedResult,
-} from '../../../importer/src/cross-media-seed.ts';
-import { prepareShowcaseTagParentPublications } from '../../../importer/src/showcase-tags.ts';
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { prepareShowcaseTagParentPublications } from '../../../importer/src/dev-fixtures/showcase/showcase-tags.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import {
   showcaseTagParentCommand,
   showcaseTagParentMetadata,
-} from '../../../importer/src/showcase-cross-provider-tags.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-cross-provider-tags.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openReviewedTagRuntime } from './reviewed-tag-runtime.ts';
 

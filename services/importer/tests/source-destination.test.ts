@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { ImportSession } from '../src/import-session.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
 import {
   evaluateAdmission,
   insertSourceDestination,
@@ -11,8 +11,8 @@ import {
   readSourceDestination,
   reviewSourceDestination,
   sourceHasHistory,
-} from '../src/source-destination.ts';
-import type { SourceProjection } from '../src/run-store.ts';
+} from '../src/runtime/source-destination.ts';
+import type { SourceProjection } from '../src/runtime/run-store.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 const originA = 'https://api.a.example';

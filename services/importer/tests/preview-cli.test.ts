@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { parsePreviewArgs, runPreviewCli } from '../src/preview-cli.ts';
+import { parsePreviewArgs, runPreviewCli } from '../src/ops/planning/preview-cli.ts';
 
 test('preview help is self-contained and rejects every import-only option', async () => {
   expect(parsePreviewArgs(['--help'])).toBe('help');

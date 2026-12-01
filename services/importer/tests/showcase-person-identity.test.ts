@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { ImportTransportError, type ReviewedSubjectRead } from '../src/import-client.ts';
+import { ImportTransportError, type ReviewedSubjectRead } from '../src/api/import-client.ts';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { bangumiVoiceDraft, deliverBangumiCreatorCredits } from '../src/bangumi-creator-credits.ts';
-import { CrossMediaGraph, type GraphEdgeDraft } from '../src/cross-media-bindings.ts';
+import {
+  bangumiVoiceDraft,
+  deliverBangumiCreatorCredits,
+} from '../src/dev-fixtures/showcase/bangumi/bangumi-creator-credits.ts';
+import { CrossMediaGraph, type GraphEdgeDraft } from '../src/dev-fixtures/seed/cross-media-bindings.ts';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import {
   observePersonIdentity,
@@ -11,16 +14,16 @@ import {
   readCombinedPersonCredits,
   recordCombinedPersonCredits,
   selectPersonReviewPair,
-} from '../src/showcase-person-identity.ts';
+} from '../src/dev-fixtures/showcase/showcase-person-identity.ts';
 import {
   crossMediaAliases,
   emptyCrossMediaPlan,
   seedCrossMedia,
   type CrossMediaPort,
-} from '../src/cross-media-seed.ts';
-import { buildShowcaseManifest } from '../src/showcase-manifest.ts';
-import { captureShowcaseCommands, ShowcaseJournal } from '../src/showcase-publication.ts';
-import { createPublicBulkClient, GLOBAL_CONTEXT } from '../src/public-bulk-client.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { buildShowcaseManifest } from '../src/dev-fixtures/showcase/showcase-manifest.ts';
+import { captureShowcaseCommands, ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
+import { createPublicBulkClient, GLOBAL_CONTEXT } from '../src/api/public-bulk-client.ts';
 import { reviewedStatementFixture, reviewedSubjectFixture, sourceRecordMetadataFixture } from './transport-driver.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -146,7 +149,7 @@ test('seed review keeps admitted source bytes and original bindings across canon
 });
 
 test('review and public reads follow native canonical redirects without changing source bindings or origins', async () => {
-  const { createImportTransport } = await import('../src/import-client.ts');
+  const { createImportTransport } = await import('../src/api/import-client.ts');
   const original = '00000000-0000-4000-8000-000000000008';
   const seen: Request[] = [];
   const native = read({ id: currentPersonId, type: 'schema:Person', statements: {} });
@@ -486,7 +489,7 @@ test('VNDB Person credits stay unresolved when the current exact provider identi
 });
 
 test('review transport keeps original source observations, decimal security revisions and exact uncertain retries', async () => {
-  const { createImportTransport, ImportTransportError } = await import('../src/import-client.ts');
+  const { createImportTransport, ImportTransportError } = await import('../src/api/import-client.ts');
   const original = '00000000-0000-4000-8000-000000000008';
   const other = '00000000-0000-4000-8000-000000000007';
   const endpoint = {
@@ -574,7 +577,7 @@ test('review transport keeps original source observations, decimal security revi
 });
 
 test('an identity observation for a followed endpoint cannot stand in for the reviewed original', async () => {
-  const { createImportTransport } = await import('../src/import-client.ts');
+  const { createImportTransport } = await import('../src/api/import-client.ts');
   const transport = createImportTransport({
     origin: 'https://kernel.import.test',
     tokenProvider: async () => 'token',

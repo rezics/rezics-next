@@ -1,14 +1,14 @@
-import { createImportTransport } from '../../../importer/src/import-client.ts';
-import type { ReviewedCandidatePage } from '../../../importer/src/import-client.ts';
+import { createImportTransport } from '../../../importer/src/api/import-client.ts';
+import type { ReviewedCandidatePage } from '../../../importer/src/api/import-client.ts';
 import type { BatchWriteRequest, BatchWriteResult, Source } from '@rezics/definitions/bulk';
 import type { PublicFilterDependency } from '../../src/semantic/public-filter-source-contract.ts';
-import { Importer, type ImporterOptions } from '../../../importer/src/importer.ts';
+import { Importer, type ImporterOptions } from '../../../importer/src/runtime/importer.ts';
 import {
   seedReviewedCatalogue,
   readReviewedBangumiBinding,
   createReviewedCatalogueLookup,
-} from '../../../importer/src/reviewed-catalogue.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+} from '../../../importer/src/ops/review/reviewed-catalogue.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import pinnedBangumi from '../../../../specs/fixtures/imports/bangumi/public-book-meta-tags.json';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

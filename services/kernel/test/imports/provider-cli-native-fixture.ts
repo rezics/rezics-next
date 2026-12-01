@@ -12,9 +12,9 @@ import type {
   Source,
 } from '@rezics/definitions/bulk';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
-import type { Seal } from '../../../importer/src/run-store.ts';
+import { IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
+import type { Seal } from '../../../importer/src/runtime/run-store.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -168,7 +168,7 @@ export async function openProviderCli(source: Exclude<SourceId, 'vndb'>, convert
                 `../../../../packages/conversion/src/${source === 'openlibrary' ? 'open-library' : source}.ts`,
               ),
             );
-            expect(decoderModule).toBe(import.meta.resolve('../../../importer/src/dumps.ts'));
+            expect(decoderModule).toBe(import.meta.resolve('../../../importer/src/providers/dumps/dumps.ts'));
             const store = importer.session.store;
             const seal = store.seal.bind(store);
             store.seal = (run, input) => {
@@ -358,6 +358,7 @@ export async function openProviderCli(source: Exclude<SourceId, 'vndb'>, convert
     }
     return {
       runtime,
+      api,
       state,
       editor,
       invoke,

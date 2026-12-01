@@ -504,7 +504,7 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
   );
   if (!selected) return null;
   const { facet, ...statement } = selected;
-  if (facet?.kind === 'quantity-unproven') return null;
+  if (facet?.kind === 'quantity-unproven' || facet?.kind === 'time-unproven') return null;
   if (release.properties[property]?.datatype === 'quantity' && facet?.kind !== 'quantity') return null;
   return facet ? { ...statement, facet } : statement;
 }

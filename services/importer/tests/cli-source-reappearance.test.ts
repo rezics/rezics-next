@@ -5,9 +5,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SourceId, SourceRecord } from '@rezics/conversion';
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { Importer } from '../src/importer.ts';
-import type { ImportTransport } from '../src/import-contract.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import type { ImportTransport } from '../src/api/import-contract.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 // Pure coordinator/SQLite proof with an explicit protocol double. This is not native CLI acceptance.
 function record(source: SourceId, index: number, version: number): SourceRecord {

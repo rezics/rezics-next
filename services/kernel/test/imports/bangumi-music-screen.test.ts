@@ -3,7 +3,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { converter_revision } from '../../../../packages/conversion/src/bangumi.ts';
 import type { Dump, Run } from '../../../../specs/imports-api-driver.ts';
 import type { Subject } from '../../../../specs/semantic-driver.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { openApiRuntime, type ApiRuntime } from './api-runtime.ts';
 import { openApiObserver } from './api-observer.ts';
 

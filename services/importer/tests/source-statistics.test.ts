@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SourceRecord } from '@rezics/conversion';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { Importer } from '../src/importer.ts';
-import type { Run } from '../src/run-store.ts';
-import type { ImportTransport } from '../src/import-contract.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import type { Run } from '../src/runtime/run-store.ts';
+import type { ImportTransport } from '../src/api/import-contract.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { createImportTransport } from './transport-driver.ts';
-import { formatSeedError, seedImportRunFailure, seedTransportError } from '../src/seed-cli.ts';
+import { formatSeedError, seedImportRunFailure, seedTransportError } from '../src/dev-fixtures/seed/seed-cli.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000101';
 
@@ -165,8 +165,13 @@ test('the production transport reads explicit empty, published and cleared canon
   });
   expect((await transport.readSourceObservationHead({ subjectId })).state).toBe('empty');
   const value = {
-    sourceRecordId: 'v123', count: 2, asOf: '2026-10-25', scale: { min: 1, max: 10 },
-    mean: 7, licence: 'ODbL-1.0', attribution: 'VNDB',
+    sourceRecordId: 'v123',
+    count: 2,
+    asOf: '2026-10-25',
+    scale: { min: 1, max: 10 },
+    mean: 7,
+    licence: 'ODbL-1.0',
+    attribution: 'VNDB',
   };
   observations.observe(subjectId, value);
   expect((await transport.readSourceObservationHead({ subjectId })).state).toBe('published');

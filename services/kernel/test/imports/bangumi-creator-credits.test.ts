@@ -8,7 +8,7 @@ import type { Source } from '@rezics/definitions/bulk';
 import {
   importBangumiCreatorCredits,
   musicLiveActionStaffReason,
-} from '../../../importer/src/bangumi-creator-credits.ts';
+} from '../../../importer/src/dev-fixtures/showcase/bangumi/bangumi-creator-credits.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiRuntime } from './api-runtime.ts';

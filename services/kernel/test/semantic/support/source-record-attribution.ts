@@ -450,6 +450,7 @@ export async function attributionFixture(db: GrowthDatabase, pool: Pool = db.poo
     pool,
     accounts,
     real,
+    handle: (request: Request) => kernel.handle(request),
     call,
     batch,
     create,

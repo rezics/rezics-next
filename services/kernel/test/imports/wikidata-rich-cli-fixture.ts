@@ -10,8 +10,8 @@ import entity from '../../../../specs/fixtures/imports/wikidata/entity.json';
 import { converter_revision } from '../../../../packages/conversion/src/wikidata.ts';
 import { sourceDigest } from '../../../../packages/conversion/src/support.ts';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
+import { IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -211,7 +211,7 @@ export async function runWikidataRichCliJourney() {
             revisions.push(registration.converter_revision);
             expect(registration.source).toBe('wikidata');
             expect(converterModule).toBe(import.meta.resolve('../../../../packages/conversion/src/wikidata.ts'));
-            expect(decoderModule).toBe(import.meta.resolve('../../../importer/src/dumps.ts'));
+            expect(decoderModule).toBe(import.meta.resolve('../../../importer/src/providers/dumps/dumps.ts'));
             // Observe the real acquisition barrier; do not replace its result.
             sealed = importer.session.store.activeRun('wikidata') !== null;
             const store = importer.session.store;

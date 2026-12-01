@@ -5,19 +5,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { vndbPublicTagConceptUri, vndbPublicTagScheme } from '../../../../packages/conversion/src/support.ts';
-import { crossMediaAliases, seedCrossMedia, type CrossMediaTables } from '../../../importer/src/cross-media-seed.ts';
-import { prepareShowcaseTags } from '../../../importer/src/showcase-tags.ts';
+import {
+  crossMediaAliases,
+  seedCrossMedia,
+  type CrossMediaTables,
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { prepareShowcaseTags } from '../../../importer/src/dev-fixtures/showcase/showcase-tags.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import { vndbTagsRatingMetric } from '../../../../packages/conversion/src/vndb-vocabulary.ts';
-import { parseAuthoredVndbCopy, readVndbPublicTagBindings } from '../../../importer/src/vndb-public-tags.ts';
-import { VNDB_PUBLIC_TAG_COLUMNS } from '../../../importer/src/vndb-tables.ts';
+import {
+  parseAuthoredVndbCopy,
+  readVndbPublicTagBindings,
+} from '../../../importer/src/dev-fixtures/showcase/vndb/vndb-public-tags.ts';
+import { VNDB_PUBLIC_TAG_COLUMNS } from '../../../importer/src/providers/vndb/vndb-tables.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openReviewedTagRuntime } from './reviewed-tag-runtime.ts';
-import { importVndbPublicTags } from '../../../importer/src/selected-import.ts';
+import { importVndbPublicTags } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 const tagsHeader = VNDB_PUBLIC_TAG_COLUMNS.tags.join('\t');

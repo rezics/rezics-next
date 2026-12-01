@@ -1,11 +1,11 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import type { KernelClient } from '@rezics/client';
-import type { ClassificationAssociation } from '../../../importer/src/import-contract.ts';
+import type { ClassificationAssociation } from '../../../importer/src/api/import-contract.ts';
 import {
   classificationObservation as importedObservation,
   classificationPayload,
   type IntendedClassification,
-} from '../../../importer/src/source-classification.ts';
+} from '../../../importer/src/runtime/source-classification.ts';
 import { classificationObservation } from '../../src/rating/source-classification-contract.ts';
 
 const association = {

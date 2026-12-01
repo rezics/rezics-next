@@ -3,7 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import { createHash } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ShowcaseJournal } from '../src/showcase-publication.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
 import {
   applyShowcasePersonalList,
   readShowcasePersonalLibrary,
@@ -11,7 +11,7 @@ import {
   reviewShowcasePersonalList,
   runShowcasePersonalLifecycle,
   seedShowcasePersonalList,
-} from '../src/showcase-personal-list.ts';
+} from '../src/dev-fixtures/showcase/showcase-personal-list.ts';
 
 const identity = {
   origin: 'https://kernel.test',
@@ -341,7 +341,7 @@ test('explicit review and confirmation keep original operands across reopen, par
         next: null,
         rows: [],
       });
-    const { readShowcasePersonalList } = await import('../src/showcase-personal-list.ts');
+    const { readShowcasePersonalList } = await import('../src/dev-fixtures/showcase/showcase-personal-list.ts');
     expect((await readShowcasePersonalList({ client, uploadId, language: 'ja' })).state).toBe('current');
     expect(calls.at(-1)?.path).toBe(`/v1/libraryImports/vndb/${uploadId}`);
     expect(calls.at(-1)?.language).toBe('ja');

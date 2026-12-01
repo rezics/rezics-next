@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { CrossMediaGraph } from '../src/cross-media-bindings.ts';
-import { ShowcaseJournal } from '../src/showcase-journal.ts';
+import { CrossMediaGraph } from '../src/dev-fixtures/seed/cross-media-bindings.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-journal.ts';
 
 test('an old graph schema is refused without changing its retained proposal', () => {
   const database = new Database(':memory:');
@@ -14,7 +14,17 @@ test('an old graph schema is refused without changing its retained proposal', ()
     )`);
     database
       .query('INSERT INTO cross_media_graph VALUES(?,?,?,?,?,?,?,?,?)')
-      .run('edge', 'source', 'relations', 'holder', 'target', 'property', '{"original":true}', 'proposed', 'sealed-key');
+      .run(
+        'edge',
+        'source',
+        'relations',
+        'holder',
+        'target',
+        'property',
+        '{"original":true}',
+        'proposed',
+        'sealed-key',
+      );
     const before = database.query('SELECT * FROM cross_media_graph').all();
     expect(() => new CrossMediaGraph(database)).toThrow('explicit state maintenance');
     expect(database.query('SELECT * FROM cross_media_graph').all()).toEqual(before);

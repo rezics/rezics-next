@@ -17,16 +17,20 @@ import {
   vndbPublicTagConceptUri,
   vndbPublicTagScheme,
 } from '@rezics/conversion/support';
-import { showcaseVocabularyExternalId } from '../src/showcase-manifest.ts';
-import type { CrossMediaPort } from '../src/cross-media-seed.ts';
+import { showcaseVocabularyExternalId } from '../src/dev-fixtures/showcase/showcase-manifest.ts';
+import type { CrossMediaPort } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { parseAuthoredVndbCopy } from '../src/vndb-public-tags.ts';
-import { VNDB_PUBLIC_TAG_COLUMNS, vndbPublicTagLimits } from '../src/vndb-tables.ts';
-import { captureShowcaseCommands, ShowcaseJournal, type ShowcaseReviewPort } from '../src/showcase-publication.ts';
-import { showcaseDigest } from '../src/showcase-contract.ts';
-import { ImportTransportError, type ReviewedSubjectRead } from '../src/import-client.ts';
-import type { VndbTagRatingFetch } from '../src/showcase-vndb-tag-ratings.ts';
-import { importShowcaseTags } from '../src/selected-import.ts';
+import { parseAuthoredVndbCopy } from '../src/dev-fixtures/showcase/vndb/vndb-public-tags.ts';
+import { VNDB_PUBLIC_TAG_COLUMNS, vndbPublicTagLimits } from '../src/providers/vndb/vndb-tables.ts';
+import {
+  captureShowcaseCommands,
+  ShowcaseJournal,
+  type ShowcaseReviewPort,
+} from '../src/dev-fixtures/showcase/showcase-publication.ts';
+import { showcaseDigest } from '../src/dev-fixtures/showcase/showcase-contract.ts';
+import { ImportTransportError, type ReviewedSubjectRead } from '../src/api/import-client.ts';
+import type { VndbTagRatingFetch } from '../src/dev-fixtures/showcase/vndb/showcase-vndb-tag-ratings.ts';
+import { importShowcaseTags } from '../src/dev-fixtures/seed/selected-import.ts';
 import {
   knownShowcaseTagBindings,
   parseShowcaseTagKnownBindings,
@@ -40,7 +44,7 @@ import {
   importerOwnedReviewedTagRetirements,
   completeReviewedSharedTagFlow,
   adoptAcceptedReviewedTagSelection,
-} from '../src/showcase-tags.ts';
+} from '../src/dev-fixtures/showcase/showcase-tags.ts';
 
 const tagsHeader = VNDB_PUBLIC_TAG_COLUMNS.tags.join('\t');
 const associationHeader = VNDB_PUBLIC_TAG_COLUMNS.tags_vn.join('\t');

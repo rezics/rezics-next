@@ -18,7 +18,7 @@ import {
 import type { CustodyCost, CustodyUse } from './public-filter-custody-contract.ts';
 import type { PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import type { OpenSearch } from './opensearch.ts';
-import { discoveryIndexUuid, subjectGenerations } from './indices.ts';
+import { readCalendarPhysicalIndexUuid, subjectGenerations } from './indices.ts';
 import type { SearchHit } from './query.ts';
 import { ScopeWork, zeroScopeWork } from './scope-work.ts';
 import {
@@ -117,7 +117,8 @@ export function createScopeOrderedNative(config: {
     const active = await subjectGenerations(config.search, config.prefix, engineWork);
     if (
       active.active !== config.definition.generation ||
-      (await discoveryIndexUuid(config.search, config.definition.index, engineWork)) !== config.definition.uuid
+      (await readCalendarPhysicalIndexUuid(config.search, config.definition.index, engineWork)) !==
+        config.definition.uuid
     )
       unavailable();
   }

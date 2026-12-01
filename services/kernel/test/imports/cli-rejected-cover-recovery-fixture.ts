@@ -10,11 +10,11 @@ import { converter_revision as bangumiRevision } from '../../../../packages/conv
 import { converter_revision as libraryRevision } from '../../../../packages/conversion/src/open-library.ts';
 import edition from '../../../../specs/fixtures/imports/open-library/edition.json';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { createImporter, Importer } from '../../../importer/src/importer.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
-import { RecordBindings } from '../../../importer/src/record-bindings.ts';
-import { RunStore, type Seal } from '../../../importer/src/run-store.ts';
+import { IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { createImporter, Importer } from '../../../importer/src/runtime/importer.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
+import { RecordBindings } from '../../../importer/src/runtime/record-bindings.ts';
+import { RunStore, type Seal } from '../../../importer/src/runtime/run-store.ts';
 import { CONTENT_WORKFLOWS } from '../../src/content/work-contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openApiObserver } from './api-observer.ts';

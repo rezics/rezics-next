@@ -6,10 +6,16 @@ import { join } from 'node:path';
 import { BATCH_LIMIT, type BatchCommand } from '@rezics/definitions/bulk';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import type { SourceVocabularyBindings } from '@rezics/conversion';
-import type { CrossMediaPort, CrossMediaTables } from '../src/cross-media-seed.ts';
-import { planCrossMediaSeed, seedCrossMedia } from '../src/cross-media-seed.ts';
-import { composeVocabularyAdmissions, SHOWCASE_EPISODE_WINDOW } from '../src/showcase-bangumi-episodes.ts';
-import { episodeTypeConceptUri, episodeTypeSchemeUri } from '../src/bangumi-episode-fidelity.ts';
+import type { CrossMediaPort, CrossMediaTables } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { planCrossMediaSeed, seedCrossMedia } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import {
+  composeVocabularyAdmissions,
+  SHOWCASE_EPISODE_WINDOW,
+} from '../src/dev-fixtures/showcase/bangumi/showcase-bangumi-episodes.ts';
+import {
+  episodeTypeConceptUri,
+  episodeTypeSchemeUri,
+} from '../src/dev-fixtures/showcase/bangumi/bangumi-episode-fidelity.ts';
 import {
   reviewedSubjectReadbackFixture,
   reviewedVocabularySubjectFixture,

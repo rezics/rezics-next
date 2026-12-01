@@ -3,7 +3,7 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { converter_revision } from '@rezics/conversion/bangumi';
 
 test('ordinary Bangumi registration converts named 3/6 records and keeps identity-only ignored seams', () => {

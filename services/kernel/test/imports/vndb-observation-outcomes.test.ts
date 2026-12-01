@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { observationDigest } from '../../../importer/src/source-observation.ts';
+import { observationDigest } from '../../../importer/src/runtime/source-observation.ts';
 import { sourceObservation } from '../../src/rating/source-provider.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000101';

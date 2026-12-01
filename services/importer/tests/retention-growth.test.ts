@@ -7,14 +7,14 @@ import {
   type CountedCheck,
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
-import { ImportSession } from '../src/import-session.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
 import {
   applyRetentionOnDatabase,
   buildRetentionPlan,
   listRetentionOnDatabase,
   retentionCatalog,
-} from '../src/retention.ts';
-import { RUN_TABLES, RunStore, type SourceProjection } from '../src/run-store.ts';
+} from '../src/ops/retention/retention.ts';
+import { RUN_TABLES, RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 const source = 'wikidata';

@@ -11,19 +11,22 @@ import {
   vndbPublicTagConceptUri,
   vndbPublicTagScheme,
 } from '../../../../packages/conversion/src/support.ts';
-import { parseAuthoredVndbCopy } from '../../../importer/src/vndb-public-tags.ts';
-import { VNDB_PUBLIC_TAG_COLUMNS } from '../../../importer/src/vndb-tables.ts';
-import { captureShowcaseCommands, ShowcaseJournal } from '../../../importer/src/showcase-publication.ts';
-import { showcaseVocabularyExternalId } from '../../../importer/src/showcase-manifest.ts';
+import { parseAuthoredVndbCopy } from '../../../importer/src/dev-fixtures/showcase/vndb/vndb-public-tags.ts';
+import { VNDB_PUBLIC_TAG_COLUMNS } from '../../../importer/src/providers/vndb/vndb-tables.ts';
+import {
+  captureShowcaseCommands,
+  ShowcaseJournal,
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
+import { showcaseVocabularyExternalId } from '../../../importer/src/dev-fixtures/showcase/showcase-manifest.ts';
 import {
   knownShowcaseTagBindings,
   planShowcaseTags,
   prepareShowcaseVndbPublicTagVocabulary,
   readShowcaseVndbPublicTagVocabulary,
-} from '../../../importer/src/showcase-tags.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-tags.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openReviewedTagRuntime } from './reviewed-tag-runtime.ts';
-import { importShowcaseTags } from '../../../importer/src/selected-import.ts';
+import { importShowcaseTags } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 const tagsHeader = VNDB_PUBLIC_TAG_COLUMNS.tags.join('\t');

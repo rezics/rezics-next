@@ -1,5 +1,5 @@
 import type { CreateImportRunPlansDriver, RunPlansDriver } from '../../../specs/imports-run-plans-driver.ts';
-import { RunStore, RUN_TABLES } from '../src/run-store.ts';
+import { RunStore, RUN_TABLES } from '../src/runtime/run-store.ts';
 import { createSqliteProbe, type SqliteEvidence } from './support/sqlite-growth.ts';
 import type { Evidence, Execution, Parameter, Relation } from '../../../specs/imports-run-store-driver.ts';
 

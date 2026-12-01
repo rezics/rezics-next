@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { exportJWK, generateKeyPair } from 'jose';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { openApiObserver } from './api-observer.ts';
 import { identitySupport } from './identity-fixture.ts';

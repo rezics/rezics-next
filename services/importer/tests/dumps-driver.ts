@@ -231,7 +231,7 @@ export async function createImportDumpsDriver(active: () => boolean = () => true
   bindings.set(effects, active);
   try {
     if (bindings.size === 1) install();
-    const { readDump } = await import('../src/dumps');
+    const { readDump } = await import('../src/providers/dumps/dumps');
     let closed = false;
     return {
       read: readDump,

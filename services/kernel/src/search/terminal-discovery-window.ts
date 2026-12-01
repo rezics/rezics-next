@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { partitionOf } from '../route/contract.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { discoveryAlias, discoveryIndexName, readDiscoveryPhysicalIdentity } from './indices.ts';
+import { CALENDAR_INDEX_FORMAT } from './release-search-calendar.ts';
 import { compileText } from './text.ts';
 import { compileMatchEvidence, readSubjectMatchEvidencePage } from './match-evidence.ts';
 import { prepareTerminalPostings, terminalMatchedHit, terminalProfileQuery } from './terminal-postings.ts';
@@ -82,8 +83,16 @@ export async function prepareTerminalDiscoveryWindow(
     slots,
     deadline,
     async (engine, index, work) => {
-      const physical = await readDiscoveryPhysicalIdentity(engine, index, discoveryAlias(scope.prefix), { work });
-      if (physical?.uuid !== scope.uuid || physical.incarnation !== scope.incarnation) return;
+      const physical = await readDiscoveryPhysicalIdentity(engine, index, discoveryAlias(scope.prefix), {
+        work,
+        lexical: true,
+      });
+      if (
+        physical?.uuid !== scope.uuid ||
+        physical.incarnation !== scope.incarnation ||
+        physical.calendarFormat !== CALENDAR_INDEX_FORMAT
+      )
+        return;
       return physical.searchTextMapping;
     },
   );

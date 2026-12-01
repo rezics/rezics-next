@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { BatchCommand, BatchWriteResult } from '@rezics/definitions/bulk';
 import { countedSample, countedViolations, type CountedCheck } from '../../kernel/test/support/growth-counters.ts';
 
-import { RUN_TABLES, RunStore, type Run, type SourceProjection } from '../src/run-store.ts';
+import { RUN_TABLES, RunStore, type Run, type SourceProjection } from '../src/runtime/run-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 type Sample = { scale: number; counted: ReturnType<typeof countedSample> };

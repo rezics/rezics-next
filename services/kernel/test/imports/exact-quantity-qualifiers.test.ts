@@ -3,7 +3,7 @@ import { valueSchema } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { BatchCommand, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { WikidataConversion } from '../../../../packages/conversion/src/wikidata.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import type { Dump, Run } from '../../../../specs/imports-api-driver.ts';
 import { openApiRuntime, type ApiRuntime } from './api-runtime.ts';
 import { openApiObserver } from './api-observer.ts';

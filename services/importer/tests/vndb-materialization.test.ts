@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { sqliteEvidence } from '../../../specs/imports-vndb-tables-driver.ts';
-import { Importer, type ImporterOptions } from '../src/importer.ts';
-import { VndbInputError, VndbMaterialization } from '../src/vndb-materialization.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import type { ImportTransport, SourceRegistration } from '../src/import-contract.ts';
+import { Importer, type ImporterOptions } from '../src/runtime/importer.ts';
+import { VndbInputError, VndbMaterialization } from '../src/providers/vndb/vndb-materialization.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import type { ImportTransport, SourceRegistration } from '../src/api/import-contract.ts';
 
 const names = ['vn.header', 'vn', 'vn_titles.header', 'vn_titles', 'entry_meta.header', 'entry_meta'];
 async function* entries(change = false, lateInvalid = false, children?: number, alias?: string) {

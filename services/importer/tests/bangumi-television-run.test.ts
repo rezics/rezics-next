@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/bangumi';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import type { SourceRegistration } from '../src/import-contract.ts';
+import type { SourceRegistration } from '../src/api/import-contract.ts';
 
 const gregorian = 'http://www.wikidata.org/entity/Q1985727';
 const completeInfobox = (total: string) =>

@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { ImportTransportError } from '../src/import-client.ts';
-import type { ImportTransport, SourceRegistration } from '../src/import-contract.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
+import type { ImportTransport, SourceRegistration } from '../src/api/import-contract.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 const bytes = (input: string) =>

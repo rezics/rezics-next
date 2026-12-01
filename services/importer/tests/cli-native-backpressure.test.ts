@@ -3,8 +3,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli, type ImportCliOptions } from '../src/cli.ts';
-import { createImporter, type ImporterOptions } from '../src/importer.ts';
-import { ImportSession } from '../src/import-session.ts';
+import { createImporter, type ImporterOptions } from '../src/runtime/importer.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 // Local construction/cancellation proof only. The frozen kernel case owns native rate acceptance.

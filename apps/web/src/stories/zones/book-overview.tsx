@@ -1,4 +1,3 @@
-import type { SubjectRead } from '@rezics/client';
 import {
   PAGE_GLOBAL_CONTEXT,
   pickText,
@@ -16,6 +15,7 @@ import { SubjectPage, type SubjectPageData } from '../../features/pages/subject'
 import { subjectPageMessages } from '../../features/pages/route-support';
 import { projectReadingDocument } from '../../features/pages/reading-overview';
 import definitions from '../../kernel/recorded/definitions-release.json';
+import { classicSubjectRead } from '../../kernel/fixtures/classic-books';
 import { PageVisitBinding } from '../../subject/page-visit-binding';
 import type { SampleBookWork } from '../../zones/previews/books';
 
@@ -37,35 +37,10 @@ const context: SelectedContext = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 
 const profileId = profileDigest(profile);
 
 /** Supply the listed sample work to the application's released Book overview. */
-export function sampleBookOverview(work: SampleBookWork): SubjectPageData {
-  const { subjectId: id, title, summary, cover } = work;
+export function sampleBookOverview(work: SampleBookWork, locale: string): SubjectPageData {
+  const id = work.subjectId;
   const plan = planReads(platformRegistry, document as CompositionDocument, { subject: id, context });
-  const read: SubjectRead = {
-    subject: {
-      id,
-      type,
-      revision: 1,
-      release: definitions.digest,
-      context: context.id,
-      resolution: {},
-      relationCounts: {},
-      labels: { en: title },
-      descriptions: { en: summary },
-      aliases: {},
-      statements: {},
-      sourceRecords: [],
-    },
-    summary: {
-      id,
-      type,
-      types: [type, ...book.bases],
-      label: { value: title, language: 'en' },
-      creativeWork: true,
-      cover,
-    },
-    related: {},
-    account: null,
-  };
+  const read = classicSubjectRead(id, locale, context.id);
   return {
     subject: id,
     context,
@@ -84,7 +59,7 @@ export function SampleBookOverview({ work, locale }: { work: SampleBookWork; loc
   return (
     <PageVisitBinding>
       <SubjectPage
-        page={sampleBookOverview(work)}
+        page={sampleBookOverview(work, locale)}
         locale={locale}
         messages={subjectPageMessages(locale)}
         typeLabel={pickText(book.labels, locale).text}

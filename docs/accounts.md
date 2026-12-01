@@ -903,7 +903,7 @@ external or backup erasure. No provider, retention schedule or deleted-account r
 [operator-fence-work]: ../services/kernel/src/access/operator-fence-work.ts
 [reinstatement]: ../services/kernel/src/access/reinstatement.ts
 [auth-service]: ../services/auth/src/service.ts
-[importer-credentials]: ../services/importer/src/credentials.ts
+[importer-credentials]: ../services/importer/src/api/credentials.ts
 [better-auth]: ../services/auth/src/better-auth.ts
 [credential-effects]: ../services/auth/src/credential-effects.ts
 [passkeys]: ../services/auth/src/passkeys.ts

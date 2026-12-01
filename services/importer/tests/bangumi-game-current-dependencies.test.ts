@@ -5,9 +5,9 @@ import {
   createShowcaseBangumiGameEnvironmentLookup,
   mergeIdentifierResolutions,
   parseBangumiGameEnvironmentBindings,
-} from '../src/showcase-bangumi-game-environment.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import type { ReviewedSubjectRead } from '../src/import-client.ts';
+} from '../src/dev-fixtures/showcase/bangumi/showcase-bangumi-game-environment.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import type { ReviewedSubjectRead } from '../src/api/import-client.ts';
 
 const pc = randomUUID();
 const sourceUri = 'https://bgm.tv/info/platform/PC';

@@ -764,14 +764,12 @@ account authority, and no bearer is injected into a browser.
 ### Storybook and page recordings
 
 Decision: the single-work Book showcase lives at **Book → Details → Work Page**, with stable
-`pages-library-books--*` IDs; `pages-subjects-subject--*` retains generic Subject coverage. Its comprehensive,
-coherent synthetic bibliography combines invented works, editions, series, people and community activity. This
-provenance appears in story documentation once; these fixtures are neither API recordings nor native acceptance.
-The showcase uses the application shell, released Book composition, real router and existing fake transport.
-Every applicable released tab must have a served direct entry and preserve viewer, context and related identity
-through navigation and return. Hosted chapter reading remains a separate destination. Shared locale, viewport and
-theme globals cover responsive and multilingual review without duplicated or locked stories. Web's existing
-publisher owns deployment and TG delivery of these stable entries.
+`pages-library-books--*` IDs. The main reader and Books Zone use the shared
+[classics fixture](../../fixtures/literature/README.md). The showcase uses the application shell, released Book
+composition, real router and development fake transport. Named synthetic cases cover large catalogues and
+uncommon states, including 1,000 nested Web chapters, published volumes, manga chapters, shared chapter Posts
+and an independently navigable volume Subject. Shared locale, viewport and theme globals cover multilingual and
+responsive review. Web's existing publisher owns deployment and TG delivery of these entries.
 
 Decision: ordinary review entries render their named initial state and stay still until the reviewer acts.
 Their `play` functions only observe readiness and state; they do not navigate, paginate, retry, write, focus or resize.

@@ -8,8 +8,8 @@ import type { ConversionInput, SourceId } from '../../../../packages/conversion/
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult, Source } from '@rezics/definitions/bulk';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { publicBulkRecord } from '../../../../packages/conversion/examples/public-bulk.ts';
-import { createAccountTokenProvider, IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { createImportTransport } from '../../../importer/src/import-client.ts';
+import { createAccountTokenProvider, IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { createImportTransport } from '../../../importer/src/api/import-client.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { processImportedMedia } from '../../src/content/media-import-job.ts';
 import { processImage } from '../../src/content/image-job.ts';

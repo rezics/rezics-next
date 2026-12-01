@@ -48,7 +48,7 @@
  * and D changed/vanished keys, with bounded page memory, not accumulated U*t.
  */
 import type { BatchCommand, BatchStatement, BatchWriteResult, FieldGroup } from '@rezics/definitions/bulk';
-import type { RecordRow } from '../services/importer/src/record-store.ts';
+import type { RecordRow } from '../services/importer/src/runtime/record-store.ts';
 
 export const MISSING_RUN_STORE_DRIVER = 'IMPORT_RUN_STORE_DRIVER is required: bind real durable importer run state';
 export const CAPS = {

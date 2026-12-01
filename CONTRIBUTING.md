@@ -39,6 +39,11 @@ For redundant transport aliases of still-open work, confirm an existing original
 tree and parent histories and keep that source with its owner. Recover any unique outstanding change
 before removing its final source ref.
 
+A stale controller may still record ownership of a checkout that is already gone. When the original record verifies
+source and remote cleanup, confirms the original transport was reaped, and has no declared returns, confirm the
+checkout and Git registration are absent. Retire the fully covered Origin source ref through the same procedure
+and keep the original controller record unchanged.
+
 Before using `git worktree remove` on a reviewed historical checkout, call
 [`prepareCheckGitCacheForWorktreeRemoval`](scripts/check-git.ts) with its absolute path. The helper makes
 owned generated snapshot-cache directories removable. `worktree:finish` already calls it.

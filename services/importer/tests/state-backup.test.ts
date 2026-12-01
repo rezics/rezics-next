@@ -4,12 +4,16 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { ImportSession } from '../src/import-session.ts';
-import { backupStoppedState, restoreStoppedStateSnapshot, validateStoppedStateSnapshot } from '../src/state-backup.ts';
-import { StateBackupFailure } from '../src/state-backup-errors.ts';
-import { SNAPSHOT_DATABASE_NAME, SNAPSHOT_MANIFEST_NAME } from '../src/state-backup-files.ts';
-import type { SourceProjection } from '../src/run-store.ts';
-import { insertSourceDestination, readSourceDestination } from '../src/source-destination.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import {
+  backupStoppedState,
+  restoreStoppedStateSnapshot,
+  validateStoppedStateSnapshot,
+} from '../src/ops/backup/state-backup.ts';
+import { StateBackupFailure } from '../src/ops/backup/state-backup-errors.ts';
+import { SNAPSHOT_DATABASE_NAME, SNAPSHOT_MANIFEST_NAME } from '../src/ops/backup/state-backup-files.ts';
+import type { SourceProjection } from '../src/runtime/run-store.ts';
+import { insertSourceDestination, readSourceDestination } from '../src/runtime/source-destination.ts';
 
 function directory() {
   return mkdtempSync(join(tmpdir(), 'importer-backup-'));

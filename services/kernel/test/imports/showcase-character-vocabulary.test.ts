@@ -11,28 +11,31 @@ import {
   appearanceRoleSchemeUri,
   characterTraitConceptUri,
   characterTraitSchemeUri,
-} from '../../../importer/src/vndb-character-traits.ts';
+} from '../../../importer/src/dev-fixtures/showcase/vndb/vndb-character-traits.ts';
 import {
   planCrossMediaSeed,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../../../importer/src/cross-media-seed.ts';
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import {
   composeVndbCharacterVocabularyBindings,
   planShowcaseCharacterVocabulary,
   prepareShowcaseCharacterVocabulary,
   profileFromCharacterVocabularyBindings,
   readShowcaseCharacterVocabulary,
-} from '../../../importer/src/showcase-character-vocabulary.ts';
-import { prepareShowcaseVndbTraits } from '../../../importer/src/showcase-vndb-traits.ts';
-import { captureShowcaseCommands, ShowcaseJournal } from '../../../importer/src/showcase-publication.ts';
-import { showcaseVocabularyExternalId } from '../../../importer/src/showcase-manifest.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-character-vocabulary.ts';
+import { prepareShowcaseVndbTraits } from '../../../importer/src/dev-fixtures/showcase/vndb/showcase-vndb-traits.ts';
+import {
+  captureShowcaseCommands,
+  ShowcaseJournal,
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
+import { showcaseVocabularyExternalId } from '../../../importer/src/dev-fixtures/showcase/showcase-manifest.ts';
 import { developmentShowcaseSelection } from '../../../../scripts/datasets/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
-import { importVndbCharacterTraits } from '../../../importer/src/selected-import.ts';
+import { importVndbCharacterTraits } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const authored = {
   source: 'authored-showcase-vocabulary',

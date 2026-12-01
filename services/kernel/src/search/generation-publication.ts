@@ -94,6 +94,7 @@ import {
   SUBJECT_SORT_FORMAT,
 } from './indices.ts';
 import { discoveryGenerations } from './generations.ts';
+import { hasDiscoveryDocumentFormat } from './discovery-documents.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { validateObservation } from './indexer.ts';
@@ -481,7 +482,8 @@ export function createSearchGenerationPublication(
       if (
         response.status !== 200 ||
         Object.keys(response.body).length !== 1 ||
-        response.body[consumer.physicalTarget]?.mappings?._meta?.incarnation !== row.incarnation
+        response.body[consumer.physicalTarget]?.mappings?._meta?.incarnation !== row.incarnation ||
+        !hasDiscoveryDocumentFormat(response.body[consumer.physicalTarget]?.mappings)
       )
         throw new Pending('incarnation_changed');
       incarnation = row.incarnation;

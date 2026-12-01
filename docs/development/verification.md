@@ -3,6 +3,14 @@
 Verify outcomes through their real owning boundaries. Record specified, implemented, exposed, tested and
 promoted status separately. Follow [phase ownership](delivery.md#implementation-and-acceptance).
 
+## Literary fixtures
+
+Use sourced public-domain works for ordinary Book catalogue, Storybook and Zone fixtures. Start with the shared
+[classics dataset](../../fixtures/literature/README.md). Reuse its stable fixture identities and sources in
+backend checks. Record the edition supporting the facts, preserve directed relationship types and spoiler
+levels, and cite the source at each statement. Use independently identified generated fixtures for scale,
+permission, recovery and malformed input.
+
 ## Capability evidence
 
 Prove backend capabilities through the API before accepting their interfaces. Exercise changed permissions and invalid

@@ -1,14 +1,18 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { type BatchWriteRequest } from '@rezics/definitions/bulk';
-import { CrossMediaGraph, graphEdgeCommandKey, type GraphEdgeDraft } from '../src/cross-media-bindings.ts';
-import { createImportTransport } from '../src/import-client.ts';
+import {
+  CrossMediaGraph,
+  graphEdgeCommandKey,
+  type GraphEdgeDraft,
+} from '../src/dev-fixtures/seed/cross-media-bindings.ts';
+import { createImportTransport } from '../src/api/import-client.ts';
 import {
   formatSeedFailure,
   remainingRequestFromPreparedCommand,
   seedBatchRemainingRequest,
-} from '../src/seed-remaining-request.ts';
-import { captureShowcaseCommands, ShowcaseJournal } from '../src/showcase-journal.ts';
+} from '../src/dev-fixtures/seed/seed-remaining-request.ts';
+import { captureShowcaseCommands, ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-journal.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 

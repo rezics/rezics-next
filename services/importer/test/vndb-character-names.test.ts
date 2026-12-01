@@ -2,7 +2,10 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { collectSelectedVndbCharacterNameRows, CrossMediaDumpFiles } from '../src/cross-media-seed.ts';
+import {
+  collectSelectedVndbCharacterNameRows,
+  CrossMediaDumpFiles,
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 
 test('selected COPY character-name rows keep their table owner, language and spoiler cells', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'vndb-character-names-'));

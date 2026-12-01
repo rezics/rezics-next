@@ -3,14 +3,14 @@ import { Database } from 'bun:sqlite';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { Importer } from '../src/importer.ts';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import {
   ConversionDiagnosticError,
   CONVERSION_DIAGNOSTIC_LIMITS,
   sanitizeConversionDiagnostics,
-} from '../src/conversion-diagnostics.ts';
+} from '../src/runtime/conversion-diagnostics.ts';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 
 const digest = (n: number) => n.toString(16).padStart(64, '0');

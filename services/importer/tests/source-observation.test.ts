@@ -5,14 +5,14 @@ import { join } from 'node:path';
 import type { SourceRecord } from '@rezics/conversion';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { Importer } from '../src/importer.ts';
+import { Importer } from '../src/runtime/importer.ts';
 import type {
   ImportSourceObservationHead,
   ImportSourceStatisticClearValue,
   ImportSourceStatisticValue,
   ImportTransport,
-} from '../src/import-contract.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+} from '../src/api/import-contract.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import {
   classifyObservation,
   headFromAcknowledgedObservation,
@@ -21,9 +21,9 @@ import {
   observationDigest,
   parseObservationReason,
   type IntendedObservation,
-} from '../src/source-observation.ts';
-import { RUN_TABLES, RunStore } from '../src/run-store.ts';
-import { parseObservationArgs, runObservationsCli } from '../src/source-observation-cli.ts';
+} from '../src/runtime/source-observation.ts';
+import { RUN_TABLES, RunStore } from '../src/runtime/run-store.ts';
+import { parseObservationArgs, runObservationsCli } from '../src/ops/recovery/source-observation-cli.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000101';
 const registration = createSourceRegistration('vndb', { sourceSnapshotAsOf: '2026-10-25' });
@@ -42,9 +42,15 @@ function storedHead(id: string, row?: StoredObservation): ImportSourceObservatio
     state: payload.count === 0 ? 'cleared' : 'published',
     digest,
     observation: {
-      digest, payloadVersion: 1, sourceAlias: payload.sourceAlias,
-      sourceRecordId: payload.sourceRecordId, asOf: payload.asOf, nativeOrder: '1', legacy: false,
-      provenance: { kind: 'unversioned', digest }, payload,
+      digest,
+      payloadVersion: 1,
+      sourceAlias: payload.sourceAlias,
+      sourceRecordId: payload.sourceRecordId,
+      asOf: payload.asOf,
+      nativeOrder: '1',
+      legacy: false,
+      provenance: { kind: 'unversioned', digest },
+      payload,
     },
   };
 }
@@ -67,16 +73,19 @@ test('canonical current inspection keeps empty and retained clear distinct', () 
   const digest = observationDigest(subjectId, intended);
   expect(headFromInspection(subjectId, storedHead(subjectId))).toEqual({ kind: 'absent' });
   expect(headFromInspection(subjectId, current)).toMatchObject({ kind: 'head', head: { digest, cleared: false } });
-  expect(headFromInspection('00000000-0000-4000-8000-000000000102', current))
-    .toMatchObject({ kind: 'unavailable' });
-  expect(headFromInspection(subjectId, {
-    ...current,
-    observation: { ...observation, payload: { ...observation.payload, count: 99 } },
-  })).toMatchObject({ kind: 'unavailable' });
-  expect(headFromInspection(subjectId, {
-    ...current,
-    observation: { ...observation, sourceAlias: 'another-catalogue' },
-  })).toMatchObject({ kind: 'unavailable' });
+  expect(headFromInspection('00000000-0000-4000-8000-000000000102', current)).toMatchObject({ kind: 'unavailable' });
+  expect(
+    headFromInspection(subjectId, {
+      ...current,
+      observation: { ...observation, payload: { ...observation.payload, count: 99 } },
+    }),
+  ).toMatchObject({ kind: 'unavailable' });
+  expect(
+    headFromInspection(subjectId, {
+      ...current,
+      observation: { ...observation, sourceAlias: 'another-catalogue' },
+    }),
+  ).toMatchObject({ kind: 'unavailable' });
   expect(headFromInspection(subjectId, { ...current, digest: null })).toMatchObject({ kind: 'unavailable' });
   const clear = storedHead(subjectId, { sourceRecordId: 'v123', cleared: true, count: 0, asOf: intended.asOf });
   expect(headFromInspection(subjectId, clear)).toMatchObject({ kind: 'head', head: { count: 0, cleared: true } });
@@ -204,7 +213,11 @@ async function observationFixture() {
       if (!row || row.cleared) return { count: 0, state: 'insufficient_data', mean: null };
       return { count: row.count, state: 'ready', mean: row.mean };
     },
-    async writeSourceStatistic(input: { subjectId: string; value: ImportSourceStatisticValue; idempotencyKey: string }) {
+    async writeSourceStatistic(input: {
+      subjectId: string;
+      value: ImportSourceStatisticValue;
+      idempotencyKey: string;
+    }) {
       writes.push({
         method: 'PUT',
         path: `/v1/subjects/${input.subjectId}/source-statistics/vndb`,
@@ -220,7 +233,11 @@ async function observationFixture() {
         observation: { kind: 'unversioned', digest: observationDigest(input.subjectId, value) },
       };
     },
-    async clearSourceStatistic(input: { subjectId: string; value: ImportSourceStatisticClearValue; idempotencyKey: string }) {
+    async clearSourceStatistic(input: {
+      subjectId: string;
+      value: ImportSourceStatisticClearValue;
+      idempotencyKey: string;
+    }) {
       writes.push({
         method: 'POST',
         path: `/v1/subjects/${input.subjectId}/source-statistics/vndb:clear`,

@@ -10,15 +10,15 @@ import {
   emptyCrossMediaPlan,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../../../importer/src/cross-media-seed.ts';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
-import { bangumiAppearanceProposalSource } from '../../../importer/src/cross-media-bindings.ts';
-import { createSelectedFamilySourceRegistration } from '../../../importer/src/source-registry.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
+import { bangumiAppearanceProposalSource } from '../../../importer/src/dev-fixtures/seed/cross-media-bindings.ts';
+import { createSelectedFamilySourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { currentCandidates, fixtureFetch, valueContent } from './type-helpers.ts';

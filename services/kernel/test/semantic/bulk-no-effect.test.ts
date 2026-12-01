@@ -3,8 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { BatchCommand, Source } from '@rezics/definitions/bulk';
 import pg, { type PoolClient, type QueryConfig } from 'pg';
-import { createImportTransport, importCommandPages } from '../../../importer/src/import-client.ts';
-import { captureShowcaseCommands, ShowcaseJournal } from '../../../importer/src/showcase-journal.ts';
+import { createImportTransport, importCommandPages } from '../../../importer/src/api/import-client.ts';
+import {
+  captureShowcaseCommands,
+  ShowcaseJournal,
+} from '../../../importer/src/dev-fixtures/showcase/showcase-journal.ts';
 import { GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { resourceAuthorization } from '../../src/access/resource-authorization.ts';
 import {

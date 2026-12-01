@@ -1,4 +1,4 @@
-import type { CrossMediaSeedResult } from '../../services/importer/src/cross-media-seed.ts';
+import type { CrossMediaSeedResult } from '../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const RESPONSE_LIMIT = 1_048_576;

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SourceRecord } from '@rezics/conversion';
 import type { ReviewedPersonRead } from '@rezics/client';
-import type { ReviewedSubjectRead } from '../src/import-client.ts';
+import type { ReviewedSubjectRead } from '../src/api/import-client.ts';
 import {
   personIdentityForSource,
   publishReviewedPersonMerge,
@@ -12,9 +12,9 @@ import {
   type BoundPersonIdentity,
   type PersonReviewSource,
   type ReviewedPersonMergeTransport,
-} from '../src/showcase-person-identity.ts';
-import { ShowcaseJournal } from '../src/showcase-publication.ts';
-import { createPublicBulkClient, ReviewedSubjectNotReady } from '../src/public-bulk-client.ts';
+} from '../src/dev-fixtures/showcase/showcase-person-identity.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
+import { createPublicBulkClient, ReviewedSubjectNotReady } from '../src/api/public-bulk-client.ts';
 
 const bangumiOriginal = '00000000-0000-4000-8000-00000000000a';
 const vndbOriginal = '00000000-0000-4000-8000-00000000000b';

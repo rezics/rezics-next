@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '../../../packages/conversion/src/bangumi.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 type RegisteredConversion = ReturnType<ReturnType<typeof createSourceRegistration>['convert']>;
 

@@ -9,8 +9,8 @@ import {
   type CountedCheck,
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
-import { observeDumpRetention } from '../src/dumps-bytes.ts';
-import { VndbTablesStore } from '../src/vndb-tables.ts';
+import { observeDumpRetention } from '../src/providers/dumps/dumps-bytes.ts';
+import { VndbTablesStore } from '../src/providers/vndb/vndb-tables.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 type Entry = Parameters<VndbTablesStore['stage']>[2] extends AsyncIterable<infer T> ? T : never;

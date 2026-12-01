@@ -12,14 +12,14 @@ import {
   planCrossMediaSeed,
   type CrossMediaPlan,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
-import { createSelectedFamilySourceRegistration } from '../src/source-registry.ts';
-import { bangumiAppearanceSource } from '../src/cross-media-bindings.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createSelectedFamilySourceRegistration } from '../src/providers/source-registry.ts';
+import { bangumiAppearanceSource } from '../src/dev-fixtures/seed/cross-media-bindings.ts';
 import {
   prepareShowcaseBangumiCharacterVocabulary,
   readShowcaseBangumiCharacterVocabulary,
-} from '../src/showcase-bangumi-characters.ts';
-import { ShowcaseJournal } from '../src/showcase-publication.ts';
+} from '../src/dev-fixtures/showcase/bangumi/showcase-bangumi-characters.ts';
+import { ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
 import { reviewedSubjectReadbackFixture } from './transport-driver.ts';
 
 const characterKindsUri = 'https://rezics.com/schemes/bangumi/character-kinds';

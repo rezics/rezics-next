@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { SourceRecord } from '@rezics/conversion';
-import { Importer } from '../src/importer.ts';
-import { ImportTransportError } from '../src/import-client.ts';
-import { resolveOwnReferences } from '../src/own-references.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import type { SourceProjection } from '../src/run-store.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
+import { resolveOwnReferences } from '../src/runtime/own-references.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import type { SourceProjection } from '../src/runtime/run-store.ts';
 
 const projection: SourceProjection = {
   sourceKind: 'openlibrary',

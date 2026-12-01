@@ -5,8 +5,8 @@ import {
   selectedFamilyAdmission,
   selectedFamilyAliases,
   selectedFamilyRevisions,
-} from '../src/registration-contract.ts';
-import { bindSourceRegistration, createSelectedFamilySourceRegistration } from '../src/source-registry.ts';
+} from '../src/providers/registration-contract.ts';
+import { bindSourceRegistration, createSelectedFamilySourceRegistration } from '../src/providers/source-registry.ts';
 
 test('selected-family registration binds declared aliases and composed revisions', () => {
   expect(selectedFamilyRevisions.bangumi).toBe(`${crossMediaRevision}+${bangumiRevision}`);

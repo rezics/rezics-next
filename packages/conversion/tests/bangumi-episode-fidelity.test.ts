@@ -3,7 +3,7 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
 import { documentText, parseDocument } from '@rezics/document';
 import { converter_revision, convertCrossMediaEntity } from '../src/cross-media-entities.ts';
-import { createSourceRegistration } from '../../../services/importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../services/importer/src/providers/source-registry.ts';
 import type { NativeIdentity, ResolvedConcept, ResolvedScheme } from '../src/source-vocabulary.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000001';

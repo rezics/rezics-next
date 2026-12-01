@@ -297,10 +297,11 @@ async function advanceSearchIdentityDispatch(
     return { state: 'progress', transactionId: applied.value?.transactionId ?? applied.transactionId } as const;
   }
   if (basis.visible) return { state: 'prepared' } as const;
-  const allocation = async () => {
-    const actual = await readSearchWriterPhysicalTarget(engine, index);
+  const allocation = async (mode: 'custody' | 'calendar') => {
+    const actual = await readSearchWriterPhysicalTarget(engine, index, mode);
     if (actual.incarnation !== source.incarnation || actual.writeAlias !== source.writeAlias)
       throw unavailable('Search physical allocation changed during identity dispatch');
+    return actual;
   };
   const command = { partition: source.receivingHome, deadline, clock };
   const remaining = () => {
@@ -354,7 +355,7 @@ async function advanceSearchIdentityDispatch(
       transactionId: response.dispatch_transaction_id,
       position: BigInt(response.dispatch_position),
     };
-    await outsideSource(allocation);
+    await outsideSource(() => allocation('custody'));
     const visible = await runCommand(pool, command, async (tx) => {
       const bytes = await writer.settleIdentityAction(
         tx,
@@ -388,9 +389,11 @@ async function advanceSearchIdentityDispatch(
     }));
   const token = crypto.randomUUID();
   const operationId = crypto.randomUUID();
-  await outsideSource(allocation);
+  const physical = await outsideSource(() => allocation('calendar'));
   const { value } = await runCommand(pool, command, async (tx) => {
     const action = await loadAction(tx);
+    if (action.op === 'index' && !physical.calendarCurrent)
+      throw unavailable('Canonical Search dispatch requires current physical calendar coordinates');
     if (
       action.op === 'index' &&
       (!verify ||

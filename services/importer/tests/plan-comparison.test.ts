@@ -5,11 +5,11 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { countedSample, countedViolations, type CountedCheck } from '../../kernel/test/support/growth-counters.ts';
-import { DumpPreview } from '../src/dump-preview.ts';
-import { compareRetainedProjections, type SideProjection } from '../src/plan-comparison-diff.ts';
-import { PlanComparison } from '../src/plan-comparison.ts';
-import { COMPARISON_TABLES, PlanComparisonStore } from '../src/plan-comparison-store.ts';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
+import { DumpPreview } from '../src/ops/planning/dump-preview.ts';
+import { compareRetainedProjections, type SideProjection } from '../src/ops/planning/plan-comparison-diff.ts';
+import { PlanComparison } from '../src/ops/planning/plan-comparison.ts';
+import { COMPARISON_TABLES, PlanComparisonStore } from '../src/ops/planning/plan-comparison-store.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 const fixture = (path: string) => new URL(`../../../specs/fixtures/imports/${path}`, import.meta.url);

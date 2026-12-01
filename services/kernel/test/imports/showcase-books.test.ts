@@ -3,20 +3,23 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { converter_revision } from '../../../../packages/conversion/src/bangumi.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
-import { crossMediaAliases } from '../../../importer/src/cross-media-seed.ts';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
+import { crossMediaAliases } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
-import { showcaseBookFamily, showcaseBooksToCrossMediaPlan } from '../../../importer/src/showcase-books.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
+import {
+  showcaseBookFamily,
+  showcaseBooksToCrossMediaPlan,
+} from '../../../importer/src/dev-fixtures/showcase/showcase-books.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { fixtureFetch } from './type-helpers.ts';
 import pinned from './showcase-books-source.json';
-import { importShowcaseBooks } from '../../../importer/src/selected-import.ts';
+import { importShowcaseBooks } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = '00000000-0000-8000-8000-000000000000';
 const origin = 'https://kernel.import.test';

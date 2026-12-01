@@ -3,9 +3,9 @@ import { expect, test } from 'bun:test';
 import { gzipSync } from 'node:zlib';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { DumpPreview } from '../src/dump-preview.ts';
-import { parsePreviewArgs, runPreviewCli } from '../src/preview-cli.ts';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
+import { DumpPreview } from '../src/ops/planning/dump-preview.ts';
+import { parsePreviewArgs, runPreviewCli } from '../src/ops/planning/preview-cli.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import workSource from '../../../specs/fixtures/imports/open-library/work.json';
 import editionSource from '../../../specs/fixtures/imports/open-library/edition.json';
 

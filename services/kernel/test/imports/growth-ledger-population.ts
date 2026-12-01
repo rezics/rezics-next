@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite';
 import { createHash } from 'node:crypto';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 
 /** Disjoint setup keys in the measured source, independent of native catalogue placement. */
 export function createGrowthLedgerPopulation(db: Database) {

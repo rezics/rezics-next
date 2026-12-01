@@ -30,6 +30,7 @@ import {
   isBookShowcase,
 } from '../fixtures/book-showcase';
 import type { FakeRoute } from '../fake-modules';
+import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
 import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
@@ -275,7 +276,7 @@ export function bookShowcasePage(
       qualifiers: [],
     });
   }
-  const sparse = id === bookSparse.id;
+  const sparse = id === bookSparse.id || isCatalogueStressSubject(id);
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
@@ -451,7 +452,11 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       if (!isBookShowcase(match?.[1])) return;
       const figure =
-        ratingsFixtures[match![1] === bookSparse.id ? 'subject-ratings-empty' : 'subject-ratings-global'].aggregate;
+        ratingsFixtures[
+          match![1] === bookSparse.id || isCatalogueStressSubject(match![1]!)
+            ? 'subject-ratings-empty'
+            : 'subject-ratings-global'
+        ].aggregate;
       const populations = new URL(request.url).searchParams.getAll('population');
       return {
         status: 200,
@@ -479,7 +484,7 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       if (!isBookShowcase(match?.[1])) return;
       const page = windowOf(
-        match?.[1] === bookSparse.id ? [] : collections(match![1]!),
+        match?.[1] === bookSparse.id || isCatalogueStressSubject(match![1]!) ? [] : collections(match![1]!),
         6,
         'lists',
         new URL(request.url).searchParams.get('cursor') ?? undefined,
@@ -496,7 +501,7 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const kind = query.get('kind') as 'review' | 'discussion';
       const page = windowOf(
-        match![1] === bookSparse.id || (query.get('place') ?? GLOBAL) !== GLOBAL
+        match![1] === bookSparse.id || isCatalogueStressSubject(match![1]!) || (query.get('place') ?? GLOBAL) !== GLOBAL
           ? []
           : threadRows(kind, match![1]!, request.headers.has('authorization')),
         Number(query.get('limit') ?? 6),
