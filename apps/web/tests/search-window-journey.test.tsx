@@ -201,11 +201,24 @@ test('persisting a ready Search window keeps the browser entry without notifying
 test.each([undefined, crypto.randomUUID()])(
   'forward, return and native open/back re-read one address (rating basis %s)',
   async (ratingPopulation) => {
-    await show('/en/search?q=Mira' + (ratingPopulation ? `&ratingPopulation=${ratingPopulation}` : ''));
+    const address = new URLSearchParams({ q: 'Mira', type: 'schema:Book', sort: 'rating' });
+    address.append('language', 'ja');
+    address.append('language', 'en');
+    if (ratingPopulation) address.set('ratingPopulation', ratingPopulation);
+    await show(`/en/search?${address}`);
+    const expectedCriteria = {
+      query: 'Mira',
+      type: 'schema:Book',
+      sort: 'rating',
+      languages: ['ja', 'en'],
+      ratingPopulation,
+    };
     expect(reads).toHaveLength(1);
+    expect(reads[0]!.params).toMatchObject(expectedCriteria);
     expect(host.textContent).toContain('Window 1');
     await click('next');
     expect(reads).toHaveLength(2);
+    expect(reads[1]!.params).toMatchObject(expectedCriteria);
     await finish();
     expect(host.textContent).toContain('Window 2');
     expect(document.activeElement).toBe(host.querySelector('[data-search-results]'));
@@ -213,7 +226,7 @@ test.each([undefined, crypto.randomUUID()])(
     await finish();
     expect(reads).toHaveLength(3);
     expect(reads.at(-1)!.params.cursor).toBeUndefined();
-    expect(reads.at(-1)!.params.ratingPopulation).toBe(ratingPopulation);
+    expect(reads.at(-1)!.params).toMatchObject(expectedCriteria);
     expect(host.textContent).toContain('Window 1');
     expect(host.querySelector('[data-search-window-current]')!.textContent).toContain('Mira');
     const subject = host.querySelector<HTMLAnchorElement>('a[href*="/subjects/"]')!;
@@ -226,6 +239,7 @@ test.each([undefined, crypto.randomUUID()])(
       await window.happyDOM.whenAsyncComplete();
     });
     expect(reads).toHaveLength(4);
+    expect(reads.at(-1)!.params).toMatchObject(expectedCriteria);
     expect(host.textContent).not.toContain('Mira Reading Room');
     await finish();
     expect(host.textContent).toContain('Mira Reading Room');
