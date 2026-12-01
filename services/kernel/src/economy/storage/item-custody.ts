@@ -65,6 +65,12 @@ type ListingRow = Omit<ListingReservation, 'generation' | 'protectedUntil'> & {
   phase: 'reserved' | 'prepared' | 'fenced' | 'released' | 'delivered';
   tradeId: string | null;
 };
+type HeldItemListingState = Readonly<{
+  generation: string;
+  marketable: boolean;
+  reserved: boolean;
+  listingId: string | null;
+}>;
 type TradePhase = 'prepared' | 'fenced' | 'released' | 'delivered';
 type TradeRow = { phase: TradePhase; decidedAt: string | null; matches: boolean };
 type ReceiptRow = { receiptId: string; observedGeneration: string | null; matches: boolean };
@@ -318,6 +324,27 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
       return custodyKey.test(itemId)
         ? database.read((client) => loadItem(client, homeId, itemId))
         : Promise.resolve(null);
+    },
+
+    readHeldItemListingState(input: { itemId: string; holderId: string; bookId: string }): Promise<HeldItemListingState | null> {
+      if (!custodyKey.test(input.itemId) || !custodyKey.test(input.holderId) || !isEconomyBookId(input.bookId))
+        return Promise.resolve(null);
+      return database.read(async (client) => {
+        const { rows } = await client.query<HeldItemListingState>(
+          `SELECT item.generation::text, item.marketable, hold.listing_id IS NOT NULL AS reserved,
+                  CASE WHEN hold.book_id = $4 AND hold.holder_id = item.holder_id AND hold.generation = item.generation
+                    THEN hold.listing_id END AS "listingId"
+           FROM economy.market_item item
+           LEFT JOIN economy.market_item_listing hold
+             ON hold.home_id = item.home_id AND hold.item_id = item.item_id
+             AND hold.phase IN ('reserved', 'prepared', 'fenced')
+             AND (hold.phase <> 'reserved'
+               OR hold.protected_until > floor(extract(epoch FROM statement_timestamp()) * 1000)::bigint)
+           WHERE item.home_id = $1 AND item.item_id = $2 AND item.holder_id = $3`,
+          [homeId, input.itemId, input.holderId, input.bookId],
+        );
+        return rows[0] ?? null;
+      });
     },
 
     register(
