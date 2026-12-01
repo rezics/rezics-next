@@ -375,15 +375,32 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     };
     expect((await plan())[0]?.owner_readback).toEqual(matched);
     expect(await advancePublication()).toBe(false);
-    const inputEnds = (
-      await f.pool.query<{ sequence: string }>(
-        `SELECT prearm_sequence::text AS sequence FROM semantic.identity_epoch_input
-         WHERE (partition_no,job_id)=($1,$2) ORDER BY terminal`,
+    // Keep the published same-home projection explicit so its old checkpoints still replay.
+    const admittedInputs = (
+      await f.pool.query<{ prearm_sequence: string }>(
+        `SELECT terminal::text,generation::text,basis_version::text,control_partition,owner_epoch,
+          prearm_sequence::text,prearm_transaction_id::text,prearm_epoch,prearm_position::text
+         FROM semantic.identity_epoch_input WHERE (partition_no,job_id)=($1,$2)
+         ORDER BY terminal LIMIT 3`,
         [home, job.jobId],
       )
     ).rows;
-    const pageCount = inputEnds.reduce((total, row) => total + Number(row.sequence), 0);
-    expect(pageCount).toBeGreaterThan(inputEnds.length);
+    const [admission] = (
+      await f.pool.query<{ recorded_transaction_id: string; scope_digest: string }>(
+        `SELECT recorded_transaction_id::text,scope_digest FROM semantic.identity_epoch_job
+         WHERE (partition_no,job_id,epoch)=($1,$2,$3)`,
+        [home, job.jobId, job.epoch.toString()],
+      )
+    ).rows;
+    if (!admission) throw new Error('Missing exact admitted directory job');
+    const publishedInputDigest = digestLibraryIdentityValue([
+      job,
+      admission.recorded_transaction_id,
+      admission.scope_digest,
+      admittedInputs,
+    ]);
+    const pageCount = admittedInputs.reduce((total, row) => total + Number(row.prearm_sequence), 0);
+    expect(pageCount).toBeGreaterThan(admittedInputs.length);
     const directorySteps = () =>
       f.pool.query(
         `SELECT s.frontier FROM semantic.identity_epoch_step s
@@ -397,19 +414,20 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
       );
     // Lose the first response. Each subsequent delivery reads its committed predecessor.
     await receive();
+    expect((await directorySteps()).rows[0]?.frontier.after[1]).toBe(publishedInputDigest);
     for (let page = 1; page < pageCount; page++) expect(await receive()).toMatchObject({ state: 'directory-progress' });
     const directory = (await directorySteps()).rows.map((row) => row.frontier);
     expect(directory.map((frontier) => frontier.after[3])).toEqual(
       Array.from({ length: pageCount }, (_, index) => String(index + 1)),
     );
     expect(directory.at(-1)).toMatchObject({
-      segment: inputEnds.length,
+      segment: admittedInputs.length,
       after: [
         'library-prearm-directory',
-        expect.stringMatching(/^[0-9a-f]{64}$/),
+        publishedInputDigest,
         '0',
         String(pageCount),
-        String(pageCount - inputEnds.length),
+        String(pageCount - admittedInputs.length),
         expect.stringMatching(/^[0-9a-f]{64}$/),
         expect.stringMatching(/^[0-9a-f]{64}$/),
       ],
@@ -521,6 +539,69 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     const pending = await identityEpochStore().readJob(f.pool, job);
     expect(pending?.state).toBe('pending');
     expect(pending?.participants['library-private-follow-counts']).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+}, 120000);
+
+test('Library directory inventory replays copied tickets and EOF across released input homes', async () => {
+  const f = await epochFixture();
+  try {
+    const original = (await f.create('Foreign directory original', 0xac10)).id;
+    const terminal = (await f.create('Foreign directory survivor', 0xad20)).id;
+    await observe(f, original);
+    await observe(f, terminal);
+    const job = await prepare(f, original, terminal);
+    const home = partitionOf(routeOf(job.jobId)!);
+    for (let turn = 0; turn < 100; turn++)
+      if ((await stepIdentityEpochAdmission(f.pool, job)).state === 'pending') break;
+    expect((await identityEpochStore().readJob(f.pool, job))?.state).toBe('pending');
+    const { rows: copies } = await f.pool.query<{
+      generation: string;
+      sequence: string;
+      transactionId: string;
+      directory_partition: number;
+      empty: boolean;
+    }>(
+      `SELECT c.generation::text,c.sequence::text,c.transaction_id::text AS "transactionId",
+          c.directory_partition,c.empty
+       FROM semantic.identity_epoch_input i JOIN semantic.identity_epoch_prearm_custody c USING(partition_no,job_id,generation)
+       WHERE (i.partition_no,i.job_id)=($1,$2) ORDER BY i.terminal,c.sequence`,
+      [home, job.jobId],
+    );
+    expect(copies.some((row) => row.directory_partition !== home && !row.empty)).toBe(true);
+    expect(copies.some((row) => row.directory_partition !== home && row.empty)).toBe(true);
+    const receiver = createLibraryIdentityEpochReceiver({
+      pool: f.pool,
+      frame: { libraryWork: identitySourceConsumerLibraryWork },
+    });
+    const receive = () =>
+      withIdentitySourceConsumerMaintenance(
+        { pool: f.pool, env: {}, independentLibraryReceiver: true },
+        { deadline: Date.now() + 5000 },
+        (context) => receiver.step(job, context),
+      );
+    await receive(); // Lose the first receiver result.
+    for (let turn = 1; turn < copies.length; turn++)
+      expect(await receive()).toMatchObject({ state: 'directory-progress' });
+    const { rows: progress } = await f.pool.query(
+      `SELECT frontier FROM semantic.identity_epoch_step
+       WHERE (partition_no,job_id,job_epoch)=($1,$2,$3) AND step='library-private-follow-counts'
+         AND state='more' AND frontier->'after'->>0='library-prearm-directory'
+       ORDER BY (frontier->'after'->>3)::numeric`,
+      [home, job.jobId, job.epoch.toString()],
+    );
+    expect(progress.map(({ frontier }) => frontier.after[6])).toEqual(
+      copies.map(({ generation, sequence, transactionId }) =>
+        digestLibraryIdentityValue({ generation, sequence, transactionId }),
+      ),
+    );
+    expect(progress.at(-1)?.frontier.segment).toBe(2);
+    expect(progress.slice(0, -1).every(({ frontier }) => frontier.after.length === 7)).toBe(true);
+    expect(progress.at(-1)?.frontier.after[7]).toMatch(/^[0-9a-f]{64}$/);
+    expect(
+      (await identityEpochStore().readJob(f.pool, job))?.participants['library-private-follow-counts'],
+    ).toBeUndefined();
   } finally {
     await f.close();
   }

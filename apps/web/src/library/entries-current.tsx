@@ -25,6 +25,8 @@ import { ShelfColumnsControl } from './shelf-columns';
 import { useHydrated } from './shelf-rows';
 
 type Display = ShelfDisplay;
+const shelfDisplayTarget = 'min-h-11 min-w-11';
+
 function layoutLabel(layout: ShelfLayout): string {
   return layout === 'grid'
     ? m.library_layout_grid()
@@ -156,7 +158,8 @@ export function DisplayControls({
     viewDetails
   );
   if (!hydrated) {
-    const selected = (current: boolean) => buttonVariants({ variant: current ? 'secondary' : 'outline', size: 'sm' });
+    const selected = (current: boolean) =>
+      buttonVariants({ variant: current ? 'secondary' : 'outline', size: 'sm', className: shelfDisplayTarget });
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <nav aria-label={m.library_layout()} className="flex gap-1">
@@ -206,7 +209,11 @@ export function DisplayControls({
         variant="outline"
       >
         {shelfLayouts.map((layout) => (
-          <ToggleGroupItem key={layout} value={layout} className={layout === 'table' ? 'max-sm:hidden' : undefined}>
+          <ToggleGroupItem
+            key={layout}
+            value={layout}
+            className={layout === 'table' ? `${shelfDisplayTarget} max-sm:hidden` : shelfDisplayTarget}
+          >
             {layoutLabel(layout)}
           </ToggleGroupItem>
         ))}
@@ -236,7 +243,7 @@ export function DisplayControls({
           variant="outline"
         >
           {shelfSizes.map((size) => (
-            <ToggleGroupItem key={size} value={size}>
+            <ToggleGroupItem key={size} value={size} className={shelfDisplayTarget}>
               {sizeLabel(size)}
             </ToggleGroupItem>
           ))}
