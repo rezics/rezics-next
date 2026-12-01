@@ -526,9 +526,18 @@ test('a private Wallet opens an old receipt by transaction with current wallet a
   await addGrant(receiptReader, grant);
   for (const id of [asset, otherAsset])
     expect(await ledger.provisionAsset({ id, scale: 0, transferable: true })).toMatchObject({ kind: 'ok' });
-  expect(await ledger.issue({ accountId: receiptOwner, assetId: asset, amount: '7', operationId })).toMatchObject({
-    kind: 'ok',
-  });
+  expect(
+    await ledger.issue({ accountId: receiptOwner, assetId: asset, amount: '10', operationId: 'receipt-opening' }),
+  ).toMatchObject({ kind: 'ok' });
+  expect(
+    await ledger.transfer({
+      accountId: receiptOwner,
+      recipientId: nativeReceiver,
+      assetId: asset,
+      amount: '7',
+      operationId,
+    }),
+  ).toMatchObject({ kind: 'ok' });
   for (const [accountId, assetId] of [
     [receiptReader, asset],
     [receiptOwner, otherAsset],
@@ -545,7 +554,7 @@ test('a private Wallet opens an old receipt by transaction with current wallet a
   const {
     entries: [original],
   } = await first.json();
-  expect(original).toMatchObject({ position: '1', operationId, kind: 'issue', postedDelta: '7' });
+  expect(original).toMatchObject({ position: '2', operationId, kind: 'transfer', postedDelta: '-7' });
   for (let index = 0; index < 25; index++) {
     const bumped = await ledger.issue({
       accountId: receiptOwner,
@@ -559,7 +568,7 @@ test('a private Wallet opens an old receipt by transaction with current wallet a
   const { entries, next } = await latest.json();
   expect(entries).toHaveLength(12);
   expect(entries.some((entry: { operationId: string }) => entry.operationId === operationId)).toBe(false);
-  expect(next).toEqual('15');
+  expect(next).toEqual('16');
 
   const {
     rows: [journal],
