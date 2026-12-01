@@ -17,7 +17,7 @@ buyer whose entire test points balance is already held. [Item custody](../../ser
 proves the owner reservation across the offer deadline and repeats authenticated release against a later reservation.
 [Native Market](../../services/kernel/test/economy/market-native.test.ts) proves settlement from the original allocation
 after lost acknowledgment, exact fees and conservation, and release of both protections after an early fenced abort.
-This is an internal owner path. The full auction journey still awaits rule adoption.
+The timed auction uses this internal owner path after it retains a winner.
 
 The selected native command is:
 

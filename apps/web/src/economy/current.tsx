@@ -6,6 +6,7 @@ import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../session/observation';
 import { useSession } from '../session/query';
 import { economyHref, type EconomyDestination, type MarketSearch } from './address';
+import { AuctionView } from './auctions';
 import { EconomyFrame, EconomyNotice } from './frame';
 import { ItemView } from './items';
 import { PredictionView } from './prediction';
@@ -93,7 +94,7 @@ export function EconomyCurrent({
       locale,
       destination.kind === 'wallet'
         ? { kind: 'wallet', search: {} }
-        : { kind: 'market', search: requested === 'items' ? { panel: 'items' } : {} },
+        : { kind: 'market', search: requested === 'items' || requested === 'auctions' ? { panel: requested } : {} },
     );
 
     return (
@@ -183,6 +184,30 @@ export function EconomyCurrent({
           canReadWallet={data.admission.wallet}
           {...(session.csrfToken && data.admission.placePrediction ? { submit } : {})}
           refresh={refresh}
+        />
+      )}
+      {data.kind === 'auctions' && destination.kind === 'market' && navigateMarket && (
+        <AuctionView
+          key={`${observation.subject}:${href}`}
+          data={data.data}
+          search={destination.search}
+          locale={locale}
+          subject={observation.subject}
+          canReadDetails={!!data.admission.readAuction}
+          canList={!!session.csrfToken && !!data.admission.listAuction}
+          canBid={!!session.csrfToken && !!data.admission.bidAuction}
+          canCancel={!!session.csrfToken && !!data.admission.cancelAuction}
+          findItem={(item) => {
+            if (!stillOwns()) return;
+            if (item === destination.search.item) refresh();
+            else navigateMarket({ ...destination.search, panel: 'auctions', item });
+          }}
+          submit={submit}
+          readAccepted={(auction) => {
+            if (!stillOwns()) return;
+            if (!data.admission.readAuction || auction === destination.search.auction) refresh();
+            else navigateMarket({ ...destination.search, panel: 'auctions', auction });
+          }}
         />
       )}
       {data.kind === 'items' && destination.kind === 'market' && (

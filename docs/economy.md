@@ -236,11 +236,26 @@ reservation lifecycle. The existing item custody and trade settlement can serve 
 path proves the exact generation and funds protections. [Fixed-price composition](../services/kernel/src/composition/economy-market.ts) ·
 [Listing and trade state](../services/kernel/src/economy/market/trade.ts)
 
-The auction format remains a product decision. The first candidate is one eligible item generation in one test
-asset, a hard close on native time, and the highest fully protected eligible bid paying its accepted amount. Adopt
-the opening price or reserve, bid increment and tie rule, bidder visibility, bidder withdrawal and seller
-cancellation rules, and what closing does after a grant or item eligibility change. Decide how a no-sale releases
-custody and how losing funds are released. Freeze the chosen rules and fee policy before the first bid.
+An admitted seller offers one eligible item generation and freezes a positive opening amount and a hard native
+cutoff. The opening amount is the minimum sale price. An admitted buyer submits a sealed offer at or above that
+amount, and each replacement increases the buyer's own amount by at least one minor unit. Retain the latest
+accepted bid and protected amount per buyer until close. The buyer can privately read their own accepted bid.
+The seller can cancel before the first accepted bid and before cutoff. Accepted bids cannot be withdrawn.
+
+Each offer freezes one admitted asset ID and its ledger scale, plus the current fee policy version, basis points
+and Market fee account. An offer and its bids use exact integer minor units of that asset. The bid command carries
+the asset ID so a mismatched currency fails before reserving funds. The fee is deducted from the accepted gross
+amount and rounded down to a minor unit, as in fixed-price Market. The seller receives gross minus fee, and the
+fee posts to the configured Market account. Existing offers keep their frozen policy when configuration changes.
+Quote, confirmation and participant receipts show the currency, gross, fee and seller proceeds. The test default
+is test points at zero basis points. Test configuration can admit additional asset IDs with their existing scales.
+
+Set `KERNEL_ECONOMY_AUCTION_MODE=test` in the development server and worker with the same `test:` book, node and
+Market item home and fee account. `KERNEL_ECONOMY_AUCTION_ASSET_IDS` takes comma-separated transferable test
+asset IDs and defaults to `points`. `KERNEL_ECONOMY_AUCTION_FEE_BPS` defaults to `0` and
+`KERNEL_ECONOMY_AUCTION_POLICY_VERSION` defaults to `1`. Give a changed policy a new version. The private auction
+uses `market:read` for reads, `market:list` to list, `market:buy` to bid and `market:cancel` before the first
+accepted bid. The existing Market worker advances due auctions and their retained settlement work.
 
 The test increment uses the existing private Economy admission, client actions and marketable item custody.
 Protect the exact item generation before publishing an offer. Competing sale mechanisms share the custody fence
@@ -248,11 +263,15 @@ for that generation. Through close and settlement preparation, the item remains 
 adopts the reservation or owner work safely releases it. Accept a bid only with its required funds protection and
 command receipt committed together. An exact retry returns the retained result under current request authorization.
 
-Serialize bid acceptance and close on the auction. Read native time at that boundary. A hard close ends bid
-acceptance at the deadline, and a worker may record the outcome later. Persist one close result and the pending
-effects needed to finish it. A winning result binds the exact bid, item generation, protected funds and frozen
-terms. Transfer the protection into settlement without making it spendable in between. Deliver custody before
-releasing seller proceeds. A no-sale or an authorized cancellation releases custody with ownership unchanged.
+Serialize bid acceptance and close on the auction. Read native time after acquiring the auction lock. At the
+deadline bid acceptance stops, and a worker may record the outcome later. Recheck seller, item and bidder
+eligibility. Select the highest eligible latest bid with exact protected funds, using earliest native acceptance
+order for equal amounts. The winner pays the accepted amount. Skip candidates that have lost eligibility.
+Seller or item ineligibility, or the absence of an eligible bid, produces a no-sale. Retry temporary verification
+failures. Persist one close result with the pending effects needed to finish it. A winning result binds the exact
+bid, item generation, protected funds and frozen terms. Adopt the protection into settlement continuously.
+Deliver custody before releasing seller proceeds. A no-sale or an authorized cancellation releases custody with
+ownership unchanged.
 Release losing and unused protection using bounded, replay-safe owner work. Recovery reuses retained identities
 after a lost response or worker interruption. Participant receipts distinguish the retained decision from completed
 effects and apply current request authorization on each read.
@@ -267,8 +286,9 @@ expiry and funding preparation. The handoff uses exact owner lookups and the exi
 Existing private Economy admission gates participant receipts.
 
 Prove two admitted bidders, an unfunded bid, bids racing native cutoff, one item delivery or a no-sale, exact
-release of unused protection, and owner recovery after an interrupted close. Verify private receipts, exact fees,
-and conservation at the resulting balances. [Auction acceptance](goals/economy.md#timed-item-auction)
+release of unused protection, and owner recovery after an interrupted close. Use at least two admitted test
+assets of different scales, zero and nonzero fees, a configuration change before close, and a mismatched bid
+asset. Verify private receipts, exact fees, and conservation by asset. [Auction acceptance](goals/economy.md#timed-item-auction)
 
 ## Private binary test market
 

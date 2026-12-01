@@ -6,7 +6,7 @@ export type WalletSearch = {
   transaction?: string;
 };
 export type MarketSearch = {
-  panel?: 'items' | 'prediction';
+  panel?: 'items' | 'prediction' | 'auctions';
   prediction?: string;
   instrument?: string;
   order?: string;
@@ -19,6 +19,9 @@ export type MarketSearch = {
   receipt?: string;
   item?: string;
   cancelledListing?: string;
+  auction?: string;
+  auctionOffers?: string;
+  auctionReceipts?: string;
 };
 export type EconomyDestination = { kind: 'wallet'; search: WalletSearch } | { kind: 'market'; search: MarketSearch };
 
@@ -31,6 +34,10 @@ const maximumUnits = (1n << 63n) - 1n;
 
 export function isPositiveUnits(value: unknown): value is string {
   return typeof value === 'string' && positiveInteger.test(value) && BigInt(value) <= maximumUnits;
+}
+
+export function isAuctionClose(value: unknown): value is string {
+  return isPositiveUnits(value) && BigInt(value) <= 253402300799999n;
 }
 
 export function isSpotId(value: unknown): value is string {
@@ -71,6 +78,18 @@ export function marketSearch(value: Record<string, unknown>): MarketSearch {
     return {
       panel,
       ...(isPredictionMarketId(value.prediction) ? { prediction: value.prediction } : {}),
+    };
+  if (panel === 'auctions')
+    return {
+      panel,
+      ...(isMarketId(value.auction) ? { auction: value.auction } : {}),
+      ...(isNativeEconomyId(value.item) ? { item: value.item } : {}),
+      ...(typeof value.auctionOffers === 'string' && cursor(value.auctionOffers)
+        ? { auctionOffers: value.auctionOffers }
+        : {}),
+      ...(typeof value.auctionReceipts === 'string' && cursor(value.auctionReceipts)
+        ? { auctionReceipts: value.auctionReceipts }
+        : {}),
     };
   const search: MarketSearch = panel === 'items' ? { panel } : {};
   if (isSpotId(instrument)) search.instrument = instrument;

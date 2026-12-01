@@ -5,7 +5,7 @@ import { PageHeading } from '../shell/page-heading';
 import { economyHref, type EconomyDestination } from './address';
 import type { EconomyAdmission } from './native';
 
-type VisiblePage = 'wallet' | 'spot' | 'items' | 'prediction';
+type VisiblePage = 'wallet' | 'spot' | 'items' | 'prediction' | 'auctions';
 
 export function EconomyFrame({
   current,
@@ -23,6 +23,7 @@ export function EconomyFrame({
     spot: m.economy_spot,
     items: m.economy_items,
     prediction: m.economy_prediction,
+    auctions: m.economy_auctions,
   }[current]();
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-12 sm:px-6">
@@ -44,6 +45,14 @@ export function EconomyFrame({
               href={economyHref(locale, { kind: 'market', search: { panel: 'items' } })}
             >
               {m.economy_items()}
+            </PageLink>
+          )}
+          {admission.auctions && (
+            <PageLink
+              current={current === 'auctions'}
+              href={economyHref(locale, { kind: 'market', search: { panel: 'auctions' } })}
+            >
+              {m.economy_auctions()}
             </PageLink>
           )}
         </nav>
@@ -96,12 +105,22 @@ export function EconomyFacts({ entries }: { entries: readonly (readonly [string,
   );
 }
 
-export function EconomyTime({ time, locale, timeZone }: { time: string; locale: string; timeZone?: string }) {
+export function EconomyTime({
+  time,
+  locale,
+  timeZone,
+  timeStyle = 'short',
+}: {
+  time: string;
+  locale: string;
+  timeZone?: string;
+  timeStyle?: 'short' | 'medium';
+}) {
   return (
     <time dateTime={time}>
       {new Intl.DateTimeFormat(locale, {
         dateStyle: 'medium',
-        timeStyle: 'short',
+        timeStyle,
         ...(timeZone ? { timeZone } : {}),
       }).format(new Date(time))}
     </time>

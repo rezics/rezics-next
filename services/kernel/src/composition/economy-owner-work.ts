@@ -10,6 +10,8 @@ import { createSpotStore } from '../economy/storage/spot-store.ts';
 import { WORK_APPLICATION } from '../work/client.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
 import { createNativeEconomyDatabase, createNativeEconomyLedger } from './economy.ts';
+import { createNativeEconomyAuction, readEconomyAuctionConfig, type EconomyAuctionBinding } from './economy-auction.ts';
+import { readEconomyMarketConfig } from './economy-market.ts';
 import { createNativeEconomySpotWork } from './economy-spot.ts';
 import { ECONOMY_SPOT_MATCH_WAKE, type SpotMatchWake } from './economy-spot-wake.ts';
 
@@ -252,13 +254,14 @@ function registerSpotMatchWake(context: WorkContext, book?: BookBinding) {
   );
 }
 
-function registerMarket(context: WorkContext, target?: MarketBinding) {
+function registerMarket(context: WorkContext, target?: MarketBinding, auctionBinding?: EconomyAuctionBinding) {
   if (!target) {
     DBOS.registerWorkflow(async () => ({ kind: 'disabled' }), { name: ECONOMY_MARKET_OWNER_WORK.workflow });
     return;
   }
   const database = marketDatabase(context.pool);
   const market = createNativeMarket(database, target);
+  const auction = auctionBinding === undefined ? undefined : createNativeEconomyAuction(context.pool, auctionBinding);
   const queue = createMarketRepairQueue(database, target);
   const sweep = DBOS.registerStep(
     async () => {
@@ -267,7 +270,9 @@ function registerMarket(context: WorkContext, target?: MarketBinding) {
       } catch {
         // Unsettled requests become due when their leases expire; the ordinary sweep still runs.
       }
-      return market.sweep(marketWindow);
+      if (!auction) return market.sweep(marketWindow);
+      const auctions = await auction.sweep(marketWindow).catch(() => null);
+      return { ...(await market.sweep(marketWindow)), auctions };
     },
     { name: 'economy.market.advanceOwners' },
   );
@@ -385,7 +390,11 @@ export const economyOwnerWorkModule: WorkModule = {
     const { book, market } = binding(context.env);
     registerSpot(context, book);
     registerSpotMatchWake(context, book);
-    registerMarket(context, market);
+    const auction =
+      market && context.env.KERNEL_ECONOMY_AUCTION_MODE !== undefined
+        ? readEconomyAuctionConfig(context.env, readEconomyMarketConfig(context.env))
+        : undefined;
+    registerMarket(context, market, auction && market ? { ...auction, ...market } : undefined);
     registerCreditExpiry(context, book);
     if (context.drainOriginals) return;
     await reconcileSchedule(context.client, ECONOMY_SPOT_OWNER_WORK, book);

@@ -21,6 +21,7 @@ import {
 import type { IdentityScopeKey } from '../semantic/identity-scope-types.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
+import { LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS } from './contract/identity-admitted-directory-bounds.ts';
 import { libraryAdmittedDirectorySQL, libraryAdmittedDirectoryStep } from './identity-admitted-directory-statements.ts';
 import { instrumentNativeCollectionWork, type NativeCollectionWork } from './collection-native-work.ts';
 import { digestLibraryIdentityValue, libraryIdentityCommand } from './identity-native-planner.ts';
@@ -256,7 +257,11 @@ export async function advanceLibraryAdmittedDirectory(
       const [saved] = (await tx.query<Checkpoint>(libraryAdmittedDirectorySQL.checkpoint, key)).rows;
       if (!saved?.proven) return noEffect('blocked');
       const { rows: inputs } = await tx.query<Input>(libraryAdmittedDirectorySQL.inputs, key.slice(0, 2));
-      if (inputs.length < 1 || inputs.length > 2 || inputs.some((input) => !decimal(input.prearm_sequence)))
+      if (
+        inputs.length < 1 ||
+        inputs.length > LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS ||
+        inputs.some((input) => !decimal(input.prearm_sequence))
+      )
         return noEffect('blocked');
       const mixedHomes = inputs.some((input) => input.control_partition !== home);
       const [admission] = (
@@ -575,8 +580,10 @@ async function readReleasedDirectoryPage(
   selection: TicketSelection,
 ): Promise<ReleasedPage | undefined> {
   const { input } = selection;
+  const { releasedEOF, releasedPage } = libraryAdmittedDirectorySQL;
+  const sql = selection.sequence === input.prearm_sequence ? releasedEOF : releasedPage;
   return (
-    await tx.query<ReleasedPage>(libraryAdmittedDirectorySQL.releasedPage, [
+    await tx.query<ReleasedPage>(sql, [
       input.control_partition,
       job.jobId,
       job.epoch.toString(),
