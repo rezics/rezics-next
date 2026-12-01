@@ -26,6 +26,10 @@ On-demand provider acquisition through the CLI and the catalogue Source reader a
   and accessible local read error. All five Library routes use the field. JSON readers and the MAL XML reader
   fence a returned local read to the current selection. Goodreads decodes bounded UTF-8 separately. VNDB reports
   its local read failure through its existing review controller. No file or command is sent on a local read failure.
+- `ImportReviewHeader` gives all personal review pages a named stage and an announced, focusable window
+  summary. The caller retains its count, coordinate and selected effects. `ImportTargetById` serves Bangumi,
+  AniList and MyAnimeList where manual matching is admitted. VNDB reads the exact search selection. Goodreads
+  offers only Editions from its preview.
 - `ImportJourney`, `ImportDetails`, `ImportPageNavigation` and `ImportPageReadRecovery` are the existing shared
   stage indicator, evidence disclosure and bounded review navigation. Goodreads, Bangumi, AniList and MAL keep
   their acknowledged predecessor coordinates. VNDB's cumulative offset flow owns its own navigation.

@@ -7,9 +7,10 @@ import {
   ImportPageCoordinates,
   ImportPageNavigation,
   ImportPageReadRecovery,
+  ImportReviewHeader,
   useImportPageFocus,
 } from '../personal-list-import/page-navigation';
-import { ImportFileField, ImportJourney, ImportUploadPanel } from '../personal-list-import/presentation';
+import { ImportEmpty, ImportFileField, ImportJourney, ImportUploadPanel } from '../personal-list-import/presentation';
 import { usePersonalImportVisit, type VndbVisit } from '../personal-list-import/visit';
 import { GOODREADS_CSV_BYTES, GOODREADS_MAX_ROWS } from './limits';
 import type { GoodreadsOutcome, GoodreadsPreview, GoodreadsReply, GoodreadsRequest, GoodreadsRow } from './native';
@@ -347,9 +348,10 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       ) : null}
       {page ? (
         <section hidden={stage !== 'review'} className="space-y-4">
-          <p ref={pageStatus} tabIndex={-1} role="status">
-            {m.library_goodreads_page({ shown: page.rows.length, total: page.total })}
-          </p>
+          <ImportReviewHeader
+            statusRef={pageStatus}
+            status={m.library_goodreads_page({ shown: page.rows.length, total: page.total })}
+          />
           <ImportPageNavigation
             position={position}
             hasNext={page.next !== null}
@@ -361,6 +363,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
             onNext={() => read(page.next)}
           />
           {failedAfter !== null ? <ImportPageReadRecovery busy={busy} onRetry={() => read(failedAfter)} /> : null}
+          {page.rows.length === 0 ? <ImportEmpty /> : null}
           <ul className="space-y-3">
             {page.rows.map((row) => (
               <GoodreadsReviewRow

@@ -264,7 +264,9 @@ test('preview and pagination read only, then one exact edition and independently
   expect(review.mock.calls[0]?.[0]).toEqual({ rowToken: 'first-row', targetId: editionTwo, state: 'reading' });
   expect(apply).not.toHaveBeenCalled();
   await click(m.library_anilist_continue_confirm());
-  expect(host().querySelector('h2')?.nextElementSibling?.nextElementSibling?.textContent).toContain(editionTwo);
+  expect(
+    host().querySelector('section:not([hidden]) > h2')?.nextElementSibling?.nextElementSibling?.textContent,
+  ).toContain(editionTwo);
   await click(m.library_goodreads_apply());
   expect(apply.mock.calls[0]?.[0]).toEqual({ rows: [{ reviewToken: 'selected-one' }] });
   expect(host().textContent).toContain(m.library_goodreads_applied());
@@ -333,7 +335,7 @@ test('two source rows cannot confirm the same exact edition together', async () 
   expect(review).toHaveBeenCalledTimes(1);
   expect(host().textContent).toContain(m.library_goodreads_target_duplicate());
   await click(m.library_anilist_continue_confirm());
-  const current = host().querySelector('h2')?.nextElementSibling?.nextElementSibling;
+  const current = host().querySelector('section:not([hidden]) > h2')?.nextElementSibling?.nextElementSibling;
   expect(current?.querySelectorAll('li')).toHaveLength(1);
 });
 

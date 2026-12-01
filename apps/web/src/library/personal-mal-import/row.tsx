@@ -21,7 +21,8 @@ import {
   malOriginalScoreLabel,
   malValueLabel,
 } from './meaning';
-import { MalTargetSearch } from './target';
+import { ImportTargetById } from '../personal-list-import/target-by-id';
+import { SUBJECT_ID } from './contract';
 import { MalLabelsReview } from './labels';
 
 type DraftScore =
@@ -250,7 +251,15 @@ export function MalRowReview({
         )}
         {row.review?.conflict ? <p>{m.library_mal_conflict_entry()}</p> : null}
         {canTarget && !draft.skip ? (
-          <MalTargetSearch disabled={busy} value={target} onChange={(value) => onChange({ ...draft, target: value })} />
+          <ImportTargetById
+            help={m.library_mal_target_help()}
+            label={m.library_mal_target_id()}
+            validId={SUBJECT_ID}
+            inputMarker="data-mal-target"
+            disabled={busy}
+            value={target}
+            onChange={(value) => onChange({ ...draft, target: value })}
+          />
         ) : null}
         <MalCheck
           id={`${base}-skip`}
