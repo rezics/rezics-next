@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { AuthButton as Button } from './button';
+import { AuthDepartureContent, authDeparturePanelClass } from './auth-departure-content';
 import { m } from './paraglide/messages.js';
 
 type Props = {
@@ -110,22 +110,20 @@ export function SecurityDepartureDialog({ onStay, onLeave, captureFocus }: Props
         aria-modal="true"
         aria-labelledby="security-departure-heading"
         aria-describedby="security-departure-description"
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] overflow-y-auto overscroll-contain rounded-xl bg-popover p-4 text-xs/relaxed text-popover-foreground ring-1 ring-foreground/10 wrap-anywhere sm:max-w-sm"
+        className={`grid min-w-0 max-w-xs gap-6 rounded-4xl bg-popover p-6 text-popover-foreground ring-1 ring-foreground/5 sm:max-w-md ${authDeparturePanelClass}`}
       >
-        <h2 id="security-departure-heading" className="text-lg font-semibold">
-          {m.auth_security_departure_heading()}
-        </h2>
-        <p id="security-departure-description" className="mt-2 text-sm">
-          {m.auth_security_departure_description()}
-        </p>
-        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-          <Button ref={stay} type="button" variant="outline" data-stay onClick={() => choose('onStay')}>
-            {m.auth_security_departure_stay()}
-          </Button>
-          <Button ref={leave} type="button" data-leave onClick={() => choose('onLeave')}>
-            {m.auth_security_departure_leave()}
-          </Button>
-        </div>
+        <AuthDepartureContent
+          titleId="security-departure-heading"
+          descriptionId="security-departure-description"
+          title={m.auth_security_departure_heading()}
+          description={m.auth_security_departure_description()}
+          stayLabel={m.auth_security_departure_stay()}
+          leaveLabel={m.auth_security_departure_leave()}
+          stayRef={stay}
+          leaveRef={leave}
+          onStay={() => choose('onStay')}
+          onLeave={() => choose('onLeave')}
+        />
       </div>
     </div>
   );

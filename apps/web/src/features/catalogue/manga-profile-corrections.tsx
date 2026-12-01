@@ -1,9 +1,11 @@
+import { SubjectTermsEntry } from './subject-terms-entry';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { pageText } from '../pages/data';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { CorrectionIdentityDetails } from './correction-identity-details';
 import { m } from '../../paraglide/messages.js';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import {
@@ -15,9 +17,10 @@ import { subjectHref } from '../../subject/subject-href';
 import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FactsCurrent, FactsTransport, FactDraft } from './subject-facts';
 import { factChanged, factLimit, factLocked, sealFacts, sendFacts, stageFact } from './subject-facts';
-import { ExactReview, ExcludedFact, FactField } from './subject-facts-view';
+import { ExactReview, ExcludedFact, FactField, SelectedFacts } from './subject-facts-view';
+import { FactBatchReviewControls, useFactBatchReview } from './subject-facts-review';
 import { correctionProperty } from './statement-editor';
-import { EditorFailure, PartValue } from './statement-editor-view';
+import { EditorFailure } from './statement-editor-view';
 import { isMangaType, mangaGroups } from './manga-profile';
 import { CatalogueCurrentReading, useCurrentReadingActive } from './editor-lifetime';
 import { mangaGroupLabels, type MangaReady } from './manga-profile-view';
@@ -86,6 +89,8 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
     () => (read?.public ? { ok: true as const, release: read.release, public: read.public, source: null } : undefined),
     [read],
   );
+  const surface = useRef<HTMLDivElement>(null);
+  const batchReview = useFactBatchReview(drafts, current);
   const retainedClassification = useRef<FactsCurrent | undefined>(undefined);
   const classificationRead = retainClassificationRead(retainedClassification, current);
   const label = subject ? pickText(subject.labels, locale) : undefined;
@@ -99,6 +104,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
     previousReading.current = readingActive;
     running.current = false;
     setBusy(false);
+    batchReview.close();
     setDrafts((previous) =>
       previous.map((draft) =>
         draft.command && !draft.result ? { ...draft, result: { ok: false, reason: 'unavailable' } } : draft,
@@ -119,7 +125,6 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
   // Existing commands keep their original native replay boundary.
   const needsReconciliation = excluded.some((draft) => !draft.command && !draft.result?.ok);
   const draftLabels = useRef(new Map<string, ReturnType<typeof pageText>>());
-  const changed = drafts.filter((draft) => draft.included && factChanged(draft) && !draft.result?.ok);
   // Batch inclusion does not release private assertions. Inspection is pure: no
   // validation, command preparation or sealing belongs in a departure predicate.
   const unresolved = () =>
@@ -140,6 +145,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
       setBusy(false);
       setDrafts([]);
       setReviewing(undefined);
+      batchReview.close();
     },
     undefined,
     undefined,
@@ -172,11 +178,22 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
     );
   }
   async function submit() {
-    if (!active() || !subject || !read || !ports || disabled || running.current || needsReconciliation) return;
+    if (
+      !active() ||
+      !subject ||
+      !read ||
+      !ports ||
+      disabled ||
+      running.current ||
+      needsReconciliation ||
+      !batchReview.canSend()
+    )
+      return;
     const sealed = sealFacts(subject.id, read.release, drafts);
     setDrafts(sealed);
     running.current = true;
     setBusy(true);
+    batchReview.close();
     try {
       await sendFacts(
         sealed,
@@ -199,7 +216,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
   }
   if (!workspace.active()) return null;
   return (
-    <div className="space-y-6">
+    <div ref={surface} className="space-y-6">
       {subject && current && groups && (
         <>
           <header className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-3 rounded-xl border bg-card p-5">
@@ -222,77 +239,18 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
             </p>
             <p className="text-sm font-medium">{m.specialist_identity_scope({}, o)}</p>
             <div className="flex min-w-0 flex-wrap gap-3 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:break-words [&>a]:[overflow-wrap:anywhere]">
-              <a className={buttonVariants({ variant: 'outline' })} href={`${href}/terms`}>
-                {m.catalogue_terms_title({}, o)}
-              </a>
+              <SubjectTermsEntry
+                id={subject.id}
+                label={label?.text ?? ''}
+                locale={locale}
+                className={buttonVariants({ variant: 'outline' })}
+              />
               <a className={buttonVariants({ variant: 'outline' })} href={href}>
                 {m.candidate_view_public({}, o)}
               </a>
               <DefinitionGuideLink locale={locale} address={{ type: subject.type }} />
             </div>
-            <details className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-3">
-              <summary className="min-h-7 cursor-pointer whitespace-normal break-words [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                {m.specialist_identity_names({}, o)}
-              </summary>
-              <dl className="mt-3 min-w-0 space-y-3">
-                {Array.from(
-                  new Set([
-                    ...Object.keys(subject.labels),
-                    ...Object.keys(subject.descriptions),
-                    ...Object.keys(subject.aliases),
-                  ]),
-                ).map((language) => (
-                  <div key={language} className="min-w-0">
-                    <dt className="text-sm text-muted-foreground">{language}</dt>
-                    <dd
-                      lang={language}
-                      className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
-                    >
-                      {subject.labels[language]}
-                    </dd>
-                    {subject.descriptions[language] && (
-                      <dd
-                        lang={language}
-                        className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] text-sm"
-                      >
-                        {subject.descriptions[language]}
-                      </dd>
-                    )}
-                    {!!subject.aliases[language]?.length && (
-                      <dd
-                        lang={language}
-                        className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] text-sm text-muted-foreground"
-                      >
-                        {subject.aliases[language]!.join(' · ')}
-                      </dd>
-                    )}
-                  </div>
-                ))}
-              </dl>
-            </details>
-            <details className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-3 border-t border-border pt-4">
-              <summary className="min-h-7 cursor-pointer whitespace-normal break-words [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                {m.specialist_identity_reference({}, o)}
-              </summary>
-              <dl className="mt-3 min-w-0 space-y-3">
-                <div className="min-w-0">
-                  <dt className="text-sm text-muted-foreground">{m.specialist_identity_subject_id({}, o)}</dt>
-                  <dd className="min-w-0">
-                    <code dir="ltr" className="select-text whitespace-normal break-words [overflow-wrap:anywhere]">
-                      {subject.id}
-                    </code>
-                  </dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="text-sm text-muted-foreground">{m.specialist_identity_type({}, o)}</dt>
-                  <dd className="min-w-0">
-                    <code dir="ltr" className="select-text whitespace-normal break-words [overflow-wrap:anywhere]">
-                      {subject.type}
-                    </code>
-                  </dd>
-                </div>
-              </dl>
-            </details>
+            <CorrectionIdentityDetails subject={subject} locale={locale} />
           </header>
           <p className="text-muted-foreground">{m.facts_separate_results({}, o)}</p>
           {!!excluded.length && <EditorFailure reason="stale" locale={locale} />}
@@ -358,61 +316,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
                         >
                           {pickText(current.release.properties[property]!.labels, locale).text}
                         </ContentItemHeading>
-                        {!subject.statements[property]?.length && (
-                          <p className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</p>
-                        )}
-                        {(subject.statements[property] ?? []).map((statement) => (
-                          <div key={statement.id} className="min-w-0 space-y-2">
-                            <PartValue part={statement} read={current} locale={locale} />
-                            <dl className="min-w-0 space-y-2 text-sm">
-                              {statement.qualifiers.map((part, index) => (
-                                <div key={index} className="min-w-0 space-y-1">
-                                  <dt
-                                    className="text-muted-foreground"
-                                    lang={
-                                      pickText(current.release.properties[part.property.id]?.labels ?? {}, locale)
-                                        .lang ?? undefined
-                                    }
-                                  >
-                                    {pickText(current.release.properties[part.property.id]?.labels ?? {}, locale).text}
-                                    :{' '}
-                                  </dt>
-                                  <dd className="min-w-0">
-                                    <PartValue part={part} read={current} locale={locale} />
-                                  </dd>
-                                </div>
-                              ))}
-                            </dl>
-                            {statement.references.map((reference, index) => (
-                              <div key={index} className="min-w-0 space-y-2 border-s-2 border-border ps-3 text-sm">
-                                <p className="text-muted-foreground">
-                                  {m.correction_references({}, o)} {index + 1}
-                                </p>
-                                <dl className="min-w-0 space-y-2">
-                                  {reference.parts.map((part, at) => (
-                                    <div key={at} className="min-w-0 space-y-1">
-                                      <dt
-                                        className="text-muted-foreground"
-                                        lang={
-                                          pickText(current.release.properties[part.property.id]?.labels ?? {}, locale)
-                                            .lang ?? undefined
-                                        }
-                                      >
-                                        {
-                                          pickText(current.release.properties[part.property.id]?.labels ?? {}, locale)
-                                            .text
-                                        }
-                                      </dt>
-                                      <dd className="min-w-0">
-                                        <PartValue key={at} part={part} read={current} locale={locale} />
-                                      </dd>
-                                    </div>
-                                  ))}
-                                </dl>
-                              </div>
-                            ))}
-                          </div>
-                        ))}
+                        <SelectedFacts property={property} read={current} locale={locale} />
                       </ContentItemFrame>
                     </section>
                   ),
@@ -442,22 +346,18 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
       )}
       {subject && current && groups && (
         <>
-          <ContentItemFrame
-            as="div"
-            className="min-w-0 space-y-3 rounded-xl bg-card p-4 sm:p-5 [overflow-wrap:anywhere]"
-          >
-            <ContentItemHeading level={2} className="text-lg font-semibold">
-              {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
-            </ContentItemHeading>
-            <div className="flex min-w-0 flex-col flex-wrap gap-2 sm:flex-row">
+          <FactBatchReviewControls
+            drafts={drafts}
+            read={current}
+            locale={locale}
+            review={batchReview}
+            surface={surface}
+            busy={busy}
+            disabled={disabled || !ports || needsReconciliation}
+            onSubmit={() => void submit()}
+            actions={
               <Button
-                className="h-auto min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
-                disabled={busy || disabled || !ports || !changed.length || needsReconciliation}
-                onClick={() => void submit()}
-              >
-                {busy ? m.correction_saving({}, o) : m.facts_submit({}, o)}
-              </Button>
-              <Button
+                type="button"
                 className="h-auto min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
                 variant="outline"
                 disabled={busy}
@@ -468,8 +368,8 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
               >
                 {m.correction_reload({}, o)}
               </Button>
-            </div>
-          </ContentItemFrame>
+            }
+          />
           {reviewing && ports && (
             <ExactReview id={subject.id} locale={locale} address={reviewing} review={ports.review} />
           )}

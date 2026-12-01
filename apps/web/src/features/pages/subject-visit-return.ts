@@ -32,6 +32,7 @@ const literaryHistoryLimit = 8;
 const collectionDestination = new RegExp(`^/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)/collections/${uuid}$`);
 const subjectCommunityFragment = /^#subject-community-[A-Za-z0-9_-]{1,64}$/u;
 const personBiographyWindows = ['biography', 'occupations', 'languages', 'affiliations'] as const;
+export const bookContentsChaptersFragment = '#book-contents-chapters';
 
 export type PersonBiographyReturn = {
   context: string;
@@ -913,6 +914,8 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
     const gameReturn = parseGameClassificationReturn(url.hash);
     const gameReturnAddress = `${url.pathname}${url.search}${url.hash}`;
     const screenReturn = screenCursor !== null || screenSelection !== null || screenEntry !== null;
+    const bookChaptersReturn = subject?.[2] === 'contents' && url.hash === bookContentsChaptersFragment;
+    const literaryPosition = url.hash === '#literary-reader' || bookChaptersReturn;
     const literaryOverviewStream =
       !!subject &&
       !subject[2] &&
@@ -960,8 +963,8 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
         (!subject?.[2] || node === null || !cursor || cursor.length > 8192 || /[\u0000-\u001f\u007f]/u.test(cursor))) ||
       (property !== null &&
         (!subject?.[2] || !property.trim() || property.length > 256 || /[\u0000-\u001f\u007f]/u.test(property))) ||
-      (history !== null && (url.hash !== '#literary-reader' || !validLiteraryHistory(history))) ||
-      (focus !== null && (url.hash !== '#literary-reader' || !/^[A-Za-z0-9:._~-]{1,256}$/u.test(focus))) ||
+      (history !== null && (!literaryPosition || !validLiteraryHistory(history))) ||
+      (focus !== null && (!literaryPosition || !/^[A-Za-z0-9:._~-]{1,256}$/u.test(focus))) ||
       (streamProperty !== null &&
         (!(subject?.[2] || literaryOverviewStream) ||
           node === null ||
@@ -1012,6 +1015,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
     if (
       !(subject?.[2] === 'works' && parseCreditReturn(fragment)) &&
       fragment !== '#literary-reader' &&
+      !bookChaptersReturn &&
       !(subject && !subject[2] && (fragment === '#work-franchise' || parseWorkFranchiseReturn(fragment))) &&
       !(subject?.[2] && (fragment === '#work-franchise' || franchiseReturn !== undefined) && finiteWorkRegion) &&
       !(subject && !subject[2] && organizationHistoryVisitReturn(fragment)) &&

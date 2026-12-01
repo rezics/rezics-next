@@ -80,7 +80,11 @@ test('the editor offers mixed separately from automatic cover selection and reta
   try {
     for (const locale of locales) {
       overwriteGetLocale(() => locale);
-      for (const kind of [null, 'example:Retired']) {
+      for (const [kind, label, help] of [
+        [null, m.library_collection_mixed_label(), m.collection_choice_automatic_type_help()],
+        ['example:Retired', m.collection_choice_type_unavailable(), m.collection_choice_retained_type_help()],
+        ['schema:Book', 'Book', m.collection_choice_explicit_type_help()],
+      ] as const) {
         const html = renderToStaticMarkup(
           createElement(CollectionPresentationFields, {
             types: [{ id: 'schema:Book', label: 'Book' }],
@@ -90,15 +94,12 @@ test('the editor offers mixed separately from automatic cover selection and reta
             onCoverChange() {},
           }),
         );
-        expect(html).toContain(m.library_collection_mixed_label());
-        expect(html).toContain(
-          kind === null ? m.collection_choice_automatic_type_help() : m.collection_choice_retained_type_help(),
-        );
-        expect(html).toContain(m.library_collection_auto());
-        expect(html).toContain(
-          `<option value="${kind ?? ''}" selected="">${kind === null ? m.library_collection_mixed_label() : m.collection_choice_type_unavailable()}</option>`,
-        );
-        expect(html).toContain('<option value="schema:Book">Book</option>');
+        const comboboxes = [...html.matchAll(/<button\b[^>]*role="combobox"[^>]*>(.*?)<\/button>/gs)];
+        expect(comboboxes).toHaveLength(2);
+        expect(comboboxes[0]?.[1]).toContain(`>${label}</span>`);
+        expect(comboboxes[1]?.[1]).toContain(`>${m.library_collection_auto()}</span>`);
+        expect(html).toContain(help);
+        expect(html).not.toContain('>example:Retired<');
       }
     }
   } finally {

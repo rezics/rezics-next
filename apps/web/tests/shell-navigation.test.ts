@@ -50,6 +50,7 @@ const fake = Bun.serve({
         ? json({ admitted: ['personal_library', 'collections'] })
         : json({ error: 'invalid_token' }, 401);
     }
+    if (url.pathname === '/v1/boards') return json({ boards: [], next: null });
     const issuer = `${url.origin}/auth`;
     const authenticated = async (form: URLSearchParams) => {
       try {
@@ -178,7 +179,8 @@ async function open(path: string, options: BrowserContextOptions = {}): Promise<
 async function visit(page: Page, path: string, javaScriptEnabled = true): Promise<void> {
   const origin = await site();
   await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
-  expect(new URL(page.url()).pathname).toBe(path);
+  const arrived = new URL(page.url());
+  expect(arrived.pathname + arrived.search + arrived.hash).toBe(path);
   if (javaScriptEnabled) {
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
     await waitForPersonalRead(page, ['session']);
@@ -277,6 +279,57 @@ function signedInState(): Promise<NonNullable<BrowserContextOptions['storageStat
   })();
   return signedIn;
 }
+
+test.serial(
+  'desktop rail, phone drawer and phone tabs keep Home navigation in the current document',
+  async () => {
+    const own = await messages('en');
+    const origin = await site();
+    for (const [entry, heading] of [
+      ['/en/books', own.books_catalogue_title!],
+      ['/en/boards?purpose=reviews', own.board_directory_heading!],
+    ] as const) {
+      for (const surface of ['rail', 'drawer', 'tabs'] as const) {
+        const page = await open(entry, { viewport: surface === 'rail' ? desktop : phone });
+        try {
+          await page.getByRole('heading', { level: 1, name: heading }).waitFor();
+          if (surface === 'drawer') await openSheet(page, own.shell_open_navigation!);
+          const nav = surface === 'drawer' ? page.getByRole('dialog') : page;
+          const home = nav
+            .getByRole('navigation', {
+              name: surface === 'tabs' ? own.shell_phone_tabs! : own.shell_navigation!,
+              exact: true,
+            })
+            .getByRole('link', { name: own.nav_home!, exact: true });
+          expect(await home.getAttribute('href')).toBe('/en');
+          expect(await home.getAttribute('aria-current')).toBeNull();
+          await page.evaluate(() => (document.documentElement.dataset.shellNavigationWitness = 'initial'));
+          await home.focus();
+          await page.keyboard.press('Enter');
+          await page.waitForURL(`${origin}/en`);
+          expect(await page.locator('html').getAttribute('data-shell-navigation-witness'), `${entry} ${surface}`).toBe(
+            'initial',
+          );
+          if (surface === 'drawer') await page.getByRole('dialog').waitFor({ state: 'hidden' });
+          await page.waitForFunction(() => document.activeElement?.id === 'main-content');
+          if (surface !== 'drawer') expect(await home.getAttribute('aria-current')).toBe('page');
+
+          await page.goBack();
+          await page.waitForURL(`${origin}${entry}`);
+          await page.getByRole('heading', { level: 1, name: heading }).waitFor();
+          expect(await page.locator('html').getAttribute('data-shell-navigation-witness')).toBe('initial');
+          if (entry.includes('?purpose=reviews'))
+            expect(
+              await page.getByRole('link', { name: own.board_directory_reviews! }).getAttribute('aria-current'),
+            ).toBe('page');
+        } finally {
+          await page.context().close();
+        }
+      }
+    }
+  },
+  timeout,
+);
 
 test.serial(
   'the navigation offers public and signed-in journeys and marks the current destination',

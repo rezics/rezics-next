@@ -3,7 +3,6 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import {
   DEFAULT_REPORT_SELECTION,
   reportPageIsCurrent,
@@ -22,12 +21,11 @@ import { csrfHeaders } from '../threads/composer';
 import { actionOnReport } from './actions';
 import { BoardReportQueue, type ReportQueueAction } from './board-report-queue';
 import type { Report, ReportedRevision, ResolvedReportTarget } from './reports-read';
-import { localizeHref } from '../paraglide/runtime.js';
-import { PageHeading } from '../shell/page-heading';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { useRouter } from '@tanstack/react-router';
 import { reportReviewNavigationContext } from './reports-bulk-controls';
-import { ModerationScope } from './presentation';
+import { BoardModerationHeader } from './board-moderation-header';
+import { ModerationReadNotice } from './presentation';
 
 export { moderationTargetContent } from './target-content';
 export type ModerationTarget = ResolvedReportTarget;
@@ -195,14 +193,11 @@ export function ModerationReportsPage(props: {
   // fixtures have no browser source; they retain only their explicit prepared native admission.
   if (retired || (typeof window !== 'undefined' && !browserClient) || (current.owner && !current.owner.available()))
     return (
-      <ContentItemFrame as="div" role="status" className="p-4 sm:p-6">
-        <ContentItemHeading level={2} className="text-base font-semibold">
-          {m.moderation_target_unavailable()}
-        </ContentItemHeading>
+      <ModerationReadNotice role="status" message={m.moderation_target_unavailable()}>
         {!retired && current.owner?.healthy() && props.onRetry ? (
           <Button onClick={current.retry}>{m.moderation_queue_retry()}</Button>
         ) : null}
-      </ContentItemFrame>
+      </ModerationReadNotice>
     );
   const { page } = current;
   const input = page.input;
@@ -342,24 +337,7 @@ function ReportsView({
     ((viewerId !== undefined && (session.state !== 'signed-in' || session.subject !== viewerId)) ||
       evidence.some((item) => item && (session.state !== 'signed-in' || session.subject !== item.viewerId)))
   )
-    return (
-      <ContentItemFrame as="div" role="status" className="p-4 sm:p-6">
-        <ContentItemHeading level={2} className="text-base font-semibold">
-          {m.moderation_target_unavailable()}
-        </ContentItemHeading>
-      </ContentItemFrame>
-    );
-  const filters = [
-    threadId ? `thread=${encodeURIComponent(threadId)}` : '',
-    postId ? `post=${encodeURIComponent(postId)}` : '',
-  ]
-    .filter(Boolean)
-    .join('&');
-  const selectedQuery = new URLSearchParams(selection).toString();
-  const queuePath = boardId ? localizeHref(`/boards/${encodeURIComponent(boardId)}/moderation`) : '';
-  const query = filters ? `${filters}&${selectedQuery}` : selectedQuery;
-  const reportsHref = `${queuePath}?${query}`;
-  const appealsHref = `${queuePath}?tab=appeals&${query}`;
+    return <ModerationReadNotice role="status" message={m.moderation_target_unavailable()} />;
   const selectedStatus = {
     all: m.moderation_filter_all_status(),
     pending: m.moderation_filter_pending(),
@@ -405,66 +383,23 @@ function ReportsView({
         });
       }}
     >
-      <header className="space-y-4">
-        {boardId ? (
-          <a
-            className="inline-flex items-center text-sm text-muted-foreground underline-offset-4 hover:underline"
-            href={localizeHref(`/boards/${encodeURIComponent(boardId)}`)}
-          >
-            {m.moderation_queue_back()}
-          </a>
-        ) : null}
-        {boardId ? (
-          <ModerationScope
-            kind="board"
-            id={boardId}
-            label={evidence.find((item) => item?.board?.id === boardId)?.board?.title}
-            admitted={state === 'ready' && !retired && isCurrent?.() !== false}
-          />
-        ) : null}
-        <div className="space-y-2">
-          <PageHeading>{m.moderation_reports_heading()}</PageHeading>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {postId
-              ? m.moderation_queue_post_scope()
-              : threadId
-                ? m.moderation_thread_filter()
-                : m.moderation_queue_board_scope()}
-          </p>
-        </div>
-      </header>
-      <nav aria-label={m.moderation_tabs_label()} className="flex min-w-0 flex-wrap gap-2 border-b pb-2">
-        {tab === 'reports' ? (
-          <span
-            aria-current="page"
-            className="inline-flex min-h-11 max-w-full items-center border-b-2 border-primary px-3 font-semibold underline underline-offset-4"
-          >
-            {m.moderation_reports_tab()}
-          </span>
-        ) : (
-          <a
-            href={reportsHref}
-            className="inline-flex min-h-11 max-w-full items-center border-b-2 border-transparent px-3 hover:underline"
-          >
-            {m.moderation_reports_tab()}
-          </a>
-        )}
-        {tab === 'appeals' ? (
-          <span
-            aria-current="page"
-            className="inline-flex min-h-11 max-w-full items-center border-b-2 border-primary px-3 font-semibold underline underline-offset-4"
-          >
-            {m.moderation_appeals_tab()}
-          </span>
-        ) : (
-          <a
-            href={appealsHref}
-            className="inline-flex min-h-11 max-w-full items-center border-b-2 border-transparent px-3 hover:underline"
-          >
-            {m.moderation_appeals_tab()}
-          </a>
-        )}
-      </nav>
+      <BoardModerationHeader
+        boardId={boardId}
+        boardTitle={evidence.find((item) => item?.board?.id === boardId)?.board?.title}
+        threadId={threadId}
+        postId={postId}
+        selection={selection}
+        activeTab={tab}
+        admitted={state === 'ready' && !retired && isCurrent?.() !== false}
+        title={m.moderation_reports_heading()}
+        description={
+          postId
+            ? m.moderation_queue_post_scope()
+            : threadId
+              ? m.moderation_thread_filter()
+              : m.moderation_queue_board_scope()
+        }
+      />
       <section className="min-w-0 space-y-2" aria-labelledby={`${controlsId}-heading`}>
         <h2 id={`${controlsId}-heading`} className="sr-only">
           {m.moderation_filter_label()}

@@ -19,6 +19,7 @@ test('Album departure preserves all private siblings and exact retries, then per
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
@@ -113,7 +114,9 @@ test('Album departure preserves all private siblings and exact retries, then per
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
+          <PageVisitBinding>
+            <RouterProvider router={router} />
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -148,6 +151,8 @@ test('Album departure preserves all private siblings and exact retries, then per
     expect(include.getAttribute('aria-checked')).toBe('false');
     expect(relationCitation.value).toBe('https://example.test/credit');
     expect(commands).toHaveLength(0); // Observing dirty state prepares no command.
+    await click(m.facts_review());
+    expect(commands).toHaveLength(0);
     await click(m.facts_submit());
     expect(commands).toHaveLength(1);
     const original = commands[0]!,
@@ -189,6 +194,7 @@ test('Album departure preserves all private siblings and exact retries, then per
     expect(unload()).toBe(false);
     await stage();
     await editYear();
+    await click(m.facts_review());
     await click(m.facts_submit());
     await settle(() => finish({ ok: true, candidate: crypto.randomUUID(), session: 'confirmed-session' }));
     expect(unload()).toBe(false); // Confirmed results alone need no decision.

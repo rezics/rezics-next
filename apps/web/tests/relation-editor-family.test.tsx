@@ -620,7 +620,10 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
       const group = within(region()).getByRole('group', {
         name: m.candidate_confirm_title({ action: m.relation_propose() }),
       });
-      expect(group.querySelectorAll('a[href^="https://example.org/evidence/"]')).toHaveLength(count);
+      const cited = [...group.querySelectorAll('a[href^="https://example.org/evidence/"]')];
+      expect(cited.map((link) => link.getAttribute('href'))).toEqual(
+        Array.from({ length: count }, (_, index) => `https://example.org/evidence/${index}`),
+      );
       expect(fixture.calls).toHaveLength(readCount);
       expect(fixture.calls.filter((call) => call.path.endsWith('/candidates'))[0]!.query.limit).toBe('20');
     }

@@ -7,8 +7,8 @@ import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { createBangumiJourney, type BangumiJourney, type BangumiJourneySnapshot } from './controller';
 import { BangumiConfirmPage } from './confirm';
-import { BangumiAction } from './controls';
-import { BangumiDeparture } from './departure';
+import { ImportAction } from '../../features/import-review/controls';
+import { ImportDeparture } from '../../features/import-review/departure';
 import { bangumiFailureLabel } from './meaning';
 import { useBangumiImportPort } from './port';
 import { BangumiResultPage } from './results';
@@ -168,9 +168,9 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
         </p>
       ) : null}
       {snap.notice?.kind === 'unknown' && !snap.cleanupPending ? (
-        <BangumiAction type="button" disabled={snap.busy} onClick={() => void act((current) => current.retryUnknown())}>
+        <ImportAction type="button" disabled={snap.busy} onClick={() => void act((current) => current.retryUnknown())}>
           {m.library_bangumi_retry_command()}
-        </BangumiAction>
+        </ImportAction>
       ) : null}
       {snap.pageReadFailed ? (
         <ImportPageReadRecovery busy={locked} onRetry={() => void act((current) => current.retryPage())} />
@@ -281,17 +281,17 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
       {snap.uploadId && !snap.cleanupPending && snap.stage !== 'upload' && snap.stage !== 'removed' ? (
         <div className="flex flex-wrap gap-3">
           {snap.stage !== 'applying' ? (
-            <BangumiAction
+            <ImportAction
               type="button"
               variant="outline"
               disabled={locked}
               onClick={() => void act((current) => current.replaceSource())}
             >
               {m.library_import_replace()}
-            </BangumiAction>
+            </ImportAction>
           ) : null}
           {snap.stage === 'applying' || snap.stage === 'review' || snap.stage === 'confirm' ? (
-            <BangumiAction
+            <ImportAction
               type="button"
               variant="outline"
               disabled={snap.busy || snap.notice?.kind === 'unknown'}
@@ -304,9 +304,9 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
               }
             >
               {snap.busy ? m.library_bangumi_cancelling() : m.library_bangumi_cancel()}
-            </BangumiAction>
+            </ImportAction>
           ) : null}
-          <BangumiAction
+          <ImportAction
             type="button"
             variant="outline"
             disabled={locked}
@@ -319,7 +319,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
             }
           >
             {m.library_bangumi_discard()}
-          </BangumiAction>
+          </ImportAction>
         </div>
       ) : null}
       {snap.uploadId && snap.stage !== 'removed' ? (
@@ -329,19 +329,23 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
         </ImportDetails>
       ) : null}
       {snap.uploadId && snap.stage === 'upload' ? (
-        <BangumiAction
+        <ImportAction
           type="button"
           variant="outline"
           disabled={locked}
           onClick={() => void act((current) => current.discard())}
         >
           {m.library_bangumi_discard()}
-        </BangumiAction>
+        </ImportAction>
       ) : null}
       {snap.stage !== 'results' && (snap.stage !== 'cancelled' || inspectCancelled) && snap.stage !== 'removed' ? (
         <ImportReturn />
       ) : null}
-      <BangumiDeparture
+      <ImportDeparture
+        title={m.library_bangumi_leave_title()}
+        description={locked ? m.library_bangumi_leave_pending() : m.library_bangumi_leave_help()}
+        stayLabel={m.library_bangumi_stay()}
+        leaveLabel={m.library_bangumi_leave()}
         active={!!snap.uploadId && snap.stage !== 'removed'}
         locked={locked}
         onDiscard={() =>

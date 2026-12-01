@@ -7,7 +7,7 @@ import { useOperation } from '../kernel/exposure';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import type { SessionState } from '../session/state';
-import { NavigationEntries } from './navigation-view';
+import { NavigationEntries, ShellPathLink } from './navigation-view';
 import { navigationPathMatches, navigationPathname } from './navigation';
 import { useShellStyleNonce } from './csp-rendering/style-nonce';
 
@@ -184,17 +184,19 @@ export function PhoneNavigationView({
       aria-label={m.shell_phone_tabs()}
       className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-stretch gap-1 border-t border-border/60 bg-background/95 px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
     >
-      <a
+      <ShellPathLink
         className={phoneTabClass}
+        path="/"
         href={`/${locale}`}
         aria-current={navigationPathMatches(navigationContext, '/', 'exact') ? 'page' : undefined}
       >
         <House aria-hidden="true" className="size-3.5 shrink-0" />
         <span>{m.nav_home()}</span>
-      </a>
+      </ShellPathLink>
       {signedInSession && library ? (
-        <a
+        <ShellPathLink
           className={phoneTabClass}
+          path="/library"
           href={`/${locale}/library`}
           aria-current={
             navigationPathMatches(navigationContext, '/library', 'prefix') ||
@@ -205,7 +207,7 @@ export function PhoneNavigationView({
         >
           <Library aria-hidden="true" className="size-3.5 shrink-0" />
           <span>{m.nav_library()}</span>
-        </a>
+        </ShellPathLink>
       ) : (
         <span className={phoneTabClass} role="link" aria-disabled="true">
           <Library aria-hidden="true" className="size-3.5 shrink-0" />

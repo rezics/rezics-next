@@ -1,5 +1,6 @@
+import { ImportFileField } from '../../features/import-review/file-field';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { ExpectedReader } from '../../session/expected-reader';
 import { deliverLocalFile } from '../private-export/artifact';
@@ -111,7 +112,6 @@ export function PassageNotebookDownload({ visit }: { visit: ExportVisit }) {
 }
 
 export function PassageNotebookRestore({ scope }: { scope: ArchiveScope }) {
-  const fileId = useId();
   const inFlight = useRef(false);
   const requestScope = useRef<AbortController | null>(null);
   const command = useRef<RestoreCommand | null>(null);
@@ -285,23 +285,16 @@ export function PassageNotebookRestore({ scope }: { scope: ArchiveScope }) {
   return (
     <details className="space-y-3 rounded-lg border p-4">
       <summary className="w-fit cursor-pointer font-medium">{m.library_passage_notebook_title()}</summary>
-      <div className="space-y-2">
-        <label htmlFor={fileId} className="block text-sm font-medium">
-          {m.library_passage_notebook_file()}
-        </label>
-        <input
-          id={fileId}
-          type="file"
-          accept=".json,application/json"
-          className="block max-w-full text-sm"
-          disabled={locked}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            void chooseFile(file);
-          }}
-        />
-      </div>
+      <ImportFileField
+        label={m.library_passage_notebook_file()}
+        accept=".json,application/json"
+        disabled={locked}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          void chooseFile(file);
+        }}
+      />
       {notebook?.rows.length === 0 ? <p>{m.library_passage_notebook_empty()}</p> : null}
       {notebook && notebook.rows.length > 0 ? (
         <>

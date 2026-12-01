@@ -1,8 +1,7 @@
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
+import { DeletionConfirmationField } from './deletion-confirmation-field';
 import { AuthButton as Button } from './button';
 import { ErrorAlert } from './alert';
 import { AuthPage } from './frame';
@@ -793,30 +792,20 @@ export function OrganizationDeleteContent({
               {target.displayName || (target.handle ? `@${target.handle}` : target.organizationId)}
             </p>
             <p className="break-all">{target.organizationId}</p>
-            <Field data-invalid={confirmationError}>
-              <FieldLabel htmlFor="organization-delete-confirmation">
-                {m.auth_account_delete_confirmation_prompt({ phrase })}
-              </FieldLabel>
-              <Input
-                id="organization-delete-confirmation"
-                ref={input}
-                value={confirmation}
-                autoComplete="off"
-                required
-                readOnly={pending}
-                onChange={(event) => {
-                  setConfirmation(event.target.value);
-                  setConfirmationError(false);
-                }}
-                aria-invalid={confirmationError || undefined}
-                aria-describedby={confirmationError ? 'organization-delete-confirmation-error' : undefined}
-              />
-              {confirmationError ? (
-                <FieldError id="organization-delete-confirmation-error">
-                  {m.auth_account_delete_confirmation_error()}
-                </FieldError>
-              ) : null}
-            </Field>
+            <DeletionConfirmationField
+              errorId="organization-delete-confirmation-error"
+              phrase={phrase}
+              invalid={confirmationError}
+              id="organization-delete-confirmation"
+              ref={input}
+              value={confirmation}
+              required
+              readOnly={pending}
+              onChange={(event) => {
+                setConfirmation(event.target.value);
+                setConfirmationError(false);
+              }}
+            />
             <Button type="submit" variant="destructive" disabled={pending || !privacyContact} aria-busy={pending}>
               {m.auth_organization_delete_heading()}
             </Button>

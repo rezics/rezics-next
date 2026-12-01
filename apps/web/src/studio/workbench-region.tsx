@@ -143,17 +143,11 @@ export function useAuthoringSelection(canvas: RefObject<HTMLElement | null>, gen
       ) {
         const current = selection.target.ownerDocument.getSelection();
         if (!current) return;
-        current.removeAllRanges();
+        const { startContainer, startOffset, endContainer, endOffset } = selection.range;
         try {
-          current.addRange(selection.range);
-          if (selection.backward) {
-            current.setBaseAndExtent(
-              selection.range.endContainer,
-              selection.range.endOffset,
-              selection.range.startContainer,
-              selection.range.startOffset,
-            );
-          }
+          // A backward selection must reach the editor without an intervening forward selection.
+          if (selection.backward) current.setBaseAndExtent(endContainer, endOffset, startContainer, startOffset);
+          else current.setBaseAndExtent(startContainer, startOffset, endContainer, endOffset);
         } catch {
           // The editor may have rewritten text nodes while retaining its mounted input.
         }

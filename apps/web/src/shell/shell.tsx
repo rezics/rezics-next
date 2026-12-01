@@ -15,12 +15,11 @@ import {
   SidebarGroup,
   SidebarInset,
   SidebarMenu,
-  SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
   useSidebar,
 } from '@rezics/ui/shadcn/sidebar';
-import { Link, useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -105,6 +104,29 @@ function Logo() {
     </Link>
   );
 }
+
+function GlobalNavigationLinks({
+  visit,
+  session,
+  surface,
+}: {
+  visit: NavigationVisit;
+  session: ShellSession;
+  surface: 'desktop' | 'phone' | 'script-free';
+}) {
+  return (
+    <SidebarMenu data-shell-primary-links className={surface === 'script-free' ? 'flex-row flex-wrap' : undefined}>
+      <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop={surface !== 'phone'}>
+        {(entry) => (
+          <SidebarMenuItem>
+            <NavigationLink entry={entry} locale={visit.locale} clientRoute={surface !== 'script-free'} />
+          </SidebarMenuItem>
+        )}
+      </NavigationEntries>
+    </SidebarMenu>
+  );
+}
+
 function NavigationColumn({ visit, session }: { visit: NavigationVisit; session: ShellSession }) {
   const communities = useSideNavCommunities();
   const { open, toggleSidebar, isMobile } = useSidebar();
@@ -144,39 +166,7 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
         >
           <SidebarContent className="overflow-y-auto!">
             <SidebarGroup>
-              <SidebarMenu data-shell-primary-links>
-                <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop>
-                  {(item) => {
-                    const Icon = item.icon;
-                    return (
-                      <SidebarMenuItem key={item.id}>
-                        <SidebarMenuButton
-                          className="h-auto min-h-10 text-sm whitespace-normal data-active:font-semibold [&>span:last-child]:whitespace-normal [&>span:last-child]:overflow-visible [&>span:last-child]:text-clip"
-                          isActive={item.current}
-                          aria-current={item.current ? 'page' : undefined}
-                          aria-disabled={item.unavailable || undefined}
-                          tooltip={item.unavailable ? `${item.label}: ${m.library_subject_unavailable()}` : item.label}
-                          render={
-                            item.unavailable ? (
-                              <span role="link" />
-                            ) : /[?#]/.test(item.path) ? (
-                              <a href={item.href} />
-                            ) : (
-                              <Link<AnyRouter> to={item.path} activeOptions={{ exact: item.match !== 'prefix' }} />
-                            )
-                          }
-                        >
-                          {Icon && <Icon aria-hidden="true" />}
-                          <span className="min-w-0 flex-1 wrap-anywhere">{item.label}</span>
-                          {item.unavailable && (
-                            <span className="sr-only">{`: ${m.library_subject_unavailable()}`}</span>
-                          )}
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  }}
-                </NavigationEntries>
-              </SidebarMenu>
+              <GlobalNavigationLinks visit={visit} session={session} surface="desktop" />
               {open && <ShellContextNavigationOutlet />}
               {communities}
             </SidebarGroup>
@@ -191,15 +181,7 @@ function ScriptFreeNavigation({ visit, session }: { visit: NavigationVisit; sess
   return (
     <noscript>
       <nav aria-label={m.shell_navigation()} className="border-b border-border/60 px-3 py-2 md:hidden">
-        <ul className="flex flex-wrap gap-1" data-shell-primary-links>
-          <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop>
-            {(item) => (
-              <li>
-                <NavigationLink entry={item} locale={visit.locale} />
-              </li>
-            )}
-          </NavigationEntries>
-        </ul>
+        <GlobalNavigationLinks visit={visit} session={session} surface="script-free" />
       </nav>
       <style nonce={nonce}>{'[data-open-navigation]{display:none!important}'}</style>
     </noscript>
@@ -213,11 +195,7 @@ export function NavigationToggle({ visit, session }: { visit: NavigationVisit; s
   if (!isMobile) return null;
   const navigation = (
     <nav aria-label={m.shell_navigation()} className="grid gap-3">
-      <div data-shell-primary-links className="grid min-w-0 gap-1">
-        <NavigationEntries context={visit} session={session} placement="global-sidebar">
-          {(item) => <NavigationLink entry={item} locale={visit.locale} />}
-        </NavigationEntries>
-      </div>
+      <GlobalNavigationLinks visit={visit} session={session} surface="phone" />
       <ShellContextNavigationOutlet />
       {communities}
     </nav>

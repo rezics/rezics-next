@@ -221,6 +221,29 @@ page content reserves the measured phone bar height, which already includes the 
 changes preserve the initiating control's focus. A new path focuses the page main without changing scroll position
 when the destination has yet to place focus. An admitted Inbox return owns focus while it rereads the selected window.
 
+The global rail, phone drawer and script-free rail share one list of resolved destinations. Home and admitted
+Library in those interactive lists and the phone tabs use the application router for an ordinary same-tab
+activation. Each retains its localized anchor for native navigation, including opening in a new tab and
+loading without JavaScript. Opening or focusing the phone drawer does not preload destinations. After selection,
+the drawer yields focus to the arriving page. Escape retains the drawer opener as its return target. Browser Back
+reaches the preceding localized address and query through the same router. The existing page or route lifetime
+can restore its own position and selection.
+
+Review **Site Shell → Navigation → Global Destinations** in Storybook. The Book Catalogue and Board Reviews
+entries use prepared data in the production route tree. At phone or desktop width, use the global Home link,
+then go Back. On Board Reviews, the selected Reviews purpose remains current. The installed shell browser
+check exercises the same entries through the rail, drawer and bottom tabs.
+
+### Navigation inventory
+
+| Reader task                                  | Installed callers and mature behavior                                                                                                                                                                                 | Gap and migration priority                                                                                                                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Move between site areas                      | `ShellContent` and `TopBar` mount the same shell around all production routes. Home and Library placement comes from `NavigationEntries`. Existing App Shell stories cover session states and unavailable links.      | First priority. Apply one global destination row and router activation to the rail, phone drawer and phone tabs.                                                                                |
+| Resume search from the header                | `TopBar` embeds `ShellSearch`; the root installs `RecentSearchBinding` around the header and outlet. Search owns the overlay address, input, filters, results and its return state.                                   | Keep the single header slot and shared search binding in place. Search owns migrations inside the composer or results.                                                                          |
+| Browse or return within a Zone               | `ZoneShell`, mounted by the Zone routes, supplies `SecondaryNavigation` with admitted links, branch tree, branding, breadcrumb trail and the header search preset. The shell holds the compact slot and search mount. | Breadcrumb visibility defaults to off. Zone owns where an authored hierarchy should be shown and which ancestors are disclosed. Its branch and list-return stories remain the acceptance entry. |
+| Switch workspace documents                   | Book Reader, Studio and Knowledge use `ShellContextNavigation`. The Contextual Selection stories cover keyboard selection, draft retention and consumer-owned focus.                                                  | Keep workspace selection and departure in the consumer. The shell continues to move the one admitted region between the desktop rail and phone drawer.                                          |
+| Return to a specific item or recover a route | Inbox, Library, Zone, Knowledge and Board retain their own return state, admitted addresses and focus restoration. The root Pending and RouteState stories cover preparation, closed, missing and failure outcomes.   | Keep page-specific return and recovery controls at their current owners. A global Back control cannot reconstruct a page's selected window or retry permission.                                 |
+
 Selected source comparison: experiment `7c041ee376` supplied the phone session/return behavior and path-change focus
 behavior. Current Book navigation, Menu dismissal, account controls and unread ownership remain the implementation
 authority. Preparing, signed-out and unavailable phone Create stories supplement the installed application tests.

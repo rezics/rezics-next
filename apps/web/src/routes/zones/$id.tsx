@@ -3,8 +3,7 @@ import { RealmDirectory } from '../../community/realm-discovery/directory';
 import { PageReadError } from '../../features/pages/page-read-failure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { ClosedErrorPage } from '../../shell/closed';
-import { ZoneDirectoryFirstPage, ZoneDirectoryPage } from '../../zones/directory/page';
+import { ZoneDirectoryError, ZoneDirectoryPage } from '../../zones/directory/page';
 import { directoryZoneSearch } from '../../zones/directory/role';
 import { ZoneComposedPage, ZonePageSurface, ZoneReadBoundary, ZoneShell } from '../../zones/zone-shell';
 import { zonePageTitle } from '../../zones/zone-title';
@@ -116,16 +115,13 @@ function ZoneHomeRoute() {
                   );
                 const { code, status, retryAfter } = directory.listing.failure;
                 return (
-                  <>
-                    <ClosedErrorPage error={new PageReadError(code, status, retryAfter)} />
-                    {directoryCursor ? (
-                      <ZoneDirectoryFirstPage
-                        locale={locale}
-                        zoneId={id}
-                        {...(primaryLanguage ? { primaryLanguage } : {})}
-                      />
-                    ) : null}
-                  </>
+                  <ZoneDirectoryError
+                    error={new PageReadError(code, status, retryAfter)}
+                    cursor={directoryCursor}
+                    locale={locale}
+                    zoneId={id}
+                    {...(primaryLanguage ? { primaryLanguage } : {})}
+                  />
                 );
               }}
             </ZonePageSurface>

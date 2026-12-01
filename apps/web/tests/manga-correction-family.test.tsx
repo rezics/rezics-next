@@ -1,3 +1,4 @@
+import { PageVisitBinding } from '../src/subject/page-visit-binding';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
@@ -69,7 +70,9 @@ async function mounted(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let generation = 0;
   const update = async (node: ReactNode) => {
-    await act(async () => root.render(h(QueryClientProvider, { client }, h('div', { key: generation }, node))));
+    await act(async () =>
+      root.render(h(QueryClientProvider, { client }, h(PageVisitBinding, null, h('div', { key: generation }, node)))),
+    );
   };
   try {
     await run({
@@ -345,6 +348,9 @@ test('Complete Manga correction groups and deliberate submission family retains 
     expect(button(second, m.facts_submit()).disabled).toBe(true);
     expect(commands).toEqual([]);
     expect(fixture.calls).toEqual(initialCalls);
+    expect(button(first, m.facts_submit()).disabled).toBe(true);
+    await ui.click(button(first, m.facts_review()));
+    expect(commands).toEqual([]);
     await ui.click(button(first, m.facts_submit()));
     expect(commands).toHaveLength(1);
     expect(commands[0]!.statement.value).toEqual({ type: 'value', content: { amount: '+196', unit: '1' } });
@@ -420,6 +426,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
       const region = field(ui.host, 'number of pages');
       await ui.click(button(region, m.facts_edit_field()));
       await ui.input(amount(region, m.correction_amount()), '+196');
+      await ui.click(button(ui.host, m.facts_review()));
       await ui.click(button(ui.host, m.facts_submit()));
       const message =
         scenario === 'denied'
@@ -449,6 +456,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
         expect(amount(region, m.correction_amount()).disabled).toBe(false);
         await ui.input(amount(region, m.correction_amount()), '+200');
         failed.setScenario('ready');
+        await ui.click(button(ui.host, m.facts_review()));
         await ui.click(button(ui.host, m.facts_submit()));
         expect(attempts[1]!.key).not.toBe(original.key);
         expect(attempts[1]!.statement.value).toEqual({ type: 'value', content: { amount: '+200', unit: '1' } });
@@ -495,6 +503,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
     await ui.click(button(partialLanguage, m.facts_edit_field()));
     await ui.input(amount(partialLanguage, m.correction_value()), 'ja');
     heading(ui.host, 2, m.facts_selection({ count: 2, limit: factLimit }));
+    await ui.click(button(ui.host, m.facts_review()));
     const submit = button(ui.host, m.facts_submit());
     await ui.click(submit);
     expect(partialCommands).toHaveLength(2);
@@ -732,6 +741,7 @@ test('Manga refusal retires nested readings, retains exact commands and drafts, 
       const pages = field(ui.host, 'number of pages');
       await ui.click(button(pages, m.facts_edit_field()));
       await ui.input(amount(pages, m.correction_amount()), '+196');
+      await ui.click(button(ui.host, m.facts_review()));
       const scalarSubmit = button(ui.host, m.facts_submit());
       const staleScalarSubmit = callback(scalarSubmit, 'onClick');
       await ui.click(scalarSubmit);
@@ -958,7 +968,10 @@ test('Manga withdrawn correction recovery preserves siblings, captured discard a
       await ui.render(page());
       await ui.click(button(field(ui.host, 'number of pages'), m.facts_edit_field()));
       await ui.input(amount(field(ui.host, 'number of pages'), m.correction_amount()), '+241');
-      if (state !== 'unsent') await ui.click(button(ui.host, m.facts_submit()));
+      if (state !== 'unsent') {
+        await ui.click(button(ui.host, m.facts_review()));
+        await ui.click(button(ui.host, m.facts_submit()));
+      }
       // The valid sibling stays private and excluded from the next batch by its explicit choice.
       await ui.update(page(withdrawn));
       await ui.click(button(field(ui.host, 'ISBN-13'), m.facts_edit_field()));

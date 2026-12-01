@@ -130,7 +130,11 @@ export const PreviewMembers: Story = {
     }
     await expect(within(preview).getByRole('link', { name: 'Snow Country' })).toHaveAttribute('title', 'Snow Country');
     expect(within(preview).queryByRole('link', { name: 'Kokoro' })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_layout_list() }));
+    const pickLayout = async (name: string) => {
+      await userEvent.click(canvas.getByRole('combobox', { name: m.library_layout() }));
+      await userEvent.click(await within(context.canvasElement.ownerDocument.body).findByRole('option', { name }));
+    };
+    await pickLayout(m.library_layout_list());
     await waitFor(async () =>
       expect(
         await within(collectionCard(main, collectionRecording.collection.title)).findByRole('link', {
@@ -138,7 +142,7 @@ export const PreviewMembers: Story = {
         }),
       ).toBeVisible(),
     );
-    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_previews() }));
+    await pickLayout(m.library_collection_previews());
     await expect(await canvas.findByRole('link', { name: 'Snow Country' })).toBeVisible();
   },
 };

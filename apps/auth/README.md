@@ -50,6 +50,13 @@ workspace typecheck requirement takes precedence over the earlier typing deferra
 its generation prerequisites. Existing protocol, challenges, continuation and mounted-lifetime regression assertions
 remain unchanged.
 
+### Entering an existing password
+
+Sign-in, step-up, automated account creation, operator transfer and organization membership use
+[`PasswordSignInFields`](src/password-sign-in-fields.tsx) for email and current-password entry. Callers keep their
+field IDs, autocomplete conditions, focus targets, read-only or disabled state and validation messages. The
+route still chooses allowed methods, submits authentication and owns the current attempt and continuation.
+
 ### Leaving an in-progress task
 
 `src/auth-departure-dialog.tsx` presents the Stay or Leave decision for sign-in, sign-up, recovery, step-up,
@@ -63,11 +70,15 @@ sign-in page with synthetic signed-out advice. `tests/shadcn-pages.test.ts` exer
 password recovery pages at phone and desktop widths with fake native responses. The mounted departure tests
 cover credential drafts, exact continuation, unknown results and late completion separately.
 
-The first migrations use the existing Alert Dialog primitive. Security's in-tree modal restores inert state
-and body scroll on pagehide. Automated account creation and operator transfer validate the caller before
-blocking, and the organization roster shares a pending decision with local roster actions. These four prompts
-need dedicated browser checks for focus, pagehide or local action settlement before changing their modal lifecycle.
-See the corresponding Security, Automated account creation, Organization membership and Operator transfer sections.
+Automated account creation, operator transfer and organization membership use the same native departure dialog.
+Creation and transfer share the router adapter that validates the current caller before blocking, checks for remaining
+work and delegates retirement to the route. Membership supplies one pending decision for route changes and local
+roster actions. Security uses the same title, description and action layout in its in-tree modal. It releases inert
+state and the scroll lock synchronously on pagehide. Each page provides its own focus destination.
+
+The [Create Operated Actor departure choice](src/stories/account/managed-accounts/create-operated-actor.stories.tsx)
+uses the mounted route with synthetic advice. The existing Security Departure story uses the mounted Security view.
+The four departure suites cover native cancel, exact focus return, authority replacement and local roster settlement.
 
 ## Mounted operation lifetime
 
@@ -866,6 +877,10 @@ price dispatch. Expired sessions within the bounded window are omitted; a missin
 The page heading has the same space below it as the sections have between them.
 
 ## Delete account
+
+Account and organization deletion share the [typed confirmation field](src/deletion-confirmation-field.tsx).
+Each route supplies its own localized phrase, validation rule and admitted workflow. The field binds the
+error to the same input and leaves focus, pending behavior and exact step-up continuation with the route.
 
 `/account/delete` reads current advice and session-bound identity through
 `POST /account-management/deletion-page`. Ordinary sessions receive authentication-required without private identity

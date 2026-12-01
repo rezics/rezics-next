@@ -607,7 +607,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     expect(host.querySelector('[data-slot="list-row"]')).toBeNull();
     expect(host.textContent).toContain(m.library_follow_removed());
     expect(host.textContent).toContain(m.library_following_page_empty());
-    expect(host.querySelector('[data-slot="empty"] a')?.getAttribute('href')).toBe('/en/search');
+    expect(host.querySelector('[data-slot="empty-state"] a')?.getAttribute('href')).toBe('/en/search');
     const more = [...host.querySelectorAll<HTMLAnchorElement>('nav a')].find(
       (link) => link.textContent === m.library_collection_more(),
     );
@@ -787,7 +787,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     expect(host.querySelector('[data-slot="list-row"]')).toBeNull();
     expect(host.textContent).toContain(m.library_following_page_empty());
     expect(host.textContent).not.toContain(m.library_following_empty());
-    expect(host.querySelector('[data-slot="empty"] a')?.getAttribute('href')).toBe('/en/search');
+    expect(host.querySelector('[data-slot="empty-state"] a')?.getAttribute('href')).toBe('/en/search');
     expect(new URL(restart()!.href).pathname).toBe('/library/following');
     expect(new URL(restart()!.href).searchParams.has('cursor')).toBe(false);
   };
@@ -862,7 +862,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     });
     expect(reads).toHaveLength(1);
     expect(host.textContent).toContain(m.library_my_ratings_denied());
-    expect(host.querySelector('[data-slot="empty"], [data-slot="follow-control"]')).toBeNull();
+    expect(host.querySelector('[data-slot="empty-state"], [data-slot="follow-control"]')).toBeNull();
     const kindNavigation = [...host.querySelectorAll('nav')].find(
       (nav) => nav.getAttribute('aria-label') === m.following_kind_label(),
     );
@@ -886,7 +886,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     expect(host.textContent).not.toContain('Last visible row');
     expect(
       host.querySelector(
-        '[data-slot="list-row"], [data-slot="follow-control"], [data-slot="empty"], a[href*="A-canonical"]',
+        '[data-slot="list-row"], [data-slot="follow-control"], [data-slot="empty-state"], a[href*="A-canonical"]',
       ),
     ).toBeNull();
     expect(restart()).toBeUndefined();
@@ -1047,6 +1047,8 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     const wrongThird = loaded('B', 'wrong-third', 'Wrong cursor response', null, 'subject');
     await settle(reads.at(-1)!, wrongThird);
     expect(host.textContent).toContain(m.library_follow_unavailable());
+    expect(host.textContent).not.toContain(m.library_following_empty());
+    expect(host.textContent).not.toContain(m.library_following_page_empty());
     const retryButton = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent === m.library_follow_retry(),
     )!;

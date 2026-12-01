@@ -266,6 +266,7 @@ export function LiteraryNativeWindow({
                     <VolumeContents
                       subjectId={row.id}
                       locale={locale}
+                      workReturn={rowReturn}
                       open={openVolume === row.key}
                       onOpenChange={(open) =>
                         setOpenVolume((current) => (open ? row.key : current === row.key ? undefined : current))

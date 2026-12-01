@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
+import { ViewHeading } from '../../pages/view-heading';
 
 const actionClass =
   'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
@@ -23,9 +24,12 @@ export function CatalogueFileProfileContextUnavailable({
       className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 sm:p-6"
       data-slot="catalogue-file-context-unsupported"
     >
-      <h1 ref={heading} className="font-sans text-2xl font-semibold" tabIndex={-1}>
-        {m.catalogue_file_title({}, o)}
-      </h1>
+      <ViewHeading
+        label={m.catalogue_file_title({}, o)}
+        headingRef={heading}
+        headingTabIndex={-1}
+        headingClassName="font-sans"
+      />
       <p role="status">{m.catalogue_file_context_unsupported({}, o)}</p>
       <nav className="flex flex-wrap gap-2">
         {returnHref ? (

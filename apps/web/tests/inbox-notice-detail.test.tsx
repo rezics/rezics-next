@@ -303,6 +303,8 @@ test('the mounted exact route retries only its notice and reuses the original ac
     expect(host.textContent).not.toContain('notice-3');
     expect(host.querySelector('a[href*="#post-"]')).toBeNull();
     expect(button(m.inbox_notice_seen_retry())).toBeUndefined();
+    expect(host.querySelector('a')?.textContent).toBe(m.inbox_notice_back());
+    expect(host.querySelector('a')?.className).toContain('min-h-11');
   } finally {
     await act(async () => root.unmount());
     cache.clear();

@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import type { MouseEvent } from 'react';
@@ -91,11 +92,14 @@ function OutcomeRow({
 }) {
   const reason = reasonText(item.outcomeReason);
   return (
-    <li className="grid min-w-0 gap-2 rounded-lg border p-4">
-      <h3 className="font-semibold">
-        {m.library_archive_recovery_occurrence_number({ occurrence: index + 1 })} ·{' '}
-        {title || m.library_archive_present_title_unavailable()}
-      </h3>
+    <ImportBatchItem
+      title={
+        <>
+          {m.library_archive_recovery_occurrence_number({ occurrence: index + 1 })} ·{' '}
+          {title || m.library_archive_present_title_unavailable()}
+        </>
+      }
+    >
       <p className="text-sm font-medium">{outcomeText(item.outcome)}</p>
       <dl className="grid gap-1 text-sm sm:grid-cols-3">
         <div>
@@ -128,7 +132,7 @@ function OutcomeRow({
       </p>
       {reason ? <p className="text-sm text-muted-foreground">{reason}</p> : null}
       <EvidenceDetails value={item} />
-    </li>
+    </ImportBatchItem>
   );
 }
 
@@ -316,7 +320,7 @@ export function ArchiveRecoveryResults({
         </div>
         <EvidenceDetails value={status} />
         {page?.outcomes.length ? (
-          <ol className="grid gap-3">
+          <ImportBatchList ordered>
             {page.outcomes.map((item, index) => (
               <OutcomeRow
                 key={item.sourceOccurrenceId}
@@ -325,7 +329,7 @@ export function ArchiveRecoveryResults({
                 title={targetTitle(item.targetSubjectId)}
               />
             ))}
-          </ol>
+          </ImportBatchList>
         ) : page ? (
           <p role="status" className="rounded-lg border p-4">
             {m.library_archive_recovery_no_outcomes()}

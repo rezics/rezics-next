@@ -30,25 +30,10 @@ import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import type { ReactionCommandRecovery } from '../../threads/contract/reaction-recovery';
-import { feedConversationActivity, type ConversationReplyCount } from '../../threads/activity';
+import type { ConversationReplyCount } from '../../threads/activity';
 import { observeReactionSession } from '../../threads/reaction-session';
 import { VoteControl, type FeedReaction } from './vote-control';
-import type { FeedItem, FeedPage } from '../pages/home-feed-read';
-import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
-import { PostActions } from '../../report/content-actions';
-import type { VerificationConfig } from '../../report/turnstile';
-import {
-  homeNativeReactionAdviceInstalled,
-  homeFeedReaction,
-  homeFeedReactionStatus,
-  homeFeedSubjectReactionProjection,
-  homeFeedSubjectReactionState,
-  type HomeFeedReactionStatus,
-} from './home-feed-reaction';
-import { admittedFeedWorkId } from './home-work-library/contract';
-import { HomeWorkLibraryAction } from './home-work-library/view';
-import { HomePublicOwnerActions } from './home-public-owner/view';
+import { homeFeedSubjectReactionState, type HomeFeedReactionStatus } from './home-feed-reaction';
 
 export type FeedActionBarProps = {
   locale: string;
@@ -62,6 +47,10 @@ export type FeedActionBarProps = {
   /** Existing reaction engine presentation; feed cards keep their vote layout unless a caller opts in. */
   reactionPresentation?: 'chips' | 'vote' | 'vote-plain' | undefined;
   reactionStatus?: HomeFeedReactionStatus | undefined;
+  /** The caller could not establish aggregate coverage. Native advice may still admit sign-in. */
+  unavailableReaction?: 'read-only' | 'sign-in' | undefined;
+  /** A matching reader is present, but their selection is unknown. */
+  viewerReactionUnavailable?: boolean;
   plain?: boolean | undefined;
   /** Detail pages retain the existing reply-intent owner. */
   reply?: { onReply(): void; disabled?: boolean; label?: string } | { href: string; public?: boolean } | undefined;
@@ -207,125 +196,6 @@ export function feedFeedbackEntries(locale: string, signedIn: boolean, href: str
   );
 }
 
-/** Consume only the generated feed contract. No invented reaction fields and no per-row point reads. */
-export function HomeFeedActions({
-  item,
-  locale,
-  signedIn,
-  children,
-  verification,
-  origin,
-  reactionsAsOf,
-  hasReactionFreshness = false,
-  onRetry,
-  busy = false,
-  commandRecovery,
-  reactionPending = false,
-}: {
-  item: FeedItem;
-  commandRecovery?: ReactionCommandRecovery | undefined;
-  reactionPending?: boolean;
-  locale: string;
-  signedIn: boolean;
-  children?: ReactNode;
-  verification?: VerificationConfig | undefined;
-  origin?: FeedActionBarProps['origin'];
-  reactionsAsOf?: FeedPage['reactionsAsOf'];
-  hasReactionFreshness?: boolean;
-  onRetry?: (() => void) | undefined;
-  busy?: boolean;
-}) {
-  const href = homeFeedDestination(item, locale);
-  const kind = item.destination.kind;
-  if (kind === 'collection' || kind === 'space')
-    return (
-      <HomePublicOwnerActions item={item} locale={locale} signedIn={signedIn}>
-        {children}
-      </HomePublicOwnerActions>
-    );
-  if (kind !== 'thread' && kind !== 'post' && kind !== 'subject') return children;
-  const workId = admittedFeedWorkId(item);
-  const destination = item.destination;
-  const activity = kind === 'thread' ? feedConversationActivity(item.summary) : null;
-  const reaction = homeFeedReaction(item, {
-    signedIn,
-    ...(origin === undefined ? {} : { origin: { ...origin, reader: origin.reader ?? null } }),
-    reactionsAsOf,
-    hasReactionFreshness,
-  });
-  const reactionStatus = homeFeedReactionStatus(item, { signedIn, reaction });
-  const target =
-    destination.kind === 'thread' || destination.kind === 'subject'
-      ? { kind: destination.kind, id: destination.id }
-      : destination.kind === 'post'
-        ? { kind: 'post' as const, id: destination.postId }
-        : undefined;
-  return (
-    <FeedActionBar
-      locale={locale}
-      href={href}
-      title={homeFeedTitle(item, locale)}
-      signedIn={signedIn}
-      replyCount={activity?.state === 'current' ? activity.count : undefined}
-      reaction={
-        reaction && {
-          ...reaction,
-          ...(kind !== 'subject' && homeNativeReactionAdviceInstalled && commandRecovery
-            ? {
-                commandRecovery,
-                personalReady: reaction.personalReady && !reactionPending,
-              }
-            : {}),
-          onMutation: async () => {
-            if (kind !== 'subject' && homeNativeReactionAdviceInstalled && commandRecovery) return;
-            if (origin?.isCurrent() ?? true) onRetry?.();
-          },
-        }
-      }
-      reactionStatus={reactionStatus}
-      reactionPresentation={kind === 'subject' ? 'chips' : undefined}
-      subjectReactionProjection={homeFeedSubjectReactionProjection(item)}
-      subjectTarget={kind === 'subject'}
-      onRetry={onRetry}
-      pageBusy={busy}
-      plain={kind === 'post'}
-      origin={origin}
-      overflow={
-        target && verification && href ? (
-          <PostActions
-            target={target}
-            verification={verification}
-            canonicalHref={href}
-            extraEntries={feedFeedbackEntries(locale, signedIn, href)}
-          />
-        ) : undefined
-      }
-      reply={
-        (kind === 'thread' || kind === 'post') && href
-          ? { href: `${href}${href.includes('#') ? '' : '#reply'}` }
-          : undefined
-      }
-      library={
-        workId && href
-          ? {
-              control: (
-                <HomeWorkLibraryAction
-                  rowKey={item.id}
-                  subjectId={workId}
-                  href={`${href}?slot=collections`}
-                  locale={locale}
-                  signedIn={signedIn}
-                />
-              ),
-            }
-          : undefined
-      }
-    >
-      {children}
-    </FeedActionBar>
-  );
-}
-
 /** One exported card port. It renders supplied state and never hydrates rows or creates a mutation engine. */
 export function FeedActionBar(props: FeedActionBarProps) {
   const client = useContext(QueryClientContext);
@@ -364,6 +234,8 @@ function ActionVisit({
   signedIn,
   reaction,
   reactionStatus,
+  unavailableReaction,
+  viewerReactionUnavailable = false,
   replyCount,
   reactionPresentation,
   plain,
@@ -624,6 +496,17 @@ function ActionVisit({
             plain={plain}
             presentation={reactionPresentation}
           />
+        ) : unavailableReaction ? (
+          <>
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.subject_reactions_unavailable({}, options)}
+            </p>
+            {unavailableReaction === 'sign-in' && href ? (
+              <a href={signIn} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), actionClass)}>
+                {m.reaction_react({}, options)}
+              </a>
+            ) : null}
+          </>
         ) : engagement ? null : subjectTarget ? (
           subjectReactionFallback(subjectReactionProjection, locale, signedIn, href, onRetry, busy || pageBusy, current)
         ) : (
@@ -652,8 +535,13 @@ function ActionVisit({
               ))
           : null}
       </div>
-      {actions}
+      {engagement && !reply && !library && !children ? null : actions}
       {engagement ? activeOverflow : null}
+      {viewerReactionUnavailable ? (
+        <p role="status" className="basis-full text-sm text-muted-foreground">
+          {m.subject_community_viewer_reaction_unavailable({}, options)}
+        </p>
+      ) : null}
       {layout === 'row'
         ? overflowPending
           ? null

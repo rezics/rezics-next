@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PageStory, PatternStory, libraryCollectionReady, pagePaths, pageReady } from '../../page';
 import { pickText } from '@rezics/composition';
 import { defaultCoverRatio, parseListPresentation } from '@rezics/ui/cover';
-import { CollectionReadMembers } from '../../../library/collection-page';
+import { CollectionReadMembers } from '../../../library/collection-reading';
 import { subjectOf, type CollectionMember } from '../../../library/reads';
 import { getLocale } from '../../../paraglide/runtime.js';
 import memberRecording from '../../../kernel/recorded/library-collection-members.json';

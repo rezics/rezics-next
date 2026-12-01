@@ -32,9 +32,15 @@ Existing Post and fixed-Edition grants keep their captured scopes; no history is
 | Subscribe separately | Recurring billing, if implemented, needs distinct terms and affirmative renewal consent. An expired subscription removes only access that depended on it; it does not remove a valid Work purchase. |
 
 Prepaid author support requires an admitted support offer that names its authorized author beneficiary and exact
-term. Its buyer-home settlement starts the term at the first verified paid receipt for that order. Current grant
-creation can happen later, so term recovery requires an immutable first-paid observation with the same buyer,
-seller, and captured offer revision. Support remains a separate benefit from a Post, Edition, or Work purchase.
+term. The closed buyer-home capture accepts the exact buyer, seller, beneficiary, target Subject and offer revision
+inside the original authorized order transaction. Exact capture replay preserves the terms. The term starts at the
+first verified paid receipt, and refund or dispute withholds active status. A confirmed restoration keeps the original
+start and expiry. Support remains a separate benefit from a Post, Edition, or Work purchase.
+
+Buyer erasure removes the captured support terms before the order retention decision. The financial order and its
+first-paid receipt follow their own retention policy. Installing a support producer requires approved offer authority
+for the exact beneficiary and subject, private term application, and Commerce and Accounts custody for seller and
+beneficiary erasure across buyer homes. The capture and status reader are available for explicit private composition.
 
 Payment profiles must be reconciled before provider checkout can use them. Freeze the exact profile binding in
 the original order attempt; do not attach a new profile to a replay or send a browser-supplied customer identifier

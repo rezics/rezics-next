@@ -2,6 +2,7 @@ import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { SearchRealmDiscovery } from '../../search/realm-discovery';
+import { PageHeading } from '../../shell/page-heading';
 import type { RealmDiscoverySort, RealmDiscoveryState } from './index';
 
 const loading = { kind: 'loading' } satisfies RealmDiscoveryState;
@@ -20,8 +21,8 @@ export function RealmDirectory({
   const options = { locale };
   const title = heading ?? m.realm_directory_heading({}, options);
   return (
-    <div className="flex w-full max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{title}</h1>
+    <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6">
+      <PageHeading>{title}</PageHeading>
       <ToggleGroup
         aria-label={title}
         variant="outline"

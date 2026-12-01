@@ -266,7 +266,7 @@ test('Following uses shared item headings and independent native actions while p
     });
     expect(host.textContent).toContain(m.library_following_page_empty());
     expect(host.textContent).not.toContain(m.library_following_empty());
-    expect(host.querySelector('[data-slot="empty"] a')?.getAttribute('href')).toBe('/en/search');
+    expect(host.querySelector('[data-slot="empty-state"] a')?.getAttribute('href')).toBe('/en/search');
     const more = host.querySelector<HTMLAnchorElement>('nav a')!;
     expect(new URL(more.href).searchParams.get('cursor')).toBe('bounded/next+');
   } finally {

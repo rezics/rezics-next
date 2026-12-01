@@ -10,16 +10,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import {
@@ -213,30 +204,20 @@ function CollectionRowView({
     </Button>
   ) : null;
   const abandonmentDialog = state.attempt ? (
-    <AlertDialog open={confirmAbandon} onOpenChange={setConfirmAbandon}>
-      <AlertDialogContent className="min-w-0 w-[calc(100vw-2rem)] max-w-sm">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{m.settings_privacy_abandon_title()}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {state.receipt ? m.settings_privacy_abandon_receipt_text() : m.settings_privacy_abandon_unknown_text()}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter className="min-w-0 flex-col-reverse sm:flex-row sm:flex-wrap">
-          <AlertDialogCancel className={preferenceActionClassName} onClick={() => setConfirmAbandon(false)}>
-            {m.settings_privacy_keep_tracking()}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            className={preferenceActionClassName}
-            onClick={() => {
-              editor.abandon();
-              setConfirmAbandon(false);
-            }}
-          >
-            {m.settings_privacy_confirm_stop_tracking()}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <AccountConfirmationDialog
+      open={confirmAbandon}
+      title={m.settings_privacy_abandon_title()}
+      description={
+        state.receipt ? m.settings_privacy_abandon_receipt_text() : m.settings_privacy_abandon_unknown_text()
+      }
+      cancelLabel={m.settings_privacy_keep_tracking()}
+      confirmLabel={m.settings_privacy_confirm_stop_tracking()}
+      onCancel={() => setConfirmAbandon(false)}
+      onConfirm={() => {
+        editor.abandon();
+        setConfirmAbandon(false);
+      }}
+    />
   ) : null;
   if (!isCurrent()) return null;
   if (state.readRefusal) {

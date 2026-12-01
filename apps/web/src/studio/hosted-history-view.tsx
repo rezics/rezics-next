@@ -1,4 +1,14 @@
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from 'react';
+import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { historicalReaderSource } from '../threads/historical-reader-provenance';
@@ -88,18 +98,54 @@ function HistoryFailure({ kind, outline = false }: { kind: StudioFailure['kind']
 /** The view reads only directory metadata until the author explicitly selects one exact version. */
 export function HostedHistoryPanel({ visit }: { visit: HostedHistoryVisit }) {
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
-  const options = { locale: getLocale() };
+  const locale = getLocale();
+  const options = { locale };
   const headingId = useId();
+  const pageHeading = useRef<HTMLHeadingElement>(null);
   const inspector = useRef<HTMLElement>(null);
   const selectedTrigger = useRef<HTMLButtonElement | null>(null);
-  const selectedId =
-    state.kind === 'ready' && state.selection.kind !== 'none' ? state.selection.entry.revisionId : null;
-  useEffect(() => {
-    if (selectedId) inspector.current?.focus();
-  }, [selectedId]);
+  const [focus] = useState(createAuthoringNavigationFocus);
+  const pending = useRef<'page' | 'outline' | null>(null);
+  useLayoutEffect(
+    () => () => {
+      pending.current = null;
+      focus.cancel();
+    },
+    [focus, visit, locale],
+  );
+  useLayoutEffect(() => {
+    const destination = pending.current;
+    if (!destination || state.kind === 'loading') return;
+    if (destination === 'outline' && state.kind === 'ready' && state.selection.kind === 'loading') return;
+    pending.current = null;
+    const target = destination === 'outline' && state.kind === 'ready' ? inspector.current : pageHeading.current;
+    focus.arrive(target);
+  }, [focus, state]);
+
+  function move(event: MouseEvent<HTMLButtonElement>, action: () => Promise<void>, destination: 'page' | 'outline') {
+    const previous = visit.snapshot();
+    pending.current = focus.request(
+      event.currentTarget,
+      event.detail === 0,
+      () => visit.isCurrent() && getLocale() === locale,
+    )
+      ? destination
+      : null;
+    void action();
+    if (visit.snapshot() === previous) {
+      pending.current = null;
+      focus.cancel();
+    }
+  }
   return (
-    <section className="studio-stack" aria-labelledby={headingId} aria-busy={state.kind === 'loading'}>
-      <h3 id={headingId}>{m.studio_book_history_heading({}, options)}</h3>
+    <section
+      className="studio-stack studio-history-recovery"
+      aria-labelledby={headingId}
+      aria-busy={state.kind === 'loading'}
+    >
+      <h3 id={headingId} ref={pageHeading} tabIndex={-1}>
+        {m.studio_book_history_heading({}, options)}
+      </h3>
       <p className="studio-help">{m.studio_book_history_intro({}, options)}</p>
       {state.kind === 'loading' ? <p role="status">{m.studio_book_history_loading({}, options)}</p> : null}
       {state.kind === 'ended' ? <p role="alert">{m.studio_book_history_ended({}, options)}</p> : null}
@@ -109,12 +155,12 @@ export function HostedHistoryPanel({ visit }: { visit: HostedHistoryVisit }) {
             <HistoryFailure kind={state.error.kind} />
           </p>
           {state.error.kind === 'unavailable' ? (
-            <Button type="button" variant="outline" onClick={() => void visit.load()}>
+            <Button type="button" variant="outline" onClick={(event) => move(event, visit.load, 'page')}>
               {m.studio_books_retry({}, options)}
             </Button>
           ) : null}
           {state.error.kind === 'stale' ? (
-            <Button type="button" variant="outline" onClick={() => void visit.restart()}>
+            <Button type="button" variant="outline" onClick={(event) => move(event, visit.restart, 'page')}>
               {m.studio_book_history_restart({}, options)}
             </Button>
           ) : null}
@@ -149,7 +195,7 @@ export function HostedHistoryPanel({ visit }: { visit: HostedHistoryVisit }) {
                     }
                     onClick={(event) => {
                       selectedTrigger.current = event.currentTarget;
-                      void visit.inspect(entry.revisionId);
+                      move(event, () => visit.inspect(entry.revisionId), 'outline');
                     }}
                   >
                     {m.studio_book_history_inspect({}, options)}
@@ -170,7 +216,7 @@ export function HostedHistoryPanel({ visit }: { visit: HostedHistoryVisit }) {
                 type="button"
                 variant="outline"
                 className="h-auto min-h-7 max-w-full whitespace-normal"
-                onClick={() => void visit.next()}
+                onClick={(event) => move(event, visit.next, 'page')}
               >
                 {m.studio_book_history_older({}, options)}
               </Button>
@@ -182,7 +228,7 @@ export function HostedHistoryPanel({ visit }: { visit: HostedHistoryVisit }) {
                 type="button"
                 variant="ghost"
                 className="h-auto min-h-7 max-w-full whitespace-normal"
-                onClick={() => void visit.restart()}
+                onClick={(event) => move(event, visit.restart, 'page')}
               >
                 {m.studio_book_history_newest({}, options)}
               </Button>
@@ -212,6 +258,8 @@ export function HostedHistoryPanel({ visit }: { visit: HostedHistoryVisit }) {
                     options,
                   )}
                   onClick={() => {
+                    pending.current = null;
+                    focus.cancel();
                     visit.closeSelection();
                     selectedTrigger.current?.focus();
                   }}
@@ -233,7 +281,11 @@ export function HostedHistoryPanel({ visit }: { visit: HostedHistoryVisit }) {
                 ) : null}
               </dl>
               <NativeTimestamp entry={state.selection.entry} />
-              <HistorySelection selection={state.selection} visit={visit} />
+              <HistorySelection
+                selection={state.selection}
+                onRetry={(event) => move(event, visit.retryOutline, 'outline')}
+                onNext={(event) => move(event, visit.nextOutline, 'outline')}
+              />
             </section>
           ) : null}
         </>
@@ -251,7 +303,15 @@ function NativeTimestamp({ entry }: { entry: HostedHistoryEntry }) {
   );
 }
 
-function HistorySelection({ selection, visit }: { selection: HostedHistorySelection; visit: HostedHistoryVisit }) {
+function HistorySelection({
+  selection,
+  onRetry,
+  onNext,
+}: {
+  selection: HostedHistorySelection;
+  onRetry: (event: MouseEvent<HTMLButtonElement>) => void;
+  onNext: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
   const options = { locale: getLocale() };
   if (selection.kind === 'none') return null;
   if (selection.kind === 'loading') return <p role="status">{m.studio_book_history_exact_loading({}, options)}</p>;
@@ -261,7 +321,7 @@ function HistorySelection({ selection, visit }: { selection: HostedHistorySelect
         <p>
           <HistoryFailure kind={selection.error.kind} outline />
         </p>
-        <Button type="button" variant="outline" onClick={() => void visit.retryOutline()}>
+        <Button type="button" variant="outline" onClick={onRetry}>
           {m.studio_book_history_outline_retry({}, options)}
         </Button>
       </div>
@@ -287,7 +347,7 @@ function HistorySelection({ selection, visit }: { selection: HostedHistorySelect
           type="button"
           variant="outline"
           className="h-auto min-h-7 max-w-full whitespace-normal"
-          onClick={() => void visit.nextOutline()}
+          onClick={onNext}
         >
           {m.studio_book_history_outline_next({}, options)}
         </Button>

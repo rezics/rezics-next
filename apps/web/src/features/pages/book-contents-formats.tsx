@@ -10,12 +10,14 @@ export function BookContentsFormats({
   locale,
   kind,
   onlineFirst = false,
+  workReturn,
   children,
 }: {
   subjectId: string;
   locale: string;
   kind: BookContentsFormat;
   onlineFirst?: boolean;
+  workReturn?: string | undefined;
   children: ReactNode;
 }) {
   const options = { locale: locale as never };
@@ -45,7 +47,7 @@ export function BookContentsFormats({
           {children}
         </TabsContent>
         <TabsContent value="chapters" className="min-w-0">
-          <HostedSubjectContents subjectId={subjectId} locale={locale} />
+          <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />
         </TabsContent>
       </Tabs>
     </section>

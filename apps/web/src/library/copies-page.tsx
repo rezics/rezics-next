@@ -1,3 +1,4 @@
+import { ResultEmptyState } from '../search/result-empty-state';
 import type { CoverRatio } from '@rezics/ui/cover';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { MetaLine } from '@rezics/ui/meta-line';
@@ -1480,27 +1481,33 @@ function LoadedCopiesPage({
             ))}
           </ul>
         </>
-      ) : (
+      ) : page.inventoryState ? (
         <div className="space-y-2">
           <p role="status" className="text-muted-foreground">
             {page.inventoryState === 'forbidden'
               ? m.library_copy_inventory_forbidden()
-              : page.inventoryState === 'unavailable'
-                ? m.library_copy_inventory_unavailable()
-                : firstPageEmpty
-                  ? predicateFilters.length
-                    ? m.library_copy_matching_empty()
-                    : page.subjectId
-                      ? m.library_copy_filtered_empty()
-                      : m.library_copy_empty()
-                  : m.library_copy_page_empty()}
+              : m.library_copy_inventory_unavailable()}
           </p>
-          {(page.inventoryState === 'forbidden' || page.inventoryState === 'unavailable') && onRetryInventory ? (
+          {onRetryInventory ? (
             <Button type="button" variant="outline" className={controlWrap} onClick={onRetryInventory}>
               {windows?.pending ? m.library_window_retry() : m.subject_view_retry()}
             </Button>
           ) : null}
         </div>
+      ) : (
+        <ResultEmptyState
+          locale={getLocale()}
+          headingLevel={2}
+          title={
+            firstPageEmpty
+              ? predicateFilters.length
+                ? m.library_copy_matching_empty()
+                : page.subjectId
+                  ? m.library_copy_filtered_empty()
+                  : m.library_copy_empty()
+              : m.library_copy_page_empty()
+          }
+        />
       )}
       {windows?.pending && onRetryInventory && !page.inventoryState ? (
         <Button type="button" variant="outline" className={controlWrap} onClick={onRetryInventory}>

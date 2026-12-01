@@ -17,6 +17,7 @@ import { LiteraryReader } from '../src/features/catalogue/literary-reader/view';
 import { LiteraryOverviewDestinations } from '../src/features/catalogue/literary-reader/overview';
 import { literaryWorkIdentity } from '../src/features/catalogue/literary-reader/model';
 import { literaryAddress } from '../src/features/catalogue/literary-reader/navigation';
+import { bookContentsChaptersFragment, subjectVisitReturn } from '../src/features/pages/subject-visit-return';
 import { subjectTabs } from '../src/features/pages/views';
 import { threadLocation } from '../src/threads/thread-href';
 import { ReadingCommunity } from '../src/features/pages/reading-community';
@@ -120,6 +121,17 @@ async function renderPage(
   }
 }
 
+function hostedWorkLink(fixture: ReadingOverviewExample) {
+  const origin = literaryAddress({
+    id: fixture.identity.id,
+    label: fixture.identity.title,
+    context: fixture.page.context,
+    view: 'overview',
+    locale: 'en',
+  });
+  return hostedBookSubjectHref(fixture.identity.id, 'en', undefined, origin).replaceAll('&', '&amp;');
+}
+
 for (const domain of ['book', 'game', 'anime'] as const) {
   test(`${domain} complete Overview leads with one identity, native actions, reading and a bounded review preview`, async () => {
     const { html, fixture } = await renderPage(domain);
@@ -155,7 +167,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
       expect(offered).toContain('editions');
       expect(offered).not.toContain('contents');
       expect(html).toContain('data-slot="literary-overview-destinations"');
-      expect(html).toContain(`href="${hostedBookSubjectHref(fixture.identity.id, 'en')}"`);
+      expect(html).toContain(`href="${hostedWorkLink(fixture)}"`);
       expect(html).toContain('href="/en/library?type=schema%3ABook"');
     }
   });
@@ -222,7 +234,7 @@ test('Book Overview keeps admitted bibliography and reading destinations after c
   });
   expect(html).toContain(fixture.identity.title);
   expect(html).toContain('Mira Chen');
-  expect(html).toContain(`href="${hostedBookSubjectHref(fixture.identity.id, 'en')}"`);
+  expect(html).toContain(`href="${hostedWorkLink(fixture)}"`);
   expect(html).toContain(`href="${editions}"`);
   expect(html).toContain(m.literary_grain_unavailable());
   expect(html).not.toContain(retiredLabel);
@@ -254,6 +266,24 @@ test('community destinations retain population and return, distinguish supplied 
     .trim();
   expect(text).toBe('Join the conversation Discussion 0 Reviews Lists 1,234+');
   expect(renderToStaticMarkup(<ReadingCommunity {...navigation} tabs={[{ view: 'details' }]} />)).toBe('');
+});
+
+test('a hosted chapter returns to the selected online Contents with its public window', () => {
+  const book = '/en/subjects/00000000-0000-4000-8000-000000007803/the-last-observatory';
+  const address =
+    book + '/contents?node=series-works&streamProperty=wdt%3AP179&streamDirection=inverse&cursor=page&focus=series-works%3Arow';
+  expect(subjectVisitReturn(address + bookContentsChaptersFragment, 'en')).toBe(address + bookContentsChaptersFragment);
+  expect(subjectVisitReturn(book + bookContentsChaptersFragment, 'en')).toBeUndefined();
+});
+
+test('reading overviews leave review previews to the mounted review section', async () => {
+  for (const domain of ['book', 'game', 'anime'] as const) {
+    const { html } = await renderPage(domain);
+    const community = /<nav\b[^>]*data-slot="reading-community"[^>]*>[\s\S]*?<\/nav>/.exec(html)?.[0];
+    expect(html).toContain('data-slot="review-list"');
+    expect(community).toContain('data-view="discussion"');
+    expect(community).not.toContain('data-view="reviews"');
+  }
 });
 
 test('community previews link directly to admitted first-page titles and leave cursor pages at the destination', () => {

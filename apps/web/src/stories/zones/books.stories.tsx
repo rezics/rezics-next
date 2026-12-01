@@ -130,16 +130,19 @@ export const HomeTabCarousel: Story = {
     ]);
 
     await userEvent.click(tabs.getByRole('tab', { name: 'Completed works' }));
-    const completed = within(await canvas.findByRole('region', { name: 'Completed works' }));
-    const first = completed.getAllByRole('group')[0]!;
+    const completed = within(await canvas.findByRole('tabpanel', { name: 'Completed works' }));
+    const row = completed.getByRole('region', { name: 'Completed works' });
     const next = completed.getByRole('button', { name: 'Next books' });
-    await waitFor(() => expect(next).toBeEnabled());
-    const start = first.getBoundingClientRect().left;
-    await userEvent.click(next);
-    await waitFor(() => expect(first.getBoundingClientRect().left).toBeLessThan(start - 8));
+    await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'false'));
+    await expect(next).toHaveAttribute('aria-controls', row.id);
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(row.scrollLeft).toBeGreaterThan(8));
 
     await userEvent.click(tabs.getByRole('tab', { name: 'Contents' }));
-    const contents = within(await canvas.findByRole('region', { name: 'Contents' }));
+    const contentsPanel = within(await canvas.findByRole('tabpanel', { name: 'Contents' }));
+    const contents = within(contentsPanel.getByRole('region', { name: 'Contents' }));
+    await expect(contentsPanel.getByRole('button', { name: 'Next books' })).toHaveAttribute('aria-disabled', 'true');
     const title = 'Dream of the Red Chamber';
     await userEvent.click(contents.getByRole('link', { name: title }));
     const results = within(await canvas.findByRole('list', { name: 'Book results' }));

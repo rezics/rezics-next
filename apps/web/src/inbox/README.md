@@ -40,6 +40,9 @@ waits stay independent. A failed or zero summary does not hide the loaded page o
 Inbox list rows and notice details share the actor visual and use UTC for the exact event time. The list keeps its
 compact relative time and full accessible event time. Notice Details, Back to Inbox and the admitted destination
 use keyboard-reachable links with 44 px targets.
+List and detail acknowledgement share the same 44 px control, reading, pending and retry labels, and announced wait.
+The original list or exact-notice owner still admits the action and keeps its uncertain command. A withdrawn or
+unavailable detail keeps the same Back link and current filter coordinates.
 
 The notice detail opens one installed exact-notice read for the current viewer and retains the originating filter
 and cursor for Back. A failed read retries only that notice. The detail uses the existing private acknowledgement

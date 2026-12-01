@@ -9,32 +9,9 @@ import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { threadLocation } from '../../threads/thread-href';
 import { workbenchSearch, type WorkbenchSearch } from '../workbench-queue/scope';
 import type { HistoryRead } from './read';
-import { moderationControl } from '../presentation';
+import { ModerationReference, moderationControl } from '../presentation';
 
 const control = moderationControl;
-
-export function WorkbenchHistoryUnavailable({ onReturn, onRetry }: { onReturn: () => void; onRetry?: () => void }) {
-  return (
-    <section className="space-y-3" aria-labelledby="workbench-history-heading">
-      <h2 id="workbench-history-heading" tabIndex={-1} className="text-xl font-semibold">
-        {m.moderation_workbench_history()}
-      </h2>
-      <p role="alert" className="max-w-prose text-muted-foreground">
-        {m.moderation_workbench_history_unavailable()}
-      </p>
-      <div className="flex min-w-0 flex-wrap gap-2">
-        {onRetry ? (
-          <Button type="button" variant="outline" className={control} onClick={onRetry}>
-            {m.moderation_queue_retry()}
-          </Button>
-        ) : null}
-        <Button type="button" className={control} onClick={onReturn}>
-          {m.moderation_workbench_history_return()}
-        </Button>
-      </div>
-    </section>
-  );
-}
 
 function time(value: string) {
   return (
@@ -56,14 +33,6 @@ function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['sele
         {m.moderation_history_receipt()}
       </h3>
       <dl className="space-y-2">
-        <div>
-          <dt>{m.moderation_case_details_decision_id()}</dt>
-          <dd className="break-all">{decision.id}</dd>
-        </div>
-        <div>
-          <dt>{m.moderation_case_details_target_id()}</dt>
-          <dd className="break-all">{decision.targetId}</dd>
-        </div>
         <div>
           <dt>{m.moderation_history_time()}</dt>
           <dd>{time(decision.decidedAt)}</dd>
@@ -96,6 +65,12 @@ function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['sele
           {context.state === 'concealed' ? m.moderation_target_withheld() : m.moderation_target_unavailable()}
         </p>
       )}
+      <ModerationReference
+        fields={[
+          { label: m.moderation_case_details_decision_id(), value: decision.id },
+          { label: m.moderation_case_details_target_id(), value: decision.targetId },
+        ]}
+      />
     </section>
   );
 }
@@ -161,7 +136,7 @@ export function WorkbenchHistory({
           </Button>
         ) : null}
       </div>
-      {windows && page.state !== 'denied' ? (
+      {windows && page.state !== 'denied' && page.state !== 'stale' ? (
         <WorkbenchWindowNavigation label={m.moderation_workbench_history()} windows={windows} onMove={move} />
       ) : null}
       {page.state !== 'ready' ? (

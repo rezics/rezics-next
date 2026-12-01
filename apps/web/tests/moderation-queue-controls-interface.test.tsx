@@ -14,6 +14,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 afterAll(() => mock.restore());
 const { ModerationReportsPage, ModerationReportsView } = await import('../src/moderation/reports-page');
+const { ModerationAppealsView } = await import('../src/moderation/appeals-tab');
 const { DEFAULT_REPORT_SELECTION, loadModerationReportsRequest, prepareModerationReportRead } =
   await import('../src/moderation/reports-read');
 type Props = ComponentProps<typeof ModerationReportsView>;
@@ -96,7 +97,7 @@ const scope = { boardId: 'community /?', threadId: 'thread +/雪', postId: 'post
 const expectedReports =
   '?thread=thread%20%2B%2F%E9%9B%AA&post=post%3F%26%3D%C3%A9&status=pending&targetKind=post&order=oldest';
 const expectedAppeals = '?tab=appeals&thread=thread%20%2B%2F%E9%9B%AA&post=post%3F%26%3D%C3%A9';
-test('the Reports to Appeals link preserves the selected filters and containing discussion', async () => {
+test('the Board review tabs keep the discussion and report filters while leaving each queue cursor behind', async () => {
   await withView(async ({ host, render }) => {
     await render(<ModerationReportsView {...selectedQueueFixture} {...scope} next={null} />);
     const navigation = host.querySelector('nav')!;
@@ -112,6 +113,28 @@ test('the Reports to Appeals link preserves the selected filters and containing 
       ...selectedQueueFixture.selection,
     });
     expect(destination.searchParams.has('cursor')).toBe(false);
+
+    await render(
+      <ModerationAppealsView
+        {...scope}
+        appeals={[]}
+        targets={[]}
+        next={null}
+        state="loading"
+        reportSelection={selectedQueueFixture.selection}
+      />,
+    );
+    const pendingNavigation = host.querySelector('nav')!;
+    expect(pendingNavigation.querySelector('[aria-current="page"]')?.textContent).toBe(m.moderation_appeals_tab());
+    const reports = pendingNavigation.querySelector('a')!;
+    const returnDestination = new URL(reports.href);
+    expect(returnDestination.pathname).toBe(destination.pathname);
+    expect(Object.fromEntries(returnDestination.searchParams)).toEqual({
+      thread: scope.threadId,
+      post: scope.postId,
+      ...selectedQueueFixture.selection,
+    });
+    expect(host.querySelector('header a')?.className).toContain('min-h-11');
   });
 });
 
