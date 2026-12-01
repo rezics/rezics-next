@@ -132,6 +132,11 @@ export type AccessContext = {
   work?: AccessWorkAccounting;
 };
 
+export type AuthenticationContext = Pick<AccessContext, 'pool' | 'deadline'> & {
+  /** The inbound HTTP lifetime, when resolving a bearer actor for a request. */
+  signal?: AbortSignal;
+};
+
 export type AccessClient = Pick<PoolClient, 'query'>;
 /** Ordinary permission plus the same formula with public floor and grant roles disabled. */
 export type AccessDecision = Readonly<{ allowed: boolean; explicit: boolean }>;
@@ -204,7 +209,7 @@ export interface Access {
    */
   readonly kindAudience?: KindAudienceAccess;
   /** Authentication has no authorization-time input; preserve its native request contract. */
-  authenticate(token: string, context: { pool: Pool; deadline: number }): Promise<AccountActor>;
+  authenticate(token: string, context: AuthenticationContext): Promise<AccountActor>;
   prepareReadDecisions?(input: PrepareReadDecisionsInput): Promise<ReadDecisions>;
   prepare?(actor: Actor, action: string, resource: Resource, context: AccessContext): Promise<unknown>;
   preparePage?(actor: Actor, action: string, page: ResourcePage, context: AccessContext): Promise<unknown>;
@@ -346,7 +351,11 @@ export async function accessCommandAuthorization(
 
 const invalidRequest = () => new AuthenticationError(400, 'Bearer error="invalid_request"');
 
-export async function actorOf(access: Access, request: Request, context: AccessContext): Promise<Actor> {
+export async function actorOf(
+  access: Access,
+  request: Request,
+  context: AccessContext & AuthenticationContext,
+): Promise<Actor> {
   const authorization = request.headers.get('authorization');
   if (authorization === null) return { kind: 'anonymous' };
 

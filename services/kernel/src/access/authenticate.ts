@@ -16,13 +16,20 @@ import { systemClock, type KernelClock } from '../clock.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from './unavailable.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRemoteJWKSet, customFetch, errors, jwtVerify, type FetchImplementation, type JWTPayload } from 'jose';
-import { AuthenticationError, type Access, type AccessContext, type AccountActor } from './check.ts';
+import {
+  AuthenticationError,
+  type Access,
+  type AccessContext,
+  type AccountActor,
+  type AuthenticationContext,
+} from './check.ts';
 import { consumeDurableIdentity, type DurableIdentity } from './durable-identity.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { approvedIdentityClaims, type ApprovedIdentity } from './approved-identity.ts';
 import { readAccount, type Account } from './account-data.ts';
 import { readAssignment } from './delegation-read.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
+import type { PoolClient } from 'pg';
 import { bindAccountRateIdentity, stageDurableRateIdentity } from './write-rate-identity.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import {
@@ -346,9 +353,31 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
     return verifier;
   }
 
-  const authenticateCurrent = async (token: string, context: AccessContext): Promise<AccountActor> => {
+  type NativeAuthenticationContext = AccessContext & AuthenticationContext;
+  const isRequestAbort = (context: NativeAuthenticationContext, error: unknown) =>
+    context.signal?.aborted && Object.is(error, context.signal.reason);
+
+  function readAuthenticationIdentity<T>(
+    context: NativeAuthenticationContext,
+    read: (client: PoolClient) => Promise<T>,
+  ): Promise<T> {
+    return accessCheckout(context.work, () =>
+      withBoundedReadConnection(context.pool, context.deadline, read, {
+        ...(context.signal && { signal: context.signal }),
+        deadlineError: () => new AccessUnavailableError('deadline'),
+        mapError: (error) => {
+          throwAccessUnavailable(error, context.deadline);
+          return isRequestAbort(context, error) ? error : new AccessUnavailableError('overloaded');
+        },
+        isUncertainSettledQueryError: () => true,
+      }),
+    );
+  }
+
+  const authenticateCurrent = async (token: string, context: NativeAuthenticationContext): Promise<AccountActor> => {
     try {
       remaining(context.deadline);
+      context.signal?.throwIfAborted();
       const { config, keys, meteredKeys } = resolveVerifier();
       const at = new Date();
       const verify = () =>
@@ -411,20 +440,8 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       const accountId = payload.sub!;
       // Authentication keeps its single actor point read on the account anchor.
       const observedAt = Date.now();
-      const account = await accessCheckout(context.work, () =>
-        withBoundedReadConnection(
-          context.pool,
-          context.deadline,
-          (client) => readAccount(client, routeOf(accountId), accountId, context.work),
-          {
-            deadlineError: () => new AccessUnavailableError('deadline'),
-            mapError: (error) => {
-              throwAccessUnavailable(error, context.deadline);
-              return new AccessUnavailableError('overloaded');
-            },
-            isUncertainSettledQueryError: () => true,
-          },
-        ),
+      const account = await readAuthenticationIdentity(context, (client) =>
+        readAccount(client, routeOf(accountId), accountId, context.work),
       );
       if (
         !account ||
@@ -440,20 +457,8 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       if (Object.hasOwn(payload, 'requested_by')) {
         const request = typeof payload.requested_by === 'string' ? requestedByPattern.exec(payload.requested_by) : null;
         if (!request || request[0] !== payload.requested_by) throw invalid();
-        const assignment = await accessCheckout(context.work, () =>
-          withBoundedReadConnection(
-            context.pool,
-            context.deadline,
-            (client) => readAssignment(client, payload.requested_by as string, accountId, clock, context.work),
-            {
-              deadlineError: () => new AccessUnavailableError('deadline'),
-              mapError: (error) => {
-                throwAccessUnavailable(error, context.deadline);
-                return new AccessUnavailableError('overloaded');
-              },
-              isUncertainSettledQueryError: () => true,
-            },
-          ),
+        const assignment = await readAuthenticationIdentity(context, (client) =>
+          readAssignment(client, payload.requested_by as string, accountId, clock, context.work),
         );
         if (assignment.kind !== 'resolved') throw invalid();
         requestedBy = payload.requested_by as string;
@@ -462,6 +467,7 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       remaining(context.deadline);
       if (new Date().getTime() >= expires) throw invalid();
       if (account.state === 'suspended') throw new ProblemError('account_suspended');
+      context.signal?.throwIfAborted();
       const actor: AccountActor = Object.freeze({
         kind: 'account',
         accountId,
@@ -485,11 +491,12 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       return actor;
     } catch (error) {
       throwAccessUnavailable(error, context.deadline);
+      if (isRequestAbort(context, error)) throw error;
       if (error instanceof ProblemError && error.code === 'account_suspended') throw error;
       throw invalid();
     }
   };
-  const authenticate: Access['authenticate'] = async (token, context: AccessContext) => {
+  const authenticate: Access['authenticate'] = async (token, context: NativeAuthenticationContext) => {
     if (!context.work) {
       const invocation: AuthenticationInvocation = {
         token,
@@ -525,6 +532,7 @@ export function createAuthenticator(configuration?: AuthenticationConfig, clock:
       return result.value.actor;
     } catch (error) {
       throwAccessUnavailable(error, context.deadline);
+      if (isRequestAbort(context, error)) throw error;
       if (error instanceof ProblemError && error.code === 'account_suspended') throw error;
       throw invalid();
     }

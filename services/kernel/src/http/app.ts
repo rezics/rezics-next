@@ -259,15 +259,20 @@ export function createApp({
           : await admission.verify(job, mountedFor(request, route)?.requiresNormal === true, () =>
               measurePostHistoryPhase('authentication', async () => {
                 try {
-                  return await actorOf(accessForApp(), request, { pool, deadline: job.deadline });
+                  return await actorOf(accessForApp(), request, { pool, deadline: job.deadline, signal: job.signal });
                 } catch (error) {
                   throwAccessUnavailable(error, job.deadline);
+                  if (job.signal.aborted && Object.is(error, job.signal.reason)) throw error;
                   if (error instanceof AuthenticationError || error instanceof ProblemError) throw error;
                   throw new AuthenticationError(401, 'Bearer error="invalid_token"');
                 }
               }),
             );
 
+      if (actor.kind === 'account' && job.signal.aborted) {
+        throwAccessUnavailable(job.signal.reason, job.deadline);
+        job.signal.throwIfAborted();
+      }
       const scope = actor.kind === 'account' ? `account:${actor.accountId}` : 'anonymous';
       const encoded = request.headers.get(SESSION_HEADER);
       let components = encoded === null ? [] : (decodeSession(sessionKeys, scope, encoded) ?? []);
