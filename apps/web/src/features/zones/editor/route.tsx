@@ -3,6 +3,7 @@ import { useLocation, useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { useSession } from '../../../session/query';
+import { websiteSignInHref } from '../../../session/return-target';
 import {
   captureOwnerRead,
   hasValidOwnerCsrfToken,
@@ -73,10 +74,7 @@ export function ZoneEditorRoute({
         {sessionState === 'signed-out' ? (
           <>
             <EditorFailure failure={{ kind: 'failure', status: 401, code: 'unauthorized' }} />
-            <a
-              className={buttonVariants({ variant: 'link' })}
-              href={`/auth/sign-in?return_to=${encodeURIComponent(location.pathname + location.search)}`}
-            >
+            <a className={buttonVariants({ variant: 'link' })} href={websiteSignInHref(location.publicHref)}>
               {m.zones_owner_sign_in({}, { locale: locale as never })}
             </a>
           </>

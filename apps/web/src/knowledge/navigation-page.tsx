@@ -49,13 +49,13 @@ function NavigationFrame({
   children,
   outline,
   notebookId,
-  notebookActions,
+  actions,
 }: {
   locale: string;
   children: React.ReactNode;
   outline: boolean;
   notebookId?: string | undefined;
-  notebookActions?: React.ReactNode;
+  actions?: React.ReactNode;
 }) {
   const options = { locale: locale as never };
   return (
@@ -76,7 +76,7 @@ function NavigationFrame({
           </dl>
         </KnowledgeDetails>
       )}
-      {notebookActions}
+      {actions}
       {children}
     </div>
   );
@@ -93,7 +93,7 @@ export function KnowledgeNavigationEntry({
   retryAccess,
   embedded = false,
   selectedDocumentId,
-  notebookActions,
+  actions,
 }: {
   address: KnowledgeNavigationAddress;
   locale: string;
@@ -104,7 +104,7 @@ export function KnowledgeNavigationEntry({
   retryAccess?: () => void;
   embedded?: boolean;
   selectedDocumentId?: string | undefined;
-  notebookActions?: React.ReactNode;
+  actions?: React.ReactNode;
 }) {
   const options = { locale: locale as never };
   const owner = JSON.stringify([address, locale, binding, access, sourceId(operations)]);
@@ -157,7 +157,7 @@ export function KnowledgeNavigationEntry({
       locale={locale}
       outline={address.kind === 'outline'}
       notebookId={address.kind === 'outline' ? address.notebookId : undefined}
-      notebookActions={notebookActions}
+      actions={actions}
     >
       {content}
     </NavigationFrame>
