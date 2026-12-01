@@ -2,6 +2,7 @@ import { accessSync, constants, readFileSync, realpathSync, statSync } from 'nod
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { constants as osConstants } from 'node:os';
 import type { PluginOption } from 'vite';
+import { webDevRestartEnv, webDevRestartExit, webDevRestartMessage } from './web-dev-restart.ts';
 
 export const webStartupTraceIdEnvName = 'REZICS_WEB_STARTUP_TRACE_ID';
 
@@ -147,13 +148,16 @@ function executableIdentity(executable: string | undefined): { packageId: string
 }
 
 export type WebStartupChildOptions = {
+  superviseDevRestarts?: boolean;
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
   traceId?: string;
   ownChild(child: Bun.Subprocess): { close(): Promise<void> };
 };
 
-/** Own one executable and its descendants through normal exit or interrupted startup. */
+const maximumDevRestarts = 3;
+
+/** Own each executable and its descendants through normal exit or interrupted startup. */
 export async function runWebStartupChild(
   command: string,
   args: string[],
@@ -161,14 +165,35 @@ export async function runWebStartupChild(
   options: WebStartupChildOptions,
 ): Promise<number> {
   const env = { ...(options.env ?? process.env) };
+  if (options.superviseDevRestarts) env[webDevRestartEnv] = '1';
+  else delete env[webDevRestartEnv];
   const traceId = options.traceId ?? webStartupTraceId(env);
   if (traceId) env[webStartupTraceIdEnvName] = traceId;
+  for (let restarts = 0; ; restarts++) {
+    const result = await runChild(command, args, cwd, options, env);
+    if (!result.requestedRestart || result.status !== webDevRestartExit || options.signal?.aborted)
+      return result.status;
+    if (restarts === maximumDevRestarts) {
+      console.error('Web development restart limit reached. Start the app again to continue.');
+      return result.status;
+    }
+  }
+}
+
+async function runChild(
+  command: string,
+  args: string[],
+  cwd: string,
+  options: WebStartupChildOptions,
+  env: NodeJS.ProcessEnv,
+): Promise<{ status: number; requestedRestart: boolean }> {
   const signal = options.signal;
-  if (signal?.aborted) return webStartupSignalExitCode(signal);
+  if (signal?.aborted) return { status: webStartupSignalExitCode(signal), requestedRestart: false };
 
   const executable = resolveExecutable(command, cwd, env);
   const identity = executableIdentity(executable);
   let child: Bun.Subprocess;
+  let requestedRestart = false;
   try {
     child = Bun.spawn([command, ...args], {
       cwd,
@@ -177,6 +202,12 @@ export async function runWebStartupChild(
       stdout: 'inherit',
       stderr: 'inherit',
       detached: process.platform !== 'win32',
+      ...(options.superviseDevRestarts && {
+        serialization: 'json',
+        ipc(message: unknown) {
+          if (message === webDevRestartMessage) requestedRestart = true;
+        },
+      }),
     });
   } catch (error) {
     webStartupLog(
@@ -220,7 +251,7 @@ export async function runWebStartupChild(
   let status: number | undefined;
   try {
     status = await child.exited;
-    return signal?.aborted ? webStartupSignalExitCode(signal) : status;
+    return { status: signal?.aborted ? webStartupSignalExitCode(signal) : status, requestedRestart };
   } finally {
     signal?.removeEventListener('abort', onAbort);
     await owner.close();

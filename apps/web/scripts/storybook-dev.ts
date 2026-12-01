@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { bundledWebStage, catalogueWebOutputEnv, releaseWebOutput } from './bundled-web-startup.ts';
 import { ensureMessagesReady, prepareLiveMessages } from './messages-ready.ts';
 import { ownBunProcess } from '../tests/support/server-custody.ts';
+import { webDevRestartEnv } from './web-dev-restart.ts';
 import {
   createWebStartupTraceId,
   listenForWebStartupSignals,
@@ -269,6 +270,7 @@ if (import.meta.main) {
       );
     } else {
       process.exitCode = await runWebStartupChild(plan.command, plan.args, plan.cwd, {
+        superviseDevRestarts: plan.kind === 'app' && startupEnv[webDevRestartEnv] === '1',
         ownChild: ownStartupChild,
         env: webServeEnvironment(plan.kind, startupEnv),
         signal: interruptions.signal,
