@@ -24,7 +24,11 @@ import copy from './identity-epoch-foreign-consumed-copy.sql';
 import source from './identity-early-tombstone-source.sql';
 import find from './identity-early-tombstone-ticket-find.sql';
 import insert from './identity-early-tombstone-ticket-insert.sql';
+import readWithdrawal from './identity-early-tombstone-withdrawal-read.sql';
+import readAdoption from './identity-early-tombstone-adoption-read.sql';
+import insertAdoption from './identity-early-tombstone-adoption-insert.sql';
 import {
+  digestLibraryIdentityValue,
   equalLibraryIdentityValue,
   libraryIdentityCommand,
   libraryIdentityPlanKey,
@@ -73,7 +77,10 @@ const costs = new Map<string, readonly [number, number]>([
   [lock, [1, 128]],
   [copy.sql, [4, 256]],
   [source.sql, [17, 3072]],
-  [withdrawBeforeDispatch.sql, [9, 128]],
+  [withdrawBeforeDispatch.sql, [11, 128]],
+  [readWithdrawal.sql, [5, 256]],
+  [readAdoption.sql, [3, 256]],
+  [insertAdoption.sql, [12, 256]],
   [find.sql, [3, 4608]],
   [insert.sql, [9, 256]],
 ]);
@@ -167,15 +174,29 @@ export async function retainLibraryEarlyTombstoneTicket(
   const local = <T>(body: Parameters<typeof libraryIdentityCommand<T>>[3]) =>
     libraryIdentityCommand(pool, work, home, body, libraryEarlyTombstoneFootprint);
   try {
-    const custody = await local<{ copyTransactionId: string; prior: Stored | undefined } | null>(async (tx) => {
+    const custody = await local<{
+      copyTransactionId: string;
+      prior: Stored | undefined;
+      receiptKey: string[] | null;
+    } | null>(async (tx) => {
       if (!(await tx.query(lock, key)).rowCount) return noEffect(null);
       const [admitted] = (await tx.query<{ transaction_id: string }>(copy.sql, copyKey)).rows;
       if (!admitted) return noEffect(null);
       const [prior] = (await tx.query<Stored>(find.sql, ticketKey)).rows;
-      return noEffect({ copyTransactionId: admitted.transaction_id, prior });
+      const receiptKey =
+        prior?.proven && prior.transaction_id
+          ? [
+              ...ticketKey.map(String),
+              prior.transaction_id,
+              admitted.transaction_id,
+              digestLibraryIdentityValue([prior.proof, original, directoryDisposition]),
+            ]
+          : null;
+      if (receiptKey && (await tx.query(readAdoption.sql, receiptKey)).rowCount) return noEffect(null);
+      return noEffect({ copyTransactionId: admitted.transaction_id, prior, receiptKey });
     });
     if (!custody) return false;
-    const { copyTransactionId, prior } = custody;
+    const { copyTransactionId, prior, receiptKey } = custody;
     const sourceKey = identityScopeAddress({
       source: { kind: 'library', identity: sourceIdentity },
       scopeId: scope,
@@ -183,7 +204,7 @@ export async function retainLibraryEarlyTombstoneTicket(
     const planKey = libraryIdentityPlanKey(input);
     if (
       prior &&
-      (!prior.proven ||
+      (!receiptKey ||
         prior.copy_transaction_id !== copyTransactionId ||
         prior.disposition !== 'tombstone-wins' ||
         prior.proof.source.plan !== null ||
@@ -196,11 +217,25 @@ export async function retainLibraryEarlyTombstoneTicket(
         prior.proof.planKey !== planKey)
     )
       return false;
-    const result = await libraryIdentityCommand<Source | 'withdrawn' | null>(
+    const result = await libraryIdentityCommand<Source | 'withdrawn' | { withdrawal: NativeJSON } | null>(
       pool,
       work,
       preparation.native.partition,
       async (tx) => {
+        if (receiptKey) {
+          const [withdrawal] = (
+            await tx.query<NativeJSON>(readWithdrawal.sql, [
+              preparation.native.partition,
+              ...receiptKey.slice(1),
+              sourceKey,
+              registration,
+              captureId,
+              preparation.native.epoch,
+              preparation.native.position.toString(),
+            ])
+          ).rows;
+          if (withdrawal) return noEffect({ withdrawal });
+        }
         const { rows } = await tx.query<Source>(source.sql, [
           preparation.native.partition,
           sourceIdentity.route,
@@ -221,7 +256,7 @@ export async function retainLibraryEarlyTombstoneTicket(
           preparation.native.position.toString(),
         ]);
         const observed = rows.length === 1 ? rows[0]! : null;
-        if (!prior || !observed) return noEffect(observed);
+        if (!prior || !receiptKey || !observed) return noEffect(observed);
         // Observe the identical fence under the Source lock after the job-home receipt commits.
         if (!equalLibraryIdentityValue(prior.proof.source, observed)) return noEffect(null);
         const withdrawn = await tx.query(withdrawBeforeDispatch.sql, [
@@ -238,6 +273,8 @@ export async function retainLibraryEarlyTombstoneTicket(
           directoryDisposition.partition,
           generation,
           currentCommand(tx).transactionId,
+          sequence,
+          ...receiptKey.slice(-3),
         ]);
         if (withdrawn.rowCount !== 1) return noEffect(null);
         recordIdentityEpochNativeCommit(tx, 'identity-scope-cancellation');
@@ -254,7 +291,40 @@ export async function retainLibraryEarlyTombstoneTicket(
       libraryEarlyTombstoneFootprint,
     );
     if (result === 'withdrawn') return true;
-    if (!result || prior) return false;
+    if (result && 'withdrawal' in result && prior && receiptKey) {
+      const { withdrawal } = result;
+      return local<boolean>(async (tx) => {
+        if (!(await tx.query(lock, key)).rowCount) return noEffect(false);
+        const [admitted] = (await tx.query<{ transaction_id: string }>(copy.sql, copyKey)).rows;
+        const [current] = (await tx.query<Stored>(find.sql, ticketKey)).rows;
+        if (
+          admitted?.transaction_id !== copyTransactionId ||
+          !current?.proven ||
+          !equalLibraryIdentityValue(current, prior) ||
+          (await tx.query(readAdoption.sql, receiptKey)).rowCount
+        )
+          return noEffect(false);
+        recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
+        registerCommandCallback(tx, async (id) => {
+          const adopted = await tx.query(insertAdoption.sql, [
+            ...receiptKey,
+            withdrawal.partition,
+            withdrawal.epoch,
+            withdrawal.position,
+            withdrawal.transactionId,
+            id,
+          ]);
+          if (adopted.rowCount !== 1) throw new Error('Early Library withdrawal lost exact job-home custody');
+        });
+        return {
+          value: true,
+          events: [
+            { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
+          ],
+        };
+      });
+    }
+    if (!result || 'withdrawal' in result || prior) return false;
     const observed = result;
     const proof: Proof = {
       pageId: preparation.pageId,
