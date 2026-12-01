@@ -24,6 +24,7 @@ import { admitRelationRetryAt, relationRetryAfterFromCause, relationRetryBlocks 
 import { loadRelationGroup, relationGroupKey, type RelationGroupRequest } from './relation-stream-query';
 import { admitRelationPage } from './relation-page-admission';
 import { RelationEvidenceLink } from './relation-evidence';
+import { RelationHistorySlot } from './subject-history-view';
 import { sameRelationStream } from './relation-stream-descriptor';
 import {
   advanceRelationProgress,
@@ -293,6 +294,7 @@ function StreamState({
   const queryClient = useQueryClient();
   const router = useRouter({ warn: false });
   const evidenceHref = useContext(RelationEvidenceLink);
+  const relationHistory = useContext(RelationHistorySlot);
   type State = {
     page: Section | undefined;
     progress: RelationProgress;
@@ -504,7 +506,8 @@ function StreamState({
   const base = value.subject
     ? subjectViewHref({ id: value.subject, label: value.subjectLabel ?? '' }, value.locale, currentView)
     : undefined;
-  let returnTo = subjectVisitReturn(value.currentHref, value.locale);
+  const relationHref = evidenceHref && value.currentHref ? evidenceHref(value.currentHref) : value.currentHref;
+  let returnTo = subjectVisitReturn(relationHref, value.locale);
   if (returnTo && pageCursor !== null && pageCursor !== currentCursor(section, routeHref)) {
     // In-place pagination changes the stream window without changing the browser address.
     const source = new URL(returnTo, 'https://rezics.invalid');
@@ -831,6 +834,22 @@ function StreamState({
           )}
         </div>
       )}
+      {relationHistory &&
+        !malformedPage &&
+        visiblePage?.ok &&
+        visiblePage.read.kind === 'relations' &&
+        value.subject &&
+        visiblePage.read.id === value.subject &&
+        relationHistory({
+          subject: value.subject,
+          label: value.subjectLabel ?? '',
+          locale: value.locale,
+          view: 'relations',
+          node,
+          property: visiblePage.read.property,
+          direction: 'forward',
+          cursor: pageCursor,
+        })}
     </section>
   );
 }

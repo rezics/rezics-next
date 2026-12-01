@@ -13,6 +13,9 @@ import {
   relationEvidenceHref,
   relationEvidenceSlot,
 } from '../../features/pages/relation-evidence';
+import type { RelationHistorySelection } from '../../features/pages/subject-history';
+import { RelationHistorySlot } from '../../features/pages/subject-history-view';
+import { SubjectChangesSession } from '../../features/catalogue/subject-changes-session';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
 import { SubjectFrame, SubjectViewPage } from '../../features/pages/subject-frame';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
@@ -335,6 +338,20 @@ function RelationsRoute() {
       resetScroll: false,
     });
   };
+  const relationHistory = (selection: RelationHistorySelection) =>
+    data.configured &&
+    !realm &&
+    frame.id === selection.subject &&
+    data.node === selection.node &&
+    data.streamDirection !== 'inverse' &&
+    (data.streamProperty === undefined || data.streamProperty === selection.property) ? (
+      <SubjectChangesSession
+        id={frame.id}
+        locale={getLocale()}
+        currentHref={new URL(currentHref, 'https://rezics.invalid').pathname}
+        relationSelection={selection}
+      />
+    ) : null;
   if (!currentReader) return <PendingPage />;
   const frameElement = (
     <SubjectFrame
@@ -357,27 +374,29 @@ function RelationsRoute() {
   if (data.configured)
     return (
       <RelationEvidenceLink.Provider value={realm ? undefined : relationEvidenceHref}>
-        <SubjectViewPage
-          page={data.page}
-          {...(data.via ? { returnTo: data.via } : {})}
-          currentHref={currentHref}
-          selectedNode={data.configured ? data.node : undefined}
-          selectedStreamProperty={data.configured ? data.streamProperty : undefined}
-          selectedStreamDirection={data.configured ? data.streamDirection : undefined}
-          selectedCursor={data.cursor}
-          onWorkContinue={onWorkContinue}
-          finiteWorkRegionReader={WorkFranchiseReading}
-          subjectLabel={frame.title.text}
-          locale={getLocale()}
-          messages={subjectPageMessages()}
-          reader={reader}
-          link={SubjectLink}
-          view="relations"
-          label={m.subject_relations()}
-          relations={relations}
-          frame={frameElement}
-          renderJsonLd={false}
-        />
+        <RelationHistorySlot.Provider value={relationHistory}>
+          <SubjectViewPage
+            page={data.page}
+            {...(data.via ? { returnTo: data.via } : {})}
+            currentHref={currentHref}
+            selectedNode={data.configured ? data.node : undefined}
+            selectedStreamProperty={data.configured ? data.streamProperty : undefined}
+            selectedStreamDirection={data.configured ? data.streamDirection : undefined}
+            selectedCursor={data.cursor}
+            onWorkContinue={onWorkContinue}
+            finiteWorkRegionReader={WorkFranchiseReading}
+            subjectLabel={frame.title.text}
+            locale={getLocale()}
+            messages={subjectPageMessages()}
+            reader={reader}
+            link={SubjectLink}
+            view="relations"
+            label={m.subject_relations()}
+            relations={relations}
+            frame={frameElement}
+            renderJsonLd={false}
+          />
+        </RelationHistorySlot.Provider>
         {!realm && evidence && evidenceProperty && (
           <RelationEvidencePane
             address={{

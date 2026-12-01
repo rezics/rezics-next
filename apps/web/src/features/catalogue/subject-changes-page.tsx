@@ -4,6 +4,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
 import { viewTabLabels } from '../pages/route-support';
+import { RelationHistorySelectionView } from '../pages/subject-history-view';
+import type { RelationHistorySelection } from '../pages/subject-history';
 import type { CurrentCandidateAddress, CurrentCorrectionAddress } from './subject-changes-navigation';
 import {
   appendChangePage,
@@ -53,6 +55,7 @@ type Props = {
   returnUnavailable?: boolean;
   historyTruncated?: boolean;
   onStartOver?: () => void;
+  relationSelection?: RelationHistorySelection;
 };
 const actionClassName =
   'relative z-10 h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
@@ -111,6 +114,7 @@ export function SubjectChangesPage({
   onStartOver,
   rootRef,
   focusResult,
+  relationSelection,
 }: Props) {
   const [adoptionsOnly, setAdoptionsOnly] = useState(false);
   const explanationHeadingId = useId();
@@ -147,6 +151,42 @@ export function SubjectChangesPage({
         )}
     </p>
   );
+  if (relationSelection)
+    return (
+      <section ref={rootRef} aria-busy={busy}>
+        <RelationHistorySelectionView
+          selection={relationSelection}
+          locale={locale}
+          returned={page?.revisions.length ?? 0}
+          {...(page ? { revisions: page.revisions } : {})}
+          next={busy || state.failure ? null : page?.next}
+          onMoreHistory={(_, event) => onMore?.(event)}
+          revisionLabel={(row) => (
+            <>
+              {m.changes_revision({ revision: String(row.revision) }, o)} · {revisionKind(row.kind, locale)}
+            </>
+          )}
+        >
+          {busy && <p role="status">{m.changes_loading({}, o)}</p>}
+          {state.failure && (
+            <div className="space-y-3" tabIndex={-1} data-changes-focus="failure">
+              <Failure failure={state.failure} locale={locale} />
+              {state.failure.kind !== 'missing' && onRetry && (
+                <Button variant="outline" className={actionClassName} disabled={busy} onClick={onRetry}>
+                  {m.changes_retry({}, o)}
+                </Button>
+              )}
+            </div>
+          )}
+          {page && !busy && !state.failure && !page.revisions.length && (
+            <p className="text-muted-foreground">
+              {page.next === null ? m.changes_empty({}, o) : m.changes_empty_page({}, o)}
+            </p>
+          )}
+          {batchBoundary}
+        </RelationHistorySelectionView>
+      </section>
+    );
   return (
     <article
       ref={rootRef}
@@ -322,6 +362,7 @@ export function SubjectChanges(props: {
   currentHref?: string;
   lease?: CandidateSessionLease;
   initialReturn?: SubjectChangesReturn;
+  relationSelection?: RelationHistorySelection;
 }) {
   const work = useCatalogueLifetime(JSON.stringify([props.locale, props.currentHref]));
   return <SubjectChangesReader key={work.generation} {...props} work={work} />;
@@ -333,6 +374,7 @@ function SubjectChangesReader({
   currentHref,
   lease,
   initialReturn,
+  relationSelection,
   work,
 }: {
   locale: string;
@@ -340,6 +382,7 @@ function SubjectChangesReader({
   currentHref?: string;
   lease?: CandidateSessionLease;
   initialReturn?: SubjectChangesReturn;
+  relationSelection?: RelationHistorySelection;
   work: ReturnType<typeof useCatalogueLifetime>;
 }) {
   const [state, dispatch] = useReducer(changesState, { loading: 'list' });
@@ -627,6 +670,7 @@ function SubjectChangesReader({
       {...(lease ? { onReviewCandidate: reviewCandidate } : {})}
       {...(lease ? { onCorrectCurrent: correctCurrent } : {})}
       {...(currentHref ? { currentHref } : {})}
+      {...(relationSelection ? { relationSelection } : {})}
       onMore={(event) => {
         const cursor = state.page?.next;
         if (cursor !== null && cursor !== undefined && cursor === latest.current.page?.next)
