@@ -60,7 +60,7 @@ The public Collection directory uses Search's public result window for admitted 
 
 Private reading and inventory lists use the same compact empty-result presentation for admitted windows. The owner
 still distinguishes first-use, filtered and continuable empty reads and supplies recovery. Following with an
-unavailable or preparing read shows its read status; it makes no empty-list claim while observation is unsettled.
+unavailable or preparing read keeps the corresponding read status visible until the observation settles.
 
 My Collections and its saved-query section share the Collection directory row. A saved-query row supplies the
 exact result address and owner rule action, while its compact identity omits membership summaries. The directory

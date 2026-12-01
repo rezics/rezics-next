@@ -143,6 +143,7 @@ const { createRoot } = await import('react-dom/client');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { m } = await import('../src/paraglide/messages.js');
+const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 
 test('coordinates retain eight predecessors, commit only staged success and drop forward branches', () => {
   const path = new BulkOutcomeWindows();
@@ -160,16 +161,18 @@ test('coordinates retain eight predecessors, commit only staged success and drop
 });
 
 test('production route replaces three windows, retries exact reads independently of captured cancellation and retires late disclosure', async () => {
+  const locale = getLocale();
+  setLocale('en', { reload: false });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const session = { state: 'signed-in', subject: 'viewer', csrfToken: 'csrf' };
   client.setQueryData(sessionQuery.queryKey, session);
   const lifetime = viewerExposureLifetime(client);
-  const observe = () => {
+  const observe = (admitted = ['personal_library']) => {
     const snapshot = lifetime.getSnapshot();
     if (snapshot.state !== 'signed-in') throw new Error('missing viewer');
     client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, {
       subject: 'viewer',
-      admitted: ['personal_library'],
+      admitted,
     });
   };
   const stop = lifetime.subscribe(() => {});
@@ -193,6 +196,16 @@ test('production route replaces three windows, retries exact reads independently
       button!.click();
       await settle();
     });
+  };
+  const delayNext = async () => {
+    let resolve!: () => void;
+    const pending = new Promise<void>((finish) => {
+      resolve = finish;
+    });
+    late = () => pending;
+    await click(m.library_bulk_recovery_read_more());
+    late = undefined;
+    return resolve;
   };
   try {
     await act(async () => {
@@ -236,24 +249,22 @@ test('production route replaces three windows, retries exact reads independently
     await click(m.library_bulk_recovery_cancel_retry());
     expect(commands).toHaveLength(2);
     expect(commands[1]).toEqual(commands[0]);
+    expect(commands[0]).toEqual({
+      data: { operationId, capture: 'sealed-command' },
+      headers: { 'X-CSRF-Token': 'csrf' },
+    });
     invalid = true;
     await click(m.library_bulk_recovery_read_more());
     expect(reads.at(-1)).toEqual({ operationId });
-    let resolve!: () => void;
-    const pending = new Promise<void>((r) => {
-      resolve = r;
-    });
-    late = () => pending;
-    await click(m.library_bulk_recovery_read_more());
+    const finishRetiredViewer = await delayNext();
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { ...session, subject: 'other' });
       client.setQueryData(sessionQuery.queryKey, session);
       observe();
-      resolve();
+      finishRetiredViewer();
       await settle();
     });
     expect(host.textContent).not.toContain('subject-b-');
-    late = undefined;
     await act(async () => {
       await router.navigate({ to: '/library/operations/$id', params: { id: otherId } });
       await settle();
@@ -265,7 +276,30 @@ test('production route replaces three windows, retries exact reads independently
     expect(host.textContent).not.toContain(m.library_bulk_recovery_address_pending());
     expect(reads.at(-1)?.operationId).toBe(otherId);
     expect(host.textContent).not.toContain('subject-b-');
+
+    const finishDeniedRead = await delayNext();
+    await act(async () => {
+      observe([]);
+      finishDeniedRead();
+      await settle();
+    });
+    expect(host.textContent).toContain(m.library_bulk_recovery_forbidden());
+    expect(host.querySelector('ol li')).toBeNull();
+    await act(async () => {
+      observe();
+      await settle();
+    });
+    const finishOldLocale = await delayNext();
+    await act(async () => {
+      setLocale('fr', { reload: false });
+      await router.invalidate();
+      finishOldLocale();
+      await settle();
+    });
+    expect(host.textContent).not.toContain('subject-b-');
   } finally {
+    late = undefined;
+    setLocale(locale, { reload: false });
     await act(async () => root.unmount());
     stop();
     client.clear();
