@@ -8,6 +8,7 @@ import { identityJobPartition } from '../semantic/identity-adapters/index.ts';
 import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
 import {
   resolveCommittedIdentityScopeReceipt,
+  type IdentityScopeCommittedEvidence,
   type IdentityScopeCommittedLocator,
 } from '../semantic/identity-scope-committed-receipt.ts';
 import {
@@ -44,6 +45,7 @@ export type ForeignLibraryCanonicalReadiness = Readonly<{
   preparation: IdentityNativeReceipt;
   finish: IdentityNativeReceipt;
   ready: IdentityNativeReceipt;
+  readyEvidence: IdentityScopeCommittedEvidence;
   completionRevision: string;
   completionVersion: string;
 }>;
@@ -215,6 +217,7 @@ export async function readForeignLibraryCanonicalReadiness(
         position: BigInt(candidate.finish_position),
       },
       ready: committed.evidence.native,
+      readyEvidence: committed.evidence,
       completionRevision: committed.evidence.completionRevision.toString(),
       completionVersion: committed.evidence.completionVersion.toString(),
     };

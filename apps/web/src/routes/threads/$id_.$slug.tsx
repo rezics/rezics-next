@@ -801,6 +801,8 @@ export function ThreadReadingPost({
   replyParentReader,
   replyPending,
   onReply,
+  acceptedAnswerAction,
+  acceptedAnswerFeedback,
   subjects,
   currentVote,
   review,
@@ -836,6 +838,8 @@ export function ThreadReadingPost({
   replyParentReader?: import('../../threads/reply-context').ReplyParentReader | undefined;
   replyPending: boolean;
   onReply: () => void;
+  acceptedAnswerAction?: ReactNode;
+  acceptedAnswerFeedback?: ReactNode;
   subjects: ThreadSubject[];
   currentVote: VoteCitation | undefined;
   review: boolean;
@@ -1359,7 +1363,9 @@ export function ThreadReadingPost({
             )
           }
         >
+          {editing ? null : acceptedAnswerAction}
           {editing ? null : <SaveDiscussionPosition postId={post.id} />}
+          {acceptedAnswerFeedback ? <div className="basis-full">{acceptedAnswerFeedback}</div> : null}
         </FeedActionBar>
       }
       context={

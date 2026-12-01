@@ -14,6 +14,7 @@ import { SourceObservationReader } from './source-observation/reader';
 import type { SourceObservationInspect, SourceObservationProvider } from './source-observation/contract';
 import { NamesReturnAnchor } from './work-names/navigation';
 import { summaryReadingReturn } from '../pages/subject-visit-navigation';
+import { SourceUpdateReports, type SourceUpdateReportsPort } from './source-update-reports';
 
 type SourceObservationMount = {
   source: SourceObservationProvider;
@@ -29,6 +30,7 @@ type Props = {
   busy?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   observation?: SourceObservationMount;
+  reports?: SourceUpdateReportsPort;
   returnTo?: string;
 };
 const linkClassName =
@@ -65,6 +67,7 @@ export function SubjectSourcesPage({
   busy = false,
   headingRef,
   observation,
+  reports,
   returnTo,
 }: Props) {
   const headingId = useId();
@@ -113,6 +116,12 @@ export function SubjectSourcesPage({
     );
   const { page } = result;
   const sourcesReturnHref = `${contextHref(page.sourcesHref, page.realm)}#subject-sources-heading`;
+  const mayProposeCorrection =
+    !page.realm &&
+    page.viewer?.actions.state === 'available' &&
+    page.viewer.actions.actions.some(
+      (entry) => entry.action === 'statement:propose' && entry.operations.includes('subject.propose'),
+    );
   const ContextLink: PageLink = ({ href, ...props }) => <PlainLink {...props} href={contextHref(href, page.realm)} />;
   const unlabelled = m.subject_value_unlabelled({}, o);
   const value: OverviewValue = {
@@ -193,9 +202,7 @@ export function SubjectSourcesPage({
           ? m.sources_scope_unavailable({}, o)
           : page.viewer?.actions.state !== 'available'
             ? m.sources_actions_unavailable({}, o)
-            : !page.viewer.actions.actions.some(
-                  (entry) => entry.action === 'statement:propose' && entry.operations.includes('subject.propose'),
-                )
+            : !mayProposeCorrection
               ? m.sources_correction_denied({}, o)
               : m.sources_current_reading({}, o)}
       </p>
@@ -225,10 +232,16 @@ export function SubjectSourcesPage({
         />
         <p className="text-sm text-muted-foreground">{m.sources_intro({}, o)}</p>
       </div>
+      {reports && <SourceUpdateReports key={`${page.id}:${locale}`} locale={locale} {...reports} />}
       <section aria-labelledby={`${headingId}-selected-facts-title`} className="min-w-0 space-y-5">
         <h2 id={`${headingId}-selected-facts-title`} className="text-xl font-semibold">
           {m.sources_selected({}, o)}
         </h2>
+        {reports && mayProposeCorrection && (
+          <a className={linkClassName} href={`${page.href}/edit`}>
+            {m.correction_title({}, o)}
+          </a>
+        )}
         {!page.fields.length && <p className="text-muted-foreground">{m.sources_empty({}, o)}</p>}
         {page.fields.map((field, index) => (
           <section key={field.property} aria-labelledby={`${headingId}-source-field-${index}`} className="min-w-0">

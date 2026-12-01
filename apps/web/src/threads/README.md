@@ -80,6 +80,25 @@ Existing [review-context stories](../stories/community/threads/thread-review-con
 The pin and unpin consumer contract, native-order presentation and pending Content binding are documented in
 [Board pins](board-pins.md).
 
+## Accepted answers
+
+Set `CONTENT_ACCEPTED_ANSWER_BOARD_ID` in the Kernel environment to the routed UUID of one authorized discussion
+Board, then start or restart Kernel with that setting. Use an isolated Board and distinct author, moderator and
+ordinary member accounts for qualification. The moderator needs current takedown authority at the Board's Realm
+or at the Global Board. The author needs current revise authority on their opening post. The website uses its
+usual Kernel connection and Auth registration from the mounted action catalogue. When changing an explicit
+website registration, regenerate `WEBSITE_CONFIGURATION_FILE` and sign in again to obtain current consent.
+[Kernel contract](../../../../services/kernel/src/content/README.md#accepted-answers-on-the-configured-board) ·
+[Website registration](../../README.md) · [Local stack](../../../../docs/development/local-stack.md)
+
+In the signed-in thread reader, choose an available reply on the configured Board, replace a selection from
+another reply, or clear the displayed accepted answer. Web uses the native selection ID and the rendered
+reply's exact revision. A selection or reply conflict asks for a fresh thread read before another choice.
+Permission and transport failures also require a fresh read. The reader refreshes the card after a confirmed
+write and keeps its link on the selected revision. Omit the Kernel setting to keep accepted-answer management
+disabled. [Mounted Web journey](../../tests/thread-accepted-answer.test.tsx) ·
+[Isolated Kernel HTTP check](../../../../services/kernel/test/content/accepted-answer-http.test.ts)
+
 ## Native Board opening
 
 The generated `BoardPageResponse` and `boards({ id }).page.get` supply each explicit opening and continuation in one
