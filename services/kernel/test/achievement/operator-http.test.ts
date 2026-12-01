@@ -1,8 +1,17 @@
 import { expect, test } from 'bun:test';
 import { PLATFORM_RESOURCE } from '../../src/access/governance-reach.ts';
 import { recordAchievementEvidence } from '../../src/achievement/award.ts';
-import type { AchievementDefinition, AchievementSource } from '../../src/achievement/contract.ts';
-import { createNativeContentSystemWithWriteRateOverrides, nativeOperator } from '../content/support/native-system.ts';
+import {
+  ACHIEVEMENT_PAGE_SIZE,
+  type AchievementDefinition,
+  type AchievementSource,
+} from '../../src/achievement/contract.ts';
+import { createAchievementDraft, publishAchievementDefinition } from '../../src/achievement/definitions.ts';
+import {
+  createNativeContentSystemWithWriteRateOverrides,
+  nativeGrantor,
+  nativeOperator,
+} from '../content/support/native-system.ts';
 import type { ContentCredential } from '../content/support/system.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
@@ -49,7 +58,12 @@ test('native Achievement routes require exact trial and operator authority and p
     const profilePath = `${memberPath}/profile/${accountId}`;
     const noticesPath = `${memberPath}/notices`;
 
-    async function request(path: string, actor: ContentCredential | null, status: number, input?: unknown) {
+    async function request<T = unknown>(
+      path: string,
+      actor: ContentCredential | null,
+      status: number,
+      input?: unknown,
+    ) {
       const response = await system.kernel.handle(
         new Request(`https://content.test${path}`, {
           method: input === undefined ? 'GET' : 'POST',
@@ -63,7 +77,7 @@ test('native Achievement routes require exact trial and operator authority and p
       const raw = await response.text();
       expect(response.status, raw).toBe(status);
       expect(response.headers.get('cache-control'), path).toBe('private, no-store');
-      return JSON.parse(raw) as unknown;
+      return JSON.parse(raw) as T;
     }
     const grant = (actor: ContentCredential, action = trialGrant) =>
       installIdentityGrants(pool, PLATFORM_RESOURCE.id, actor.actor.accountId, [action]);
@@ -98,9 +112,9 @@ test('native Achievement routes require exact trial and operator authority and p
 
     // Synthetic trusted evidence isolates trial HTTP, member disclosure and
     // operator behavior. The real Content relay is covered by post-replay.test.ts.
-    async function evidence(source: AchievementSource) {
+    async function evidence(source: AchievementSource, recipient = accountId) {
       const fact = {
-        accountId,
+        accountId: recipient,
         source,
         sourceId: crypto.randomUUID(),
         eventId: crypto.randomUUID(),
@@ -160,9 +174,52 @@ test('native Achievement routes require exact trial and operator authority and p
     });
     expect(await request(`${memberPath}/visibility`, member, 200, show)).toEqual({ ok: true });
     expect(await request(profilePath, viewer, 200)).toEqual([visibleBadge]);
-    expect(await request(noticesPath, member, 200)).toEqual([{ ...visibleBadge, id: visible.key }]);
+    const notices = await request<{ version: number; proofId: string }[]>(noticesPath, member, 200);
+    const { proofId } = notices[0]!;
+    expect(proofId).toMatch(/^[0-9a-f]{64}$/);
+    const visibleNotice = { ...visibleBadge, id: visible.key, version: visible.version, proofId };
+    expect(notices).toEqual([visibleNotice]);
     expect(await request(noticesPath, viewer, 200)).toEqual([]);
     expect(await request(profilePath, ungranted, 403)).toMatchObject({ code: 'platform_closed' });
+
+    const noticeProof = (version: string | number, pin = proofId) =>
+      `${noticesPath}/${visible.key}/proof?${new URLSearchParams({ version: String(version), proofId: pin })}`;
+    const proofPath = noticeProof(visible.version);
+    const expectedProof = { ...visibleBadge, version: visible.version, evidence: original.evidence };
+    expect(await request(proofPath, member, 200)).toEqual(expectedProof);
+    expect(await request(noticeProof('01'), member, 400)).toMatchObject({ code: 'invalid_request' });
+    expect(await request(noticeProof(visible.version, 'bad-pin'), member, 400)).toMatchObject({
+      code: 'invalid_request',
+    });
+
+    // A second participant earns and selects the same version using independent evidence.
+    const operatorAccount = operator.actor.accountId;
+    const peerFirst = await evidence('approved-post', operatorAccount);
+    const peerCorrection = await evidence('adopted-catalogue-correction', operatorAccount);
+    const peerSecond = await evidence('approved-post', operatorAccount);
+    expect(peerSecond.unlocks).toEqual([visibleVersion]);
+    expect(await request(`${memberPath}/visibility`, operator, 200, show)).toEqual({ ok: true });
+    const [peerNotice] = await request<{ version: number; proofId: string }[]>(noticesPath, operator, 200);
+    expect(peerNotice?.version).toBe(visible.version);
+    expect(peerNotice?.proofId).not.toBe(proofId);
+    expect(await request(noticeProof(visible.version, peerNotice!.proofId), operator, 200)).toMatchObject({
+      evidence: expect.arrayContaining(
+        [peerFirst, peerCorrection, peerSecond].map(({ reference }) => expect.objectContaining({ reference })),
+      ),
+    });
+    expect(await request(proofPath, operator, 404)).toMatchObject({ code: 'not_found' });
+
+    // Withdrawing Inbox consent leaves the private member history available.
+    expect(await request(`${memberPath}/visibility`, member, 200, { ...show, inbox: false })).toEqual({ ok: true });
+    expect(await request(noticesPath, member, 200)).toEqual([]);
+    expect(await request(proofPath, member, 404)).toMatchObject({ code: 'not_found' });
+    expect(await request(memberPath, member, 200)).toMatchObject({
+      rows: [
+        expect.objectContaining({ ...visibleVersion, state: 'earned', evidence: original.evidence }),
+        expect.anything(),
+      ],
+    });
+    expect(await request(`${memberPath}/visibility`, member, 200, show)).toEqual({ ok: true });
 
     await operated('retire', visibleVersion);
     expect(await request(operatorPath, operator, 200)).toMatchObject({
@@ -242,6 +299,7 @@ test('native Achievement routes require exact trial and operator authority and p
     ).toMatchObject({ code: 'conflict' });
     expect(await request(profilePath, viewer, 200)).toEqual([]);
     expect(await request(noticesPath, member, 200)).toEqual([]);
+    expect(await request(proofPath, member, 404)).toMatchObject({ code: 'not_found' });
     expect(await request(memberPath, member, 200)).toMatchObject({
       rows: [
         {
@@ -280,9 +338,10 @@ test('native Achievement routes require exact trial and operator authority and p
     });
     expect(await request(profilePath, viewer, 200)).toEqual([]);
     expect(await request(noticesPath, member, 200)).toEqual([]);
+    expect(await request(proofPath, member, 404)).toMatchObject({ code: 'not_found' });
     expect(await request(`${memberPath}/visibility`, member, 200, show)).toEqual({ ok: true });
     expect(await request(profilePath, viewer, 200)).toEqual([visibleBadge]);
-    expect(await request(noticesPath, member, 200)).toEqual([{ ...visibleBadge, id: visible.key }]);
+    expect(await request(noticesPath, member, 200)).toEqual([visibleNotice]);
 
     await operated('retire', hiddenVersion);
     const undated = { ...visible, key: 'leap-day', title: 'Leap day', approvedPosts: 1 };
@@ -359,6 +418,43 @@ test('native Achievement routes require exact trial and operator authority and p
         },
       ],
     });
+
+    // The noticed award remains at version one after publication of version two.
+    await operated('publish', { key: nextVersion.key, version: nextVersion.version });
+    expect(await request(noticeProof(nextVersion.version), member, 404)).toMatchObject({ code: 'not_found' });
+    expect(await request(noticesPath, member, 200)).toEqual([visibleNotice]);
+
+    // Published progress fills the first page without creating extra awards or notices.
+    for (let index = 0; index < ACHIEVEMENT_PAGE_SIZE; index++) {
+      const pin = { key: `ahead-of-noticed-${String(index).padStart(2, '0')}`, version: 1 };
+      await createAchievementDraft(pool, { ...visible, ...pin, approvedPosts: 100, adoptedCorrections: 0 });
+      await publishAchievementDefinition(pool, pin);
+    }
+    const firstPage = await request<{ rows: { key: string }[]; next: string | null }>(memberPath, member, 200);
+    expect(firstPage.rows).toHaveLength(ACHIEVEMENT_PAGE_SIZE);
+    expect(firstPage.next).toBe(firstPage.rows.at(-1)?.key);
+    expect(firstPage.rows.some(({ key }) => key === visible.key)).toBe(false);
+    expect(await request(proofPath, member, 200)).toEqual(expectedProof);
+
+    const grantor = nativeGrantor(system);
+    const revokedGrant = await system.kernel.handle(
+      new Request('https://content.test/v1/grants:revoke', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${grantor.bearer}`,
+          'content-type': 'application/json',
+          'idempotency-key': JSON.stringify(crypto.randomUUID()),
+        },
+        body: JSON.stringify({
+          resource: PLATFORM_RESOURCE,
+          subject: { kind: 'account', id: accountId },
+          actions: [trialGrant],
+          valid: '(,)',
+        }),
+      }),
+    );
+    expect(revokedGrant.status, await revokedGrant.text()).toBe(200);
+    expect(await request(proofPath, member, 403)).toMatchObject({ code: 'platform_closed' });
   } finally {
     await system.close();
   }
