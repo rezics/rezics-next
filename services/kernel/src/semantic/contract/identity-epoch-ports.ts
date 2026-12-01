@@ -1,5 +1,36 @@
 import type { IdentityJobRef, IdentityStepName, IdentityStepProgress } from './identity-values.ts';
 
+type LibraryDirectoryNativeLocator = Readonly<{
+  partition: number;
+  epoch: number;
+  position: string;
+  transactionId: string;
+}>;
+export type LibraryDirectoryInputLocator = Readonly<{
+  terminal: string;
+  generation: string;
+  basis_version: string;
+  control_partition: number;
+  owner_epoch: number;
+  prearm_sequence: string;
+  prearm_transaction_id: string;
+  prearm_epoch: number;
+  prearm_position: string;
+}>;
+
+/** A continuation names the already selected directory page and its retained
+ * admission. The Library port must reobserve current native custody. */
+export type LibraryDirectoryTicketTurn = Readonly<{
+  selection: Readonly<{
+    input: LibraryDirectoryInputLocator;
+    sequence: string;
+    scopeDigest: string;
+    jobTransactionId: string;
+    seal: LibraryDirectoryNativeLocator;
+  }>;
+  firstApply?: LibraryDirectoryNativeLocator;
+}>;
+
 /** Semantic-owned port for one fixed identity participant. The native handle is bound by the composition root, so
  * this contract names no database client. The participant rereads its saved job, commits locally and returns
  * progress that Semantic validates and reconciles through its Store.
@@ -7,6 +38,7 @@ import type { IdentityJobRef, IdentityStepName, IdentityStepProgress } from './i
 export type IdentityParticipantStepPort<Native> = (
   native: Native,
   job: IdentityJobRef,
+  libraryDirectoryTurn?: 'select-ticket' | LibraryDirectoryTicketTurn,
 ) => Promise<IdentityStepProgress>;
 
 /** Fixed, versioned participant composition: exactly these two ports, with no default and no caller-selected list. */

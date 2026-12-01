@@ -20,6 +20,7 @@ import {
   SEARCH_IDENTITY_WRITER_DISPATCH,
   type IdentityEpochParticipantPorts,
   type IdentityStepReceiptLocator,
+  type LibraryDirectoryTicketTurn,
 } from './contract/identity-epoch-ports.ts';
 import type { SearchCurrentnessPort } from './contract/domain-ports.ts';
 import { createIdentityCoordination, type IdentityCoordination } from './application/identity-coordination.ts';
@@ -36,6 +37,7 @@ import { identityEpochStore } from './identity-adapters/index.ts';
 import { identityJobPartition } from './identity-adapters/identity-epoch-contract.ts';
 import {
   IdentityEpochStoreError,
+  LibraryDirectoryTicketContinuation,
   LibraryIdentityWorkAdvanced,
   LibraryIdentityWorkPending,
 } from './contract/identity-errors.ts';
@@ -191,8 +193,9 @@ export function registerIdentityEpochCoordinator(
     ...COMMAND_STEP_RETRIES,
   });
   const produce = DBOS.registerStep(
-    async (job: JobLocator, step: IdentityStepName) => {
+    async (job: JobLocator, step: IdentityStepName, ticket?: LibraryDirectoryTicketTurn) => {
       const ref = nativeJob(job);
+      if (ticket && step !== 'library-private-follow-counts') throw invalidProgress();
       const dispatched = installed(context.pool).identity.dispatch(step, stepIdentityEpochMapping);
       if ('kind' in dispatched) throw unavailable('Identity coordinator received a control step');
       return withIdentitySourceConsumerMaintenance(
@@ -208,8 +211,13 @@ export function registerIdentityEpochCoordinator(
           // The producer rereads its saved frontier and commits locally. Its home has been released on return.
           let progress: IdentityStepProgress;
           try {
-            progress = await dispatched.run(context.pool, ref);
+            progress =
+              step === 'library-private-follow-counts'
+                ? await dispatched.run(context.pool, ref, ticket ?? 'select-ticket')
+                : await dispatched.run(context.pool, ref);
           } catch (error) {
+            if (step === 'library-private-follow-counts' && error instanceof LibraryDirectoryTicketContinuation)
+              return { libraryTicket: error.ticket };
             if (step === 'library-private-follow-counts' && error instanceof LibraryIdentityWorkAdvanced)
               return { libraryAdvanced: true as const };
             if (step === 'library-private-follow-counts' && error instanceof LibraryIdentityWorkPending)
@@ -299,6 +307,13 @@ export function registerIdentityEpochCoordinator(
           // request before advancing one native page. A new segment always starts with the producer.
           const result: ProducerPage = writerPage ?? (await produce(job, next));
           if ('libraryPending' in result) break;
+          if ('libraryTicket' in result) {
+            const acted = await produce(job, next, result.libraryTicket);
+            if ('libraryPending' in acted) break;
+            if (!('libraryAdvanced' in acted)) throw invalidProgress();
+            previous = null;
+            continue;
+          }
           if ('libraryAdvanced' in result) {
             previous = null;
             continue;

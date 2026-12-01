@@ -7,6 +7,11 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
+import { LibraryDirectoryTicketContinuation } from '../semantic/contract/identity-errors.ts';
+import type {
+  LibraryDirectoryInputLocator,
+  LibraryDirectoryTicketTurn,
+} from '../semantic/contract/identity-epoch-ports.ts';
 import type { IdentityFrontier, IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
 import {
   identitySourceConsumerLibraryWork,
@@ -20,7 +25,11 @@ import { libraryAdmittedDirectorySQL, libraryAdmittedDirectoryStep } from './ide
 import { instrumentNativeCollectionWork, type NativeCollectionWork } from './collection-native-work.ts';
 import { digestLibraryIdentityValue, libraryIdentityCommand } from './identity-native-planner.ts';
 import { libraryIdentityBoundedJobSQL } from './identity-native-planner-projection.ts';
-import { deadlineOf, libraryIdentityFootprint } from './identity-native-planner-work.ts';
+import {
+  bindLibraryIdentityPrepaidWork,
+  deadlineOf,
+  libraryIdentityFootprint,
+} from './identity-native-planner-work.ts';
 import { consumeForeignLibraryAdmissionTicket, type ConsumedTicketPrefix } from './identity-foreign-consumed-ticket.ts';
 import positivePrefix from './identity-admitted-directory-positive-prefix.sql';
 import findPositive from './identity-admitted-directory-positive-find.sql';
@@ -35,17 +44,7 @@ import {
 
 import { retainLibraryEarlyTombstoneTicket } from './identity-early-tombstone-ticket.ts';
 
-type Input = {
-  terminal: string;
-  generation: string;
-  basis_version: string;
-  control_partition: number;
-  owner_epoch: number;
-  prearm_sequence: string;
-  prearm_transaction_id: string;
-  prearm_epoch: number;
-  prearm_position: string;
-};
+type Input = LibraryDirectoryInputLocator;
 type Cursor = {
   segment: number;
   sequence: bigint;
@@ -168,15 +167,8 @@ export async function readLibraryAdmittedDirectorySealedFirstApply(tx: Pick<Pool
   return prefixes.length ? { directory, prefixes } : null;
 }
 
-type ReleasedSelection = {
-  input: Input;
-  inputDigest: string;
-  previousDigest: string | null;
-  sequence: string;
-  scopeDigest: string;
-  jobTransactionId: string;
-  seal: NativeJSON;
-};
+type TicketSelection = LibraryDirectoryTicketTurn['selection'];
+type ReleasedSelection = TicketSelection & { inputDigest: string; previousDigest: string | null };
 type TicketTurn = { consume: ReleasedSelection; firstApply?: IdentityNativeReceipt };
 type DirectoryPage = {
   empty: boolean;
@@ -253,6 +245,7 @@ export async function advanceLibraryAdmittedDirectory(
   job: IdentityJobRef,
   work: NativeCollectionWork,
   context?: IdentitySourceConsumerMaintenanceContext,
+  deferTicket = false,
 ): Promise<DirectoryProgress> {
   const home = identityJobPartition(job);
   const key = [home, job.jobId, job.epoch.toString()];
@@ -520,10 +513,18 @@ export async function advanceLibraryAdmittedDirectory(
   const selected = await advance();
   if (typeof selected === 'string') return selected;
   if (currentReadSnapshot(pool)) return 'blocked';
-  if ('consume' in selected)
-    return context
-      ? consumeNextTicket(pool, job, selected.consume, work, context, selected.firstApply)
-      : 'ticket-pending';
+  if ('consume' in selected) {
+    if (!context) return 'ticket-pending';
+    if (deferTicket) {
+      const { firstApply } = selected;
+      const { input, sequence, scopeDigest, jobTransactionId, seal } = selected.consume;
+      throw new LibraryDirectoryTicketContinuation({
+        selection: { input, sequence, scopeDigest, jobTransactionId, seal },
+        ...(firstApply ? { firstApply: { ...firstApply, position: firstApply.position.toString() } } : {}),
+      });
+    }
+    return consumeNextTicket(pool, job, selected.consume, work, context, selected.firstApply);
+  }
   // Release the job command and each input snapshot in order. The closing turn
   // reopens at most two EOFs and compares the same cursor and exact copies at the job home.
   const released = await instrumentNativeCollectionWork(
@@ -549,11 +550,29 @@ export async function advanceLibraryAdmittedDirectory(
   return typeof result === 'string' ? result : 'blocked';
 }
 
+/** Replay only the selected page. The native receiver rereads the released
+ * directory and later matches the actual job-home copy before any write. */
+export async function advanceFundedLibraryDirectoryTicket(
+  pool: Pool,
+  job: IdentityJobRef,
+  ticket: LibraryDirectoryTicketTurn,
+  context: IdentitySourceConsumerMaintenanceContext,
+): Promise<boolean> {
+  const work = identitySourceConsumerLibraryWork(pool, context.identityConsumerWork, context.deadline);
+  if (!work || currentReadSnapshot(pool) || isPrepaidIdentitySourceConsumerMaintenance(pool)) return false;
+  bindLibraryIdentityPrepaidWork(pool, work, context.deadline);
+  const firstApply = ticket.firstApply
+    ? { ...ticket.firstApply, position: BigInt(ticket.firstApply.position) }
+    : undefined;
+  const progress = await consumeNextTicket(pool, job, ticket.selection, work, context, firstApply);
+  return progress === 'ticket-progress';
+}
+
 async function readReleasedDirectoryPage(
   tx: PoolClient,
   job: IdentityJobRef,
   home: number,
-  selection: ReleasedSelection,
+  selection: TicketSelection,
 ): Promise<ReleasedPage | undefined> {
   const { input } = selection;
   return (
@@ -604,7 +623,7 @@ function ticketDirectoryFootprint(sql: string, values: readonly unknown[]) {
 async function consumeNextTicket(
   pool: Pool,
   job: IdentityJobRef,
-  selection: ReleasedSelection,
+  selection: TicketSelection,
   work: NativeCollectionWork,
   context: IdentitySourceConsumerMaintenanceContext,
   firstApply?: IdentityNativeReceipt,

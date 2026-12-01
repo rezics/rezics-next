@@ -10,11 +10,11 @@ import {
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import type {
-  IdentityEpochStep,
   IdentityJobRef,
   IdentityNativeReceipt,
   IdentityStepProgress,
 } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityParticipantStepPort } from '../semantic/contract/identity-epoch-ports.ts';
 import { LibraryIdentityWorkAdvanced, LibraryIdentityWorkPending } from '../semantic/contract/identity-errors.ts';
 import {
   bindSemanticProducerRoles,
@@ -69,7 +69,7 @@ import {
 import type { ForeignLibraryReceivingSource } from './identity-native-planner-types.ts';
 import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
 import { advanceLibraryIdentityOwnerReadback } from './identity-owner-readback.ts';
-import { advanceLibraryAdmittedDirectory } from './identity-admitted-directory.ts';
+import { advanceFundedLibraryDirectoryTicket, advanceLibraryAdmittedDirectory } from './identity-admitted-directory.ts';
 import { advanceLibraryMappingFollows } from './identity-mapping-follow-apply.ts';
 import { advanceForeignLibraryMappingFollows } from './identity-mapping-follow-foreign.ts';
 import {
@@ -1522,6 +1522,7 @@ export async function stepLibraryIdentityEpochWithSource(
   pool: Pool,
   job: IdentityJobRef,
   source: LiveLibrarySource,
+  deferDirectoryTicket = false,
 ): Promise<LibraryIdentitySourceProgress> {
   const { context, work } = source;
   if (routeOf(job.jobId) === null || job.epoch <= 0n) throw new TypeError('Invalid native identity job');
@@ -1581,7 +1582,9 @@ export async function stepLibraryIdentityEpochWithSource(
   if (status.value.owner_readback && (await advanceLibraryIdentityOwnerReadback(pool, job, work)) === 'progress')
     return { state: 'owner-readback-progress', effectKey: null, work: work.receipt() };
   const directory =
-    ordinary && !status.value.owner_readback ? await advanceLibraryAdmittedDirectory(pool, job, work, context) : null;
+    ordinary && !status.value.owner_readback
+      ? await advanceLibraryAdmittedDirectory(pool, job, work, context, deferDirectoryTicket)
+      : null;
   if (directory === 'progress' || directory === 'ticket-progress')
     return { state: 'directory-progress', effectKey: null, work: work.receipt() };
   const canonical = await advanceLibraryIdentityCanonicalStage(pool, job, source);
@@ -1626,12 +1629,24 @@ async function readLibraryCompletion(
  * every input generation and a local check for affected members and retained outputs. A retained
  * Collection scope still needs its owner-qualified Source completion.
  */
-export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
+export const stepLibraryIdentityEpoch: IdentityParticipantStepPort<Pool> = (pool, job, libraryDirectoryTurn) => {
   const funded = activeIdentitySourceConsumerMaintenance(pool);
   const perform = async (deadline: number): Promise<IdentityStepProgress> => {
     if (routeOf(job.jobId) === null || typeof job.epoch !== 'bigint' || job.epoch <= 0n)
       throw new TypeError('Library identity work requires a native job ID and positive bigint epoch');
     const saved = await withReadTransaction(pool, (tx) => identityEpochStore().readJob(tx, job), deadline);
+    if (libraryDirectoryTurn && libraryDirectoryTurn !== 'select-ticket') {
+      if (funded && saved?.state === 'pending' && !saved.participants[step]) {
+        const advanced = await advanceFundedLibraryDirectoryTicket(pool, job, libraryDirectoryTurn, funded).catch(
+          (error: unknown) => {
+            if (error instanceof IdentityEpochStoreError && error.code === 'identity_effect_stale') return false;
+            throw error;
+          },
+        );
+        if (advanced) throw new LibraryIdentityWorkAdvanced('Library admitted directory ticket advanced');
+      }
+      throw new LibraryIdentityWorkPending('Library admitted directory ticket is pending');
+    }
     if (!saved || (saved.state !== 'pending' && saved.state !== 'published'))
       throw stale('Library identity work requires an admitted native job');
     const previous = saved.participants[step];
@@ -1655,7 +1670,12 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
     const home = identityJobPartition(job);
     if (funded) {
       const source = resolveLiveLibrarySource({ libraryWork: identitySourceConsumerLibraryWork }, pool, funded);
-      const advanced = await stepLibraryIdentityEpochWithSource(pool, job, source);
+      const advanced = await stepLibraryIdentityEpochWithSource(
+        pool,
+        job,
+        source,
+        libraryDirectoryTurn === 'select-ticket',
+      );
       if (
         advanced.state === 'manifest-progress' ||
         advanced.state === 'progress' ||
