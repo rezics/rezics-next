@@ -828,10 +828,8 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
          AND p.state='sealed'`,
       [route, collectionId, job.jobId, job.epoch.toString(), registered.captureId],
     );
-    expect(sealed && readOwnerWinnerSeal(sealed.winner, sealed.frontier)).toMatchObject({
-      state: 'matched',
-      version: 1,
-    });
+    const ownerWinner = sealed ? readOwnerWinnerSeal(sealed.winner, sealed.frontier) : null;
+    expect(ownerWinner).toMatchObject({ state: 'matched', version: 1 });
 
     const receive = (turn: 'select-ticket' | LibraryDirectoryTicketTurn) =>
       withIdentitySourceConsumerMaintenance(
@@ -844,11 +842,16 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
         transactionId: string;
         copyTransaction: string;
         sourceFinish: { partition: number; position: string };
+        sourceReady: unknown;
         seal: string;
         manifestDigest: string;
+        ownerWinner: unknown;
+        epoch: number;
+        position: string;
       }>(
         `SELECT t.transaction_id::text AS "transactionId",t.copy_transaction_id::text AS "copyTransaction",
-           t.source_finish AS "sourceFinish",t.seal_digest AS seal,t.driver_manifest_digest AS "manifestDigest"
+           t.source_finish AS "sourceFinish",t.source_ready AS "sourceReady",t.seal_digest AS seal,
+           t.driver_manifest_digest AS "manifestDigest",t.owner_winner AS "ownerWinner",n.epoch,n.position::text
          FROM library.identity_epoch_foreign_consumed_ticket t
          JOIN semantic.identity_epoch_native_commit n
            ON (n.partition_no,n.transaction_id,n.purpose)=(t.partition_no,t.transaction_id,'library-private-follow-counts')
@@ -889,11 +892,13 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
       sourceFinish: { partition: sourceHome },
       seal: completed?.manifest.seal,
       manifestDigest: digestLibraryIdentityValue(completed?.manifest),
+      ownerWinner,
     });
     if (!retained || !firstApplyTurn) throw new Error('Missing committed foreign Library ticket proof');
     expect(BigInt(retained.sourceFinish.position)).toBeGreaterThan(BigInt(copy.sourceReceipt.position));
     const firstApply = await readLibraryAdmittedDirectorySealedFirstApply(f.pool, job);
     expect(firstApply).toMatchObject({
+      ownerWinnerQualified: true,
       directory: {
         native: { partition: home, transactionId: firstApplyTurn.firstApply?.transactionId },
         proof: {
@@ -910,6 +915,21 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
       },
       prefixes: [{ generation: copy.generation, sequence: copy.sequence, native: { partition: home } }],
     });
+    const prefix = firstApply?.prefixes[0];
+    expect(prefix?.ownerWinnerDigest).toBe(
+      digestLibraryIdentityValue({
+        previous: null,
+        firstApply: prefix?.digest,
+        sourceReady: retained.sourceReady,
+        ticket: {
+          partition: home,
+          transactionId: retained.transactionId,
+          epoch: retained.epoch,
+          position: retained.position,
+        },
+        winner: ownerWinner,
+      }),
+    );
     await expect(receive(firstApplyTurn)).rejects.toBeInstanceOf(LibraryIdentityWorkPending);
     expect(await readLibraryAdmittedDirectorySealedFirstApply(f.pool, job)).toEqual(firstApply);
     const fixed = await identityEpochStore().readJob(f.pool, job);
