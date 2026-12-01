@@ -8,7 +8,7 @@ import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readFencesInSnapshot, type SourceFence, type SourceFenceTuple } from '../content/source-fences.ts';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { readPartitions, type Partition } from '../partition/partition.ts';
+import { readPartitions } from '../partition/partition.ts';
 import { accessCheck, prepareReadDecisions, type AccessClient } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -491,27 +491,7 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
   const body = fact.body as { rank?: string; value?: { type: string; content?: unknown } };
   if (!['normal', 'preferred'].includes(body.rank ?? '') || body.value?.type !== 'value') return null;
   const property = fact.property!;
-  if (release.properties[property]?.datatype === 'quantity') {
-    const content = body.value.content as { amount?: unknown; unit?: unknown } | null;
-    if (!content || typeof content.amount !== 'string' || typeof content.unit !== 'string') return null;
-    const amount = Number(content.amount);
-    if (!Number.isFinite(amount) || (Number.isInteger(amount) && !Number.isSafeInteger(amount))) return null;
-    // Decimal round-trip: accepting +1.00 is exact; accepting a rounded 16-digit fraction is not.
-    const normalize = (input: string) => {
-      const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(input);
-      if (!match) return null;
-      let digits = (match[2]! + (match[3] ?? '')).replace(/^0+/, '');
-      if (!digits) return '0';
-      let exponent = Number(match[4] ?? 0) - (match[3]?.length ?? 0);
-      while (digits.endsWith('0')) {
-        digits = digits.slice(0, -1);
-        exponent++;
-      }
-      return `${match[1] === '-' ? '-' : ''}${digits}e${exponent}`;
-    };
-    if (normalize(content.amount) === null || normalize(content.amount) !== normalize(String(amount))) return null;
-  }
-  return indexedStatement(
+  const selected = indexedStatement(
     {
       subject_id: '',
       property,
@@ -522,6 +502,11 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
     },
     release,
   );
+  if (!selected) return null;
+  const { facet, ...statement } = selected;
+  if (facet?.kind === 'quantity-unproven') return null;
+  if (release.properties[property]?.datatype === 'quantity' && facet?.kind !== 'quantity') return null;
+  return facet ? { ...statement, facet } : statement;
 }
 
 /** One current original-keyed public batch. No Source snapshot, index document or permission verdict is authority. */

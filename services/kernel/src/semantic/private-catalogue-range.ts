@@ -147,7 +147,11 @@ function selectedFacts(row: Row, slot: string, meaning: Meaning) {
     if (!statement) continue;
     // A routed quantity unit needs independent target disclosure. Qualifiers and imported
     // provenance also require separate owner evidence outside this scalar profile.
-    if (statement.facet?.kind === 'quantity' && routeOf(statement.facet.unit) !== null) return null;
+    if (
+      (statement.facet?.kind === 'quantity' || statement.facet?.kind === 'quantity-unproven') &&
+      routeOf(statement.facet.unit) !== null
+    )
+      return null;
     facts.push({ witness: t.witness, rank, revision: t.revision, release: meaning.releaseDigest, statement });
   }
   return facts;

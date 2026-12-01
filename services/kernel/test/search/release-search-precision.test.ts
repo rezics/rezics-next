@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { normalizeSourceStatement } from '../../src/semantic/scope-leaf-selection.ts';
-import { validateIndexObservation } from '../../src/search/document.ts';
+import { documentActions, validateIndexObservation } from '../../src/search/document.ts';
 import { pendingFacts } from '../../src/search/hits.ts';
 import { validateRequestSourceSnapshot } from '../../src/search/request-source-snapshot.ts';
 import { subjectPartition, type IndexedSubject } from '../../src/search/source.ts';
+import { holdsCurrentStatements } from '../../src/search/current-leaf.ts';
+import { compileCurrentFilter } from '../../src/search/current-filter-plan.ts';
 
 const property = 'schema:datePublished';
 const native = (time: string, precision: number) => ({
@@ -61,6 +63,88 @@ test('unknown and invalid native time never acquires a guessed filterable year',
     expect(statement?.facet).toBeUndefined();
   }
   expect(normalizeSourceStatement(property, { value: { type: 'somevalue' } }, bundledRelease.properties)).toBeNull();
+});
+
+test('only round-trippable point quantities prove a range or enter its numeric index', () => {
+  const measure = 'ex:measure';
+  const properties = { [measure]: { datatype: 'quantity' } } as const;
+  const nativeQuantity = (amount: string, bounds?: { lowerBound: string; upperBound: string }) => ({
+    type: 'value',
+    content: { amount, unit: '1', ...bounds },
+  });
+  const values = [
+    nativeQuantity('1.0000000000000001'),
+    nativeQuantity('+1', { lowerBound: '+0.5', upperBound: '+1.5' }),
+    nativeQuantity('+1.00', { lowerBound: '+1.0', upperBound: '+1' }),
+  ].map((value) => normalizeSourceStatement(measure, { value }, properties)!);
+  const filter = { statement: { property: measure, range: { unit: '1', gte: 1, lte: 1 } } };
+  const positive = compileCurrentFilter(filter);
+  const negative = compileCurrentFilter({ not: filter });
+  const clause = positive.leaves[0]!;
+  if (clause.facet !== 'statement') throw new Error('Expected statement');
+
+  for (const value of values.slice(0, 2)) {
+    expect(value.facet).toEqual({ kind: 'quantity-unproven', unit: '1' });
+    const match = holdsCurrentStatements([value], clause);
+    expect(positive.evaluate([match])).toBe('not_proven');
+    expect(negative.evaluate([match])).toBe('not_proven');
+  }
+  expect(holdsCurrentStatements(values, clause)).toBe(true);
+  expect(negative.evaluate([true])).toBe(false);
+  const subject: IndexedSubject = {
+    id: '018f0000-0000-7000-8000-000000000001',
+    type: 'wd:Q20631656',
+    visibility: 'visible',
+    redirect: null,
+    securityRevision: 1,
+    labels: [],
+    aliases: [],
+    descriptions: [],
+    statements: values,
+  };
+  const partition = subjectPartition(subject.id);
+  const snapshot = { partition, position: 1n, subjects: [subject] };
+  validateIndexObservation(snapshot, partition, [subject.id], 1n);
+  validateRequestSourceSnapshot(snapshot, partition, [subject.id]);
+  const action = documentActions(snapshot, [subject.id])[0];
+  expect(action?.op === 'index' && action.document.facts).toEqual([
+    { property: measure, amount: 1, unit: '1', qualifiers: [] },
+  ]);
+  expect(pendingFacts(subject, [measure]).get(measure)).toEqual([{ kind: 'quantity', amount: 1, unit: '1' }]);
+});
+
+test('uncertain quantity qualifiers preserve negation only for the matching statement and unit', () => {
+  const property = 'ex:code';
+  const qualifier = 'ex:measure';
+  const properties = {
+    [property]: { datatype: 'string' as const, qualifiers: [qualifier] },
+    [qualifier]: { datatype: 'quantity' as const, units: ['1'] },
+  };
+  const statement = normalizeSourceStatement(
+    property,
+    {
+      value: { type: 'value', content: 'accepted' },
+      qualifiers: [
+        { property: qualifier, value: { type: 'value', content: { amount: '1.0000000000000001', unit: '1' } } },
+      ],
+    },
+    properties,
+  )!;
+  const filter = {
+    statement: { property, in: ['accepted'], qualifiers: [{ property: qualifier, range: { unit: '1', gte: 1 } }] },
+  };
+  const negative = compileCurrentFilter({ not: filter });
+  const clause = negative.leaves[0]!;
+  if (clause.facet !== 'statement') throw new Error('Expected statement');
+
+  expect(negative.evaluate([holdsCurrentStatements([statement], clause)])).toBe('not_proven');
+  expect(negative.evaluate([holdsCurrentStatements([{ ...statement, value: 'other' }], clause)])).toBe(true);
+  expect(
+    holdsCurrentStatements([statement], {
+      ...clause,
+      qualifiers: [{ property: qualifier, range: { unit: '2', gte: 1 } }],
+    }),
+  ).toBe(false);
 });
 
 test('precise compilation needs active physical identity and complete unique population in every pool', async () => {

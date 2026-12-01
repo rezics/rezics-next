@@ -508,6 +508,31 @@ export function indexedStatement(row: SourceStatementRow, release: Release): Ind
   return normalizeSourceStatement(row.property, row.body, release.properties);
 }
 
+// Compare decimal values independently of their spelling before projecting to a Search double.
+function decimalIdentity(input: string): string | null {
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(input);
+  if (!match) return null;
+  const digits = (match[2]! + (match[3] ?? '')).replace(/^0+/, '');
+  if (!digits) return '0';
+  const significant = digits.replace(/0+$/, '');
+  const exponent = Number(match[4] ?? 0) - (match[3]?.length ?? 0) + digits.length - significant.length;
+  if (!Number.isSafeInteger(exponent)) return null;
+  return `${match[1] === '-' ? '-' : ''}${significant}e${exponent}`;
+}
+
+function searchQuantityFacet(amount: string, unit: string, content: Readonly<Record<string, unknown>>) {
+  const value = Number(amount);
+  const unproven = { kind: 'quantity-unproven' as const, unit };
+  if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) return unproven;
+  const identity = decimalIdentity(amount);
+  if (identity === null || identity !== decimalIdentity(String(value))) return unproven;
+  for (const key of ['lowerBound', 'upperBound'] as const) {
+    const bound = content[key];
+    if (bound !== undefined && (typeof bound !== 'string' || decimalIdentity(bound) !== identity)) return unproven;
+  }
+  return { kind: 'quantity' as const, amount: value, unit };
+}
+
 export function normalizeSourceStatement(
   property: string,
   body: unknown,
@@ -533,9 +558,8 @@ export function normalizeSourceStatement(
     if (date) statement.facet = { kind: 'time', ...date };
   } else if (definition?.datatype === 'quantity') {
     const content = sourceObject(body.value) && sourceObject(body.value.content) ? body.value.content : undefined;
-    const amount = content && typeof content.amount === 'string' ? Number(content.amount) : NaN;
-    if (Number.isFinite(amount) && content && typeof content.unit === 'string')
-      statement.facet = { kind: 'quantity', amount, unit: content.unit };
+    if (content && typeof content.amount === 'string' && typeof content.unit === 'string')
+      statement.facet = searchQuantityFacet(content.amount, content.unit, content);
   } else if (
     definition?.datatype === 'string' &&
     sourceObject(definition.value) &&
@@ -572,11 +596,13 @@ export function normalizeSourceStatement(
         typeof content.unit === 'string' &&
         qualifierDefinition.units?.includes(content.unit)
       ) {
-        const amount = Number(content.amount);
-        if (Number.isFinite(amount))
-          return [
-            { property: raw.property, value: content.amount, facet: { kind: 'quantity', amount, unit: content.unit } },
-          ];
+        return [
+          {
+            property: raw.property,
+            value: content.amount,
+            facet: searchQuantityFacet(content.amount, content.unit, content),
+          },
+        ];
       }
       return (qualifierDefinition?.datatype === 'wikibase-item' || qualifierDefinition?.datatype === 'string') &&
         typeof content === 'string'

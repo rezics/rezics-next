@@ -21,6 +21,7 @@ export function holdsCurrentStatements(
   let uncertain = false;
   for (const statement of statements) {
     if (statement.property !== clause.property) continue;
+    let statementUncertain = false;
     if ('values' in clause) {
       if (!clause.values.includes(statement.value)) continue;
     } else if (clause.range.type === 'time') {
@@ -28,15 +29,21 @@ export function holdsCurrentStatements(
     } else {
       const { gte, lte, unit } = clause.range;
       const facet = statement.facet;
-      let value: number;
-      if (unit === undefined) {
-        if (facet?.kind !== 'time') continue;
+      let value: number | undefined;
+      if (unit !== undefined && facet?.kind === 'quantity-unproven' && facet.unit === unit) {
+        statementUncertain = true;
+      } else if (unit === undefined && facet?.kind === 'time') {
         value = facet.year;
-      } else {
-        if (facet?.kind !== 'quantity' || facet.unit !== unit) continue;
+      } else if (unit !== undefined && facet?.kind === 'quantity' && facet.unit === unit) {
         value = facet.amount;
+      } else {
+        continue;
       }
-      if (!Number.isFinite(value) || (gte !== undefined && value < gte) || (lte !== undefined && value > lte)) continue;
+      if (
+        value !== undefined &&
+        (!Number.isFinite(value) || (gte !== undefined && value < gte) || (lte !== undefined && value > lte))
+      )
+        continue;
     }
     let matches = true;
     for (const qualifier of clause.qualifiers ?? []) {
@@ -44,18 +51,21 @@ export function holdsCurrentStatements(
       if ('range' in qualifier) {
         const { gte, lte, unit } = qualifier.range;
         if (
-          !evidence.some(
+          evidence.some(
             ({ facet }) =>
-              facet !== undefined &&
+              facet?.kind === 'quantity' &&
               facet.unit === unit &&
               (gte === undefined || facet.amount >= gte) &&
               (lte === undefined || facet.amount <= lte),
           )
-        ) {
-          matches = false;
-          break;
+        )
+          continue;
+        if (evidence.some(({ facet }) => facet?.kind === 'quantity-unproven' && facet.unit === unit)) {
+          statementUncertain = true;
+          continue;
         }
-        continue;
+        matches = false;
+        break;
       }
       if (qualifier.property === 'rezics:spoilerLevel') {
         const levels = new Set(evidence.map((value) => value.value));
@@ -74,7 +84,10 @@ export function holdsCurrentStatements(
         break;
       }
     }
-    if (matches) return true;
+    if (matches) {
+      if (!statementUncertain) return true;
+      uncertain = true;
+    }
   }
   return uncertain ? 'not_proven' : false;
 }

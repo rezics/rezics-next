@@ -19,6 +19,10 @@ require request-time reconstruction of every raw selected fact. The Search pure 
 reference, not mandatory request-time raw-fact replay. Typed, parameterized range and qualifier SQL is permitted
 where admitted with the same meaning. This does not admit arbitrary SQL or enlarge the grammar.
 
+Search projects a quantity into a numeric range only when its decimal survives a round trip and any native
+bounds denote that same point. An unrepresentable decimal or a non-point bound leaves a same-unit numeric
+comparison unknown, including under NOT. Equality against the stored value keeps its original meaning.
+
 Semantic supplies complete selected-public-facet projections and their disclosure dependencies, covering compact
 and expanded storage, rank, adoption, suppression, retraction, consent and foreign dependencies. A relation sample,
 possible-witness hint or overflow marker alone is not complete coverage for exact membership or negatives. Use a
