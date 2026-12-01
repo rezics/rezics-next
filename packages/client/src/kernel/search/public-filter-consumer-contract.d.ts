@@ -66,7 +66,9 @@ export type PublicFilterConsumerCapture = Readonly<{
     predecessor?: PublicFilterConsumer;
     repair: PublicFilterConsumerJob;
     cost: PublicFilterCost;
-}> | PublicFilterConsumerUnavailable;
+}> | (PublicFilterConsumerUnavailable & Readonly<{
+    sourceReason?: string;
+}>);
 /** Consume a raw prefix of a retained execution; only the producer resolves native keys. */
 export type PublicFilterConsumerRefill = Readonly<{
     execution: string;

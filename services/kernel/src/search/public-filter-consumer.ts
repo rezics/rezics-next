@@ -3496,6 +3496,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       if (begun.status !== 'begun' && begun.status !== 'preparing') {
         if (mixedPage) mixedPage.captureWitness = { stage: 'begin', reason: begun.reason };
+        if ('bookTypeList' in canonical && canonical.bookTypeList)
+          return { ...m.unavailable('source_pending'), sourceReason: begun.withdrawalGate ?? begun.reason };
         return m.unavailable('source_pending');
       }
       if (config.discoveryPreparation === 'enrollment' && begun.bootstrap.coveragePublication)
