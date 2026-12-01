@@ -28,9 +28,9 @@ the installed directory reads in their Public Home and Catalogue cases.
 
 ## Navigation
 
-Discovery Zones use `ZoneDiscoveryNavigation` for a persistent row of browse groups below the measured
-application toolbar. Configured Zones with a masthead use the shell's compact replacement or scroll auto-hide mode,
-as selected in their configuration. Use the discovery row for catalogue browsing across related scopes.
+Editorial previews and configured Zones use the shell's `SecondaryNavigation` for grouped destinations. Previews
+supply their own catalogue links and use the compact replacement header. Configured Zones supply admitted route
+links and choose compact replacement or scroll auto-hide through their configuration.
 
 ## Software feature media
 

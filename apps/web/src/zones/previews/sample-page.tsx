@@ -2,7 +2,8 @@ import { initials } from '@rezics/ui/avatar-initials';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { ArrowLeft, ImageOff, type LucideIcon } from 'lucide-react';
 import { useEffect, type MouseEvent, type ReactNode } from 'react';
-import { ZoneDiscoveryNavigation } from '../discovery-navigation';
+import { m } from '../../paraglide/messages.js';
+import { SecondaryNavigation } from '../../shell/secondary-navigation';
 import './sample-page.css';
 
 export type SampleVisit = {
@@ -23,7 +24,6 @@ export type SamplePage = { title: string; render: (visit: SampleVisit) => ReactN
 export type SampleZone = {
   name: string;
   slug: string;
-  icon: LucideIcon;
   menu: readonly { label: string; links: readonly SampleDestination[] }[];
   pages: ReadonlyMap<string, SamplePage>;
 };
@@ -61,9 +61,9 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
     return () => window.removeEventListener('pageshow', restoreFocus);
   }, [visit.path, search, visit.anchor]);
 
-  const groups = zone.menu.map(({ label, links }) => ({
+  const destinations = zone.menu.map(({ label, links }) => ({
     label,
-    links: links.map((link) => ({
+    children: links.map((link) => ({
       label: link.label,
       href: sampleDestinationHref(visit, link),
       current:
@@ -75,14 +75,16 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
 
   return (
     <section className="zone-sample" data-sample-zone={zone.slug} lang="en" aria-label={`${zone.name} Zone sample`}>
-      <ZoneDiscoveryNavigation
-        home={{ label: zone.name, href: visit.href(), current: visit.path === '' }}
-        icon={zone.icon}
-        groups={groups}
-        label={`${zone.name} Zone`}
-        triggerLabel="Menu"
-      />
-      <div className="zone-sample-content">{page.render(visit)}</div>
+      <SecondaryNavigation
+        menu={{
+          label: m.zone_navigation(),
+          home: { label: zone.name, href: visit.href(), current: visit.path === '' },
+          destinations,
+        }}
+        trail={[]}
+      >
+        <div className="zone-sample-content">{page.render(visit)}</div>
+      </SecondaryNavigation>
     </section>
   );
 }
