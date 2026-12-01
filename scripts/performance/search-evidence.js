@@ -11,6 +11,11 @@ export function matchesPublicSearchOrder(hits, order) {
   );
 }
 
+/** An independently exhausted reference also requires an explicit end of pagination. */
+export function matchesPublicSearchPage(page, order, requireExhausted) {
+  return (!requireExhausted || page?.next === null) && matchesPublicSearchOrder(page?.hits, order);
+}
+
 /** Confirm that the original Subject has a usable explanation in the public Search response. */
 export function hasCurrentSubjectEvidence(hit, id) {
   const evidence = hit?.matchEvidence;

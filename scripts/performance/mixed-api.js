@@ -5,7 +5,7 @@ import { SharedArray } from 'k6/data';
 import execution from 'k6/execution';
 import http from 'k6/http';
 import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
-import { checkPublicTypeLabels, hasCurrentSubjectEvidence, matchesPublicSearchOrder } from './search-evidence.js';
+import { checkPublicTypeLabels, hasCurrentSubjectEvidence, matchesPublicSearchPage } from './search-evidence.js';
 import { arrivalBudget, offeredByOperation } from './arrival-budget.js';
 
 function positiveInteger(name, fallback) {
@@ -25,6 +25,9 @@ const accounts = new SharedArray('actors', () => {
 });
 const rawCorpus = __ENV.MIXED_PUBLIC_READ_FIXTURE;
 const rankFixture = __ENV.MIXED_PUBLIC_RANK_FIXTURE;
+const rankBoundary = __ENV.MIXED_PUBLIC_RANK_BOUNDARY;
+if (rankBoundary !== undefined && (rankBoundary !== 'exhausted' || !rankFixture))
+  throw new Error('MIXED_PUBLIC_RANK_BOUNDARY=exhausted requires a public rank fixture');
 const detailFixture = __ENV.MIXED_PUBLIC_DETAIL_FIXTURE;
 const typeLabelFixture = __ENV.MIXED_PUBLIC_TYPE_LABEL_FIXTURE;
 if (typeLabelFixture && !rawCorpus)
@@ -330,7 +333,7 @@ function containsSubject(response, subject, discovery, expectedOrder, requireEvi
     }
     return (
       Array.isArray(hits) &&
-      (!expectedOrder || matchesPublicSearchOrder(hits, expectedOrder)) &&
+      (!expectedOrder || matchesPublicSearchPage(page, expectedOrder, rankBoundary === 'exhausted')) &&
       hits.some(
         (hit) =>
           hit?.key?.owner === 'semantic' &&
@@ -632,6 +635,7 @@ export function handleSummary({ metrics }) {
       ),
     }),
     searchOrderChecked: Boolean(rankFixture),
+    searchExhaustionChecked: rankBoundary === 'exhausted',
     ...(typeLabels && {
       publicTypeLabelCheck: {
         release: typeLabels.release,

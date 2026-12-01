@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
-import { checkPublicTypeLabels, hasCurrentSubjectEvidence, matchesPublicSearchOrder } from './search-evidence.js';
+import {
+  checkPublicTypeLabels,
+  hasCurrentSubjectEvidence,
+  matchesPublicSearchOrder,
+  matchesPublicSearchPage,
+} from './search-evidence.js';
 
 test('rank qualification checks exact order, membership and owner identity', () => {
   const order = [
@@ -18,6 +23,17 @@ test('rank qualification checks exact order, membership and owner identity', () 
   ]) {
     expect(matchesPublicSearchOrder(wrong, order)).toBe(false);
   }
+});
+
+test('a reference can require an exhausted page even when all 20 slots are filled', () => {
+  const order = Array.from({ length: 20 }, (_, i) => ['semantic', 'schema:Book', String(i)]);
+  const hits = order.map(([owner, kind, id]) => ({ key: { owner, kind, id } }));
+  expect(matchesPublicSearchPage({ hits, next: null }, order, true)).toBe(true);
+  for (const page of [{ hits, next: 'private-cursor' }, { hits }, { hits, next: '' }]) {
+    expect(matchesPublicSearchPage(page, order, true)).toBe(false);
+    expect(matchesPublicSearchPage(page, order, false)).toBe(true);
+  }
+  expect(matchesPublicSearchPage({ hits: [...hits].reverse(), next: null }, order, true)).toBe(false);
 });
 
 test('original-title acceptance requires usable highlights from the expected Subject', () => {
