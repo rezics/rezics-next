@@ -5,7 +5,10 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import authMessages from '../../auth/project.inlang/paraglide.config.ts';
 import webMessages from '../project.inlang/paraglide.config.ts';
+import { clientModuleSelectorEsm } from '../scripts/client-module-esm.ts';
+import { messageImports } from '../scripts/message-imports.ts';
 import { appMessagePlugin } from '../scripts/paraglide-vite.ts';
+import { webViteWalkClientOptimizeDeps } from '../tests/support/vite-dep-cache.ts';
 import { browserRoutes } from './browser-routes.ts';
 import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
@@ -110,7 +113,8 @@ const config: StorybookConfig = {
       'import.meta.env.REZICS_STORYBOOK_KERNEL_ORIGIN': JSON.stringify(storyKernelOrigin),
     };
     const staticOutput = configType === 'PRODUCTION' ? outputDir : undefined;
-    const review = configType === 'DEVELOPMENT' && (scopedReview || process.env.STORYBOOK_REVIEW === '1');
+    const development = configType === 'DEVELOPMENT';
+    const review = development && (scopedReview || process.env.STORYBOOK_REVIEW === '1');
     const storyPlugins = (plugins: typeof config.plugins): typeof config.plugins =>
       plugins?.flatMap((plugin) =>
         Array.isArray(plugin)
@@ -130,7 +134,7 @@ const config: StorybookConfig = {
     config.plugins.unshift(await browserRoutes(app));
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];
-    if (scopedReview && configType === 'DEVELOPMENT' && config.server.watch !== null) {
+    if (scopedReview && development && config.server.watch !== null) {
       const previous = config.server.watch?.ignored;
       config.server.watch = {
         ...config.server.watch,
@@ -161,11 +165,16 @@ const config: StorybookConfig = {
           outdir: resolve(root, options.outdir),
         }),
       );
+      if (development) config.plugins.push(messageImports(root));
     }
     config.plugins.push(tailwindcss());
     config.optimizeDeps ??= {};
-    // Discover dependencies as scoped stories load, without scanning the generated route tree at startup.
-    if (zonesReview) config.optimizeDeps.entries = [];
+    if (development) {
+      config.plugins.push(clientModuleSelectorEsm());
+      // Storybook adds every story to the optimizer's scan. The raw graph reaches server-only routes before the
+      // browser route transform can remove them. Prebundle the browser dependencies without scanning that graph.
+      config.optimizeDeps.noDiscovery = true;
+    }
     // These packages install dependencies in their own node_modules, so a bare id does not resolve from web.
     const throughWorkspace = (id: string): string =>
       id === 'canonicalize' || id === 'typebox' || id.startsWith('@noble/hashes/') ? `@rezics/composition > ${id}` : id;
@@ -176,6 +185,15 @@ const config: StorybookConfig = {
         '@rezics/composition > typebox',
         '@rezics/composition > @noble/hashes/sha2.js',
         '@rezics/composition > @noble/hashes/utils.js',
+        ...(development
+          ? [
+              ...webViteWalkClientOptimizeDeps.include,
+              '@rezics/client > @elysia/eden',
+              '@rezics/client > elysia',
+              '@rezics/ui > embla-carousel-react',
+              '@storybook/addon-a11y > axe-core',
+            ]
+          : []),
       ]),
     ];
     return config;

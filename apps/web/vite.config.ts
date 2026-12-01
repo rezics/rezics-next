@@ -190,8 +190,6 @@ const urlpatternPolyfillAlias = { find: 'urlpattern-polyfill', replacement: urlp
 const workerResolveAliases: ViteWorkerResolveAlias[] = [urlpatternPolyfillAlias, ...webViteTypeboxWorkerGraph.aliases];
 const urlpatternPolyfillId = /urlpattern-polyfill/;
 const typeboxBareSpecifierId = /^typebox(?:\/|$)/;
-const workerSelectorImport = 'use-sync-external-store/shim/with-selector';
-const workerSelectorShimPath = join(appRoot, 'src/kernel/use-sync-external-store-with-selector.ts');
 const typeboxAliasByFind = new Map(webViteTypeboxWorkerGraph.aliases.map((alias) => [alias.find, alias.replacement]));
 
 function filePathOf(id: string): string {
@@ -714,7 +712,7 @@ export default defineConfig((context) => {
         },
       },
       // Before the denied-dependency loader, which returns raw file contents for denied paths.
-      clientModuleSelectorEsm(workerSelectorImport, workerSelectorShimPath),
+      clientModuleSelectorEsm(),
       workerDeniedDependencies(),
       previewRoot ? bundledWebStartupPlugin() : webStartupEvidencePlugin(),
     ] as PluginOption[]),

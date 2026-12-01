@@ -1,0 +1,14 @@
+# The generated namespace is a runtime value. Resolving it as a prop definition
+# walks every Paraglide re-export because the importer skips namespace exports.
+--- a/dist/importer/makeFsImporter.js
++++ b/dist/importer/makeFsImporter.js
+@@ -91,6 +91,9 @@
+             }
+             resolveCache.set(resolveCacheKey, resolvedSource);
+         }
++        if (name === 'm' && resolvedSource.replaceAll('\\', '/').endsWith('/src/paraglide/messages.js')) {
++            return null;
++        }
+         // Prevent recursive imports
+         if (seen.has(resolvedSource)) {
+             return null;

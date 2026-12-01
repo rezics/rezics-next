@@ -153,6 +153,12 @@ first canvas load, manifest extraction and static build costs separately. For ma
 keeps the index and skips per-module component prop extraction. Use the default launcher for component API review.
 [Vite dev server](https://vite.dev/guide/why)
 
+Web Storybook development prebundles explicit browser dependencies and serves known Web and Auth translation calls
+from their generated message modules. Its pinned React docgen importer skips the generated `m` namespace during
+prop inference. It previously traversed the entire generated message index looking for that runtime namespace.
+When changing a prebundle dependency, verify a cold preview alongside the index and check the server log for
+dependency-triggered reloads.
+
 Start each catalogue from the worktree root on its own unused exact loopback port. Both launchers default to
 `127.0.0.1` without a tunnel. When running both catalogues, set Web's `STORYBOOK_UI_URL` to the same worktree's UI
 origin before starting Web. Web remains usable when the ref is unavailable.

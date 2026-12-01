@@ -318,6 +318,27 @@ afterAll(async () => {
 });
 
 test(
+  'Web Storybook serves leaf translations for Books and Auth previews',
+  async () => {
+    const origin = await sharedStorybook();
+    const index = (await (await fetch(`${origin}/index.json`)).json()) as { entries: Record<string, StoryIndexEntry> };
+    expect(index.entries['zones-books--home']?.type).toBe('story');
+    for (const [path, message, component] of [
+      ['/src/zones/previews/sample-page.tsx', 'zone_navigation', 'SampleFrame'],
+      [`/@fs${root}/apps/auth/src/password-input.tsx`, 'auth_security_show_password', 'PasswordInput'],
+    ] as const) {
+      const response = await fetch(origin + path, { signal: AbortSignal.timeout(30_000) });
+      expect(response.status, path).toBe(200);
+      const source = await response.text();
+      expect(source).toContain(`/paraglide/messages/${message}.js`);
+      expect(source).not.toMatch(/from\s+["'][^"']*\/paraglide\/messages\.js["']/);
+      expect(source).toContain(`${component}.__docgenInfo`);
+    }
+  },
+  timeout,
+);
+
+test(
   'ordinary supported internal page links and search navigation stay in the actual PageStory memory router',
   async () => {
     const origin = await sharedStorybook();

@@ -1,7 +1,11 @@
+import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 
+const specifier = 'use-sync-external-store/shim/with-selector';
+const adapterPath = fileURLToPath(new URL('../src/kernel/use-sync-external-store-with-selector.ts', import.meta.url));
+
 /** Resolves installed selector CommonJS shims to the Web ESM adapter in every Vite environment. */
-export function clientModuleSelectorEsm(specifier: string, adapterPath: string): Plugin {
+export function clientModuleSelectorEsm(): Plugin {
   const adapterUrl = adapterPath.replace(/\\/g, '/');
   return {
     name: 'web-selector-esm',
