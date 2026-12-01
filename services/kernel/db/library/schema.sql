@@ -5611,6 +5611,36 @@ CREATE TABLE library.identity_epoch_source_basis (
 
 
 --
+-- Name: identity_epoch_tombstone_ticket; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_tombstone_ticket (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    copy_transaction_id uuid NOT NULL,
+    source_finish jsonb NOT NULL,
+    tombstone_fence jsonb NOT NULL,
+    scope_version bigint NOT NULL,
+    seal_digest text NOT NULL,
+    driver_manifest_digest text NOT NULL,
+    proof_digest text NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_tombstone_ticket_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_tombstone_ticket_driver_manifest_digest_check CHECK ((driver_manifest_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_tombstone_ticket_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_tombstone_ticket_proof_digest_check CHECK ((proof_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_tombstone_ticket_scope_version_check CHECK ((scope_version > 0)),
+    CONSTRAINT identity_epoch_tombstone_ticket_seal_digest_check CHECK ((seal_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_tombstone_ticket_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_tombstone_ticket_source_finish_check CHECK ((octet_length((source_finish)::text) <= 256)),
+    CONSTRAINT identity_epoch_tombstone_ticket_tombstone_fence_check CHECK ((octet_length((tombstone_fence)::text) <= 256))
+);
+
+
+--
 -- Name: identity_scope_effect; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -8704,6 +8734,14 @@ ALTER TABLE ONLY library.identity_epoch_participant_work
 
 ALTER TABLE ONLY library.identity_epoch_source_basis
     ADD CONSTRAINT identity_epoch_source_basis_pkey PRIMARY KEY (partition_no, job_id, job_epoch, effect_key);
+
+
+--
+-- Name: identity_epoch_tombstone_ticket identity_epoch_tombstone_ticket_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_tombstone_ticket
+    ADD CONSTRAINT identity_epoch_tombstone_ticket_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence);
 
 
 --
