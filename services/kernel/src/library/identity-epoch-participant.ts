@@ -695,30 +695,30 @@ async function retainOwnerHandoff(
   const ownerRoute = routeOf(input.owner);
   if (ownerRoute === null) throw stale('Owner handoff lost its native owner');
   const partition = identityJobPartition(input.job);
-  const locator = json(input.locator);
+  const values = [
+    partition,
+    input.job.jobId,
+    input.job.epoch.toString(),
+    input.effectKey,
+    input.owner,
+    partitionOf(ownerRoute),
+    input.role,
+    input.reason,
+    json(input.locator),
+  ];
   await tx.query(
     `INSERT INTO library.identity_epoch_participant_handoff
      (partition_no,job_id,job_epoch,effect_key,owner_id,owner_partition,role,reason,locator)
      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) ON CONFLICT DO NOTHING`,
-    [
-      partition,
-      input.job.jobId,
-      input.job.epoch.toString(),
-      input.effectKey,
-      input.owner,
-      partitionOf(ownerRoute),
-      input.role,
-      input.reason,
-      locator,
-    ],
+    values,
   );
-  const saved = await tx.query<{ locator: unknown }>(
-    `SELECT locator FROM library.identity_epoch_participant_handoff
-     WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND effect_key=$4 AND owner_id=$5 AND role=$6 AND reason=$7`,
-    [partition, input.job.jobId, input.job.epoch.toString(), input.effectKey, input.owner, input.role, input.reason],
+  const saved = await tx.query(
+    `SELECT 1 FROM library.identity_epoch_participant_handoff
+     WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND effect_key=$4 AND owner_id=$5
+       AND owner_partition=$6 AND role=$7 AND reason=$8 AND locator=$9::jsonb`,
+    values,
   );
-  if (!saved.rows[0] || JSON.stringify(saved.rows[0].locator) !== JSON.stringify(JSON.parse(locator)))
-    throw stale('Conflicting Library owner handoff locator');
+  if (saved.rowCount !== 1) throw stale('Conflicting Library owner handoff locator');
 }
 
 /** Applies one sealed raw role under its retained receiving hold. Candidate changes and the immutable
@@ -951,11 +951,28 @@ async function applyLibraryPlanEffect(
           disposition: row.disposition,
         },
       });
-      await tx.query(
+      const handedOff = await tx.query(
         `UPDATE library.identity_epoch_participant_work SET handed_off=true
-         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND effect_key=$4`,
-        [identityJobPartition(job), job.jobId, job.epoch.toString(), effect.effectKey],
+         WHERE (partition_no,job_id,job_epoch,effect_key) = ($1,$2,$3,$4)
+           AND NOT custodied AND (source_route,source_id,plan_key,disposition) = ($5,$6,$7,$8)
+           AND (receiving_partition,receiving_epoch,receiving_position,receiving_transaction_id) = ($9,$10,$11,$12)
+         RETURNING effect_key`,
+        [
+          identityJobPartition(job),
+          job.jobId,
+          job.epoch.toString(),
+          effect.effectKey,
+          row.source_route,
+          row.source_id,
+          row.plan_key,
+          row.disposition,
+          effect.receipt.partition,
+          effect.receipt.epoch,
+          effect.receipt.position.toString(),
+          effect.receipt.transactionId,
+        ],
       );
+      if (handedOff.rowCount !== 1) throw stale('Library owner handoff lost its exact receiving work');
       return { value: 'handoff' as const, events: [wake(job)] };
     }
     await recordIdentityReceivingEffect(tx, effect, {
