@@ -14,14 +14,14 @@ WITH binding AS MATERIALIZED (
     AND NOT EXISTS (SELECT 1 FROM library.owner_index_pin pin WHERE
       (pin.route,pin.account_id)=(l.route,l.account_id) AND NOT pin.meaning_ready)
 ), publication AS MATERIALIZED (
-  SELECT l.*,h.generation AS published,g.basis,g.state AS publication_state,g.source_exhausted,
+  SELECT l.*,h.generation AS published,COALESCE(g.serving_basis,g.basis) AS basis,g.state AS publication_state,g.source_exhausted,
          g.logical_owner_id,g.query_capture_id,g.query_capture_revision,c.source_fence,c.identity,
          c.logical_owner_id AS scope_owner,c.capture_id,c.committed_revision
   FROM binding l
   LEFT JOIN library.canonical_source_head h USING (route,collection_id)
   LEFT JOIN library.canonical_source_generation g ON (g.route,g.collection_id,g.generation)=(h.route,h.collection_id,h.generation)
   LEFT JOIN library.canonical_source_scope c ON (c.route,c.collection_id,c.source_fence)=
-    (l.route,l.collection_id,g.basis->>'sourceFence')
+    (l.route,l.collection_id,COALESCE(g.serving_basis,g.basis)->>'sourceFence')
 ), owner AS MATERIALIZED (
   SELECT l.route,l.account_id,l.collection_id,l.published AS generation,
          l.query_capture_id AS capture,l.query_capture_revision::text AS revision

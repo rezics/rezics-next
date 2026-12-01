@@ -5,6 +5,8 @@ import type { CanonicalRawKey } from './canonical-source-store.ts';
 import type { NativeSourceFrontier } from './native-source-custody.ts';
 import type { WorkAllowance, WorkReceipt } from './contract/work-dimensions.ts';
 
+export const libraryIdentityLabelReferenceEncoding = 'native-assignment-v1';
+
 /** Verified only after the released job copy and the live Source command both agree. */
 export type ForeignLibraryPlanClaim = Readonly<{
   sourceRegistration: Readonly<{ key: string; registration: string; captureId: string }>;

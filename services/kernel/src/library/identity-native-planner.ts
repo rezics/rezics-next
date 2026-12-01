@@ -1,5 +1,6 @@
 import { ProblemError } from '../http/problem-error.ts';
-import { libraryIdentityLabelReferenceEncoding, libraryIdentitySQL } from './identity-native-planner-statements.ts';
+import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
+import { libraryIdentityLabelReferenceEncoding } from './identity-native-planner-types.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool, QueryResultRow } from 'pg';

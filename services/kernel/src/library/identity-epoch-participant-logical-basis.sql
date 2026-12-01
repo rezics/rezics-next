@@ -15,7 +15,7 @@ WITH input AS MATERIALIZED (
   WHERE g.state='working'
   FOR SHARE OF g
 ), predecessor AS MATERIALIZED (
-  SELECT g.generation, g.basis->>'digest' AS digest, g.state
+  SELECT g.generation, COALESCE(g.serving_basis,g.basis)->>'digest' AS digest, g.state
   FROM input i JOIN library.canonical_source_generation g
     ON (g.route,g.collection_id,g.generation,g.logical_owner_id)=(i.route,i.source_id,i.predecessor,i.owner_id)
   WHERE g.state IN ('complete','abandoned')
