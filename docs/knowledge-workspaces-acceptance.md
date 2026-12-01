@@ -66,6 +66,11 @@ Each scenario includes native API observations first, then the browser where use
 4. Publish preview detects a never-public managed target, private resolver fallback, draft-only media and stale
    revision. The author can remove/replace the reference or independently publish the intended target. No operation
    recursively publishes linked resources. Literal text remains the author's explicit disclosure responsibility.
+   The [native preview journey](../services/kernel/test/content/knowledge-publication-preview.test.ts) checks owner
+   admission, zero publication writes, a withdrawn target invalidating confirmation on the same saved head, and
+   exact receipt replay after a newer publication. The [Media pipeline](../services/kernel/test/content/knowledge-media-processing.test.ts)
+   checks the transition from eligible owner-only preview media to an admitted public locator. The [mounted review](../apps/web/tests/knowledge-publication.test.tsx)
+   covers retired responses, digest-bound confirmation, and withdrawal.
 5. One source targets another document that later becomes unreadable. Source render, API and export withhold target
    attributes/IDs/snippets and show only the permitted unavailable citation marker. Exact-source provenance and
    public projection digests are not misrepresented as byte-identical.

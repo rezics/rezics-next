@@ -13,6 +13,7 @@ import {
 } from './board-navigation';
 import type { BoardDiscussionSearchResult } from './board-discussion-search-read';
 import { threadLocation } from './thread-href';
+import { BoardQuestionBadge, BoardQuestionStatusNav } from './board-question-controls';
 
 const linkClass = 'font-medium text-primary underline underline-offset-4';
 
@@ -32,12 +33,14 @@ export function BoardDiscussionSearchForm({ boardId, search }: { boardId: string
       href: boardRequestHref(getLocale(), boardId, {
         query,
         ...(search.returnTo ? { returnTo: search.returnTo } : {}),
+        ...(search.questionStatus ? { questionStatus: search.questionStatus } : {}),
       }),
     });
   };
   return (
     <form action={action} method="get" role="search" className="flex flex-wrap items-end gap-2" onSubmit={submit}>
       {search.returnTo ? <input type="hidden" name="returnTo" value={search.returnTo} /> : null}
+      {search.questionStatus ? <input type="hidden" name="questionStatus" value={search.questionStatus} /> : null}
       <div className="grid min-w-0 flex-1 basis-52 gap-1 sm:max-w-md">
         <label className="text-sm font-medium" htmlFor={inputId}>
           {m.board_discussion_search_label()}
@@ -74,8 +77,14 @@ export function BoardDiscussionSearchResults({
   const rows = useRef<HTMLOListElement>(null);
   const locale = getLocale();
   const href = boardRequestHref(locale, board.id, search);
-  const returnSearch = search.returnTo ? { returnTo: search.returnTo } : {};
+  const returnSearch = {
+    ...(search.returnTo ? { returnTo: search.returnTo } : {}),
+    ...(search.questionStatus ? { questionStatus: search.questionStatus } : {}),
+  };
   const restartSearch = { ...returnSearch, query: search.query };
+  const questionStatuses = new Map(
+    ('questions' in result ? result.questions : undefined)?.map(({ threadId, status }) => [threadId, status]),
+  );
 
   useLayoutEffect(() => {
     const anchor = boardReturnAnchor(hash);
@@ -96,6 +105,9 @@ export function BoardDiscussionSearchResults({
       </a>
       <h1 className="break-words text-3xl font-semibold">{board.title || m.threads_untitled()}</h1>
       <BoardDiscussionSearchForm boardId={board.id} search={search} />
+      {'questions' in result && result.questions !== undefined ? (
+        <BoardQuestionStatusNav boardId={board.id} search={restartSearch} />
+      ) : null}
       <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">
         {m.board_discussion_search_results()}
       </h2>
@@ -112,14 +124,21 @@ export function BoardDiscussionSearchResults({
             <ol ref={rows} className="space-y-3">
               {result.threads.map((thread, index) => {
                 const anchor = boardRowAnchor(thread.id, { section: 'ordinary', index });
+                const status = questionStatuses.get(thread.id);
                 return (
-                  <li key={thread.id} id={anchor} tabIndex={-1} className="[overflow-wrap:anywhere]">
+                  <li
+                    key={thread.id}
+                    id={anchor}
+                    tabIndex={-1}
+                    className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere]"
+                  >
                     <a
                       href={threadLocation(locale, thread, undefined, undefined, undefined, href + '#' + anchor)}
                       className={linkClass}
                     >
                       {thread.title}
                     </a>
+                    {status ? <BoardQuestionBadge status={status} /> : null}
                   </li>
                 );
               })}

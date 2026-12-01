@@ -2,9 +2,10 @@ import type { Pool } from 'pg';
 import type { WorkContext } from '../work/registry.ts';
 import { type CommandTransaction, type AuthoritativeTime } from '../command/command.ts';
 import { type NativeSourceIdentity } from '../library/native-source-custody.ts';
-import { type LibraryScopeEffectSeal } from '../library/identity-scope-effects.ts';
+import { type LibraryScopeEffectSeal, type LibraryScopeEffectsKey } from '../library/identity-scope-effects.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 import type { NativePublicOutputApplication } from '../library/contract/native-public-output.ts';
+import { type ForeignLibraryDriverManifest } from '../library/identity-foreign-driver-manifest.ts';
 import type * as S from './identity-scope-types.ts';
 import type { IdentityNativeReceipt } from './identity-epoch-contract.ts';
 import type { IdentityPrearmTicketData } from './identity-epoch-prearm-contract.ts';
@@ -40,6 +41,23 @@ export declare function identityScopeAddress(key: S.IdentityScopeKey): {
     source: string;
     scope: string;
 };
+/** Released Source-local proof of the six roles at this exact verified EOF.
+ * This is one operand for job-home completion, without publication authority.
+ */
+export declare function readForeignLibraryRoleClosure(pool: Pool, input: LibraryScopeEffectsKey & Readonly<{
+    registration: string;
+    captureId: string;
+    sealDigest?: string;
+    preparation?: Readonly<{
+        pageId: string;
+        native: IdentityNativeReceipt;
+    }>;
+    deadline: number;
+}>): Promise<Readonly<{
+    manifest: ForeignLibraryDriverManifest;
+    finish: IdentityNativeReceipt;
+    version: string;
+}> | null>;
 export declare function createIdentityScopedObservations(pool: Pool, suppliedNativePublicOutput?: NativePublicOutputPort): S.IdentityScopedObservations & {
     advanceFrozenLibrarySourceRetirement(input: FrozenLibrarySource): Promise<boolean>;
     advanceTerminalEverythingRetirement(input: {
@@ -53,7 +71,8 @@ export declare function createIdentityScopedObservations(pool: Pool, suppliedNat
 export declare function nextIdentityScopeRepairHomes(pool: Pool): Promise<number[]>;
 export declare function nextIdentityScopeRepairTarget(pool: Pool, partition: number): Promise<S.IdentityScopeKey | null>;
 /** Retained fair repair shares the native maintenance queue; workflow arguments contain only a home. */
-export declare function registerIdentityScopedObservationWork({ pool, client }: WorkContext): Promise<void>;
+export declare function advanceScheduledIdentityScopeRepair({ pool, env }: Pick<WorkContext, 'pool' | 'env'>, key: S.IdentityScopeKey): Promise<S.IdentityScopeRepairResult>;
+export declare function registerIdentityScopedObservationWork({ pool, client, env }: WorkContext): Promise<void>;
 /** Source-owned unsafe receiving, also used for exact closed-attempt cancellation reconciliation. */
 export declare function receiveScopePreparation(pool: Pool, ticket: IdentityPrearmTicketData, cancellation?: IdentityNativeReceipt): Promise<IdentityNativeReceipt>;
 /** Source-local native obligation, called only after the terminal owner has checked

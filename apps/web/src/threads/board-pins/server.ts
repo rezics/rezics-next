@@ -6,6 +6,7 @@ import type { SessionEnv } from '../../session/client.ts';
 import { validBoardPinId, type BoardPinAction, type BoardPinBoardRead, type BoardPinCommandResult } from './contract';
 import { changeBoardPinRequest, readBoardPinBoardRequest, readBoardPinAdviceRequest } from './native';
 import { boardPinAdviceInput, type BoardPinAdviceInput, type BoardPinAdviceResult } from './advice';
+import { boardQuestionStatus, type BoardQuestionStatus } from '../board-question-status';
 
 function kernelOriginConfigured(): boolean {
   return Boolean((env as { KERNEL_ORIGIN?: string }).KERNEL_ORIGIN);
@@ -44,7 +45,12 @@ export const readBoardPinAdvice = createServerFn({ method: 'POST' })
     );
   });
 
-function validateBoardRead(input: unknown): { boardId: string; sort?: 'active' | 'hot' | 'new'; cursor?: string } {
+function validateBoardRead(input: unknown): {
+  boardId: string;
+  sort?: 'active' | 'hot' | 'new';
+  cursor?: string;
+  questionStatus?: BoardQuestionStatus;
+} {
   if (!input || typeof input !== 'object' || !('boardId' in input) || !validBoardPinId(input.boardId))
     throw new Error('Invalid board pin read');
   const sort =
@@ -52,7 +58,15 @@ function validateBoardRead(input: unknown): { boardId: string; sort?: 'active' |
       ? input.sort
       : undefined;
   const cursor = 'cursor' in input && typeof input.cursor === 'string' ? input.cursor : undefined;
-  return { boardId: input.boardId, ...(sort ? { sort } : {}), ...(cursor ? { cursor } : {}) };
+  const questionStatus = 'questionStatus' in input ? boardQuestionStatus(input.questionStatus) : undefined;
+  if ('questionStatus' in input && input.questionStatus !== undefined && !questionStatus)
+    throw new Error('Invalid Board question filter');
+  return {
+    boardId: input.boardId,
+    ...(sort ? { sort } : {}),
+    ...(cursor ? { cursor } : {}),
+    ...(questionStatus ? { questionStatus } : {}),
+  };
 }
 
 function validateChange(input: unknown): {
@@ -82,9 +96,10 @@ export const readBoardPinBoard = createServerFn({ method: 'GET' })
   .validator(validateBoardRead)
   .handler(async ({ data }): Promise<BoardPinBoardRead> => {
     setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
     return readBoardPinBoardRequest(
-      data,
-      getRequest(),
+      { ...data, signal: request.signal },
+      request,
       env as Partial<SessionEnv>,
       kernelClient(),
       kernelOriginConfigured(),

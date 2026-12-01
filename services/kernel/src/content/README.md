@@ -1991,6 +1991,23 @@ Each change checks the selection ID and a successful withdrawal retains a new se
 shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
 reader links to the exact revision. Votes and ratings are independent.
 
+The same setting enables public question states in the Board reading and discussion-search responses. The native
+list and search accept an optional `questionStatus` operand and return `questions` for the configured Board,
+including an empty array when the page contains no classified questions. Other Boards omit `questions` and reject
+the operand. Questions and replies must pass current anonymous disclosure. `answered` means the exact selected
+reply revision remains publicly readable. Otherwise a current public reply yields `unaccepted`, and an exhausted
+native reply range with no such reply yields `no-public-replies`. Protected replies and inaccessible revisions
+contribute no public witness. Clearing or losing public access to a selection reclassifies the thread on the next
+read. The status payload carries the thread ID and status.
+
+The predicate runs inside native Board candidate selection, before an admitted row uses a page slot. It uses the
+same candidate order, text predicate, pin cohort, and raw frontier as the existing lists. A filtered search
+examines one bounded candidate round. A sparse page may carry a continuation. Both chronological and ranked
+cursors bind the selected question status. The producer reads
+indexed reply keys in fixed chunks up to a positive witness or exhaustion under the request deadline and confirms
+the selection, the public Post witnesses, and the thread home's position. A changed source or an unavailable read
+requires a retry. Reply pages and reaction or activity projections supply no status authority.
+
 ### Public review discovery
 
 `createReviewDiscoverySource` exports the Search producer contract: `ReviewDiscoverySource`, `IndexedReview`,
@@ -5085,6 +5102,24 @@ receipt-key fixture, matching the native HTTP fixture. Existing projection tests
 workspace declaration publication covers compiler-only query annotations without adding a mirrored runtime test.
 
 ## Native Knowledge first loop
+
+### Publication preview and confirmation
+
+`GET /v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/documents/{documentId}/publication-preview` uses
+current owner authority with `account:update`. The request names the selected revision, observed head and observed
+public pointer. The owner receives the prospective shared public projection and a digest in a private response.
+The digest binds the source identity, lifecycle generation and current projection policy. Previewing never writes
+a public selection, an outbox event or a media retention marker.
+
+Positive `publication:select` requires the preview digest. Replay checks the exact native receipt under the current
+owner fence before re-projecting. Fresh selection runs the same preview checks and compares the locked head, pointer
+and lifecycle generation. Withdrawal uses its existing pointer and head preconditions.
+
+- Touches: the exact owner, notebook path, saved revision, public associations, one-hop references and admitted images.
+- Bound: at most 65 source Subjects, 64 reference entries and 32 managed images per projection. The command adds one
+  exact receipt lookup and rechecks policy once per attempt. No private tree or outgoing target references are loaded.
+- Growth check: the mounted preview, public reading and Media cases use the same fixed source neighborhood. Preview
+  additionally verifies zero changes to publication rows, selection, receipt and outbox, and exact media retention.
 
 `knowledgeRoutes` mounts native account-home notebooks, private documents and immutable canonical revisions.
 Writes use `account:update`, native receipts and structure/head/publication CAS; owner reads use `account:read`.

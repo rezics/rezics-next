@@ -9,9 +9,13 @@ export type OwnerNativeFactDriver = 'entry' | 'label' | 'session' | 'copy';
  * dispatch and checks its actual owner/source fence and captured scoped observation before publication.
  * Unlike a state Source's entry range, exhausting ALL four drivers closes independent original support.
  */
-export declare function readOwnerNativeFactPage(client: Client, accountId: string, driver: OwnerNativeFactDriver, after: CanonicalRawKey | null, limit: number): Promise<{
+export declare function readOwnerNativeFactPage(client: Client, accountId: string, driver: OwnerNativeFactDriver, after: CanonicalRawKey | null, limit: number, projectLabelAssignments?: boolean): Promise<{
     rows: {
         key: CanonicalRawKey;
+        assignment?: {
+            id: string | null;
+            deleted: boolean;
+        };
     }[];
     after: CanonicalRawKey | null;
     exhausted: boolean;
@@ -56,8 +60,12 @@ export declare function readOwnerIndexWorkFrontier(client: Client, accountId: st
 export declare function stepOwnerIndex(tx: OperationalTransaction, accountId: string): Promise<OwnerIndexWorkFrontier>;
 /** One structural ORIGINAL seek; this is not canonical membership, disclosure or a useful public page. */
 export declare function readOwnerOriginalPrefix(client: Client, accountId: string, after: string | null, limit: number): Promise<string[]>;
+/** Private verification requires a wire-bounded pin. A larger live pin remains unproven. */
+export declare const BOUNDED_OWNER_ORIGINAL_TRUTH_SQL: string;
 /** Native independent supports. Label parent liveness is checked even if directory cleanup is delayed. */
-export declare function readOwnerOriginalTruth(client: Client, accountId: string, original: string): Promise<{
+export declare function readOwnerOriginalTruth(client: Client, accountId: string, original: string, options?: {
+    readonly boundedPin: true;
+}): Promise<{
     clear?: {
         sequence: bigint;
     };

@@ -64,6 +64,24 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
   return {
     prepare: async () => ({ state: 'ready', viewer, csrfToken, credential: 'illustrative-captured-credential' }),
     read: async () => ({ state: 'ready', viewer, csrfToken, credential: 'illustrative-captured-credential', head }),
+    preview: async () => ({
+      state: 'ready',
+      preview: {
+        previewSha256: 'b'.repeat(64),
+        document: {
+          documentId: head.documentId,
+          revisionId: head.revisionId,
+          title: head.title,
+          language: head.language,
+          licence: head.licence,
+          subjectIds: head.subjectIds,
+          body: head.body,
+          references: [],
+          sourceSha256: 'a'.repeat(64),
+          subjectId: knowledgeSubjectId,
+        },
+      },
+    }),
     createNotebook: async () => ({ state: 'unavailable', status: 503 }),
     listNotebooks: async () => ({ state: 'unavailable', status: 503 }),
     readOutline: async () => ({ state: 'unavailable', status: 503 }),
@@ -137,7 +155,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Illustrative saved-head publication states in the signed-in private editor. Inspect phone390 and desktop1280 in both themes and all eight locales. Native publication, browser and visual proof remain with integration’s retained seeded lane.',
+          'Illustrative public projection and publication states in the signed-in private editor. Inspect phone390 and desktop1280 in both themes and all eight locales. Native publication, browser and visual proof remain with integration’s retained seeded lane.',
       },
     },
   },
@@ -149,7 +167,7 @@ async function review(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const button = await canvas.findByRole('button', { name: m.knowledge_publication_review() });
   await userEvent.click(button);
-  await expect(canvas.getByText(m.knowledge_publication_private_review())).toBeVisible();
+  await expect(await canvas.findByText(m.knowledge_publication_private_review())).toBeVisible();
   return canvas;
 }
 

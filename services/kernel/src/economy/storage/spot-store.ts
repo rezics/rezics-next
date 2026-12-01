@@ -6,6 +6,7 @@ import {
   isSpotInstrumentId,
   isSpotOrderSequence,
   isSpotTradePosition,
+  SPOT_DEPTH_LEVEL_LIMIT,
   SPOT_DISCOVERY_PAGE_LIMIT,
   SPOT_ORDER_FILL_PAGE_LIMIT,
   SPOT_TRADE_PAGE_LIMIT,
@@ -344,22 +345,28 @@ export function createSpotStore(database: EconomyDatabase, bookId: string) {
     readQuote(instrumentId: string): Promise<Result<SpotQuote>> {
       if (!isSpotInstrumentId(instrumentId)) return Promise.resolve(failure('not_found'));
       return run('read', async (tx) => {
-        const { rows } = await tx.query<SpotQuote>(
-          `SELECT instrument.revision::text, bid.price::text AS "bestBid", ask.price::text AS "bestAsk",
+        const { rows } = await tx.query<Omit<SpotQuote, 'bestBid' | 'bestAsk'>>(
+          `SELECT instrument.revision::text, bid.levels AS bids, ask.levels AS asks,
                   row_to_json(trade) AS "latestTrade"
            FROM economy.spot_instrument AS instrument
-           LEFT JOIN LATERAL (
-             SELECT resting.price FROM economy.spot_order AS resting
-             WHERE resting.book_id = instrument.book_id AND resting.instrument_id = instrument.instrument_id
-               AND resting.side = 'buy' AND resting.status = 'resting'
-             ORDER BY resting.price DESC, resting.sequence LIMIT 1
-           ) AS bid ON true
-           LEFT JOIN LATERAL (
-             SELECT resting.price FROM economy.spot_order AS resting
-             WHERE resting.book_id = instrument.book_id AND resting.instrument_id = instrument.instrument_id
-               AND resting.side = 'sell' AND resting.status = 'resting'
-             ORDER BY resting.price, resting.sequence LIMIT 1
-           ) AS ask ON true
+           CROSS JOIN LATERAL (
+             SELECT coalesce(json_agg(json_build_object('price', price::text, 'remainingLots', remaining_lots::text)
+               ORDER BY price DESC), '[]'::json) AS levels
+             FROM (
+               SELECT price, remaining_lots FROM economy.spot_price_level
+               WHERE book_id = instrument.book_id AND instrument_id = instrument.instrument_id AND side = 'buy'
+               ORDER BY price DESC LIMIT $3
+             ) AS top_bids
+           ) AS bid
+           CROSS JOIN LATERAL (
+             SELECT coalesce(json_agg(json_build_object('price', price::text, 'remainingLots', remaining_lots::text)
+               ORDER BY price), '[]'::json) AS levels
+             FROM (
+               SELECT price, remaining_lots FROM economy.spot_price_level
+               WHERE book_id = instrument.book_id AND instrument_id = instrument.instrument_id AND side = 'sell'
+               ORDER BY price LIMIT $3
+             ) AS top_asks
+           ) AS ask
            LEFT JOIN LATERAL (
              SELECT ${settledTradeColumns} FROM economy.spot_fill AS settled
              WHERE settled.book_id = instrument.book_id AND settled.instrument_id = instrument.instrument_id
@@ -367,9 +374,12 @@ export function createSpotStore(database: EconomyDatabase, bookId: string) {
              ORDER BY settled.settled_at DESC, settled.fill_id DESC LIMIT 1
            ) AS trade ON true
            WHERE instrument.book_id = $1 AND instrument.instrument_id = $2`,
-          [bookId, instrumentId],
+          [bookId, instrumentId, SPOT_DEPTH_LEVEL_LIMIT],
         );
-        return rows[0] ? ok(rows[0]) : failure('not_found');
+        const quote = rows[0];
+        return quote
+          ? ok({ ...quote, bestBid: quote.bids[0]?.price ?? null, bestAsk: quote.asks[0]?.price ?? null })
+          : failure('not_found');
       });
     },
 

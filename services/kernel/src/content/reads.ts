@@ -2544,6 +2544,29 @@ export async function readPostMetadata(
   revisionId?: RevisionId,
   retain?: RetainContentRead<NativePostMetadata>,
 ): Promise<Anchored<NativePostMetadata | null>> {
+  return readNativePostMetadata(dependencies, threadId, postId, context, revisionId, false, retain);
+}
+
+/** Current metadata under the same ancestry rules as the thread's reply list. */
+export async function readThreadReplyMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  postId: PostId,
+  context: ReadContext,
+  retain?: RetainContentRead<NativePostMetadata>,
+): Promise<Anchored<NativePostMetadata | null>> {
+  return readNativePostMetadata(dependencies, threadId, postId, context, undefined, true, retain);
+}
+
+async function readNativePostMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  postId: PostId,
+  context: ReadContext,
+  revisionId: RevisionId | undefined,
+  threadReference: boolean,
+  retain?: RetainContentRead<NativePostMetadata>,
+): Promise<Anchored<NativePostMetadata | null>> {
   if (route(postId) !== route(threadId) || (revisionId !== undefined && route(revisionId) !== route(threadId)))
     return snapshot(dependencies, threadId, context, async () => null);
   return withRealmDisclosureScope(
@@ -2557,7 +2580,7 @@ export async function readPostMetadata(
         false,
         undefined,
         undefined,
-        false,
+        threadReference,
         undefined,
         'post',
         retain as unknown as

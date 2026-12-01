@@ -10,6 +10,7 @@ import {
   pageActiveConversationMutes,
   writeConversationMute,
 } from './conversation-mute-store.ts';
+import { isContentUuid } from './contract/vocabulary.ts';
 import { withWritableNoticeRoute } from './notices.ts';
 import { withNoticeInboxReadConnection } from './notice-inbox-read-connection.ts';
 import { ContentNotFoundError, readThread, readThreadOpeningMetadata, type ContentReadDependencies } from './reads.ts';
@@ -150,8 +151,7 @@ export async function listConversationNoticeMutes(
         !decoded.ok ||
         decoded.epoch !== MUTE_CURSOR_EPOCH ||
         decoded.after.length !== 1 ||
-        typeof decoded.after[0] !== 'string' ||
-        routeOf(decoded.after[0]) === null
+        !isContentUuid(decoded.after[0])
       )
         throw new ProblemError('invalid_cursor');
       after = decoded.after[0];
