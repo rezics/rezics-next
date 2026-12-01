@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { fromPlainText } from '@rezics/document';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -15,7 +15,7 @@ import {
   loadContentEdition,
   type ContentEditionState,
 } from '../../../content-editions/edition-model';
-import { ContentEditionPage } from '../../../content-editions/edition-view';
+import { ContentEditionReader } from '../../../content-editions/edition-view';
 import type { DocumentImagePresentation } from '../../../content-editions/edition-media';
 import { AppShell } from '../../../shell/shell';
 import { EditionRoute } from '../../../content-editions/edition-route';
@@ -134,78 +134,7 @@ async function readExample(state: EditionExampleState): Promise<ContentEditionSt
   });
 }
 
-function PatternExample({ state, recoverOnRetry }: { state: EditionExampleState; recoverOnRetry: boolean }) {
-  const [page, setPage] = useState<ContentEditionState>({ state: 'loading' });
-  const [retrying, setRetrying] = useState(false);
-  const generation = useRef(0);
-  async function read(next: EditionExampleState, initial = false) {
-    const request = ++generation.current;
-    if (initial) setPage({ state: 'loading' });
-    setRetrying(!initial);
-    const fresh = await readExample(next);
-    if (request === generation.current) {
-      setPage(fresh);
-      setRetrying(false);
-    }
-  }
-  useEffect(() => {
-    void read(state, true);
-    return () => {
-      generation.current += 1;
-    };
-  }, [state]);
-  const view = (
-    <ContentEditionPage
-      editionId={editionId}
-      page={page}
-      retrying={retrying}
-      onRetry={() => {
-        void read(recoverOnRetry ? 'published' : state);
-      }}
-    />
-  );
-  return <div className="p-4 sm:p-8">{view}</div>;
-}
-
-/** The actual served route component runs against an isolated fixture loader, with the real shell and retry. */
-function RouteExample({ state, recoverOnRetry }: { state: EditionExampleState; recoverOnRetry: boolean }) {
-  const url = localizeUrl(new URL(`/editions/${editionId}`, 'https://site.example'));
-  const entry = url.pathname;
-  setStoryRequestContext({ visitor: 'Signed In', url: entry });
-  const { router, queryClient } = useMemo(() => {
-    const queryClient = new QueryClient();
-    const root = createRootRoute({
-      component: () => (
-        <AppShell>
-          <Outlet />
-        </AppShell>
-      ),
-    });
-    let reads = 0;
-    const edition = createRoute({
-      getParentRoute: () => root,
-      path: '/editions/$id',
-      staleTime: 0,
-      gcTime: 0,
-      pendingMs: 0,
-      loader: () => readExample(reads++ > 0 && recoverOnRetry ? 'published' : state),
-      component: EditionRoute,
-    });
-    const router = createRouter({
-      routeTree: root.addChildren([edition]),
-      history: createMemoryHistory({ initialEntries: [entry] }),
-      context: { queryClient, credentialMode: 'session' },
-      rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
-    });
-    return { router, queryClient };
-  }, [entry, state, recoverOnRetry]);
-  return (
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  );
-}
-
+/** Both presentations mount the served reader route with one isolated fixture loader and retry. */
 export function ContentEditionExample({
   state = 'published',
   shell = false,
@@ -216,10 +145,46 @@ export function ContentEditionExample({
   /** Only the explicitly constructed recovery transition changes its source response after retry. */
   recoverOnRetry?: boolean;
 }) {
-  return shell ? (
-    <RouteExample state={state} recoverOnRetry={recoverOnRetry} />
-  ) : (
-    <PatternExample state={state} recoverOnRetry={recoverOnRetry} />
+  const url = localizeUrl(new URL(`/editions/${editionId}`, 'https://site.example'));
+  const entry = url.pathname;
+  setStoryRequestContext({ visitor: 'Signed In', url: entry });
+  const { router, queryClient } = useMemo(() => {
+    const queryClient = new QueryClient();
+    const root = createRootRoute({
+      component: () =>
+        shell ? (
+          <AppShell>
+            <Outlet />
+          </AppShell>
+        ) : (
+          <div className="p-4 sm:p-8">
+            <Outlet />
+          </div>
+        ),
+    });
+    let reads = 0;
+    const edition = createRoute({
+      getParentRoute: () => root,
+      path: '/editions/$id',
+      staleTime: 0,
+      gcTime: 0,
+      pendingMs: 0,
+      loader: () => readExample(reads++ > 0 && recoverOnRetry ? 'published' : state),
+      pendingComponent: () => <ContentEditionReader editionId={editionId} page={{ state: 'loading' }} />,
+      component: EditionRoute,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([edition]),
+      history: createMemoryHistory({ initialEntries: [entry] }),
+      context: { queryClient, credentialMode: 'session' },
+      rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
+    });
+    return { router, queryClient };
+  }, [entry, state, recoverOnRetry, shell]);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   );
 }
 
