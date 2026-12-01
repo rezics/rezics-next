@@ -6,7 +6,8 @@ import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
-import { hostedBookHref, type HostedBookVisitInput } from './address';
+import { parseSearch } from '../../router-search';
+import { hostedBookHref, hostedBookVisitSchema, type HostedBookVisitInput } from './address';
 import { deviceCheckpointResponseSchema, type CheckpointAddress, type DeviceCheckpoint } from './checkpoint-api';
 import type { CheckpointPosition } from './checkpoint-position';
 import { HostedBookReader } from './hosted-book-reader';
@@ -87,6 +88,41 @@ export function offlineChapterSelection(input: HostedBookVisitInput): ExactChapt
 export function offlineChapterHref(input: HostedBookVisitInput): string | undefined {
   const selection = offlineChapterSelection(input);
   if (selection) return hostedBookHref(input.catalogueId, input.locale, selection);
+}
+
+const downloadedChapterSchema = v.strictObject({
+  href: v.pipe(v.string(), v.maxLength(1024)),
+  publicationTitle: v.pipe(v.string(), v.minLength(1), v.maxLength(512)),
+  chapterTitle: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
+});
+const downloadedChaptersSchema = v.strictObject({
+  chapters: v.pipe(v.array(downloadedChapterSchema), v.maxLength(8)),
+});
+export type DownloadedChapter = v.InferOutput<typeof downloadedChapterSchema>;
+
+function isExactDownloadHref(href: string) {
+  const query = href.indexOf('?');
+  if (query < 0) return false;
+  const path = /^\/([^/]+)\/books\/([^/]+)\/read$/.exec(href.slice(0, query));
+  if (!path) return false;
+  const visit = v.safeParse(hostedBookVisitSchema, {
+    locale: path[1],
+    catalogueId: path[2],
+    search: parseSearch(href.slice(query)),
+  });
+  return visit.success && offlineChapterHref(visit.output) === href;
+}
+
+export function readDownloadedChapters(value: unknown): DownloadedChapter[] | undefined {
+  const result = v.safeParse(downloadedChaptersSchema, value, { abortEarly: true, abortPipeEarly: true });
+  if (!result.success) return;
+  const { chapters } = result.output;
+  const addresses = new Set<string>();
+  for (const { href } of chapters) {
+    if (addresses.has(href) || !isExactDownloadHref(href)) return;
+    addresses.add(href);
+  }
+  return chapters;
 }
 
 export function bridgeForNativeHost(): NativeOfflineBookBridge | undefined {
@@ -181,21 +217,34 @@ export async function loadOfflineBookVisit(
 
 /** Download only the independently offered exact chapter, on explicit action in the native host. */
 export function NativeBookDownload({ href, locale }: { href: string; locale: Locale }) {
-  const [status, setStatus] = useState<'offered' | 'saving' | 'saved' | 'error'>();
+  const [status, setStatus] = useState<'saving' | 'error'>();
+  const [saved, setSaved] = useState<boolean>();
+  const [offered, setOffered] = useState(false);
   const lifetime = useRef<AbortSignal | null>(null);
   const offer = '/api/book-offline-offer?' + new URLSearchParams({ href });
   useEffect(() => {
-    if (typeof bridgeForNativeHost()?.storeExactChapter !== 'function') return;
+    const bridge = bridgeForNativeHost();
+    if (typeof bridge?.storeExactChapter !== 'function') return;
     const controller = new AbortController();
     lifetime.current = controller.signal;
     const stop = subscribeOfflineBookChanges((change) => {
-      if (change.kind === 'removed' && change.href === href)
-        setStatus((current) => (current === 'saved' ? 'offered' : current));
+      if (change.href === href) setSaved(change.kind === 'saved');
     });
+    const list = bridge.listExactChapters?.bind(bridge);
+    if (list) {
+      const found = (matches: boolean) => {
+        if (!controller.signal.aborted) setSaved((current) => current ?? matches);
+      };
+      void readWithin(list, controller.signal, 5_000)
+        .then((value) => found(readDownloadedChapters(value)?.some((chapter) => chapter.href === href) ?? false))
+        .catch(() => found(false));
+    } else {
+      setSaved(false);
+    }
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)]);
     void fetch(offer, { method: 'HEAD', credentials: 'omit', redirect: 'error', signal })
       .then((response) => {
-        if (response.status === 204 && !signal.aborted) setStatus('offered');
+        if (response.status === 204 && !signal.aborted) setOffered(true);
       })
       .catch(() => {});
     return () => {
@@ -203,12 +252,12 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
       stop();
     };
   }, [href, offer]);
-  if (!status) return null;
+  if (!saved && (!offered || saved === undefined)) return null;
 
   async function download() {
     const bridge = bridgeForNativeHost();
     const current = lifetime.current;
-    if (!bridge?.storeExactChapter || !current || current.aborted || status === 'saving' || status === 'saved') return;
+    if (!bridge?.storeExactChapter || !current || current.aborted || status === 'saving' || saved || !offered) return;
     setStatus('saving');
     const signal = AbortSignal.any([current, AbortSignal.timeout(15_000)]);
     try {
@@ -223,7 +272,7 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
       if (!exact) throw new Error('Offline chapter does not match the active reading');
       await bridge.storeExactChapter({ href, manifest });
       notifyOfflineBookChange({ kind: 'saved', href });
-      if (!current.aborted) setStatus('saved');
+      if (!current.aborted) setStatus(undefined);
     } catch {
       if (!current.aborted) setStatus('error');
     }
@@ -232,7 +281,7 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
   const options = { locale };
   return (
     <div className="mx-auto flex max-w-[52rem] flex-wrap items-center gap-2 px-4 pt-4 sm:px-8">
-      {status !== 'saved' ? (
+      {!saved ? (
         <Button variant="outline" disabled={status === 'saving'} onClick={() => void download()}>
           {status === 'saving'
             ? m.book_reader_offline_saving({}, options)
@@ -241,7 +290,7 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
       ) : (
         <p role="status">{m.book_reader_offline_saved({}, options)}</p>
       )}
-      {status === 'error' ? <p role="status">{m.book_reader_unavailable({}, options)}</p> : null}
+      {!saved && status === 'error' ? <p role="status">{m.book_reader_unavailable({}, options)}</p> : null}
     </div>
   );
 }

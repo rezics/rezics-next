@@ -79,7 +79,7 @@ nativeTest(
       const body = page.locator('article.book-reading-display').getByText(fixture.chapterText, { exact: true });
       await body.waitFor({ state: 'visible' });
       expect(await page.locator('[data-slot="downloaded-book-chapter"]').count()).toBe(0);
-      expect(bridgeCalls).toEqual([]);
+      expect(bridgeCalls.filter(({ operation }) => operation !== 'list')).toEqual([]);
       const library = page.locator('[data-slot="downloaded-chapters"]');
       const summary = library.locator('summary', { hasText: 'Downloaded chapters' });
       const empty = library.getByText('No chapters downloaded on this device.', { exact: true });
