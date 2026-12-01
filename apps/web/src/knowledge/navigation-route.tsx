@@ -154,6 +154,12 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
   const attached = subjectId !== undefined;
   if (attached && (session.state !== 'signed-in' || !viewer || !isKnowledgeId(subjectId))) return null;
   const renameCurrent = metadata === 'available' && rename === 'available' ? operations.current : undefined;
+  const canStartDocument =
+    !attached &&
+    notebookId === undefined &&
+    access === 'available' &&
+    canCreateChild &&
+    (create === 'available' || outline === 'available');
   const notebookActions =
     !attached && notebookId && access === 'available' && (renameCurrent || trashOperations) ? (
       <div className="min-w-0 space-y-3">
@@ -202,7 +208,15 @@ export function KnowledgeNavigationRoute({ notebookId, subjectId }: { notebookId
       access={access}
       operations={operations}
       embedded={attached}
-      notebookActions={notebookActions}
+      actions={
+        canStartDocument ? (
+          <Link to="/knowledge/new" preload={false} className={knowledgeLink}>
+            {m.knowledge_private_create_kind({}, { locale })}
+          </Link>
+        ) : (
+          notebookActions
+        )
+      }
       returning={attached ? undefined : returning}
       retryAccess={() => {
         void client.invalidateQueries({ queryKey: ['session'], exact: true });

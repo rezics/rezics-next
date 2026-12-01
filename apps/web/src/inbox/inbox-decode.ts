@@ -384,6 +384,20 @@ export function isInboxSelection(value: unknown): value is InboxSelection {
   return value === 'all' || value === 'unread';
 }
 
+/** The address selects a window. The native read still admits the cursor for the current viewer and filters. */
+export function inboxPageSearch({ selection, kind, cursor }: Record<string, unknown>) {
+  const selected = isInboxSelection(selection) ? selection : DEFAULT_INBOX_SELECTION;
+  const validFilters =
+    (selection === undefined || selected === selection) && (kind === undefined || kind === 'mention');
+  return {
+    selection: selected,
+    ...(kind === 'mention' ? { kind: 'mention' as const } : {}),
+    ...(validFilters && typeof cursor === 'string' && cursor.length > 0 && cursor.length <= MAX_INBOX_CURSOR_LENGTH
+      ? { cursor }
+      : {}),
+  };
+}
+
 function validPageViewer(value: unknown, accountId?: string): value is InboxPageViewer {
   return (
     isRecord(value) &&

@@ -2,17 +2,20 @@ import { createFileRoute, useRouterState } from '@tanstack/react-router';
 import { createInboxShellPort, InboxPageView, InboxShellProvider, setInboxResponsePolicy } from '../inbox';
 import { InboxAchievementNotices } from '../features/achievement-live/projections';
 import { inboxContent } from '../inbox/adapters/presentation';
+import { inboxPageSearch } from '../inbox/inbox-decode';
 import { m } from '../paraglide/messages.js';
 
 const inboxShell = createInboxShellPort();
 
 export const Route = createFileRoute('/inbox')({
+  validateSearch: inboxPageSearch,
   loader: () => setInboxResponsePolicy(),
   head: () => ({ meta: [{ title: m.inbox_heading() }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: InboxRoutePage,
 });
 
 function InboxRoutePage() {
+  const initialAddress = Route.useSearch();
   const historyKey = useRouterState({
     select: (state) => {
       const routeState = state.location.state as { key?: unknown; __TSR_key?: unknown };
@@ -22,7 +25,12 @@ function InboxRoutePage() {
   });
   return (
     <InboxShellProvider port={inboxShell}>
-      <InboxPageView historyKey={historyKey} content={inboxContent} additionalNotices={<InboxAchievementNotices />} />
+      <InboxPageView
+        historyKey={historyKey}
+        initialAddress={initialAddress}
+        content={inboxContent}
+        additionalNotices={<InboxAchievementNotices />}
+      />
     </InboxShellProvider>
   );
 }

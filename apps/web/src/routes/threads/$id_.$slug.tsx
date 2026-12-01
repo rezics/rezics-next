@@ -641,8 +641,7 @@ function ThreadPage() {
       if (mode === 'anonymous') rememberThreadSlug(updated.thread.id, updated.thread.title);
       if (!publicationCurrent()) throw new Error('Thread reader changed');
       const destinationLocation = deLocalizeUrl(new URL(destination, window.location.origin));
-      const currentLocation = deLocalizeUrl(new URL(location.pathname + location.search, window.location.origin));
-      if (destinationLocation.pathname !== currentLocation.pathname) {
+      if (destinationLocation.pathname !== location.pathname) {
         operation.navigationPath = destinationLocation.pathname;
         await router.navigate({
           to: `${destinationLocation.pathname}${destinationLocation.search}${destinationLocation.hash}`,

@@ -16,4 +16,9 @@ WHERE (n.partition_no,n.transaction_id)=(i.home,i.transaction_id)
     WHERE (r.partition_no,r.job_id,r.job_epoch,r.generation)=(i.home,i.job_id,i.job_epoch,i.generation)
     ORDER BY r.sequence DESC LIMIT 1
   ),0)
+  AND NOT EXISTS (
+    SELECT 1 FROM library.identity_epoch_tombstone_ticket t
+    WHERE (t.partition_no,t.job_id,t.job_epoch,t.generation,t.sequence)
+      =(i.home,i.job_id,i.job_epoch,i.generation,i.sequence)
+  )
 RETURNING transaction_id;

@@ -1,0 +1,87 @@
+.zone-sample[data-sample-zone='books'] .zone-discovery-slide-info .zone-sample-art,
+.zone-sample[data-sample-zone='books'] .zone-discovery-daily .zone-sample-art {
+  aspect-ratio: 5 / 7;
+  border-radius: 0.375rem;
+}
+
+.zone-sample[data-sample-zone='books'] .zone-discovery-slide-info .zone-sample-art {
+  width: clamp(3.75rem, 6.5cqi, 6rem);
+}
+
+.books-home-topics,
+.books-home-selection,
+.books-home-reading {
+  display: grid;
+  min-width: 0;
+  gap: clamp(0.85rem, 2.4cqi, 1.65rem);
+}
+
+.books-home-topics {
+  padding-block: 0.9rem;
+  border-block: 1px solid var(--border);
+}
+
+.books-home-topics h2,
+.books-home-reading h2 {
+  font-size: clamp(1.15rem, 2.4cqi, 1.65rem);
+  font-weight: 725;
+  letter-spacing: -0.025em;
+}
+
+.books-home-topics a {
+  padding-inline: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 99rem;
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+
+.books-home-selection {
+  align-items: center;
+  padding: clamp(1rem, 3cqi, 2rem);
+  border-radius: 0.9rem;
+  background: color-mix(in oklab, var(--background) 84%, #ac8153);
+}
+
+.dark .books-home-selection {
+  background: color-mix(in oklab, var(--background) 87%, #ac8153);
+}
+
+.books-home-selection h2 {
+  max-width: 18ch;
+  font-family: var(--font-serif);
+  font-size: clamp(1.65rem, 3.4cqi, 2.4rem);
+  font-weight: 650;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.books-home-selection p,
+.books-home-guide p {
+  max-width: 45ch;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+.books-home-guide {
+  align-self: start;
+  border-inline-start: 0.25rem solid var(--sample-accent);
+  padding: 0.8rem 1rem;
+  background: var(--muted);
+}
+
+@container (min-width: 42rem) {
+  .books-home-topics {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .books-home-selection {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr);
+  }
+
+  .books-home-reading {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
