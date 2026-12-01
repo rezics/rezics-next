@@ -66,8 +66,11 @@ Development publishes at [storybook.rezics.com](https://storybook.rezics.com). F
 ## Continuous development checks
 
 The [dev verifier](../../tools/goal/README.md#development-verification) selects checks for a captured `dev` head
-and coalesces new heads into the next round. Check boot first. Route boot failures for urgent owner repair.
-Independent checks and landings continue. Carry applicable evidence forward to release.
+and coalesces new heads into the next round. Parallel source assignments hand off checks to integration. Integrate
+related changes, then run each needed check once on their combined revision. Run scheduled checks serially with
+`policy.verifier.concurrency` set to `1`. Choose the smallest check that answers a remaining question and reuse
+applicable evidence. When implementation needs a focused diagnostic, schedule it through the same queue.
+Check boot first and route boot failures for urgent owner repair. Source landings continue during verification.
 
 ## Web release qualification
 
