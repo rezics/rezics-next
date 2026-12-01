@@ -13,7 +13,7 @@ import { nativeTypeListPage, type NativeTypeListPage } from './type-list-page-ad
 import { subjectHref } from '../../subject/subject-href';
 import { admittedCatalogueWorkId } from '../feed/home-work-library/contract';
 import { HomeWorkLibraryAction, useHomeWorkLibraryEnabled } from '../feed/home-work-library/view';
-import { ResultEmptyState } from '../../search/result-empty-state';
+import { PublicResultWindow } from '../../search/public-result-window';
 
 export const TypeListContext = createContext<{
   target?: TypeListTarget;
@@ -241,24 +241,29 @@ function TypeListWindow({
 }) {
   const options = { locale: presentation.value.locale as never };
   return (
-    <>
-      {presentation.items.length ? (
-        <CoverList
-          {...presentation}
-          memberCatalogue={Object.fromEntries(page.subjects.map((hit) => [hit.id, hit.catalogue]))}
-        />
-      ) : (
-        <ResultEmptyState
-          locale={presentation.value.locale}
-          headingLevel={presentation.preview ? 3 : 2}
-          continuation={!!nextHref}
-        />
-      )}
-      {nextHref && (
-        <a data-slot="next-page" href={nextHref} className={controlClass}>
-          {m.library_more({}, options)}
-        </a>
-      )}
-    </>
+    <PublicResultWindow
+      locale={presentation.value.locale}
+      headingLevel={presentation.preview ? 3 : 2}
+      state={
+        presentation.items.length
+          ? {
+              kind: 'results',
+              rows: (
+                <CoverList
+                  {...presentation}
+                  memberCatalogue={Object.fromEntries(page.subjects.map((hit) => [hit.id, hit.catalogue]))}
+                />
+              ),
+            }
+          : { kind: nextHref ? 'sparse' : 'empty' }
+      }
+      navigation={
+        nextHref && (
+          <a data-slot="next-page" href={nextHref} className={controlClass}>
+            {m.library_more({}, options)}
+          </a>
+        )
+      }
+    />
   );
 }
