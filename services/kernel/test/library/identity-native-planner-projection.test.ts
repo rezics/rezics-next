@@ -12,9 +12,12 @@ import { libraryIdentityNativeOperationFootprint } from '../../src/library/ident
 import { sql as compiledJobSQL } from '../../src/library/identity-native-planner-job.sql';
 import { sql as compiledPlanSQL } from '../../src/library/identity-native-planner-read.sql';
 import {
+  LIBRARY_IDENTITY_SELECTED_STATEMENTS,
+  libraryIdentityBoundedEffectPageSQL,
   libraryIdentityBoundedJobSQL,
   libraryIdentityBoundedPlanSQL,
 } from '../../src/library/identity-native-planner-projection.ts';
+import { libraryIdentitySQL } from '../../src/library/identity-native-planner-statements.ts';
 
 test('native planner projections are owned by the Reylo SQL statements', () => {
   expect(libraryIdentityBoundedPlanSQL()).toBe(compiledPlanSQL);
@@ -22,6 +25,16 @@ test('native planner projections are owned by the Reylo SQL statements', () => {
   expect(compiledPlanSQL).toMatch(/\bprojection_valid\b/i);
   expect(compiledPlanSQL).toMatch(/\bbounds\.old_state_valid\b/i);
   expect(compiledJobSQL).toMatch(/\bscope_digest\b/i);
+});
+
+test('the bounded effect page preserves the literal end anchor and paging SQL', () => {
+  const projection =
+    "SELECT CASE WHEN effect_key ~ '^library-native:[0-9a-f]{64}$' THEN effect_key ELSE NULL END AS effect_key,";
+  expect(libraryIdentityBoundedEffectPageSQL).toBe(
+    projection + libraryIdentitySQL.effectPage.slice('SELECT effect_key,'.length),
+  );
+  const { sql, values } = LIBRARY_IDENTITY_SELECTED_STATEMENTS().page;
+  expect(libraryIdentityNativeOperationFootprint(sql, values)).toMatchObject({ statements: 1, candidateKeys: 1 });
 });
 
 test('ordinary Library identity funds only the admitted compiled Core command controls', () => {

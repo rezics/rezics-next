@@ -65,7 +65,7 @@ function projectNativeSQL(sql: string, projections: readonly (readonly [string, 
     const at = projected.indexOf(selected);
     if (at === -1 || projected.indexOf(selected, at + selected.length) !== -1)
       throw new Error(`Native Library projection requires exactly one ${selected}`);
-    projected = projected.replace(selected, bounded);
+    projected = projected.replace(selected, () => bounded);
   }
   return projected;
 }
