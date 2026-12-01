@@ -551,6 +551,13 @@ closing day descending, then loan ID. A void advances the generation before the 
 Listing captures the supplied token before awaiting and revalidates the
 same generation at each mounted presentation read; changed generations retain the existing stale-cursor behavior.
 
+The exact mounted Loan read uses the existing loan point plan for each of two observations, with owner admission
+in both bounded read transactions. Each SQL leaf charges at most two native rows and point seeks, including the
+Copy join, and one statement with the frozen routed Loan and account operands. The request uses the existing work
+seam once. Person and Copy presentation receive one selected Loan, then the same exact Loan and Copy revision
+and source are rechecked under the original deadline. The point path performs zero generation or page seeks,
+and creates zero receipts, mutations or events.
+
 The surrounding journey keeps its current owners: account/action/group and Entry admission, original/current
 Library profile/source and copy revision evidence, Person mapping-before/after plus summary disclosure, command
 receipt lookup/write/replay, partition/floor/epoch, Shelf effects, History/outbox events, native transaction,

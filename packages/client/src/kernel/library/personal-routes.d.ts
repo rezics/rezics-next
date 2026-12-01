@@ -2,7 +2,7 @@ import type { ShelfTitleSource } from './shelf-title-source.ts';
 import type { TSchema } from 'typebox';
 import type { Pool } from 'pg';
 import { type KernelClock } from '../clock.ts';
-import type { Access, Actor } from '../request/access.ts';
+import type { Access, AccountActor, Actor } from '../request/access.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { type LoanHttpWorkOwner } from './loan-operation-bounds.ts';
@@ -11616,6 +11616,212 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
     v1: {
         "copy-loans": {
             ":loanId": {
+                get: {
+                    body: unknown;
+                    params: {
+                        loanId: string;
+                    };
+                    query: object;
+                    headers: unknown;
+                    response: {
+                        200: {
+                            item: {
+                                loan: {
+                                    id: string;
+                                    copyId: string;
+                                    direction: "borrowed" | "lent";
+                                    counterparty: {
+                                        kind: "name";
+                                        name: string;
+                                    } | {
+                                        kind: "person";
+                                        state: "available";
+                                        personId: string;
+                                        displayName: string;
+                                    } | {
+                                        kind: "person";
+                                        state: "concealed";
+                                    };
+                                    startedOn: string;
+                                    dueOn: string | null;
+                                    returnedOn: string | null;
+                                    voidedOn?: string;
+                                    revision: number;
+                                    state: "due" | "overdue" | "returned" | "undated" | "voided";
+                                    viewer: {
+                                        state: "owner";
+                                    };
+                                    actions: {
+                                        extend: {
+                                            allowed: boolean;
+                                            reason: "copy_unavailable" | "returned" | "voided" | null;
+                                        };
+                                        return: {
+                                            allowed: boolean;
+                                            reason: "copy_unavailable" | "returned" | "voided" | null;
+                                        };
+                                        void?: {
+                                            allowed: boolean;
+                                            reason: "copy_unavailable" | "returned" | "voided" | null;
+                                        };
+                                    };
+                                };
+                                copy: {
+                                    state: "available" | "deleted" | "missing";
+                                    id: string;
+                                    revision: number | null;
+                                    kind: string | null;
+                                    status: string | null;
+                                    context: {
+                                        state: "available";
+                                        work: {
+                                            id: string;
+                                            labels: Record<string, string>;
+                                        }[];
+                                        facts: Record<string, ({
+                                            kind: "item";
+                                            id: string;
+                                            labels: Record<string, string>;
+                                        } | {
+                                            kind: "time";
+                                            year: number;
+                                            month?: number;
+                                            day?: number;
+                                        } | {
+                                            kind: "quantity";
+                                            amount: number;
+                                            unit: string;
+                                        } | {
+                                            kind: "code";
+                                            value: string;
+                                        })[]>;
+                                    } | {
+                                        state: "unsupported";
+                                        facts: Record<string, ({
+                                            kind: "item";
+                                            id: string;
+                                            labels: Record<string, string>;
+                                        } | {
+                                            kind: "time";
+                                            year: number;
+                                            month?: number;
+                                            day?: number;
+                                        } | {
+                                            kind: "quantity";
+                                            amount: number;
+                                            unit: string;
+                                        } | {
+                                            kind: "code";
+                                            value: string;
+                                        })[]>;
+                                    } | {
+                                        state: "scope";
+                                    } | {
+                                        state: "withheld";
+                                    } | {
+                                        state: "missing";
+                                    } | {
+                                        state: "unavailable";
+                                    };
+                                };
+                            };
+                            boundary: {
+                                calendar: "gregorian";
+                                zone: "UTC";
+                                today: string;
+                            };
+                        };
+                        400: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        401: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        403: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        404: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        409: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        422: Response | {
+                            type: 'validation';
+                            code: 'validation';
+                            title: 'Validation Error';
+                            status: 422;
+                            detail?: string;
+                            on: string;
+                            found?: unknown;
+                            property?: string;
+                            expected?: unknown;
+                            errors?: {
+                                message?: string;
+                                [key: string]: unknown;
+                            }[];
+                        };
+                        503: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                    };
+                    error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        "copy-loans": {
+            ":loanId": {
                 patch: {
                     body: {
                         revision: number;
@@ -12653,7 +12859,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
             deadline: number;
             signal: AbortSignal;
         };
-        readonly actor: import("../request/access.ts").AccountActor | {
+        readonly actor: AccountActor | {
             kind: 'anonymous';
         };
         readonly session: {
@@ -13379,7 +13585,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 deadline: number;
                 signal: AbortSignal;
             };
-            readonly actor: import("../request/access.ts").AccountActor | {
+            readonly actor: AccountActor | {
                 kind: 'anonymous';
             };
             readonly session: {
@@ -13410,7 +13616,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         deadline: number;
         signal: AbortSignal;
     };
-    readonly actor: import("../request/access.ts").AccountActor | {
+    readonly actor: AccountActor | {
         kind: 'anonymous';
     };
     readonly session: {

@@ -50,7 +50,12 @@ has no retained exception. Work progress is cleared once the owner verifies both
 absent. Account erasure completes only after the registered durable locator's effect returns.
 
 The participant page presents progress and expands proof/corrections on desktop and phone. Profile shows
-only selected badge labels. Inbox has a separate private achievements section. The operator's dedicated
+only selected badge labels. Inbox has a separate private achievements section. Each notice opens a point read of the recipient's
+selected award at its original definition version. The link binds an opaque receipt to that award and
+the current authenticated account. The read uses the same trial and self authority, and rechecks
+authority before returning. It returns the frozen contribution references and occurrence times, including
+after source withdrawal, without reading current Content. Clearing the Inbox selection or revoking the
+award makes that link unavailable. The member history continues to follow its own disclosure rules. The operator's dedicated
 page uses the same single-column workflow at narrow widths: create a draft, preview a specific account,
 publish or retire a version, and append an award correction with a reason.
 
