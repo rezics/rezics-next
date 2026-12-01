@@ -35,11 +35,14 @@ test('A contributor can choose the exact current value and open its correction w
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { withPageVisitHost } = await import('./helpers/subject-render');
   const { SubjectFacts } = await import('../src/features/catalogue/subject-facts-view');
   const { RecipeEditor } = await import('../src/features/catalogue/recipe-editor-view');
   const { identifiersProfileFixture, identifiersCitation } =
     await import('../src/kernel/fake/catalogue-identifiers-profile');
   const { recipeFixture, recipeExample, recipeId } = await import('../src/kernel/fake/recipe-editor');
+  const BoundSubjectFacts = withPageVisitHost(SubjectFacts);
+  const BoundRecipeEditor = withPageVisitHost(RecipeEditor);
   const { statementInput } = await import('../src/features/catalogue/statement-editor');
   const { m } = await import('../src/paraglide/messages.js');
   const container = window.document.createElement('main') as HTMLElement;
@@ -69,7 +72,7 @@ test('A contributor can choose the exact current value and open its correction w
     expect(read.ok).toBe(true);
     await act(async () =>
       root.render(
-        h(SubjectFacts, {
+        h(BoundSubjectFacts, {
           initial: read,
           locale: 'en',
           transport: facts.transport,
@@ -128,7 +131,7 @@ test('A contributor can choose the exact current value and open its correction w
         h(
           QueryClientProvider,
           { client },
-          h(RecipeEditor, {
+          h(BoundRecipeEditor, {
             id: recipeId,
             locale: 'en',
             session: 'signed-in',

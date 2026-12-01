@@ -1,13 +1,14 @@
 import { flushSync } from 'react-dom';
 import { rememberTransferReturn, type TransferReturnEntry } from './operator-transfer-return';
 import { OperatorTransferReturnView } from './operator-transfer-return-view';
-import { useBlocker, useRouter } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { AuthButton as Button } from './button';
 import { AuthPage } from './frame';
+import { AuthValidatedDeparture } from './auth-native-departure-dialog';
 import { ErrorAlert } from './alert';
 import { PasswordInput } from './password-input';
 import { loadAccountSession, type AccountSessionResult } from './account-operations';
@@ -45,72 +46,6 @@ import {
   type TransferRecoveryKind,
 } from './operator-transfer-recovery';
 import { OperatorTransferRecoveryView } from './operator-transfer-recovery-view';
-
-// The transfer page alone owns this guard; standalone fixtures need no router.
-function TransferDeparture({
-  work,
-  validate,
-  retire,
-}: {
-  work: () => boolean;
-  validate: () => Promise<void>;
-  retire: () => void;
-}) {
-  const blocker = useBlocker({
-    shouldBlockFn: async () => {
-      await validate();
-      return work();
-    },
-    enableBeforeUnload: work,
-    withResolver: true,
-  });
-  const dialog = useRef<HTMLDialogElement>(null);
-  const stay = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (blocker.status !== 'blocked') return;
-    if (!work()) {
-      blocker.proceed();
-      return;
-    }
-    const previous = document.activeElement as HTMLElement | null;
-    const modal = dialog.current!;
-    modal.showModal();
-    stay.current?.focus();
-    return () => {
-      modal.close();
-      if (previous?.isConnected) previous.focus();
-      else document.getElementById('transfer-notice')?.focus();
-    };
-  }, [blocker.status, work]);
-  return blocker.status === 'blocked' ? (
-    <dialog
-      ref={dialog}
-      aria-labelledby="transfer-departure-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        blocker.reset();
-      }}
-    >
-      <h2 id="transfer-departure-title">{m.auth_transfer_departure_heading()}</h2>
-      <p>{m.auth_transfer_departure_description()}</p>
-      <p>{m.auth_account_operation_leave_notice()}</p>
-      <div className="flex gap-3">
-        <Button ref={stay} type="button" onClick={() => blocker.reset()}>
-          {m.auth_organization_departure_stay()}
-        </Button>
-        <Button
-          type="button"
-          onClick={() => {
-            retire();
-            blocker.proceed();
-          }}
-        >
-          {m.auth_organization_departure_leave()}
-        </Button>
-      </div>
-    </dialog>
-  ) : null;
-}
 
 function errorMessage(result: TransferFailure): string {
   switch (result.reason) {
@@ -1059,7 +994,21 @@ export function OperatorTransferPage({
 
   return (
     <AuthPage returnToSecurity heading={m.auth_transfer_heading()}>
-      {router ? <TransferDeparture work={protectedWork} validate={validateCaller} retire={retire} /> : null}
+      {router ? (
+        <AuthValidatedDeparture
+          hasWork={protectedWork}
+          validate={validateCaller}
+          retire={retire}
+          focusFallback={() => notice.current?.focus()}
+          title={m.auth_transfer_departure_heading()}
+          description={
+            <>
+              <p>{m.auth_transfer_departure_description()}</p>
+              <p>{m.auth_account_operation_leave_notice()}</p>
+            </>
+          }
+        />
+      ) : null}
       <div className="auth-login-form min-w-0 text-start wrap-anywhere">
         <OperatorTransferReturnView
           entries={history}
