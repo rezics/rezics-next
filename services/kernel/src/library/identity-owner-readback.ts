@@ -17,13 +17,17 @@ import {
 import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
 import sealSql from './identity-scope-effects-seal.sql';
 import type { NativeSourceIdentity } from './native-source-custody.ts';
+import { currentOwnerState, readOwnerOriginalTruth } from './owner-index.ts';
 
 type Locator = Readonly<{ original: string; sequence: string; kind: 'entry' | 'clear' }>;
 type Frontier = Readonly<{ canonical: string; original: string }>;
 type Fold = Readonly<{ generation: string; frontier: Frontier; winner: Locator | null; digest: string | null }>;
+type Verification =
+  | Readonly<{ state: 'scanning'; sealTransactionId: string; fold: Fold }>
+  | Readonly<{ state: 'matched'; sealTransactionId: string }>;
 type Readback =
   | Readonly<{ state: 'scanning'; fold?: Fold }>
-  | Readonly<{ state: 'folded'; generation: string; digest: string }>
+  | Readonly<{ state: 'folded'; generation: string; digest: string; verification?: Verification }>
   | Readonly<{ state: 'empty'; generation: string }>;
 type ReadbackProgress = 'idle' | 'progress' | 'blocked';
 
@@ -43,9 +47,25 @@ function finishGroup(fold: Fold): string {
     .digest('hex');
 }
 
-/** One ordinary receiving turn on the exact exhausted manifest. The raw Source seal supplies
- * every original, including unchanged originals and clear-only evidence. A folded digest is a retained
- * comparison operand. Canonical publication and the fixed participant still require independent proof.
+function advanceFold(generation: string, previous: Fold | undefined, frontier: Frontier, current: Locator | null) {
+  const groupChanged = previous !== undefined && previous.frontier.canonical !== frontier.canonical;
+  const retained = groupChanged ? null : previous?.winner;
+  const winner = newestEntryState([
+    ...(retained ? [stateCandidate(retained)] : []),
+    ...(current ? [stateCandidate(current)] : []),
+  ]);
+  if (winner === 'not_proven') return null;
+  return {
+    generation,
+    frontier,
+    winner: winner?.locator ?? null,
+    digest: groupChanged ? finishGroup(previous) : (previous?.digest ?? null),
+  };
+}
+
+/** One ordinary receiving turn on the exact exhausted manifest, including unchanged and clear-only
+ * originals. A second pass checks the fold against the authoritative owner reader. Both the scan
+ * and its comparison keep the generation private while the remaining publication predicates are open.
  */
 export async function advanceLibraryIdentityOwnerReadback(
   pool: Pool,
@@ -65,7 +85,8 @@ export async function advanceLibraryIdentityOwnerReadback(
       }>(libraryIdentitySQL.nextOwnerReadback, jobArgs)
     ).rows[0];
     if (!target) return noEffect('idle');
-    if (target.owner_readback.state !== 'scanning' || work.available('candidateKeys') < 1) return noEffect('blocked');
+    const readback = target.owner_readback;
+    if (readback.state === 'empty' || work.available('candidateKeys') < 1) return noEffect('blocked');
 
     const source = target.source_identity;
     const key = { job, sourceIdentity: source, scope: target.scope };
@@ -78,72 +99,92 @@ export async function advanceLibraryIdentityOwnerReadback(
       libraryIdentityPlanKey(key) !== target.plan_key
     )
       return noEffect('blocked');
-    const previous = target.owner_readback.fold;
+    const verification = readback.state === 'folded' ? readback.verification : undefined;
+    if (verification?.state === 'matched') return noEffect('idle');
+    const previous = readback.state === 'scanning' ? readback.fold : verification?.fold;
+    const generation = readback.state === 'folded' ? readback.generation : previous?.generation;
     const plan = await readLibraryIdentityPlan(tx, key, true);
     if (
       !plan ||
       plan.state !== 'sealed' ||
+      (generation && generation !== plan.generation) ||
       (previous && previous.generation !== plan.generation) ||
-      !(await currentLibraryIdentityPlan(tx, key, plan, work)) ||
-      (await tx.query(sealSql.sql, [source.route, source.collectionId, plan.plan_key])).rowCount !== 1
+      !(await currentLibraryIdentityPlan(tx, key, plan, work))
     )
       return noEffect('blocked');
+    const [seal] = (
+      await tx.query<{ transactionId: string }>(sealSql.sql, [source.route, source.collectionId, plan.plan_key])
+    ).rows;
+    if (!seal || (verification && verification.sealTransactionId !== seal.transactionId)) return noEffect('blocked');
 
-    const row = (
-      await tx.query<{
-        canonical: string;
-        original: string;
-        live: boolean;
-        sequence: string | null;
-        pinned: boolean;
-        clear_sequence: string | null;
-      }>(libraryIdentitySQL.ownerStatePage, [
-        source.route,
-        source.collectionId,
-        plan.generation,
-        previous?.frontier.canonical ?? null,
-        previous?.frontier.original ?? null,
-        source.accountId,
-      ])
-    ).rows[0];
+    const args = [
+      source.route,
+      source.collectionId,
+      plan.generation,
+      previous?.frontier.canonical ?? null,
+      previous?.frontier.original ?? null,
+    ];
     let next: Readback;
-    if (!row) {
-      next = previous
-        ? { state: 'folded', generation: plan.generation, digest: finishGroup(previous) }
-        : { state: 'empty', generation: plan.generation };
+    if (readback.state === 'folded') {
+      const [row] = (await tx.query<Frontier>(libraryIdentitySQL.ownerVerificationPage, args)).rows;
+      const sealTransactionId = seal.transactionId;
+      if (row) {
+        const truth = await readOwnerOriginalTruth(tx, source.accountId, row.original, { boundedPin: true });
+        const state = currentOwnerState([truth]);
+        if (truth.families.label === null || state.status !== 'complete') return noEffect('blocked');
+        const current = state.state ?? state.clear;
+        const fold = advanceFold(
+          plan.generation,
+          previous,
+          row,
+          current
+            ? {
+                original: current.original,
+                sequence: current.sequence.toString(),
+                kind: state.state ? 'entry' : 'clear',
+              }
+            : null,
+        );
+        if (!fold) return noEffect('blocked');
+        next = { ...readback, verification: { state: 'scanning', sealTransactionId, fold } };
+      } else {
+        if (!previous || finishGroup(previous) !== readback.digest) return noEffect('blocked');
+        next = { ...readback, verification: { state: 'matched', sealTransactionId } };
+      }
     } else {
-      const candidates: (EntryStateCandidate & { locator?: Locator })[] = [];
-      if (row.live)
-        candidates.push({
-          subjectId: row.original,
-          state: 'entry',
-          ownerWriteSeq: row.sequence === null ? null : BigInt(row.sequence),
-          ...(row.sequence !== null && row.pinned
-            ? { locator: { original: row.original, sequence: row.sequence, kind: 'entry' } }
-            : {}),
-        });
-      if (row.clear_sequence !== null)
-        candidates.push(stateCandidate({ original: row.original, sequence: row.clear_sequence, kind: 'clear' }));
-      const current = newestEntryState(candidates);
-      if (current === 'not_proven' || (current && !current.locator)) return noEffect('blocked');
-
-      const groupChanged = previous && previous.frontier.canonical !== row.canonical;
-      const retained = !groupChanged ? previous?.winner : null;
-      const winner = newestEntryState([
-        ...(retained ? [stateCandidate(retained)] : []),
-        ...(current?.locator ? [stateCandidate(current.locator)] : []),
-      ]);
-      if (winner === 'not_proven') return noEffect('blocked');
-
-      next = {
-        state: 'scanning',
-        fold: {
-          generation: plan.generation,
-          frontier: { canonical: row.canonical, original: row.original },
-          winner: winner?.locator ?? null,
-          digest: groupChanged ? finishGroup(previous) : (previous?.digest ?? null),
-        },
-      };
+      const [row] = (
+        await tx.query<
+          Frontier & { live: boolean; sequence: string | null; pinned: boolean; clear_sequence: string | null }
+        >(libraryIdentitySQL.ownerStatePage, [...args, source.accountId])
+      ).rows;
+      if (!row) {
+        next = previous
+          ? { state: 'folded', generation: plan.generation, digest: finishGroup(previous) }
+          : { state: 'empty', generation: plan.generation };
+      } else {
+        const candidates: (EntryStateCandidate & { locator?: Locator })[] = [];
+        if (row.live)
+          candidates.push({
+            subjectId: row.original,
+            state: 'entry',
+            ownerWriteSeq: row.sequence === null ? null : BigInt(row.sequence),
+            ...(row.sequence !== null && row.pinned
+              ? { locator: { original: row.original, sequence: row.sequence, kind: 'entry' } }
+              : {}),
+          });
+        if (row.clear_sequence !== null)
+          candidates.push(stateCandidate({ original: row.original, sequence: row.clear_sequence, kind: 'clear' }));
+        const current = newestEntryState(candidates);
+        if (current === 'not_proven' || (current && !current.locator)) return noEffect('blocked');
+        const fold = advanceFold(
+          plan.generation,
+          previous,
+          { canonical: row.canonical, original: row.original },
+          current?.locator ?? null,
+        );
+        if (!fold) return noEffect('blocked');
+        next = { state: 'scanning', fold };
+      }
     }
 
     const saved = await tx.query(libraryIdentitySQL.advanceOwnerReadback, [
@@ -152,6 +193,7 @@ export async function advanceLibraryIdentityOwnerReadback(
       source.collectionId,
       target.plan_key,
       JSON.stringify(next),
+      JSON.stringify(readback),
     ]);
     if (saved.rowCount !== 1) return noEffect('blocked');
     return {

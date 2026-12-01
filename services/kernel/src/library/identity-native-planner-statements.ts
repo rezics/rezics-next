@@ -80,8 +80,9 @@ export const libraryIdentitySQL = Object.freeze({
         SELECT source_route,source_id,owner_id,plan_key,owner_readback
         FROM library.identity_epoch_participant_scope
         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND exhausted
-          AND owner_readback->>'state'='scanning'
-        ORDER BY source_route,source_id,plan_key LIMIT 1 FOR UPDATE
+          AND owner_readback->>'state' IN ('scanning','folded')
+          AND owner_readback->'verification'->>'state' IS DISTINCT FROM 'matched'
+        ORDER BY owner_readback->>'state' DESC,source_route,source_id,plan_key LIMIT 1 FOR UPDATE
       )
       SELECT s.plan_key,s.owner_readback,p.source_identity,p.scope
       FROM pending s JOIN library.identity_scope_plan p
@@ -108,7 +109,14 @@ export const libraryIdentitySQL = Object.freeze({
       ORDER BY eligible.source_route,eligible.source_id`,
   advanceOwnerReadback: `UPDATE library.identity_epoch_participant_scope SET owner_readback=$7::jsonb
         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5 AND plan_key=$6
-          AND exhausted AND owner_readback->>'state'='scanning' RETURNING plan_key`,
+          AND exhausted AND owner_readback=$8::jsonb RETURNING plan_key`,
+  ownerVerificationPage: `SELECT canonical_subject_id::text AS canonical,stored_subject_id::text AS original
+        FROM library.canonical_source_reference
+        WHERE (route,collection_id,generation)=($1,$2,$3)
+          AND (canonical_subject_id,stored_subject_id)>
+            (COALESCE($4::uuid,'00000000-0000-0000-0000-000000000000'),
+             COALESCE($5::uuid,'00000000-0000-0000-0000-000000000000'))
+        ORDER BY canonical_subject_id,stored_subject_id,driver,fact_id LIMIT 1`,
   ownerStatePage: `WITH next_original AS MATERIALIZED (
         SELECT r.canonical_subject_id AS canonical,r.stored_subject_id AS original
         FROM library.canonical_source_reference r

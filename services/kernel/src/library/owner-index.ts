@@ -300,8 +300,42 @@ export async function readOwnerOriginalPrefix(client: Client, accountId: string,
   return rows.map((row) => row.subjectId);
 }
 
+const ownerOriginalTruthSQL = (
+  pinProjection: string,
+) => `SELECT (EXISTS(SELECT 1 FROM library.entry WHERE route=$1 AND account_id=$2 AND subject_id=$3) OR
+      EXISTS(SELECT 1 FROM library.entry_personal_fact p WHERE p.route=$1 AND p.account_id=$2 AND p.subject_id=$3
+        AND (p.note IS NOT NULL OR p.priority IS NOT NULL OR EXISTS(SELECT 1 FROM library.entry_source_observation o
+          WHERE o.route=p.route AND o.account_id=p.account_id AND o.subject_id=p.subject_id)))) AS entry,
+    EXISTS(SELECT 1 FROM (
+      SELECT x.label_id FROM library.label_assignment x WHERE x.route=$1 AND x.account_id=$2 AND x.subject_id=$3
+        AND x.deleted_at IS NULL AND x.slot_no IS NOT NULL AND x.assignment_id IS NOT NULL
+      -- The reserved-slot range and unique index admit at most 32 candidates, including dormant parents.
+      ORDER BY x.label_id LIMIT 32
+    ) x WHERE EXISTS(SELECT 1 FROM library.personal_label l
+      WHERE l.route=$1 AND l.account_id=$2 AND l.label_id=x.label_id AND l.deleted_at IS NULL)) AS label,
+    EXISTS(SELECT 1 FROM library.label_assignment x WHERE x.route=$1 AND x.account_id=$2 AND x.subject_id=$3
+      AND x.deleted_at IS NULL AND (x.slot_no IS NULL OR x.assignment_id IS NULL)) AS "labelUnready",
+    EXISTS(SELECT 1 FROM library.progress_session WHERE route=$1 AND account_id=$2 AND subject_id=$3 AND state <> 'retired') AS session,
+    EXISTS(SELECT 1 FROM library.copy WHERE route=$1 AND account_id=$2 AND subject_id=$3 AND deletion_id IS NULL) AS copy,
+    e.state, e.owner_write_seq::text AS sequence, ${pinProjection} AS pin,
+    c.owner_write_seq::text AS "clearSequence"
+    FROM (VALUES(1)) anchor(n)
+    LEFT JOIN library.entry e ON e.route=$1 AND e.account_id=$2 AND e.subject_id=$3
+    LEFT JOIN library.entry_clear c ON c.route=$1 AND c.account_id=$2 AND c.subject_id=$3`;
+
+const OWNER_ORIGINAL_TRUTH_SQL = ownerOriginalTruthSQL('e.library_profile_pin');
+/** Private verification requires a wire-bounded pin. A larger live pin remains unproven. */
+export const BOUNDED_OWNER_ORIGINAL_TRUTH_SQL = ownerOriginalTruthSQL(
+  'CASE WHEN octet_length(e.library_profile_pin::text)<=8192 THEN e.library_profile_pin END',
+);
+
 /** Native independent supports. Label parent liveness is checked even if directory cleanup is delayed. */
-export async function readOwnerOriginalTruth(client: Client, accountId: string, original: string) {
+export async function readOwnerOriginalTruth(
+  client: Client,
+  accountId: string,
+  original: string,
+  options?: { readonly boundedPin: true },
+) {
   const { rows } = await client.query<{
     entry: boolean;
     label: boolean;
@@ -312,25 +346,7 @@ export async function readOwnerOriginalTruth(client: Client, accountId: string, 
     sequence: string | null;
     clearSequence: string | null;
     pin: unknown;
-  }>(
-    `SELECT (EXISTS(SELECT 1 FROM library.entry WHERE route=$1 AND account_id=$2 AND subject_id=$3) OR
-      EXISTS(SELECT 1 FROM library.entry_personal_fact p WHERE p.route=$1 AND p.account_id=$2 AND p.subject_id=$3
-        AND (p.note IS NOT NULL OR p.priority IS NOT NULL OR EXISTS(SELECT 1 FROM library.entry_source_observation o
-          WHERE o.route=p.route AND o.account_id=p.account_id AND o.subject_id=p.subject_id)))) AS entry,
-    EXISTS(SELECT 1 FROM library.label_assignment x WHERE x.route=$1 AND x.account_id=$2 AND x.subject_id=$3
-      AND x.deleted_at IS NULL AND x.slot_no IS NOT NULL AND x.assignment_id IS NOT NULL AND EXISTS(SELECT 1 FROM library.personal_label l
-        WHERE l.route=$1 AND l.account_id=$2 AND l.label_id=x.label_id AND l.deleted_at IS NULL)) AS label,
-    EXISTS(SELECT 1 FROM library.label_assignment x WHERE x.route=$1 AND x.account_id=$2 AND x.subject_id=$3
-      AND x.deleted_at IS NULL AND (x.slot_no IS NULL OR x.assignment_id IS NULL)) AS "labelUnready",
-    EXISTS(SELECT 1 FROM library.progress_session WHERE route=$1 AND account_id=$2 AND subject_id=$3 AND state <> 'retired') AS session,
-    EXISTS(SELECT 1 FROM library.copy WHERE route=$1 AND account_id=$2 AND subject_id=$3 AND deletion_id IS NULL) AS copy,
-    e.state, e.owner_write_seq::text AS sequence, e.library_profile_pin AS pin,
-    c.owner_write_seq::text AS "clearSequence"
-    FROM (VALUES(1)) anchor(n)
-    LEFT JOIN library.entry e ON e.route=$1 AND e.account_id=$2 AND e.subject_id=$3
-    LEFT JOIN library.entry_clear c ON c.route=$1 AND c.account_id=$2 AND c.subject_id=$3`,
-    [...key(accountId), original],
-  );
+  }>(options?.boundedPin ? BOUNDED_OWNER_ORIGINAL_TRUTH_SQL : OWNER_ORIGINAL_TRUTH_SQL, [...key(accountId), original]);
   const row = rows[0]!;
   const clear: { clear?: { sequence: bigint } } =
     row.clearSequence == null ? {} : { clear: { sequence: BigInt(row.clearSequence) } };

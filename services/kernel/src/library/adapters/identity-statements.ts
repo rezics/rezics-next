@@ -3,6 +3,7 @@
 import { memoizedValue } from '../../memoized.ts';
 import type { IdentityNativeCatalog, IdentitySqlWork } from '../contract/index.ts';
 import { libraryIdentitySQL } from '../identity-native-planner-statements.ts';
+import { BOUNDED_OWNER_ORIGINAL_TRUTH_SQL } from '../owner-index.ts';
 import plan from '../identity-native-planner-read.sql';
 import job from '../identity-native-planner-job.sql';
 import time from '../../command/time.sql';
@@ -94,9 +95,20 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     receiveScopeCursor: part('receiveScopeCursor', 1, 1, 0, 2304),
     advanceReceiveScope: part('advanceReceiveScope', 2, 3, 0, 128),
     nextReceiveScope: part('nextReceiveScope', 2, 2, 0, 4608, 2),
-    nextOwnerReadback: part('nextOwnerReadback', 2, 2, 0, 4608, 2),
+    nextOwnerReadback: part('nextOwnerReadback', 2, 2, 0, 6144, 2),
     advanceOwnerReadback: part('advanceOwnerReadback', 2, 2, 0, 128),
     ownerStatePage: part('ownerStatePage', 4, 3, 0, 256, 3, { candidateKeys: 1 }),
+    ownerVerificationPage: part('ownerVerificationPage', 1, 1, 0, 128, 1, { candidateKeys: 1 }),
+    // At most 32 reserved labels and 32 exact parents, one indexed legacy-label probe,
+    // and the direct Entry, personal fact, observation, session, copy and clear probes.
+    ownerOriginalTruth: Object.freeze({
+      sql: BOUNDED_OWNER_ORIGINAL_TRUTH_SQL,
+      nativeRows: 144,
+      nativePoints: 72,
+      identityMetadataRows: 0,
+      emptySeeks: 72,
+      resultBytes: 8448,
+    }),
   });
 }
 

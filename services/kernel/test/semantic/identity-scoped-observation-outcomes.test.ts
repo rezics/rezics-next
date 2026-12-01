@@ -247,8 +247,46 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
         .digest('hex'),
     };
     expect((await plan())[0]?.owner_readback).toEqual(readback);
+    // Discard the first verification result. The second turn must resume its saved native cursor.
+    await receive();
+    const verification = (await plan())[0]?.owner_readback.verification;
+    expect(verification).toMatchObject({
+      state: 'scanning',
+      sealTransactionId: expect.any(String),
+      fold: {
+        generation: saved.generation,
+        frontier: { canonical: terminal, original: first },
+        winner: { original: first, sequence: first === terminal ? '2' : '1', kind: 'clear' },
+      },
+    });
+    expect(await receive()).toMatchObject({ state: 'owner-readback-progress' });
+    const compared = (await plan())[0]?.owner_readback;
+    expect(compared.verification).toMatchObject({
+      fold: {
+        frontier: { canonical: terminal, original: second },
+        winner: { original: terminal, sequence: '2', kind: 'clear' },
+      },
+    });
+    const replaceExpectedDigest = async (digest: string) => {
+      const result = await f.pool.query(
+        `UPDATE library.identity_epoch_participant_scope SET owner_readback=jsonb_set(owner_readback,'{digest}',to_jsonb($6::text))
+         WHERE (partition_no, job_id, job_epoch, source_route, source_id)=($1,$2,$3,$4,$5)`,
+        [home, job.jobId, job.epoch.toString(), route, collectionId, digest],
+      );
+      expect(result.rowCount).toBe(1);
+    };
+    await replaceExpectedDigest('0'.repeat(64));
     expect(await receive()).toMatchObject({ state: 'owner-readback-blocked' });
-    expect((await plan())[0]?.owner_readback).toEqual(readback);
+    expect((await plan())[0]?.owner_readback.verification).toEqual(compared.verification);
+    await replaceExpectedDigest(readback.digest);
+    expect(await receive()).toMatchObject({ state: 'owner-readback-progress' });
+    const matched = {
+      ...readback,
+      verification: { state: 'matched', sealTransactionId: verification.sealTransactionId },
+    };
+    expect((await plan())[0]?.owner_readback).toEqual(matched);
+    expect(await receive()).toMatchObject({ state: 'owner-readback-blocked' });
+    expect((await plan())[0]?.owner_readback).toEqual(matched);
     expect(
       (await identityEpochStore().readJob(f.pool, job))?.participants['library-private-follow-counts'],
     ).toBeUndefined();

@@ -1323,7 +1323,7 @@ export async function stepLibraryIdentityEpochWithSource(
       return { state: 'manifest-progress', effectKey: scope.effect?.effectKey ?? null, work: scope.work };
   }
   const status = await source.run(pool, { partition: identityJobPartition(job), deadline }, async (tx) => {
-    const { rows } = await tx.query<{ scopes: boolean; handoffs: boolean; owner_scanning: boolean }>(
+    const { rows } = await tx.query<{ scopes: boolean; handoffs: boolean; owner_readback: boolean }>(
       `SELECT EXISTS (
          SELECT 1 FROM library.identity_epoch_participant_scope
          WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND NOT exhausted
@@ -1333,8 +1333,9 @@ export async function stepLibraryIdentityEpochWithSource(
        ) AS handoffs, CASE WHEN $4::boolean THEN EXISTS (
          SELECT 1 FROM library.identity_epoch_participant_scope
          WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND exhausted
-           AND owner_readback->>'state'='scanning'
-       ) ELSE false END AS owner_scanning`,
+           AND owner_readback->>'state' IN ('scanning','folded')
+           AND owner_readback->'verification'->>'state' IS DISTINCT FROM 'matched'
+       ) ELSE false END AS owner_readback`,
       [identityJobPartition(job), job.jobId, job.epoch.toString(), ordinary],
     );
     return noEffect(rows[0]!);
@@ -1343,7 +1344,7 @@ export async function stepLibraryIdentityEpochWithSource(
   // Follow pages run before canonical and handoff reporting: a blocked or foreign item never stops supported work.
   if (await advanceLibraryIdentityFollowPage(pool, job, deadline, source.run))
     return { state: 'follow-progress', effectKey: null, work: work.receipt() };
-  if (status.value.owner_scanning && (await advanceLibraryIdentityOwnerReadback(pool, job, work)) === 'progress')
+  if (status.value.owner_readback && (await advanceLibraryIdentityOwnerReadback(pool, job, work)) === 'progress')
     return { state: 'owner-readback-progress', effectKey: null, work: work.receipt() };
   const canonical = await advanceLibraryIdentityCanonicalStage(pool, job, source);
   if (canonical === 'progress') return { state: 'canonical-progress', effectKey: null, work: work.receipt() };
