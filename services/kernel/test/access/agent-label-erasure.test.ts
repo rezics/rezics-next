@@ -15,7 +15,11 @@ import {
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { GLOBAL_SUBJECT_CONTEXT } from '../../src/semantic/contract/subject-values.ts';
+import { identityReceiptKey } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { readItemDetails, readLabels } from '../../src/semantic/public-subject-facts.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
+import { discoverSelectedFollowsInSnapshot } from '../../src/semantic/selected-follows-observation.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { runAccountIdentityReversal } from '../support/account-identity-publication.ts';
 import { startAccountIdentityPublication } from '../support/identity-work-process.ts';
@@ -233,7 +237,7 @@ test('all native fence and restoration events are bound to account agent synchro
     expect(ACCOUNT_AGENT_EVENT_TYPES).toContain(`com.rezics.access.${type}.v1`);
 });
 
-test("deleting a verified account reverses the verification and erases the restored node's label while preserving catalogue labels", async () => {
+test('a verified Account reverses and erases its agent label while staged Follows owner coverage is unavailable', async () => {
   const { id: accountId, name } = await seed();
   const catalogueId = newId(route + 32);
   const catalogueLabels = { en: 'Independent catalogue name', ja: 'Catalogue alias' };
@@ -242,9 +246,33 @@ test("deleting a verified account reverses the verification and erases the resto
     routeKey: routeKey.toString('base64url'),
     searchPrefix: `agent-erasure-${randomUUID().slice(0, 8)}-`,
     openSearchUrl: process.env.OPENSEARCH_URL,
+    selectedFollowsIdentity: true,
   });
+  const unrelatedPartition = 4095;
+  const movedTo = `agent-erasure-${randomUUID()}`;
+  const readFollows = () =>
+    withReadTransaction(pool, (tx) => discoverSelectedFollowsInSnapshot(tx, GLOBAL_SUBJECT_CONTEXT));
+  async function identityJob(kind: 'account-agent.verify' | 'account-agent.unverify', receipt: string) {
+    const result = await pool.query<{ state: string; vertices: string[] | null }>(
+      `SELECT state, follows_hold::text[] AS vertices FROM semantic.identity_epoch_job WHERE receipt_key = $1`,
+      [identityReceiptKey({ kind, account: accountId, receipt })],
+    );
+    expect(result.rows).toHaveLength(1);
+    return result.rows[0]!;
+  }
   try {
-    await publishVerifiedAgentFixture(pool, publication.workClient, accountId, catalogueId, catalogueLabels);
+    expect((await readFollows()).status).toBe('observed');
+    const verified = await publishVerifiedAgentFixture(
+      pool,
+      publication.workClient,
+      accountId,
+      catalogueId,
+      catalogueLabels,
+    );
+    expect(await identityJob('account-agent.verify', verified.receiptId)).toEqual({
+      state: 'published',
+      vertices: expect.arrayContaining([accountAgentId(accountId), catalogueId]),
+    });
     expect(await labels(catalogueId)).toEqual(catalogueLabels);
 
     const fenced = await lifecycle.raiseFence({ accountId: accountId, key: randomUUID() });
@@ -252,6 +280,13 @@ test("deleting a verified account reverses the verification and erases the resto
     expect(await labels(catalogueId)).toEqual(catalogueLabels);
 
     const authnEpoch = await clearFence(accountId, fenced.value);
+    const moved = await pool.query(
+      `UPDATE core.partition SET write_state = 'moved', moved_to = $2
+       WHERE partition_no = $1 AND write_state = 'active' AND moved_to IS NULL`,
+      [unrelatedPartition, movedTo],
+    );
+    expect(moved.rowCount).toBe(1);
+    expect(await readFollows()).toEqual({ status: 'indeterminate', reason: 'owner-unavailable' });
     const deleted = await tombstone(accountId, authnEpoch);
     await applyAccountAgentEffect(pool, deleted);
     const reversing = await lastEvent(accountId, 'com.rezics.access.agent-verification.reversing.v1');
@@ -265,7 +300,12 @@ test("deleting a verified account reverses the verification and erases the resto
     ).toEqual([{ body: name }]);
     await expect(applyAccountAgentEffect(pool, deleted)).rejects.toThrow('Account agent work is still pending');
 
-    await runAccountIdentityReversal(pool, publication.workClient, reversing.data as AgentVerificationReversal);
+    const decision = reversing.data as AgentVerificationReversal;
+    await runAccountIdentityReversal(pool, publication.workClient, decision);
+    expect(await identityJob('account-agent.unverify', decision.receiptId)).toEqual({
+      state: 'published',
+      vertices: null,
+    });
     await expectErased(accountId, [name]);
     const reversed = await lastEvent(accountId, 'com.rezics.access.agent-verification.reversed.v1');
     await applyAccountAgentEffect(pool, reversed);
@@ -280,7 +320,16 @@ test("deleting a verified account reverses the verification and erases the resto
         ])
       ).rows,
     ).toEqual([]);
+    expect(await readFollows()).toEqual({ status: 'indeterminate', reason: 'owner-unavailable' });
   } finally {
-    await publication.stop();
+    try {
+      await pool.query(
+        `UPDATE core.partition SET write_state = 'active', moved_to = NULL
+         WHERE partition_no = $1 AND write_state = 'moved' AND moved_to = $2`,
+        [unrelatedPartition, movedTo],
+      );
+    } finally {
+      await publication.stop();
+    }
   }
 }, 240_000);
