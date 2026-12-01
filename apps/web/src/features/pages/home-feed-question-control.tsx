@@ -1,9 +1,10 @@
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useId } from 'react';
+import { useContext, useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+import { HomeFilterDialogContext } from './home-feed-controls';
 import type { createHomeQuestionChoices } from './home-feed-questions';
 
 type Choices = ReturnType<typeof createHomeQuestionChoices>;
@@ -21,6 +22,7 @@ export function HomeFeedQuestionControl({
   onRestore?: (() => void) | undefined;
 }) {
   const id = useId();
+  const dialog = useContext(HomeFilterDialogContext);
   const options = { locale: locale as Locale };
   const values = snapshot.page?.ratingQuestions ?? [];
   const selected = snapshot.selected;
@@ -77,7 +79,7 @@ export function HomeFeedQuestionControl({
           <SharedSelect.SelectTrigger id={id} className="max-w-full">
             <SharedSelect.SelectValue />
           </SharedSelect.SelectTrigger>
-          <SharedSelect.SelectContent>
+          <SharedSelect.SelectContent portalContainer={dialog}>
             <SharedSelect.SelectGroup>
               {snapshot.status !== 'idle' || selected || selectedId ? (
                 <SharedSelect.SelectItem value={null}>{m.home_question_all({}, options)}</SharedSelect.SelectItem>
