@@ -13428,7 +13428,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         updatedAt: string;
         ownerId: string;
     } & object & {
-        target?: import("./contract/presentation.ts").LibraryTargetSummary | import("../semantic/summaries.ts").SubjectSummary | null;
+        target?: import("./contract/presentation.ts").LibraryTargetSummary | import("../semantic/index.ts").SubjectSummary | null;
     } & {
         destination?: import("./contract/follow-targets.ts").FollowDestination;
         actions?: import("./following-space-contract.ts").FollowingSpaceActions;
