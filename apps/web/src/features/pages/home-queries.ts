@@ -7,12 +7,7 @@ import type { SessionEnv } from '../../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../../session/request';
 import { kernelClient } from '../../kernel/client';
 import { requestLanguages } from '../../kernel/languages';
-import {
-  readDiscovery,
-  readDiscoveryKinds,
-  type DiscoveryRequest,
-  type DiscoveryKindsState,
-} from '../../search/discovery';
+import { readDiscoveryKindDirectory, type DiscoveryKindsState } from '../../search/discovery';
 import { readDirectoryDescriptor } from '../catalogue/type-directory-client';
 import {
   homeFeedId,
@@ -151,22 +146,9 @@ export const readHomeKinds = createServerFn({ method: 'GET', strict: false })
   .handler(async ({ data }): Promise<DiscoveryKindsState> => {
     const client = kernelClient(data.locale);
     const { signal } = getRequest();
-    const request: DiscoveryRequest = {
-      representation: 'discovery-v1',
-      languages: requestLanguages(data.locale),
-      limit: 1,
-      kindPage: { limit: 8 },
-    };
-    const send = (body: DiscoveryRequest) =>
-      client.subjects.$search.post(body, { fetch: { signal, cache: 'no-store', redirect: 'manual' } });
-    const result =
-      data.cursor !== undefined
-        ? await readDiscoveryKinds(request, data.cursor, send)
-        : await readDiscovery(request, send).then(({ discovery }) =>
-            discovery.status === 'ready'
-              ? { status: 'ready' as const, kinds: discovery.page.kinds, asOf: discovery.page.as_of }
-              : discovery,
-          );
+    const result = await readDiscoveryKindDirectory(requestLanguages(data.locale), data.cursor, (body) =>
+      client.subjects.$search.post(body, { fetch: { signal, cache: 'no-store', redirect: 'manual' } }),
+    );
     if (result.status === 'ready') {
       try {
         for (const kind of result.kinds.values) homeFeedKind(kind.id);

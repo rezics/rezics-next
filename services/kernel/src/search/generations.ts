@@ -205,7 +205,10 @@ export function outsideSearchTurn<T>(work: () => T): T {
   return turn ? turn.outside(run) : run();
 }
 
-async function withSearchTurn<T>(context: SearchTurnContext | undefined, work: (turn: SearchTurn) => Promise<T>) {
+export async function withSearchTurn<T>(
+  context: SearchTurnContext | undefined,
+  work: (turn: SearchTurn) => Promise<T>,
+) {
   const parent = searchTurns.getStore();
   if (parent && context === undefined) return parent.call(() => work(parent));
   const turn = admitSearchTurn({

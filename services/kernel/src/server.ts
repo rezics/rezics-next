@@ -450,6 +450,10 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
               if (!discovery) throw new Error('Discovery Access composition is incomplete');
               return discovery.search(principal, request, context);
             },
+            discoveryKinds: (principal, request, deadline) => {
+              if (!discovery) throw new Error('Discovery Access composition is incomplete');
+              return discovery.kinds(principal, request, deadline);
+            },
             feedDiscovery: (principal, request, context) => {
               if (!discovery) throw new Error('Discovery Access composition is incomplete');
               return discovery.feed(principal, request, context);

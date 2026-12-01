@@ -63,6 +63,13 @@ inside that tree. The hit cursor is bound to the principal, admitted request, re
 metadata cursor pages the fixed configured-kind directory independently and never removes unshown kinds from hit
 search.
 
+A filter picker can send `kindPage: { metadataOnly: true, limit, cursor? }` with the Discovery representation and
+optional languages. The Search gate and current read authorization apply on each page. The directory reads the
+active generation and verified release, checks owner readiness and the live alias, and confirms the observation
+before returning. The response contains only `kinds` and `as_of`. No result snapshot, hits or counts are needed.
+The cursor binds the principal, languages, page size and directory observation. A changed generation or directory
+requires a restart. Hit-query options are invalid in this mode.
+
 The engine assigns one sequence to every kind. `id` order breaks ties by UUID, kind and canonical identity;
 `name` and relevance use their primary key followed by those same deterministic ties. Each page rechecks whole-query
 eligibility and current disclosure before publication. A withdrawn result cannot be carried onto a continuation.

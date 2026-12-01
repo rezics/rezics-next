@@ -232,8 +232,8 @@ export function homeFeedStoryPage(
 
 /** Bounded Home-only illustrative metadata using the existing native-kind example identities/labels. */
 export function homeKindStoryPage(cursor?: string): DiscoveryKinds {
-  const book = discoveryExample.kinds.values.find((kind) => kind.id === 'schema:Book')!;
-  const account = discoveryExample.kinds.values.find((kind) => kind.id === 'account')!;
+  const { count: _bookCount, ...book } = discoveryExample.kinds.values.find((kind) => kind.id === 'schema:Book')!;
+  const { count: _accountCount, ...account } = discoveryExample.kinds.values.find((kind) => kind.id === 'account')!;
   return cursor ? { values: [account], next: null } : { values: [book], next: 'illustrative-kind-frontier' };
 }
 
@@ -335,25 +335,16 @@ export const routes: FakeRoute[] = [
       if (!homeActive) return;
       const body = (await request.json()) as {
         representation?: string;
-        limit?: number;
-        kindPage?: { cursor?: string };
+        kindPage?: { cursor?: string; metadataOnly?: true };
       };
-      if (
-        body.representation !== 'discovery-v1' ||
-        (body.limit !== 1 && body.kindPage?.cursor !== 'illustrative-kind-frontier')
-      )
-        return;
+      if (body.representation !== 'discovery-v1' || !body.kindPage?.metadataOnly) return;
       if (selected === 'kinds-unavailable') return { status: 503, code: 'dependency_unavailable' };
       const kinds = homeKindStoryPage(body.kindPage?.cursor);
-      return body.kindPage?.cursor
-        ? { status: 200, kinds, as_of: '2026-11-01T00:00:00Z' }
-        : {
-            status: 200,
-            hits: [],
-            kinds: { ...kinds, next: selected === 'kinds-next' ? kinds.next : null },
-            next: null,
-            as_of: '2026-11-01T00:00:00Z',
-          };
+      return {
+        status: 200,
+        kinds: { ...kinds, next: selected === 'kinds-next' ? kinds.next : null },
+        as_of: '2026-11-01T00:00:00Z',
+      };
     },
   },
   {

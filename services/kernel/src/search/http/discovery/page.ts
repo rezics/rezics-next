@@ -90,6 +90,19 @@ export function DiscoveryPageSchema() {
   );
 }
 
+/** A standalone filter directory exposes configured labels independently of population reads. */
+export function DiscoveryKindDirectorySchema() {
+  return memoizedValue(DiscoveryKindDirectorySchema, () => {
+    const { kinds, as_of } = DiscoveryPageSchema().properties;
+    const metadata = t.Omit(kinds.properties.values.items, ['count'], closed);
+    return t.Object(
+      { kinds: t.Object({ ...kinds.properties, values: t.Array(metadata, { maxItems: 8 }) }, closed), as_of },
+      closed,
+    );
+  });
+}
+
+export type DiscoveryKindDirectoryHttpPage = Static<ReturnType<typeof DiscoveryKindDirectorySchema>>;
 export type DiscoveryHttpPage = Static<ReturnType<typeof DiscoveryPageSchema>>;
 
 function pageCheck() {

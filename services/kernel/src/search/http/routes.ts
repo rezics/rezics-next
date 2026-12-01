@@ -18,7 +18,14 @@ import { QueryShareSchema } from './query-share-schemas.ts';
 import { createTrendingSearchesService } from '../trending-searches.ts';
 import { requiresAdvancedDiscoverySearch } from '../discovery-request.ts';
 import type { DiscoverySearch } from '../discovery-service.ts';
-import { DiscoveryPageSchema, discoveryHttpPage, type DiscoveryHttpPage } from '../discovery-http.ts';
+import type { DiscoveryKindDirectoryRead } from '../discovery-kind-directory.ts';
+import {
+  DiscoveryPageSchema,
+  DiscoveryKindDirectorySchema,
+  discoveryHttpPage,
+  type DiscoveryHttpPage,
+  type DiscoveryKindDirectoryHttpPage,
+} from '../discovery-http.ts';
 import { createNativeSuggestionWorkContextReader } from '../suggestion-context-native.ts';
 import { activeRelease } from '../../semantic/definitions.ts';
 import type { AccessCheck } from '../../request/access.ts';
@@ -85,6 +92,7 @@ function subjectSearchResponse() {
     t.Union([
       searchResponse(),
       DiscoveryPageSchema(),
+      DiscoveryKindDirectorySchema(),
       releaseGroupsResponse(),
       releaseChildrenResponse(),
       QueryShareSchema,
@@ -99,6 +107,7 @@ export function searchRoutes<App>(
     routeKey,
     search,
     discovery,
+    discoveryKinds,
     access,
     gateAccess,
     clock = systemClock,
@@ -108,6 +117,7 @@ export function searchRoutes<App>(
     routeKey: Uint8Array;
     search?: SearchService;
     discovery?: DiscoverySearch;
+    discoveryKinds?: DiscoveryKindDirectoryRead;
     access?: Access | AccessFactory;
     gateAccess?: () => Access;
     clock?: KernelClock;
@@ -201,6 +211,7 @@ export function searchRoutes<App>(
               t.Object(
                 {
                   limit: t.Integer({ minimum: 1, maximum: 8 }),
+                  metadataOnly: t.Optional(t.Literal(true)),
                   cursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
                 },
                 object,
@@ -304,6 +315,14 @@ export function searchRoutes<App>(
             clientAction: 'subject:read',
             deadline: job.deadline,
             clock,
+          });
+        if (
+          body.kindPage?.metadataOnly &&
+          (body.representation !== 'discovery-v1' ||
+            Object.keys(body).some((key) => !['representation', 'kindPage', 'languages'].includes(key)))
+        )
+          throw new ProblemError('invalid_request', {
+            errors: [{ pointer: '/kindPage/metadataOnly', code: 'invalid_format' }],
           });
         const { emptyRecoveryActions: _emptyRecoveryActions, ...nativeBody } = body;
         // Guard: without discovery-v1 the legacy grammar would ignore credited fields and answer catalogue text.
@@ -415,7 +434,7 @@ export function searchRoutes<App>(
             },
           });
         }
-        async function mixed(): Promise<DiscoveryHttpPage> {
+        async function mixed(): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
           set.headers['cache-control'] = 'private, no-store';
           return admission.run('normal', job, async (permit) => {
             const check = await prepare(permit);
@@ -425,6 +444,21 @@ export function searchRoutes<App>(
               }))
             )
               throw new ProblemError('forbidden');
+            if (body.kindPage?.metadataOnly) {
+              if (!discoveryKinds) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+              const { limit, cursor } = body.kindPage;
+              return searchHttpExecute(nativeBody, () =>
+                discoveryKinds(
+                  searchHttpPrincipal(actor),
+                  {
+                    limit,
+                    ...(cursor === undefined ? {} : { cursor }),
+                    ...(body.languages === undefined ? {} : { languages: body.languages }),
+                  },
+                  job.deadline,
+                ),
+              );
+            }
             if (!discovery) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             const ownerAccess: Access | undefined = routeAccess();
             if (!ownerAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });

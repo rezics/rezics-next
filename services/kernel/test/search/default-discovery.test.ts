@@ -165,7 +165,8 @@ test('ordinary configured server returns current mixed discovery through its def
     expect(registrations.startedServices.semantic).toBeGreaterThan(0);
     expect(registrations.startedServices.search).toBeGreaterThan(0);
     expect(registrations.searchStarterInvocations).toBe(1);
-    server = await startServer(readConfig(env));
+    let servingObservations = 0;
+    server = await startServer({ ...readConfig(env), observeDiscoveryServing: () => servingObservations++ });
     const origin = server.url;
     const request = {
       representation: 'discovery-v1',
@@ -198,6 +199,30 @@ test('ordinary configured server returns current mixed discovery through its def
       const current = await page({ ...request, limit: 100 });
       return JSON.stringify(current.hits.map(({ key }) => key.id)) === JSON.stringify(expected) ? true : undefined;
     });
+    expect(servingObservations).toBeGreaterThan(0);
+    servingObservations = 0;
+    const picker = {
+      representation: 'discovery-v1',
+      languages: ['fr', 'en'],
+      kindPage: { limit: 1, metadataOnly: true },
+    };
+    const labels = await send(picker);
+    expect(labels.response.status, JSON.stringify(labels.body)).toBe(200);
+    expect(labels.response.headers.get('cache-control')).toBe('private, no-store');
+    expect(Object.keys(labels.body).sort()).toEqual(['as_of', 'kinds']);
+    expect(labels.body.kinds.values).toHaveLength(1);
+    expect(Object.keys(labels.body.kinds.values[0]).sort()).toEqual(['icon', 'id', 'labels']);
+    const kindCursor = labels.body.kinds.next;
+    expect(typeof kindCursor).toBe('string');
+    const continuation = { ...picker, kindPage: { ...picker.kindPage, cursor: kindCursor } };
+    const moreLabels = await send(continuation);
+    expect(moreLabels.response.status, JSON.stringify(moreLabels.body)).toBe(200);
+    expect(Object.keys(moreLabels.body).sort()).toEqual(['as_of', 'kinds']);
+    expect(moreLabels.body.kinds.values[0].id > labels.body.kinds.values[0].id).toBe(true);
+    expect(servingObservations).toBe(0);
+    expect((await send({ ...continuation, languages: ['en'] })).response.status).toBe(400);
+    expect((await send({ ...picker, text: marker })).response.status).toBe(400);
+
     const active = (await discoveryGenerations(pool, prefix)).find(({ state }) => state === 'active')!;
     const before = await readFreshness(pool, discoveryConsumer(prefix, active.generation));
     const first = await page(request);

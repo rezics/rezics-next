@@ -122,6 +122,45 @@ afterAll(() => {
   mock.restore();
 });
 
+test('Home kind choices send directory-only pages and refuse result and count fields', async () => {
+  const sent: unknown[] = [];
+  let invalid: 'hits' | 'count' | undefined;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const call = new Request(input, init);
+    expect(new URL(call.url).pathname).toBe('/v1/subjects:search');
+    expect(call.cache).toBe('no-store');
+    expect(call.redirect).toBe('manual');
+    expect(call.headers.has('authorization')).toBe(false);
+    const body = await call.json();
+    sent.push(body);
+    const kinds = homeKindStoryPage(body.kindPage.cursor);
+    if (invalid === 'count') kinds.values[0]!.count = { kind: kinds.values[0]!.id, unavailable: true };
+    return Response.json({ as_of: '2026-11-01T00:00:00Z', kinds, ...(invalid === 'hits' ? { hits: [] } : {}) });
+  }) as typeof fetch;
+  try {
+    const first = await readHomeKinds({ data: { locale: 'en' } });
+    expect(first).toMatchObject({ status: 'ready', kinds: { next: 'illustrative-kind-frontier' } });
+    expect(await readHomeKinds({ data: { locale: 'en', cursor: 'illustrative-kind-frontier' } })).toMatchObject({
+      status: 'ready',
+      kinds: { values: [{ id: 'account' }], next: null },
+    });
+    expect(sent).toEqual([
+      { representation: 'discovery-v1', languages: ['en'], kindPage: { limit: 8, metadataOnly: true } },
+      {
+        representation: 'discovery-v1',
+        languages: ['en'],
+        kindPage: { limit: 8, metadataOnly: true, cursor: 'illustrative-kind-frontier' },
+      },
+    ]);
+    for (const field of ['hits', 'count'] as const) {
+      invalid = field;
+      expect(await readHomeKinds({ data: { locale: 'en' } })).toEqual({ status: 'unavailable', retryable: false });
+    }
+  } finally {
+    globalThis.fetch = liveFetch;
+  }
+});
+
 test('Home kind choices use exact released catalogue Types with Search closed', async () => {
   const calls: string[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -249,7 +288,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
       const body = (await call.json()) as {
         representation: string;
         languages: string[];
-        kindPage: { limit: number; cursor?: string };
+        kindPage: { limit: number; cursor?: string; metadataOnly: true };
         limit?: number;
         cursor?: string;
         kindCountLeaf?: number;
@@ -257,17 +296,15 @@ test('The default home route renders a bounded mixed discovery Following and Con
       expect(body.representation).toBe('discovery-v1');
       expect(body.languages).toEqual(['en']);
       expect(body.kindPage.limit).toBe(8);
+      expect(body.kindPage.metadataOnly).toBe(true);
+      expect(body.limit).toBeUndefined();
       expect(body.cursor).toBeUndefined();
       expect(body.kindCountLeaf).toBeUndefined();
       expect(call.headers.has('authorization')).toBe(false);
       if (choicePause) await choicePause;
       if (choicesUnavailable) return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
       const kinds = homeKindStoryPage(body.kindPage.cursor);
-      return Response.json(
-        body.kindPage.cursor
-          ? { kinds, as_of: '2026-11-01T00:00:00Z' }
-          : { hits: [], kinds, next: null, as_of: '2026-11-01T00:00:00Z' },
-      );
+      return Response.json({ kinds, as_of: '2026-11-01T00:00:00Z' });
     }
     expect(url.pathname).toBe('/v1/feedItems');
     expect(new URL(call.url).searchParams.get('limit')).toBe('20');

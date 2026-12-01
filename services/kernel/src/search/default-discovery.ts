@@ -44,6 +44,7 @@ import {
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
 import { ownDiscoveryRequest } from './discovery-request.ts';
 import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntimeConfig } from './public-runtime.ts';
+import { createDiscoveryKindDirectory, type DiscoveryKindDirectoryRead } from './discovery-kind-directory.ts';
 import { createPublicPreparationStore } from './public-preparation-store.ts';
 import { discoveryConsumer, DiscoveryProducerCoverageError, assertDiscoveryCapabilityBinding } from './generations.ts';
 import { discoveryIndexName } from './indices.ts';
@@ -98,6 +99,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
 };
 export type DefaultDiscoverySearch = Readonly<{
   search: DiscoverySearch;
+  kinds: DiscoveryKindDirectoryRead;
   feed: DiscoveryFeedSearch;
   open: RetainedDiscoverySearch;
   close(): Promise<void>;
@@ -699,8 +701,16 @@ export function createDefaultDiscoverySearch(
     void operation.finally(() => pending.delete(operation)).catch(() => {});
     return operation;
   };
+  const directory = createDiscoveryKindDirectory(config, producers);
   return {
     search,
+    kinds(...args) {
+      if (closed) throw new ProblemError('index_not_ready');
+      const operation = directory(...args);
+      pending.add(operation);
+      void operation.finally(() => pending.delete(operation)).catch(() => {});
+      return operation;
+    },
     feed,
     open,
     close() {
