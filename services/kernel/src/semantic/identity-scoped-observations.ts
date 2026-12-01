@@ -943,13 +943,23 @@ async function attemptAt(
 type ReadReceivingSelection = (
   pool: Pool,
   selection: IdentityReceivingSelection,
-  context: { deadline: number },
+  context: { deadline: number; sourceSealDigest?: string },
 ) => Promise<IdentityReceivingRecord | null>;
-async function receivingSelection(pool: Pool, selection: IdentityReceivingSelection, deadline: number) {
+async function receivingSelection(
+  pool: Pool,
+  selection: IdentityReceivingSelection,
+  deadline: number,
+  sourceSealDigest?: string,
+) {
   const producer: typeof import('./identity-receiving-effects.ts') & {
     readIdentityReceivingSelection?: ReadReceivingSelection;
   } = await import('./identity-receiving-effects.ts');
-  return producer.readIdentityReceivingSelection?.(pool, selection, { deadline }) ?? null;
+  return (
+    producer.readIdentityReceivingSelection?.(pool, selection, {
+      deadline,
+      ...(sourceSealDigest ? { sourceSealDigest } : {}),
+    }) ?? null
+  );
 }
 function sameLibrarySource(a: S.IdentityScopeLibraryIdentity, b: S.IdentityScopeLibraryIdentity): boolean {
   // ReceivingEpoch/effectKey bind the individual native effect, not the Source's registration identity.
@@ -1658,9 +1668,6 @@ export function createIdentityScopedObservations(
       }
       return pending();
     }
-    // Foreign receiving has to retain the original pending Source receipt independently.
-    // Updating generic completion progress here would unbind its native transaction.
-    if (foreign) return pending();
     if (
       !same(page.seal.key, nativeKey) ||
       !page.seal.generation ||
@@ -1711,6 +1718,7 @@ export function createIdentityScopedObservations(
       );
       return pending();
     }
+    const foreignSealDigest = foreignClaim ? digest(page.seal) : undefined;
     for (const selection of page.rows) {
       if (
         !same(selection.job, input.job) ||
@@ -1718,14 +1726,28 @@ export function createIdentityScopedObservations(
         selection.sourceId !== identity.collectionId
       )
         return pending();
-      const record = await receivingSelection(pool, selection, input.deadline);
+      const record = await receivingSelection(pool, selection, input.deadline, foreignSealDigest);
       if (
         !record ||
         !record.applied ||
         !matchesSelection(record, selection, input.key) ||
+        (foreignSealDigest !== undefined && record.source.native.proof?.sourceSealDigest !== foreignSealDigest) ||
         !(await receivingCustody(pool, record, input.deadline, measured))
       )
         return pending();
+    }
+    if (foreignClaim) {
+      const { recheckPendingLibrarySourceWithWork } = await import('./identity-pending-library-source.ts');
+      const fresh = await budget.compose((allowance) =>
+        recheckPendingLibrarySourceWithWork(pool, foreignClaim.pendingSourceClaim, {
+          ...nativeKey,
+          ...sourceRegistration,
+          allowance,
+          deadline: input.deadline,
+        }),
+      );
+      charge(measured, fresh.work);
+      if (!fresh.current) return pending();
     }
     if (Date.now() >= input.deadline) return fail('deadline', measured);
     const nativeAssociation8 = prepayIdentityScopeNativeAssociation(pool, input.deadline);
@@ -1768,7 +1790,11 @@ export function createIdentityScopedObservations(
             // Revalidate retained custody, not a newly manufactured capture or effect receipt.
             if (!(await proofCurrent(tx, input.key, locked, measured, true, budget, nativePublicOutput())))
               return noEffect(fail('source_unready', measured));
-            if (page.exhausted && !(await verifyLibraryScopeEffectsSeal(tx, nativeKey, page.seal))) {
+            if (
+              (page.exhausted || foreignClaim) &&
+              !(await verifyLibraryScopeEffectsSeal(tx, nativeKey, page.seal, foreignClaim))
+            ) {
+              if (foreignClaim) return noEffect(pending());
               const invalidated = await query(
                 tx,
                 measured,

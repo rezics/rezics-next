@@ -187,7 +187,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     oldReferences: part('oldReferences', 0, 1, 0, 256, 1, { rangeLimitParameter: 7 }),
     invalidateKey: part('invalidateKey', 1, 1, 0, 64),
     invalidateKeyInline: part('invalidateKeyInline', 1, 1, 0, 64),
-    retainedGenerations: part('retainedGenerations', 9, 7, 6, 256, 7),
+    retainedGenerations: part('retainedGenerations', 10, 8, 7, 256, 8),
     oldHead: part('oldHead', 1, 1, 0, 128),
     oldState: part('oldState', 1, 1, 0, 1024),
     invalidateGeneration: part('invalidateGeneration', 1, 1, 0, 64),

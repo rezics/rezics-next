@@ -1303,7 +1303,11 @@ exhaustion, an independent bounded traversal starts again from the original reta
 It compares each remapped key and its exact expected effects and reference or Label absence, then matches the
 complete frontier. The Source home commits the matching readback, manifest seal and native transaction together.
 The native page reader rechecks the pending claim and reads only the exact committed matching seal.
-Job-home receiving, serving and fixed participant completion still require their own native role proofs.
+For a foreign Source, each receiving binding retains a digest of that seal. Source progress keeps the original
+prepared claim and its native transaction even as the per-effect cursor advances. A Source turn checks the exact
+applied receipt, its job-home custody and the live Source seal before advancing, including after the effect's
+individual capture hold has been released. The finished Source keeps the exact private generation under native
+custody. Job-home queue completion, serving and the fixed participant still require their own native role proofs.
 
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page

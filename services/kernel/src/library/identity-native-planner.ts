@@ -62,6 +62,7 @@ import type { WorkAllowance, WorkDimensions, WorkReceipt } from './contract/work
 import type { LibraryScopeEffectsKey } from './identity-scope-effects.ts';
 import type {
   ForeignLibraryPlanClaim,
+  ForeignLibraryReceivingSource,
   LibraryIdentityPlan,
   LibraryIdentityPlanInput,
   LibraryIdentityPlanResult,
@@ -214,20 +215,55 @@ export async function readLibraryIdentityEffectOperationWithWork(
     effectKey: string;
     disposition: IdentityReceivingDisposition;
     captureFrontier?: NativeSourceFrontier;
+    foreign?: ForeignLibraryReceivingSource;
   }>,
   work: NativeCollectionWork,
 ): Promise<unknown | null> {
   const source = key.sourceIdentity;
   validateLibraryIdentityPlanKey(key);
-  if (source.scope === 'public_output' || identityJobPartition(key.job) !== partitionOf(source.route)) return null;
-  return libraryIdentityCommand(pool, work, partitionOf(source.route), async (tx) => {
+  if (source.scope === 'public_output') return null;
+  const home = partitionOf(source.route);
+  const foreign = identityJobPartition(key.job) !== home;
+  const proof = locator.foreign;
+  if (foreign !== !!proof) return null;
+  if (proof) {
+    if (
+      isPrepaidIdentitySourceConsumerMaintenance(pool) ||
+      !equalLibraryIdentityValue({ job: key.job, scope: key.scope, sourceIdentity: source }, proof.seal.key)
+    )
+      return null;
+    const deadline = deadlineOf(work);
+    const current = await withLibraryIdentityWork(pool, work, () =>
+      bounded(work, () =>
+        recheckPendingLibrarySourceClaim(pool, proof.claim.pendingSourceClaim, {
+          ...proof.claim.sourceRegistration,
+          job: key.job,
+          scope: key.scope,
+          sourceIdentity: source,
+          deadline,
+        }),
+      ),
+    );
+    if (!current) return null;
+  }
+  return libraryIdentityCommand(pool, work, home, async (tx) => {
     const plan = await readLibraryIdentityPlan(tx, key, true);
-    if (!plan || plan.state !== 'sealed' || !(await currentLibraryIdentityPlan(tx, key, plan, work)))
-      return noEffect(null);
+    if (!plan || plan.state !== 'sealed') return noEffect(null);
+    if (proof) {
+      if (
+        !(await currentForeignLibraryIdentityPlan(tx, key, plan, work, proof.claim)) ||
+        plan.generation !== proof.seal.generation ||
+        plan.version !== proof.seal.version ||
+        !equalLibraryIdentityValue(plan.frontier, proof.seal.frontier)
+      )
+        return noEffect(null);
+      const [receipt] = (await tx.query(sealRead.sql, [source.route, source.collectionId, plan.plan_key])).rows;
+      if (!receipt || !equalLibraryIdentityValue(receipt, proof.seal.receipt)) return noEffect(null);
+    } else if (!(await currentLibraryIdentityPlan(tx, key, plan, work))) return noEffect(null);
     if (
       locator.captureFrontier &&
       (!equalLibraryIdentityValue(plan.capture_frontier, locator.captureFrontier) ||
-        (await tx.query(sealRead.sql, [source.route, source.collectionId, plan.plan_key])).rowCount !== 1)
+        (!proof && (await tx.query(sealRead.sql, [source.route, source.collectionId, plan.plan_key])).rowCount !== 1))
     )
       return noEffect(null);
     const operation = (
@@ -239,6 +275,7 @@ export async function readLibraryIdentityEffectOperationWithWork(
         locator.disposition,
       ])
     ).rows[0]?.operation;
+    if (proof && (!operation || `library-native:${digest(operation)}` !== locator.effectKey)) return noEffect(null);
     return noEffect(operation ?? null);
   });
 }
