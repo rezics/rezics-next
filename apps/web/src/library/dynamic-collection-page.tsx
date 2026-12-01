@@ -14,7 +14,7 @@ import { PinControlView, usePinControlActions } from './pin-control';
 import { LibraryNavigation } from './library-nav';
 import { useCurrentLibraryNavigation } from './pins-current';
 import { FollowTargetControl } from './follow-target-control';
-import { CollectionReadActions, CollectionReadMembers } from './collection-page';
+import { CollectionReadActions, CollectionReadMembers } from './collection-reading';
 import { CollectionMembersStatus } from './collection-members-status';
 import { collectionComparisonHref } from './collection-comparison/model';
 import { collectionViewerProjection } from './collection-viewer/model';

@@ -27,7 +27,8 @@ Inspect names the exact occurrence and moves keyboard focus into its single name
 return focus to that occurrence's opener. Native page/observation, address, viewer, locale, layout or row replacement
 retires the detail without returning focus; a retired clipboard result changes no current reading. Filtered
 projections without occurrence IDs use local display keys and return to their bounded page, without invented notes
-or occurrence fragments. Existing caller ownership continues to retire navigation-return focus effects.
+or occurrence fragments. An unavailable occurrence may preserve its position and placeholder. Opening its detail
+keeps the subject destination, facts and note concealed. Existing caller ownership continues to retire navigation-return focus effects.
 
 The Collection reader can hide finished books on the loaded page when its current private viewer projection
 confirms at least one finished occurrence. It keeps the original numbering, cursor and membership. The switch
