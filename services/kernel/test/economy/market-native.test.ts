@@ -1,10 +1,12 @@
 import { afterAll, expect, test } from 'bun:test';
 import { Pool, type PoolClient } from 'pg';
 import { createEconomyLedger } from '../../src/economy/ledger.ts';
-import { marketTradeStatus } from '../../src/economy/market/trade.ts';
+import { marketTradeStatus, type RetainedMarketTradeInput } from '../../src/economy/market/trade.ts';
+import { reconcileBook } from '../../src/economy/storage/book-reconciliation.ts';
 import { createMarketFunds } from '../../src/economy/storage/market-funds.ts';
 import { createNativeMarket } from '../../src/economy/storage/market-runner.ts';
 import type { MarketStoreDatabase } from '../../src/economy/storage/market-store.ts';
+import { bookFixtureDatabase } from './fixtures/book-reconciliation-native.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -370,4 +372,169 @@ test('abort keeps prepared funds protected until both owner fences are acknowled
   await f.balance(f.buyerId, '100', '0');
   expect((await f.runtime.sweep(10)).acknowledged).toEqual(['market:release_item:trade']);
   expect(marketTradeStatus((await f.runtime.market.readTrade(f.tradeId))!)).toBe('aborted');
+});
+
+async function retainedTradeFixture() {
+  const bookId = `test:${crypto.randomUUID()}`;
+  const itemHomeId = `item:${crypto.randomUUID()}`;
+  const buyerId = crypto.randomUUID();
+  const sellerId = crypto.randomUUID();
+  const feeAccountId = crypto.randomUUID();
+  const database = bookFixtureDatabase(pool);
+  const runtime = createNativeMarket(database, { bookId, itemHomeId });
+  const ledger = createEconomyLedger(database, bookId);
+  const assetId = 'points';
+  const listingId = 'retained-listing';
+  const tradeId = 'retained-trade';
+  const input = {
+    item: { itemId: 'copy', homeId: itemHomeId, holderId: sellerId, generation: 1n, reservationId: 'reserved-copy' },
+    listingId,
+    price: { ledgerBookId: bookId, assetId, units: 60n, feeAccountId, policyVersion: 1n, feeBps: 2500n },
+    buyer: { buyerId, tradeId, prepareUntil: BigInt(Date.now() + 60_000) },
+    fundingReservationId: 'original-funding-hold',
+  } satisfies RetainedMarketTradeInput;
+  const allocation = {
+    accountId: buyerId,
+    assetId,
+    holdId: input.fundingReservationId,
+    purpose: 'market_trade',
+    reference: tradeId,
+  } as const;
+  const reservation = { ...input.item, bookId, listingId };
+  value(await runtime.item.register({ itemId: input.item.itemId, holderId: sellerId, marketable: true }));
+  value(await runtime.item.reserveManagedListing(reservation));
+  value(await ledger.provisionAsset({ id: assetId, scale: 0, transferable: true }));
+  value(await ledger.issue({ accountId: buyerId, assetId, amount: '60', operationId: 'issue' }));
+
+  async function protectFunds() {
+    value(
+      await ledger.reserve({
+        accountId: buyerId,
+        assetId,
+        holdId: allocation.holdId,
+        amount: '60',
+        operationId: 'original-reserve',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      }),
+    );
+    value(await ledger.allocate({ ...allocation, amount: '60', operationId: 'original-allocation' }));
+  }
+
+  async function balance(accountId: string, posted: string, held: string, available: string) {
+    expect(value(await ledger.readBalance({ accountId, assetId }))).toMatchObject({ posted, held, available });
+  }
+
+  return { bookId, itemHomeId, runtime, database, ledger, input, allocation, reservation, protectFunds, balance };
+}
+
+test('a retained test trade replays its original protected allocation through worker loss', async () => {
+  const f = await retainedTradeFixture();
+  const { input, bookId, itemHomeId, ledger, runtime, allocation } = f;
+  const { tradeId, buyerId } = input.buyer;
+  const sellerId = input.item.holderId;
+  expect(await runtime.market.retainTrade(input)).toEqual({ kind: 'invalid_purchase' });
+  expect(await runtime.market.readTrade(tradeId)).toBeNull();
+  await f.protectFunds();
+  expect(await runtime.market.retainTrade({ ...input, price: { ...input.price, units: 59n } })).toEqual({
+    kind: 'invalid_purchase',
+  });
+
+  expect(
+    await runtime.market.retainTrade({
+      ...input,
+      price: { ...input.price, feeAccountId: '00000000-0000-0000-0000-000000000000' },
+    }),
+  ).toEqual({ kind: 'invalid_purchase' });
+
+  const expiry = await pool.query(
+    `UPDATE economy.hold SET expires_at = clock_timestamp() - interval '1 millisecond'
+     WHERE book_id = $1 AND asset_id = $2 AND account_id = $3 AND hold_id = $4`,
+    [bookId, allocation.assetId, buyerId, allocation.holdId],
+  );
+  expect(expiry.rowCount).toBe(1);
+  await f.balance(buyerId, '60', '60', '0');
+  const retained = { kind: 'ok', value: { tradeId } };
+  expect(await Promise.all([runtime.market.retainTrade(input), runtime.market.retainTrade(input)])).toEqual([
+    retained,
+    retained,
+  ]);
+  expect(await runtime.market.readListing(input.listingId)).toBeNull();
+  expect(await runtime.market.readOpenListings({ itemHomeId, limit: 5, after: null })).toEqual({
+    listings: [],
+    more: false,
+  });
+  expect(await runtime.market.purchase(input.listingId, 0n, input.buyer)).toEqual({ kind: 'listing_unavailable' });
+  expect(await runtime.market.retainTrade({ ...input, fundingReservationId: 'different-hold' })).toEqual({
+    kind: 'conflict',
+  });
+
+  const owner = { kind: 'ledger', id: bookId } as const;
+  const instructionId = `market:prepare_funds:${tradeId}`;
+  const claimId = crypto.randomUUID();
+  const claim = value(await runtime.market.claim(owner, instructionId, claimId));
+  const receipt = value(await runtime.funds.execute({ bookId, instructionId, claimId }));
+  expect(await runtime.funds.findReceipt(claim.work, receipt.receiptId)).toEqual(receipt);
+  expect((await runtime.market.readTrade(tradeId))?.receipts.prepare_funds).toBeUndefined();
+  await f.balance(buyerId, '60', '60', '0');
+  await f.balance(sellerId, '0', '0', '0');
+
+  await pool.query(
+    `UPDATE economy.market_work SET available_at = statement_timestamp()
+     WHERE book_id = $1 AND instruction_id = $2`,
+    [bookId, instructionId],
+  );
+  const reopened = createNativeMarket(f.database, { bookId, itemHomeId });
+  const prepared = value(await reopened.resumeTrade(tradeId));
+  expect(prepared.retry).toEqual([]);
+  expect(prepared.acknowledged).toEqual([`market:prepare_item:${tradeId}`, instructionId]);
+  expect((await reopened.market.readTrade(tradeId))?.receipts.prepare_funds).toEqual(receipt);
+  expect(await reopened.market.acknowledge(owner, instructionId, claimId, receipt.receiptId)).toEqual({
+    kind: 'stale_claim',
+  });
+
+  for (let phase = 0; phase < 3; phase++) expect(value(await reopened.resumeTrade(tradeId)).retry).toEqual([]);
+  expect(marketTradeStatus((await reopened.market.readTrade(tradeId))!)).toBe('completed');
+  expect(await reopened.market.retainTrade(input)).toEqual(retained);
+  expect(await reopened.item.readItem(input.item.itemId)).toMatchObject({ holderId: buyerId, generation: 2n });
+  expect(value(await ledger.readAllocation(allocation))).toMatchObject({ amount: '60', status: 'captured' });
+  await f.balance(buyerId, '0', '0', '0');
+  await f.balance(sellerId, '45', '0', '45');
+  await f.balance(input.price.feeAccountId, '15', '0', '15');
+  const holds = await pool.query('SELECT hold_id FROM economy.hold WHERE book_id = $1 AND account_id = $2', [
+    bookId,
+    buyerId,
+  ]);
+  expect(holds.rows).toEqual([{ hold_id: allocation.holdId }]);
+  expect(await reconcileBook(f.database, { bookId, deadline: Date.now() + 5000 })).toMatchObject({
+    kind: 'consistent',
+    findingCount: 0,
+    assets: [{ assetId: allocation.assetId, journalNet: '0' }],
+  });
+  expect(value(await reopened.resumeTrade(tradeId))).toEqual(idle);
+});
+
+test('fenced retained trade abort releases the original allocation before either prepare runs', async () => {
+  const f = await retainedTradeFixture();
+  const { input, runtime, allocation } = f;
+  const { tradeId, buyerId } = input.buyer;
+  await f.protectFunds();
+  value(await runtime.market.retainTrade(input));
+  value(await runtime.market.decide(tradeId, 0n, 'abort'));
+  const fenced = value(await runtime.resumeTrade(tradeId));
+  expect(fenced.retry).toEqual([]);
+  expect(fenced.acknowledged).toEqual([`market:fence_item_abort:${tradeId}`, `market:fence_funds_abort:${tradeId}`]);
+  await f.balance(buyerId, '60', '60', '0');
+
+  const released = value(await runtime.resumeTrade(tradeId));
+  expect(released.retry).toEqual([]);
+  expect(released.acknowledged).toEqual([`market:release_item:${tradeId}`, `market:release_funds:${tradeId}`]);
+  expect(value(await f.ledger.readAllocation(allocation))).toMatchObject({ amount: '60', status: 'released' });
+  expect(await runtime.item.readItem(input.item.itemId)).toMatchObject({
+    holderId: input.item.holderId,
+    generation: 1n,
+  });
+  expect(await runtime.item.findManagedListingProof(f.reservation)).toBeNull();
+  await f.balance(buyerId, '60', '0', '60');
+  expect(marketTradeStatus((await runtime.market.readTrade(tradeId))!)).toBe('aborted');
+  expect(value(await runtime.resumeTrade(tradeId))).toEqual(idle);
 });

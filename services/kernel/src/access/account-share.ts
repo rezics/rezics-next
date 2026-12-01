@@ -21,7 +21,11 @@ export async function fenceOperationalAccount(tx: OperationalTransaction, accoun
 async function holdAccount(tx: CommandTransaction, accountId: string): Promise<'active'> {
   const route = routeOf(accountId);
   if (route === null) throw new LifecycleDeniedError();
-  const account = await share.run(tx, { route, account_id: accountId });
+  // The owner reserves one lock statement. Keep the compiled wire and original
+  // bind types when a cold Reylo runner would first probe the database schema.
+  const [account] = (
+    await tx.query<{ state: string; fenced: boolean }>(share['~standard'].query.text, [route, accountId])
+  ).rows;
   if (!account || account.state !== 'active' || account.fenced) throw new LifecycleDeniedError();
   return 'active';
 }

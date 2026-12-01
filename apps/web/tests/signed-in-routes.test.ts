@@ -317,6 +317,9 @@ test('returning to an offer waits for its current terms', async () => {
   expect(offer).toMatch(/gcTime:\s*0\b/);
   expect(offer).toMatch(/shouldReload:\s*true\b/);
   expect(offer).toContain("staleReloadMode: 'blocking'");
+  const groupings = offer.match(/codeSplitGroupings:\s*([^\n]+)/)?.[1] ?? '';
+  expect(groupings).toContain("['component']");
+  expect(groupings).not.toContain("'loader'");
 });
 
 lifetimeTest(

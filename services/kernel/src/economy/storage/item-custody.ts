@@ -1,13 +1,14 @@
 import type { PoolClient } from 'pg';
 import { isEconomyBookId } from '../contract.ts';
-import type { MarketListingProof, MarketTradeAck } from '../market/trade.ts';
+import type { MarketItemReservationProof, MarketListingProof, MarketTradeAck } from '../market/trade.ts';
 import { encodeMarketRecord } from './market-codec.ts';
-import type { MarketOwnerProofs, MarketStoreDatabase, MarketWork } from './market-store.ts';
+import type { MarketOwnerProofs, MarketStoreDatabase } from './market-store.ts';
 import {
   custodyKey,
   maxItemGeneration,
   readBoundItemWork,
   validItemWorkClaim,
+  type ItemCustodyWork,
   type ItemTradeInstruction,
   type ItemWorkClaim,
 } from './item-custody-work.ts';
@@ -35,7 +36,7 @@ type Result<Value> = Readonly<{ kind: 'ok'; value: Value }> | Readonly<{ kind: F
 
 /** Load exact issued work under the installed coordinator's authenticated claim authority. */
 export interface ItemCustodyAuthority {
-  findIssuedWork(claim: ItemWorkClaim & Readonly<{ homeId: string }>): Promise<MarketWork | null>;
+  findIssuedWork(claim: ItemWorkClaim & Readonly<{ homeId: string }>): Promise<ItemCustodyWork | null>;
   releaseItems?: ReleaseItemAuthority;
 }
 
@@ -48,20 +49,20 @@ export type CustodiedItem = Readonly<{
   releaseSource: ReleaseItemEvidence | null;
 }>;
 
-type ListingReservation = Readonly<{
+type ItemReservation = Readonly<{
   bookId: string;
   listingId: string;
   itemId: string;
   holderId: string;
   generation: bigint;
   reservationId: string;
-  protectedUntil: bigint;
 }>;
+type ListingReservation = ItemReservation & Readonly<{ protectedUntil: bigint }>;
 
 type ItemRow = Omit<CustodiedItem, 'generation'> & { generation: string };
-type ListingRow = Omit<ListingReservation, 'generation' | 'protectedUntil'> & {
+type ListingRow = Omit<ItemReservation, 'generation'> & {
   generation: string;
-  protectedUntil: string;
+  protectedUntil: string | null;
   phase: 'reserved' | 'prepared' | 'fenced' | 'released' | 'delivered';
   tradeId: string | null;
 };
@@ -79,7 +80,7 @@ function ok<Value>(value: Value): Result<Value> {
   return { kind: 'ok', value };
 }
 
-function proof(homeId: string, reservation: ListingReservation): MarketListingProof {
+function proof(homeId: string, reservation: ItemReservation): MarketItemReservationProof {
   return {
     homeId,
     listingId: reservation.listingId,
@@ -89,8 +90,22 @@ function proof(homeId: string, reservation: ListingReservation): MarketListingPr
     reservationId: reservation.reservationId,
     marketable: true,
     holderEligible: true,
-    protectedUntil: reservation.protectedUntil,
   };
+}
+
+function validReservation(reservation: ItemReservation): boolean {
+  return (
+    isEconomyBookId(reservation.bookId) &&
+    [reservation.listingId, reservation.itemId, reservation.holderId, reservation.reservationId].every((id) =>
+      custodyKey.test(id),
+    ) &&
+    reservation.generation > 0n &&
+    reservation.generation < maxItemGeneration
+  );
+}
+
+function validExpiry(expiry: bigint): boolean {
+  return typeof expiry === 'bigint' && expiry > 0n && expiry <= maxItemGeneration;
 }
 
 function receiptFrom(row: ReceiptRow): Receipt {
@@ -152,7 +167,7 @@ function saveListing(
 
 function matchesListing(
   row: ListingRow,
-  claim: { itemId: string; holderId: string; generation: bigint; reservationId: string },
+  claim: Pick<ItemReservation, 'itemId' | 'holderId' | 'generation' | 'reservationId'>,
 ) {
   return (
     row.itemId === claim.itemId &&
@@ -166,7 +181,7 @@ function matchesItem(item: CustodiedItem, row: ListingRow): boolean {
   return item.marketable && item.holderId === row.holderId && item.generation.toString() === row.generation;
 }
 
-async function findReceiptRow(client: Query, homeId: string, work: MarketWork): Promise<ReceiptRow | null> {
+async function findReceiptRow(client: Query, homeId: string, work: ItemCustodyWork): Promise<ReceiptRow | null> {
   const { rows } = await client.query<ReceiptRow>(
     `SELECT receipt_id AS "receiptId", observed_generation::text AS "observedGeneration", work = $4::jsonb AS matches
      FROM economy.market_item_receipt WHERE home_id = $1 AND book_id = $2 AND instruction_id = $3`,
@@ -175,7 +190,7 @@ async function findReceiptRow(client: Query, homeId: string, work: MarketWork): 
   return rows[0] ?? null;
 }
 
-function saveReceipt(client: Query, homeId: string, work: MarketWork, receipt: Receipt) {
+function saveReceipt(client: Query, homeId: string, work: ItemCustodyWork, receipt: Receipt) {
   return client.query(
     `INSERT INTO economy.market_item_receipt
        (home_id, book_id, instruction_id, work, receipt_id, observed_generation)
@@ -248,7 +263,10 @@ async function applyItemTrade(
     case 'prepare_item': {
       if (trade || listing.phase !== 'reserved' || !matchesItem(item, listing)) return { kind: 'out_of_order' };
       const now = await nativeMillis(client);
-      if (now >= instruction.prepareUntil || instruction.prepareUntil > BigInt(listing.protectedUntil))
+      if (
+        now >= instruction.prepareUntil ||
+        (listing.protectedUntil !== null && instruction.prepareUntil > BigInt(listing.protectedUntil))
+      )
         return { kind: 'expired' };
       await saveTrade(client, homeId, listing, instruction, trade, 'prepared');
       await saveListing(client, homeId, listing, 'prepared', instruction.tradeId);
@@ -319,6 +337,88 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
     });
   }
 
+  function reserve(input: ItemReservation, protectedUntil: bigint | null): Promise<Result<MarketItemReservationProof>> {
+    if (!validReservation(input)) return Promise.resolve({ kind: 'invalid_request' });
+    const expiry = protectedUntil?.toString() ?? null;
+    return database.transaction(async (client) => {
+      await lockOperation(client, 'listing', homeId, input.bookId, input.listingId);
+      const previous = await loadListing(client, homeId, input.bookId, input.listingId);
+      if (previous)
+        return matchesListing(previous, input) && previous.protectedUntil === expiry
+          ? ok(proof(homeId, input))
+          : { kind: 'conflict' };
+      const item = await loadItem(client, homeId, input.itemId, true);
+      if (!item) return { kind: 'item_missing' };
+      if (!item.marketable || item.holderId !== input.holderId || item.generation !== input.generation)
+        return { kind: 'not_eligible' };
+      const now = await nativeMillis(client);
+      if (protectedUntil !== null && now >= protectedUntil) return { kind: 'expired' };
+      const byReservation = await client.query(
+        `SELECT 1 FROM economy.market_item_listing
+         WHERE home_id = $1 AND item_id = $2 AND reservation_id = $3`,
+        [homeId, input.itemId, input.reservationId],
+      );
+      if (byReservation.rowCount !== 0) return { kind: 'conflict' };
+      const { rows } = await client.query<ListingRow>(
+        `SELECT ${listingColumns} FROM economy.market_item_listing
+         WHERE home_id = $1 AND item_id = $2 AND phase IN ('reserved', 'prepared', 'fenced')`,
+        [homeId, input.itemId],
+      );
+      const current = rows[0];
+      if (current) {
+        if (current.phase !== 'reserved' || current.protectedUntil === null || now < BigInt(current.protectedUntil))
+          return { kind: 'item_reserved' };
+        await saveListing(client, homeId, current, 'released');
+      }
+      const reserved = await client.query(
+        `INSERT INTO economy.market_item_listing
+           (home_id, book_id, listing_id, item_id, holder_id, generation, reservation_id, protected_until, phase)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'reserved')`,
+        [
+          homeId,
+          input.bookId,
+          input.listingId,
+          input.itemId,
+          input.holderId,
+          input.generation.toString(),
+          input.reservationId,
+          expiry,
+        ],
+      );
+      if (reserved.rowCount !== 1) throw new Error('Locked item reservation did not persist');
+      return ok(proof(homeId, input));
+    });
+  }
+
+  async function findReservation(input: ItemReservation, minimumExpiry: bigint | null) {
+    if (!validReservation(input)) return undefined;
+    return database.read(async (client) => {
+      const { rows } = await client.query<Pick<ListingRow, 'protectedUntil'>>(
+        `SELECT listing.protected_until::text AS "protectedUntil"
+         FROM economy.market_item_listing listing JOIN economy.market_item item USING (home_id, item_id)
+         WHERE listing.home_id = $1 AND listing.book_id = $2 AND listing.listing_id = $3
+           AND listing.phase = 'reserved'
+           AND listing.item_id = $4 AND listing.holder_id = $5 AND listing.generation = $6
+           AND listing.reservation_id = $7 AND item.marketable AND item.generation = listing.generation
+           AND item.holder_id = listing.holder_id
+           AND CASE WHEN $8::bigint IS NULL THEN listing.protected_until IS NULL
+                    ELSE listing.protected_until >= $8
+                     AND listing.protected_until > floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint END`,
+        [
+          homeId,
+          input.bookId,
+          input.listingId,
+          input.itemId,
+          input.holderId,
+          input.generation.toString(),
+          input.reservationId,
+          minimumExpiry?.toString() ?? null,
+        ],
+      );
+      return rows[0];
+    });
+  }
+
   return {
     readItem(itemId: string): Promise<CustodiedItem | null> {
       return custodyKey.test(itemId)
@@ -336,13 +436,15 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
       return database.read(async (client) => {
         const { rows } = await client.query<HeldItemListingState>(
           `SELECT item.generation::text, item.marketable, hold.listing_id IS NOT NULL AS reserved,
-                  CASE WHEN hold.book_id = $4 AND hold.holder_id = item.holder_id AND hold.generation = item.generation
+                  CASE WHEN hold.protected_until IS NOT NULL AND hold.book_id = $4
+                    AND hold.holder_id = item.holder_id AND hold.generation = item.generation
                     THEN hold.listing_id END AS "listingId"
            FROM economy.market_item item
            LEFT JOIN economy.market_item_listing hold
              ON hold.home_id = item.home_id AND hold.item_id = item.item_id
              AND hold.phase IN ('reserved', 'prepared', 'fenced')
              AND (hold.phase <> 'reserved'
+               OR hold.protected_until IS NULL
                OR hold.protected_until > floor(extract(epoch FROM statement_timestamp()) * 1000)::bigint)
            WHERE item.home_id = $1 AND item.item_id = $2 AND item.holder_id = $3`,
           [homeId, input.itemId, input.holderId, input.bookId],
@@ -371,107 +473,31 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
       return registerItem({ ...input, marketable: true }, source);
     },
 
-    reserveListing(input: ListingReservation): Promise<Result<MarketListingProof>> {
-      if (
-        !isEconomyBookId(input.bookId) ||
-        ![input.listingId, input.itemId, input.holderId, input.reservationId].every((id) => custodyKey.test(id)) ||
-        input.generation <= 0n ||
-        input.generation >= maxItemGeneration ||
-        input.protectedUntil <= 0n ||
-        input.protectedUntil > maxItemGeneration
-      )
-        return Promise.resolve({ kind: 'invalid_request' });
-      return database.transaction(async (client) => {
-        await lockOperation(client, 'listing', homeId, input.bookId, input.listingId);
-        const previous = await loadListing(client, homeId, input.bookId, input.listingId);
-        if (previous)
-          return matchesListing(previous, input) && previous.protectedUntil === input.protectedUntil.toString()
-            ? ok(proof(homeId, input))
-            : { kind: 'conflict' };
-        const item = await loadItem(client, homeId, input.itemId, true);
-        if (!item) return { kind: 'item_missing' };
-        if (!item.marketable || item.holderId !== input.holderId || item.generation !== input.generation)
-          return { kind: 'not_eligible' };
-        const now = await nativeMillis(client);
-        if (now >= input.protectedUntil) return { kind: 'expired' };
-        const byReservation = await client.query(
-          `SELECT 1 FROM economy.market_item_listing
-           WHERE home_id = $1 AND item_id = $2 AND reservation_id = $3`,
-          [homeId, input.itemId, input.reservationId],
-        );
-        if (byReservation.rowCount !== 0) return { kind: 'conflict' };
-        const { rows } = await client.query<ListingRow>(
-          `SELECT ${listingColumns} FROM economy.market_item_listing
-           WHERE home_id = $1 AND item_id = $2 AND phase IN ('reserved', 'prepared', 'fenced')`,
-          [homeId, input.itemId],
-        );
-        const current = rows[0];
-        if (current) {
-          if (current.phase !== 'reserved' || now < BigInt(current.protectedUntil)) return { kind: 'item_reserved' };
-          await saveListing(client, homeId, current, 'released');
-        }
-        const reserved = await client.query(
-          `INSERT INTO economy.market_item_listing
-             (home_id, book_id, listing_id, item_id, holder_id, generation, reservation_id, protected_until, phase)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'reserved')`,
-          [
-            homeId,
-            input.bookId,
-            input.listingId,
-            input.itemId,
-            input.holderId,
-            input.generation.toString(),
-            input.reservationId,
-            input.protectedUntil.toString(),
-          ],
-        );
-        if (reserved.rowCount !== 1) throw new Error('Locked item reservation did not persist');
-        return ok(proof(homeId, input));
-      });
+    async reserveListing(input: ListingReservation): Promise<Result<MarketListingProof>> {
+      if (!validExpiry(input.protectedUntil)) return { kind: 'invalid_request' };
+      const result = await reserve(input, input.protectedUntil);
+      return result.kind === 'ok' ? ok({ ...result.value, protectedUntil: input.protectedUntil }) : result;
     },
 
-    findListingProof(input: Lookup): Promise<MarketListingProof | null> {
-      const { item, listingId, price, expiresAt } = input;
-      if (
-        item.homeId !== homeId ||
-        !isEconomyBookId(price.ledgerBookId) ||
-        ![listingId, item.itemId, item.holderId, item.reservationId].every((id) => custodyKey.test(id)) ||
-        item.generation <= 0n ||
-        item.generation >= maxItemGeneration ||
-        expiresAt <= 0n ||
-        expiresAt > maxItemGeneration
-      )
-        return Promise.resolve(null);
-      return database.read(async (client) => {
-        const { rows } = await client.query<{ protectedUntil: string }>(
-          `SELECT listing.protected_until::text AS "protectedUntil"
-           FROM economy.market_item_listing listing JOIN economy.market_item item USING (home_id, item_id)
-           WHERE listing.home_id = $1 AND listing.book_id = $2 AND listing.listing_id = $3
-             AND listing.phase = 'reserved' AND listing.protected_until >= $4
-             AND listing.protected_until > floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint
-             AND listing.item_id = $5 AND listing.holder_id = $6 AND listing.generation = $7
-             AND listing.reservation_id = $8 AND item.marketable AND item.generation = listing.generation
-             AND item.holder_id = listing.holder_id`,
-          [
-            homeId,
-            price.ledgerBookId,
-            listingId,
-            expiresAt.toString(),
-            item.itemId,
-            item.holderId,
-            item.generation.toString(),
-            item.reservationId,
-          ],
-        );
-        return rows[0]
-          ? proof(homeId, {
-              ...item,
-              bookId: price.ledgerBookId,
-              listingId,
-              protectedUntil: BigInt(rows[0].protectedUntil),
-            })
-          : null;
-      });
+    /** The caller retains the offer and its recovery work in the transaction that creates this reservation. */
+    reserveManagedListing(input: ItemReservation): Promise<Result<MarketItemReservationProof>> {
+      if (!input.bookId.startsWith('test:')) return Promise.resolve({ kind: 'invalid_request' });
+      return reserve(input, null);
+    },
+
+    async findListingProof({ item, listingId, price, expiresAt }: Lookup): Promise<MarketListingProof | null> {
+      if (item.homeId !== homeId || !validExpiry(expiresAt)) return null;
+      const reservation = { ...item, listingId, bookId: price.ledgerBookId };
+      const row = await findReservation(reservation, expiresAt);
+      return row && row.protectedUntil !== null
+        ? { ...proof(homeId, reservation), protectedUntil: BigInt(row.protectedUntil) }
+        : null;
+    },
+
+    async findManagedListingProof(input: ItemReservation): Promise<MarketItemReservationProof | null> {
+      if (!input.bookId.startsWith('test:')) return null;
+      const row = await findReservation(input, null);
+      return row?.protectedUntil === null ? proof(homeId, input) : null;
     },
 
     async execute(claim: ItemWorkClaim): Promise<Result<Receipt>> {
@@ -482,7 +508,7 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
       const command = readBoundItemWork(work, homeId);
       if (!command) return { kind: 'unproved_work' };
       return database.transaction(async (client) => {
-        if (command.kind === 'cancel') await lockOperation(client, 'listing', homeId, work.bookId, work.listingId);
+        if (command.kind === 'release') await lockOperation(client, 'listing', homeId, work.bookId, work.listingId);
         else await lockOperation(client, 'trade', homeId, work.bookId, command.instruction.tradeId);
         const prior = await findReceiptRow(client, homeId, work);
         if (prior) return prior.matches ? ok(receiptFrom(prior)) : { kind: 'conflict' };
@@ -491,8 +517,12 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
         const listing = await loadListing(client, homeId, work.bookId, work.listingId);
         if (!listing || !matchesListing(listing, command.item)) return { kind: 'conflict' };
         let observedGeneration: bigint | null = null;
-        if (command.kind === 'cancel') {
-          if (listing.tradeId !== null || (listing.phase !== 'reserved' && listing.phase !== 'released'))
+        if (command.kind === 'release') {
+          if (
+            command.managed !== (listing.protectedUntil === null) ||
+            listing.tradeId !== null ||
+            (listing.phase !== 'reserved' && listing.phase !== 'released')
+          )
             return { kind: 'out_of_order' };
           if (listing.phase === 'reserved') await saveListing(client, homeId, listing, 'released');
         } else {
@@ -509,7 +539,7 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
       });
     },
 
-    findReceipt(work: MarketWork, receiptId: string): Promise<Receipt | null> {
+    findReceipt(work: ItemCustodyWork, receiptId: string): Promise<Receipt | null> {
       if (!custodyKey.test(receiptId) || !readBoundItemWork(work, homeId)) return Promise.resolve(null);
       return database.read(async (client) => {
         const row = await findReceiptRow(client, homeId, work);

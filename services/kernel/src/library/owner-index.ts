@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { stepOwnerChronology } from './owner-index-continue.ts';
 import { hasLiveOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
 import { routeOf } from '../route/route.ts';
@@ -53,13 +54,15 @@ export async function readOwnerNativeFactPage(
   };
   const facts: { key: CanonicalRawKey; assignment?: { id: string | null; deleted: boolean } }[] =
     driver === 'label' && projectLabelAssignments
-      ? (await identityLabelOriginals.run(client, input)).map((row) => ({
+      ? (await nativeSourceQuery(client, identityLabelOriginals, input, 'compiled')).map((row) => ({
           key: factKey(row),
           assignment: { id: row.assignmentId, deleted: row.deleted === true },
         }))
-      : (await (driver === 'label' ? labelOriginals : nativeFacts).run(client, input)).map((row) => ({
-          key: factKey(row),
-        }));
+      : (
+          await (driver === 'label'
+            ? nativeSourceQuery(client, labelOriginals, input, 'compiled')
+            : nativeSourceQuery(client, nativeFacts, input, 'compiled'))
+        ).map((row) => ({ key: factKey(row) }));
   return { rows: facts, after: facts.at(-1)?.key ?? after, exhausted: facts.length < limit };
 }
 export type OwnerIndexPhase = 'entry' | 'session' | 'copy' | 'label' | 'ready';

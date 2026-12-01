@@ -20,6 +20,7 @@ type Query = Pick<PoolClient, 'query'>;
 type Receipt = Readonly<{ receiptId: string }>;
 type Failure = EconomyFailure | 'invalid_request' | 'unproved_work' | 'conflict' | 'out_of_order';
 type Result<Value> = Readonly<{ kind: 'ok'; value: Value }> | Readonly<{ kind: Failure }>;
+type ProtectedFunding = Readonly<{ buyerId: string; tradeId: string; assetId: string; holdId: string; units: bigint }>;
 
 export interface MarketFundsAuthority {
   findIssuedWork(claim: MarketFundsClaim): Promise<MarketWork | null>;
@@ -64,21 +65,51 @@ async function withLedgerEffects<Value>(client: Query, run: () => Promise<Result
   return outcome;
 }
 
-function allocationKey(instruction: MarketFundsInstruction): HoldAllocationKey {
+function allocationKey(
+  binding: Pick<ProtectedFunding, 'buyerId' | 'tradeId'>,
+  assetId: string,
+  holdId: string,
+): HoldAllocationKey {
   return {
-    accountId: instruction.buyerId,
-    assetId: instruction.money.assetId,
-    holdId: instruction.reservationId,
+    accountId: binding.buyerId,
+    assetId,
+    holdId,
     purpose: 'market_trade',
-    reference: instruction.tradeId,
+    reference: binding.tradeId,
   };
 }
 
-async function prepareFunds(ledger: EconomyLedger, instruction: MarketFundsInstruction): Promise<void> {
-  const key = allocationKey(instruction);
+async function readExactAllocation(ledger: EconomyLedger, key: HoldAllocationKey, amount: string) {
+  const allocation = requireLedger(await ledger.readAllocation(key));
+  if (allocation.amount !== amount) throw new LedgerRejected('operation_conflict');
+  return allocation;
+}
+
+async function prepareFunds(
+  client: Query,
+  ledger: EconomyLedger,
+  instruction: MarketFundsInstruction,
+): Promise<Result<TradePhase>> {
+  const key = allocationKey(instruction, instruction.money.assetId, instruction.reservationId);
   const amount = instruction.money.units.toString();
   const balance = requireLedger(await ledger.readBalance(key));
   if (!balance.asset.transferable) throw new LedgerRejected('asset_not_transferable');
+  if (instruction.fundingMode === 'protected_allocation') {
+    // Ledger resolution locks the parent hold before changing any of its allocations.
+    const parent = await client.query(
+      `SELECT 1 FROM economy.hold
+       WHERE book_id = $1 AND asset_id = $2 AND account_id = $3 AND hold_id = $4 FOR UPDATE`,
+      [instruction.money.ledgerBookId, key.assetId, key.accountId, key.holdId],
+    );
+    if (parent.rowCount !== 1) return { kind: 'hold_missing' };
+    const allocation = await readExactAllocation(ledger, key, amount);
+    if (allocation.status !== 'protected') return { kind: 'allocation_closed' };
+    const { rows } = await client.query<{ beforeDeadline: boolean }>(
+      `SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint < $1::bigint AS "beforeDeadline"`,
+      [instruction.prepareUntil.toString()],
+    );
+    return rows[0]!.beforeDeadline ? ok('prepared') : { kind: 'out_of_order' };
+  }
   requireLedger(
     await ledger.reserve({
       ...key,
@@ -88,12 +119,12 @@ async function prepareFunds(ledger: EconomyLedger, instruction: MarketFundsInstr
     }),
   );
   requireLedger(await ledger.allocate({ ...key, operationId: `${instruction.id}:protect`, amount }));
+  return ok('prepared');
 }
 
 async function resolveFunds(ledger: EconomyLedger, instruction: MarketFundsInstruction, escrowId: string | null) {
-  const key = allocationKey(instruction);
-  const allocation = requireLedger(await ledger.readAllocation(key));
-  if (allocation.amount !== instruction.money.units.toString()) throw new LedgerRejected('operation_conflict');
+  const key = allocationKey(instruction, instruction.money.assetId, instruction.reservationId);
+  await readExactAllocation(ledger, key, instruction.money.units.toString());
   const command = { ...key, operationId: instruction.id };
   return requireLedger(
     escrowId === null
@@ -122,8 +153,16 @@ async function settleFunds(
 }
 
 function binding(work: MarketWork, instruction: MarketFundsInstruction): string {
-  const { buyerId, sellerId, prepareUntil, reservationId, money } = instruction;
-  return encodeMarketRecord({ listingId: work.listingId, buyerId, sellerId, prepareUntil, reservationId, money });
+  const { buyerId, sellerId, prepareUntil, reservationId, money, fundingMode } = instruction;
+  return encodeMarketRecord({
+    listingId: work.listingId,
+    buyerId,
+    sellerId,
+    prepareUntil,
+    reservationId,
+    money,
+    fundingMode,
+  });
 }
 
 async function readTrade(
@@ -172,8 +211,7 @@ async function applyFundsWork(
   switch (instruction.kind) {
     case 'prepare_funds':
       if (trade !== null) return { kind: 'out_of_order' };
-      await prepareFunds(ledger, instruction);
-      return ok('prepared');
+      return prepareFunds(client, ledger, instruction);
     case 'fence_funds_abort':
       return trade === null || trade.phase === 'prepared' ? ok('fenced') : { kind: 'out_of_order' };
     case 'release_funds':
@@ -181,7 +219,8 @@ async function applyFundsWork(
         return { kind: 'out_of_order' };
       if (!(await confirmedLocalPrerequisite(client, bookId, instruction.prerequisites[1]!)))
         return { kind: 'unproved_work' };
-      if (trade.funded) await resolveFunds(ledger, instruction, null);
+      if (trade.funded || instruction.fundingMode === 'protected_allocation')
+        await resolveFunds(ledger, instruction, null);
       return ok('released');
     case 'escrow_funds': {
       if (trade?.phase !== 'prepared' || !trade.funded) return { kind: 'out_of_order' };
@@ -231,6 +270,24 @@ export function createMarketFunds(database: MarketStoreDatabase, bookId: string,
   if (!isEconomyBookId(bookId)) throw new Error('Invalid market funds book ID');
 
   return {
+    /** Preflight only. Preparing the authenticated work checks the allocation again under its hold lock. */
+    hasProtectedAllocation(input: ProtectedFunding): Promise<boolean> {
+      if (input.units <= 0n) return Promise.resolve(false);
+      return database.read(async (client) => {
+        const ledger = createEconomyLedger({ read: (run) => run(client), transaction: (run) => run(client) }, bookId);
+        const allocation = await ledger.readAllocation(allocationKey(input, input.assetId, input.holdId));
+        if (
+          allocation.kind !== 'ok' ||
+          allocation.value.status !== 'protected' ||
+          allocation.value.amount !== input.units.toString()
+        ) {
+          return false;
+        }
+        const balance = await ledger.readBalance({ accountId: input.buyerId, assetId: input.assetId });
+        return balance.kind === 'ok' && balance.value.asset.transferable;
+      });
+    },
+
     async execute(claim: MarketFundsClaim): Promise<Result<Receipt>> {
       if (!validMarketFundsClaim(claim, bookId)) return { kind: 'invalid_request' };
       const work = await authority.findIssuedWork(claim);

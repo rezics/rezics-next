@@ -186,19 +186,21 @@ export async function revisePostRequest(
         if (!current.error && current.data) {
           const etag = new Headers(current.headers).get('etag')?.replace(/^"|"$/g, '');
           const post = etag ? { ...current.data.post, revisionId: etag } : current.data.post;
-          const threadRead = input.readCurrentDiscussionTitle
-            ? await client
-                .threads({ id: post.threadId })
-                .get({ headers: { authorization } })
-                .catch(() => undefined)
-            : undefined;
+          const revisionId = post.availability === 'available' ? post.revisionId : undefined;
+          const threadRead =
+            input.readCurrentDiscussionTitle && typeof revisionId === 'string'
+              ? await client
+                  .threads({ id: post.threadId })
+                  .get({ headers: { authorization } })
+                  .catch(() => undefined)
+              : undefined;
           const thread = threadRead?.data?.thread;
           const title =
             thread?.id === post.threadId &&
             thread.kind === 'discussion' &&
             thread.firstPost.id === post.id &&
             thread.firstPost.availability === 'available' &&
-            thread.firstPost.revisionId === post.revisionId
+            thread.firstPost.revisionId === revisionId
               ? thread.title
               : undefined;
           return {
