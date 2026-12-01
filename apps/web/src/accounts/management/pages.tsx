@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ContentItemHeading } from '@rezics/ui/content-item';
+import { ContentItem, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -21,24 +21,63 @@ import type { WindowNavigation } from './window-route';
 import { readCursors, issuerPage, type Cursors, type Detail, type Identity, type Inventory, type Page } from './data';
 
 const linkClass =
-  'inline-flex max-w-full items-center whitespace-normal wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex min-h-11 max-w-full items-center whitespace-normal wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const actionClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 max-w-full whitespace-normal text-start wrap-anywhere',
+  'h-auto min-h-11 max-w-full whitespace-normal text-start wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
 );
 const actionGroupClass = 'flex flex-wrap gap-2';
-const rowClass =
-  'flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 sm:flex-row sm:items-center sm:justify-between';
-const rowIdentityClass = 'flex min-w-0 flex-col items-start gap-1';
-const rowTitleClass = 'break-words font-semibold';
 const badgeClass = 'h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere text-start';
-const retryClass = 'h-auto max-w-full whitespace-normal wrap-anywhere text-start min-h-7';
+const retryClass = 'h-auto max-w-full whitespace-normal wrap-anywhere text-start min-h-11';
 export function managementHref(account: Identity) {
   return `/${getLocale()}/${account.kind === 'organization' ? 'organizations' : 'accounts'}/${encodeURIComponent(account.id)}`;
 }
 function name(account: Identity) {
   return account.displayName || (account.handle ? `@${account.handle}` : m.managed_unnamed());
 }
+function publicProfileHref(handle: string) {
+  return `/${getLocale()}/@${encodeURIComponent(handle)}`;
+}
+
+function ManagementIdentityRow({
+  account,
+  state,
+  href,
+  handleHref,
+  showHandle = true,
+}: {
+  account: Identity | null;
+  state: string;
+  href?: string | undefined;
+  handleHref?: string | undefined;
+  showHandle?: boolean;
+}) {
+  const handle = showHandle ? account?.handle : undefined;
+  const metadata = handle ? (
+    handleHref ? (
+      <a className={linkClass} href={handleHref}>
+        @{handle}
+      </a>
+    ) : account?.displayName ? (
+      <p>@{handle}</p>
+    ) : null
+  ) : null;
+
+  return (
+    <ContentItem
+      {...(href ? { href } : {})}
+      headingLevel={3}
+      title={account ? name(account) : m.managed_missing_title()}
+      metadata={metadata}
+      state={
+        <Badge variant="secondary" className={badgeClass}>
+          {state}
+        </Badge>
+      }
+    />
+  );
+}
+
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <article className="mx-auto w-full max-w-4xl min-w-0 space-y-6 pb-8 wrap-anywhere sm:space-y-8">
@@ -192,28 +231,22 @@ function Responsibilities({
         {page.items.length ? (
           <ul className="space-y-3">
             {page.items.map((item) => (
-              <li key={item.reservationId} className={rowClass}>
-                <div className={rowIdentityClass}>
-                  {item.account && item.state === 'current' && item.navigation?.state === 'admitted' ? (
-                    <a className={`${linkClass} ${rowTitleClass}`} href={managementHref(item.account)}>
-                      {name(item.account)}
-                    </a>
-                  ) : (
-                    <p className={rowTitleClass}>{item.account ? name(item.account) : m.managed_missing_title()}</p>
-                  )}
-                  {item.account?.handle && item.navigation?.state !== 'concealed' ? (
-                    <a
-                      className={`${linkClass} break-words text-sm`}
-                      href={`/${getLocale()}/@${encodeURIComponent(item.account.handle)}`}
-                    >
-                      @{item.account.handle}
-                    </a>
-                  ) : null}
-                </div>
-                <Badge variant="secondary" className={badgeClass}>
-                  {item.state === 'current' ? m.managed_current() : m.managed_reconciling()}
-                </Badge>
-              </li>
+              <ManagementIdentityRow
+                key={item.reservationId}
+                account={item.account}
+                href={
+                  item.account && item.state === 'current' && item.navigation?.state === 'admitted'
+                    ? managementHref(item.account)
+                    : undefined
+                }
+                handleHref={
+                  item.account?.handle && item.navigation?.state !== 'concealed'
+                    ? publicProfileHref(item.account.handle)
+                    : undefined
+                }
+                showHandle={item.navigation?.state !== 'concealed'}
+                state={item.state === 'current' ? m.managed_current() : m.managed_reconciling()}
+              />
             ))}
           </ul>
         ) : (
@@ -293,28 +326,13 @@ export function ManagedAccountsPage({
           ) : page.value.organizations.items.length ? (
             <ul className="space-y-3">
               {page.value.organizations.items.map(({ account, role, navigation }) => (
-                <li key={account.id} className={rowClass}>
-                  <div className={rowIdentityClass}>
-                    {navigation?.state === 'admitted' ? (
-                      <a className={`${linkClass} ${rowTitleClass}`} href={managementHref(account)}>
-                        {name(account)}
-                      </a>
-                    ) : (
-                      <p className={rowTitleClass}>{name(account)}</p>
-                    )}
-                    {account.handle ? (
-                      <a
-                        className={`${linkClass} break-words text-sm`}
-                        href={`/${getLocale()}/@${encodeURIComponent(account.handle)}`}
-                      >
-                        @{account.handle}
-                      </a>
-                    ) : null}
-                  </div>
-                  <Badge variant="secondary" className={badgeClass}>
-                    {role === 'owner' ? m.managed_owner() : m.managed_member()}
-                  </Badge>
-                </li>
+                <ManagementIdentityRow
+                  key={account.id}
+                  account={account}
+                  href={navigation?.state === 'admitted' ? managementHref(account) : undefined}
+                  handleHref={account.handle ? publicProfileHref(account.handle) : undefined}
+                  state={role === 'owner' ? m.managed_owner() : m.managed_member()}
+                />
               ))}
             </ul>
           ) : (
@@ -453,26 +471,12 @@ export function AccountManagementPage({
             ) : value.members.items.length ? (
               <ul className="space-y-3">
                 {value.members.items.map((item) => (
-                  <li key={item.accountId} className={rowClass}>
-                    <div className={rowIdentityClass}>
-                      {item.account?.handle ? (
-                        <a
-                          className={`${linkClass} ${rowTitleClass}`}
-                          href={`/${getLocale()}/@${encodeURIComponent(item.account.handle)}`}
-                        >
-                          {name(item.account)}
-                        </a>
-                      ) : (
-                        <p className={rowTitleClass}>{item.account ? name(item.account) : m.managed_missing_title()}</p>
-                      )}
-                      {item.account?.handle && item.account.displayName ? (
-                        <p className="break-words text-sm text-muted-foreground">@{item.account.handle}</p>
-                      ) : null}
-                    </div>
-                    <Badge variant="secondary" className={badgeClass}>
-                      {item.role === 'owner' ? m.managed_owner() : m.managed_member()}
-                    </Badge>
-                  </li>
+                  <ManagementIdentityRow
+                    key={item.accountId}
+                    account={item.account}
+                    href={item.account?.handle ? publicProfileHref(item.account.handle) : undefined}
+                    state={item.role === 'owner' ? m.managed_owner() : m.managed_member()}
+                  />
                 ))}
               </ul>
             ) : (
