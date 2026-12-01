@@ -475,6 +475,7 @@ export function createIdentityAdmissionOperations(
       cmd().currentCommandResources(tx).pool,
       input,
       data.sources,
+      'bound',
     );
     await assertIdentityGenerationCapacity(tx, home, data.job.jobId);
     await guardIdentityAdmissionReviewedPerson(tx, input);

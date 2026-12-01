@@ -428,6 +428,7 @@ export function createIdentityEpochStore(capabilities: NativeIdentityCapabilitie
         cmd().currentCommandResources(tx).pool,
         admissionInput,
         sources,
+        'new',
       );
       const job = { jobId: newId(command.partition * 16), epoch: BigInt(state.allocated_epoch) + 1n };
       const scope = createHash('sha256')
