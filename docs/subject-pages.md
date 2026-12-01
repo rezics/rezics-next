@@ -2880,6 +2880,19 @@ Keep each selected document bound under statementDocument to Subject, candidate,
 
 Summary Retry owns an AbortSignal. Reader/session, Subject, Context/Realm, release, locale, selection, navigation or unmount retires the attempt; unique identity blocks A/B/A revival and late results even if abort is ignored. Same-language candidates stay separate in native order unless disclosed citation metadata distinguishes them. General Sources and authored-field correction retain only selection, expansion, safe focus and bounded via intent for the current candidate, digest, language, Subject Context, Realm, locale and observed release: at most 2,048 characters and UTF-8 bytes. Store no prose, body, credential or editor state; restore only an exact current candidate. General Sources is independent; exact selected-synopsis Sources carries the original selection through native admission and the mounted Sources visit below.
 
+### Upstream updates on Subject Sources
+
+On the ordinary Global Sources visit, current readers can open the exact evidence URL and source date from the
+most recent upstream reports for the displayed Subject. The report list uses a separate current native read.
+The page keeps selected facts and their existing correction actions available when the report read is unavailable.
+
+Signed-in readers with current Global permission for `subject.report_source_update` can submit the public
+evidence URL and the date shown there. A submission records an observation. Catalogue corrections still use the
+ordinary cited proposal and adoption journey. The author sees success after a native receipt, and the report
+list uses a fresh native read. An unconfirmed submission can be retried with its original URL, date, and key
+during the same visit. Changing the Subject, locale, or reader retires that visit. Exact synopsis evidence and
+Realm Sources keep their own scope. [Native report contract](../services/kernel/src/semantic/README.md#external-source-update-reports)
+
 ### Exact selected-synopsis Sources contract
 
 Decision: the optional `selectedSynopsis` query on the existing Subject operation compares the original locator through Content admission and a final Semantic selected-slot pass. Its closed result is `matched` with one redacted fact, Context and release, or `changed`, `missing`, `unsupported`, or `unavailable`. Sources carries the original validated synopsis return intent through its loader and current-session refresh; the authored correction inspects the same query and creates no draft. Deliberate general Sources visits remain independent. The native projection and mounted consumer use this contract together; integration acceptance verifies their combined behavior.
