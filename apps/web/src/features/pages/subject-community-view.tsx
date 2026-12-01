@@ -363,10 +363,10 @@ export function SubjectCommunityRegion({
               <li key={key} data-row-key={key} className="min-w-0">
                 {review ? (
                   <article data-slot="subject-review" className="min-w-0 space-y-3 py-5 sm:py-7">
-                    <div className="flex flex-wrap items-start gap-x-5 gap-y-2">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                       <ContentItemHeading
                         level={3}
-                        className="min-w-0 flex-1 text-xl leading-snug font-semibold tracking-tight wrap-anywhere sm:text-2xl"
+                        className="min-w-0 text-xl leading-snug font-semibold tracking-tight wrap-anywhere sm:text-2xl"
                       >
                         <ContentItemTitleLink
                           stretch={false}

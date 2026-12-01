@@ -26,7 +26,7 @@ import {
 } from '../fixtures/classic-books';
 import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
-import { storyViewerId } from './identities';
+import { storyAccountId } from './identities';
 import { recordedBookState } from './library-entry-states';
 
 const profile = profileJson as PresentationProfile;
@@ -457,7 +457,7 @@ export const routes: FakeRoute[] = [
       const page = authoredReadingPage(thread, [], [{ ...communityAuthor, avatar: null }]);
       page.conversationActivity = comments;
       if (request.headers.has('authorization')) {
-        page.viewer = { kind: 'account', id: storyViewerId };
+        page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };
         page.currentness.watch = 'unavailable';
       }

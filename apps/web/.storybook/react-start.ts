@@ -1,3 +1,5 @@
+export { storyAccountId } from '../src/kernel/fake/identities';
+
 type Visitor = 'Signed In' | 'Signed Out';
 type StoryContext = { visitor: Visitor; url: string; accountId?: string | undefined };
 
@@ -5,10 +7,6 @@ type StoryGlobals = typeof globalThis & { __rezicsStoryContext?: StoryContext };
 
 export function setStoryRequestContext(context: StoryContext): void {
   (globalThis as StoryGlobals).__rezicsStoryContext = context;
-}
-
-export function storyAccountId(): string {
-  return (globalThis as StoryGlobals).__rezicsStoryContext?.accountId ?? 'story-viewer';
 }
 
 // A browser drops Cookie when constructing a Request. Only local server-function requests
