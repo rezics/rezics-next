@@ -68,7 +68,9 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
 const { InboxNoticeDetailView } = await import('../src/inbox/inbox-notice-detail');
-const { decodeInboxNotice } = await import('../src/inbox/inbox-decode');
+const { decodeInboxNotice, inboxPageSearch, nativeInboxEnvelope } = await import('../src/inbox/inbox-decode');
+const { MAX_INBOX_CURSOR_LENGTH } = await import('../src/inbox/inbox-work');
+const { Route: inboxRoute } = await import('../src/routes/inbox');
 const { Route: detailRoute } = await import('../src/routes/inbox_.notice');
 const { sessionQuery } = await import('../src/session');
 const { inboxContent } = await import('../src/inbox/adapters/presentation');
@@ -316,4 +318,89 @@ test('the exact decoder rejects another owner, notice or viewer envelope', () =>
   expect(() =>
     decodeInboxNotice({ ...envelope, viewer: { state: 'current', accountId: 'bob' } }, 'alice', 'notice-1'),
   ).toThrow();
+});
+
+test('Back to Inbox reopens the exact Unread Mention window for the current viewer', async () => {
+  const cursor = 'old+/cursor=';
+  const listRequests: URL[] = [];
+  detailKernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      if (request.method !== 'GET') throw new Error('Navigation must leave notices unread');
+      if (url.pathname.endsWith('/notifications/notice-1'))
+        return Response.json({ viewer: { state: 'current' }, notice: notice({ kind: 'mention' }) });
+      if (url.pathname.endsWith('/notifications')) {
+        listRequests.push(url);
+        const kind = url.searchParams.get('kind') === 'mention' ? 'mention' : undefined;
+        const selection = url.searchParams.get('selection') === 'unread' ? 'unread' : 'all';
+        return Response.json(nativeInboxEnvelope([], null, 'alice', selection, kind));
+      }
+      return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+    }) as typeof fetch,
+  });
+  const cache = new QueryClient();
+  cache.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: 'token' });
+  const parent = createRootRoute();
+  const detail = detailRoute.update({ path: '/en/inbox/notice', getParentRoute: () => parent } as never);
+  const inbox = inboxRoute.update({ path: '/en/inbox', getParentRoute: () => parent } as never);
+  const router = createRouter({
+    routeTree: parent.addChildren([detail, inbox]),
+    history: createMemoryHistory({
+      initialEntries: [
+        `/en/inbox/notice?${new URLSearchParams({ noticeId: 'notice-1', selection: 'unread', kind: 'mention', cursor })}`,
+      ],
+    }),
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const tick = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+  try {
+    await router.load();
+    await act(async () =>
+      root.render(
+        performanceAmbientTree(
+          createElement(QueryClientProvider, { client: cache }, createElement(RouterProvider, { router })),
+        ),
+      ),
+    );
+    for (let i = 0; i < 15 && !host.textContent?.includes('Momo Lin'); i++) await tick();
+    expect(host.textContent).toContain('Momo Lin');
+    const back = [...host.querySelectorAll('a')].find((link) => link.textContent === m.inbox_notice_back());
+    const href = back?.getAttribute('href');
+    expect(href).toBe('/en/inbox?selection=unread&kind=mention&cursor=old%2B%2Fcursor%3D');
+    await act(async () => router.navigate({ href: href! }));
+    for (let i = 0; i < 15 && listRequests.length === 0; i++) await tick();
+    expect(listRequests).toHaveLength(1);
+    expect(listRequests[0]?.pathname).toBe('/v1/accounts/alice/notifications');
+    expect(Object.fromEntries(listRequests[0]!.searchParams)).toEqual({
+      limit: '20',
+      selection: 'unread',
+      kind: 'mention',
+      cursor,
+    });
+  } finally {
+    await act(async () => root.unmount());
+    cache.clear();
+    host.remove();
+  }
+});
+
+test('Inbox search keeps only a bounded cursor under recognized filters', () => {
+  const cursor = 'x'.repeat(MAX_INBOX_CURSOR_LENGTH);
+  expect(inboxPageSearch({ selection: 'unread', kind: 'mention', cursor })).toEqual({
+    selection: 'unread',
+    kind: 'mention',
+    cursor,
+  });
+  expect(inboxPageSearch({ selection: 'unread', kind: 'mention', cursor: `${cursor}x` })).toEqual({
+    selection: 'unread',
+    kind: 'mention',
+  });
+  expect(inboxPageSearch({ selection: 'unread', kind: 'unknown', cursor })).toEqual({ selection: 'unread' });
+  expect(inboxPageSearch({ selection: 'unknown', kind: 'mention', cursor })).toEqual({
+    selection: 'all',
+    kind: 'mention',
+  });
 });
