@@ -1,5 +1,4 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { createServerFn } from '@tanstack/react-start';
 import { useRef, useState } from 'react';
 import { readMyRealmsPageForReview } from '../community/space-actions';
 import type { RealmLink } from '../community/space';
@@ -427,14 +426,18 @@ export function WriteReviewAction({
     ...(returnTo === undefined ? {} : { returnTo }),
     session,
   });
-  if (session === 'signed-out')
-    return (
-      <SignInPrompt
-        compact
-        returnTo={returnTo ?? `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(subjectId)}/reviews`}
-        label={m.thread_review_sign_in()}
-      />
-    );
-  if (session !== 'signed-in') return null;
-  return <WriteReviewVisitView key={visit.id} visit={visit} />;
+  if (session !== 'signed-in' && session !== 'signed-out') return null;
+  return (
+    <div id="write-review" className="scroll-mt-24">
+      {session === 'signed-out' ? (
+        <SignInPrompt
+          compact
+          returnTo={returnTo ?? `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(subjectId)}/reviews`}
+          label={m.thread_review_sign_in()}
+        />
+      ) : (
+        <WriteReviewVisitView key={visit.id} visit={visit} />
+      )}
+    </div>
+  );
 }
