@@ -29,6 +29,13 @@ All four use test fixtures and run in the phone and desktop story projects.
 
 See [Storybook for web and UI](storybook.md) for review catalogue rules and the meaning of ledger statuses.
 
+## Private timed item auction
+
+`apps/web/src/stories/commerce/economy/item-auctions.stories.tsx#SealedBidReceipt` mounts the shared Market at
+`/economy/market?panel=auctions` with a selected test item and an admitted bidder. It covers review of a sealed bid
+and receipt recovery after an interrupted response. The [Economy capability evidence](../goals/economy.capabilities.md)
+links the native settlement, mounted permissions and installed-client checks.
+
 ## Subject Sources visit
 
 The Upstream updates region on the Global Subject Sources route is covered by the illustrative

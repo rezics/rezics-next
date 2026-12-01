@@ -100,7 +100,9 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const fixture = admitted(request);
       if (!fixture) return;
-      const { operationId, assetId, amount } = await request.json();
+      const body: unknown = await request.json();
+      if (typeof body !== 'object' || body === null) return { status: 400, code: 'invalid_request' };
+      const { operationId, assetId, amount } = body as Record<string, unknown>;
       if (typeof operationId !== 'string' || assetId !== auctionFixtureAsset || amount !== bid.amount)
         return { status: 400, code: 'invalid_request' };
       if (fixture.operation === operationId) return { status: 200, auctionId: auctionFixtureId, ...bid };
