@@ -1,12 +1,13 @@
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
-import { act, createElement as h } from 'react';
+import { act, createElement as h, type ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { relationActor, relationFixture, relationProperty } from '../src/kernel/fake/catalogue-relations';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { creditVisit, type CreditVisit } from '../src/features/catalogue/credit-inspection/model';
 import { creditReturn, creditWindowHref } from '../src/features/catalogue/credit-inspection/navigation';
+import { personReaderExample } from '../src/features/catalogue/person-reader/examples';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 import type { OverviewValue, RowValue } from '../src/features/pages/overview';
 import { CharacterReadingBinding } from '../src/features/pages/character-reading-binding';
@@ -130,12 +131,13 @@ test('current Person credit returns from work, Character and Sources with exact 
   const client = new QueryClient();
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out' });
   let items = holderItems(section.body, 20)!.items;
-  const render = (key = 'visit', selectedVisit: CreditVisit = visit) =>
+  const render = (key = 'visit', selectedVisit: CreditVisit = visit, biography?: ReactElement) =>
     act(async () =>
       root.render(
         h(
           QueryClientProvider,
           { client },
+          biography,
           h(
             CharacterReadingBinding,
             { key },
@@ -155,11 +157,13 @@ test('current Person credit returns from work, Character and Sources with exact 
     const inspect = [...window.document.querySelectorAll('button')].find(
       (button) => button.textContent === m.credit_inspect(),
     )!;
-    expect(inspect.className).toContain('min-w-11');
+    expect(inspect.className).toContain('min-h-7');
+    expect(inspect.className).toContain('[overflow-wrap:anywhere]');
     await click(m.credit_inspect());
     const dialog = window.document.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
-    expect(dialog!.querySelector('nav a')?.className).toContain('min-w-11');
+    expect(dialog!.querySelector('nav a')?.className).toContain('min-h-7');
+    expect(dialog!.querySelector('nav a')?.className).toContain('[overflow-wrap:anywhere]');
     expect(dialog!.textContent).toContain(labels['wdt:P1932']);
     expect(dialog!.textContent).toContain('Original credit');
     expect(dialog!.textContent).toContain('The traveler');
@@ -242,6 +246,55 @@ test('current Person credit returns from work, Character and Sources with exact 
     expect(host.querySelector('h3')?.textContent).toBe(value.unlabelled);
     expect(host.querySelector('h3 a')).toBeNull();
     expect(host.querySelector('button[data-credit-statement]')).not.toBeNull();
+
+    const { PersonReader } = await import('../src/features/catalogue/person-reader/reader');
+    const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
+    const person = personReaderExample();
+    const biography = h(PageVisitBinding, {
+      children: h(PersonReader, {
+        public: person.read,
+        release: person.release,
+        documents: person.documents,
+        locale: 'en',
+      }),
+    });
+    const unsupported = m.people_biography_unsupported({}, { locale: 'en' });
+    const { cursor: _cursor, ...emptyStream } = visit.stream;
+    items = holderItems({ links: [] }, 20)!.items;
+    await render('empty-credit-window', { ...visit, stream: emptyStream }, biography);
+    expect(host.querySelector('button[data-credit-statement]')).toBeNull();
+    expect(window.document.querySelector('[role="dialog"]')).toBeNull();
+    expect(host.textContent).toContain(unsupported);
+
+    await act(async () => {
+      client.setQueryData(sessionQuery.queryKey, {
+        state: 'signed-in',
+        subject: '00000000-0000-8000-8000-000000000110',
+        csrfToken: 'A'.repeat(22),
+      });
+    });
+    items = holderItems(section.body, 20)!.items;
+    value.link = (props) => h('a', props);
+    await render('signed-in-credit', visit, biography);
+    const exactInspect = host.querySelector<HTMLButtonElement>(
+      `button[data-credit-statement="${fixture.original.id}"]`,
+    );
+    expect(exactInspect).not.toBeNull();
+    await act(async () => {
+      exactInspect!.focus();
+      exactInspect!.click();
+    });
+    const signedInDialog = window.document.querySelector('[role="dialog"]')!;
+    expect(signedInDialog).not.toBeNull();
+    expect(signedInDialog.textContent).toContain('Original credit');
+    expect(signedInDialog.textContent).toContain('The traveler');
+    expect(signedInDialog.textContent).not.toContain(m.relation_sign_in());
+    const signedInWork = [...signedInDialog.querySelectorAll('a')].find(
+      (link) => link.pathname.split('/')[3] === fixture.id,
+    );
+    expect(signedInWork).toBeDefined();
+    expect(new URL(signedInWork!.href).searchParams.get('via')).toBe(origin);
+    expect(host.textContent).toContain(unsupported);
   } finally {
     await act(async () => root.unmount());
     client.clear();
