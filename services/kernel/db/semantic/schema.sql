@@ -7127,10 +7127,10 @@ END $$;
 
 
 --
--- Name: write_initial_book_label_page(integer, uuid, uuid, text, text, timestamptz); Type: FUNCTION; Schema: semantic; Owner: -
+-- Name: write_initial_book_label_page(integer, uuid, uuid, text, text, timestamp with time zone); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.write_initial_book_label_page(p_route integer, p_subject uuid, p_command uuid, p_language text, p_digest text, p_time timestamptz) RETURNS jsonb
+CREATE FUNCTION semantic.write_initial_book_label_page(p_route integer, p_subject uuid, p_command uuid, p_language text, p_digest text, p_time timestamp with time zone) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
