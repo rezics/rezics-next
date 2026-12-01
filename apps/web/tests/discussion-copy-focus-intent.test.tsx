@@ -129,3 +129,17 @@ test('a retired href caller cannot focus or reveal recovery in its ABA replaceme
   expect(host.querySelector('input, [role="status"]')).toBeNull();
   expect(document.activeElement).not.toBe(action(m.thread_content_more_actions()));
 });
+
+test('the phone copy menu leaves browser history to the discussion navigation', async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  window.happyDOM.setViewport({ width: 390, height: 844 });
+  try {
+    const before = window.history.length;
+    await act(async () => action(m.thread_content_more_actions()).click());
+    action(m.thread_content_copy_link());
+    expect(window.history.length).toBe(before);
+    expect(window.history.state?.rezicsMenu).toBeUndefined();
+  } finally {
+    window.happyDOM.setViewport(viewport);
+  }
+});
