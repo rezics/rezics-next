@@ -7,13 +7,12 @@ import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRowLink } from '@rezics/ui/list-row';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { CandidateValue } from '../../pages/data';
 import { ViewHeading } from '../../pages/view-heading';
 import { OverviewSection } from '../../pages/overview-section';
 import { SourceRecordList } from '../source-record-list';
+import { RelatedCatalogueStreamPicker } from '../related-catalogue-stream-picker';
 import { subjectHref } from '../../../subject/subject-href';
 import { catalogueFileSourceId, catalogueFileSourceReturnHref } from '../catalogue-file-reader/navigation';
 import type { CandidateTransport } from '../../../subject/candidate-review';
@@ -415,31 +414,18 @@ function CatalogueFileProfileLive({
                     {m.catalogue_file_related({}, o)}
                   </ContentItemHeading>
                   {read.streams.length > 0 && (
-                    <Field className="min-w-0">
-                      <FieldLabel htmlFor={`${headingId}-stream`}>{m.catalogue_file_related({}, o)}</FieldLabel>
-                      <Select
-                        value={(read.stream?.key ?? '') === '' ? null : (read.stream?.key ?? '')}
-                        onValueChange={(nextSelectValue) => {
-                          streamKey.current = nextSelectValue ?? '';
-                          cursor.current = undefined;
-                          detailId.current = undefined;
-                          void load({ stream: nextSelectValue ?? '', cursor: undefined, detail: undefined });
-                        }}
-                      >
-                        <SelectTrigger id={`${headingId}-stream`}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {read.streams.map((item) => (
-                              <SelectItem key={item.key} value={item.key}>
-                                {item.label.text || item.property}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </Field>
+                    <RelatedCatalogueStreamPicker
+                      id={`${headingId}-stream`}
+                      label={m.catalogue_file_related({}, o)}
+                      streams={read.streams}
+                      selected={read.stream?.key}
+                      onSelect={(stream) => {
+                        streamKey.current = stream;
+                        cursor.current = undefined;
+                        detailId.current = undefined;
+                        void load({ stream, cursor: undefined, detail: undefined });
+                      }}
+                    />
                   )}
                   <p ref={sliceStatus} tabIndex={-1} className="sr-only">
                     {m.catalogue_file_related({}, o)}
