@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import {
   createOutcomeRpc,
   outcomeWorkerProcessEnvironment,
+  readOutcomeDiscoveryFinalization,
   type OutcomeRpc,
   type OutcomeRpcTransport,
 } from './support/outcome-rpc.ts';
@@ -104,6 +105,15 @@ test('native outcome workers inherit the check SQL analysis config without broad
     DATABASE_URL: 'postgres://worker/fixture',
     OPENSEARCH_URL: 'http://search.test',
   });
+});
+
+test('Mixed Home diagnostics accept only complete reports for this fixture prefix', () => {
+  const report = { prefix: 'feed-owned-', generation: 2, outcome: 'cuts-changed' };
+  const line = `Mixed Home finalization ${JSON.stringify(report)}`;
+  expect(readOutcomeDiscoveryFinalization(line, 'feed-owned-')).toEqual(report);
+  expect(readOutcomeDiscoveryFinalization(line, 'feed-another-')).toBeUndefined();
+  expect(readOutcomeDiscoveryFinalization(line.slice(0, -1), 'feed-owned-')).toBeUndefined();
+  expect(readOutcomeDiscoveryFinalization(`unrelated ${line}`, 'feed-owned-')).toBeUndefined();
 });
 
 /** Tracks how many times a promise settled and how. */

@@ -579,6 +579,11 @@ edge type. [Private follow counts](private-follow-counts.md) remain manager-only
 list or public-zero fallback; represented source metadata is not count readiness. Global gate ordering and
 `403 platform_closed` remain unchanged. The exact count-only concealment exception needs Root adoption and
 Library/HTTP coordination; this contract does not silently change it to a global 404.
+
+The signed-in Profile toolbar reopens the active account at the current handle resolved from its immutable ID.
+It offers incoming counts for the exact agent Subject only after the native private target read admits it.
+The target read supplies count authority independently of Profile-edit advice. The toolbar receives only the destination.
+
 Realm membership itself does not prevent account deletion. Its inverse survives until authoritative leave or
 post-erasure cleanup; only its in-flight publication transition holds deletion. Exact native committed-publication
 or cancellation proof closes that transition through the shared durable workflow. Fresh generations prevent an
