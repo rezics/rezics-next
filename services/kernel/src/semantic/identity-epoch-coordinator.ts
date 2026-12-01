@@ -197,6 +197,7 @@ export function registerIdentityEpochCoordinator(
           env: context.env,
           clock: context.clock,
           ...(step === 'library-private-follow-counts' ? { independentLibraryReceiver: true } : {}),
+          ...(step === 'search-canonical-index' ? { independentSearchReceiver: true } : {}),
         },
         { deadline: Date.now() + 30_000 },
         async () => {

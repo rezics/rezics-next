@@ -43,6 +43,7 @@ import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import type { DiscoveryHomeRegistration } from './discovery-candidate-coverage.ts';
 import {
   completeDiscoveryReplacement,
+  currentDiscoveryReplacementCoverage,
   lockDiscoveryReplacement,
   readDiscoveryReplacement,
   requireDiscoveryReplacement,
@@ -2207,13 +2208,17 @@ async function completeDiscoveryActivation(
   pool: Pool,
   target: DiscoveryGeneration,
   previous: DiscoveryGeneration | undefined,
+  registration?: DiscoveryHomeRegistration,
 ) {
   if (!target.capability || !discoveryCapabilityMatches(target, target.capability, target.capability.witnesses))
     throw new SearchUnavailableError('Discovery activation capability is unavailable');
-  await withDiscoveryReplacementLock(pool, target.prefix, async (client) => {
+  return withDiscoveryReplacementLock(pool, target.prefix, async (client) => {
     await requireUnclaimedDiscoveryPublication(client, target.prefix);
     const attempt = await readDiscoveryReplacement(client, target.prefix);
-    if (attempt) requireDiscoveryReplacement(attempt, target, previous);
+    if (attempt) {
+      requireDiscoveryReplacement(attempt, target, previous);
+      if (!(await currentDiscoveryReplacementCoverage(client, target, attempt, registration, 'settle'))) return false;
+    }
     if (previous)
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
         discoveryIndexName(target.prefix, previous.generation),
@@ -2224,7 +2229,7 @@ async function completeDiscoveryActivation(
            AND state IN ('ready','active') AND capability=$5::jsonb FOR UPDATE`,
       [target.prefix, target.generation, target.uuid, target.incarnation, JSON.stringify(target.capability)],
     );
-    if (ready.rows[0]?.state === 'active') return;
+    if (ready.rows[0]?.state === 'active') return true;
     if (ready.rows[0]?.state !== 'ready') throw new SearchUnavailableError('Discovery activation target changed');
     if (attempt) {
       const retired = await client.query(
@@ -2247,6 +2252,7 @@ async function completeDiscoveryActivation(
       [target.prefix, target.generation, target.uuid, target.incarnation],
     );
     if (attempt) await completeDiscoveryReplacement(client, target.prefix, attempt.attempt);
+    return true;
   });
 }
 
@@ -2736,6 +2742,16 @@ async function advanceDiscoveryTurn(
   trace?: DiscoveryFinalizationTrace,
 ): Promise<void | 'waiting-for-review-invalidation' | 'waiting-for-replay'> {
   const { pool, search, prefix, registry } = options;
+  const resolveHomeRegistration = async (target: DiscoveryGeneration) => {
+    const deadline = Date.now() + 250;
+    if (!options.resolveDefaultHomeRegistration || (options.deadline ?? Infinity) <= deadline + 1000) return;
+    trace?.step('default-home-coverage');
+    try {
+      return await options.resolveDefaultHomeRegistration(target, registry, deadline);
+    } catch {
+      return undefined;
+    }
+  };
   const metadataProducers = searchTurnMetadataProducers(options.metadataProducers ?? {}, 'population');
   const requiredKinds = options.requiredKinds ?? Object.keys(metadataProducers);
   const witnesses = options.capabilityWitnesses ?? (await discoveryCapabilityWitnesses(metadataProducers));
@@ -2752,10 +2768,13 @@ async function advanceDiscoveryTurn(
     if (ready.state !== 'ready') continue;
     trace?.start(ready.generation, 'recover-alias');
     if (await discoveryAliasMatches(search, ready, 'historical')) {
-      // The alias may have committed after the previous turn lost its response. Preserve the
-      // already published copy before evaluating whether today's registry needs a successor.
+      // A lost alias reply retains the same physical pair, including while a new owner cut prepares.
       trace?.step('recover-active-cas');
-      await completeDiscoveryActivation(pool, ready, active);
+      if (!(await completeDiscoveryActivation(pool, ready, active))) {
+        const registration = await resolveHomeRegistration(ready);
+        if (!registration || !(await completeDiscoveryActivation(pool, ready, active, registration)))
+          return 'waiting-for-replay';
+      }
       trace?.report({ outcome: 'active' });
       return;
     }
@@ -3113,61 +3132,68 @@ async function advanceDiscoveryTurn(
     if (ready.rowCount !== 1) throw new SearchUnavailableError('Discovery activation target changed');
   });
   trace?.step('alias-read');
-  let homeCoverage: 'reserved' | 'unproven' | 'unavailable' | undefined;
+  let homeCoverage: 'reserved' | 'unproven' | undefined;
+  let registration: DiscoveryHomeRegistration | undefined;
   if (!(await discoveryAliasMatches(search, target))) {
-    let attempt: Awaited<ReturnType<typeof reserveDiscoveryReplacement>>;
+    let attempt: Extract<Awaited<ReturnType<typeof reserveDiscoveryReplacement>>, { pending: false }> | undefined;
     if (previous) {
-      let registration: DiscoveryHomeRegistration | undefined;
-      const deadline = Date.now() + 250;
       const previousMatches = await discoveryAliasMatches(search, previous, 'historical');
-      if (
-        previousMatches &&
-        options.resolveDefaultHomeRegistration &&
-        (options.deadline ?? Infinity) > deadline + 1000
-      ) {
-        trace?.step('default-home-coverage');
-        try {
-          registration = await options.resolveDefaultHomeRegistration(target, registry, deadline);
-        } catch {
-          homeCoverage = 'unavailable';
-        }
-      }
-      attempt = await withDiscoveryReplacementLock(pool, prefix, (client) =>
+      if (previousMatches) registration = await resolveHomeRegistration(target);
+      const reservation = await withDiscoveryReplacementLock(pool, prefix, (client) =>
         reserveDiscoveryReplacement(client, target, previous, previousMatches, registration),
       );
+      if (reservation?.pending) return 'waiting-for-replay';
+      attempt = reservation;
       if (attempt && !previousMatches)
         throw new SearchUnavailableError('Discovery replacement predecessor alias changed');
-      if (attempt?.hasCoverage) homeCoverage = 'reserved';
-      else homeCoverage ??= 'unproven';
+      homeCoverage = attempt?.hasCoverage ? 'reserved' : 'unproven';
     }
-    trace?.step('alias-write');
-    await observedWrite(
-      () =>
-        search.request('POST', '/_aliases', {
-          actions: [
-            ...(previous
-              ? [
-                  {
-                    remove: {
-                      index: discoveryIndexName(prefix, previous.generation),
-                      alias: discoveryAlias(prefix),
-                      ...(attempt ? { must_exist: true } : {}),
+
+    const switchAlias = async () => {
+      trace?.step('alias-write');
+      await observedWrite(
+        () =>
+          search.request('POST', '/_aliases', {
+            actions: [
+              ...(previous
+                ? [
+                    {
+                      remove: {
+                        index: discoveryIndexName(prefix, previous.generation),
+                        alias: discoveryAlias(prefix),
+                        ...(attempt ? { must_exist: true } : {}),
+                      },
                     },
-                  },
-                ]
-              : []),
-            { add: { index, alias: discoveryAlias(prefix) } },
-          ],
-        }),
-      () => {
-        trace?.step('alias-readback');
-        return discoveryAliasMatches(search, target);
-      },
-      'Discovery activation could not be established',
-    );
+                  ]
+                : []),
+              { add: { index, alias: discoveryAlias(prefix) } },
+            ],
+          }),
+        () => {
+          trace?.step('alias-readback');
+          return discoveryAliasMatches(search, target);
+        },
+        'Discovery activation could not be established',
+      );
+    };
+    if (attempt?.hasCoverage) {
+      const token = attempt.token;
+      const switched = await withDiscoveryReplacementLock(pool, prefix, async (client) => {
+        const retained = await readDiscoveryReplacement(client, prefix);
+        if (!retained || retained.attempt !== token) return false;
+        requireDiscoveryReplacement(retained, target, previous);
+        if (!(await currentDiscoveryReplacementCoverage(client, target, retained, undefined, 'before-alias')))
+          return false;
+        await switchAlias();
+        return true;
+      });
+      if (!switched) return 'waiting-for-replay';
+    } else {
+      await switchAlias();
+    }
   }
   trace?.step('active-cas');
-  await completeDiscoveryActivation(pool, target, previous);
+  if (!(await completeDiscoveryActivation(pool, target, previous, registration))) return 'waiting-for-replay';
   trace?.report({ outcome: 'active', homeCoverage });
 }
 

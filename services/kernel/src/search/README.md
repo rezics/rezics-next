@@ -2230,11 +2230,20 @@ operation requires the predecessor binding to exist. Recovery consumes the exact
 candidate alias is observed and the native predecessor and candidate changes commit together. The bounded
 publication route and ordinary Discovery publisher share alias custody.
 
-The retained Coverage cut currently records admission evidence. Coverage can become stale after reservation
-while a Privacy append, Terms activation or receiving change commits independently. Requiring it for the alias
-switch and its recovered native completion needs a shared owner invalidation or reservation contract and a
-requalification or rollback path for the ambiguous alias outcome. First install and replacements without a
-Coverage cut still follow existing activation readiness.
+Semantic Terms activation takes exclusive custody of the global release head. A Coverage-bound replacement
+keeps shared custody while issuing and confirming the alias request and while committing native activation.
+After an uncertain alias outcome, a newer Terms head keeps the same physical pair reserved until the current
+default Home Source proves a fresh cut. The current observed alias then determines whether the worker retries
+that pair or commits native activation directly. Recovery preserves the observed binding while it renews custody.
+First install and replacements without a retained Coverage cut use existing readiness.
+
+Native privacy heads and live pending entries advance a persistent per-home revision in the owner transaction.
+Account and Claim enqueues enter through the same pending table. Coverage admission takes the Terms lock and
+then a short Privacy snapshot lock. Alias dispatch compares the retained revision while Privacy writers can
+continue independently. If Privacy changes during the request or after a lost reply, native activation waits for
+a fresh Home cut under the same locks and the same physical attempt. The old alias or the candidate alias can
+then be reconciled exactly. The receiver still needs its own authority check for mutations outside the privacy
+stream, including baseline replacement and independent acknowledgement or registration retirement.
 
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;

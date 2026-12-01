@@ -57,6 +57,38 @@ END $$;
 
 
 --
+-- Name: advance_discovery_privacy_revision(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.advance_discovery_privacy_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE home_no integer;
+BEGIN
+  IF TG_TABLE_NAME='public_filter_privacy_pending' THEN
+    IF TG_OP='DELETE' THEN
+      IF NOT OLD.live THEN RETURN NULL; END IF;
+    ELSE
+      IF NOT NEW.live THEN RETURN NULL; END IF;
+      IF TG_OP='UPDATE' AND OLD.live AND
+         (OLD.partition_no,OLD.input_key,OLD.owner_epoch,OLD.through_position,OLD.enqueue_revision,
+          OLD.native_revision,OLD.native_claim_revision) IS NOT DISTINCT FROM
+         (NEW.partition_no,NEW.input_key,NEW.owner_epoch,NEW.through_position,NEW.enqueue_revision,
+          NEW.native_revision,NEW.native_claim_revision) THEN RETURN NULL; END IF;
+    END IF;
+  ELSIF TG_OP='UPDATE' AND
+    (OLD.partition_no,OLD.position,OLD.owner_epoch,OLD.population_fenced) IS NOT DISTINCT FROM
+    (NEW.partition_no,NEW.position,NEW.owner_epoch,NEW.population_fenced) THEN RETURN NULL;
+  END IF;
+  home_no := CASE WHEN TG_OP='DELETE' THEN OLD.partition_no ELSE NEW.partition_no END;
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended('search.discovery-privacy:0',0));
+  INSERT INTO search.discovery_privacy_revision AS r(home,revision) VALUES (home_no,1)
+  ON CONFLICT (home) DO UPDATE SET revision=r.revision+1;
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: advance_public_filter_coverage_preparation(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2604,6 +2636,18 @@ CREATE TABLE search.discovery_population (
 
 
 --
+-- Name: discovery_privacy_revision; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.discovery_privacy_revision (
+    home integer NOT NULL,
+    revision bigint NOT NULL,
+    CONSTRAINT discovery_privacy_revision_home_check CHECK (((home >= 0) AND (home <= 4095))),
+    CONSTRAINT discovery_privacy_revision_revision_check CHECK ((revision > 0))
+);
+
+
+--
 -- Name: discovery_replacement; Type: TABLE; Schema: search; Owner: -
 --
 
@@ -2624,9 +2668,11 @@ CREATE TABLE search.discovery_replacement (
     release_head integer,
     enrollment_root text,
     receiver_generation bigint,
+    privacy_revision numeric,
     CONSTRAINT discovery_replacement_check CHECK (((generation > previous_generation) AND (previous_generation > 0))),
     CONSTRAINT discovery_replacement_check1 CHECK (((release_head > 0) AND (receiver_generation >= 0))),
-    CONSTRAINT discovery_replacement_check2 CHECK ((num_nonnulls(registration, consumer, bootstrap, definition, release_digest, release_head, enrollment_root, receiver_generation) = ANY (ARRAY[0, 8])))
+    CONSTRAINT discovery_replacement_check2 CHECK ((num_nonnulls(registration, consumer, bootstrap, definition, release_digest, release_head, enrollment_root, receiver_generation) = ANY (ARRAY[0, 8]))),
+    CONSTRAINT discovery_replacement_privacy_revision_check CHECK ((privacy_revision >= (0)::numeric))
 );
 
 
@@ -4329,6 +4375,14 @@ ALTER TABLE ONLY search.discovery_generation
 
 ALTER TABLE ONLY search.discovery_population
     ADD CONSTRAINT discovery_population_pkey PRIMARY KEY (partition_no, prefix, generation, owner);
+
+
+--
+-- Name: discovery_privacy_revision discovery_privacy_revision_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.discovery_privacy_revision
+    ADD CONSTRAINT discovery_privacy_revision_pkey PRIMARY KEY (home);
 
 
 --

@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
+import {
+  SEARCH_RECEIVING_ROLE_CAPTURE,
+  SEARCH_RECEIVING_ROLE_SEEK,
+} from './contract/identity-search-statement-bounds.ts';
 
 const dimensions = (
   rows: number,
@@ -65,7 +69,13 @@ export const searchReceivingCaptureStatementCosts = Object.freeze(
             ? dimensions(1, 1, 1, 512, 1)
             : name === 'arm'
               ? dimensions(1, 1, 1, 1024, 0)
-              : dimensions(1, 1, 1, 256, 1),
+              : dimensions(
+                  SEARCH_RECEIVING_ROLE_SEEK.rows,
+                  SEARCH_RECEIVING_ROLE_SEEK.points,
+                  SEARCH_RECEIVING_ROLE_SEEK.statements,
+                  SEARCH_RECEIVING_ROLE_SEEK.bytes,
+                  SEARCH_RECEIVING_ROLE_SEEK.emptySeeks,
+                ),
     }),
   ),
 );
@@ -74,7 +84,13 @@ type OriginalRole = Readonly<{ account_id: string; role: string | null }>;
 type Basis = Readonly<{ locators: number; bytes: number }>;
 const fixed = dimensions(6, 6, 6, 2048, 3);
 // An inherited role also resolves one original position through at most three indexed native records.
-const role = dimensions(11, 13, 10, 3328, 8);
+const role = dimensions(
+  SEARCH_RECEIVING_ROLE_CAPTURE.rows,
+  SEARCH_RECEIVING_ROLE_CAPTURE.points,
+  SEARCH_RECEIVING_ROLE_CAPTURE.statements,
+  SEARCH_RECEIVING_ROLE_CAPTURE.bytes,
+  SEARCH_RECEIVING_ROLE_CAPTURE.emptySeeks,
+);
 // Only a distinct native origin adds another copy EOF, source EOF and write-basis lookup.
 // The planner's actually dispatched lookups are independently instrumented.
 const nativeOrigin = dimensions(3, 3, 3, 256, 3);

@@ -20,7 +20,7 @@ import releasedPage from './identity-epoch-pending-directory-page.sql';
 import { pendingLibrarySourceSQL as sql } from './identity-pending-library-source-statements.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
 
-type Locator = Readonly<{
+export type PendingLibrarySourceLocator = Readonly<{
   job: IdentityJobRef;
   sourceIdentity: NativeSourceIdentity;
   scope: string;
@@ -34,10 +34,18 @@ type Source = {
   page_id: string;
   source_receipt: Receipt;
 };
+export type PendingLibraryMappingInput = Readonly<{
+  home: number;
+  terminal: string;
+  generation: string;
+  version: string;
+  ownerEpoch: number;
+}>;
 type Copy = {
   job_transaction_id: string;
   scope_digest: string;
   root_seal: Receipt;
+  inputs: readonly PendingLibraryMappingInput[];
   generation: string;
   sequence: string;
   copy_transaction_id: string;
@@ -73,10 +81,12 @@ const claims = new WeakMap<
     source: Source;
     digest: string;
     attempt: string;
+    copy: Copy;
+    copyArgs: unknown[];
   }
 >();
 
-const sourceScope = (input: Locator) => ({
+const sourceScope = (input: PendingLibrarySourceLocator) => ({
   source: { kind: 'library', identity: input.sourceIdentity },
   scopeId: input.scope,
 });
@@ -84,12 +94,13 @@ const digestValue = (value: object) =>
   createHash('sha256')
     .update(canonicalize(JSON.parse(json(value)))!)
     .digest('hex');
-const locatorKey = ({ job, sourceIdentity, scope, key, registration, captureId }: Locator) =>
+const locatorKey = ({ job, sourceIdentity, scope, key, registration, captureId }: PendingLibrarySourceLocator) =>
   canonicalize(JSON.parse(json({ job, sourceIdentity, scope, key, registration, captureId })))!;
 
 export async function readPendingLibrarySourceClaim(
   pool: Pool,
-  input: Locator & Readonly<{ attempt: IdentityNativeReceipt; allowance: WorkAllowance; deadline: number }>,
+  input: PendingLibrarySourceLocator &
+    Readonly<{ attempt: IdentityNativeReceipt; allowance: WorkAllowance; deadline: number }>,
 ) {
   const { job, sourceIdentity, attempt, deadline } = input;
   const work = bindLibraryIdentityDeadline(new NativeCollectionWork(input.allowance, deadline), deadline);
@@ -197,7 +208,8 @@ export async function readPendingLibrarySourceClaim(
         });
         if (!page || !isDeepStrictEqual(copy, await jobCopy())) return result(null);
         const locator = locatorKey(input);
-        const digest = digestValue({ locator, attempt, observed, copy, page: page.digest });
+        const { inputs: _inputs, ...copiedTicket } = copy;
+        const digest = digestValue({ locator, attempt, observed, copy: copiedTicket, page: page.digest });
         const claim = Object.freeze({}) as PendingLibrarySourceClaim;
         claims.set(claim, {
           pool,
@@ -207,6 +219,8 @@ export async function readPendingLibrarySourceClaim(
           source: observed,
           digest,
           attempt: json(attempt),
+          copy,
+          copyArgs,
         });
         return result(claim);
       }),
@@ -218,29 +232,69 @@ export async function readPendingLibrarySourceClaim(
   }
 }
 
+export function pendingLibraryMappingInputs(
+  pool: Pool,
+  claim: PendingLibrarySourceClaim,
+  input: PendingLibrarySourceLocator & { deadline: number },
+) {
+  const proof = claims.get(claim);
+  if (
+    !proof ||
+    proof.pool !== pool ||
+    input.deadline !== proof.deadline ||
+    Date.now() >= proof.deadline ||
+    proof.locator !== locatorKey(input)
+  )
+    return null;
+  return { scopeDigest: proof.copy.scope_digest, inputs: proof.copy.inputs };
+}
+
+export async function recheckPendingLibrarySourceClaim(
+  pool: Pool,
+  claim: PendingLibrarySourceClaim,
+  input: PendingLibrarySourceLocator & { deadline: number },
+) {
+  const proof = claims.get(claim);
+  if (!proof || !pendingLibraryMappingInputs(pool, claim, input) || currentReadSnapshot(pool)) return false;
+  return withReadTransaction(
+    pool,
+    async (tx) => {
+      const { rows } = await tx.query<Copy>(sql.copy, proof.copyArgs);
+      return rows.length === 1 && isDeepStrictEqual(rows[0], proof.copy);
+    },
+    input.deadline,
+  );
+}
+
 export async function retainPendingLibrarySourceClaim(
   tx: CommandTransaction,
   claim: PendingLibrarySourceClaim,
-  input: Locator & {
+  input: PendingLibrarySourceLocator & {
     deadline: number;
     basis: { frontier: NativeSourceFrontier; collectionFence: string; accountFence: string };
+    canRetain: boolean;
   },
-): Promise<'retained' | 'current' | 'unavailable'> {
+): Promise<
+  | { status: 'retained' | 'unavailable' }
+  | { status: 'current'; transaction_id: string; scope_digest: string; writer_fence: unknown }
+> {
   const proof = claims.get(claim);
   const resources = currentCommandResources(tx);
   const command = currentCommand(tx);
   if (
     !proof ||
     resources.pool !== proof.pool ||
+    resources.deadline !== proof.deadline ||
     proof.deadline !== input.deadline ||
     Date.now() >= proof.deadline ||
     command.partition !== partitionOf(input.sourceIdentity.route) ||
     proof.locator !== locatorKey(input)
   )
-    return 'unavailable';
+    return { status: 'unavailable' };
   const [source] = (await tx.query<Source>(sql.hold, [...proof.sourceArgs])).rows;
   if (!isDeepStrictEqual(source, proof.source) || input.basis.frontier.captureId !== input.captureId)
-    return 'unavailable';
+    return { status: 'unavailable' };
+  const digest = digestValue({ claim: proof.digest, basis: input.basis });
   const {
     rows: [retained],
   } = await tx.query<{ changed: boolean }>(sql.retain, [
@@ -253,10 +307,24 @@ export async function retainPendingLibrarySourceClaim(
     input.sourceIdentity.generation,
     input.captureId,
     proof.attempt,
-    digestValue({ claim: proof.digest, basis: input.basis }),
+    digest,
     command.transactionId,
+    input.canRetain,
   ]);
-  if (!retained) return 'unavailable';
-  if (retained.changed) recordIdentityEpochNativeCommit(tx, 'identity-scope-registration');
-  return retained.changed ? 'retained' : 'current';
+  if (!retained) return { status: 'unavailable' };
+  if (retained.changed) {
+    recordIdentityEpochNativeCommit(tx, 'identity-scope-registration');
+    return { status: 'retained' };
+  }
+  return {
+    status: 'current',
+    transaction_id: proof.copy.job_transaction_id,
+    scope_digest: proof.copy.scope_digest,
+    writer_fence: {
+      claim: digest,
+      sourceKey: input.key,
+      registration: input.registration,
+      inputDigest: digestValue(proof.copy.inputs),
+    },
+  };
 }

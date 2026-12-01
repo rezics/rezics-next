@@ -10,6 +10,7 @@ import {
 import { systemClock } from '../clock.ts';
 import type { AccessCheck, AccountActor } from '../request/access.ts';
 import activate from './definitions-activate.sql';
+import { lockDefinitionActivation } from './definition-activation-admission.ts';
 import pointer from './definitions-active.sql';
 import exists from './definitions-exists.sql';
 import publish from './definitions-publish.sql';
@@ -184,6 +185,7 @@ export async function activateRelease(
       const expectedHead = options.expectedHead ?? 0;
       await assertSelectedFollowsReleaseHoldFree(tx, expectedHead, digest);
       await stageReleaseTypeDirectory(tx, digest, stored.body as Release);
+      await lockDefinitionActivation(tx, 'write');
       const rows = await activate.run(tx, {
         route: resource.route,
         digest,
@@ -240,6 +242,7 @@ export async function bootstrapRelease(pool: Pool, release: Release, clock: () =
         transaction_id: transactionId,
       });
       await stageReleaseTypeDirectory(tx, digest, body);
+      await lockDefinitionActivation(tx, 'write');
       const rows = await activate.run(tx, {
         route: resource.route,
         digest,

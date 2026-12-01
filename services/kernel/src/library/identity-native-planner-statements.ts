@@ -1,3 +1,4 @@
+import { foreignIdentityGenerationHoldSQL } from './canonical-source-bounds.ts';
 import pendingSource from '../semantic/identity-scoped-pending-library-plan.sql';
 import labelOriginals from './identity-native-label-originals.sql';
 import ownerPublicationCopiedTicket from './identity-owner-publication-copied-ticket.sql';
@@ -20,8 +21,8 @@ export function ownerPublicationCandidateSQL(route: string, collection: string, 
            ((p.route >> 4),p.job_id,p.job_epoch,p.route,p.collection_id,p.plan_key)
       JOIN semantic.identity_epoch_job j
         ON (j.partition_no,j.job_id,j.epoch)=(s.partition_no,s.job_id,s.job_epoch)
-      JOIN semantic.identity_epoch_control c
-        ON (c.partition_no,c.pending_job,c.pending_epoch)=(s.partition_no,s.job_id,s.job_epoch)
+      JOIN semantic.identity_epoch_control control
+        ON (control.partition_no,control.pending_job,control.pending_epoch)=(s.partition_no,s.job_id,s.job_epoch)
       WHERE p.state='sealed' AND p.version=g.version AND j.state='pending' AND p.account_id=${account}
         AND p.scope='collection-source' AND p.source_identity->>'scope'='private_builtin'
         AND s.owner_id=p.account_id AND s.exhausted AND s.owner_readback->>'generation'=g.generation::text
@@ -65,8 +66,11 @@ export const libraryIdentitySQL = Object.freeze({
     "UPDATE library.identity_scope_plan SET state='invalidated'\n        WHERE route=$1 AND collection_id=$2 AND plan_key=$3",
   invalidateKeyInline:
     "UPDATE library.identity_scope_plan SET state='invalidated' WHERE route=$1 AND collection_id=$2 AND plan_key=$3",
-  retainedGenerations:
-    'SELECT generation::text,state FROM library.canonical_source_generation WHERE route=$1 AND collection_id=$2 ORDER BY generation LIMIT 2 FOR UPDATE',
+  retainedGenerations: `SELECT g.generation::text,g.state,
+      CASE WHEN g.state='working' AND g.basis ? 'identityPlan' THEN ${foreignIdentityGenerationHoldSQL}
+           ELSE false END AS foreign_held
+    FROM library.canonical_source_generation g WHERE (g.route,g.collection_id)=($1,$2)
+    ORDER BY g.generation LIMIT 2 FOR UPDATE OF g`,
   oldHead: 'SELECT generation::text FROM library.canonical_source_head WHERE route=$1 AND collection_id=$2 FOR UPDATE',
   oldState:
     "SELECT jsonb_build_object('readyGeneration',ready_generation,'readyBasis',ready_basis,\n        'workingGeneration',working_generation,'workingBasis',working_basis) AS basis\n       FROM library.canonical_source_state WHERE route=$1 AND collection_id=$2\n         AND (ready_generation IS NOT NULL OR working_generation IS NOT NULL) FOR UPDATE",
@@ -95,6 +99,23 @@ export const libraryIdentitySQL = Object.freeze({
     "UPDATE library.canonical_source_generation SET driver=$4,after_subject=$5,after_fact=$6,\n      source_exhausted=$7,version=version+1 WHERE route=$1 AND collection_id=$2 AND generation=$3 AND state='working' AND version=$8 RETURNING generation",
   advancePlan:
     'UPDATE library.identity_scope_plan SET driver=$4,after_subject=$5,after_fact=$6,version=version+1,frontier=$7::jsonb,phase=$8\n      WHERE route=$1 AND collection_id=$2 AND plan_key=$3',
+  foreignReadback: `SELECT p.foreign_readback FROM library.identity_scope_plan p
+    JOIN library.canonical_source_generation g USING(route,collection_id,generation)
+    WHERE (p.route,p.collection_id,p.plan_key)=($1,$2,$3) AND p.state='building'
+      AND p.phase='raw' AND p.driver='done' AND p.version=g.version
+      AND g.state='working' AND g.source_exhausted AND g.driver='done'
+      AND g.basis->>'identityPlan'=p.plan_key FOR SHARE OF g`,
+  saveForeignReadback: `UPDATE library.identity_scope_plan
+    SET foreign_readback=$5::jsonb
+    WHERE (route,collection_id,plan_key,version)=($1,$2,$3,$4)
+      AND state='building' AND phase='raw' AND driver='done'
+      AND foreign_readback IS NOT DISTINCT FROM $6::jsonb RETURNING plan_key`,
+  readForeignReference: `SELECT 1 FROM library.canonical_source_reference
+    WHERE (route,collection_id,generation,canonical_subject_id,stored_subject_id,driver,fact_id)
+      =($1,$2,$3,$4,$5,$6,$7) FOR SHARE`,
+  readForeignAbsence: `SELECT 1 FROM library.identity_scope_label_absence
+    WHERE (route,collection_id,generation,canonical_subject_id,stored_subject_id,label_id)
+      =($1,$2,$3,$4,$5,$6) FOR SHARE`,
   detachHead:
     'DELETE FROM library.canonical_source_head h\n        WHERE h.route=$1 AND h.collection_id=$2 AND h.generation=$3\n        AND EXISTS(SELECT 1 FROM library.identity_scope_effect e\n          WHERE e.route=$1 AND e.collection_id=$2 AND e.plan_key=$4 LIMIT 1)',
   detachState:
