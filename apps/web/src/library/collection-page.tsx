@@ -47,15 +47,14 @@ import {
   collectionReadingPageKey,
 } from './collection-public-reading/position';
 import type { CollectionPositionScope } from './collection-public-reading/position';
-import { CollectionDescriptionReader } from './collection-description-reader';
+import { CollectionHeader } from './collection-header';
 import { CollectionPrivateCopy } from './collection-private-copy-view';
 import { collectionPrivateCopyLabels } from './collection-private-copy-labels';
 import { ResourceAccessLink } from '../accounts/resource-access/link';
-import { Cover } from '@rezics/ui/cover';
 import { CoverGrid } from '@rezics/ui/cover-card';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { MemberReadingItem, MemberReadingDetail } from '@rezics/ui/list-presentation';
-import { EmptyState } from '@rezics/ui/empty-state';
+import { CollectionMembersStatus } from './collection-members-status';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,8 +66,6 @@ import {
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { MetaLine } from '@rezics/ui/meta-line';
-import { RelativeTime } from '@rezics/ui/relative-time';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -89,7 +86,6 @@ import {
   type CollectionAdmission,
   type CollectionOperation,
 } from './collection-current-admission';
-import { AccountRef } from './account-ref';
 import { coverSrc } from '../media/cover-src';
 import { subjectHref } from '../subject/subject-href';
 import { pageText } from '../features/pages/shared';
@@ -160,7 +156,7 @@ import {
 } from './collection-member-edit-plan';
 import { CollectionMetadataHistory } from './collection-metadata-history-view';
 import { collectionPublicOrigin } from './collection-page-head';
-import { VisibilityField, visibilityLabel } from './collection-visibility-field';
+import { VisibilityField } from './collection-visibility-field';
 
 export { collectionPageHead } from './collection-page-head';
 export { VisibilityField } from './collection-visibility-field';
@@ -211,43 +207,6 @@ type BoundaryMove = {
   reading: boolean;
   refusal?: string;
 };
-
-/** Members read recovery shares the active editor's fence, but never starts a writer. */
-export function CollectionMembersStatus({
-  state,
-  retrying,
-  disabled,
-  onRetry,
-}: {
-  state: NonNullable<EditableCollectionPage['memberState']>;
-  retrying: boolean;
-  disabled: boolean;
-  onRetry: () => void;
-}) {
-  if (state === 'ready') return null;
-  return (
-    <div className="space-y-3" aria-busy={retrying}>
-      <EmptyState
-        title={
-          state === 'preparing'
-            ? m.library_dynamic_preparing()
-            : state === 'unavailable'
-              ? m.library_dynamic_unavailable()
-              : m.error_message()
-        }
-        density="compact"
-        headingLevel={3}
-        role={state === 'preparing' ? 'status' : 'alert'}
-        tone={state === 'preparing' ? 'default' : 'attention'}
-        actions={
-          <Button type="button" variant="outline" disabled={disabled || retrying} onClick={onRetry}>
-            {m.library_collection_reload()}
-          </Button>
-        }
-      />
-    </div>
-  );
-}
 
 type CollectionPageProps = {
   page: EditableCollectionPage;
@@ -1627,116 +1586,83 @@ function CollectionPageLifetime({
     <div className="w-full min-w-0 text-foreground">
       {draftNavigation}
       <article className="w-full min-w-0 space-y-4 sm:space-y-5">
-        <header data-slot="collection-hero" className="min-w-0 space-y-3 py-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="w-16 shrink-0 sm:w-24" data-collection-cover-source={page.coverSource}>
-              <Cover
-                subject={{ id: page.id, title: page.title, types: [] }}
-                cover={page.cover ?? null}
-                size="fill"
-                src={coverSrc}
-                decorative
-                ratio={collectionMemberRatio(
-                  page.presentationKind ? { type: page.presentationKind } : null,
-                  page.typeRatios,
-                  page.listPresentations,
-                )}
-              />
-            </div>
-            <div className="min-w-0 flex-1 space-y-2">
-              <h1 className="text-2xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
-                {page.title}
-              </h1>
-              <div className="flex min-w-0 text-sm text-muted-foreground" data-collection-owner>
-                {page.curator?.handle ? (
-                  <a
-                    href={`/${getLocale()}/@${encodeURIComponent(page.curator.handle)}`}
-                    className="min-w-0 [overflow-wrap:anywhere] hover:text-foreground"
-                  >
-                    <AccountRef account={page.curator} avatar />
-                  </a>
-                ) : (
-                  <AccountRef account={page.curator} avatar />
-                )}
-              </div>
-            </div>
-          </div>
-          <MetaLine
-            className="block text-sm leading-5 text-muted-foreground"
-            items={[
-              page.memberCount == null ? null : m.library_member_count({ count: page.memberCount }),
-              visibleVisibility ? visibilityLabel(visibleVisibility) : null,
-              <span>
-                {m.library_collection_updated()} <RelativeTime value={page.updatedAt} locale={getLocale()} />
-              </span>,
-            ]}
-          />
-          {!editing ? <CollectionDescriptionReader description={page.description} /> : null}
-          {!editing && viewerId && page.provenance?.viewerId === viewerId && page.copiedFrom && current() ? (
-            <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {collectionPrivateCopyLabels(getLocale()).copiedFrom}{' '}
-              <a href={collectionHref(page.copiedFrom.id)} className="text-primary underline">
-                {page.copiedFrom.title}
-              </a>
-            </p>
-          ) : null}
-          <div data-slot="collection-actions" className="flex min-w-0 flex-wrap items-center gap-2">
-            <ResourceAccessLink resourceId={page.id} />
-            {addAdmitted ? (
-              <Button
-                type="button"
-                disabled={!hydrated || pending || editing || adding}
-                onClick={() => {
-                  if (isCurrent('collection_member.create')) setAdding(true);
-                }}
-              >
-                {m.library_collection_add_items()}
-              </Button>
-            ) : null}
-            {page.visibility === null ? <FollowTargetControl targetId={page.id} following={page.following} /> : null}
-            <CollectionReadActions
-              onShare={() => copyLink(collectionHref(page.id))}
-              primaryShare={!addAdmitted}
-              entries={[
-                ...(ownerCurrent
-                  ? [
-                      {
-                        type: 'item' as const,
-                        label: m.library_collection_edit(),
-                        onSelect: beginEditing,
-                        disabled: !hydrated || pending || editing || adding,
-                      },
-                    ]
-                  : []),
-                ...pinActions.entries,
-                {
-                  type: 'submenu',
-                  label: m.library_nav_selector(),
-                  entries: libraryNavigationMenuEntries({ collectionId: page.id }, pins, navigationCollections),
-                },
-                ...(deleteAdmitted
-                  ? [
-                      {
-                        type: 'destructive' as const,
-                        label: m.library_collection_delete(),
-                        disabled: !hydrated || pending || editing || adding,
-                        onSelect: () => {
-                          if (!isCurrent('collection.delete')) return;
-                          setDeleteFailure('');
-                          setDeletion({
-                            collectionId: page.id,
-                            revision: page.revision,
-                            idempotencyKey: crypto.randomUUID(),
-                          });
+        <CollectionHeader
+          collection={page}
+          description={editing ? null : page.description}
+          curator={page.curator}
+          curatorHref={page.curator?.handle ? `/${getLocale()}/@${encodeURIComponent(page.curator.handle)}` : undefined}
+          memberCount={page.memberCount}
+          visibility={visibleVisibility}
+          updatedAt={page.updatedAt}
+          attribution={
+            !editing && viewerId && page.provenance?.viewerId === viewerId && page.copiedFrom && current() ? (
+              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                {collectionPrivateCopyLabels(getLocale()).copiedFrom}{' '}
+                <a href={collectionHref(page.copiedFrom.id)} className="text-primary underline">
+                  {page.copiedFrom.title}
+                </a>
+              </p>
+            ) : null
+          }
+          actions={
+            <>
+              <ResourceAccessLink resourceId={page.id} />
+              {addAdmitted ? (
+                <Button
+                  type="button"
+                  disabled={!hydrated || pending || editing || adding}
+                  onClick={() => {
+                    if (isCurrent('collection_member.create')) setAdding(true);
+                  }}
+                >
+                  {m.library_collection_add_items()}
+                </Button>
+              ) : null}
+              {page.visibility === null ? <FollowTargetControl targetId={page.id} following={page.following} /> : null}
+              <CollectionReadActions
+                onShare={() => copyLink(collectionHref(page.id))}
+                primaryShare={!addAdmitted}
+                entries={[
+                  ...(ownerCurrent
+                    ? [
+                        {
+                          type: 'item' as const,
+                          label: m.library_collection_edit(),
+                          onSelect: beginEditing,
+                          disabled: !hydrated || pending || editing || adding,
                         },
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-            <PinControlNotice notice={pinActions.notice} />
-          </div>
-        </header>
+                      ]
+                    : []),
+                  ...pinActions.entries,
+                  {
+                    type: 'submenu',
+                    label: m.library_nav_selector(),
+                    entries: libraryNavigationMenuEntries({ collectionId: page.id }, pins, navigationCollections),
+                  },
+                  ...(deleteAdmitted
+                    ? [
+                        {
+                          type: 'destructive' as const,
+                          label: m.library_collection_delete(),
+                          disabled: !hydrated || pending || editing || adding,
+                          onSelect: () => {
+                            if (!isCurrent('collection.delete')) return;
+                            setDeleteFailure('');
+                            setDeletion({
+                              collectionId: page.id,
+                              revision: page.revision,
+                              idempotencyKey: crypto.randomUUID(),
+                            });
+                          },
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+              <PinControlNotice notice={pinActions.notice} />
+            </>
+          }
+        />
         <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} />
         {page.viewerActions?.state === 'unavailable' ? (
           <p role="status">{m.library_collection_actions_unavailable()}</p>
@@ -2232,9 +2158,12 @@ function CollectionPageLifetime({
               ) : null}
               <CollectionMembersStatus
                 state={page.memberState ?? 'ready'}
-                retrying={readingMembers}
-                disabled={pending || draftFrozen || editing || readingMembers}
-                onRetry={() => void reloadFromControl()}
+                headingLevel={3}
+                recovery={{
+                  retrying: readingMembers,
+                  disabled: pending || draftFrozen || editing,
+                  onRetry: () => void reloadFromControl(),
+                }}
               />
               {viewerId ? (
                 <CollectionPrivateCopy

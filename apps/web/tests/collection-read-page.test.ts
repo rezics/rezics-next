@@ -13,7 +13,8 @@ import { admitsCollectionOperation, readCollectionViewerActions } from '../src/l
 import { collectionMemberRatio, collectionPageAddress } from '../src/library/collection-presentation';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
-const { CollectionReadMembers, CollectionMembersStatus } = await import('../src/library/collection-page');
+const { CollectionReadMembers } = await import('../src/library/collection-page');
+const { CollectionMembersStatus } = await import('../src/library/collection-members-status');
 
 const id = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
 const stamp = '2026-10-30T12:00:00.000Z';
@@ -399,7 +400,13 @@ test('Members recovery retains its Collection, filter and opaque cursor through 
 
 test('Members status exposes native preparation, unavailable admission and failed reads with fenced recovery', () => {
   const markup = (state: 'preparing' | 'unavailable' | 'failed' | 'ready', disabled = false) =>
-    renderToStaticMarkup(createElement(CollectionMembersStatus, { state, disabled, retrying: false, onRetry() {} }));
+    renderToStaticMarkup(
+      createElement(CollectionMembersStatus, {
+        state,
+        headingLevel: 3,
+        recovery: { disabled, retrying: false, onRetry() {} },
+      }),
+    );
   expect(markup('preparing')).toContain('role="status"');
   expect(markup('unavailable')).toContain('role="alert"');
   expect(markup('failed')).not.toBe(markup('unavailable'));
