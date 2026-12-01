@@ -515,7 +515,10 @@ async function batchSnapshot<T>(
 export async function prepareBoardPageDecisions(
   dependencies: ContentReadDependencies,
   context: ReadContext,
+  includeReportInspection = false,
 ): Promise<ReadDecisions> {
+  const actions = ['thread:read', 'post:read', 'board:read'];
+  if (includeReportInspection) actions.push('moderation:read_reports');
   const input = {
     actor: context.actor,
     context: { pool: dependencies.pool, deadline: context.deadline },
@@ -525,7 +528,7 @@ export async function prepareBoardPageDecisions(
     // the one superset before it whenever the installed catalogue has realm:read.
     return await prepareReadDecisions(dependencies.access, {
       ...input,
-      actions: new Set(['thread:read', 'post:read', 'board:read', 'realm:read']),
+      actions: new Set([...actions, 'realm:read']),
     });
   } catch (error) {
     // A non-Realm board does not need realm:read. Some direct test/embedded
@@ -534,7 +537,7 @@ export async function prepareBoardPageDecisions(
     if (!(error instanceof RangeError) || error.message !== 'Invalid read decision actions') throw error;
     return prepareReadDecisions(dependencies.access, {
       ...input,
-      actions: new Set(['thread:read', 'post:read', 'board:read']),
+      actions: new Set(actions),
     });
   }
 }

@@ -1032,7 +1032,10 @@ thread's native route, which may differ from the Board home. All shape/size/dupl
 No membership or caller-supplied action is accepted. Available output is
 `{ state: "ready", viewer: { kind: "account", id }, boardId, pinRevision, management, threads }`, with only
 selected original thread IDs, current `pinned` and closed `actions` per row. Full native capacity removes only
-`pin`; current pins retain `unpin`. Current read access never supplies curation authority.
+`pin`; current pins retain `unpin`. A row includes `reportsReadable: true` when both protected snapshots observe
+`moderation:read_reports` on that exact selected Thread. It supplies the ordinary Board link to the moderated
+Thread report queue, which independently checks current authority when opened. Current read access never
+supplies curation authority.
 The route uses the authenticated `board:pin_advice` action, separate from anonymous `board:read`.
 
 The reader reuses native Board/Realm disclosure and two exact selected reading-card disclosure rounds, then

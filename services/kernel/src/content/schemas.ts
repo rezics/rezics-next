@@ -1289,6 +1289,7 @@ export const BoardPinAdviceResponseSchema = t.Union([
             threadId: ContentIdSchema,
             pinned: t.Boolean(),
             actions: t.Array(t.Union([t.Literal('pin'), t.Literal('unpin')]), { maxItems: 1 }),
+            reportsReadable: t.Optional(t.Literal(true)),
           },
           closed,
         ),

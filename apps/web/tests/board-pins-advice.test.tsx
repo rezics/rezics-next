@@ -72,6 +72,16 @@ test('the receiver binds viewer, Board, generation, and the exact bounded select
   expect(Object.isFrozen(result)).toBe(true);
 });
 
+test('exact thread report advice is accepted independently of pin permission', () => {
+  const response = { ...ready(), management: 'denied', threads: [{ threadId, pinned: true, actions: [] }] };
+  const row = response.threads[0]!;
+  const inspectable = { ...response, threads: [{ ...row, reportsReadable: true }] };
+  expect(receiveBoardPinAdvice(query(), 200, inspectable)).toEqual(inspectable);
+  expect(receiveBoardPinAdvice(query(), 200, { ...response, threads: [{ ...row, reportsReadable: false }] })).toEqual({
+    state: 'unavailable',
+  });
+});
+
 test('malformed advice, denial and full capacity never invent selected actions', () => {
   const malformed = [
     { ...ready(), viewer: { kind: 'account', id: threadId } },

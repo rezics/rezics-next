@@ -524,18 +524,29 @@ function BoardFeedVisit({
         ? pins.state.byThreadId.get(thread.id)
         : undefined);
     const rowStatus = pins.rowStatuses[thread.id];
+    const reportsHref =
+      pins.sender && row?.reportsReadable === true
+        ? `/${locale}/boards/${encodeURIComponent(boardId)}/moderation?thread=${encodeURIComponent(thread.id)}`
+        : null;
     const pinControl =
       row || rowStatus ? (
-        <BoardPinThreadControls
-          discussionTitle={thread.title ?? m.threads_untitled()}
-          {...(row === undefined ? {} : { row })}
-          management={pins.state.state === 'ready' ? pins.state.management : null}
-          sender={pins.sender}
-          {...(rowStatus === undefined ? {} : { status: rowStatus })}
-          onChange={(action) => beginPinChange(thread.id, action)}
-          onRetry={() => retryPinChange(thread.id)}
-          onRefresh={() => refreshPinChange(thread.id)}
-        />
+        <>
+          <BoardPinThreadControls
+            discussionTitle={thread.title ?? m.threads_untitled()}
+            {...(row === undefined ? {} : { row })}
+            management={pins.state.state === 'ready' ? pins.state.management : null}
+            sender={pins.sender}
+            {...(rowStatus === undefined ? {} : { status: rowStatus })}
+            onChange={(action) => beginPinChange(thread.id, action)}
+            onRetry={() => retryPinChange(thread.id)}
+            onRefresh={() => refreshPinChange(thread.id)}
+          />
+          {reportsHref && (
+            <a href={reportsHref} className={buttonVariants({ size: 'sm', variant: 'ghost' })}>
+              {m.moderation_reports_heading()}
+            </a>
+          )}
+        </>
       ) : null;
     return (
       <ThreadCard
