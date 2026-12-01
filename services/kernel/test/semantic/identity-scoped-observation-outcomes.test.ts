@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
+import { digestLibraryIdentityValue } from '../../src/library/identity-native-planner.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   createNativeLibrarySourceCustody,
@@ -374,7 +375,47 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     };
     expect((await plan())[0]?.owner_readback).toEqual(matched);
     expect(await advancePublication()).toBe(false);
+    const inputEnds = (
+      await f.pool.query<{ sequence: string }>(
+        `SELECT prearm_sequence::text AS sequence FROM semantic.identity_epoch_input
+         WHERE (partition_no,job_id)=($1,$2) ORDER BY terminal`,
+        [home, job.jobId],
+      )
+    ).rows;
+    const pageCount = inputEnds.reduce((total, row) => total + Number(row.sequence), 0);
+    expect(pageCount).toBeGreaterThan(inputEnds.length);
+    const directorySteps = () =>
+      f.pool.query(
+        `SELECT s.frontier FROM semantic.identity_epoch_step s
+         JOIN semantic.identity_epoch_native_commit n
+           ON (n.partition_no,n.transaction_id,n.epoch,n.position)=(s.partition_no,s.transaction_id,s.native_epoch,s.native_position)
+         WHERE (s.partition_no,s.job_id,s.job_epoch)=($1,$2,$3)
+           AND s.step='library-private-follow-counts' AND s.state='more' AND n.xmin=s.xmin
+           AND s.frontier->'after'->>0='library-prearm-directory'
+         ORDER BY (s.frontier->'after'->>3)::numeric`,
+        [home, job.jobId, job.epoch.toString()],
+      );
+    // Lose the first response. Each subsequent delivery reads its committed predecessor.
+    await receive();
+    for (let page = 1; page < pageCount; page++) expect(await receive()).toMatchObject({ state: 'directory-progress' });
+    const directory = (await directorySteps()).rows.map((row) => row.frontier);
+    expect(directory.map((frontier) => frontier.after[3])).toEqual(
+      Array.from({ length: pageCount }, (_, index) => String(index + 1)),
+    );
+    expect(directory.at(-1)).toMatchObject({
+      segment: inputEnds.length,
+      after: [
+        'library-prearm-directory',
+        expect.stringMatching(/^[0-9a-f]{64}$/),
+        '0',
+        String(pageCount),
+        String(pageCount - inputEnds.length),
+        expect.stringMatching(/^[0-9a-f]{64}$/),
+        expect.stringMatching(/^[0-9a-f]{64}$/),
+      ],
+    });
     expect(await receive()).toMatchObject({ state: 'owner-readback-blocked' });
+    expect((await directorySteps()).rowCount).toBe(pageCount);
     expect((await plan())[0]?.owner_readback).toEqual(matched);
     // The installed repair turn must produce the real Semantic scope finish under its own live frame.
     let ready: IdentityScopeObservation | undefined;
@@ -436,6 +477,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
       )
     ).rows;
     expect(copiedTicket).toBeDefined();
+    expect(directory.some((frontier) => frontier.after[6] === digestLibraryIdentityValue(copiedTicket))).toBe(true);
     expect(staged).toMatchObject({
       state: 'staged',
       basis: {

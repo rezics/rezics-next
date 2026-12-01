@@ -1,0 +1,39 @@
+import page from './identity-admitted-directory-page.sql';
+
+export const libraryAdmittedDirectoryStep = 'library-prearm-directory';
+
+export const libraryAdmittedDirectorySQL = Object.freeze({
+  checkpoint: `SELECT s.frontier,
+    (s.transaction_id IS NULL OR (n.transaction_id IS NOT NULL AND n.epoch=p.epoch AND n.position<=p.position)) AS proven
+    FROM semantic.identity_epoch_control control
+    JOIN core.partition p ON p.partition_no=control.partition_no AND p.write_state='active' AND p.moved_to IS NULL
+    JOIN semantic.identity_epoch_job j
+      ON (j.partition_no,j.job_id,j.epoch)=(control.partition_no,control.pending_job,control.pending_epoch)
+      AND j.state='pending' AND j.prearm_phase='claiming'
+    LEFT JOIN LATERAL (
+      SELECT transaction_id,native_epoch,native_position,scope_digest,frontier,xmin
+      FROM semantic.identity_epoch_step
+      WHERE (partition_no,job_id,job_epoch)=(j.partition_no,j.job_id,j.epoch)
+        AND step='library-private-follow-counts' AND state='more' AND version=1
+        AND frontier->'after'->>0='${libraryAdmittedDirectoryStep}'
+      ORDER BY (frontier->'after'->>3)::numeric DESC LIMIT 1
+    ) s ON true
+    LEFT JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id,n.epoch,n.position)
+      =(j.partition_no,s.transaction_id,s.native_epoch,s.native_position)
+      AND n.xmin=s.xmin AND n.purpose='library-private-follow-counts' AND s.scope_digest=j.scope_digest
+      AND n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
+    WHERE (control.partition_no,control.pending_job,control.pending_epoch)=($1,$2,$3)
+    FOR UPDATE OF control`,
+  inputs: `SELECT terminal::text,generation::text,basis_version::text,control_partition,owner_epoch,
+    prearm_sequence::text,prearm_transaction_id::text,prearm_epoch,prearm_position::text
+    FROM semantic.identity_epoch_input WHERE (partition_no,job_id)=($1,$2)
+    ORDER BY terminal LIMIT 3`,
+  page: page.sql,
+  insert: `INSERT INTO semantic.identity_epoch_step
+    (partition_no,transaction_id,native_epoch,native_position,job_id,job_epoch,step,version,scope_digest,frontier,state,work)
+    SELECT partition_no,transaction_id,epoch,position,$3,$4,'library-private-follow-counts',1,$5,$6,'more',$7
+    FROM semantic.identity_epoch_native_commit
+    WHERE (partition_no,transaction_id)=($1,$2) AND purpose='library-private-follow-counts'
+    ON CONFLICT DO NOTHING
+    RETURNING transaction_id`,
+});
