@@ -1,3 +1,4 @@
+import type { HostedProgressSource } from './contract/hosted-reading.ts';
 import type { PoolClient } from 'pg';
 import type { ProgressMode, ProgressState } from './progress.ts';
 import type { LibraryProgressUnitDescriptor, LibraryProfilePin } from './profile.ts';
@@ -35,6 +36,7 @@ export declare function readSession(client: Client, route: number, sessionId: st
 export declare function readSessionFact(client: Client, route: number, sessionId: string): Promise<{
     session: ProgressSession;
     pin: LibraryProfilePin | null;
+    hostedSource?: HostedProgressSource;
 } | null>;
 export declare function readSessionJournal(client: Client, route: number, accountId: string, sessionId: string): Promise<ProgressSessionJournal | null>;
 export declare function lockSessionJournal(client: Client, route: number, accountId: string, sessionId: string): Promise<(ProgressSessionJournal & {

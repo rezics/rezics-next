@@ -81,10 +81,33 @@ import { clearProgressValues, isProgressClear } from './progress-commands.ts';
 import { enterShelfWrite } from './shelf-counter-owner.ts';
 import { parseProgressSessionJournalPatch } from './progress-journal.ts';
 import { requireLibraryDomain } from './domain-binding.ts';
+import { peekHostedReadingPort } from './hosted-reading-bind.ts';
+import { validateHostedProgressSource } from './hosted-reading-validate.ts';
+import type { HostedProgressSource } from './contract/hosted-reading.ts';
 
 type Dependencies = { pool: Pool; access: Access; tokens: KeyRing; clock?: KernelClock };
 type Page = { limit?: number; cursor?: string; origin?: string; language?: string };
 type Client = CommandTransaction;
+
+async function admitHostedProgressSource(
+  actor: AccountActor,
+  subjectId: string,
+  source: HostedProgressSource,
+  deadline: number,
+): Promise<HostedProgressSource | undefined> {
+  const content = peekHostedReadingPort();
+  if (!content?.validateMetadataSelection) throw new AccessUnavailableError('overloaded');
+  const result = await content.validateMetadataSelection(
+    actor,
+    { ...source, subjectId, documentPosition: null },
+    deadline,
+  );
+  if (!result.ok) return undefined;
+  return {
+    ...source,
+    ...(result.address.bodyLanguage === undefined ? {} : { bodyLanguage: result.address.bodyLanguage }),
+  };
+}
 
 function boundedSessionReadOptions() {
   return {
@@ -290,8 +313,14 @@ export function createSessionCommands(config: Dependencies) {
     archive?: ArchiveSessionStart,
   ) {
     const owner = account(actor, 'progress_session:create');
-    // The archive operand changes the native effect and participates in receipt identity.
-    const parsed = valid(parseSessionCreate(retainSessionOperands(input), 'syntax'));
+    const retained = retainSessionOperands(input);
+    const operands =
+      retained && typeof retained === 'object' && !Array.isArray(retained) && Object.hasOwn(retained, 'hostedSource')
+        ? (retained as Record<string, unknown>)
+        : undefined;
+    const { hostedSource: rawSource, ...sessionInput } = operands ?? {};
+    const hostedSource = operands ? validateHostedProgressSource(rawSource) : undefined;
+    const parsed = valid(parseSessionCreate(operands ? sessionInput : retained, 'syntax'));
     const deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
     await admitComposedEntryProgress({ actor: owner, subjectId: parsed.subjectId, deadline });
     return runner.ownAccountPrepared(
@@ -302,7 +331,11 @@ export function createSessionCommands(config: Dependencies) {
         sessionOperation: 'start',
         deadline,
         requestKey,
-        input: archive ? { ...parsed, archive } : parsed,
+        input: {
+          ...parsed,
+          ...(archive === undefined ? {} : { archive }),
+          ...(hostedSource === undefined ? {} : { hostedSource }),
+        },
         async prepare(attempt) {
           try {
             const deps = { pool, access, actor: owner, at: attempt.time, deadline };
@@ -320,11 +353,16 @@ export function createSessionCommands(config: Dependencies) {
                   : (versionObservation?.source ?? null);
             assertExpectedBinding(observation, expected);
             assertExpectedIdentity(versionObservation?.anchor, archive?.version ?? undefined);
+            const admittedHostedSource =
+              hostedSource && source?.kind === 'supported'
+                ? await admitHostedProgressSource(owner, source.subjectId, hostedSource, deadline)
+                : undefined;
+            if (hostedSource && !admittedHostedSource) throw new LibraryNotFoundError();
             // Finish foreign preparation before the owning command checks out its connection.
             await verifyPreparedSource(deps, parsed.subjectId, observation);
             if (parsed.versionSubjectId !== null && parsed.versionSubjectId !== parsed.subjectId)
               await verifyPreparedSource(deps, parsed.versionSubjectId, versionObservation);
-            return { source, version };
+            return { source, version, admittedHostedSource };
           } catch (error) {
             return { error };
           }
@@ -332,7 +370,7 @@ export function createSessionCommands(config: Dependencies) {
       },
       async (tx, command, prepared) => {
         if ('error' in prepared) throw prepared.error;
-        const { source, version } = prepared;
+        const { source, version, admittedHostedSource } = prepared;
         if (!source || (parsed.versionSubjectId !== null && !version)) throw new LibraryNotFoundError();
         if (source.kind !== 'supported') throw new ProblemError('unsupported_library_profile');
         const acceptedDescriptor = descriptor(source.profile, parsed);
@@ -357,6 +395,7 @@ export function createSessionCommands(config: Dependencies) {
             ...parsed,
             subjectId: source.subjectId,
             versionSubjectId: version?.subjectId ?? null,
+            ...(admittedHostedSource === undefined ? {} : { hostedSource: admittedHostedSource }),
             id: newId(route),
             accountId: owner.accountId,
           },
@@ -712,7 +751,9 @@ export function createSessionCommands(config: Dependencies) {
       presentation: ProgressPresentation,
       disclosure: { subject: boolean; versionSubject: boolean },
       measurePresentations: readonly ProgressMeasurePresentation[],
+      hostedSource: HostedProgressSource | undefined,
     ) => Promise<T>,
+    { includeHostedSource = false }: { includeHostedSource?: boolean } = {},
   ): Promise<T> {
     const owner = account(actor, 'progress_session:read');
     const route = sameAccountRoute(owner.accountId, sessionId);
@@ -750,11 +791,32 @@ export function createSessionCommands(config: Dependencies) {
               { pool, access, actor: owner, at, deadline },
               before.fact,
             );
+            const savedSource = before.fact.hostedSource;
+            let hostedSource: HostedProgressSource | undefined;
+            if (includeHostedSource && savedSource && prepared.disclosure.subject) {
+              try {
+                const admitted = await admitHostedProgressSource(
+                  owner,
+                  before.fact.session.subjectId,
+                  savedSource,
+                  deadline,
+                );
+                if (admitted && admitted.bodyLanguage === savedSource.bodyLanguage) hostedSource = savedSource;
+              } catch (error) {
+                if (!(error instanceof GrantDeniedError) && classifyUnavailability(error) === undefined) throw error;
+              }
+            }
             const result = await consumeSessionWork(
               'presentation',
               sessionPresentationWork(before.fact.session.measures?.length ?? 1),
               () =>
-                render(before.fact.session, prepared.presentation, prepared.disclosure, prepared.measurePresentations),
+                render(
+                  before.fact.session,
+                  prepared.presentation,
+                  prepared.disclosure,
+                  prepared.measurePresentations,
+                  hostedSource,
+                ),
             );
             const finalTime = await time();
             try {

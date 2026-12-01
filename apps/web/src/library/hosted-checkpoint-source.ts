@@ -17,7 +17,7 @@ const bodyLanguage = v.pipe(
   v.string(),
   v.check((value) => canonicalLanguageKey(value) === value),
 );
-const address = v.strictObject({
+const hostedProgressSourceFields = {
   catalogueId: id,
   publicationRevisionId: id,
   occurrenceId: id,
@@ -25,6 +25,11 @@ const address = v.strictObject({
   targetPostId: id,
   targetRevisionId: id,
   targetSha256: digest,
+};
+export const hostedProgressSourceSchema = v.strictObject(hostedProgressSourceFields);
+export type HostedProgressSource = v.InferOutput<typeof hostedProgressSourceSchema>;
+const address = v.strictObject({
+  ...hostedProgressSourceFields,
   documentPosition: v.nullable(
     v.strictObject({
       blockId: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
@@ -146,7 +151,7 @@ export function presentHostedCheckpoints(data: unknown): HostedCheckpointResult 
 }
 
 export function hostedCheckpointHref(
-  item: Extract<HostedCheckpointItem, { availability: 'available' }>,
+  item: HostedProgressSource & { subjectId: string },
   locale: Locale,
   href: HostedCheckpointHref,
 ) {

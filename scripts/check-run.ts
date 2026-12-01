@@ -1071,9 +1071,8 @@ function sameCommitDiff(
     '-r',
     '-z',
   ];
-  const environment = sourceReplay ? sourceReplayGitEnv : undefined;
-  const source = gitResult(workspace, [...args, ...sourceRange, '--', ...paths], environment);
-  const replay = gitResult(workspace, [...args, ...replayRange, '--', ...paths], environment);
+  const source = gitResult(workspace, [...args, ...sourceRange, '--', ...paths], sourceReplayGitEnv);
+  const replay = gitResult(workspace, [...args, ...replayRange, '--', ...paths], sourceReplayGitEnv);
   return (
     source.exitCode === 0 &&
     replay.exitCode === 0 &&
@@ -1084,12 +1083,12 @@ function sameCommitDiff(
 }
 
 function isExactPublishedCherryPick(workspace: string, original: string, covering: string, published: string): boolean {
-  const originalBase = singleParent(workspace, original);
-  const coveringBase = singleParent(workspace, covering);
+  const originalBase = singleParent(workspace, original, sourceReplayGitEnv);
+  const coveringBase = singleParent(workspace, covering, sourceReplayGitEnv);
   return (
     originalBase !== undefined &&
     coveringBase !== undefined &&
-    gitResult(workspace, ['merge-base', '--is-ancestor', originalBase, published]).exitCode === 0 &&
+    gitResult(workspace, ['merge-base', '--is-ancestor', originalBase, published], sourceReplayGitEnv).exitCode === 0 &&
     sameCommitDiff(workspace, [originalBase, original], [coveringBase, covering])
   );
 }
@@ -1464,7 +1463,7 @@ async function assertReviewedEquivalentSnapshot(
 
 async function assertPublishedSnapshot(
   record: CheckRunInvocationRecord,
-  coverage?: CheckRunHistoricalSnapshotRetirement['sourceCoverage'],
+  coverage?: CheckRunHistoricalSnapshotRetirement['sourceCoverage'] | { kind: 'exact-publication'; commit: string },
 ): Promise<void> {
   if (coverage?.kind === 'reviewed-working') return assertReviewedWorkingSnapshot(record, coverage);
   if (coverage?.kind === 'reviewed-equivalent') return assertReviewedEquivalentSnapshot(record, coverage);
@@ -1472,21 +1471,28 @@ async function assertPublishedSnapshot(
   const workspace = snapshot.workspace;
   const revision = record.binding.sourceRevision;
   const indexTree = record.binding.indexTree;
-  const published = git(workspace, ['rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}']);
+  const dev = ['rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'];
+  const published = git(workspace, dev, sourceReplayGitEnv);
   const covering = coverage?.commit ?? published;
+  const ancestor = (base: string, tip: string) =>
+    gitResult(workspace, ['merge-base', '--is-ancestor', base, tip], sourceReplayGitEnv).exitCode === 0;
   const exactIndex =
     coverage?.kind === 'reviewed-staged'
       ? hasExactRegisteredStagedIndex(workspace, indexTree)
-      : git(workspace, ['rev-parse', `${revision}^{tree}`]) === indexTree &&
-        git(workspace, ['--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=normal']) === '';
+      : git(workspace, ['rev-parse', `${revision}^{tree}`], sourceReplayGitEnv) === indexTree &&
+        git(workspace, ['status', '--porcelain=v1', '--untracked-files=normal'], sourceReplayGitEnv) === '';
+  const exactHistory = coverage?.kind !== 'exact-cherry-pick' && ancestor(revision, covering);
+  const exactReplay =
+    !exactHistory &&
+    (coverage?.kind === 'exact-cherry-pick' || coverage?.kind === 'exact-publication') &&
+    isExactPublishedCherryPick(workspace, revision, covering, published);
   if (
     !exactIndex ||
-    (coverage && git(workspace, ['rev-parse', `${covering}^{commit}`]) !== covering) ||
-    gitResult(workspace, ['merge-base', '--is-ancestor', covering, published]).exitCode !== 0 ||
-    (coverage?.kind === 'exact-cherry-pick'
-      ? !isExactPublishedCherryPick(workspace, revision, covering, published)
-      : gitResult(workspace, ['merge-base', '--is-ancestor', revision, covering]).exitCode !== 0) ||
-    (await inputFingerprint(workspace, workspaceFiles(workspace))) !== record.binding.sourceSha256
+    (coverage && git(workspace, ['rev-parse', `${covering}^{commit}`], sourceReplayGitEnv) !== covering) ||
+    !ancestor(covering, published) ||
+    (!exactHistory && !exactReplay) ||
+    (await inputFingerprint(workspace, workspaceFiles(workspace))) !== record.binding.sourceSha256 ||
+    git(workspace, dev, sourceReplayGitEnv) !== published
   )
     throw new CheckRunUnavailable('check-run: frozen snapshot is not exact source retained in origin/dev history');
 }
@@ -1774,13 +1780,36 @@ export async function retireRegisteredHistoricalCheckRunSnapshot(
   );
 }
 
+function assertMissingWorkdirReturns(record: CheckRunInvocationRecord): void {
+  const { scratch, sourceSha256, workspace } = record.snapshot!;
+  const callerState = readOutputTreeFile(scratch, 'caller-return-state.json', 64 * 1024).toString('utf8');
+  const outputs = callerReturnState(
+    { scratch, sourceHash: sourceSha256 },
+    record.candidateWorkspace!,
+    record.returns,
+    record.physical!.run,
+    callerState,
+  );
+  const staged = readdirSync(scratch).filter((path) => path !== 'workspace' && path !== 'caller-return-state.json');
+  if (
+    outputs.some((entry) => entry.source || entry.fingerprint !== null || entry.content !== null) ||
+    record.returns.some((path) => existsSync(safeOutputTreePath(workspace, path))) ||
+    staged.some(
+      (path) =>
+        !['returns', 'reconciled-returns'].includes(path) || readdirSync(safeOutputTreePath(scratch, path)).length > 0,
+    )
+  )
+    throw new CheckRunUnavailable('check-run: original missing workdir returns have source or retained output custody');
+}
+
 /** Retire only the failed original snapshot after the caller explicitly abandons return recovery. */
 export async function discardRegisteredCheckRunFailedSnapshot(
   invocationId: string,
   nonce: string,
   abandonReturns: boolean,
-  stateOptions: CheckRunStateOptions = {},
+  stateOptions: CheckRunStateOptions & { publishedSource?: string } = {},
 ): Promise<CheckRunInvocationRecord> {
+  const { publishedSource } = stateOptions;
   const initial = await getCheckRunStatus(invocationId, stateOptions);
   if (!initial.physical || !initial.native || !initial.finalCustody)
     throw new CheckRunUnavailable('check-run: failed snapshot has no original physical/native/final identity');
@@ -1793,13 +1822,18 @@ export async function discardRegisteredCheckRunFailedSnapshot(
       physical: initial.physical,
       native: initial.native,
       finalSha256: initial.finalCustody.originalFinalSha256,
+      ...(publishedSource === undefined ? {} : { publishedSource }),
     },
     async (record) => {
       const snapshot = record.snapshot!;
       // Explicit abandonment removes the need for a return destination, while any existing candidate still has to match.
       assertExactSnapshotWorktree(record, { allowMissingCandidate: true });
       const before = [lstatSync(snapshot.scratch), lstatSync(snapshot.workspace)];
-      if (
+      if (publishedSource !== undefined) {
+        assertMissingWorkdirReturns(record);
+        await assertPublishedSnapshot(record, { kind: 'exact-publication', commit: publishedSource });
+        assertMissingWorkdirReturns(record);
+      } else if (
         (await inputFingerprint(
           snapshot.workspace,
           workspaceFiles(snapshot.workspace),

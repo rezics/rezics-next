@@ -1,3 +1,5 @@
+import { hostedBookHref } from '../books/reader/address';
+import { hostedCheckpointHref } from './hosted-checkpoint-source';
 import { parseRecord, progressDecimalPlaces } from '@rezics/progress';
 import { progressDecimalIssue, progressLocatorIssue } from './progress-decimal-input';
 import { ProgressDecimalInput, ProgressInputError } from './progress-decimal-input-field';
@@ -864,6 +866,14 @@ function ProgressSessionReturnControls({
       <Link to="/library/progress" search={progressRestartSearch(context, session.subjectId)} className={buttonClass}>
         {m.library_progress_restart()}
       </Link>
+      {session.hostedSource ? (
+        <a
+          href={hostedCheckpointHref({ ...session.hostedSource, subjectId: session.subjectId }, locale, hostedBookHref)}
+          className={buttonClass}
+        >
+          {m.book_reader_open_chapter()}
+        </a>
+      ) : null}
       {subjectReturn ? (
         <a href={subjectReturn} className={buttonClass}>
           {m.library_progress_return_to_subject()}

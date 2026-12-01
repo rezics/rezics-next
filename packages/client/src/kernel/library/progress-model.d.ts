@@ -1,3 +1,4 @@
+import type { HostedProgressSource } from './contract/hosted-reading.ts';
 import type { LibraryCountForms } from '@rezics/definitions';
 import type { ProgressMode, ProgressState, ProgressUnit } from './progress.ts';
 export type { ProgressIntent, ProgressMode, ProgressState, ProgressUnit } from './progress.ts';
@@ -43,6 +44,7 @@ export type ProgressSessionDraft = {
     unit: ProgressUnit;
     total: string | null;
     additionalMeasures?: readonly ProgressMeasureDraft[];
+    hostedSource?: HostedProgressSource;
 };
 /** The next mode value and state. Columns that belong to another mode stay null, and the unit count stays 0. */
 export type ProgressSessionUpdate = {

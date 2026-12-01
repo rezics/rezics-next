@@ -271,6 +271,7 @@ export type CheckRunFailedSnapshotDiscardDecision = {
   physical: CheckRunPhysicalIdentity;
   native: NonNullable<CheckRunNativeDisposition>;
   finalSha256: string;
+  publishedSource?: string;
 };
 
 /** An operator's disposition of frozen source, separate from the original check outcome. */
@@ -3269,14 +3270,34 @@ export async function discardCheckRunFailedSnapshot(
     const sourceRejected =
       final.cleanup.source === 'changed' &&
       final.preparedInputs.status === 'verified' &&
-      final.returns.status === 'empty' &&
       final.failures.primary.length > 0;
+    const originalCleanupVerified = final.cleanup.remote === 'verified' && final.cleanup.transportChild === 'reaped';
+    const publishedSource = decision.publishedSource;
+    const canDiscard =
+      publishedSource === undefined
+        ? native && (native.exitCode !== 0 || (sourceRejected && final.returns.status === 'empty'))
+        : native?.exitCode === 0 &&
+          !native.lifetimeFailure &&
+          REVISION.test(publishedSource) &&
+          originalCleanupVerified &&
+          sourceRejected &&
+          final.preparedInputs.sourceSha256 === record.binding.sourceSha256 &&
+          final.cleanup.failures.length === 0 &&
+          final.failures.cleanup.length === 0 &&
+          final.returns.status === 'missing' &&
+          final.returns.entries.length === 0 &&
+          final.returns.failures.length === 0 &&
+          record.returns.length > 0 &&
+          final.returns.declarationsSha256 === record.binding.returnsSha256 &&
+          final.returns.declarationsSha256 === jsonSha256(record.returns) &&
+          final.returns.missing.length === record.returns.length &&
+          final.returns.missing.every((path) => record.returns.includes(path));
     if (
       boundedHash(decision.bindingSha256, 'discard binding hash') !== checkRunBindingHash(record.binding) ||
       physical.host !== record.physical.host ||
       physical.run !== record.physical.run ||
       !native ||
-      (native.exitCode === 0 && !sourceRejected) ||
+      !canDiscard ||
       native.exitCode !== record.native.exitCode ||
       native.lifetimeFailure !== record.native.lifetimeFailure ||
       native.receiptSha256 !== record.native.receiptSha256 ||
@@ -3292,7 +3313,6 @@ export async function discardCheckRunFailedSnapshot(
       validateFinalCustodyIdentity(record, custody) !== ''
     )
       throw new Error('check-run-settlement: failed snapshot discard differs from the original binding or result');
-    const originalCleanupVerified = final.cleanup.remote === 'verified' && final.cleanup.transportChild === 'reaped';
     // A separate exact observation can settle physical custody while the failed final remains immutable.
     if (
       final.cleanup.disposition !== 'unknown' ||
@@ -3664,7 +3684,7 @@ function usage(): string {
     '  bun scripts/check-run-settlement.ts reconcile <invocation-id> [--cleanup-only] [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts reconcile --descriptor <absolute-private-json> [--hosts <absolute-hosts-json>] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts maintain [--cursor <invocation-id>] [--limit 1-64] [--published-replay-base <full-commit-id>] [--apply] [--max-removals 0-2] [--state-dir <absolute-dir>]',
-    '  bun scripts/check-run-settlement.ts discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns [--state-dir <absolute-dir>]',
+    '  bun scripts/check-run-settlement.ts discard-failed-snapshot <invocation-id> --nonce <original-nonce> --abandon-returns [--published-source <full-commit-id>] [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts retire-cancelled-snapshot --decision <absolute-private-json> [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts retire-upload-failed-snapshot --decision <absolute-private-json> --transcript <absolute-private-file> [--state-dir <absolute-dir>]',
     '  bun scripts/check-run-settlement.ts retire-interrupted-run-snapshot --decision <absolute-private-json> --transcript <absolute-private-file> [--state-dir <absolute-dir>]',
@@ -3772,19 +3792,23 @@ async function main(): Promise<void> {
       process.stdout.write(`${JSON.stringify(result)}\n`);
     } else if (operation === 'discard-failed-snapshot') {
       const selected = stateAt < 0 ? args : [...args.slice(0, stateAt), ...args.slice(stateAt + 2)];
+      const publishedSource = selected[5];
       if (
-        selected.length !== 4 ||
+        (selected.length !== 4 && (selected.length !== 6 || selected[4] !== '--published-source')) ||
         selected[1] !== '--nonce' ||
         selected[3] !== '--abandon-returns' ||
+        (publishedSource !== undefined && !REVISION.test(publishedSource)) ||
         (stateAt >= 0 && (!stateDirectory || !isAbsolute(stateDirectory)))
       )
-        throw new Error('discard-failed-snapshot requires an id, original --nonce and --abandon-returns');
+        throw new Error(
+          'discard-failed-snapshot requires an id, original --nonce and --abandon-returns; --published-source requires a full commit ID',
+        );
       const checkRun = await import('./check-run.ts');
       const discarded = await checkRun.discardRegisteredCheckRunFailedSnapshot(
         selected[0]!,
         selected[2]!,
         true,
-        stateOptions,
+        publishedSource === undefined ? stateOptions : { ...stateOptions, publishedSource },
       );
       process.stdout.write(`${JSON.stringify(discarded)}\n`);
     } else if (operation === 'maintain') {

@@ -286,8 +286,12 @@ section through loading/readback, preserving the restore frame's control inset; 
 focus. An unavailable checkpoint observation is labelled separately from Library progress. Clearing affects only the native checkpoint;
 Library progress and membership remain unchanged.
 
-The independent `renderProgress(page, isCurrent)` extension remains available for an admitted Commerce region;
-rendering failure cannot remove the chapter. It does not supply or replace the Library checkpoint.
+The ordinary Web route uses `renderProgress(page, isCurrent)` for the signed-in reader's explicit Library
+Progress start. A Subject in navigation is the candidate association. The native create proves that Subject's
+current disclosure, the catalogue association and exact published chapter metadata before it writes the new
+session. The existing Progress detail owns recording page amounts and completing the session. Only its private
+point read can offer a link back to the original publication, occurrence and body language after rechecking
+current access. The chapter, checkpoint and device controls have independent lifetimes.
 
 ## Reading display and parity
 

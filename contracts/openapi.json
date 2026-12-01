@@ -481661,6 +481661,49 @@
                     "minItems": 1,
                     "type": "array"
                   },
+                  "hostedSource": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bodyLanguage": {
+                        "maxLength": 63,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "catalogueId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "occurrenceId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "publicationRevisionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "targetPostId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "targetRevisionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "targetSha256": {
+                        "pattern": "^[0-9a-f]{64}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "catalogueId",
+                      "publicationRevisionId",
+                      "occurrenceId",
+                      "targetPostId",
+                      "targetRevisionId",
+                      "targetSha256"
+                    ],
+                    "type": "object"
+                  },
                   "mode": {
                     "enum": [
                       "scalar_amount",
@@ -482630,6 +482673,49 @@
                           "maximum": 20000,
                           "minimum": 0,
                           "type": "integer"
+                        },
+                        "hostedSource": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "bodyLanguage": {
+                              "maxLength": 63,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "catalogueId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "occurrenceId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "publicationRevisionId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "targetPostId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "targetRevisionId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "targetSha256": {
+                              "pattern": "^[0-9a-f]{64}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "catalogueId",
+                            "publicationRevisionId",
+                            "occurrenceId",
+                            "targetPostId",
+                            "targetRevisionId",
+                            "targetSha256"
+                          ],
+                          "type": "object"
                         },
                         "id": {
                           "format": "uuid",

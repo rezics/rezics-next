@@ -29,6 +29,7 @@ import { createReportedYearSummaryReads, type ReportedYearSummary } from './repo
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { presentProgressDiscovery } from './progress-discovery-presentation.ts';
 import { progressPresentationSchema, sessionSchema } from './transport-contract.ts';
+import { hostedProgressSourceFields } from './hosted-reading-schema.ts';
 
 const yearCount = t.String({ pattern: '^[0-9]{1,19}$' });
 const reportedCounts = {
@@ -85,6 +86,7 @@ type Dependencies = {
 };
 
 const closed = { additionalProperties: false } as const;
+const hostedProgressSource = t.Object(hostedProgressSourceFields, closed);
 const id = t.String({ format: 'uuid' });
 const nullableString = t.Union([t.String(), t.Null()]);
 const revision = t.Integer({ minimum: 1, maximum: 2_147_483_646 });
@@ -647,6 +649,7 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
             mode,
             unit: unitInput(),
             total: t.Optional(nullableString),
+            hostedSource: t.Optional(hostedProgressSource),
             additionalMeasures: t.Optional(
               t.Array(t.Object({ unit: unitInput(), total: t.Optional(nullableString) }, closed), {
                 minItems: 1,
@@ -842,7 +845,15 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
         query: t.Object({ ...viewQuery, presentation: t.Optional(t.Literal('FULL')) }, closed),
         params: t.Object({ sessionId: t.String() }, closed),
         response: {
-          200: t.Object({ progressSession: embedded(sessionSchema(), presentationFields()) }, closed),
+          200: t.Object(
+            {
+              progressSession: embedded(sessionSchema(), {
+                ...presentationFields(),
+                hostedSource: t.Optional(hostedProgressSource),
+              }),
+            },
+            closed,
+          ),
           400: invalid(),
           401: unauthorized(),
           403: forbidden(),
@@ -861,7 +872,7 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
               return sessionCommands().readPresentedSession(
                 actor,
                 params.sessionId,
-                async (session, presentation, disclosure, measurePresentations) => {
+                async (session, presentation, disclosure, measurePresentations, hostedSource) => {
                   const value = {
                     ...sessionView(
                       session,
@@ -882,8 +893,16 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
                     session.versionSubjectId === session.subjectId
                       ? subject
                       : await summary(session.versionSubjectId, disclosure.versionSubject);
-                  return { progressSession: { ...value, subject, versionSubject } };
+                  return {
+                    progressSession: {
+                      ...value,
+                      subject,
+                      versionSubject,
+                      ...(hostedSource === undefined ? {} : { hostedSource }),
+                    },
+                  };
                 },
+                { includeHostedSource: query.view === 'FULL' },
               );
             }
             return fullView(config(), actor, query.view, {
