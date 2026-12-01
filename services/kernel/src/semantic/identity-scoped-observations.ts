@@ -1860,6 +1860,7 @@ export function createIdentityScopedObservations(
             if (!role) return pending();
             manifest = recordForeignLibraryDriverEffect(manifest, {
               role,
+              disposition: record.source.disposition,
               effectKey: record.effectKey,
               accepted: record.receipt,
               applied: record.applied.receipt,
@@ -1978,6 +1979,12 @@ export function createIdentityScopedObservations(
               OR (lane.after->>'effects')::numeric < (lane.before->>'effects')::numeric
               OR (lane.after->>'effects' = lane.before->>'effects'
                   AND lane.after->>'digest' IS DISTINCT FROM lane.before->>'digest')
+              OR lane.before->>'firstApplyEffects' IS NULL OR lane.after->>'firstApplyEffects' IS NULL
+              OR (lane.after->>'firstApplyEffects')::numeric < (lane.before->>'firstApplyEffects')::numeric
+              OR (lane.after->>'firstApplyEffects')::numeric - (lane.before->>'firstApplyEffects')::numeric
+                 > (lane.after->>'effects')::numeric - (lane.before->>'effects')::numeric
+              OR (lane.after->>'firstApplyEffects' = lane.before->>'firstApplyEffects'
+                  AND lane.after->>'firstApplyDigest' IS DISTINCT FROM lane.before->>'firstApplyDigest')
           )
         )
         RETURNING version`,
