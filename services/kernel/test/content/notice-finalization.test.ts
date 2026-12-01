@@ -85,8 +85,8 @@ test('discussion mute gates exact optional delivery, preserves moderation and re
     expect(firstPage.viewer).toEqual({ accountId: recipient });
     expect(firstPage.items).toHaveLength(1);
     expect(firstPage.next).toEqual(expect.any(String));
-    const next = `&cursor=${encodeURIComponent(firstPage.next!)}`;
-    const second = await list(`?limit=1${next}`);
+    const cursorParameter = `&cursor=${encodeURIComponent(firstPage.next!)}`;
+    const second = await list(`?limit=1${cursorParameter}`);
     expect(second).toMatchObject({ status: 200, value: { viewer: { accountId: recipient }, next: null } });
     const secondPage = second.value as ManagedMutePage;
     expect(secondPage.items).toHaveLength(1);
@@ -108,16 +108,16 @@ test('discussion mute gates exact optional delivery, preserves moderation and re
 
     const newDevice = await f.newReadClient(recipient);
     expect(await newDevice(listPath)).toMatchObject({ status: 200, value: { items, next: null } });
-    expect(await newDevice(`${listPath}?limit=1${next}`)).toMatchObject({
+    expect(await newDevice(`${listPath}?limit=1${cursorParameter}`)).toMatchObject({
       status: 400,
       value: { code: 'invalid_cursor' },
     });
-    expect(await list(`?limit=2${next}`)).toMatchObject({ status: 400, value: { code: 'invalid_cursor' } });
+    expect(await list(`?limit=2${cursorParameter}`)).toMatchObject({ status: 400, value: { code: 'invalid_cursor' } });
     expect(await f.call(actor, 'GET', otherAccountPath)).toMatchObject({
       status: 200,
       value: { viewer: { accountId: actor }, items: [], next: null },
     });
-    expect(await f.call(actor, 'GET', `${otherAccountPath}?limit=1${next}`)).toMatchObject({
+    expect(await f.call(actor, 'GET', `${otherAccountPath}?limit=1${cursorParameter}`)).toMatchObject({
       status: 400,
       value: { code: 'invalid_cursor' },
     });
