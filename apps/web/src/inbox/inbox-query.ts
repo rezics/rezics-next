@@ -222,9 +222,12 @@ async function acknowledgeInboxViewer(
   csrfToken: string,
   send: () => Promise<InboxSeenResult>,
   now: InboxClock,
+  ownerCurrent: () => boolean = () => true,
 ): Promise<InboxObservationRecovery | null> {
   return forInboxCredential(client, viewer, csrfToken, async () => {
+    if (!ownerCurrent()) throw new DOMException('Inbox route changed', 'AbortError');
     const result = await forInboxViewer(viewer, send);
+    if (!ownerCurrent()) throw new DOMException('Inbox route changed', 'AbortError');
     if ('failure' in result) throw new InboxSeenError(result.failure);
     if (!result.signedIn) throw new InboxSeenError({ status: 401, code: 'unauthorized' });
     const [countObservation, pageObservation] = await Promise.all([
@@ -256,6 +259,7 @@ export async function markInboxViewerNoticeSeen(
   csrfToken: string,
   now: InboxClock,
   send: NoticeSeenTransport = markInboxItemSeen,
+  ownerCurrent?: () => boolean,
 ): Promise<InboxObservationRecovery | null> {
   if (attempt.accountId !== viewer.subject) throw new InboxSeenError({ status: 403, code: 'forbidden' });
   return acknowledgeInboxViewer(
@@ -264,6 +268,7 @@ export async function markInboxViewerNoticeSeen(
     csrfToken,
     () => send({ data: attempt, headers: { 'X-CSRF-Token': csrfToken } }),
     now,
+    ownerCurrent,
   );
 }
 

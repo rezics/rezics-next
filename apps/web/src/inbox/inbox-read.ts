@@ -1,4 +1,4 @@
-import type { KernelClient } from '@rezics/client';
+import type { KernelClient, NoticeInboxItem } from '@rezics/client';
 import { isNotFound, isRedirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -7,7 +7,9 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import {
   decodeInboxPage,
+  decodeInboxNotice,
   decodeUnreadCount,
+  detailNoticeId,
   InboxReadError,
   isInboxSelection,
   isRecord,
@@ -211,6 +213,41 @@ export const readInboxPage = createServerFn({ method: 'GET' })
       };
     } catch (error) {
       const { inboxMediaFailure } = await import('./adapters/content');
+      return inboxReadFailure(error, inboxMediaFailure);
+    }
+  });
+
+export type InboxNoticeDetail =
+  | { signedIn: false }
+  | { signedIn: true; state: 'ready'; accountId: string; notice: NoticeInboxItem }
+  | Extract<InboxPage, { failure: NativeInboxFailure }>;
+
+export const readInboxNoticeDetail = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => {
+    if (!detailNoticeId(input)) throw new Error('Invalid inbox notice');
+    return input;
+  })
+  .handler(async ({ data }): Promise<InboxNoticeDetail> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const { inboxMediaFailure } = await import('./adapters/content');
+    try {
+      const request = getRequest();
+      await prepareSession(request, await inboxSessionEnv());
+      const accountId = sessionSubject(request);
+      const authorization = viewerCredential(request);
+      if (!accountId || !authorization) return { signedIn: false };
+      const { client } = await inboxKernelClient();
+      const result = await client
+        .accounts({ accountId })
+        .notifications({ noticeId: data })
+        .get({
+          headers: authHeaders(authorization),
+          fetch: { signal: request.signal },
+        });
+      if (result.error || result.status !== 200)
+        throw new InboxReadError(transportFailure(result.error, result.status, result.headers, inboxMediaFailure));
+      return { signedIn: true, state: 'ready', accountId, notice: decodeInboxNotice(result.data, accountId, data) };
+    } catch (error) {
       return inboxReadFailure(error, inboxMediaFailure);
     }
   });
