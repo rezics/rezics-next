@@ -1010,7 +1010,7 @@ async function advanceNativePlan(
     throw stale('Native Source driver disagrees with the actual source kind');
   if (plan.driver !== 'done' && remainingAllowance(l).remaining.candidateKeys < 1) return result('pending');
   const { projectLabelAssignments } = current;
-  const page =
+  const page: Awaited<ReturnType<typeof readOwnerNativeFactPage>> | null =
     plan.driver === 'done'
       ? null
       : plan.phase !== 'raw'
@@ -1074,7 +1074,7 @@ async function advanceNativePlan(
     // The current native local claim is compared again in the final Source transaction.
     if (!foreign && partitionOf(routeOf(item.key.storedSubjectId)!) !== home) return result('unavailable');
     if (projectLabelAssignments) {
-      const assignment = 'assignment' in row ? row.assignment : undefined;
+      const assignment = row.assignment;
       if (!assignment) throw stale('W17 Label page lost its exact assignment projection');
       if (assignment.id === null && !assignment.deleted) return result('pending');
       staged.push({
