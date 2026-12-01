@@ -41,6 +41,7 @@ import {
   createNativeLibrarySourceCustodyWithWork,
   readNativeIdentitySourceBasis,
   validateNativeIdentitySource,
+  type NativeSourceFrontier,
 } from './native-source-custody.ts';
 import {
   readNativeCollectionMetadataWithWork,
@@ -58,6 +59,7 @@ import type {
 } from './identity-native-planner-types.ts';
 import { libraryIdentityBoundedPlanSQL, libraryIdentityBoundedJobSQL } from './identity-native-planner-projection.ts';
 import currentRead from './identity-native-planner-current.sql';
+import sealRead from './identity-scope-effects-seal.sql';
 import {
   libraryIdentityFootprint,
   withLibraryIdentityWork,
@@ -196,7 +198,11 @@ export async function readLibraryIdentityPlan(
 export async function readLibraryIdentityEffectOperationWithWork(
   pool: Pool,
   key: LibraryScopeEffectsKey,
-  locator: Readonly<{ effectKey: string; disposition: IdentityReceivingDisposition }>,
+  locator: Readonly<{
+    effectKey: string;
+    disposition: IdentityReceivingDisposition;
+    captureFrontier?: NativeSourceFrontier;
+  }>,
   work: NativeCollectionWork,
 ): Promise<unknown | null> {
   const source = key.sourceIdentity;
@@ -205,6 +211,12 @@ export async function readLibraryIdentityEffectOperationWithWork(
   return libraryIdentityCommand(pool, work, partitionOf(source.route), async (tx) => {
     const plan = await readLibraryIdentityPlan(tx, key, true);
     if (!plan || plan.state !== 'sealed' || !(await currentLibraryIdentityPlan(tx, key, plan, work)))
+      return noEffect(null);
+    if (
+      locator.captureFrontier &&
+      (!equalLibraryIdentityValue(plan.capture_frontier, locator.captureFrontier) ||
+        (await tx.query(sealRead.sql, [source.route, source.collectionId, plan.plan_key])).rowCount !== 1)
+    )
       return noEffect(null);
     const operation = (
       await tx.query<{ operation: unknown }>(libraryIdentitySQL.readEffect, [

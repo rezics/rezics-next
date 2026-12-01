@@ -18,6 +18,8 @@ import {
   type NativeSourceCustody,
   type NativeSourceIdentity,
 } from '../library/native-source-custody.ts';
+import { builtinCollectionId } from '../library/builtin-identity.ts';
+import type { NativeCollectionWork } from '../library/collection-source-work.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from './read.ts';
@@ -37,6 +39,7 @@ import type {
   IdentityReceivingCaptureResult,
   IdentityReceivingSource,
   IdentityReceivingProgress,
+  LogicalEverythingReceivingProof,
   SearchIdentityReceivingSelection,
   SearchIdentityReceivingSource,
   SearchIdentityReceivingHold,
@@ -141,6 +144,44 @@ function sourceIdentity(selection: IdentityReceivingSelection, scopeDigest: stri
     throw stale();
   return { ...identity, effectKey: sourceEffectKey(selection, scopeDigest, identity) };
 }
+function isLogicalPlanSelection(selection: IdentityReceivingSelection, identity: NativeSourceIdentity): boolean {
+  const ownerRoute = routeOf(selection.owner);
+  return (
+    selection.scope === 'collection-source' &&
+    /^library-native:[0-9a-f]{64}$/.test(selection.effectKey) &&
+    identity.scope === 'private_builtin' &&
+    identity.accountId === selection.owner &&
+    ownerRoute !== null &&
+    partitionOf(ownerRoute) === partitionOf(identity.route) &&
+    identity.collectionId === selection.sourceId &&
+    routeOf(identity.collectionId) === identity.route &&
+    builtinCollectionId(selection.owner, { kind: 'everything' }) === identity.collectionId &&
+    identity.incarnation === `${identity.collectionId}:everything` &&
+    identity.receivingEpoch === selection.job.epoch.toString()
+  );
+}
+function receivingSourceIdentity(
+  selection: IdentityReceivingSelection,
+  scopeDigest: string,
+  identity: NativeSourceIdentity,
+  logical: boolean,
+) {
+  if (!logical) return sourceIdentity(selection, scopeDigest, identity);
+  if (!isLogicalPlanSelection(selection, identity)) throw stale();
+  return identity;
+}
+function libraryHoldId(identity: NativeSourceIdentity, captureId: string, effectKey: string, logical: boolean) {
+  const operands = [identity.effectKey, captureId];
+  if (logical) operands.push(effectKey);
+  const hash = createHash('sha256').update(json(operands)).digest('hex');
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
+}
+function isLogicalPlanRole(role: unknown): role is LogicalEverythingReceivingProof['role'] {
+  return role === 'entry' || role === 'label' || role === 'session' || role === 'copy';
+}
+function captureFrontierDigest(frontier: NonNullable<IdentityReceivingSelection['capture']>['frontier']): string {
+  return createHash('sha256').update(canonicalize(frontier)!).digest('hex');
+}
 /** One bounded owner call per continuation; never loop over an unbounded Source in preparation. */
 export async function captureIdentityReceivingSource(
   pool: Pool,
@@ -242,7 +283,15 @@ function decodeBinding(value: unknown): NativeIdentityReceivingBinding {
   if ((value as { step?: unknown })?.step === 'search-canonical-index') return decodeSearchBinding(value);
   const b = value as IdentityReceivingBinding;
   if (!b || b.step !== step || b.version !== 1 || !b.source?.native || !b.job) throw stale();
-  const identity = sourceIdentity(
+  const proof = b.source.native.proof;
+  if (
+    proof !== undefined &&
+    (proof?.kind !== 'logical-everything-plan' ||
+      !isLogicalPlanRole(proof.role) ||
+      !/^[0-9a-f]{64}$/.test(proof.frontierDigest))
+  )
+    throw stale();
+  const identity = receivingSourceIdentity(
     {
       ...b,
       sourceId: b.source.id,
@@ -252,6 +301,7 @@ function decodeBinding(value: unknown): NativeIdentityReceivingBinding {
     },
     b.scopeDigest,
     b.source.native.identity,
+    proof !== undefined,
   );
   if (
     identity.effectKey !== b.source.native.identity.effectKey ||
@@ -262,7 +312,8 @@ function decodeBinding(value: unknown): NativeIdentityReceivingBinding {
     b.source.generation !== identity.generation ||
     b.source.original !== b.original ||
     b.source.effectKey !== b.effectKey ||
-    b.source.owner !== b.owner
+    b.source.owner !== b.owner ||
+    (proof && b.source.native.holdId !== libraryHoldId(identity, b.source.native.captureId, b.effectKey, true))
   )
     throw stale();
   return {
@@ -338,11 +389,31 @@ export async function prepareIdentityReceivingEffect(
   pool: Pool,
   selection: IdentityReceivingSelection,
 ): Promise<IdentityReceivingEffect> {
+  return (await prepareLibraryReceivingBinding(pool, selection)).effect;
+}
+
+/** A sealed logical Everything plan has one native capture and distinct receiving holds per effect. */
+export async function prepareLogicalEverythingReceivingEffect(
+  pool: Pool,
+  selection: IdentityReceivingSelection,
+  work: NativeCollectionWork,
+): Promise<{ effect: IdentityReceivingEffect; role: LogicalEverythingReceivingProof['role'] }> {
+  const { effect, proof } = await prepareLibraryReceivingBinding(pool, selection, work);
+  if (!proof) throw stale();
+  return { effect, role: proof.role };
+}
+
+async function prepareLibraryReceivingBinding(
+  pool: Pool,
+  selection: IdentityReceivingSelection,
+  logicalWork?: NativeCollectionWork,
+): Promise<{ effect: IdentityReceivingEffect; proof: LogicalEverythingReceivingProof | undefined }> {
   selected(selection);
   const scopeDigest = await jobBasis(pool, selection);
   const hint = selection.capture;
   if (!hint) throw unavailable('Receiving preparation requires the selected Source native capture frontier');
-  const identity = sourceIdentity(selection, scopeDigest, hint.identity);
+  const logical = logicalWork !== undefined;
+  const identity = receivingSourceIdentity(selection, scopeDigest, hint.identity, logical);
   if (identity.effectKey !== hint.identity.effectKey) throw stale();
   // A committed accepted record retains native custody even when the business Source later changes.
   // Replay that exact record before asking the owner to finish a still-current capture again.
@@ -373,13 +444,40 @@ export async function prepareIdentityReceivingEffect(
       saved.source.id !== selection.sourceId ||
       saved.source.scope !== selection.scope ||
       saved.source.disposition !== selection.disposition ||
+      (saved.source.native.proof !== undefined) !== logical ||
+      (saved.source.native.proof &&
+        saved.source.native.proof.frontierDigest !== captureFrontierDigest(hint.frontier)) ||
       saved.source.native.captureId !== hint.frontier.captureId ||
       canonicalize(saved.source.native.identity) !== canonicalize(identity)
     )
       throw stale();
-    return noEffect(effect);
+    return noEffect({ effect, proof: saved.source.native.proof });
   });
   if (replay.value) return replay.value;
+  let proof: LogicalEverythingReceivingProof | undefined;
+  if (logicalWork) {
+    // Load the Library planner only for a fresh manifest adoption. Its Store adapter uses this module.
+    const { readLibraryIdentityEffectOperationWithWork } = await import('../library/identity-native-planner.ts');
+    const operation = (await readLibraryIdentityEffectOperationWithWork(
+      pool,
+      { job: selection.job, sourceIdentity: identity, scope: selection.scope },
+      { effectKey: selection.effectKey, disposition: selection.disposition, captureFrontier: hint.frontier },
+      logicalWork,
+    )) as { change?: { original?: unknown }; raw?: { driver?: unknown; storedSubjectId?: unknown } } | null;
+    if (
+      !operation ||
+      operation.change?.original !== selection.original ||
+      !operation.raw ||
+      operation.raw.storedSubjectId !== selection.original ||
+      !isLogicalPlanRole(operation.raw.driver)
+    )
+      throw stale();
+    proof = {
+      kind: 'logical-everything-plan',
+      role: operation.raw.driver,
+      frontierDigest: captureFrontierDigest(hint.frontier),
+    };
+  }
   const completed = await createNativeLibrarySourceCustody({ pool }).finishCapture({
     identity,
     frontier: hint.frontier,
@@ -389,10 +487,7 @@ export async function prepareIdentityReceivingEffect(
   if (completed.status !== 'complete') throw unavailable(`Native Source finishCapture: ${completed.reason}`);
   const capture = completed.capture;
   const homeOfSource = partitionOf(identity.route);
-  const holdDigest = createHash('sha256')
-    .update(json([identity.effectKey, capture.captureId]))
-    .digest('hex');
-  const holdId = `${holdDigest.slice(0, 8)}-${holdDigest.slice(8, 12)}-${holdDigest.slice(12, 16)}-${holdDigest.slice(16, 20)}-${holdDigest.slice(20, 32)}`;
+  const holdId = libraryHoldId(identity, capture.captureId, selection.effectKey, logical);
   const source: IdentityReceivingSource = {
     id: identity.collectionId,
     incarnation: identity.incarnation,
@@ -411,7 +506,7 @@ export async function prepareIdentityReceivingEffect(
       transactionId: capture.transactionId,
       position: capture.position,
     }),
-    native: { identity, captureId: capture.captureId, holdId },
+    native: { identity, captureId: capture.captureId, holdId, ...(proof === undefined ? {} : { proof }) },
   };
   const binding: IdentityReceivingBinding = {
     job: selection.job,
@@ -423,7 +518,7 @@ export async function prepareIdentityReceivingEffect(
     scopeDigest,
     source,
   };
-  return acceptReceivingBinding(pool, binding);
+  return { effect: await acceptReceivingBinding(pool, binding), proof };
 }
 
 function bindReceivingRoles(
@@ -715,10 +810,11 @@ export async function readIdentityReceivingSelection(
       routeOf(identity.accountId) === null
     )
       throw unavailable('Unsupported native receiving Source form');
+    const logical = isLogicalPlanSelection(selection, identity);
     if (
       routeOf(identity.collectionId) !== identity.route ||
       selection.sourceId !== identity.collectionId ||
-      selection.owner !== identity.collectionId ||
+      (!logical && selection.owner !== identity.collectionId) ||
       identity.receivingEpoch !== selection.job.epoch.toString()
     )
       return null;
@@ -750,6 +846,9 @@ export async function readIdentityReceivingSelection(
         record.source.id !== selection.sourceId ||
         record.source.scope !== selection.scope ||
         record.source.disposition !== selection.disposition ||
+        (record.source.native.proof !== undefined) !== logical ||
+        (record.source.native.proof &&
+          record.source.native.proof.frontierDigest !== captureFrontierDigest(hint.frontier)) ||
         record.source.native.captureId !== hint.frontier.captureId ||
         canonicalize(record.source.native.identity) !== canonicalize(identity)
       )

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { composeLibraryDomain } from '../../src/composition/library.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { principalCommandIdentity, noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
+import { runOperationalTransaction } from '../../src/command/operational.ts';
 import { resourceAuthorization } from '../../src/access/resource-authorization.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
@@ -9,8 +10,17 @@ import {
   stepIdentityEpochBootstrapWork,
   readIdentityEpochCutover,
 } from '../../src/semantic/identity-epoch-bootstrap.ts';
-import { createLibraryIdentityNativePlanner } from '../../src/library/module.ts';
-import { identitySourceConsumerLibraryWork } from '../../src/semantic/identity-source-consumer-maintenance.ts';
+import { createLibraryIdentityEpochReceiver, createLibraryIdentityNativePlanner } from '../../src/library/module.ts';
+import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
+import { stepOwnerIndex } from '../../src/library/owner-index.ts';
+import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
+import { createWorkClient } from '../../src/work/client.ts';
+import {
+  identitySourceConsumerLibraryWork,
+  withIdentitySourceConsumerMaintenance,
+  type IdentitySourceConsumerMaintenanceContext,
+} from '../../src/semantic/identity-source-consumer-maintenance.ts';
+import { readIdentityReceivingSelection } from '../../src/semantic/identity-receiving-effects.ts';
 import { libraryIdentityCommand, libraryIdentityPlanKey } from '../../src/library/identity-native-planner.ts';
 import {
   bindLibraryIdentityDeadline,
@@ -133,13 +143,13 @@ async function collection(kind: 'curated' | 'private' | 'output') {
   expect(response.status).toBe(201);
   return (await response.json()).collection.id as string;
 }
-async function identity(collectionId: string): Promise<NativeSourceIdentity> {
+async function identity(collectionId: string, accountId = owner.actor.accountId): Promise<NativeSourceIdentity> {
   const { metadata } = await readNativeCollectionMetadata(native.pool, { route, collectionId }, budget());
   if (!metadata) throw new Error('Missing actual native Collection');
   const base = {
     route,
     collectionId,
-    accountId: owner.actor.accountId,
+    accountId,
     incarnation: metadata.incarnation,
     generation: metadata.sourceGeneration,
     ownerEpoch: metadata.stamp.epoch,
@@ -336,6 +346,135 @@ test('default native plans expose all six drivers with bounded positive pages an
   expect(seen).toEqual(new Set(['member', 'entry', 'label', 'session', 'copy', 'output']));
   expect(await snapshot()).toEqual(before);
 }, 600_000);
+
+test('logical Everything applies a sealed owner rekey and reconciles a lost result after its Source advances', async () => {
+  const { actor } = await native.identity(['subject:read', 'collection:read', 'library_entry:read'], home, route);
+  const accountId = actor.accountId;
+  const collectionId = builtinCollectionId(accountId, { kind: 'everything' });
+  await native.pool.query(
+    `INSERT INTO library.entry(route,account_id,subject_id,state,revision,created_at,updated_at,transaction_id)
+     VALUES($1,$2,$3,'planned',1,now(),now(),$4)`,
+    [route, accountId, original, randomUUID()],
+  );
+  const client = await createWorkClient(native.pool.options.connectionString!, native.pool);
+  try {
+    let ready = false;
+    for (let page = 0; page < 8 && !ready; page++) {
+      const frontier = await runOperationalTransaction(
+        native.pool,
+        { mode: 'work-step', partition: home, kind: OWNER_INDEX_WORKFLOW, accounts: [accountId], workClient: client },
+        (tx) => stepOwnerIndex(tx, accountId),
+      );
+      ready = frontier.phase === 'ready';
+    }
+    expect(ready).toBe(true);
+  } finally {
+    await client.close();
+  }
+  expect(
+    (
+      await native.pool.query('SELECT 1 FROM library.collection WHERE route=$1 AND collection_id=$2', [
+        route,
+        collectionId,
+      ])
+    ).rowCount,
+  ).toBe(0);
+
+  const sourceIdentity = await identity(collectionId, accountId);
+  expect(sourceIdentity.incarnation).toBe(`${collectionId}:everything`);
+  const key = { job, sourceIdentity, scope: 'collection-source' };
+  await seal(key);
+  const manifest = await effects(key);
+  const old = manifest.rows.find((row) => row.disposition === 'OLD')!;
+  const next = manifest.rows.find((row) => row.disposition === 'NEW')!;
+  expect(old.capture).toEqual(next.capture);
+
+  let loseResult = false;
+  const command = new Proxy(runCommand, {
+    async apply(target, thisArg, argumentsList) {
+      const result = await Reflect.apply(target, thisArg, argumentsList);
+      if (loseResult && result.value === 'custody') {
+        loseResult = false;
+        throw new Error('Lost committed owner rekey result');
+      }
+      return result;
+    },
+  });
+  const receiver = createLibraryIdentityEpochReceiver({
+    pool: native.pool,
+    frame: { libraryWork: identitySourceConsumerLibraryWork },
+    command,
+  });
+  const withSource = <T>(body: (context: IdentitySourceConsumerMaintenanceContext) => Promise<T>) =>
+    withIdentitySourceConsumerMaintenance({ pool: native.pool, env: {} }, { deadline: Date.now() + 30_000 }, body);
+
+  await expect(withSource((ctx) => receiver.prepareEffect({ ...next, owner: terminal }, ctx))).rejects.toThrow();
+  const capture = next.capture!;
+  const changedFrontier = { ...capture, frontier: { ...capture.frontier, version: capture.frontier.version + 1 } };
+  await expect(
+    withSource((ctx) => receiver.prepareEffect({ ...next, capture: changedFrontier }, ctx)),
+  ).rejects.toThrow();
+  const removed = await withSource((ctx) => receiver.prepareEffect(old, ctx));
+  const added = await withSource((ctx) => receiver.prepareEffect(next, ctx));
+  expect(await withSource((ctx) => receiver.prepareEffect(next, ctx))).toEqual(added);
+  const read = (selection: typeof next) =>
+    readIdentityReceivingSelection(native.pool, selection, { deadline: Date.now() + 30_000 });
+  const previous = await read(old);
+  const replacement = await read(next);
+  expect(previous?.source.native.captureId).toBe(replacement?.source.native.captureId);
+  expect(previous?.source.native.holdId).not.toBe(replacement?.source.native.holdId);
+
+  const first = await withSource((ctx) => receiver.step(job, ctx));
+  expect(first.effectKey === removed.effectKey || first.effectKey === added.effectKey).toBe(true);
+  loseResult = true;
+  await expect(withSource((ctx) => receiver.step(job, ctx))).rejects.toThrow('Lost committed owner rekey result');
+  const afterCommit = await read(next);
+  expect(afterCommit?.applied?.receipt.transactionId).toBeString();
+
+  // The existing owner writer triggers advance the live fact basis after the committed effect.
+  await native.pool.query(
+    `UPDATE library.entry SET revision=revision+1 WHERE (route,account_id,subject_id)=($1,$2,$3)`,
+    [route, accountId, original],
+  );
+  expect(await verify(key, manifest.seal)).toBe(false);
+  expect(await withSource((ctx) => receiver.prepareEffect(next, ctx))).toEqual(added);
+  await expect(
+    withSource((ctx) => receiver.prepareEffect({ ...next, capture: changedFrontier }, ctx)),
+  ).rejects.toThrow();
+  const resumed = await withSource((ctx) => receiver.step(job, ctx));
+  expect(resumed.effectKey).toBe(first.effectKey === removed.effectKey ? added.effectKey : removed.effectKey);
+  expect((await read(next))?.applied?.receipt).toEqual(afterCommit?.applied?.receipt);
+
+  const { rows: candidates } = await native.pool.query(
+    `SELECT canonical_id::text,original_id::text,support::text FROM library.owner_identity_candidate
+     WHERE partition_no=$1 AND owner_id=$2`,
+    [home, accountId],
+  );
+  expect(candidates).toEqual([{ canonical_id: terminal, original_id: original, support: '1' }]);
+  const { rows: basis } = await native.pool.query(
+    `SELECT b.effect_key,b.ready_generation,b.working_generation,w.custodied,c.transaction_id
+     FROM library.identity_epoch_source_basis b
+     JOIN library.identity_epoch_participant_work w USING(partition_no,job_id,job_epoch,effect_key)
+     JOIN semantic.identity_epoch_receiving_custody c USING(partition_no,job_id,effect_key)
+     WHERE b.partition_no=$1 AND b.job_id=$2 AND b.owner_id=$3 ORDER BY b.effect_key`,
+    [home, job.jobId, accountId],
+  );
+  expect(basis).toHaveLength(2);
+  for (const row of basis)
+    expect(row).toMatchObject({
+      ready_generation: null,
+      working_generation: manifest.seal.generation,
+      custodied: true,
+    });
+  expect(
+    (
+      await native.pool.query('SELECT subject_id::text FROM library.entry WHERE route=$1 AND account_id=$2', [
+        route,
+        accountId,
+      ])
+    ).rows,
+  ).toEqual([{ subject_id: original }]);
+}, 120_000);
 
 test('successor custody carries a working generation reference before sealing', async () => {
   const collectionId = await collection('curated');

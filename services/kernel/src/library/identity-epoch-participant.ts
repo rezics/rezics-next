@@ -21,6 +21,7 @@ import type { IdentitySourceConsumerMaintenanceContext } from '../semantic/ident
 import {
   lookupIdentityReceivingEffect,
   prepareIdentityReceivingEffect,
+  prepareLogicalEverythingReceivingEffect,
   recordIdentityReceivingEffect,
   reconcileIdentityReceivingEffect,
   type IdentityReceivingEffect,
@@ -38,10 +39,13 @@ import {
   applyLibraryIdentityCandidate,
 } from './owner-identity.ts';
 import {
+  currentLibraryIdentityPlan,
   libraryIdentityCommand,
   libraryIdentityPlanKey,
   readLibraryIdentityEffectOperationWithWork,
+  readLibraryIdentityPlan,
 } from './identity-native-planner.ts';
+import { bindLibraryIdentityPrepaidWork, libraryIdentityFootprint } from './identity-native-planner-work.ts';
 import {
   verifyLibraryScopeEffectsSeal,
   readLibraryScopeEffectsPageWithWork,
@@ -50,6 +54,7 @@ import {
 } from './identity-scope-effects.ts';
 import type { NativeSourceIdentity } from './native-source-custody.ts';
 import type { NativeCollectionWork } from './collection-source-work.ts';
+import { instrumentNativeCollectionWork } from './collection-native-work.ts';
 
 import { applyFollowIdentityPage, type FollowIdentityCursor, type FollowIdentityHandoff } from './follow-identity.ts';
 import {
@@ -64,9 +69,11 @@ import {
 import { CANONICAL_SOURCE_REPAIR_STEP, canonicalSourceCallAllowance } from './canonical-source-bounds.ts';
 import type { WorkDimensions, WorkReceipt } from './contract/work-dimensions.ts';
 import invalidate from './identity-epoch-participant-invalidate.sql';
+import logicalBasis from './identity-epoch-participant-logical-basis.sql';
 import scanSql from './identity-epoch-participant-scan.sql';
 import completeSql from './identity-epoch-participant-complete.sql';
 import receiptSql from './identity-epoch-participant-receipt.sql';
+import sealSql from './identity-scope-effects-seal.sql';
 
 const step = 'library-private-follow-counts';
 const stale = (detail: string) => new IdentityEpochStoreError('identity_effect_stale', detail);
@@ -251,6 +258,7 @@ export function resolveLiveLibrarySource(
 ): LiveLibrarySource {
   const work = frame.libraryWork(pool, context.identityConsumerWork, context.deadline);
   if (!work) throw unavailable("Library identity receiver requires Semantic's exact live Source maintenance frame");
+  bindLibraryIdentityPrepaidWork(pool, work, context.deadline);
   return Object.freeze({ context, work, run });
 }
 
@@ -277,6 +285,35 @@ export async function prepareLibraryIdentityNativeEffect(
     sourceIdentity,
     scope: selection.scope,
   };
+  const logical =
+    sourceIdentity.scope === 'private_builtin' &&
+    sourceIdentity.incarnation === `${sourceIdentity.collectionId}:everything`;
+  const { effect, role } = logical
+    ? await prepareLogicalEverythingReceivingEffect(pool, selection, work)
+    : await prepareStoredCollectionReceivingEffect(pool, selection, key, work);
+  await registerLibraryIdentityNativeEffect(
+    pool,
+    effect,
+    {
+      role,
+      sourceRoute: sourceIdentity.route,
+      sourceId: sourceIdentity.collectionId,
+      planKey: libraryIdentityPlanKey(key),
+      disposition: selection.disposition,
+      deadline: context.deadline,
+    },
+    source.run,
+  );
+  return effect;
+}
+
+async function prepareStoredCollectionReceivingEffect(
+  pool: Pool,
+  selection: IdentityReceivingSelection,
+  key: LibraryScopeEffectsKey,
+  work: NativeCollectionWork,
+): Promise<{ effect: IdentityReceivingEffect; role: LibraryIdentityRole }> {
+  const { sourceIdentity } = key;
   const operation = await readLibraryIdentityEffectOperationWithWork(
     pool,
     key,
@@ -307,21 +344,7 @@ export async function prepareLibraryIdentityNativeEffect(
   )
     throw stale('Sealed Library operation differs from its exact receiving selection');
 
-  const effect = await prepareIdentityReceivingEffect(pool, selection);
-  await registerLibraryIdentityNativeEffect(
-    pool,
-    effect,
-    {
-      role,
-      sourceRoute: sourceIdentity.route,
-      sourceId: sourceIdentity.collectionId,
-      planKey: libraryIdentityPlanKey(key),
-      disposition: selection.disposition,
-      deadline: context.deadline,
-    },
-    source.run,
-  );
-  return effect;
+  return { effect: await prepareIdentityReceivingEffect(pool, selection), role };
 }
 
 export type LibraryIdentityNativeScopeProgress = Readonly<{
@@ -476,6 +499,7 @@ async function registerLibraryIdentityNativeEffect(
     if (
       record.source.id !== locator.sourceId ||
       record.source.disposition !== locator.disposition ||
+      (record.source.native.proof && record.source.native.proof.role !== locator.role) ||
       routeOf(locator.sourceId) !== locator.sourceRoute ||
       partitionOf(locator.sourceRoute) !== identityJobPartition(effect.job) ||
       routeOf(record.owner) === null ||
@@ -732,6 +756,7 @@ async function applyLibraryPlanEffect(
     retained.source.disposition !== row.disposition
   )
     throw stale('Library native effect source incarnation changed');
+  if (retained.applied) return finishLibraryPlanEffect(pool, job, row, effect, deadline, run);
   const operation = await readLibraryIdentityEffectOperationWithWork(
     pool,
     scopeKey,
@@ -744,6 +769,7 @@ async function applyLibraryPlanEffect(
     raw?: { driver?: unknown; storedSubjectId?: unknown; factId?: unknown };
     change?: { original?: unknown; previousTerminal?: unknown; terminal?: unknown };
     disposition?: unknown;
+    phase?: unknown;
     sourceIdentity?: { scope?: unknown; incarnation?: unknown; collectionId?: unknown };
   };
   const raw = saved.raw;
@@ -783,24 +809,87 @@ async function applyLibraryPlanEffect(
     )
       throw unavailable('Library owner effect needs a precise foreign-home handoff');
     await registerLibraryOwnerIdentityScope(tx, effect, role);
-    const source = await tx.query(
-      `SELECT 1 FROM library.collection WHERE route=$1 AND collection_id=$2 AND curator_account_id=$3 FOR SHARE`,
-      [sourceRoute, record.source.id, record.owner],
-    );
-    if (source.rowCount !== 1) throw unavailable('Library owner Source disappeared before its admitted effect');
-    const retainedBasis = await tx.query<{ ready_generation: string | null; working_generation: string | null }>(
-      invalidate.sql,
-      [
-        sourceRoute,
-        record.source.id,
-        effect.receipt.partition,
-        job.jobId,
-        job.epoch.toString(),
-        effect.effectKey,
-        record.owner,
-      ],
-    );
-    const basis = retainedBasis.rows[0];
+    let basis: { ready_generation: string | null; working_generation: string | null } | undefined;
+    if (record.source.native.proof) {
+      const rawPhase = saved.phase === 'raw';
+      if (
+        sourceIdentity.scope !== 'private_builtin' ||
+        sourceIdentity.incarnation !== `${sourceIdentity.collectionId}:everything` ||
+        sourceIdentity.accountId !== record.owner ||
+        record.source.native.proof.role !== role ||
+        raw.storedSubjectId !== row.original ||
+        (!rawPhase &&
+          (saved.phase !== 'old-references' || (row.disposition !== 'OLD' && row.disposition !== 'handoff')))
+      )
+        throw stale('Logical Everything effect differs from its retained owner or reference');
+      basis = await instrumentNativeCollectionWork(
+        pool,
+        work,
+        (sql, values) =>
+          sql === logicalBasis.sql
+            ? {
+                candidateKeys: 0,
+                nativeRows: 8,
+                identityMetadataRows: 0,
+                nativePoints: 6,
+                witnessKeys: 0,
+                statements: 1,
+                bytes: Buffer.byteLength(JSON.stringify(values)) + 256,
+                emptySeeks: 1,
+              }
+            : libraryIdentityFootprint(sql, values, work),
+        async () => {
+          const plan = await readLibraryIdentityPlan(tx, scopeKey, true);
+          if (
+            !plan ||
+            plan.state !== 'sealed' ||
+            !(await currentLibraryIdentityPlan(tx, scopeKey, plan, work)) ||
+            (await tx.query(sealSql.sql, [sourceRoute, record.source.id, plan.plan_key])).rowCount !== 1
+          )
+            throw stale('Logical Everything plan lost its current Source or native seal');
+          const retained = await tx.query<{
+            ready_generation: string | null;
+            working_generation: string;
+          }>(logicalBasis.sql, [
+            sourceRoute,
+            record.source.id,
+            record.owner,
+            plan.generation,
+            plan.old_head,
+            rawPhase,
+            row.original,
+            rawPhase ? terminal : previousTerminal,
+            libraryIdentityRoles.indexOf(role),
+            factId,
+            effect.receipt.partition,
+            job.jobId,
+            job.epoch.toString(),
+            effect.effectKey,
+          ]);
+          return retained.rows[0];
+        },
+        tx,
+      );
+    } else {
+      const source = await tx.query(
+        `SELECT 1 FROM library.collection WHERE route=$1 AND collection_id=$2 AND curator_account_id=$3 FOR SHARE`,
+        [sourceRoute, record.source.id, record.owner],
+      );
+      if (source.rowCount !== 1) throw unavailable('Library owner Source disappeared before its admitted effect');
+      const retained = await tx.query<{ ready_generation: string | null; working_generation: string | null }>(
+        invalidate.sql,
+        [
+          sourceRoute,
+          record.source.id,
+          effect.receipt.partition,
+          job.jobId,
+          job.epoch.toString(),
+          effect.effectKey,
+          record.owner,
+        ],
+      );
+      basis = retained.rows[0];
+    }
     if (!basis) throw unavailable('Canonical Source basis is missing; absence cannot prove role coverage');
 
     const canonical = row.disposition === 'OLD' ? previousTerminal : terminal;
@@ -867,6 +956,17 @@ async function applyLibraryPlanEffect(
     return { value: 'custody' as const, events: [wake(job)] };
   });
   if (applied.value === 'handoff') return;
+  await finishLibraryPlanEffect(pool, job, row, effect, deadline, run);
+}
+
+async function finishLibraryPlanEffect(
+  pool: Pool,
+  job: IdentityJobRef,
+  row: QueuedEffect,
+  effect: IdentityReceivingEffect,
+  deadline: number,
+  run: typeof runCommand,
+): Promise<void> {
   await reconcileIdentityReceivingEffect(pool, effect);
   await run(pool, { partition: identityJobPartition(job), deadline }, async (tx) => {
     const custody = await tx.query(
