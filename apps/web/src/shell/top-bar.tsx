@@ -8,8 +8,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { UnreadBadge, UnreadBadgeView, type UnreadCount } from '../inbox';
 import { LanguageControl, ThemeControl } from './appearance-controls';
-import { ShellCreationMenu, shellSignInHref, useShellCreationActions } from './phone-navigation';
-import { navigationPathMatches, type NavigationSession } from './navigation';
+import { ShellCreationMenu, ShellInboxLink, shellSignInHref, useShellCreationActions } from './phone-navigation';
+import type { NavigationSession } from './navigation';
 import { ShellSearch } from '../search/header-search/shell-search';
 import { searchOverlayAt } from '../search/search-overlay-address';
 import { useShellZoneHeader, ZoneHeaderArtwork, ZoneHeaderTitle } from './zone-header';
@@ -92,17 +92,12 @@ export function TopBar({
 }
 
 export function NotificationsLink({ pathname, badge }: { pathname: string; badge: ReactNode }) {
-  const locale = getLocale();
   return (
-    <a
-      href={`/${locale}/inbox`}
-      aria-current={navigationPathMatches({ locale, pathname }, '/inbox', 'prefix') ? 'page' : undefined}
-      className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'relative')}
-    >
+    <ShellInboxLink pathname={pathname} className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'relative')}>
       <Bell aria-hidden="true" />
       <span className="sr-only">{m.settings_notifications_heading()}</span>
       <span className="absolute -end-1 -top-1">{badge}</span>
-    </a>
+    </ShellInboxLink>
   );
 }
 
