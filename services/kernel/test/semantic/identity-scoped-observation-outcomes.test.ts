@@ -146,18 +146,28 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     );
     const liveLabel = newId(route);
     const dormantLabel = newId(route);
+    const unidentifiedLabel = newId(route);
+    const liveAssignment = randomUUID();
+    const dormantAssignment = randomUUID();
     await f.pool.query(
       `INSERT INTO library.personal_label(route,account_id,label_id,normalized_name,revision,created_at,updated_at,
         transaction_id,deleted_at,purge_after)
-       VALUES($1,$2,$3,'logical active',1,now(),now(),$5,NULL,NULL),
-             ($1,$2,$4,'logical dormant',2,now(),now(),$5,now(),now()+interval '720 hours')`,
-      [route, account, liveLabel, dormantLabel, randomUUID()],
+       VALUES($1,$2,$3,'logical active',1,now(),now(),$6,NULL,NULL),
+             ($1,$2,$4,'logical dormant',2,now(),now(),$6,now(),now()+interval '720 hours'),
+             ($1,$2,$5,'logical unidentified',1,now(),now(),$6,NULL,NULL)`,
+      [route, account, liveLabel, dormantLabel, unidentifiedLabel, randomUUID()],
     );
     await f.pool.query(
       `INSERT INTO library.label_assignment(route,account_id,subject_id,label_id,revision,created_at,updated_at,
-        transaction_id,slot_no)
-       VALUES($1,$2,$3,$4,1,now(),now(),$6,0),($1,$2,$3,$5,1,now(),now(),$6,1)`,
-      [route, account, original, liveLabel, dormantLabel, randomUUID()],
+        transaction_id,slot_no,assignment_id,deleted_at,purge_after)
+       VALUES($1,$2,$3,$4,1,now(),now(),$5,NULL,NULL,now(),now()+interval '720 hours')`,
+      [route, account, original, unidentifiedLabel, randomUUID()],
+    );
+    await f.pool.query(
+      `INSERT INTO library.label_assignment(route,account_id,subject_id,label_id,revision,created_at,updated_at,
+        transaction_id,slot_no,assignment_id)
+       VALUES($1,$2,$3,$4,1,now(),now(),$6,0,$7),($1,$2,$3,$5,1,now(),now(),$6,1,$8)`,
+      [route, account, original, liveLabel, dormantLabel, randomUUID(), liveAssignment, dormantAssignment],
     );
     const client = await createWorkClient(f.pool.options.connectionString!, f.pool);
     try {
@@ -243,7 +253,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
         (context) => receiver.step(job, context),
       );
     // Ignore the first committed owner result to exercise ordinary recovery from its saved cursor.
-    for (let turn = 0; turn < 32; turn++) {
+    for (let turn = 0; turn < 48; turn++) {
       await receive();
       if ((await plan())[0]?.owner_readback.fold) break;
     }
@@ -261,7 +271,25 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
         },
       },
     });
-    // The raw generation keeps both label locators. Only the assignment with a live exact parent supplies support.
+    // The manifest keeps native label keys. The generation and support use serving assignment keys.
+    expect(
+      (
+        await f.pool.query(
+          `SELECT e.operation->'raw'->>'factId' AS label,e.operation->'labelReference' AS reference
+           FROM library.identity_scope_plan p JOIN library.identity_scope_effect e USING(route,collection_id,plan_key)
+           WHERE (p.route,p.collection_id,p.generation)=($1,$2,$3)
+             AND e.disposition='NEW' AND e.operation->'raw'->>'driver'='label'
+           ORDER BY label`,
+          [route, collectionId, saved.generation],
+        )
+      ).rows,
+    ).toEqual(
+      [
+        { label: liveLabel, reference: { kind: 'assignment', assignmentId: liveAssignment } },
+        { label: dormantLabel, reference: { kind: 'assignment', assignmentId: dormantAssignment } },
+        { label: unidentifiedLabel, reference: { kind: 'deleted-without-assignment' } },
+      ].sort((a, b) => a.label.localeCompare(b.label)),
+    );
     expect(
       (
         await f.pool.query(
@@ -271,7 +299,16 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
           [route, collectionId, saved.generation, terminal, original, libraryIdentityRoles.indexOf('label')],
         )
       ).rows.map((row) => row.fact_id),
-    ).toEqual([liveLabel, dormantLabel].sort());
+    ).toEqual([liveAssignment, dormantAssignment].sort());
+    expect(
+      (
+        await f.pool.query(
+          `SELECT canonical_subject_id::text AS terminal,stored_subject_id::text AS original,label_id::text AS label
+           FROM library.identity_scope_label_absence WHERE (route,collection_id,generation)=($1,$2,$3)`,
+          [route, collectionId, saved.generation],
+        )
+      ).rows,
+    ).toEqual([{ terminal, original, label: unidentifiedLabel }]);
     expect(
       (
         await f.pool.query(
@@ -280,7 +317,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
           [home, account, terminal, original, collectionId, identity.incarnation],
         )
       ).rows,
-    ).toEqual([{ fact_id: liveLabel }]);
+    ).toEqual([{ fact_id: liveAssignment }]);
     expect(await receive()).toMatchObject({ state: 'owner-readback-progress' });
     expect((await plan())[0]?.owner_readback).toMatchObject({
       state: 'scanning',
@@ -369,6 +406,22 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
         )
       ).rows,
     ).toEqual([{ purpose: 'identity-scope-finish', seal_transaction_id: verification.sealTransactionId }]);
+    // A retained seal with the previous Label encoding keeps its custody and remains ineligible.
+    const generationKey = [route, collectionId, saved.generation];
+    const priorBasis = (
+      await f.pool.query(
+        `UPDATE library.canonical_source_generation SET basis=basis-'labelReferenceEncoding'
+         WHERE (route,collection_id,generation)=($1,$2,$3) RETURNING basis`,
+        generationKey,
+      )
+    ).rows[0]!.basis;
+    expect(await advancePublication()).toBe(false);
+    expect((await plan())[0]?.owner_readback).toEqual(matched);
+    await f.pool.query(
+      `UPDATE library.canonical_source_generation SET basis=$4::jsonb
+       WHERE (route,collection_id,generation)=($1,$2,$3)`,
+      [...generationKey, JSON.stringify({ ...priorBasis, labelReferenceEncoding: 'native-assignment-v1' })],
+    );
     // Lose the staging return and recover only by rereading its native transaction.
     await advancePublication();
     const staged = (await plan())[0]?.owner_readback.publication;

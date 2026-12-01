@@ -7,6 +7,7 @@ import type { LibraryProfilePin } from './profile.ts';
 import type { CanonicalRawKey } from './canonical-source-store.ts';
 import nativeFacts from './collection-source-native-facts.sql';
 import labelOriginals from './owner-index-native-label-originals.sql';
+import identityLabelOriginals from './identity-native-label-originals.sql';
 import { newestEntryState, type EntryStateCandidate } from './entry-clear-state.ts';
 
 type Client = Pick<PoolClient, 'query'>;
@@ -23,6 +24,7 @@ export async function readOwnerNativeFactPage(
   driver: OwnerNativeFactDriver,
   after: CanonicalRawKey | null,
   limit: number,
+  projectLabelAssignments = false,
 ) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Owner fact limit must be 1..100');
   if (!['entry', 'label', 'session', 'copy'].includes(driver)) throw new TypeError('Invalid owner fact driver');
@@ -38,13 +40,17 @@ export async function readOwnerNativeFactPage(
   };
   // The native assignment PK includes legacy/unreserved and retained excluded originals too. Its label
   // key is structural coverage only; the filter later reads current full-key label truth independently.
-  const rows = driver === 'label' ? await labelOriginals.run(client, input) : await nativeFacts.run(client, input);
-  const keys = rows.map(({ storedSubjectId, factId }): CanonicalRawKey => {
+  const statement =
+    driver === 'label' ? (projectLabelAssignments ? identityLabelOriginals : labelOriginals) : nativeFacts;
+  const rows = await statement.run(client, input);
+  const facts = rows.map((row) => {
+    const { storedSubjectId, factId } = row;
     if (storedSubjectId === null || factId === null || routeOf(storedSubjectId) === null || routeOf(factId) === null)
       throw new TypeError('Invalid native owner fact key');
-    return { driver, storedSubjectId, factId };
+    const key: CanonicalRawKey = { driver, storedSubjectId, factId };
+    return 'assignmentId' in row ? { key, assignment: { id: row.assignmentId, deleted: row.deleted } } : { key };
   });
-  return { rows: keys.map((key) => ({ key })), after: keys.at(-1) ?? after, exhausted: keys.length < limit };
+  return { rows: facts, after: facts.at(-1)?.key ?? after, exhausted: facts.length < limit };
 }
 export type OwnerIndexPhase = 'entry' | 'session' | 'copy' | 'label' | 'ready';
 export type OwnerIndexFrontier = Readonly<{ phase: OwnerIndexPhase; subject: string | null; fact: string | null }>;

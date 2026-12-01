@@ -5331,6 +5331,20 @@ CREATE TABLE library.identity_scope_effect (
 
 
 --
+-- Name: identity_scope_label_absence; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_scope_label_absence (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    canonical_subject_id uuid NOT NULL,
+    stored_subject_id uuid NOT NULL,
+    label_id uuid NOT NULL
+);
+
+
+--
 -- Name: identity_scope_plan; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -8325,6 +8339,14 @@ ALTER TABLE ONLY library.identity_epoch_source_basis
 
 ALTER TABLE ONLY library.identity_scope_effect
     ADD CONSTRAINT identity_scope_effect_pkey PRIMARY KEY (route, collection_id, plan_key, effect_key, disposition);
+
+
+--
+-- Name: identity_scope_label_absence identity_scope_label_absence_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_scope_label_absence
+    ADD CONSTRAINT identity_scope_label_absence_pkey PRIMARY KEY (route, collection_id, generation, canonical_subject_id, stored_subject_id, label_id);
 
 
 --
@@ -12290,6 +12312,14 @@ ALTER TABLE ONLY library.hosted_reading_unsupported
 
 ALTER TABLE ONLY library.identity_scope_effect
     ADD CONSTRAINT identity_scope_effect_route_collection_id_plan_key_fkey FOREIGN KEY (route, collection_id, plan_key) REFERENCES library.identity_scope_plan(route, collection_id, plan_key);
+
+
+--
+-- Name: identity_scope_label_absence identity_scope_label_absence_generation_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_scope_label_absence
+    ADD CONSTRAINT identity_scope_label_absence_generation_fkey FOREIGN KEY (route, collection_id, generation) REFERENCES library.canonical_source_generation(route, collection_id, generation);
 
 
 --

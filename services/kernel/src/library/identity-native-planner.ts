@@ -1,5 +1,5 @@
 import { ProblemError } from '../http/problem-error.ts';
-import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
+import { libraryIdentityLabelReferenceEncoding, libraryIdentitySQL } from './identity-native-planner-statements.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool, QueryResultRow } from 'pg';
@@ -140,6 +140,7 @@ export function libraryIdentityPlanEffects(
       collectionFence: plan.collection_fence,
       accountFence: plan.account_fence,
       raw: item.key,
+      ...(item.labelReference ? { labelReference: item.labelReference } : {}),
       change: item.change,
       oldHead: plan.old_head,
       oldState: plan.old_state,
@@ -586,8 +587,16 @@ async function advanceNativePlan(
       [s.route, s.collectionId],
     );
     const generation = randomUUID();
-    const basis: CanonicalBasis = {
-      digest: digest([libraryIdentityPlanKey(input), generation, source.frontier.captureId, job.transaction_id]),
+    const labelReferenceEncoding =
+      s.scope === 'private_builtin' && native.createdAt === null ? libraryIdentityLabelReferenceEncoding : undefined;
+    const basis: CanonicalBasis & { labelReferenceEncoding?: typeof libraryIdentityLabelReferenceEncoding } = {
+      digest: digest([
+        libraryIdentityPlanKey(input),
+        generation,
+        source.frontier.captureId,
+        job.transaction_id,
+        ...(labelReferenceEncoding ? [labelReferenceEncoding] : []),
+      ]),
       incarnation: s.incarnation,
       authority:
         s.scope === 'curated'
@@ -601,6 +610,7 @@ async function advanceNativePlan(
         s.scope === 'private_builtin'
           ? digest([native.builtinKind, native.releaseDigest, native.profileId, native.stateSetId, native.stateId])
           : null,
+      ...(labelReferenceEncoding ? { labelReferenceEncoding } : {}),
     };
     // Prior work is detached and retained, never deleted. A later query publication needs its independent protocol.
     const previousWorking = retained.find((row) => row.state === 'working');
@@ -680,11 +690,22 @@ async function advanceNativePlan(
       l,
     );
     if (source.status !== 'current' || !source.complete || source.frontier.captureId !== plan!.capture_id)
-      return noEffect(false);
+      return noEffect(null);
     if (source.collectionFence !== plan!.collection_fence || source.accountFence !== plan!.account_fence)
-      return noEffect(false);
+      return noEffect(null);
+    // A prior building generation continues with its immutable key encoding.
+    let projectLabelAssignments = false;
+    if (plan!.phase === 'raw' && plan!.driver === 'label' && native.createdAt === null) {
+      const [encoding] = await query<{ enabled: boolean }>(tx, libraryIdentitySQL.labelReferenceEncoding, [
+        s.route,
+        s.collectionId,
+        plan!.generation,
+      ]);
+      if (!encoding) return noEffect(null);
+      projectLabelAssignments = encoding.enabled;
+    }
     if (!equalLibraryIdentityValue(source.frontier, plan!.capture_frontier)) {
-      if (!(await canAdvanceRegisteredSource(tx, input))) return noEffect(false);
+      if (!(await canAdvanceRegisteredSource(tx, input))) return noEffect(null);
       await tx.query(libraryIdentitySQL.advanceCapture, [
         s.route,
         s.collectionId,
@@ -692,9 +713,9 @@ async function advanceNativePlan(
         json(source.frontier),
       ]);
       plan = { ...plan!, capture_frontier: source.frontier };
-      return { value: true, events: [event(input.job)] };
+      return { value: { projectLabelAssignments }, events: [event(input.job)] };
     }
-    return noEffect(true);
+    return noEffect({ projectLabelAssignments });
   });
   if (!current) {
     const basis = observedBasis.basis;
@@ -749,6 +770,7 @@ async function advanceNativePlan(
   if (plan.driver !== 'done' && !sequence.includes(plan.driver))
     throw stale('Native Source driver disagrees with the actual source kind');
   if (plan.driver !== 'done' && remainingAllowance(l).remaining.candidateKeys < 1) return result('pending');
+  const { projectLabelAssignments } = current;
   const page =
     plan.driver === 'done'
       ? null
@@ -774,6 +796,7 @@ async function advanceNativePlan(
                       }
                     : null,
                   Math.min(input.limit, l.available('candidateKeys')),
+                  projectLabelAssignments,
                 ),
               ),
             )
@@ -805,7 +828,20 @@ async function advanceNativePlan(
     if (!item) return result('pending');
     // The current native local claim is compared again in the final Source transaction.
     if (partitionOf(routeOf(item.key.storedSubjectId)!) !== home) return result('unavailable');
-    staged.push(item);
+    if (projectLabelAssignments) {
+      const assignment = 'assignment' in row ? row.assignment : undefined;
+      if (!assignment) throw stale('W17 Label page lost its exact assignment projection');
+      if (assignment.id === null && !assignment.deleted) return result('pending');
+      staged.push({
+        ...item,
+        labelReference:
+          assignment.id === null
+            ? { kind: 'deleted-without-assignment' }
+            : { kind: 'assignment', assignmentId: assignment.id },
+      });
+    } else {
+      staged.push(item);
+    }
   }
   const status = await libraryIdentityCommand(pool, l, home, async (tx) => {
     await shareAccount(tx, s.accountId);
@@ -858,7 +894,16 @@ async function advanceNativePlan(
             throw stale('Native effect key collision');
         }
       }
-      if (locked.phase === 'raw')
+      if (item.labelReference?.kind === 'deleted-without-assignment') {
+        await tx.query(libraryIdentitySQL.insertLabelAbsence, [
+          s.route,
+          s.collectionId,
+          locked.generation,
+          item.terminal,
+          item.key.storedSubjectId,
+          item.key.factId,
+        ]);
+      } else if (locked.phase === 'raw') {
         await tx.query(libraryIdentitySQL.insertReference, [
           s.route,
           s.collectionId,
@@ -866,8 +911,9 @@ async function advanceNativePlan(
           item.terminal,
           item.key.storedSubjectId,
           drivers.indexOf(item.key.driver),
-          item.key.factId,
+          item.labelReference?.assignmentId ?? item.key.factId,
         ]);
+      }
     }
     let driver = !page
       ? 'done'

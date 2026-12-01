@@ -760,6 +760,7 @@ async function applyLibraryPlanEffect(
   const saved = operation as {
     job?: { jobId?: unknown; epoch?: unknown };
     raw?: { driver?: unknown; storedSubjectId?: unknown; factId?: unknown };
+    labelReference?: { kind?: unknown; assignmentId?: unknown };
     change?: { original?: unknown; previousTerminal?: unknown; terminal?: unknown };
     disposition?: unknown;
     phase?: unknown;
@@ -767,7 +768,10 @@ async function applyLibraryPlanEffect(
   };
   const raw = saved.raw;
   const change = saved.change;
-  const factId = raw?.factId;
+  const labelReference = saved.labelReference;
+  const labelAbsence = labelReference?.kind === 'deleted-without-assignment';
+  const labelUsesAssignmentId = labelReference?.kind === 'assignment';
+  const factId = labelUsesAssignmentId ? labelReference?.assignmentId : raw?.factId;
   const previousTerminal = change?.previousTerminal;
   const terminal = change?.terminal;
   const role = roleOfDriver(raw?.driver);
@@ -780,7 +784,13 @@ async function applyLibraryPlanEffect(
     saved.sourceIdentity?.collectionId !== row.source_id ||
     saved.sourceIdentity?.incarnation !== retained.source.incarnation ||
     typeof raw?.storedSubjectId !== 'string' ||
+    typeof raw.factId !== 'string' ||
     typeof factId !== 'string' ||
+    (labelReference !== undefined &&
+      (role !== 'label' ||
+        saved.phase !== 'raw' ||
+        !retained.source.native.proof ||
+        (!labelAbsence && !labelUsesAssignmentId))) ||
     typeof previousTerminal !== 'string' ||
     typeof terminal !== 'string'
   )
@@ -822,9 +832,9 @@ async function applyLibraryPlanEffect(
           sql === logicalBasis.sql
             ? {
                 candidateKeys: 0,
-                nativeRows: 8,
+                nativeRows: 10,
                 identityMetadataRows: 0,
-                nativePoints: 6,
+                nativePoints: 8,
                 witnessKeys: 0,
                 statements: 1,
                 bytes: Buffer.byteLength(JSON.stringify(values)) + 256,
@@ -859,6 +869,7 @@ async function applyLibraryPlanEffect(
             job.jobId,
             job.epoch.toString(),
             effect.effectKey,
+            labelAbsence,
           ]);
           return retained.rows[0];
         },
@@ -889,27 +900,29 @@ async function applyLibraryPlanEffect(
     const canonical = row.disposition === 'OLD' ? previousTerminal : terminal;
     // A colocated logical successor only owes custody of its native predecessor
     // basis for this disposition. Candidate OLD/NEW effects remain independent.
-    const localBasisHandoff =
-      record.source.native.proof &&
-      row.disposition === 'handoff' &&
-      [row.original, previousTerminal, terminal].every((id) => {
-        const route = routeOf(id);
-        return route !== null && partitionOf(route) === effect.receipt.partition;
-      });
-    const candidate = localBasisHandoff
-      ? { state: 'applied' as const }
-      : await applyLibraryIdentityCandidate(tx, {
-          partition: effect.receipt.partition,
-          owner: record.owner,
-          canonical,
-          original: row.original,
-          source: record.source.id,
-          incarnation: record.source.incarnation,
-          role,
-          fact: factId,
-          disposition: row.disposition,
-          sourceScope: sourceIdentity.scope,
-        });
+    const sameHome = [row.original, previousTerminal, terminal].every((id) => {
+      const route = routeOf(id);
+      return route !== null && partitionOf(route) === effect.receipt.partition;
+    });
+    const localBasisHandoff = record.source.native.proof && row.disposition === 'handoff' && sameHome;
+    const candidate =
+      localBasisHandoff || (labelAbsence && sameHome)
+        ? { state: 'applied' as const }
+        : labelAbsence
+          ? { state: 'handoff' as const }
+          : await applyLibraryIdentityCandidate(tx, {
+              partition: effect.receipt.partition,
+              owner: record.owner,
+              canonical,
+              original: row.original,
+              source: record.source.id,
+              incarnation: record.source.incarnation,
+              role,
+              fact: factId,
+              labelUsesAssignmentId,
+              disposition: row.disposition,
+              sourceScope: sourceIdentity.scope,
+            });
     if (candidate.state !== 'applied') {
       const reason =
         saved.sourceIdentity?.scope === 'public_output'

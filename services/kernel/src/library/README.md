@@ -1212,8 +1212,14 @@ In the same admitted native receiving transaction, the handler locks the actual 
 retains both working/ready generation bases, clears both ready/build pointers and checkpoints, marks mapping pending,
 and registers structural `(original,source,incarnation,role)` existence. A sealed native role operation also applies
 an idempotent owner candidate support delta, keyed by source incarnation and native fact. Each private role checks
-the exact original fact before adding support. Label assignments require their own live parent, and ordered Entry
-clears retain their reduction evidence. Candidate reads recheck live original truth and the current
+the exact original fact before adding support. For a new logical Everything plan, the raw Label cursor and
+manifest keep the label ID, and serving references and candidate support use the native assignment ID.
+An exact deleted assignment with no occurrence ID has a separate generation-owned negative witness.
+It participates in the bounded owner fold and never supplies candidate support. An unidentified live assignment
+keeps the plan pending for the Label owner's bounded reservation cutover. Pre-cutover held seals retain their
+existing receiving and cancellation custody and are ineligible for publication staging. Only an identified
+assignment with its own live parent supplies support. Ordered Entry clears retain
+their reduction evidence. Candidate reads recheck live original truth and the current
 `owner_write_seq` winner. Facts, original IDs, pins, sessions, copies, values and
 write sequences remain untouched. The receiving effect/frontier and these local changes commit atomically. Replays
 resolve that receipt before mutation, so a lost response cannot invalidate a newer build. Source/receiving/control

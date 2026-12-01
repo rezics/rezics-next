@@ -51,7 +51,12 @@ export type LibraryIdentityPlan = {
 };
 export type LibraryIdentityPlannedOriginal = Readonly<{
   key: CanonicalRawKey;
+  labelReference?: LibraryIdentityLabelReference;
   change: IdentityChange | null;
   terminal: string;
   mappingEpoch: string | null;
 }>;
+
+export type LibraryIdentityLabelReference =
+  | Readonly<{ kind: 'assignment'; assignmentId: string }>
+  | Readonly<{ kind: 'deleted-without-assignment' }>;

@@ -555,6 +555,19 @@ export async function purgeOwnedGraphPage(
             );
             removed = rows.rowCount ?? 0;
             if (removed === 0) {
+              const absences = await tx.query(
+                `WITH keys AS MATERIALIZED (SELECT canonical_subject_id,stored_subject_id,label_id
+                   FROM library.identity_scope_label_absence WHERE (route,collection_id,generation)=($1,$2,$3)
+                   ORDER BY canonical_subject_id,stored_subject_id,label_id LIMIT 100)
+                 DELETE FROM library.identity_scope_label_absence a USING keys k
+                 WHERE (a.route,a.collection_id,a.generation)=($1,$2,$3) AND
+                   (a.canonical_subject_id,a.stored_subject_id,a.label_id)=
+                   (k.canonical_subject_id,k.stored_subject_id,k.label_id)`,
+                selected,
+              );
+              removed = absences.rowCount ?? 0;
+            }
+            if (removed === 0) {
               const head = await tx.query(
                 'DELETE FROM library.canonical_source_head WHERE route=$1 AND collection_id=$2 AND generation=$3',
                 selected,

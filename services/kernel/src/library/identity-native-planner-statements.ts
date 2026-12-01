@@ -1,4 +1,7 @@
 import pendingSource from '../semantic/identity-scoped-pending-library-plan.sql';
+import labelOriginals from './identity-native-label-originals.sql';
+
+export const libraryIdentityLabelReferenceEncoding = 'native-assignment-v1';
 
 /** Start from the one working generation and its one plan. Superseded scope history is never scanned. */
 export function ownerPublicationCandidateSQL(route: string, collection: string, account: string): string {
@@ -6,6 +9,7 @@ export function ownerPublicationCandidateSQL(route: string, collection: string, 
         SELECT g.route,g.collection_id,g.generation,g.version FROM library.canonical_source_generation g
         WHERE (g.route,g.collection_id,g.logical_owner_id)=(${route},${collection},${account})
           AND g.state='working' AND g.source_exhausted AND g.driver='done'
+          AND g.basis->>'labelReferenceEncoding'='${libraryIdentityLabelReferenceEncoding}'
       )
       SELECT p.job_id::text,p.job_epoch::text,p.plan_key,s.owner_readback,p.source_identity,p.scope,p.capture_id::text
       FROM working g
@@ -28,8 +32,29 @@ export function ownerPublicationCandidateSQL(route: string, collection: string, 
  * Range descriptors add one EOF slot to the admitted LIMIT; point descriptors never scale with result rows.
  * Zero witnessKeys: these are structural native operations, never permission or membership witnesses.
  */
+const ownerOriginalSeek = `SELECT canonical,original FROM (
+    (SELECT canonical_subject_id AS canonical,stored_subject_id AS original
+      FROM library.canonical_source_reference
+      WHERE (route,collection_id,generation)=($1,$2,$3)
+        AND (canonical_subject_id,stored_subject_id)>
+          (COALESCE($4::uuid,'00000000-0000-0000-0000-000000000000'),
+           COALESCE($5::uuid,'00000000-0000-0000-0000-000000000000'))
+      ORDER BY canonical_subject_id,stored_subject_id,driver,fact_id LIMIT 1)
+    UNION ALL
+    (SELECT canonical_subject_id AS canonical,stored_subject_id AS original
+      FROM library.identity_scope_label_absence
+      WHERE (route,collection_id,generation)=($1,$2,$3)
+        AND (canonical_subject_id,stored_subject_id)>
+          (COALESCE($4::uuid,'00000000-0000-0000-0000-000000000000'),
+           COALESCE($5::uuid,'00000000-0000-0000-0000-000000000000'))
+      ORDER BY canonical_subject_id,stored_subject_id,label_id LIMIT 1)
+    ) candidates ORDER BY canonical,original LIMIT 1`;
+
 export const libraryIdentitySQL = Object.freeze({
   pendingSource: pendingSource.sql,
+  labelOriginals: labelOriginals.sql,
+  labelReferenceEncoding: `SELECT COALESCE(basis->>'labelReferenceEncoding'='${libraryIdentityLabelReferenceEncoding}',false) AS enabled
+    FROM library.canonical_source_generation WHERE (route,collection_id,generation)=($1,$2,$3)`,
   oldFacts:
     'SELECT stored_subject_id::text AS "storedSubjectId",fact_id::text AS "factId"\n        FROM library.canonical_source_fact WHERE route=$1 AND collection_id=$2 AND generation=$3 AND basis_digest=$7\n        AND driver=$4 AND (stored_subject_id,fact_id)>($5::uuid,$6::uuid)\n        ORDER BY stored_subject_id,fact_id LIMIT $8',
   oldReferences:
@@ -61,6 +86,9 @@ export const libraryIdentitySQL = Object.freeze({
     'SELECT operation FROM library.identity_scope_effect\n            WHERE route=$1 AND collection_id=$2 AND plan_key=$3 AND effect_key=$4 AND disposition=$5',
   insertReference:
     'INSERT INTO library.canonical_source_reference\n        (route,collection_id,generation,canonical_subject_id,stored_subject_id,driver,fact_id)\n        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING',
+  insertLabelAbsence: `INSERT INTO library.identity_scope_label_absence
+    (route,collection_id,generation,canonical_subject_id,stored_subject_id,label_id)
+    VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
   advanceGeneration:
     "UPDATE library.canonical_source_generation SET driver=$4,after_subject=$5,after_fact=$6,\n      source_exhausted=$7,version=version+1 WHERE route=$1 AND collection_id=$2 AND generation=$3 AND state='working' AND version=$8 RETURNING generation",
   advancePlan:
@@ -159,22 +187,8 @@ export const libraryIdentitySQL = Object.freeze({
         AND s.owner_readback->'publication'->>'transactionId'=n.transaction_id::text
         AND n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
       FOR SHARE OF n,p`,
-  ownerVerificationPage: `SELECT canonical_subject_id::text AS canonical,stored_subject_id::text AS original
-        FROM library.canonical_source_reference
-        WHERE (route,collection_id,generation)=($1,$2,$3)
-          AND (canonical_subject_id,stored_subject_id)>
-            (COALESCE($4::uuid,'00000000-0000-0000-0000-000000000000'),
-             COALESCE($5::uuid,'00000000-0000-0000-0000-000000000000'))
-        ORDER BY canonical_subject_id,stored_subject_id,driver,fact_id LIMIT 1`,
-  ownerStatePage: `WITH next_original AS MATERIALIZED (
-        SELECT r.canonical_subject_id AS canonical,r.stored_subject_id AS original
-        FROM library.canonical_source_reference r
-        WHERE (r.route,r.collection_id,r.generation)=($1,$2,$3)
-          AND (r.canonical_subject_id,r.stored_subject_id)>
-            (COALESCE($4::uuid,'00000000-0000-0000-0000-000000000000'),
-             COALESCE($5::uuid,'00000000-0000-0000-0000-000000000000'))
-        ORDER BY r.canonical_subject_id,r.stored_subject_id,r.driver,r.fact_id LIMIT 1
-      )
+  ownerVerificationPage: `SELECT canonical::text,original::text FROM (${ownerOriginalSeek}) next_original`,
+  ownerStatePage: `WITH next_original AS MATERIALIZED (${ownerOriginalSeek})
       SELECT r.canonical::text,r.original::text,(e.subject_id IS NOT NULL) AS live,e.owner_write_seq::text AS sequence,
              (e.library_profile_pin IS NOT NULL) AS pinned,c.owner_write_seq::text AS clear_sequence
       FROM next_original r

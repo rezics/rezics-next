@@ -67,6 +67,8 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     });
   return Object.freeze({
     pendingSource: part('pendingSource', 15, 15, 13, 32, 14),
+    labelOriginals: part('labelOriginals', 0, 1, 0, 256, 1, { rangeLimitParameter: 5 }),
+    labelReferenceEncoding: part('labelReferenceEncoding', 1, 1, 0, 64),
     oldFacts: part('oldFacts', 0, 1, 0, 256, 1, { rangeLimitParameter: 8 }),
     oldReferences: part('oldReferences', 0, 1, 0, 256, 1, { rangeLimitParameter: 7 }),
     invalidateKey: part('invalidateKey', 1, 1, 0, 64),
@@ -83,6 +85,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     insertEffect: part('insertEffect', 2, 2, 0, 64),
     readEffect: part('readEffect', 1, 1, 0, 4608),
     insertReference: part('insertReference', 2, 2, 0, 64),
+    insertLabelAbsence: part('insertLabelAbsence', 2, 2, 0, 64),
     advanceGeneration: part('advanceGeneration', 1, 1, 0, 64),
     advancePlan: part('advancePlan', 1, 1, 0, 64),
     detachHead: part('detachHead', 2, 2, 0, 64),
@@ -100,8 +103,8 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
     nextOwnerPublication: part('nextOwnerPublication', 5, 5, 2, 6144, 5),
     ownerPublicationLocator: part('ownerPublicationLocator', 3, 3, 0, 1536, 3),
     ownerPublicationReceipt: part('ownerPublicationReceipt', 3, 3, 0, 32, 3),
-    ownerStatePage: part('ownerStatePage', 4, 3, 0, 256, 3, { candidateKeys: 1 }),
-    ownerVerificationPage: part('ownerVerificationPage', 1, 1, 0, 128, 1, { candidateKeys: 1 }),
+    ownerStatePage: part('ownerStatePage', 5, 4, 0, 256, 4, { candidateKeys: 1 }),
+    ownerVerificationPage: part('ownerVerificationPage', 2, 2, 0, 128, 2, { candidateKeys: 1 }),
     // At most 32 reserved labels and 32 exact parents, one indexed legacy-label probe,
     // and the direct Entry, personal fact, observation, session, copy and clear probes.
     ownerOriginalTruth: Object.freeze({

@@ -82,6 +82,7 @@ export type LibraryIdentityCandidateInput = Readonly<{
   incarnation: string;
   role: LibraryIdentityRole;
   fact: string;
+  labelUsesAssignmentId?: boolean;
   disposition: 'OLD' | 'NEW' | 'first-apply' | 'handoff';
   sourceScope: string;
 }>;
@@ -93,6 +94,12 @@ function nativeRoute(id: string): number {
 }
 
 /** The private native planner's raw keys include clear-only Entry evidence and dormant label assignments. */
+const ownerLabelFact = (key: 'label_id' | 'assignment_id') =>
+  `SELECT CASE WHEN a.slot_no IS NULL OR a.assignment_id IS NULL THEN 'unready' ELSE 'present' END AS state
+    FROM library.label_assignment a JOIN library.personal_label p USING(route,account_id,label_id)
+    WHERE (a.route,a.account_id,a.subject_id,a.${key})=($1,$2,$3,$4)
+      AND a.deleted_at IS NULL AND p.deleted_at IS NULL`;
+
 const ownerIdentityFact = {
   entry: `SELECT CASE WHEN (
       $3::uuid=$4::uuid AND (
@@ -106,10 +113,7 @@ const ownerIdentityFact = {
           SELECT 1 FROM library.entry_source_observation o
           WHERE (o.route,o.account_id,o.subject_id)=(f.route,f.account_id,f.subject_id)))
     ) THEN 'present' ELSE 'absent' END AS state`,
-  label: `SELECT CASE WHEN a.slot_no IS NULL OR a.assignment_id IS NULL THEN 'unready' ELSE 'present' END AS state
-    FROM library.label_assignment a JOIN library.personal_label p USING(route,account_id,label_id)
-    WHERE (a.route,a.account_id,a.subject_id,a.label_id)=($1,$2,$3,$4)
-      AND a.deleted_at IS NULL AND p.deleted_at IS NULL`,
+  label: ownerLabelFact('label_id'),
   session: `SELECT 'present' AS state FROM library.progress_session s
     WHERE (s.route,s.session_id)=($1,$4) AND (s.account_id,s.subject_id)=($2,$3) AND s.state<>'retired'`,
   copy: `SELECT 'present' AS state FROM library.copy c
@@ -181,12 +185,12 @@ export async function applyLibraryIdentityCandidate(
   } else {
     if (input.sourceScope !== 'private_builtin') return { state: 'unready' };
     const [fact] = (
-      await tx.query<{ state: 'present' | 'absent' | 'unready' }>(ownerIdentityFact[input.role], [
-        ownerRoute,
-        input.owner,
-        input.original,
-        input.fact,
-      ])
+      await tx.query<{ state: 'present' | 'absent' | 'unready' }>(
+        input.role === 'label' && input.labelUsesAssignmentId
+          ? ownerLabelFact('assignment_id')
+          : ownerIdentityFact[input.role],
+        [ownerRoute, input.owner, input.original, input.fact],
+      )
     ).rows;
     if (fact?.state === 'unready') return { state: 'unready' };
     if (fact?.state !== 'present') return { state: 'applied' };
