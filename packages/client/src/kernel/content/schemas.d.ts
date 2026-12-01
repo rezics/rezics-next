@@ -6,7 +6,7 @@ import { REACTION_KINDS } from './events.ts';
 import type { AuthorPostEntry, AuthorThreadEntry } from './author-item-reads.ts';
 import type { FeedReviewContext } from './model.ts';
 import type { ItemView, PostEntry } from './reads.ts';
-import type { ReportReadView } from './reports.ts';
+import { type ReportReadView } from './reports.ts';
 import type { Operation } from './operation-contract.ts';
 import type { OwnDraftEntry } from './own-drafts.ts';
 import { RealmPresentationImageSchema } from './realm-presentation-image.ts';
@@ -172,6 +172,7 @@ export declare const ReportResponseSchema: import("typebox").TObject<{
             canDismiss: boolean;
             canTakeDown: boolean;
         }>;
+        relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
     }>>>;
 }>;
 export declare function ItemViewSchema(): import("typebox").TUnsafe<ItemView & ViewerReactionSlot & ReactionCountsSlot>;

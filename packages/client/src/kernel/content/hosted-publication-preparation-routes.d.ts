@@ -8701,7 +8701,9 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                     params: {
                         id: string;
                     };
-                    query: unknown;
+                    query: {
+                        includeRelatedCases?: "true";
+                    };
                     headers: unknown;
                     response: {
                         200: {
@@ -8713,6 +8715,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     canDismiss: boolean;
                                     canTakeDown: boolean;
                                 }>;
+                                relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
                             }>;
                         };
                         400: Response | {
@@ -31470,7 +31473,9 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                     params: {
                         id: string;
                     };
-                    query: unknown;
+                    query: {
+                        includeRelatedCases?: "true";
+                    };
                     headers: unknown;
                     response: {
                         200: {
@@ -31482,6 +31487,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     canDismiss: boolean;
                                     canTakeDown: boolean;
                                 }>;
+                                relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
                             }>;
                         };
                         400: Response | {
