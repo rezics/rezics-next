@@ -4,7 +4,8 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { AchievementDate, AchievementWindow } from './achievement-date';
-import { achievementSourceLabel, type AchievementMemberRow, type AchievementVisibility } from './contracts';
+import type { AchievementMemberRow, AchievementVisibility } from './contracts';
+import { AchievementEvidenceList } from './notice-proof';
 import { AchievementRequirements } from './requirements';
 
 export type AchievementsPageProps = Readonly<{
@@ -137,18 +138,7 @@ function AchievementRow({
               <div className="grid gap-4 pb-1 text-sm">
                 <div>
                   <h3 className="mb-1 font-medium">Qualifying contributions</h3>
-                  <ul className="grid gap-2">
-                    {row.evidence.map(({ source, reference, occurredAt }) => (
-                      <li key={`${source}:${reference}`}>
-                        <span>{achievementSourceLabel[source]}</span>
-                        <span className="block text-muted-foreground">
-                          <span className="font-mono text-xs [overflow-wrap:anywhere]">{reference}</span>
-                          {' · '}
-                          <AchievementDate value={occurredAt} />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  <AchievementEvidenceList evidence={row.evidence} />
                 </div>
                 {row.corrections.length > 0 && (
                   <div>

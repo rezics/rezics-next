@@ -5,8 +5,10 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { safeParse } from 'valibot';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import {
+  containerLifecycleRecoveryHref,
   createContainerLifecycle,
   lifecycleControlsPresentation,
   offeredActions,
@@ -16,6 +18,11 @@ import {
   type LifecycleState,
 } from './container-lifecycle';
 import { readContainerLifecycle, changeContainerLifecycle, readContainerLifecycleDestination } from './space-actions';
+import {
+  readContainerRecovery,
+  restoreContainerRecovery,
+  readContainerRecoveryDestination,
+} from './container-lifecycle-recovery-actions';
 import { lifecycleCommandSchema } from './container-lifecycle-native';
 import { useCommunityManagementAdmission } from './community-management';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
@@ -42,6 +49,22 @@ function createLiveLifecycleAdapter(csrfToken: string): ContainerLifecycleAdapte
   };
 }
 
+function createRecoveryLifecycleAdapter(expectedReader: string, csrfToken: string): ContainerLifecycleAdapter {
+  const headers = { 'X-CSRF-Token': csrfToken };
+  return {
+    read: (target) => readContainerRecovery({ data: { target, expectedReader }, headers }),
+    change: (intent) => {
+      const command = safeParse(lifecycleCommandSchema, intent);
+      if (!command.success) return Promise.resolve({ kind: 'refused', status: 400, code: 'invalid_request' });
+      return restoreContainerRecovery({ data: { intent: command.output, expectedReader }, headers });
+    },
+    destination: (target, _contextId, restored) =>
+      restored
+        ? readContainerRecoveryDestination({ data: { target, restored, expectedReader }, headers })
+        : Promise.resolve({ kind: 'unavailable' }),
+  };
+}
+
 function readMessage(state: LifecycleState) {
   if (state.read.kind === 'loading') return m.container_lifecycle_loading();
   if (state.read.kind !== 'ready') return m.container_lifecycle_unavailable();
@@ -58,6 +81,7 @@ function readMessage(state: LifecycleState) {
 type ContainerLifecycleControlsProps = {
   target: ContainerTarget;
   title: string;
+  recovery?: boolean;
   adapter?: ContainerLifecycleAdapter;
   onRestriction?: (restriction: 'removed' | 'orphaned') => void;
 };
@@ -94,14 +118,15 @@ function isFocusDestination(element: HTMLElement | null): element is HTMLElement
 function LifecycleControlsView({
   target,
   title,
+  recovery = false,
   adapter,
   caller,
   onRestriction,
 }: ContainerLifecycleControlsProps & { adapter: ContainerLifecycleAdapter; caller: Caller }) {
   const id = useId();
   const control = useMemo(
-    () => createContainerLifecycle(target, adapter, undefined, caller.lifetime),
-    [target.kind, target.id, adapter, caller.lifetime],
+    () => createContainerLifecycle(target, adapter, undefined, caller.lifetime, recovery),
+    [target.kind, target.id, adapter, caller.lifetime, recovery],
   );
   const state = useSyncExternalStore(control.subscribe, control.getSnapshot, control.getSnapshot);
   const reasonBaseline = useRef({ control, value: state.reason });
@@ -323,7 +348,7 @@ function LifecycleControlsView({
             <ContentItemHeading level={2} id={`${id}-heading`} className="text-lg font-semibold">
               {target.kind === 'realm' ? m.container_lifecycle_realm() : m.container_lifecycle_space()}
             </ContentItemHeading>
-            <p className="min-w-0 text-lg font-medium [overflow-wrap:anywhere]">{title}</p>
+            {recovery ? null : <p className="min-w-0 text-lg font-medium [overflow-wrap:anywhere]">{title}</p>}
           </div>
           <div className="min-w-0 space-y-2 rounded-xl border bg-muted/40 p-4">
             <p ref={readStatusRef} tabIndex={-1} role="status" className="text-sm font-medium [overflow-wrap:anywhere]">
@@ -365,8 +390,20 @@ function LifecycleControlsView({
                       {m.container_lifecycle_open()}
                     </a>
                   ) : (
-                    <p className="[overflow-wrap:anywhere]">{m.container_lifecycle_link_unavailable()}</p>
+                    <p className="[overflow-wrap:anywhere]">
+                      {recovery
+                        ? m.container_lifecycle_recovery_link_unavailable()
+                        : m.container_lifecycle_link_unavailable()}
+                    </p>
                   )
+                ) : null}
+                {state.intent?.action === 'remove' ? (
+                  <a
+                    href={containerLifecycleRecoveryHref(getLocale(), target)}
+                    className="inline-flex items-center whitespace-normal font-medium underline underline-offset-4 [overflow-wrap:anywhere]"
+                  >
+                    {m.container_lifecycle_recovery_open()}
+                  </a>
                 ) : null}
               </div>
             ) : null}
@@ -588,8 +625,11 @@ function LifecycleControlsView({
 function DefaultLifecycleControls(props: ContainerLifecycleControlsProps) {
   const caller = useDefaultContainerLifecycleCaller(props.target);
   const adapter = useMemo(
-    () => createLiveLifecycleAdapter(caller.csrfToken ?? ''),
-    [caller.lifetime, caller.csrfToken],
+    () =>
+      props.recovery
+        ? createRecoveryLifecycleAdapter(caller.subject ?? '', caller.csrfToken ?? '')
+        : createLiveLifecycleAdapter(caller.csrfToken ?? ''),
+    [caller.lifetime, caller.csrfToken, caller.subject, props.recovery],
   );
   return <LifecycleControlsView {...props} adapter={adapter} caller={caller} />;
 }

@@ -159,7 +159,21 @@ test('a member shows an approved-post badge until a supporting contribution is w
     };
     expect(await profile()).toEqual([badge]);
     expect(await mountedProfile()).toEqual([badge]);
-    expect(await notices()).toEqual([{ ...badge, id: expect.any(String) }]);
+    const offeredNotices = await notices();
+    const { proofId } = offeredNotices[0];
+    expect(proofId).toMatch(/^[0-9a-f]{64}$/);
+    expect(offeredNotices).toEqual([{ ...badge, id: expect.any(String), version: version.version, proofId }]);
+    const proofPath = `/v1/achievements/notices/${version.key}/proof?${new URLSearchParams({
+      version: String(version.version),
+      proofId,
+    })}`;
+    const expectedProof = { ...badge, version: version.version, evidence: earned.rows[0].evidence };
+    const readProof = async () => {
+      const response = await fixture.call('GET', proofPath);
+      expect(response.status, JSON.stringify(response.value)).toBe(200);
+      return response.value;
+    };
+    expect(await readProof()).toEqual(expectedProof);
     expect(
       await profile((locator, context) => {
         if (locator.eventId === replyEvent.id) throw new Error('Content unavailable');
@@ -181,7 +195,8 @@ test('a member shows an approved-post badge until a supporting contribution is w
     expect(replyRead.status).toBe(404);
     expect(await profile()).toEqual([]);
     expect(await mountedProfile()).toEqual([]);
-    expect(await notices()).toEqual([{ ...badge, id: expect.any(String) }]);
+    expect(await notices()).toEqual(offeredNotices);
+    expect(await readProof()).toEqual(expectedProof);
 
     // Reopening the original events retains their receipts, award, and member's selection.
     expect(await observe(openingEvent)).toEqual({ kind: 'replayed', result: first });
