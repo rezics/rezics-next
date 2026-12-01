@@ -20,8 +20,8 @@ export function ownerPublicationCandidateSQL(route: string, collection: string, 
            ((p.route >> 4),p.job_id,p.job_epoch,p.route,p.collection_id,p.plan_key)
       JOIN semantic.identity_epoch_job j
         ON (j.partition_no,j.job_id,j.epoch)=(s.partition_no,s.job_id,s.job_epoch)
-      JOIN semantic.identity_epoch_control c
-        ON (c.partition_no,c.pending_job,c.pending_epoch)=(s.partition_no,s.job_id,s.job_epoch)
+      JOIN semantic.identity_epoch_control control
+        ON (control.partition_no,control.pending_job,control.pending_epoch)=(s.partition_no,s.job_id,s.job_epoch)
       WHERE p.state='sealed' AND p.version=g.version AND j.state='pending' AND p.account_id=${account}
         AND p.scope='collection-source' AND p.source_identity->>'scope'='private_builtin'
         AND s.owner_id=p.account_id AND s.exhausted AND s.owner_readback->>'generation'=g.generation::text
