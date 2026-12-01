@@ -712,6 +712,9 @@ async function advanceNativePlan(
     });
     return result('unavailable');
   }
+  let initialBasis:
+    | Extract<Awaited<ReturnType<typeof readNativeIdentitySourceBasis>>, { status: 'current' }>
+    | undefined;
   // A foreign ticket already names its retained raw capture. Verify it once under the
   // Source account lock below, where the same transaction can retain the exact claim.
   // Only the same-home path can discover or open a capture before that command.
@@ -750,6 +753,7 @@ async function advanceNativePlan(
       return result(started.status === 'pending' ? 'pending' : 'unavailable');
     }
     if (registeredCapture && !observedBasis.basis.complete) return result('unavailable');
+    initialBasis = observedBasis.basis;
   }
   let retainedClaim = false;
   let plan = await libraryIdentityCommand(pool, l, home, async (tx) => {
@@ -964,8 +968,8 @@ async function advanceNativePlan(
     return noEffect({ projectLabelAssignments });
   });
   if (!current) {
-    const basis = observedBasis.basis;
-    if (!basis.complete) {
+    const basis = initialBasis;
+    if (basis && !basis.complete) {
       const custody = createNativeLibrarySourceCustodyWithWork(pool, l);
       if (basis.frontier.driver === 'done') {
         const finished = await custody.finishCapture({

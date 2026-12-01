@@ -198,7 +198,7 @@ export type IdentityNativeCatalog = Readonly<{
   fence: CommandQueryText;
   noEffectFence: CommandQueryText;
   partition: QueryText;
-  account: CommandQueryText;
+  account: QueryText;
   commit: QueryText;
   savedJob: QueryText;
   libraryTransform: QueryText;

@@ -46,11 +46,11 @@ test('the ordinary planner funds the exact Reylo wire for the Access account loc
   const account = accountShare['~standard'].query;
   const values = account.encode({ route: 0xac10, account_id: '019a1b2c-3d4e-7f00-8a00-ed170e000071' });
   const footprint = libraryIdentityNativeOperationFootprint;
-  const raw = footprint(accountShare.sql, values);
-  expect(raw).toMatchObject({ statements: 1, emptySeeks: 1, nativePoints: 1 });
-  expect(footprint(account.text, values)).toEqual({
-    ...raw,
-    bytes: raw!.bytes + Buffer.byteLength(account.text) - Buffer.byteLength(accountShare.sql),
+  expect(footprint(account.text, values)).toMatchObject({
+    bytes: Buffer.byteLength(account.text) + Buffer.byteLength(JSON.stringify(values)) + 64,
+    statements: 1,
+    emptySeeks: 1,
+    nativePoints: 1,
   });
   expect(footprint(account.text.replace('FOR SHARE', 'FOR UPDATE'), values)).toBeUndefined();
 });
