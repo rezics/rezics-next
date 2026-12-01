@@ -1,3 +1,4 @@
+import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -397,17 +398,16 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
             {m.library_import_confirm()}
           </h2>
           <p className="text-sm text-muted-foreground">{m.library_goodreads_confirm_help()}</p>
-          <ul className="divide-y rounded-md border">
+          <ImportBatchList>
             {confirmation.items.map((item) => (
-              <li key={item.ordinal} className="p-3 [overflow-wrap:anywhere]">
-                <p className="font-medium">{item.title}</p>
+              <ImportBatchItem key={item.ordinal} title={item.title}>
                 <p>
                   {item.edition} · {item.state}
                 </p>
                 <p className="text-sm text-muted-foreground">{m.library_goodreads_edition_id({ id: item.targetId })}</p>
-              </li>
+              </ImportBatchItem>
             ))}
-          </ul>
+          </ImportBatchList>
           <div className="flex flex-wrap gap-2">
             {mustRefresh ? (
               <Button type="button" disabled={busy} onClick={() => read(page?.after ?? null)}>
@@ -431,20 +431,19 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           <h2 ref={stageHeading} tabIndex={-1} className="text-lg font-semibold">
             {m.library_import_results()}
           </h2>
-          <ul className="divide-y rounded-md border">
+          <ImportBatchList>
             {confirmation.items.map((item) => {
               const outcome = outcomes.find((row) => row.ordinal === item.ordinal);
               return (
-                <li key={item.ordinal} className="p-3 [overflow-wrap:anywhere]">
-                  <p className="font-medium">{item.title}</p>
+                <ImportBatchItem key={item.ordinal} title={item.title}>
                   <p>
                     {item.edition} · {item.state}
                   </p>
                   <p>{outcome?.outcome === 'applied' ? m.library_goodreads_applied() : m.library_goodreads_stale()}</p>
-                </li>
+                </ImportBatchItem>
               );
             })}
-          </ul>
+          </ImportBatchList>
           <Button type="button" variant="outline" disabled={busy} onClick={returnToReview}>
             {m.library_anilist_return_review()}
           </Button>

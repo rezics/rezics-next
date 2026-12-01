@@ -7,14 +7,14 @@ source mapping and exact retry.
 
 ## Route and Storybook inventory
 
-| Entry point                 | Mounted composition and Storybook                                                                        | Priority and contract                                                                                                                                                                                                          |
-| --------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/library/import-goodreads` | `GoodreadsImportPage`, Library / Imports / Goodreads Import                                              | First. CSV-only bounded preview, exact Edition and explicit state. Unmatched and retained rows never become writes. The source stays in the visit, with exact in-visit retry and fresh review after conflict.                  |
-| `/library/import-anilist`   | `PersonalAniListImportPage`, Library / Imports / AniList Import and label adoption                       | First. Mature paging and per-page review. Keep source scale, labels and vote consents independent. Keep retained JSON replacement and cleanup.                                                                                 |
-| `/library/import-bangumi`   | `PersonalBangumiImportPage`, Library / Imports / Personal Bangumi Import and label adoption              | First. JSON validation, retained page navigation and provider-specific score and label evidence.                                                                                                                               |
-| `/library/import-mal`       | `PersonalMalImportPage`, Library / Imports / Personal MAL Import and label adoption                      | First. XML browser read, two media kinds, separate consent and independent write/readback. Keep acknowledged and unattempted effects distinguishable.                                                                          |
-| `/library/import-vndb`      | `PersonalVndbImportPage`, Library / Imports / VNDB Import                                                | First for file selection and batch review. The responsive action area, cumulative effects, retained address and current Library return are mature. Keep its offset paging and bounded current Library read.                    |
-| `/imports/review`           | `ProviderQueueJourney`, Imports / Official Review / Review Queue, Review Decisions and Person Comparison | Second. Named Context, current versus proposed values, exact candidate selection, sealed accept/reject and partial results. Person identity review stays in the same visit with independent evidence and publication readback. |
+| Entry point                 | Mounted composition and Storybook                                                                        | Priority and contract                                                                                                                                                                                                                |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/library/import-goodreads` | `GoodreadsImportPage`, Library / Imports / Goodreads Import                                              | First. CSV-only bounded preview, exact Edition and explicit state. Unmatched and retained rows never become writes. The source stays in the visit, with exact in-visit retry and fresh review after conflict.                        |
+| `/library/import-anilist`   | `PersonalAniListImportPage`, Library / Imports / AniList Import and label adoption                       | First. Mature paging and per-page review. Keep source scale, labels and vote consents independent. Keep retained JSON replacement and cleanup.                                                                                       |
+| `/library/import-bangumi`   | `PersonalBangumiImportPage`, Library / Imports / Personal Bangumi Import and label adoption              | First. JSON validation, retained page navigation and provider-specific score and label evidence.                                                                                                                                     |
+| `/library/import-mal`       | `PersonalMalImportPage`, Library / Imports / Personal MAL Import and label adoption                      | First. XML browser read, two media kinds, separate consent and independent write/readback. Keep acknowledged and unattempted effects distinguishable.                                                                                |
+| `/library/import-vndb`      | `PersonalVndbImportPage`, Library / Imports / VNDB Import                                                | First for file selection and batch review. The responsive action area, cumulative effects, retained address and current Library return are mature. Keep its offset paging and bounded current Library read.                          |
+| `/imports/review`           | `ProviderQueueJourney`, Imports / Official Review / Review Queue, Review Decisions and Person Comparison | Second batch. Named Context, current versus proposed values, exact candidate selection, sealed accept/reject and partial results. Person identity review stays in the same visit with independent evidence and publication readback. |
 
 No comparable selection flow is mounted on a separate acquisition route. The official queue is linked from the
 staff workspace. Its correction handoff uses the mounted Subject editor and returns to the exact queue candidate.
@@ -33,6 +33,27 @@ On-demand provider acquisition through the CLI and the catalogue Source reader a
 - `ImportJourney`, `ImportDetails`, `ImportPageNavigation` and `ImportPageReadRecovery` are the existing shared
   stage indicator, evidence disclosure and bounded review navigation. Goodreads, Bangumi, AniList and MAL keep
   their acknowledged predecessor coordinates. VNDB's cumulative offset flow owns its own navigation.
+
+- `ImportBatchList` and `ImportBatchItem` present each sealed choice or result together with its provider-owned
+  outcome, evidence and recovery controls. All five personal journeys and the official queue use the list. The VNDB
+  result identity still includes its distinct effect and review ID. The provider results preserve subject concealment.
+- `ImportComparison` places each named evidence source in its own section within the official queue's statement
+  comparison and the Bangumi/VNDB Person comparison. It keeps source order when the columns stack.
+
+## Focused acceptance handoff
+
+The Goodreads mounted test covers local read failure, replacing the file, two-page review, exact Edition choice and
+retry. The MyAnimeList mounted test covers local read failure and a successful replacement. Follow with the
+mounted AniList, Bangumi, MyAnimeList and VNDB suites and the provider review results and Context-choice suites.
+Check the Goodreads and MyAnimeList page stories at phone390 and desktop1280 for file drop, review focus and
+confirmation and the official Evidence, Partial Results and Person Comparison stories for narrow-screen evidence and
+recovery. Use the same published revision for both threads of evidence.
+
+Before the local memory stop, Goodreads passed 7 tests. A clean baseline at `fb3b7ebcb2989` reproduced the AniList
+score-format control fixture failure, Bangumi expired-evidence fixture failure, MyAnimeList missing
+`progressMeasures` fixture and VNDB Library-return copy assertion. Local Storybook indexed the Goodreads and
+MyAnimeList stories. Browser verification was interrupted before a complete flow. Run the remaining verification
+on the shared Storybook and approved Web runner.
 
 ## Adjacent owners
 
