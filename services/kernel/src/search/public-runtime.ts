@@ -560,9 +560,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return track(async () => {
         const producers = config.discoveryProducers;
         if (!producers || target.prefix !== config.prefix) return;
-        const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, 'preparation');
+        const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, target.generation);
         if (
           !scope ||
+          scope.state === 'retiring' ||
+          scope.state === 'retired' ||
           scope.generation !== target.generation ||
           scope.uuid !== target.uuid ||
           scope.incarnation !== target.incarnation

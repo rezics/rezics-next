@@ -10,6 +10,7 @@ import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT_RESOURCE } from '../../src/semantic/contract/global-context.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
+import type { Release } from '@rezics/definitions';
 import type { WorkClient } from '../../src/work/client.ts';
 import { runAccountIdentityVerification } from './account-identity-publication.ts';
 import { admittedAccess, authenticateAccount } from './admitted-access.ts';
@@ -22,6 +23,7 @@ export async function publishVerifiedAgentFixture(
   accountId: string,
   catalogueSubjectId: string,
   labels: Record<string, string>,
+  release: { digest: string; release: Release } = { digest: bundledDigest, release: bundledRelease },
 ) {
   const reviewer = newId(routeOf(accountId)!);
   await pool.query(
@@ -63,7 +65,7 @@ export async function publishVerifiedAgentFixture(
     idempotencyKey: key,
     digest: createHash('sha256').update(key).digest(),
     item: { type: 'schema:Person', labels },
-    release: { digest: bundledDigest, release: bundledRelease },
+    release,
     deadline: editor.deadline,
     authorization: await accessCommandAuthorization(
       access,
