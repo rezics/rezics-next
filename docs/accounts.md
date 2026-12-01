@@ -579,6 +579,9 @@ edge type. [Private follow counts](private-follow-counts.md) remain manager-only
 list or public-zero fallback; represented source metadata is not count readiness. Global gate ordering and
 `403 platform_closed` remain unchanged. The exact count-only concealment exception needs Root adoption and
 Library/HTTP coordination; this contract does not silently change it to a global 404.
+Follow controls use the shared Kernel Client recognition to distinguish platform closure from target denial.
+The disposable Library outcome fixture initializes its Definitions release through the Definitions owner and checks
+the active digest through the mounted read.
 
 The signed-in Profile toolbar reopens the active account at the current handle resolved from its immutable ID.
 It offers incoming counts for the exact agent Subject only after the native private target read admits it.
