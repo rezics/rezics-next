@@ -16,15 +16,15 @@ const { fromMarkdown, fromPlainText } = await import('@rezics/document');
 const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
 const { StudioController } = await import('../src/studio/controller');
 const { StudioVersions } = await import('../src/studio/revisions');
-const { setLocale } = await import('../src/paraglide/runtime.js');
+const { setAuthoringFixtureLocale } = await import('./helpers/authoring-mount');
 afterAll(async () => {
-  setLocale('en', { reload: false });
+  setAuthoringFixtureLocale('en');
   await dom.restore();
 });
 const ok = <T,>(value: T): StudioResult<T> => ({ ok: true, value });
 
 async function fixture() {
-  setLocale('en', { reload: false });
+  setAuthoringFixtureLocale('en');
   const revision = async (id: string): Promise<StudioRevision> => {
     const body = fromMarkdown(
       '## Shared heading\n\nSaved **structured** text.\n\nThe ending is >!a secret!<.\n\n```ts\nconst saved = true;\n```',
@@ -262,7 +262,7 @@ test('locale and admission replacement retire bodies, consent and coordinates an
       request = f.controller.loadVersions(true);
     });
     await act(async () => {
-      setLocale('fr', { reload: false });
+      setAuthoringFixtureLocale('fr');
       f.root.render(<f.View />);
     });
     expect(signal.aborted).toBe(true);
@@ -280,6 +280,30 @@ test('locale and admission replacement retire bodies, consent and coordinates an
     f.port.isCurrent = () => false;
     await act(async () => f.root.render(<f.View />));
     expect(f.host.textContent).toBe('');
+    expect(f.controller.snapshot().selected?.source.revision).toBe(f.current);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test('a version page resolved before the new locale renders cannot install its metadata', async () => {
+  const f = await fixture();
+  try {
+    let finish!: (value: StudioResult<StudioPage<StudioRevisionHeader>>) => void;
+    f.port.versions = () => new Promise((resolve) => (finish = resolve));
+    let request!: Promise<boolean>;
+    await act(async () => {
+      request = f.controller.loadVersions(true);
+    });
+    await act(async () => {
+      setAuthoringFixtureLocale('fr');
+      finish(ok({ items: [{ exact: f.older.exact, savedAt: f.older.savedAt }], nextCursor: 'late' }));
+      expect(await request).toBe(false);
+    });
+    expect(f.controller.snapshot().versionLocale).toBe('fr');
+    expect(f.controller.snapshot().versions).toBeNull();
+    expect(f.controller.snapshot().historical).toBeNull();
+    expect(f.controller.snapshot().versionNavigation.predecessors).toEqual([]);
     expect(f.controller.snapshot().selected?.source.revision).toBe(f.current);
   } finally {
     await f.dispose();
