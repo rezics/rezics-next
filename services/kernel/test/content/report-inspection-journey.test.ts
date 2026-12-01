@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { fromPlainText } from '@rezics/document';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { globalContextAnchor } from '../../src/semantic/context.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
@@ -11,10 +12,13 @@ import relatedCasesPage from '../../src/content/page-related-report-cases.sql';
 import type { CloudEvent } from '../../src/events/log.ts';
 import {
   createNativeContentSystemWithWriteRateOverrides,
+  nativeGrantor,
+  nativeOperator,
   registerNativeContentAccount,
   type NativeContentSystem,
 } from './support/native-system.ts';
 import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority, seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { installRealmMember, provisionNativeDiscussionBoard } from './support/native-board-host.ts';
 import { observeSql } from './support/sql-observer.ts';
 import type { ContentCredential } from './support/system.ts';
 
@@ -245,32 +249,40 @@ test('related moderation cases cross the queue window under exact current target
     clientId: system.auth.ordinaryClient.id,
     scopes: system.auth.ordinaryScopes,
   });
-  const targetId = await catalogueSubject();
-  const unrelatedId = await catalogueSubject();
-  await seedGovernanceAuthority(
-    system.database.pool,
-    globalContextAnchor.resource.route,
-    globalContextAnchor.resource.id,
-    reporter.actor.accountId,
-    ['report:create'],
-  );
-  await seedGovernanceAuthority(
-    system.database.pool,
-    globalContextAnchor.resource.route,
-    globalContextAnchor.resource.id,
-    moderator.actor.accountId,
-    ['moderation:read_reports'],
-  );
-  for (const subjectId of [targetId, unrelatedId]) {
-    for (const actor of [reporter.actor, moderator.actor]) {
-      await seedGovernanceAuthority(system.database.pool, routeOf(subjectId)!, subjectId, actor.accountId, [
-        'subject:read',
-      ]);
-    }
+  const owner = nativeOperator(system);
+  const board = await provisionNativeDiscussionBoard(system.kernel, owner, {
+    label: 'Related reports',
+    creatorAccountId: owner.actor.accountId,
+    grantor: nativeGrantor(system),
+  });
+  const grant = (target: string, actor: ContentCredential, actions: string[]) =>
+    seedGovernanceAuthority(system.database.pool, routeOf(target)!, target, actor.actor.accountId, actions);
+  for (const actor of [owner, reporter, moderator]) {
+    await installRealmMember(system.database.pool, board.realmId, actor.actor.accountId);
+    await grant(board.id, actor, ['board:read']);
   }
-  async function report(subjectId: string) {
+  await grant(board.id, owner, ['thread:create']);
+  async function thread(title: string) {
+    const created = await call(owner, 'POST', '/v1/threads', {
+      boardId: board.id,
+      title,
+      body: fromPlainText(title),
+      licence: 'MIT',
+      subjectIds: [],
+      visibility: 'published',
+    });
+    expect(created.status).toBe(201);
+    const target = created.body.thread as { id: string; firstPost: { id: string } };
+    await grant(target.id, reporter, ['thread:read', 'report:create']);
+    await grant(target.id, moderator, ['thread:read', 'moderation:read_reports']);
+    for (const actor of [reporter, moderator]) await grant(target.firstPost.id, actor, ['post:read']);
+    return target.id;
+  }
+  const targetId = await thread('Selected report discussion');
+  const unrelatedId = await thread('Unrelated discussion on the same Board');
+  async function report(threadId: string) {
     const created = await call(reporter, 'POST', '/v1/reports', {
-      target: { kind: 'subject', id: subjectId },
+      target: { kind: 'thread', id: threadId },
       reason: 'spam',
       evidence: 'Independent submitted evidence',
     });
@@ -285,7 +297,7 @@ test('related moderation cases cross the queue window under exact current target
   const selectedId = await report(targetId);
   const unrelatedReportId = await report(unrelatedId);
   expect((await call(reporter, 'POST', `/v1/reports/${withdrawnId}:withdraw`)).status).toBe(200);
-  const queue = await call(moderator, 'GET', `/v1/subjects/${targetId}/reports?limit=1`);
+  const queue = await call(moderator, 'GET', `/v1/threads/${targetId}/reports?limit=1&status=pending`);
   expect(queue.status).toBe(200);
   expect(queue.body.reports).toHaveLength(1);
   expect(queue.body.next).toBeString();
@@ -337,7 +349,7 @@ test('related moderation cases cross the queue window under exact current target
       }),
     ]);
     await seedResourceDenial(system.database.pool, routeOf(targetId)!, targetId, moderator.actor.accountId, [
-      'subject:read',
+      'thread:read',
     ]);
   } finally {
     barrier.release();
@@ -347,12 +359,8 @@ test('related moderation cases cross the queue window under exact current target
   expect(await readRelatedReportCases(deps, selectedId, context(moderator))).toBeNull();
   expect((await call(moderator, 'GET', relatedPath)).body.inspection).not.toHaveProperty('relatedCases');
   expect((await readModerationReportReference(deps, selectedId, context(moderator))).value?.id).toBe(selectedId);
-  await seedResourceDenial(
-    system.database.pool,
-    globalContextAnchor.resource.route,
-    globalContextAnchor.resource.id,
-    moderator.actor.accountId,
-    ['moderation:read_reports'],
-  );
+  await seedResourceDenial(system.database.pool, routeOf(targetId)!, targetId, moderator.actor.accountId, [
+    'moderation:read_reports',
+  ]);
   expect((await readModerationReportReference(deps, selectedId, context(moderator))).value).toBeNull();
 }, 60_000);
