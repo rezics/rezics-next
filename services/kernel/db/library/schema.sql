@@ -3436,11 +3436,13 @@ CASE
 END) STORED,
     query_capture_id uuid,
     query_capture_revision bigint,
+    serving_basis jsonb,
     CONSTRAINT canonical_source_generation_basis_check CHECK ((octet_length((basis)::text) <= 4096)),
     CONSTRAINT canonical_source_generation_check CHECK (((logical_owner_id IS NULL) OR ((collection_id = library.everything_source_id(logical_owner_id)) AND (NOT (((basis -> 'authority'::text) ->> 'kind'::text) IS DISTINCT FROM 'private_builtin'::text)) AND (NOT (((basis -> 'authority'::text) ->> 'curatorAccountId'::text) IS DISTINCT FROM (logical_owner_id)::text))))),
     CONSTRAINT canonical_source_generation_check1 CHECK ((((query_capture_id IS NULL) AND (query_capture_revision IS NULL)) OR ((logical_owner_id IS NOT NULL) AND (query_capture_id IS NOT NULL) AND (query_capture_revision IS NOT NULL) AND (query_capture_revision > 0) AND (state = 'complete'::text) AND source_exhausted))),
     CONSTRAINT canonical_source_generation_driver_check CHECK ((driver = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text, 'done'::text]))),
-    CONSTRAINT canonical_source_generation_state_check CHECK ((state = ANY (ARRAY['working'::text, 'complete'::text, 'abandoned'::text])))
+    CONSTRAINT canonical_source_generation_state_check CHECK ((state = ANY (ARRAY['working'::text, 'complete'::text, 'abandoned'::text]))),
+    CONSTRAINT canonical_source_identity_serving_basis CHECK (((serving_basis IS NULL) OR ((octet_length((serving_basis)::text) <= 4096) AND (jsonb_typeof(serving_basis) = 'object'::text) AND (logical_owner_id IS NOT NULL) AND (basis ? 'identityPlan'::text) AND (state = 'complete'::text) AND source_exhausted AND (driver = 'done'::text) AND (query_capture_id IS NOT NULL))))
 );
 
 

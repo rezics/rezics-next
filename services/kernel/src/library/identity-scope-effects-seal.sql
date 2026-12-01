@@ -3,7 +3,9 @@ SELECT c.partition_no AS partition,c.epoch,c.position::text,c.transaction_id::te
 FROM library.identity_scope_seal s
 JOIN library.identity_scope_plan p USING(route,collection_id,plan_key)
 JOIN library.canonical_source_generation g ON (g.route,g.collection_id,g.generation)=(p.route,p.collection_id,p.generation)
- AND g.state='working' AND g.source_exhausted AND g.driver='done' AND g.version=p.version
+ AND g.source_exhausted AND g.driver='done' AND g.version=p.version
+ AND (g.state='working' OR (g.state='complete' AND g.serving_basis IS NOT NULL
+   AND g.query_capture_id=p.capture_id AND g.basis->>'identityPlan'=p.plan_key))
 JOIN semantic.identity_epoch_native_commit c
  ON c.partition_no=(s.route >> 4) AND c.transaction_id=s.transaction_id AND c.xmin=s.xmin
  AND c.purpose='library-private-follow-counts'

@@ -2,8 +2,7 @@ import { foreignIdentityGenerationHoldSQL } from './canonical-source-bounds.ts';
 import pendingSource from '../semantic/identity-scoped-pending-library-plan.sql';
 import labelOriginals from './identity-native-label-originals.sql';
 import ownerPublicationCopiedTicket from './identity-owner-publication-copied-ticket.sql';
-
-export const libraryIdentityLabelReferenceEncoding = 'native-assignment-v1';
+import { libraryIdentityLabelReferenceEncoding } from './identity-native-planner-types.ts';
 
 /** Start from the one working generation and its one plan. Superseded scope history is never scanned. */
 export function ownerPublicationCandidateSQL(route: string, collection: string, account: string): string {

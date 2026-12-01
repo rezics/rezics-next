@@ -27,10 +27,16 @@ import {
   beginCanonicalSourceRepair,
   repairCanonicalSourceStep,
   publishCanonicalSourceRepair,
+  publishForeignIdentityCanonicalSource,
   CANONICAL_SOURCE_WORKFLOW,
   type CanonicalAllowance,
 } from './canonical-source-store.ts';
-import { CANONICAL_SOURCE_REPAIR_STEP, canonicalSourceCallAllowance } from './canonical-source-bounds.ts';
+import {
+  CANONICAL_SOURCE_IDENTITY_PUBLICATION_STEP,
+  CANONICAL_SOURCE_REPAIR_STEP,
+  canonicalSourceCallAllowance,
+} from './canonical-source-bounds.ts';
+import { builtinCollectionId } from './builtin-identity.ts';
 import { advanceScheduledLibraryIdentityOwnerPublication } from './identity-owner-canonical-publication.ts';
 import { ownerPublicationCandidateSQL } from './identity-native-planner-statements.ts';
 import { librarySemanticObservations } from './semantic-observation.ts';
@@ -112,6 +118,20 @@ async function advanceSourceStep(
   }
   const ready = await readCanonicalSourceState(context.pool, call);
   if (ready.state === 'ready') return 'ready';
+  if (
+    input.collectionId === builtinCollectionId(input.accounts[0], { kind: 'everything' }) &&
+    (await publishForeignIdentityCanonicalSource(context.pool, {
+      ...call,
+      basis: observed.basis,
+      allowance: {
+        reservationId: randomUUID(),
+        ...canonicalSourceCallAllowance(CANONICAL_SOURCE_IDENTITY_PUBLICATION_STEP()),
+      },
+    }))
+  ) {
+    const installed = await readCanonicalSourceState(context.pool, call);
+    return installed.state === 'ready' ? 'ready' : 'more';
+  }
   const started = await beginCanonicalSourceRepair(context.pool, { ...call, basis: observed.basis });
   if (started.state !== 'working') return 'unavailable';
   const next = await repairCanonicalSourceStep(context.pool, {
@@ -320,6 +340,11 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
        LEFT JOIN access.account a ON (a.route,a.account_id)=(c.route,c.curator_account_id)
          AND a.state='active' AND NOT a.authn_fenced
          AND (c.builtin_kind IS DISTINCT FROM 'logical_everything' OR publication.pending OR EXISTS (
+           SELECT 1 FROM library.canonical_source_generation serving
+           WHERE (serving.route,serving.collection_id,serving.logical_owner_id)=
+             (c.route,c.collection_id,c.curator_account_id) AND serving.state='working'
+             AND serving.source_exhausted AND serving.driver='done' AND serving.basis ? 'identityPlan'
+         ) OR EXISTS (
            SELECT 1 FROM library.owner_member_support support
            WHERE support.route=c.route AND support.account_id=c.curator_account_id))`,
           [afterRoute, input.collection],

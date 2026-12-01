@@ -13,7 +13,7 @@ WITH published AS MATERIALIZED (
     AND s.generation = $4::bigint AND s.incarnation = $5
     AND capture.identity = $7::jsonb
     AND g.logical_owner_id = s.account_id AND g.state = 'complete' AND g.source_exhausted
-    AND g.basis->>'digest' = $8 AND g.query_capture_id = $9::uuid
+    AND COALESCE(g.serving_basis,g.basis)->>'digest' = $8 AND g.query_capture_id = $9::uuid
     AND g.query_capture_revision = $10::bigint
     AND (capture.capture_id, capture.committed_revision) = (g.query_capture_id, g.query_capture_revision)
 ), suffix AS MATERIALIZED (
