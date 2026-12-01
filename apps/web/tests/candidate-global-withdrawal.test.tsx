@@ -20,13 +20,20 @@ test('confirmed Global concealment retires the draft and session on continuation
   const fixture = candidateFixture('multiple');
   const sessions: Array<string | undefined> = [];
   let concealed = false;
+  let withoutHead = false;
   const transport: CandidateTransport = {
     ...fixture.transport,
     read: async (property, cursor, session, work) => {
       sessions.push(session);
       if (concealed) return { ok: false, reason: 'unavailable', clearPrivate: true };
       const result = await fixture.transport.read(property, cursor, session, work);
-      return result.ok ? { ...result, session: 'private-session' } : result;
+      if (!result.ok) return result;
+      const page = result.page;
+      return {
+        ...result,
+        session: 'private-session',
+        ...(withoutHead && page?.adoption ? { page: { ...page, adoption: { ...page.adoption, head: null } } } : {}),
+      };
     },
   };
   const route = createRootRoute({
@@ -74,12 +81,17 @@ test('confirmed Global concealment retires the draft and session on continuation
     await act(async () => root.render(<RouterProvider router={router} />));
     await click(m.candidate_entry());
     await prepare();
+    await click(m.candidate_adopt());
+    expect(host.textContent).toContain(m.candidate_confirm_head({ head: '1' }));
+    await click(m.candidate_cancel());
     concealed = true;
     await click(m.candidate_more());
     expect(sessions.at(-1)).toBe('private-session');
+    withoutHead = true;
     await recover();
 
     await click(m.candidate_adopt());
+    expect(host.textContent).toContain(m.candidate_confirm_head({ head: '—' }));
     concealed = true;
     await click(m.candidate_adopt());
     expect(sessions.at(-1)).toBe('private-session');
