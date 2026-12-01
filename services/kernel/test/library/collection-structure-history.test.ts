@@ -248,20 +248,43 @@ test('same-home transfer and bounded batch removal journal both Collection sides
   expect(removed.status, await removed.clone().text()).toBe(200);
   const changes = await history(destination.id);
   expect(changes.changes.map((change) => change.operation)).toEqual(['deleted', 'transferred_in']);
+
+  const survivor = await add(source.id, await f.createSubject('game'), 'still retained');
+  const unrelated = await make();
+  const unrelatedMember = await add(unrelated.id, await f.createSubject('game'), 'unrelated history');
+  expect(changes.coverage.hasPrunedGaps).toBe(false);
+
+  // Physical retention must erase the transferred occurrence from both journals.
+  const purged = await f.pool.query(
+    'DELETE FROM library.collection_member WHERE route=$1 AND collection_id=$2 AND member_id=$3',
+    [routeOf(source.id), destination.id, member.id],
+  );
+  expect(purged.rowCount).toBe(1);
+
+  const sourceAfterPurge = await history(source.id);
+  expect(sourceAfterPurge.coverage.hasPrunedGaps).toBe(true);
+  expect(sourceAfterPurge.changes.map((change) => change.occurrenceId)).toEqual([survivor.id]);
+  const destinationAfterPurge = await history(destination.id);
+  expect(destinationAfterPurge.coverage.hasPrunedGaps).toBe(true);
+  expect(destinationAfterPurge.changes).toEqual([]);
+  const unrelatedAfterPurge = await history(unrelated.id);
+  expect(unrelatedAfterPurge.coverage.hasPrunedGaps).toBe(false);
+  expect(unrelatedAfterPurge.changes.map((change) => change.occurrenceId)).toEqual([unrelatedMember.id]);
 });
 
 test('pre-installation coverage is unknown, pruning retires addresses, and public readers get no private history', async () => {
   const collection = await make();
-  const subjectId = await f.createSubject('game');
-  const member = await add(collection.id, subjectId, 'private note');
+  await add(collection.id, await f.createSubject('game'), 'private note');
   await f.pool.query('DELETE FROM library.collection_structure_history_head WHERE route=$1 AND collection_id=$2', [
     routeOf(collection.id),
     collection.id,
   ]);
-  await add(collection.id, await f.createSubject('game'), 'after tracking gap');
+  const member = await add(collection.id, await f.createSubject('game'), 'after tracking gap');
   const page = await history(collection.id);
   expect(page.coverage.historyBeforeTracking).toBe('unknown_before_installation');
-  const selected = page.changes.find((change) => change.occurrenceId === member.id)!;
+  expect(page.changes).toHaveLength(1);
+  const selected = page.changes[0]!;
+  expect(selected.occurrenceId).toBe(member.id);
 
   await withConnection(f.pool, async (client) => {
     await client.query('BEGIN');
