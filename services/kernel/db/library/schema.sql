@@ -5264,10 +5264,12 @@ CREATE TABLE library.identity_epoch_directory_sealed_first_apply (
     positive_ticket_transaction_id uuid CONSTRAINT identity_epoch_directory_se_positive_ticket_transactio_not_null NOT NULL,
     digest text NOT NULL,
     transaction_id uuid CONSTRAINT identity_epoch_directory_sealed_first_a_transaction_id_not_null NOT NULL,
+    owner_winner_digest text,
     CONSTRAINT identity_epoch_directory_sealed_first_apply_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
     CONSTRAINT identity_epoch_directory_sealed_first_apply_digest_check CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT identity_epoch_directory_sealed_first_apply_job_epoch_check CHECK ((job_epoch > 0)),
-    CONSTRAINT identity_epoch_directory_sealed_first_apply_sequence_check CHECK ((sequence > 0))
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_first_apply_owner_winner_check CHECK ((owner_winner_digest ~ '^[0-9a-f]{64}$'::text))
 );
 
 
@@ -5384,6 +5386,8 @@ CREATE TABLE library.identity_epoch_foreign_consumed_ticket (
     driver_manifest_digest text CONSTRAINT identity_epoch_foreign_consumed_driver_manifest_digest_not_null NOT NULL,
     transaction_id uuid NOT NULL,
     source_ready jsonb NOT NULL,
+    owner_winner jsonb,
+    CONSTRAINT identity_epoch_consumed_owner_winner_check CHECK (((owner_winner IS NULL) OR COALESCE(((octet_length((owner_winner)::text) <= 256) AND (owner_winner = jsonb_build_object('state', 'matched', 'version', 1, 'rawDigest', (owner_winner ->> 'rawDigest'::text), 'digest', (owner_winner ->> 'digest'::text))) AND ((owner_winner ->> 'rawDigest'::text) ~ '^[0-9a-f]{64}$'::text) AND ((owner_winner ->> 'digest'::text) ~ '^[0-9a-f]{64}$'::text)), false))),
     CONSTRAINT identity_epoch_foreign_consumed_ti_driver_manifest_digest_check CHECK ((driver_manifest_digest ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT identity_epoch_foreign_consumed_ticket_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
     CONSTRAINT identity_epoch_foreign_consumed_ticket_job_epoch_check CHECK ((job_epoch > 0)),

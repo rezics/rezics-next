@@ -26,6 +26,7 @@ import {
 import { deadlineOf, libraryIdentityFootprint } from './identity-native-planner-work.ts';
 import type { LibraryScopeEffectsKey } from './identity-scope-effects.ts';
 import { readForeignLibraryCanonicalReadiness } from './identity-foreign-canonical-readiness.ts';
+import type { OwnerWinnerSeal } from './identity-owner-winner-seal.ts';
 import prefix from './identity-epoch-foreign-consumed-prefix.sql';
 import copiedTicket from './identity-epoch-foreign-consumed-copy.sql';
 import find from './identity-epoch-foreign-consumed-ticket-find.sql';
@@ -59,6 +60,7 @@ type StoredTicket = {
   source_ready: ReceiptJSON;
   seal_digest: string;
   driver_manifest_digest: string;
+  owner_winner: OwnerWinnerSeal | null;
   epoch: number | null;
   position: string | null;
   transaction_id: string | null;
@@ -69,7 +71,7 @@ const ticketCosts = new Map<string, readonly [number, number]>([
   [lock, [1, 256]],
   [copiedTicket.sql, [4, 256]],
   [roleReceipt.sql, [8, 7168]],
-  [find.sql, [4, 1024]],
+  [find.sql, [4, 1280]],
   [prefix.sql, [3, 256]],
   [insert.sql, [6, 256]],
 ]);
@@ -187,7 +189,8 @@ export async function consumeForeignLibraryAdmissionTicket(
           prior.seal_digest !== sealDigest ||
           prior.driver_manifest_digest !== manifestDigest ||
           !equalLibraryIdentityValue(prior.source_finish, closure.finish) ||
-          !equalLibraryIdentityValue(prior.source_ready, readiness.ready)
+          !equalLibraryIdentityValue(prior.source_ready, readiness.ready) ||
+          (prior.owner_winner !== null && !equalLibraryIdentityValue(prior.owner_winner, readiness.ownerWinner))
         )
           return noEffect(null);
         return noEffect({
@@ -215,6 +218,7 @@ export async function consumeForeignLibraryAdmissionTicket(
           sealDigest,
           manifestDigest,
           id,
+          readiness.ownerWinner ? json(readiness.ownerWinner) : null,
         ]);
         if (written.rowCount !== 1) throw new Error('Foreign Library ticket custody lost its native commit');
       });

@@ -157,6 +157,7 @@ export async function readLibraryAdmittedDirectorySealedFirstApply(tx: Pick<Pool
       generation: input.generation,
       sequence: head.sequence,
       digest: head.digest,
+      ownerWinnerDigest: head.owner_winner_digest,
       native: {
         partition: directory.native.partition,
         transactionId: head.transaction_id,
@@ -165,7 +166,9 @@ export async function readLibraryAdmittedDirectorySealedFirstApply(tx: Pick<Pool
       },
     });
   }
-  return prefixes.length ? { directory, prefixes } : null;
+  return prefixes.length
+    ? { directory, prefixes, ownerWinnerQualified: prefixes.every((prefix) => prefix.ownerWinnerDigest !== null) }
+    : null;
 }
 
 type TicketSelection = LibraryDirectoryTicketTurn['selection'];

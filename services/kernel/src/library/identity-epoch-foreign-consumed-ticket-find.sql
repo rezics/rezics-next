@@ -1,7 +1,7 @@
 WITH input AS NOT MATERIALIZED (
   SELECT $1::integer AS home,$2::uuid AS job_id,$3::bigint AS job_epoch,$4::uuid AS generation,$5::bigint AS sequence
 )
-SELECT r.copy_transaction_id,r.source_finish,r.source_ready,r.seal_digest,r.driver_manifest_digest,
+SELECT r.copy_transaction_id,r.source_finish,r.source_ready,r.seal_digest,r.driver_manifest_digest,r.owner_winner,
        n.epoch,n.position::text,n.transaction_id,p.partition_no IS NOT NULL AS proven
 FROM input i
 LEFT JOIN library.identity_epoch_foreign_consumed_ticket r
