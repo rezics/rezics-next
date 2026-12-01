@@ -1,4 +1,3 @@
-import { selectTrigger, chooseSelect } from './support/select';
 import { publicCollectionDiscoveryQueryOptions } from '../src/library/public-collection-discovery/query';
 import { renderPublicCollection } from '../src/search/public-collection-directory/presentation';
 import { afterAll, expect, mock, test } from 'bun:test';
@@ -471,7 +470,9 @@ test('committing directory filters replaces the cursor and sends the complete se
     (form.elements.namedItem('presentationKind') as HTMLInputElement).value = 'schema:Book';
     (form.elements.namedItem('curator') as HTMLInputElement).value = '00000003-0000-7000-8000-000000000003';
     (form.elements.namedItem('subject') as HTMLInputElement).value = '00000004-0000-7000-8000-000000000004';
-    await chooseSelect(selectTrigger(form), 'recent');
+    const order = form.elements.namedItem('order') as HTMLInputElement;
+    expect(order.value).toBe('popular');
+    order.value = 'recent';
     expect(readCalls).toEqual(['old-window']);
     await act(async () => {
       form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
