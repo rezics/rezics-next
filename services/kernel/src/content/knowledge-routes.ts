@@ -1,4 +1,5 @@
 import { readKnowledgeBacklinks } from './knowledge-backlinks.ts';
+import { readKnowledgePublicationPreview } from './knowledge-publication-preview.ts';
 import { changeKnowledgeLifecycle, readKnowledgeLifecycle } from './knowledge-lifecycle.ts';
 import { readKnowledgeNotebookTrash } from './knowledge-trash.ts';
 import { copyKnowledgeDocument, exportKnowledgeDocument, serializeKnowledgeExport } from './knowledge-transfer.ts';
@@ -78,6 +79,8 @@ import {
   KnowledgePlacementMoveSchema,
   KnowledgePrivateDocumentSchema,
   KnowledgePublicationSchema,
+  KnowledgePublicationPreviewQuerySchema,
+  KnowledgePublicationPreviewSchema,
   KnowledgePublicDocumentSchema,
   KnowledgeStructureHistorySchema,
 } from './knowledge-schemas.ts';
@@ -513,6 +516,41 @@ export function knowledgeRoutes(app: ReturnType<typeof hostedChapterRoutes>, dep
         );
         for (const anchor of result.anchors) session.record(sessionComponent(anchor));
         set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .get(
+      '/v1/accounts/:accountId/knowledge/notebooks/:notebookId/documents/:documentId/publication-preview',
+      {
+        params: privateParams(),
+        query: strictContentSchema(KnowledgePublicationPreviewQuerySchema),
+        response: {
+          200: withHeaders(strictContentSchema(KnowledgePublicationPreviewSchema()), responseHeaders),
+          ...failures(),
+        },
+        detail: {
+          operationId: 'knowledge_document.publication_preview',
+          'x-exposure': 'public',
+          'x-action': 'account:update',
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { accountId, notebookId, documentId }, query, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            readKnowledgePublicationPreview(
+              deps,
+              accountId,
+              notebookId,
+              documentId,
+              { ...query, expectedPublicationId: query.expectedPublicationId ?? null },
+              { actor, deadline: job.deadline },
+            ),
+          ),
+        );
+        for (const anchor of result.anchors) session.record(sessionComponent(anchor));
         return result.value;
       },
     )

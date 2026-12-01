@@ -5,6 +5,7 @@ import { fromPlainText, normalizeDocument } from '@rezics/document';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { createNativeContentSystemWithWriteRateOverrides } from './native-system.ts';
+import { reviewKnowledgeSelection, type KnowledgePublicationSelection } from './knowledge-publication.ts';
 
 export type PublicationPost = {
   id: string;
@@ -157,6 +158,23 @@ export async function postPublicationFixture() {
     expect(result.status, JSON.stringify(result.value)).toBe(status);
     return result.value;
   }
+  const reviewKnowledgePublication = (notebookId: string, documentId: string, input: KnowledgePublicationSelection) =>
+    reviewKnowledgeSelection(
+      (path) => call('GET', path),
+      { accountId: author.actor.accountId, notebookId, documentId },
+      input,
+    );
+  async function selectKnowledgePublication(
+    notebookId: string,
+    documentId: string,
+    input: KnowledgePublicationSelection,
+  ) {
+    return command(
+      `/v1/knowledge/documents/${documentId}/publication:select`,
+      await reviewKnowledgePublication(notebookId, documentId, input),
+      200,
+    );
+  }
   try {
     await bootstrapRelease(pool, bundledRelease);
     const { subject: scheme } = await command('/v1/subjects', {
@@ -239,6 +257,8 @@ export async function postPublicationFixture() {
       realm,
       call,
       command,
+      reviewKnowledgePublication,
+      selectKnowledgePublication,
       thread,
       reply,
       revise,

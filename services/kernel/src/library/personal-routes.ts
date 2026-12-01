@@ -16,7 +16,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
-import type { Access, Actor } from '../request/access.ts';
+import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import { languageRanges } from '../semantic/language.ts';
@@ -32,7 +32,7 @@ import {
 } from './entry-annotation-correction.ts';
 import { CopyConflictError, CopyInvalidError, COPY_CONDITION_CHOICES } from './contract/index.ts';
 import { createCopyCommands } from './copies.ts';
-import { createLoanCommands, loanPeopleDisplay } from './loan-commands.ts';
+import { createLoanCommands, loanPeopleDisplay, type LoanPageItem } from './loan-commands.ts';
 import { loanDueBoundary, type LoanDueBoundary, LoanInvalidError } from './loan-date.ts';
 import { withLoanHttpWork, type LoanHttpOperation, type LoanHttpWorkOwner } from './loan-operation-bounds.ts';
 import { LoanConflictError, LoanNotFoundError, loanState, type Loan } from './loan-model.ts';
@@ -711,6 +711,9 @@ const loanBoundaryResponse = t.Object(
   { calendar: t.Literal('gregorian'), zone: t.Literal('UTC'), today: t.String() },
   closed,
 );
+function loanItemResponse() {
+  return memoizedValue(loanItemResponse, () => t.Object({ loan: loanResponse, copy: loanCopyResponse() }, closed));
+}
 function loanListResponse() {
   return memoizedValue(loanListResponse, () =>
     t.Object(
@@ -718,7 +721,7 @@ function loanListResponse() {
         filter: t.Union([t.Literal('open'), t.Literal('history')]),
         boundary: loanBoundaryResponse,
         generation: t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
-        items: t.Array(t.Object({ loan: loanResponse, copy: loanCopyResponse() }, closed), { maxItems: 100 }),
+        items: t.Array(loanItemResponse(), { maxItems: 100 }),
         nextCursor: nullable,
       },
       closed,
@@ -1000,11 +1003,12 @@ function loanView(
   people: ReadonlyMap<string, string | null>,
   copyAvailable = true,
   voidAction?: LoanResponse['actions']['void'],
+  canEdit = true,
 ): LoanResponse {
   const state = loanState(loan, boundary);
   const reason: LoanResponse['actions']['extend']['reason'] =
     state === 'returned' || state === 'voided' ? state : copyAvailable ? null : 'copy_unavailable';
-  const action: LoanResponse['actions']['extend'] = { allowed: reason === null, reason };
+  const action: LoanResponse['actions']['extend'] = { allowed: canEdit && reason === null, reason };
   const counterparty =
     loan.counterparty.kind === 'name'
       ? { kind: 'name' as const, name: loan.counterparty.name }
@@ -1060,6 +1064,61 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
       Object.freeze({ operation, actor, request, deadline, input, workerAllowance: 0 as const }),
       dispatch,
     );
+  const presentLoanItems = async ({
+    owner,
+    items,
+    boundary,
+    request,
+    deadline,
+    revalidate,
+    canEdit = true,
+  }: {
+    owner: AccountActor;
+    items: readonly LoanPageItem[];
+    boundary: LoanDueBoundary;
+    request: Request;
+    deadline: number;
+    revalidate: () => Promise<void>;
+    canEdit?: boolean;
+  }) => {
+    const languages = languageRanges(request.headers.get('accept-language'));
+    const personIds = items.flatMap((item) =>
+      item.loan.counterparty.kind === 'person' ? [item.loan.counterparty.personId] : [],
+    );
+    const people = await loanPeopleDisplay(config(), owner, personIds, deadline, languages);
+    const selectedCopies = items.flatMap((item) =>
+      item.copy.subjectId === null ? [] : [{ id: item.loan.id, subjectId: item.copy.subjectId }],
+    );
+    const contexts = await attachCopyListContext({ ...config(), actor: owner, deadline }, selectedCopies, {
+      languages,
+      revalidate,
+    });
+    if (!selectedCopies.length) await revalidate();
+    const contextByLoan = new Map(contexts.map((context) => [context.id, context]));
+    return items.map((item) => {
+      const context = contextByLoan.get(item.loan.id);
+      return {
+        loan: loanView(
+          item.loan,
+          boundary,
+          people,
+          item.actions.extend.allowed,
+          owner.scopes.includes('copy:update') ? item.actions.void : undefined,
+          canEdit,
+        ),
+        copy: {
+          state: item.copy.state,
+          id: item.copy.id,
+          revision: item.copy.revision,
+          kind: item.copy.kind,
+          status: item.copy.status,
+          context: context
+            ? copyListContextView(context.context)
+            : { state: item.copy.subjectId === null ? ('missing' as const) : ('unavailable' as const) },
+        },
+      };
+    });
+  };
   const follows = () => createFollowCommands(config());
   const shelves = (operation: keyof ShelfReads) => {
     if (!dependencies.shelves) throw new ShelfContractNotImplementedError(operation);
@@ -2034,49 +2093,18 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           const revalidate = () => admission.run('normal', job, () => command(revalidatePage));
           const assertCurrentOwner = () =>
             admission.run('normal', job, () => command(() => loans().assertCurrentOwner(actor, job.deadline)));
-          const languages = languageRanges(request.headers.get('accept-language'));
-          const personIds = page.items.flatMap((item) =>
-            item.loan.counterparty.kind === 'person' ? [item.loan.counterparty.personId] : [],
-          );
-          const people = await loanPeopleDisplay(config(), actor, personIds, job.deadline, languages);
-          const selectedCopies = page.items.flatMap((item) =>
-            item.copy.subjectId === null ? [] : [{ id: item.loan.id, subjectId: item.copy.subjectId }],
-          );
-          const contexts = await attachCopyListContext({ ...config(), actor, deadline: job.deadline }, selectedCopies, {
-            languages,
-            revalidate,
-          });
-          if (!selectedCopies.length) await revalidate();
-          const contextByLoan = new Map(contexts.map((context) => [context.id, context]));
           const response = {
             filter: page.filter,
             boundary: page.boundary,
             generation: page.generation,
             nextCursor: page.nextCursor,
-            items: page.items.map((item) => {
-              const context = contextByLoan.get(item.loan.id);
-              const copy = {
-                state: item.copy.state,
-                id: item.copy.id,
-                revision: item.copy.revision,
-                kind: item.copy.kind,
-                status: item.copy.status,
-                context: context
-                  ? copyListContextView(context.context)
-                  : {
-                      state: item.copy.subjectId === null ? ('missing' as const) : ('unavailable' as const),
-                    },
-              };
-              return {
-                loan: loanView(
-                  item.loan,
-                  page.boundary,
-                  people,
-                  item.actions.extend.allowed,
-                  owner.scopes.includes('copy:update') ? item.actions.void : undefined,
-                ),
-                copy,
-              };
+            items: await presentLoanItems({
+              owner,
+              items: page.items,
+              boundary: page.boundary,
+              request,
+              deadline: job.deadline,
+              revalidate,
             }),
           };
           await assertCurrentOwner();
@@ -2117,6 +2145,43 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
                 )
               : new Map<string, string | null>();
           return { loan: loanView(result.value, boundary, people), boundary };
+        });
+      },
+    )
+    .get(
+      '/v1/copy-loans/:loanId',
+      {
+        params: t.Object({ loanId: id }),
+        query: t.Object({}, closed),
+        response: {
+          200: t.Object({ item: loanItemResponse(), boundary: loanBoundaryResponse }, closed),
+          400: problemSchema('invalid_request'),
+          401: failures()[401],
+          403: failures()[403],
+          404: failures()[404],
+          409: problemSchema('conflict'),
+          503: loanWriteFailures()[503],
+        },
+        detail: { ...detail('copy_loan.get', 'copy:list'), 'x-private-response': true },
+      },
+      async ({ actor, params, admission, job, request, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        point(actor, params.loanId, 'copy:list');
+        const owner = account(actor);
+        return loanRequest('get', actor, request, job.deadline, params, async () => {
+          const { item, boundary, revalidate } = await admission.run('normal', job, () =>
+            command(() => loans().readLoanWithObservation(actor, params.loanId, job.deadline), 'not_found'),
+          );
+          const [presented] = await presentLoanItems({
+            owner,
+            items: [item],
+            boundary,
+            request,
+            deadline: job.deadline,
+            revalidate: () => admission.run('normal', job, () => command(revalidate, 'not_found')),
+            canEdit: owner.scopes.includes('copy:update'),
+          });
+          return { item: presented!, boundary };
         });
       },
     )

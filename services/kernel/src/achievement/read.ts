@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { readNativeAccountStates } from '../access/account-authority.ts';
 import { partitionOf, routeOf } from '../route/contract.ts';
@@ -25,11 +26,14 @@ import memberCorrections from './member-corrections.sql';
 import profilePage from './profile-page.sql';
 import profilePublicationProof from './profile-publication-proof.sql';
 import noticePage from './notice-page.sql';
+import noticeProofAward from './notice-proof-award.sql';
 import visibilitySet from './visibility-set.sql';
 import awardRead from './award-read.sql';
 
 export type AchievementBadge = { key: string; title: string; description: string; earnedAt: string };
-export type AchievementNotice = AchievementBadge & { id: string };
+type AchievementNoticeTarget = { key: string; version: number; proofId: string };
+export type AchievementNotice = AchievementBadge & AchievementNoticeTarget & { id: string };
+type AchievementEvidenceReference = { source: AchievementSource; reference: string; occurredAt: string };
 export type AchievementProfilePublicationReader = (
   locator: AchievementPostPublicationLocator,
   context: Readonly<{ deadline: number }>,
@@ -60,10 +64,18 @@ export type AchievementMemberRow = Omit<AchievementBadge, 'earnedAt'> & {
     | {
         state: 'earned' | 'revoked';
         earnedAt: string;
-        evidence: { source: AchievementSource; reference: string; occurredAt: string }[];
+        evidence: AchievementEvidenceReference[];
         corrections: { status: 'revoked' | 'restored'; reason: string; occurredAt: string }[];
       }
   );
+
+function evidenceReferences(rows: Awaited<ReturnType<typeof memberProof.run>>): AchievementEvidenceReference[] {
+  return rows.map((item) => ({
+    ...item,
+    source: item.source as AchievementSource,
+    occurredAt: achievementTimestamp(item.occurredAt),
+  }));
+}
 
 export async function readMemberAchievements(pool: Pool, accountId: string, after?: string, deadline?: number) {
   if (after !== undefined && !/^[a-z][a-z0-9-]{0,47}$/.test(after)) {
@@ -138,11 +150,7 @@ export async function readMemberAchievements(pool: Pool, accountId: string, afte
           ...base,
           state: revoked ? 'revoked' : 'earned',
           earnedAt,
-          evidence: evidence.map((item) => ({
-            ...item,
-            source: item.source as AchievementSource,
-            occurredAt: achievementTimestamp(item.occurredAt),
-          })),
+          evidence: evidenceReferences(evidence),
           corrections: corrections.map((item) => ({
             status: item.revoked ? 'revoked' : 'restored',
             reason: item.operatorId && currentOperators.has(item.operatorId) ? item.reason : removedCorrectionReason,
@@ -230,9 +238,44 @@ export async function readAchievementProfile(
     .map((row) => ({ ...row, earnedAt: achievementTimestamp(row.earnedAt) }));
 }
 
+function noticeProofId(accountId: string, key: string, version: number, triggerId: string): string {
+  return createHash('sha256').update(`achievement-inbox/v1:${accountId}:${key}:${version}:${triggerId}`).digest('hex');
+}
+
 export async function readAchievementNotices(pool: Pool, accountId: string): Promise<AchievementNotice[]> {
   const rows = await noticePage.run(pool, { account_id: accountId, items: ACHIEVEMENT_PAGE_SIZE });
-  return rows.map((row) => ({ ...row, earnedAt: achievementTimestamp(row.earnedAt) }));
+  return rows.map(({ triggerId, ...row }) => ({
+    ...row,
+    earnedAt: achievementTimestamp(row.earnedAt),
+    proofId: noticeProofId(accountId, row.key, row.version, triggerId),
+  }));
+}
+
+export async function readAchievementNoticeProof(
+  pool: Pool,
+  accountId: string,
+  { key, version, proofId }: AchievementNoticeTarget,
+  deadline?: number,
+) {
+  return readAchievementSnapshot(
+    pool,
+    async (client) => {
+      const address = { account_id: accountId, key };
+      const award = await noticeProofAward.run(client, { ...address, version });
+      if (!award || noticeProofId(accountId, key, version, award.triggerId) !== proofId) return null;
+      const { title, description, earnedAt } = award;
+      const evidence = await memberProof.run(client, address);
+      return {
+        key,
+        version,
+        title,
+        description,
+        earnedAt: achievementTimestamp(earnedAt),
+        evidence: evidenceReferences(evidence),
+      };
+    },
+    deadline,
+  );
 }
 
 /** Exact self-read for callers that already checked current private trial admission. */

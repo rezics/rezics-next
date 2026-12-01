@@ -123,15 +123,11 @@ test('owners reload paged notebooks and current outlines, then review publicatio
   const initialRead = await fixture.call('GET', privatePath);
   expect(initialRead.status).toBe(200);
   expect(initialRead.value.document.publicationId).toBeNull();
-  const firstSelection = await fixture.command(
-    `/v1/knowledge/documents/${selected.documentId}/publication:select`,
-    {
-      expectedHeadRevisionId: initialRead.value.document.revisionId,
-      expectedPublicationId: initialRead.value.document.publicationId,
-      revisionId: initialRead.value.document.revisionId,
-    },
-    200,
-  );
+  const firstSelection = await fixture.selectKnowledgePublication(notebook.notebookId, selected.documentId, {
+    expectedHeadRevisionId: initialRead.value.document.revisionId,
+    expectedPublicationId: initialRead.value.document.publicationId,
+    revisionId: initialRead.value.document.revisionId,
+  });
   const selectedRead = await fixture.call('GET', privatePath);
   expect(selectedRead.value.document.publicationId).toBe(firstSelection.publicationId);
   const firstPublicRead = await fixture.call('GET', `/v1/knowledge/documents/${selected.documentId}`, undefined, {
@@ -148,15 +144,11 @@ test('owners reload paged notebooks and current outlines, then review publicatio
   const draftRead = await fixture.call('GET', privatePath);
   expect(draftRead.value.document.revisionId).toBe(revised.revisionId);
   expect(draftRead.value.document.publicationId).toBe(firstSelection.publicationId);
-  const replacement = await fixture.command(
-    `/v1/knowledge/documents/${selected.documentId}/publication:select`,
-    {
-      expectedHeadRevisionId: draftRead.value.document.revisionId,
-      expectedPublicationId: draftRead.value.document.publicationId,
-      revisionId: draftRead.value.document.revisionId,
-    },
-    200,
-  );
+  const replacement = await fixture.selectKnowledgePublication(notebook.notebookId, selected.documentId, {
+    expectedHeadRevisionId: draftRead.value.document.revisionId,
+    expectedPublicationId: draftRead.value.document.publicationId,
+    revisionId: draftRead.value.document.revisionId,
+  });
   const replacementRead = await fixture.call('GET', privatePath);
   expect(replacementRead.value.document.publicationId).toBe(replacement.publicationId);
   expect(replacementRead.value.document.publicationId).not.toBe(firstSelection.publicationId);

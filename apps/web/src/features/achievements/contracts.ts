@@ -19,15 +19,47 @@ export type AchievementBadge = Readonly<{
   earnedAt: string;
 }>;
 
-export type AchievementUnlockNotice = AchievementBadge & Readonly<{ id: string }>;
+export type AchievementUnlockNotice = AchievementBadge & Readonly<{ id: string; version: number; proofId: string }>;
+
+export type AchievementNoticeProofTarget = Readonly<{ key: string; version: string; proofId: string }>;
+
+const definitionKey = /^[a-z][a-z0-9-]{0,47}(?![\s\S])/;
+const definitionVersion = /^[1-9][0-9]{0,9}(?![\s\S])/;
+const noticeProofId = /^[0-9a-f]{64}(?![\s\S])/;
+
+function isDefinitionVersion(value: unknown): value is string {
+  return typeof value === 'string' && definitionVersion.test(value) && Number(value) <= 2_147_483_647;
+}
+
+export function isAchievementNoticeProofTarget(value: unknown): value is AchievementNoticeProofTarget {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const { key, version, proofId } = value as Record<string, unknown>;
+  return (
+    typeof key === 'string' &&
+    definitionKey.test(key) &&
+    isDefinitionVersion(version) &&
+    typeof proofId === 'string' &&
+    noticeProofId.test(proofId)
+  );
+}
+
+export function achievementNoticeProofSearch(search: Record<string, unknown>): Partial<AchievementNoticeProofTarget> {
+  const { key, version, proofId } = search;
+  if (key === undefined && version === undefined && proofId === undefined) return {};
+  const target = { key, version: typeof version === 'number' ? String(version) : version, proofId };
+  return isAchievementNoticeProofTarget(target) ? target : { proofId: '' };
+}
 
 export type AchievementVisibility = Readonly<{ key: string; profile: boolean; inbox: boolean }>;
 
-type AchievementEvidence = Readonly<{
+export type AchievementEvidence = Readonly<{
   source: AchievementSource;
   reference: string;
   occurredAt: string;
 }>;
+
+export type AchievementNoticeProof = AchievementBadge &
+  Readonly<{ version: number; evidence: readonly AchievementEvidence[] }>;
 
 export type AchievementCorrection = Readonly<{
   status: 'revoked' | 'restored';
@@ -92,22 +124,15 @@ export type AchievementVersionComparisonInput = Readonly<{
   toVersion: string;
 }>;
 
-const comparisonKey = /^[a-z][a-z0-9-]{0,47}(?![\s\S])/;
-const comparisonVersion = /^[1-9][0-9]{0,9}(?![\s\S])/;
-
 export function isAchievementVersionComparisonInput(value: unknown): value is AchievementVersionComparisonInput {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   if (Object.keys(value).sort().join(',') !== 'fromVersion,key,toVersion') return false;
   const { key, fromVersion, toVersion } = value as Record<string, unknown>;
   return (
     typeof key === 'string' &&
-    comparisonKey.test(key) &&
-    typeof fromVersion === 'string' &&
-    comparisonVersion.test(fromVersion) &&
-    Number(fromVersion) <= 2_147_483_647 &&
-    typeof toVersion === 'string' &&
-    comparisonVersion.test(toVersion) &&
-    Number(toVersion) <= 2_147_483_647 &&
+    definitionKey.test(key) &&
+    isDefinitionVersion(fromVersion) &&
+    isDefinitionVersion(toVersion) &&
     fromVersion !== toVersion
   );
 }

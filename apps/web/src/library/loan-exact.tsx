@@ -1,0 +1,159 @@
+import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
+import { SessionRecoveryPage } from '../session';
+import { PageHeading } from '../shell/page-heading';
+import { useSession } from './application';
+import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
+import { LoanControls } from './loan-controls';
+import { LoanFacts, LoanIdentity } from './loan-reading';
+import { readExactLoanCurrent } from './loans-actions';
+import { loanAddressId } from './loans-query';
+import { useManagementCurrentOrigin } from './management-current-origin';
+
+const operations = ['copy.list', 'copy.update'] as const;
+const subscribe = () => () => {};
+type ExactLoanReadResult = Awaited<ReturnType<typeof readExactLoanCurrent>>['result'];
+
+export function ExactLoanCurrent({ id, locale }: { id: string; locale: Locale }) {
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  const session = useSession();
+  const { value } = useLibraryWorkspaceAdmission(operations);
+  const subject = value.subject;
+  const loanId = loanAddressId(id);
+  const origin = useManagementCurrentOrigin(subject, JSON.stringify([id, locale]), 'copy.list', hydrated, operations);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const allowed = hydrated && value.allowed[0] === true && !!subject && origin.isCurrent();
+
+  if (hydrated && session.state === 'unavailable')
+    return <SessionRecoveryPage pathname={`/${locale}/library/loans/${encodeURIComponent(id)}`} locale={locale} />;
+
+  return (
+    <section className="max-w-4xl space-y-4">
+      <Link
+        to="/library/loans"
+        preload={false}
+        className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+      >
+        {m.library_copy_exact_back_to_loans()}
+      </Link>
+      <PageHeading ref={heading} tabIndex={-1}>
+        {m.library_loan_exact_heading()}
+      </PageHeading>
+      {!loanId ? (
+        <p role="alert">{m.library_loan_exact_invalid()}</p>
+      ) : allowed ? (
+        <ExactLoanRead
+          key={`${origin.id}:${value.dispatch[0]}`}
+          loanId={loanId}
+          locale={locale}
+          subject={subject}
+          origin={origin}
+          focusResult={() => heading.current?.focus()}
+        />
+      ) : (
+        <p role="status">
+          {!hydrated || session.state === 'unknown'
+            ? m.library_loan_exact_loading()
+            : session.state === 'signed-out'
+              ? m.library_sign_in()
+              : m.library_loan_exact_forbidden()}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ExactLoanRead({
+  loanId,
+  locale,
+  subject,
+  origin,
+  focusResult,
+}: {
+  loanId: string;
+  locale: Locale;
+  subject: string;
+  origin: ReturnType<typeof useManagementCurrentOrigin>;
+  focusResult: () => void;
+}) {
+  const [queryKey] = useState(() => ['loan-exact', origin.id, crypto.randomUUID()] as const);
+  const queryClient = useQueryClient();
+  const refreshFocus = useRef<HTMLButtonElement | null>(null);
+  const query = useQuery({
+    queryKey,
+    queryFn: async ({ signal }): Promise<ExactLoanReadResult> => {
+      const current = origin.capture();
+      if (!current()) throw new CancelledError({ silent: true, revert: true });
+      const value = await readExactLoanCurrent({ data: { id: loanId }, signal });
+      if (!current()) throw new CancelledError({ silent: true, revert: true });
+      if (
+        value.id !== loanId ||
+        value.locale !== locale ||
+        value.sessionSubject !== subject ||
+        (value.result.state === 'ready' && value.result.item.loan.id !== loanId)
+      )
+        return { state: 'unavailable' };
+      return value.result;
+    },
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const ready = query.isSuccess && query.data.state === 'ready' ? query.data : undefined;
+  const guard = ready
+    ? origin.accept(queryKey, (value) => (value as ExactLoanReadResult | undefined)?.state === 'ready', operations)
+    : null;
+  const readVersion = queryClient.getQueryState(queryKey)?.dataUpdateCount;
+  useLayoutEffect(() => {
+    const trigger = refreshFocus.current;
+    if (!trigger || query.isFetching) return;
+    refreshFocus.current = null;
+    const focus = document.activeElement;
+    if (origin.isCurrent() && (focus === trigger || focus === document.body)) focusResult();
+  }, [focusResult, origin, query.isFetching, readVersion]);
+  function refresh(trigger: HTMLButtonElement) {
+    if (!origin.isCurrent() || refreshFocus.current) return;
+    refreshFocus.current = trigger;
+    void query.refetch({ cancelRefetch: false });
+  }
+
+  if (ready && guard?.isCurrent()) {
+    return (
+      <div className="space-y-4" aria-busy={query.isFetching}>
+        <LoanIdentity item={ready.item} />
+        <LoanFacts loan={ready.item.loan} today={ready.boundary.today} />
+        {query.isFetching ? <p role="status">{m.library_loan_exact_loading()}</p> : null}
+        <LoanControls
+          key={readVersion}
+          loan={ready.item.loan}
+          today={ready.boundary.today}
+          originating={guard}
+          disabled={query.isFetching}
+          onRefresh={refresh}
+          exactRefresh={{ label: m.library_loan_exact_refresh(), receiptHelp: m.library_loan_exact_receipt_help() }}
+        />
+      </div>
+    );
+  }
+  if (query.isPending || query.isFetching) return <p role="status">{m.library_loan_exact_loading()}</p>;
+  if (query.data?.state === 'forbidden') return <p role="status">{m.library_loan_exact_forbidden()}</p>;
+  if (query.data?.state === 'closed') return <p role="status">{m.library_loans_closed()}</p>;
+  return (
+    <div className="space-y-3">
+      <p role="alert">{m.library_loans_unavailable()}</p>
+      <Button type="button" variant="outline" onClick={(event) => refresh(event.currentTarget)}>
+        {m.subject_view_retry()}
+      </Button>
+    </div>
+  );
+}
