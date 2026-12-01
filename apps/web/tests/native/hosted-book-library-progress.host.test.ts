@@ -247,7 +247,7 @@ nativeTest(
       revision: completed.revision,
     });
     expect(withheld.hostedSource).toBeUndefined();
-    await otherPage.goto(href);
+    await otherPage.goto(reopened.href, { waitUntil: 'domcontentloaded' });
     await otherPage
       .getByText('This reading is not available to the current viewer.', { exact: true })
       .first()
