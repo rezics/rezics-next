@@ -28,6 +28,32 @@ public type imports. Preserve existing story identities and native acceptance. S
 current UI Menu/BottomSheet, localization, target-size and focus conventions. Carry the licensed upstream source,
 revision and adaptation notices with the moved files.
 
+## Web authoring interaction reuse
+
+Studio and Knowledge use the installed `PreferredRichTextEditor` for writing, including the editor's Save
+shortcut and snapshot admission. Each writer owns save, conflict and publication commands. Studio replays an
+unresolved command with the original operands and key. Knowledge keeps the submitted revision and checks the
+current head before offering a new save. History metadata, exact comparison bodies and destination authority
+remain scoped to the mounted visit.
+
+| Priority | Entry and mounted interaction                                                                                  | Reuse and ownership                                                                                                                                                                                                                                                                                                                      |
+| -------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1        | `/studio` and its selected draft or Book chapter, and `/knowledge/notebooks/$notebookId/documents/$documentId` | Studio's `StudioVersions` and Knowledge's `KnowledgeHistoryPanel` share Web Editor's keyboard focus for delayed page and comparison actions. Knowledge backlinks and notebook navigation use it too. Each caller supplies its own focus destination and retry coordinate.                                                                |
+| 1        | `/studio` account writing, Book organization and chapter editing, and `/knowledge/new` and document editing    | Studio and Knowledge use the Threads authoring departure dialog and its router/browser protection. Studio also protects changes between query-selected workspaces. Studio's draft switch offers its own in-place Save, discard and keep-editing actions.                                                                                 |
+| 2        | `/studio?catalogueId=…` Book organizer and `/knowledge/notebooks/$notebookId`                                  | Book structure and release history have an exact-outline inspector with its own paging contract. Knowledge notebook navigation has a one-use document return coordinate and a separate disclosure for organization.                                                                                                                      |
+| 2        | `/drafts` and `/boards/$id/new`, including inline discussion editing                                           | Draft inventory and discussion authoring belong to Feed and Discussion. The discussion composer already uses the shared editor and departure boundary. A future history caller supplies its own identity, currentness and focus destination.                                                                                             |
+| 2        | Studio publication review and Knowledge publication/history, including conflict recovery                       | Studio's frozen review and Knowledge's current-head and approval flow expose different authority and operands. Their readers use the installed document rendering contracts.                                                                                                                                                             |
+| 3        | Published Knowledge `/knowledge/documents/$id`, and catalogue statement, relation and source editors           | Reader and Editions (#09) owns post-publication reading. Catalogue Contribution (#11) owns record editing and source fields. Either can use Web Editor's focus behavior where it has an equivalent private action with a current visit and a visible target. Shared UI (#01) owns general UI exports and the common Storybook catalogue. |
+
+One pending keyboard action owns orientation until another action, focus or pointer movement, a key or scroll
+action, window departure, or visit retirement. Pointer activation preserves local focus. A result may take focus
+after rendering removes its initiating control. The helper holds one DOM reference. Retry uses the caller's
+exact failed request. Studio sends keyboard focus to Retry on a page failure. Knowledge orients the history
+heading and keeps Retry reachable in its status boundary.
+
+Studio Version Browsing and Knowledge History recovery stories mount the installed history views. Their
+keyboard acceptance exercises an unavailable page, exact Retry and arrival at the admitted version view.
+
 ## Complete authoring
 
 Writing, knowledge and compact presets select controls and defaults for their jobs over the same Text/Blocks

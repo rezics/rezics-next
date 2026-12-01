@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { DocumentBody } from '../document-body';
 import { fullDateTime } from '../threads/byline-time';
+import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { sameExact, type ExactDocument, type StudioPresentation, type StudioRevision } from './contract';
@@ -300,68 +301,42 @@ export function StudioVersions(props: VersionProps) {
   return <VersionVisit key={visit.generation} {...props} />;
 }
 
-type FocusTicket = { cancel: () => void; live: () => boolean };
-
-/** Only the explicit keyboard command may orient; a focus move, hidden tab or replacement cancels it. */
 function useVersionMovement(controller: StudioController, root: RefObject<HTMLElement | null>, active: boolean) {
-  const ticket = useRef<FocusTicket | null>(null);
-  const [pending, setPending] = useState<{ ticket: FocusTicket; target: RefObject<HTMLHeadingElement | null> } | null>(
-    null,
-  );
+  const [focus] = useState(createAuthoringNavigationFocus);
+  const sequence = useRef(0);
+  const [pending, setPending] = useState<{
+    sequence: number;
+    target: RefObject<HTMLElement | null>;
+  } | null>(null);
   const locale = getLocale();
   useLayoutEffect(
     () => () => {
-      ticket.current?.cancel();
-      ticket.current = null;
+      sequence.current++;
+      focus.cancel();
     },
-    [controller, locale, active],
+    [controller, locale, active, focus],
   );
   useLayoutEffect(() => {
-    if (!pending) return;
-    if (
-      pending.ticket === ticket.current &&
-      pending.ticket.live() &&
-      pending.target.current?.isConnected &&
-      !root.current?.closest('[hidden], [inert], [aria-hidden="true"]')
-    ) {
-      pending.target.current.focus();
-    }
-    pending.ticket.cancel();
-    if (ticket.current === pending.ticket) ticket.current = null;
-  }, [pending, root]);
+    if (pending?.sequence === sequence.current) focus.arrive(pending.target.current);
+  }, [focus, pending]);
+
   return (
     event: MouseEvent<HTMLButtonElement>,
     action: () => Promise<boolean>,
-    target: RefObject<HTMLHeadingElement | null>,
+    target: RefObject<HTMLElement | null>,
+    retry?: RefObject<HTMLElement | null>,
   ) => {
-    ticket.current?.cancel();
-    ticket.current = null;
-    const origin = event.currentTarget;
-    const document = origin.ownerDocument;
-    let next: FocusTicket | null = null;
-    if (event.detail === 0 && document.activeElement === origin) {
-      let moved = false;
-      const onFocus = (event: FocusEvent) => {
-        if (event.target !== origin) moved = true;
-      };
-      document.addEventListener('focusin', onFocus, true);
-      next = {
-        cancel: () => {
-          moved = true;
-          document.removeEventListener('focusin', onFocus, true);
-        },
-        live: () => !moved && controller.current() && getLocale() === locale && Boolean(root.current?.isConnected),
-      };
-      ticket.current = next;
-    }
-    const requested = next;
+    const request = ++sequence.current;
+    const orient = focus.request(
+      event.currentTarget,
+      event.detail === 0,
+      () => active && controller.current() && getLocale() === locale && Boolean(root.current?.isConnected),
+    );
     void action().then((succeeded) => {
-      if (succeeded && requested && ticket.current === requested && requested.live()) {
-        setPending({ ticket: requested, target });
-      } else {
-        requested?.cancel();
-        if (ticket.current === requested) ticket.current = null;
-      }
+      if (!orient || request !== sequence.current) return;
+      const destination = succeeded ? target : retry;
+      if (destination) setPending({ sequence: request, target: destination });
+      else focus.cancel();
     });
   };
 }
@@ -377,6 +352,7 @@ function VersionVisit({
 }: VersionProps) {
   const root = useRef<HTMLElement>(null);
   const pageHeading = useRef<HTMLHeadingElement>(null);
+  const retryPage = useRef<HTMLButtonElement>(null);
   const comparisonHeading = useRef<HTMLHeadingElement>(null);
   const activity = useRef(active);
   activity.current = active;
@@ -440,7 +416,8 @@ function VersionVisit({
                 variant="outline"
                 className={control}
                 disabled={blocked}
-                onClick={(event) => move(event, () => controller.navigateVersions('retry'), pageHeading)}
+                ref={retryPage}
+                onClick={(event) => move(event, () => controller.navigateVersions('retry'), pageHeading, retryPage)}
               >
                 {m.studio_revision_retry({}, options)}
               </Button>
@@ -490,7 +467,7 @@ function VersionVisit({
                   variant="outline"
                   className={control}
                   disabled={blocked}
-                  onClick={(event) => move(event, () => controller.loadVersions(), pageHeading)}
+                  onClick={(event) => move(event, () => controller.loadVersions(), pageHeading, retryPage)}
                 >
                   {m.studio_revision_first({}, options)}
                 </Button>
@@ -499,7 +476,9 @@ function VersionVisit({
                   variant="outline"
                   className={control}
                   disabled={blocked || !state.versionNavigation.predecessors.length}
-                  onClick={(event) => move(event, () => controller.navigateVersions('previous'), pageHeading)}
+                  onClick={(event) =>
+                    move(event, () => controller.navigateVersions('previous'), pageHeading, retryPage)
+                  }
                 >
                   {m.studio_revision_previous({}, options)}
                 </Button>
@@ -509,7 +488,7 @@ function VersionVisit({
                     variant="outline"
                     className={control}
                     disabled={blocked}
-                    onClick={(event) => move(event, () => controller.loadVersions(true), pageHeading)}
+                    onClick={(event) => move(event, () => controller.loadVersions(true), pageHeading, retryPage)}
                   >
                     {m.studio_revision_next({}, options)}
                   </Button>
@@ -522,7 +501,7 @@ function VersionVisit({
               variant="outline"
               className={control}
               disabled={blocked}
-              onClick={(event) => move(event, () => controller.loadVersions(), pageHeading)}
+              onClick={(event) => move(event, () => controller.loadVersions(), pageHeading, retryPage)}
             >
               {m.studio_revision_load({}, options)}
             </Button>
