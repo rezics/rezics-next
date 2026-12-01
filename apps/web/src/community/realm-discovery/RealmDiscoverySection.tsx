@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react';
+import { CircleHelp } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
@@ -36,14 +38,26 @@ export function RealmDiscoverySection({
       aria-busy={pending || state.kind === 'loading'}
       className="min-w-0 space-y-3 text-foreground"
     >
-      <header className="space-y-1">
+      <header className="flex items-center gap-1">
         <h2 className="text-base font-semibold">{title}</h2>
         {sort === 'all' ? null : (
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {sort === 'popular'
-              ? m.realm_discovery_popular_window({}, options)
-              : m.realm_discovery_trending_window({}, options)}
-          </p>
+          <Popover key={sort}>
+            <PopoverTrigger
+              aria-label={m.board_feed_order_help({}, options)}
+              openOnHover
+              render={<Button type="button" variant="ghost" size="icon-sm" className="pointer-coarse:size-11" />}
+            >
+              <CircleHelp aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent align="start" className="max-w-[calc(100vw-2rem)]">
+              <PopoverTitle>{title}</PopoverTitle>
+              <PopoverDescription>
+                {sort === 'popular'
+                  ? m.realm_discovery_popular_window({}, options)
+                  : m.realm_discovery_trending_window({}, options)}
+              </PopoverDescription>
+            </PopoverContent>
+          </Popover>
         )}
       </header>
       {state.kind === 'ready' ? (
