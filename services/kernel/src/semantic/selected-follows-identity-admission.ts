@@ -1,3 +1,4 @@
+import type { Pool } from 'pg';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import type { IdentityIntent } from './contract/identity-values.ts';
@@ -5,11 +6,15 @@ import { EditorialConflictError } from './contract/subject-errors.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { activeRelease } from './definition-release-read.ts';
 import type { IdentityAdmissionSource } from './identity-adapters/identity-epoch-binding.ts';
-import { identityEpochRemainderTerminal } from './identity-adapters/identity-epoch-contract.ts';
+import {
+  identityEpochRemainderTerminal,
+  type IdentityAdmissionInput,
+} from './identity-adapters/identity-epoch-contract.ts';
 import { readReleasedIdentityMappingsInSnapshot } from './identity-adapters/identity-epoch-read.ts';
 import { identityEpochChangeTerminal } from './identity-core/index.ts';
 import { checkRelationIdentityQuotient } from './relation-graph-constraint.ts';
 import type { RelationGraphEdge } from './relation-graph-constraint-contract.ts';
+import { stagedFollowsIdentityAdmissionEnabled } from './selected-follows-adoption-reservation.ts';
 import { assertSelectedFollowsHoldFree } from './selected-follows-identity-hold.ts';
 import lockTopology from './selected-follows-lock-topology.sql';
 import {
@@ -61,7 +66,17 @@ function affectedEdges(
  * Check the actual proposed transform against current native selections before
  * the binding claim or an identity home reservation can commit.
  */
-export async function assertSelectedFollowsIdentityAdmission(
+export async function reserveSelectedFollowsIdentity(
+  tx: CommandTransaction,
+  pool: Pool | undefined,
+  input: IdentityAdmissionInput,
+  sources: readonly IdentityAdmissionSource[],
+): Promise<readonly string[] | null> {
+  if (input.receipt.kind !== 'subject.merge' || !stagedFollowsIdentityAdmissionEnabled(pool)) return null;
+  return reserveSubjectIdentity(tx, input.intent, sources);
+}
+
+async function reserveSubjectIdentity(
   tx: CommandTransaction,
   intent: IdentityIntent,
   sources: readonly IdentityAdmissionSource[],
