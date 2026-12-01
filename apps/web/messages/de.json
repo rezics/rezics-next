@@ -3921,6 +3921,8 @@
   "home_feed_request": "Diese Feed-Anfrage ist ungültig.",
   "home_feed_restart": "Neu beginnen",
   "home_feed_review_cited_units": "Zitierter Wert: {units} Einheiten",
+  "home_feed_source_preparing": "Die Quelle {source} wird vorbereitet.",
+  "home_feed_source_unavailable": "Die Quelle {source} ist vorübergehend nicht verfügbar.",
   "home_feed_sparse": "Keine Elemente auf dieser Seite. Mit der nächsten Seite fortfahren.",
   "home_feed_unavailable": "Vorübergehend nicht verfügbar",
   "home_filter_context": "{stream} mit deinen ausgewählten Filtern.",

@@ -7,6 +7,7 @@ import { threadLocation } from '../../threads/thread-href';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
+import { homeFollowingCollectionCover } from '../pages/home-feed-destination';
 import { feedCardLinkClassName, type FeedCardKind } from './card-presentation';
 
 /** An explicit UTC zone keeps server and client rendering stable across midnight. */
@@ -391,13 +392,15 @@ export function FeedCardAttribution({ item, kind, locale }: { item: FeedItem; ki
   const options = { locale: locale as Locale };
   const content = kind === 'discussion' || kind === 'reply' || kind === 'review';
   const cover =
-    'cover' in summary
-      ? summary.cover
-      : 'avatar' in summary
-        ? summary.avatar
-        : 'card' in summary
-          ? summary.card.cover
-          : undefined;
+    kind === 'collection' && item.source === 'following'
+      ? homeFollowingCollectionCover(item)?.cover
+      : 'cover' in summary
+        ? summary.cover
+        : 'avatar' in summary
+          ? summary.avatar
+          : 'card' in summary
+            ? summary.card.cover
+            : undefined;
   const authorCover =
     'author' in summary && summary.author && 'avatar' in summary.author ? summary.author.avatar : undefined;
   return (

@@ -3921,6 +3921,8 @@
   "home_feed_request": "フィードのリクエストが無効です。",
   "home_feed_restart": "最初から",
   "home_feed_review_cited_units": "引用値：{units}単位",
+  "home_feed_source_preparing": "{source} ソースを準備しています。",
+  "home_feed_source_unavailable": "{source} ソースは一時的に利用できません。",
   "home_feed_sparse": "このページに項目はありません。次のページに進んでください。",
   "home_feed_unavailable": "一時的に利用できません",
   "home_filter_context": "選択したフィルター付きの{stream}。",

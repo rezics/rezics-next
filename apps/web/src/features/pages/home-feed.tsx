@@ -160,7 +160,7 @@ export function HomeFeed({
     page.sources.discovery === 'ready' &&
     page.sources.following === 'ready' &&
     page.sources.continue === 'ready';
-  const resultMessages = homeFeedRecoveryMessages(locale, emptyContext);
+  const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, page?.sources);
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
   return (
     <Root

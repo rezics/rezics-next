@@ -16,6 +16,7 @@ import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
+import { homeFollowingCollectionCover } from '../pages/home-feed-destination';
 import { accountHref, subjectHref } from '../../subject/subject-href';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { threadLocation } from '../../threads/thread-href';
@@ -137,12 +138,15 @@ export function FeedCardVisual({
         />
       </div>
     );
-  } else if ('card' in summary) {
-    // The installed Collection card supplies its own cover and owner-chosen presentation; nothing is looked up.
-    const cover = summary.card.cover;
-    const kind = summary.card.presentationKindSource === 'owner' ? summary.card.presentationKind : null;
+  } else {
+    // Discovery supplies a full card; a Following row can supply an admitted owner or member cover.
+    const collection =
+      item.source === 'discovery' && 'card' in summary ? summary.card : homeFollowingCollectionCover(item);
+    if (!collection) return undefined;
+    const cover = collection.cover;
+    const kind = collection.presentationKindSource === 'owner' ? collection.presentationKind : null;
     visual = (
-      <div className="w-22 sm:w-28 md:w-32" data-collection-cover-source={summary.card.coverSource}>
+      <div className="w-22 sm:w-28 md:w-32" data-collection-cover-source={collection.coverSource}>
         <Cover
           subject={{ id: summary.id, title, types: kind ? [kind] : [] }}
           cover={cover ? { ...cover, variants: [...cover.variants] } : null}
@@ -152,7 +156,7 @@ export function FeedCardVisual({
         />
       </div>
     );
-  } else return undefined;
+  }
   return href ? (
     <a href={href} aria-label={m.home_card_open({ title }, options)} className={feedCardLinkClassName}>
       {visual}

@@ -3921,6 +3921,8 @@
   "home_feed_request": "Esta solicitud de feed no es válida.",
   "home_feed_restart": "Empezar de nuevo",
   "home_feed_review_cited_units": "Valor citado: {units} unidades",
+  "home_feed_source_preparing": "La fuente {source} se está preparando.",
+  "home_feed_source_unavailable": "La fuente {source} no está disponible temporalmente.",
   "home_feed_sparse": "No hay elementos en esta página. Continúa a la siguiente.",
   "home_feed_unavailable": "No disponible temporalmente",
   "home_filter_context": "{stream} con los filtros seleccionados.",

@@ -3921,6 +3921,8 @@
   "home_feed_request": "Cette demande de fil est invalide.",
   "home_feed_restart": "Recommencer",
   "home_feed_review_cited_units": "Valeur citée : {units} unités",
+  "home_feed_source_preparing": "La source {source} est en préparation.",
+  "home_feed_source_unavailable": "La source {source} est temporairement indisponible.",
   "home_feed_sparse": "Aucun élément sur cette page. Passez à la suivante.",
   "home_feed_unavailable": "Temporairement indisponible",
   "home_filter_context": "{stream} avec les filtres sélectionnés.",
