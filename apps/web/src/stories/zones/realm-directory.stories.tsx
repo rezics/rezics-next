@@ -79,11 +79,11 @@ export const PublicHome: Story = {
   name: 'Home',
   play: async (context) => {
     const { canvas } = await directory(context);
-    for (const entry of entries)
-      await expect(await canvas.findByRole('link', { name: entry.name })).toHaveAttribute(
-        'href',
-        `/${getLocale()}/realms/${entry.realmId}`,
-      );
+    for (const entry of entries) {
+      const link = await canvas.findByRole('link', { name: entry.name });
+      await expect(link).toHaveAttribute('href', `/${getLocale()}/realms/${entry.realmId}`);
+      await expect(link.closest('li')).toHaveAttribute('data-discovery-card', 'row');
+    }
   },
 };
 

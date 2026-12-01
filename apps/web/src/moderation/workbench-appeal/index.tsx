@@ -3,14 +3,11 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
+import { AppealDate, AppealEvidence } from '../appeal-evidence';
 import { AppealResolution } from '../appeal-resolution';
 import { appealTarget, type Appeal, type AppealAppellantIdentity, type AppealTargetContext } from '../appeals-read';
 import { workbenchAppealFromPage } from './read-model';
 import { ModerationActionRegion, ModerationActionTarget, ModerationReference, moderationLink } from '../presentation';
-
-const date = (value: string) =>
-  new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
 export function WorkbenchAppeal({
   appealId,
@@ -87,39 +84,14 @@ export function WorkbenchAppealDetail({
           <h2 className="text-2xl font-semibold">{m.moderation_appeals_tab()}</h2>
           <AppellantIdentity identity={appeal.appellantIdentity} />
           <p className="text-xs text-muted-foreground">
-            {m.moderation_queue_submitted()} <time dateTime={appeal.createdAt}>{date(appeal.createdAt)}</time>
+            {m.moderation_queue_submitted()} <AppealDate value={appeal.createdAt} />
           </p>
         </div>
         <Badge variant="secondary">
           {resolution ? m.moderation_filter_resolved() : m.moderation_appeal_resolution_pending()}
         </Badge>
       </header>
-      <div className="grid min-w-0 gap-6 border-t pt-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <section className="min-w-0 space-y-3">
-          <ContentItemHeading level={3} className="text-sm font-semibold">
-            {m.moderation_appeal_reason_label()}
-          </ContentItemHeading>
-          <p className="max-w-prose whitespace-pre-wrap text-base leading-7 [overflow-wrap:anywhere]">
-            {appeal.statement}
-          </p>
-        </section>
-        <div className="min-w-0 space-y-6">
-          <section className="min-w-0 space-y-3">
-            <ContentItemHeading level={3} className="text-sm font-semibold">
-              {m.moderation_appeal_decision_label()}
-            </ContentItemHeading>
-            <p className="whitespace-pre-wrap text-sm leading-7 [overflow-wrap:anywhere]">
-              {appeal.decision.statement}
-            </p>
-          </section>
-          <section className="min-w-0 space-y-3 border-t pt-4">
-            <ContentItemHeading level={3} className="text-sm font-semibold">
-              {m.moderation_current_target_label()}
-            </ContentItemHeading>
-            <CurrentDestination context={appeal.targetContext} />
-          </section>
-        </div>
-      </div>
+      <AppealEvidence appeal={appeal} currentTarget={<CurrentDestination context={appeal.targetContext} />} />
       <ModerationActionRegion title={m.moderation_queue_review()}>
         {originalTarget ? (
           <ModerationActionTarget
@@ -132,8 +104,7 @@ export function WorkbenchAppealDetail({
         )}
         {resolution ? (
           <p className="text-xs text-muted-foreground">
-            {m.moderation_queue_resolved_at()}{' '}
-            <time dateTime={resolution.resolvedAt}>{date(resolution.resolvedAt)}</time>
+            {m.moderation_queue_resolved_at()} <AppealDate value={resolution.resolvedAt} />
           </p>
         ) : null}
         <AppealResolution

@@ -68,7 +68,10 @@ export const Pending: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('heading', { level: 1, name: m.moderation_appeals_heading() });
-    await view.findByText(pendingAppeal.statement);
+    const statementRegion = await view.findByRole('region', { name: m.moderation_appeal_reason_label() });
+    await expect(within(statementRegion).getByText(pendingAppeal.statement)).toBeVisible();
+    const decisionRegion = view.getByRole('region', { name: m.moderation_appeal_decision_label() });
+    await expect(within(decisionRegion).getByText(pendingAppeal.decision.statement)).toBeVisible();
     const statement = await view.findByRole('textbox', { name: m.moderation_statement_label() });
     await expect(statement).toHaveValue('');
     await expect(view.getByRole('button', { name: m.moderation_appeal_uphold_action() })).toBeDisabled();

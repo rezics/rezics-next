@@ -55,10 +55,6 @@
   --sample-feature-card: color-mix(in oklab, black 19%, transparent);
 }
 
-.zone-sample .zone-discovery-navigation {
-  background: var(--sample-page, var(--background));
-}
-
 .zone-sample {
   --sample-accent: #30538a;
   --sample-accent-dark: #c7dbff;

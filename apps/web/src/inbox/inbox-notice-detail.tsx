@@ -1,13 +1,14 @@
 import type { NoticeInboxItem } from '@rezics/client';
 import type { ReactNode } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, Bell, ExternalLink, Flag, Gavel, MessageCircleReply } from 'lucide-react';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { inboxOpenHref, inboxTargetContext, type InboxPageQuery, type InboxSelection } from './inbox-read';
 import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary } from './notice-summary';
+import { inboxNoticeDateFormat } from './notice-time';
 import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
 
 export function inboxNoticeBackHref(selection: InboxSelection, cursor?: string, kind?: InboxPageQuery['kind']): string {
@@ -22,20 +23,6 @@ export function inboxNoticeDetailHref(noticeId: string, { selection, kind, curso
   if (kind !== undefined) query.set('kind', kind);
   if (cursor !== undefined) query.set('cursor', cursor);
   return localizeHref(`/inbox/notice?${query.toString()}`);
-}
-
-function eventKind(notice: NoticeInboxItem) {
-  if (notice.reportId) return <Flag aria-hidden="true" size={18} />;
-  if (notice.kind === 'moderation_decision') return <Gavel aria-hidden="true" size={18} />;
-  if (notice.kind === 'thread_watch' || notice.kind === 'board_activity') return <Bell aria-hidden="true" size={18} />;
-  return <MessageCircleReply aria-hidden="true" size={18} />;
-}
-
-function eventDate(value: string): string {
-  const timestamp = Date.parse(value);
-  return Number.isFinite(timestamp)
-    ? new Intl.DateTimeFormat(getLocale(), { dateStyle: 'full', timeStyle: 'long' }).format(new Date(timestamp))
-    : value;
 }
 
 /** Present only the actor, current context and destination admitted with this native notice. */
@@ -67,19 +54,24 @@ export function InboxNoticeDetailView({
   );
   const context = inboxTargetContext(notice.target);
   const reason = inboxNoticeReason(notice, !!destination);
+  const date = new Date(notice.createdAt);
+  const timeLabel = Number.isFinite(date.getTime())
+    ? inboxNoticeDateFormat(getLocale()).format(date)
+    : notice.createdAt;
 
   return (
     <main aria-labelledby="inbox-notice-heading" className="min-h-screen w-full bg-background">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
-        <Button
-          variant="link"
-          className="h-auto min-h-7 w-fit max-w-full whitespace-normal"
-          nativeButton={false}
-          render={<a href={inboxNoticeBackHref(selection, cursor, kind)} />}
+        <a
+          href={inboxNoticeBackHref(selection, cursor, kind)}
+          className={buttonVariants({
+            variant: 'link',
+            className: 'h-auto min-h-11 w-fit max-w-full whitespace-normal',
+          })}
         >
           <ArrowLeft aria-hidden="true" className="shrink-0" />
           <span className="min-w-0 wrap-anywhere">{m.inbox_notice_back()}</span>
-        </Button>
+        </a>
         <article className="grid min-w-0 gap-6 rounded-xl border border-border p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:gap-10">
           <div className="min-w-0 wrap-anywhere">
             <header className="max-w-prose">
@@ -97,7 +89,7 @@ export function InboxNoticeDetailView({
                     size="default"
                     avatarClassName="shrink-0"
                     fallbackClassName="mt-1 shrink-0 text-muted-foreground"
-                    fallback={eventKind(notice)}
+                    notice={notice}
                   />
                   <div className="min-w-0">
                     <p className="wrap-anywhere font-medium">{actorPresentation.label}</p>
@@ -113,7 +105,7 @@ export function InboxNoticeDetailView({
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-muted-foreground">{m.inbox_notice_event_time()}</p>
                   <time className="wrap-anywhere text-sm text-muted-foreground" dateTime={notice.createdAt}>
-                    {eventDate(notice.createdAt)}
+                    {timeLabel}
                   </time>
                 </div>
               </div>
@@ -139,14 +131,13 @@ export function InboxNoticeDetailView({
             >
               <h2 className="text-base font-semibold wrap-anywhere">{m.inbox_notice_destination()}</h2>
               {destination ? (
-                <Button
-                  className="h-auto min-h-7 w-full max-w-full whitespace-normal"
-                  nativeButton={false}
-                  render={<a href={destination} />}
+                <a
+                  href={destination}
+                  className={buttonVariants({ className: 'h-auto min-h-11 w-full max-w-full whitespace-normal' })}
                 >
                   <ExternalLink aria-hidden="true" className="shrink-0" />
                   <span className="min-w-0 wrap-anywhere">{m.inbox_notice_open_destination()}</span>
-                </Button>
+                </a>
               ) : (
                 <p role="status" className="text-sm text-muted-foreground">
                   {m.inbox_notice_destination_unavailable()}

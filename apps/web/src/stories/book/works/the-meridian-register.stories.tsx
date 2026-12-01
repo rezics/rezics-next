@@ -93,7 +93,12 @@ export const WebChapterOneThousand: Story = {
     const root = volumeOne.closest('[data-slot="hosted-contents-branch"]')! as HTMLElement;
     await userEvent.click(volumeOne);
     await expand(within(root), m.book_reader_more());
-    await expand(canvas, catalogueStressVolume(25));
+    const finalVolume = await canvas.findByRole('button', { name: catalogueStressVolume(25) });
+    finalVolume.focus();
+    const hasRtlDirection = getComputedStyle(finalVolume).direction === 'rtl';
+    await userEvent.keyboard(hasRtlDirection ? '{ArrowLeft}' : '{ArrowRight}');
+    await expect(finalVolume).toHaveAttribute('aria-expanded', 'true');
+    await expect(finalVolume).toHaveFocus();
     await expand(canvas, catalogueStressPartLabel(2));
     const last = await canvas.findByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 1000) });
     await expect(last).toBeVisible();
@@ -121,7 +126,12 @@ export const SharedChapterAndStandaloneVolume: Story = {
     )!;
     await userEvent.click(continuation);
     const branch = await openPublishedChapters(canvas, subject.label);
-    await expand(branch, catalogueStressPartLabel(1));
+    const part = await branch.findByRole('button', { name: catalogueStressPartLabel(1) });
+    part.focus();
+    const hasRtlDirection = getComputedStyle(part).direction === 'rtl';
+    await userEvent.keyboard(hasRtlDirection ? '{ArrowLeft}' : '{ArrowRight}');
+    await expect(part).toHaveAttribute('aria-expanded', 'true');
+    await expect(part).toHaveFocus();
     const inVolume = exactTarget(await branch.findByRole('link', { name: chapterTitle }));
     await expect(inVolume.post).toBeTruthy();
 
