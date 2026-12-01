@@ -672,7 +672,8 @@ export function commerceRoutes(app: ReturnType<typeof definitionRoutes>, deps: D
         },
         detail: detail('offer.get', 'offer:read', 'gate:purchases', true),
       },
-      async ({ params, query, actor, admission, job }) => {
+      async ({ params, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
         const route = routeOf(params.offerId);
         if (route === null) throw new ProblemError('not_found');
         const languages = languagePreferences(query.languages);
@@ -929,6 +930,7 @@ export function commerceRoutes(app: ReturnType<typeof definitionRoutes>, deps: D
         );
         set.status = 201;
         set.headers.location = `/v1/orders/${order.id}`;
+        set.headers['cache-control'] = 'private, no-store';
         return { order: await orderView(pool, order) };
       },
     )
@@ -1096,6 +1098,7 @@ export function commerceRoutes(app: ReturnType<typeof definitionRoutes>, deps: D
         );
         session.record({ partition: result.partition, epoch: result.epoch, position: result.position });
         set.status = 202;
+        set.headers['cache-control'] = 'private, no-store';
         return result.value;
       },
     )
