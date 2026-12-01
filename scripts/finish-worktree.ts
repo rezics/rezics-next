@@ -206,7 +206,7 @@ function originRefs(root: string, branch: string): Origin {
   return { dev: head, task: found.get(branch) };
 }
 
-function fetchDev(root: string, branch: string): Origin {
+function fetchDev(root: string, branch: string, track = true): Origin {
   git(
     root,
     'fetch',
@@ -218,10 +218,10 @@ function fetchDev(root: string, branch: string): Origin {
     '--no-write-fetch-head',
     '--refmap=',
     'origin',
-    '+' + dev + ':' + trackingDev,
+    track ? '+' + dev + ':' + trackingDev : dev,
   );
   const live = originRefs(root, branch);
-  if (refTip(root, trackingDev) !== live.dev)
+  if (track && refTip(root, trackingDev) !== live.dev)
     throw new Error('Origin dev changed during fetch; retry from its new head');
   return live;
 }
@@ -229,6 +229,17 @@ function fetchDev(root: string, branch: string): Origin {
 function expectRemoteTask(live: Origin, approvedTip: string | undefined, branch: string) {
   if (live.task !== undefined && live.task !== approvedTip)
     throw new Error('Origin task branch differs from its approved remote tip: ' + branch);
+}
+
+function publishedLocalRetirement(root: string, branch: string, tip: string): Origin | undefined {
+  const live = originRefs(root, branch);
+  if (live.task !== undefined) return undefined;
+  if (gitResult(root, ['cat-file', '-e', live.dev + '^{commit}']).status !== 0) {
+    const fetched = fetchDev(root, branch, false);
+    expectRemoteTask(fetched, undefined, branch);
+    if (fetched.dev !== live.dev) throw new Error('Origin dev changed during fetch; retry from its new head');
+  }
+  return ancestor(root, tip, live.dev) ? live : undefined;
 }
 
 function requirePrimary(root: string): string {
@@ -248,22 +259,27 @@ function finishWorktree(name: string, updatePrimary: boolean) {
   const settings = loadSettings({ cwd: root, env: { ...env, GOAL_MAIN_CHECKOUT: root } });
   if ([settings.mainBranch, settings.integrationBranch, settings.stabilizeBranch].includes(name))
     throw new Error('Expected an unprotected local task branch name');
-  const lease = acquireDirectoryLease(join(settings.stateDirectory, 'train.lease'), settings.policy?.leases);
+  const branch = 'refs/heads/' + name;
+  const taskState = join(root, '.temp', 'finish-worktree', createHash('sha256').update(branch).digest('hex'));
+  const taskLease = acquireDirectoryLease(taskState + '.lease', settings.policy?.leases);
+  let trainLease: ReturnType<typeof acquireDirectoryLease> | undefined;
   try {
-    const initial = updatePrimary ? requirePrimary(root) : undefined;
-    const branch = 'refs/heads/' + name;
     if (invocation !== root && git(invocation, 'symbolic-ref', 'HEAD').trim() !== branch)
       throw new Error('Run finish-worktree from the primary checkout or the nominated task worktree');
     const pushTarget = git(root, 'remote', 'get-url', '--push', '--all', 'origin');
     const readTarget = git(root, 'remote', 'get-url', '--all', 'origin');
     if (pushTarget !== readTarget || !/^[^\r\n]+\n$/u.test(pushTarget))
       throw new Error('Origin must have one common read and push URL for exact closeout');
-    const state = join(root, '.temp', 'finish-worktree');
-    const pendingPath = join(state, createHash('sha256').update(branch).digest('hex') + '.json');
+    const pendingPath = taskState + '.json';
     const pending = readApproval(pendingPath, root, branch);
     const { approval, linked } = sourceWorktree(root, branch, pending);
-    const live = fetchDev(root, branch);
-    const remoteTip = pending?.remoteTip === undefined ? live.task : (pending.remoteTip ?? undefined);
+    const localRetirement = updatePrimary ? undefined : publishedLocalRetirement(root, branch, approval.tip);
+    if (!localRetirement)
+      trainLease = acquireDirectoryLease(join(settings.stateDirectory, 'train.lease'), settings.policy?.leases);
+    const initial = updatePrimary ? requirePrimary(root) : undefined;
+    const live = localRetirement ?? fetchDev(root, branch);
+    const approvedRemoteTip = pending?.remoteTip === undefined ? live.task : (pending.remoteTip ?? undefined);
+    const remoteTip = localRetirement ? undefined : approvedRemoteTip;
     expectRemoteTask(live, remoteTip, branch);
     if (live.task !== undefined && !ancestor(root, live.task, approval.tip))
       throw new Error('Origin task branch differs from the approved source history: ' + branch);
@@ -271,7 +287,7 @@ function finishWorktree(name: string, updatePrimary: boolean) {
       throw new Error(
         'Primary dev has unpublished or divergent commits; closeout will only publish the nominated task',
       );
-    if (!ancestor(root, approval.tip, live.dev)) {
+    if (!localRetirement && !ancestor(root, approval.tip, live.dev)) {
       if (!linked) throw new Error('The removed worktree tip is not in published dev; retain its refs');
       if (!ancestor(root, live.dev, approval.tip))
         throw new Error(
@@ -287,9 +303,9 @@ function finishWorktree(name: string, updatePrimary: boolean) {
       git(root, 'push', '--no-follow-tags', '--recurse-submodules=no', 'origin', approval.tip + ':' + dev);
     }
 
-    const published = fetchDev(root, branch);
+    const published = localRetirement ?? fetchDev(root, branch);
     expectRemoteTask(published, remoteTip, branch);
-    if (!ancestor(root, approval.tip, published.dev))
+    if (!localRetirement && !ancestor(root, approval.tip, published.dev))
       throw new Error('Origin dev has not confirmed the integration; retain the task');
     if (initial !== undefined) {
       if (requirePrimary(root) !== initial) throw new Error('Primary dev changed during publication; retry');
@@ -305,13 +321,15 @@ function finishWorktree(name: string, updatePrimary: boolean) {
       recordApproval(pendingPath, { ...approval, remoteTip: remoteTip ?? null });
     if (source.linked) {
       prepareCheckGitCacheForWorktreeRemoval(approval.path);
+      if (localRetirement && !sourceWorktree(root, branch, approval).linked)
+        throw new Error('The task worktree disappeared before local removal; retry');
       git(root, 'worktree', 'remove', '--', approval.path);
     }
     if (sourceWorktree(root, branch, approval).linked) throw new Error('The task worktree is still registered');
     const beforeDelete = originRefs(root, branch);
     expectRemoteTask(beforeDelete, remoteTip, branch);
     if (beforeDelete.dev !== published.dev) throw new Error('Origin dev changed before ref retirement; retry');
-    if (beforeDelete.task !== undefined)
+    if (!localRetirement && beforeDelete.task !== undefined)
       git(
         root,
         'push',
@@ -321,8 +339,11 @@ function finishWorktree(name: string, updatePrimary: boolean) {
         'origin',
         ':' + branch,
       );
-    const settled = fetchDev(root, branch);
-    if (settled.task !== undefined || !ancestor(root, approval.tip, settled.dev))
+    const settled = localRetirement ? originRefs(root, branch) : fetchDev(root, branch);
+    if (
+      settled.task !== undefined ||
+      (localRetirement ? settled.dev !== published.dev : !ancestor(root, approval.tip, settled.dev))
+    )
       throw new Error('Origin did not confirm task retirement and published source; retain the local ref');
     if (sourceWorktree(root, branch, approval).linked)
       throw new Error('The task worktree reappeared; retain the local ref');
@@ -336,7 +357,11 @@ function finishWorktree(name: string, updatePrimary: boolean) {
     unlinkSync(pendingPath);
     console.log('Published ' + approval.tip + ' on Origin dev ' + settled.dev + ' and retired ' + name);
   } finally {
-    lease.release();
+    try {
+      trainLease?.release();
+    } finally {
+      taskLease.release();
+    }
   }
 }
 
