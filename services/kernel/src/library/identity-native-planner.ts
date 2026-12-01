@@ -10,6 +10,7 @@ import { withRequestDeadline } from '../request/deadline.ts';
 import {
   currentCommand,
   currentCommandResources,
+  withCompiledCommandControls,
   withSingleCommandAttempt,
   noEffect,
   registerCommandCallback,
@@ -543,10 +544,12 @@ export async function libraryIdentityCommand<T>(
       ledger,
       (sql, values) => libraryIdentityFootprint(sql, values, ledger) ?? ordinaryFootprint?.(sql, values),
       () =>
-        withSingleCommandAttempt(() =>
-          ordinaryRun(pool, { partition, deadline: deadlineOf(ledger) }, async (tx) => {
-            return libraryIdentityWorkFor(tx, ledger, () => operation(tx));
-          }),
+        withCompiledCommandControls(pool, () =>
+          withSingleCommandAttempt(() =>
+            ordinaryRun(pool, { partition, deadline: deadlineOf(ledger) }, async (tx) => {
+              return libraryIdentityWorkFor(tx, ledger, () => operation(tx));
+            }),
+          ),
         ),
     );
     return result.value;
