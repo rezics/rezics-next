@@ -535,7 +535,7 @@ test('unavailable retry keeps sender, credential, key and operands; conflict doe
   expect(conflict.response).toBeUndefined();
 });
 
-test('conflict takes a fresh key and an unavailable Start retries the same first amount', async () => {
+test('refresh updates pristine Progress, preserves local edits, and keeps exact command recovery', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -579,20 +579,42 @@ test('conflict takes a fresh key and an unavailable Start retries the same first
   const host = window.document.createElement('div');
   window.document.body.appendChild(host);
   const root = createRoot(host);
-  await act(async () => {
-    root.render(
-      createElement(ConfiguredProgressPanel, {
-        subjectId: SERIES,
-        type: MANGA_SERIES_TYPE,
-        locale: 'en',
-        release,
-        progress,
-        credential: 'csrf',
-        current: () => true,
-        onAcknowledged() {},
-      }),
-    );
-  });
+  let current = true;
+  const read = mock(() => {});
+  const panel = (snapshot: VisitProgress, key?: string) =>
+    createElement(ConfiguredProgressPanel, {
+      key,
+      subjectId: SERIES,
+      type: MANGA_SERIES_TYPE,
+      locale: 'en',
+      release,
+      progress: snapshot,
+      credential: 'csrf',
+      current: () => current,
+      onAcknowledged() {},
+      refresh: { pending: false, read },
+    });
+  await act(async () => root.render(panel(progress)));
+  const refresh = [...host.querySelectorAll('button')].find(
+    (button) => button.textContent === m.library_progress_index_refresh(),
+  )!;
+  const amount = () => host.querySelector('input')!;
+  const editAmount = async (value: string) => {
+    const input = amount();
+    const propsKey = Object.keys(input).find((key) => key.startsWith('__reactProps$'))!;
+    await act(async () => Reflect.get(input, propsKey).onChange({ currentTarget: { value } }));
+  };
+  current = false;
+  await act(async () => refresh.click());
+  expect(read).toHaveBeenCalledTimes(0);
+  current = true;
+  await act(async () => refresh.click());
+  expect(read).toHaveBeenCalledTimes(1);
+  const refreshed = { ...progress, session: { ...progress.session, revision: 4, amount: '18' } };
+  await act(async () => root.render(panel(refreshed)));
+  expect(amount().value).toBe('18');
+  await act(async () => root.render(panel(progress)));
+  expect(amount().value).toBe('12');
   const save = [...host.querySelectorAll('button')].find(
     (button) => button.textContent === m.library_configured_record_progress(),
   );
@@ -626,26 +648,20 @@ test('conflict takes a fresh key and an unavailable Start retries the same first
       .click();
   });
   expect((recordCalls[2] as { data: unknown }).data).toMatchObject({ measureId: 'chapter', clear: true });
+  await act(async () => root.render(panel(progress, 'edited')));
+  await editAmount('9');
+  await act(async () => root.render(panel(refreshed, 'edited')));
+  expect(amount().value).toBe('9');
+  const replacement = { ...refreshed, session: { ...refreshed.session, id: id(11), amount: '21' } };
+  await act(async () => root.render(panel(replacement, 'edited')));
+  expect(amount().value).toBe('21');
+
   startCalls.length = 0;
   startResult = { ok: false, reason: 'unavailable' };
   await act(async () =>
-    root.render(
-      createElement(ConfiguredProgressPanel, {
-        key: 'reread',
-        subjectId: SERIES,
-        type: MANGA_SERIES_TYPE,
-        locale: 'en',
-        release,
-        progress: { meaning: 'absent', measure: progress.measure, rules: progress.rules },
-        credential: 'csrf',
-        current: () => true,
-        onAcknowledged() {},
-      }),
-    ),
+    root.render(panel({ meaning: 'absent', measure: progress.measure, rules: progress.rules }, 'reread')),
   );
-  const input = host.querySelector('input')!;
-  const propsKey = Object.keys(input).find((key) => key.startsWith('__reactProps$'))!;
-  await act(async () => Reflect.get(input, propsKey).onChange({ currentTarget: { value: '3' } }));
+  await editAmount('3');
   await act(async () => {
     [...host.querySelectorAll('button')]
       .find((button) => button.textContent === m.library_configured_start_progress())!
@@ -657,8 +673,13 @@ test('conflict takes a fresh key and an unavailable Start retries the same first
     headers: { 'X-CSRF-Token': 'csrf' },
   });
   expect(recordCalls).toHaveLength(3);
-  expect(input.disabled).toBe(true);
-  expect(input.value).toBe('3');
+  await act(async () => root.render(panel(refreshed, 'reread')));
+  expect(amount().disabled).toBe(true);
+  expect(amount().value).toBe('3');
+  expect(
+    [...host.querySelectorAll('button')].find((button) => button.textContent === m.library_progress_index_refresh())
+      ?.disabled,
+  ).toBe(true);
   const retry = [...host.querySelectorAll('button')].find(
     (button) => button.textContent === m.library_configured_retry(),
   );
