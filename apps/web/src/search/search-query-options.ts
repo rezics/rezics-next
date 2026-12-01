@@ -5,6 +5,7 @@ import { workspaceAdmission } from '../session/reader';
 import { personalRead, publicRead } from '../kernel/query';
 import { kernelClient } from '../kernel/client';
 import { requestLanguages } from '../kernel/languages';
+import { readWithin } from '../kernel/read-deadline';
 import { readRelease } from '../subject/definitions';
 import { readScopedSearchReader } from './search-reader';
 import { searchRequiresCurrentReader } from './scoped-search-lifetime';
@@ -12,6 +13,7 @@ import type { SearchLoaderDeps } from './search-params';
 import { createSearchApplication, requestParams } from './search-application';
 import type { SearchPageData, SearchRequestParams } from './search-query-contract';
 import { validateSearchInput } from './search-query-input';
+import { searchReadTimeout } from './search-read-timeout';
 import { isBookCatalogueSearch } from './search-request';
 
 /** Search composition captures the existing locale-scoped client provider once for every request path. */
@@ -44,7 +46,11 @@ function readSearch({
   locale: string;
   signal?: AbortSignal;
 }): Promise<SearchPageData> {
-  return readSearchWithLocale({ data: { ...data, locale }, ...(signal ? { signal } : {}) });
+  return readWithin(
+    (requestSignal) => readSearchWithLocale({ data: { ...data, locale }, signal: requestSignal }),
+    signal,
+    searchReadTimeout,
+  );
 }
 
 type SearchQueryKey = ReturnType<typeof searchApplication.queryKey>;

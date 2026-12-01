@@ -14,6 +14,7 @@ import {
   type RealmClaimReviewEnv,
 } from '../src/community/realm-claim-review-native';
 import { RealmClaimReviewView } from '../src/community/realm-claim-review-page';
+import { getLocale, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import { createRealmClaimCallerLifetime } from '../src/community/realm-claim-caller-lifetime';
 
 const row: RealmClaimReviewRequest = {
@@ -392,6 +393,36 @@ describe('Platform Realm claim review and genuine native approval journey', () =
         { realmId },
       ),
     ).toMatchObject({ kind: 'ready' });
+  });
+
+  test('the claim review links only to the exact independently readable Realm', () => {
+    const previousLocale = getLocale;
+    const adapter: Parameters<typeof RealmClaimReviewView>[0]['adapter'] = {
+      read: async () => ({ kind: 'unavailable' }),
+      approve: async () => ({ kind: 'denied' }),
+    };
+    const admitted: RealmClaimReviewRead = {
+      kind: 'ready',
+      page: {
+        ...pending.page,
+        realmPresentation: { state: 'available', name: 'River Realm', description: 'Current presentation' },
+      },
+    };
+    const render = (initial: RealmClaimReviewRead, ready = true) =>
+      renderToStaticMarkup(createElement(RealmClaimReviewView, { realmId, initial, adapter, ready }));
+    try {
+      overwriteGetLocale(() => 'zh-Hant');
+      const destination = `href="/zh-Hant/realms/${realmId}"`;
+      const html = render(admitted);
+      expect(html.match(new RegExp(destination, 'g'))).toHaveLength(1);
+      expect(html).toContain('<bdi>River Realm</bdi>');
+      expect(html).toContain('Current presentation');
+      expect(render(pending)).not.toContain(destination);
+      expect(render({ kind: 'denied' })).not.toContain(destination);
+      expect(render(admitted, false)).not.toContain(destination);
+    } finally {
+      overwriteGetLocale(previousLocale);
+    }
   });
 
   test('unavailable and denied never render empty, private details or an approval action', () => {
