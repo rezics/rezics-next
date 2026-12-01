@@ -18,6 +18,7 @@ import terms from './search-candidate-terms.sql';
 import statements from './search-candidate-statements.sql';
 
 const textProperties = ['schema:name', 'schema:alternateName', 'schema:inLanguage'];
+const bookFilterProperties = [...textProperties, 'schema:wordCount'];
 const termLimit = 257;
 const statementLimit = 65;
 
@@ -28,7 +29,7 @@ export function searchCandidatePage(
 ) {
   async function read(
     input: readonly string[],
-    includeTerms: boolean,
+    properties: readonly string[] | undefined,
     deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
   ) {
     if (input.length > SUBJECT_CANDIDATE_BATCH) throw new RangeError('Subject candidate batch exceeds 256 keys');
@@ -76,11 +77,16 @@ export function searchCandidatePage(
           snapshots.get(partitionOf(row.route))!.subjects.push(subject);
           subjects.set(subject.id, subject);
         }
-        if (!includeTerms || !headers.length) return { snapshots } as const;
+        if (!properties || !headers.length) return { snapshots } as const;
 
         // Relational names require the complete relation reader and its fences.
         const runtime = routeKey && (await activeRelease(client));
-        if (runtime && textProperties.some((property) => relationFacetProperty(runtime.release, property))) return null;
+        if (runtime && properties.some((property) => relationFacetProperty(runtime.release, property))) return null;
+        if (
+          properties === bookFilterProperties &&
+          (!runtime || !relationFacetProperty(runtime.release, 'schema:keywords'))
+        )
+          return null;
         const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
         const facts = Map.groupBy(
           await nativeSourceQuery(client, terms, { ...keys, term_limit: termLimit }),
@@ -96,7 +102,7 @@ export function searchCandidatePage(
         const selected = (
           await nativeSourceQuery(client, statements, {
             ...keys,
-            properties: textProperties,
+            properties: [...properties],
             property_limit: statementLimit,
           })
         ).map((row) => {
@@ -145,7 +151,7 @@ export function searchCandidatePage(
   }
 
   const readAnchors: NonNullable<SubjectSource['readAnchors']> = async (ids, deadline) => {
-    const result = (await read(ids, false, deadline))!;
+    const result = (await read(ids, undefined, deadline))!;
     return new Map(
       [...result].map(([partition, { position, subjects }]) => [
         partition,
@@ -164,6 +170,8 @@ export function searchCandidatePage(
     );
   };
   const readCandidateTerms: NonNullable<SubjectSource['readCandidateTerms']> = (ids, deadline) =>
-    read(ids, true, deadline);
-  return { readAnchors, readCandidateTerms };
+    read(ids, textProperties, deadline);
+  const readBookFilterCandidates: NonNullable<SubjectSource['readBookFilterCandidates']> = (ids, deadline) =>
+    read(ids, bookFilterProperties, deadline);
+  return { readAnchors, readCandidateTerms, readBookFilterCandidates };
 }

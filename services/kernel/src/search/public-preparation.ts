@@ -281,13 +281,18 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     prepareDefaultHome(target: DiscoveryTarget, deadline: number) {
       if (paused || stopped || deadline <= Date.now()) return Promise.resolve(false);
       return track(deadline, async () => {
+        let enqueued = false;
         try {
-          const job = await options.runtime.prepareDefaultHome(target, { deadline });
-          if (!job || paused || stopped) return false;
-          await enqueueRepair(job, deadline);
-          return true;
+          for (const population of ['home', 'book-filters'] as const) {
+            if (paused || stopped || deadline <= Date.now()) break;
+            const job = await options.runtime.prepareDefaultHome(target, { deadline }, population);
+            if (!job || paused || stopped) continue;
+            await enqueueRepair(job, deadline);
+            enqueued = true;
+          }
+          return enqueued;
         } catch (error) {
-          if (error instanceof ProblemError && error.code === 'deadline_exceeded') return false;
+          if (error instanceof ProblemError && error.code === 'deadline_exceeded') return enqueued;
           throw error;
         }
       });

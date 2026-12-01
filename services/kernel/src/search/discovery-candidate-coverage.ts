@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { relationFacetProperty, type FilterRelease } from '@rezics/filter';
 import candidateCoverage from './discovery-candidate-coverage.sql';
 import type { DiscoveryGeneration } from './generations.ts';
 import type { CustodyDefinition } from './public-filter-custody-contract.ts';
@@ -8,6 +9,7 @@ import { discoveryIndexName } from './indices.ts';
 import { FEED_PAGE_LIMIT } from '../content/contract/index.ts';
 import { homeDiscoverySelection } from '../content/feed-discovery.ts';
 import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from './discovery.ts';
+import { SEARCH_GLOBAL_CONTEXT } from './global-context.ts';
 
 type CoverageTarget = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 export type DiscoveryHomeRegistration = { registration: string; consumer: string; definition: string };
@@ -23,6 +25,35 @@ export function defaultHomeDiscoveryPlan(registry: DiscoveryRegistry): Discovery
     sort: 'name',
     size: Math.min(200, 2 * FEED_PAGE_LIMIT + 1),
     pageSize: FEED_PAGE_LIMIT,
+  };
+}
+
+/** The native population proof binds dependency keys and the physical allocation. The
+ * enrollment operands are stable across restarts. Its hits never serve another query. */
+export function bookFilterPopulationPlan(
+  registry: DiscoveryRegistry,
+  release: FilterRelease,
+): DiscoveryConsumerCaptureInput | undefined {
+  if (
+    !registry.entries.some(({ kind }) => kind === 'schema:Book') ||
+    !relationFacetProperty(release, 'schema:keywords') ||
+    release.properties['schema:wordCount']?.datatype !== 'quantity'
+  )
+    return;
+  return {
+    representation: 'discovery-v1',
+    comparator: 'mixed-public-v1',
+    filterDocument: {
+      and: [
+        { type: { in: ['schema:Book'] } },
+        { statement: { property: 'schema:keywords', in: [SEARCH_GLOBAL_CONTEXT.id] } },
+        { statement: { property: 'schema:wordCount', range: { gte: 0, unit: '1' } } },
+      ],
+    },
+    text: { kind: 'term', value: 'book' },
+    sort: 'relevance',
+    size: 3,
+    pageSize: 1,
   };
 }
 

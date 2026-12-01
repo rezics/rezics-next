@@ -1,10 +1,14 @@
 import { expect, test } from 'bun:test';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { parseText } from '@rezics/search-text';
 import type { Access, AccountActor } from '../../src/request/access.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { currentDiscoveryCandidates, currentDiscoveryPrimaryCandidates } from '../../src/search/discovery-current.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-coverage.ts';
+import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
+import { prepareTerminalDiscoveryWindow } from '../../src/search/terminal-discovery-window.ts';
 import { proveKindCount } from '../../src/search/kind-count-proof.ts';
 import { selectCurrentPredicatePage } from '../../src/search/current-predicate.ts';
 import type { DiscoveryEngineHit, DiscoveryReadContext, DiscoveryRegistryOptions } from '../../src/search/discovery.ts';
@@ -336,6 +340,121 @@ test('a simple Discovery window reads terms and fresh anchors once across Subjec
   await expect(run()).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
+test('Book keyword, positive tag and word count share a bounded Source page across homes', async () => {
+  const tag = id(99);
+  const rows = [book(1), book(2, { id: id(2).replace('00a0', '00b0') })].map((row) => ({
+    ...row,
+    labels: [{ language: 'zh', value: '海風航誌' }],
+    statements: [
+      { property: 'schema:keywords', value: tag, facet: { kind: 'item' as const } },
+      {
+        property: 'schema:wordCount',
+        value: '100000',
+        facet: { kind: 'quantity' as const, amount: 100000, unit: '1' },
+      },
+    ],
+  }));
+  const candidates = rows.map((row) => ({ ...hit(1), key: { ...hit(1).key, route: routeOf(row.id)!, id: row.id } }));
+  const mounted = registry(rows);
+  const owner = mounted.entries.find((entry) => entry.owner === 'semantic')!;
+  if (owner.owner !== 'semantic') throw new Error('Expected Subject owner');
+  const source = owner.source;
+  const fullRead = source.read.bind(source);
+  let wide = 0;
+  source.read = (home, ids) => {
+    wide++;
+    return fullRead(home, ids);
+  };
+  let matches = true;
+  source.prepareRelationFacets = async (probes) => ({
+    bounds: [],
+    match: async () => probes.map(({ property, value }) => matches && property === 'schema:keywords' && value === tag),
+    revalidate: async () => true,
+  });
+  const filter: DiscoveryFilterDocument = {
+    and: [
+      { type: { in: ['schema:Book'] } },
+      { statement: { property: 'schema:keywords', in: [tag] } },
+      { statement: { property: 'schema:wordCount', range: { gte: 100000, unit: '1' } } },
+    ],
+  };
+  const parent = bookFilterPopulationPlan(mounted, bundledRelease)!;
+  const meaning = { digest: bundledDigest, release: bundledRelease };
+  const child = compileDiscoveryCapture(
+    { ...parent, filterDocument: filter, text: parseText('海風'), size: 21, pageSize: 10 },
+    mounted,
+    bundledRelease,
+  );
+  const dependencies = (plan: typeof parent) => compileDiscoveryConsumerCapture(plan, meaning, mounted).dependencyKeys;
+  expect(dependencies(parent)).toEqual(dependencies(child));
+  expect(dependencies(child)).toContainEqual({ kind: 'property', property: 'schema:keywords' });
+  expect(dependencies(child)).toContainEqual({ kind: 'property', property: 'schema:wordCount' });
+  expect(
+    await prepareTerminalDiscoveryWindow(
+      { request: unused, bulk: unused },
+      {
+        prefix: 'books',
+        generation: 1,
+        uuid: 'unneeded',
+        incarnation: 'unneeded',
+      },
+      child,
+      mounted,
+      context.deadline,
+    ),
+  ).toBeUndefined();
+  const read = () =>
+    currentDiscoveryCandidates(mounted, candidates, filter, bundledRelease, {
+      ...context,
+      textQuery: parseText('海風'),
+      currentTextProjection: 'terms',
+      currentTextMatches: async (subject) => subject.labels.some(({ value }) => value.includes('海風')),
+    });
+  const reference = await read();
+  expect([...reference.keys()]).toEqual(candidates);
+  expect(wide).toBeGreaterThan(0);
+  wide = 0;
+  let pages = 0;
+  let anchorPages = 0;
+  source.readBookFilterCandidates = async (keys) => {
+    expect(keys).toEqual(rows.map(({ id }) => id));
+    pages++;
+    return new Map(
+      rows.map((row) => {
+        const partition = subjectPartition(row.id);
+        return [
+          partition,
+          {
+            partition,
+            position: 3n,
+            subjects: [
+              { ...row, statements: row.statements.filter(({ property }) => property === 'schema:wordCount') },
+            ],
+          },
+        ];
+      }),
+    );
+  };
+  source.readAnchors = async (keys) => {
+    expect(keys).toEqual(rows.map(({ id }) => id));
+    anchorPages++;
+    return new Map(
+      rows.map((row) => {
+        const partition = subjectPartition(row.id);
+        return [partition, { partition, position: 3n, subjects: [row] }];
+      }),
+    );
+  };
+  expect(await read()).toEqual(reference);
+  expect({ pages, anchorPages, wide }).toEqual({ pages: 1, anchorPages: 2, wide: 0 });
+  matches = false;
+  await expect(read()).rejects.toMatchObject({ code: 'index_not_ready' });
+  matches = true;
+  source.readBookFilterCandidates = async () => null;
+  expect(await read()).toEqual(reference);
+  expect(wide).toBeGreaterThan(0);
+});
+
 test('ordinary Discovery text rechecks current values and the accepted Subject after hydration', async () => {
   const live = book(1, { labels: [{ language: 'en', value: 'Public title' }] });
   const renamed = book(2, { labels: [{ language: 'en', value: 'Replacement' }] });
@@ -393,7 +512,6 @@ test('primary membership reobserves the live Subject owner after hydration inste
   ).rejects.toMatchObject({ code: 'search_restart_required' });
   expect(reads).toBe(2);
 });
-
 
 test('each catalogue nomination retains its own kind and revision in one current Subject check', async () => {
   const bookHit = hit(1);
