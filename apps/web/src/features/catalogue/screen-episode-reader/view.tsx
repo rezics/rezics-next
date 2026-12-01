@@ -4,6 +4,7 @@ import { Cover } from '@rezics/ui/cover';
 import { coverSrc } from '../../../media/cover-src';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
+import { ChevronRight } from 'lucide-react';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { PlainLink, type PageLink, type Snak, type Stmt, spoilerLevel } from '../../pages/shared';
@@ -123,6 +124,7 @@ export function ScreenEpisodeList({
   visit,
   origin,
   parentType,
+  contentsHref,
   readerSpoilerLevel = 0,
   suitability = 'blur',
   visitKey = '',
@@ -136,6 +138,7 @@ export function ScreenEpisodeList({
   visit?: ScreenEpisodeVisit;
   origin: ScreenEpisodeOrigin;
   parentType?: string;
+  contentsHref?: string | undefined;
   readerSpoilerLevel?: number;
   suitability?: 'blur' | 'show';
   visitKey?: string;
@@ -147,6 +150,8 @@ export function ScreenEpisodeList({
     parentType === 'schema:TVSeason'
       ? m.screen_episode_reader_episodes_title({}, o)
       : m.screen_episode_reader_title({}, o);
+  const entries = read?.ok ? read.entries.filter((entry) => entry.statement) : [];
+  const seasonShelf = entries.length > 0 && entries.every((entry) => entry.type === 'schema:TVSeason');
   const failed = read && !read.ok ? read : undefined;
   const returnedSelection = screenEpisodeSelection(origin.searchStr);
   const [selectionState, setSelectionState] = useState<{ visitKey: string; membershipId?: string }>({ visitKey });
@@ -187,9 +192,20 @@ export function ScreenEpisodeList({
       className="min-w-0 space-y-4 border-t border-border pt-5"
     >
       <header className="min-w-0 space-y-1">
-        <ContentItemHeading id="screen-episode-list-title" level={3} className="font-sans text-lg font-semibold">
-          {title}
-        </ContentItemHeading>
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
+          <ContentItemHeading id="screen-episode-list-title" level={3} className="font-sans text-lg font-semibold">
+            {title}
+          </ContentItemHeading>
+          {contentsHref ? (
+            <Link
+              href={contentsHref}
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {m.subject_view_all({ label: title }, o)}
+              <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+            </Link>
+          ) : null}
+        </div>
         <p className="max-w-prose text-sm text-muted-foreground">{m.screen_episode_position_help({}, o)}</p>
       </header>
       {loading ? <p role="status">{m.candidate_loading({}, o)}</p> : null}
@@ -221,9 +237,17 @@ export function ScreenEpisodeList({
       {!loading && !read ? <p role="alert">{m.screen_reader_unavailable({}, o)}</p> : null}
       {read?.ok && read.state === 'empty' ? <p role="status">{m.screen_reader_empty({}, o)}</p> : null}
       {read?.ok && read.state === 'withheld' ? <p role="status">{m.screen_episode_reader_withheld({}, o)}</p> : null}
-      {read?.ok && read.entries.some((entry) => entry.statement) ? (
-        <ul aria-label={title} className="grid min-w-0 divide-y divide-border rounded-lg border border-border">
-          {read.entries.map((entry) => {
+      {entries.length > 0 ? (
+        <ul
+          aria-label={title}
+          className={cn(
+            'grid min-w-0',
+            seasonShelf
+              ? 'gap-4 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))]'
+              : 'divide-y divide-border rounded-lg border border-border',
+          )}
+        >
+          {entries.map((entry) => {
             const statement = entry.statement;
             if (!statement) return null;
             const fallback =
@@ -235,8 +259,13 @@ export function ScreenEpisodeList({
             const elementId = screenEpisodeEntryElementId(entry.membershipId);
             const expanded = selected === entry.membershipId;
             const content = (
-              <div className="min-w-0 p-3 sm:p-4">
-                <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 sm:flex-nowrap">
+              <div className={cn('min-w-0 p-3 sm:p-4', seasonShelf && 'h-full rounded-lg border border-border')}>
+                <div
+                  className={cn(
+                    'flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 sm:flex-nowrap',
+                    seasonShelf && 'sm:flex-col',
+                  )}
+                >
                   {entry.position !== undefined ? (
                     <p className="min-w-0 max-w-full shrink-0 rounded-md bg-muted px-2 py-1 text-sm text-muted-foreground sm:max-w-24">
                       <span className="sr-only">{m.screen_episode_position({}, o)}: </span>
@@ -245,12 +274,13 @@ export function ScreenEpisodeList({
                       </span>
                     </p>
                   ) : null}
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div className={cn('flex min-w-0 flex-1 items-start gap-3', seasonShelf && 'sm:w-full sm:flex-col')}>
                     {entry.cover ? (
                       <Cover
                         subject={{ id: entry.id, title: label, types: [entry.type] }}
                         cover={entry.cover}
-                        size="xs"
+                        size={seasonShelf ? 'sm' : 'xs'}
+                        ratio={entry.type === 'schema:TVSeason' ? '2:3' : '16:9'}
                         src={coverSrc}
                         suitability={suitability}
                         labels={{

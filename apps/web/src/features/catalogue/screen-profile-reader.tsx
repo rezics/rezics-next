@@ -257,6 +257,7 @@ function ScreenCurrentEvidence({
 export function ScreenProfileReader({
   locale,
   compact = false,
+  contentsHref,
   release,
   public: publicRead,
   bounds,
@@ -282,6 +283,7 @@ export function ScreenProfileReader({
 }: {
   locale: string;
   compact?: boolean;
+  contentsHref?: string | undefined;
   release?: Release;
   public?: SubjectRead | null;
   bounds?: readonly ProfileBound[];
@@ -447,6 +449,7 @@ export function ScreenProfileReader({
       !visit.unpublished.episodes ? (
         <ScreenEpisodeList
           locale={locale}
+          contentsHref={contentsHref}
           parentType={visit.type}
           {...(release ? { release } : {})}
           {...(episodeRead ? { read: episodeRead } : {})}
@@ -498,6 +501,7 @@ export function ScreenProfileReader({
 export function ScreenProfileOverview({
   locale,
   compact = false,
+  contentsHref,
   public: publicRead,
   bounds,
   link = PlainLink,
@@ -509,6 +513,7 @@ export function ScreenProfileOverview({
 }: {
   locale: string;
   compact?: boolean;
+  contentsHref?: string | undefined;
   public: SubjectRead;
   bounds?: readonly ProfileBound[];
   link?: PageLink;
@@ -761,6 +766,7 @@ export function ScreenProfileOverview({
   return (
     <ScreenProfileReader
       compact={compact}
+      contentsHref={contentsHref}
       locale={locale}
       public={currentPublic ?? (profile?.ok ? publicRead : null)}
       {...(release ? { release } : {})}
