@@ -1,15 +1,18 @@
 import type { CommandTransaction } from '../command/command.ts';
-import { readPartitions } from '../partition/partition.ts';
+import { readNativePartitionCoverage, readPartitions } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readContextDefaultsSnapshot } from './context.ts';
 import { activeRelease, layeredRelease } from './definition-release-read.ts';
+import { readReleasedIdentityMappingsInSnapshot } from './identity-adapters/identity-epoch-read.ts';
 import { relationSlotId } from './item.ts';
 import type {
   RelationGraphEdge,
+  RelationGraphIdentity,
   RelationGraphInput,
   RelationGraphScope,
 } from './relation-graph-constraint-contract.ts';
 import compactCount from './selected-follows-compact-count.sql';
+import readSlotKeys from './selected-follows-slot-keys.sql';
 import { effectiveSlotFacts } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 
@@ -40,7 +43,19 @@ type FollowsObservation =
         | 'owner-unavailable'
         | 'context-unavailable'
         | 'release-unavailable'
-        | 'selection-mismatch';
+        | 'selection-mismatch'
+        | 'identity-unavailable';
+    };
+
+type FollowsGraphObservation =
+  | Extract<FollowsObservation, { status: 'indeterminate' }>
+  | {
+      status: 'observed';
+      scope: RelationGraphScope;
+      edges: SelectedFollowsEdge[];
+      topology: string;
+      identity: RelationGraphIdentity[];
+      coverage: RelationGraphInput['coverage'] & { extent: 'complete'; owners: 'complete' };
     };
 
 /**
@@ -126,5 +141,68 @@ export async function readSelectedFollowsInSnapshot(
     scope: { context, release: digest, property: FOLLOWS, definition, orientation: 'forward' },
     edges,
     coverage: { selection: 'effective', extent: 'partial', owners: 'partial', observation: 'coherent' },
+  };
+}
+
+/**
+ * Observe one exact Context and current release on a native repeatable-read or
+ * serializable transaction. Completeness covers this snapshot and populations
+ * of at most sixteen native slot keys.
+ */
+export async function discoverSelectedFollowsInSnapshot(
+  tx: CommandTransaction,
+  context: string,
+): Promise<FollowsGraphObservation> {
+  const topology = await readNativePartitionCoverage(tx);
+  if (!topology) return { status: 'indeterminate', reason: 'owner-unavailable' };
+  const { rows } = await tx.query<{
+    route: number;
+    subject: string;
+    slot: string;
+    target: string | null;
+  }>(readSlotKeys.sql, [MAX_SLOTS + 1]);
+  if (rows.length > MAX_SLOTS) return { status: 'indeterminate', reason: 'budget-exhausted' };
+
+  const slots: FollowSlot[] = [];
+  for (const { route, subject, slot, target } of rows) {
+    if (
+      routeOf(subject) !== route ||
+      target === null ||
+      routeOf(target) === null ||
+      relationSlotId(subject, FOLLOWS, target) !== slot
+    )
+      return { status: 'indeterminate', reason: 'selection-mismatch' };
+    slots.push({ subject, target });
+  }
+  const observed = await readSelectedFollowsInSnapshot(tx, context, slots);
+  if (observed.status === 'indeterminate') return observed;
+
+  const originals = [...new Set(observed.edges.flatMap(({ subject, target }) => [subject, target]))];
+  const { mappings } = await readReleasedIdentityMappingsInSnapshot(tx, originals);
+  const identity = new Map<string, string>();
+  for (const item of mappings) {
+    if (item.state !== 'mapped') return { status: 'indeterminate', reason: 'identity-unavailable' };
+    identity.set(item.original, item.terminal);
+  }
+  const terminals = [...new Set(identity.values())];
+  const unmappedTerminals = terminals.filter((terminal) => !identity.has(terminal));
+  if (unmappedTerminals.length) {
+    const current = await readReleasedIdentityMappingsInSnapshot(tx, unmappedTerminals);
+    for (const item of current.mappings) {
+      if (item.state !== 'mapped') return { status: 'indeterminate', reason: 'identity-unavailable' };
+      identity.set(item.original, item.terminal);
+    }
+  }
+  if (
+    originals.some((original) => !identity.has(original)) ||
+    terminals.some((terminal) => identity.get(terminal) !== terminal)
+  )
+    return { status: 'indeterminate', reason: 'identity-unavailable' };
+
+  return {
+    ...observed,
+    topology,
+    identity: [...identity].map(([original, canonical]) => ({ original, canonical })),
+    coverage: { selection: 'effective', extent: 'complete', owners: 'complete', observation: 'coherent' },
   };
 }

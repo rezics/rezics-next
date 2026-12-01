@@ -14533,6 +14533,13 @@ CREATE INDEX candidate_scope_leaf_pair ON semantic.candidate USING btree (route,
 
 
 --
+-- Name: candidate_selected_follows_slots; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX candidate_selected_follows_slots ON semantic.candidate USING btree (route, subject_id, slot_id) WHERE ((property = 'wdt:P155'::text) AND (((statement -> 'value'::text) ->> 'type'::text) = 'value'::text));
+
+
+--
 -- Name: context_active; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -14873,6 +14880,13 @@ CREATE INDEX fact_publication_relations ON semantic.fact USING btree (route, sub
 --
 
 CREATE INDEX fact_scope_leaf_pair ON semantic.fact USING btree (route, subject_id, property, (((body -> 'value'::text) ->> 'content'::text)), erasure_key) WHERE ((kind = 'statement'::text) AND (operation = 'assert'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (((body -> 'value'::text) ->> 'content'::text) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text));
+
+
+--
+-- Name: fact_selected_follows_slots; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX fact_selected_follows_slots ON semantic.fact USING btree (route, subject_id, slot_id) WHERE ((kind = 'statement'::text) AND (operation = 'assert'::text) AND (property = 'wdt:P155'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text));
 
 
 --
