@@ -58,7 +58,7 @@ test('Discovery checkpoint admission is closed by default', () => {
 test('Physical effect or primary failover reopens only the original Home repair', async () => {
   const stamp = await observeDiscoveryShardCheckpoint(engine(), target);
   expect(stamp).toMatch(/^[0-9a-f]{64}$/);
-  const proof = { bootstrap, engine_checkpoint: stamp!, can_replay: true };
+  const proof = { bootstrap, engine_checkpoint: stamp!, can_replay: true, retention_current: true };
   expect(checkDiscoveryShardCheckpoint(target, proof, named, stamp)).toEqual({ current: true });
   const repair = { consumer, job: `0:bootstrap:0%3A${bootstrap}` };
   for (const source of [engine(4), engine(3, 2)]) {
@@ -66,6 +66,10 @@ test('Physical effect or primary failover reopens only the original Home repair'
     expect(actual).not.toBe(stamp);
     expect(checkDiscoveryShardCheckpoint(target, proof, named, actual)).toEqual({ current: false, repair });
   }
+  expect(checkDiscoveryShardCheckpoint(target, { ...proof, retention_current: false }, named, stamp)).toEqual({
+    current: false,
+    repair,
+  });
   expect(checkDiscoveryShardCheckpoint(target, { ...proof, engine_checkpoint: null }, named, stamp)).toEqual({
     current: false,
     repair,
@@ -73,7 +77,7 @@ test('Physical effect or primary failover reopens only the original Home repair'
 });
 
 test('Unavailable Engine observation and mismatched retained consumer grant no repair', async () => {
-  const proof = { bootstrap, engine_checkpoint: null, can_replay: true };
+  const proof = { bootstrap, engine_checkpoint: null, can_replay: true, retention_current: true };
   const unavailable = await observeDiscoveryShardCheckpoint(engine(3, 1, 'other-copy'), target);
   expect(unavailable).toBeUndefined();
   expect(checkDiscoveryShardCheckpoint(target, proof, named, unavailable)).toEqual({ current: false });

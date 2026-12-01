@@ -13,9 +13,10 @@ SELECT r.id AS registration,b.bootstrap::text,d.read_definition::text AS definit
   d.release_digest,meaning.head AS release_head,c.root AS enrollment_root,r.coverage_generation::text AS receiver_generation,
   settlement.evidence->'fence'->>'engineCheckpoint' AS engine_checkpoint,
   o.consumer_work IS NOT NULL AS can_replay,
+  COALESCE(settlement.evidence->'fence'->>'evidenceRevision'=verification.evidence_revision::text,false) AS retention_current,
   encode(sha256(convert_to(jsonb_build_array(o.observation,e.id,home.acknowledged_settlement,
     seal.verified_root,settlement.evidence,topology.generation,s.source_id,s.configuration,s.owner_epoch,
-    copies.copy_revision,writer.revisions)::text,'UTF8')),'hex') AS receiver_receipt
+    copies.copy_revision,writer.revisions,verification.evidence_revision)::text,'UTF8')),'hex') AS receiver_receipt
 FROM input i
 JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation)=(0,i.prefix,i.generation)
   AND g.state IN ('reconciling','ready') AND (g.index_uuid,g.incarnation)=(i.uuid,i.allocation)
@@ -48,13 +49,17 @@ JOIN LATERAL (
 ) meaning ON meaning.digest=d.release_digest
 JOIN search.public_filter_coverage_preparation c ON (c.partition_no,c.registration,c.bootstrap)=(0,r.id,b.bootstrap)
   AND (c.generation,c.root,c.definition,c.consumer)=(b.coverage_generation,b.coverage_root,d.read_definition,r.consumer)
-  AND c.population_protocol=1 AND NOT c.ack_retired AND c.after_home=4096
-JOIN LATERAL search.public_filter_original_home(0,r.id,b.bootstrap,4095) tail ON tail.root=c.root
-JOIN LATERAL semantic.public_filter_effective_homes(r.id,b.bootstrap,0,1) home
-  ON home.acknowledged_baseline=b.bootstrap AND home.acknowledged_observation=o.observation
+  AND c.population_protocol=1 AND c.ack_protocol=0 AND c.subscription_protocol=0
+  AND NOT c.ack_retired AND c.after_home=4096
+JOIN search.public_filter_coverage_baseline tail
+  ON (tail.partition_no,tail.registration,tail.bootstrap,tail.source_home)=(0,r.id,b.bootstrap,4095) AND tail.root=c.root
+JOIN search.public_filter_coverage_home home ON (home.partition_no,home.registration,home.source_home)=(0,r.id,0)
+  AND home.acknowledged_baseline=b.bootstrap AND home.acknowledged_observation=o.observation
   AND home.source_epoch=p.epoch AND NOT home.behind
 JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(0,o.observation,home.acknowledged_execution)
   AND e.repair_settlement IS NOT NULL
+JOIN search.public_filter_repair_verification verification
+  ON (verification.partition_no,verification.observation,verification.execution)=(e.partition_no,e.observation,e.id)
 JOIN LATERAL (
   SELECT semantic.public_filter_native_json(e.repair_settlement::jsonb) AS evidence OFFSET 0
 ) settlement ON settlement.evidence->>'id'=home.acknowledged_settlement
@@ -66,14 +71,37 @@ JOIN LATERAL (
   AND settlement.evidence->'fence'->>'writeAlias'=t.physical_target||'-write'
 JOIN semantic.public_filter_repair_step seal ON (seal.partition_no,seal.bootstrap,seal.execution)=(0,b.bootstrap,e.id)
   AND seal.complete AND seal.verified_root IS NOT NULL AND seal.verified_next IS NULL AND seal.ack_after=4096
-WHERE NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(r.id,b.bootstrap,NULL,1))
-  AND NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(r.id,r.coverage_generation))
+WHERE NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(r.id,r.coverage_generation))
   AND NOT search.discovery_replacement_physical_pending(g.prefix,g.generation,t.physical_target)
   AND (SELECT count(*) FROM search.public_filter_coverage_home h
     JOIN core.partition home_owner ON home_owner.partition_no=h.source_home
       AND home_owner.epoch=h.source_epoch AND home_owner.write_state='active' AND home_owner.moved_to IS NULL
+    JOIN search.public_filter_coverage_baseline base
+      ON (base.partition_no,base.registration,base.bootstrap,base.source_home,base.source_epoch)=
+         (h.partition_no,h.registration,b.bootstrap,h.source_home,h.source_epoch)
+      AND (base.source_position,base.native_enqueue_revision)=(h.acknowledged_position,h.acknowledged_native_enqueue)
+      AND base.native_revision IS NOT DISTINCT FROM h.acknowledged_native_revision
+      AND base.native_claim_revision IS NOT DISTINCT FROM h.acknowledged_native_claim_revision
+    JOIN semantic.public_filter_home_enrollment enrollment
+      ON (enrollment.partition_no,enrollment.bootstrap)=(base.source_home,b.bootstrap)
+      AND (enrollment.registration_partition,enrollment.registration,enrollment.read_definition,enrollment.owner_epoch,
+        enrollment.source_position,enrollment.creation_position,enrollment.native_enqueue_revision,enrollment.receipt)=
+        (0,r.id,d.read_definition,base.source_epoch,base.source_position,base.creation_position,
+          base.native_enqueue_revision,base.receipt)
+      AND enrollment.complete
+      AND enrollment.native_revision IS NOT DISTINCT FROM base.native_revision
+      AND enrollment.native_claim_revision IS NOT DISTINCT FROM base.native_claim_revision
+      AND enrollment.creation_consumer='public_filter_'||replace(b.bootstrap::text,'-','')
+    JOIN core.consumer_checkpoint creation
+      ON (creation.partition_no,creation.consumer)=(enrollment.partition_no,enrollment.creation_consumer)
+      AND creation.position<=enrollment.creation_position
+      AND (creation.epoch IS NULL OR creation.epoch=enrollment.owner_epoch)
+    JOIN semantic.public_filter_privacy_head privacy ON privacy.partition_no=h.source_home
+      AND privacy.owner_epoch=h.source_epoch AND privacy.position>=base.source_position AND NOT privacy.population_fenced
     WHERE (h.partition_no,h.registration,h.baseline_bootstrap)=(0,r.id,b.bootstrap)
-      AND h.source_home BETWEEN 0 AND 4095)=4096
+      AND (h.acknowledged_baseline,h.acknowledged_observation,h.acknowledged_execution,h.acknowledged_settlement)=
+        (b.bootstrap,o.observation,e.id,home.acknowledged_settlement)
+      AND h.source_home BETWEEN 0 AND 4095 AND NOT h.behind)=4096
   AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(d.coverage_keys))
   AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_head WHERE population_fenced)
 LIMIT 1;
