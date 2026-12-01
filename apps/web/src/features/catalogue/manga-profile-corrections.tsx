@@ -17,6 +17,7 @@ import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FactsCurrent, FactsTransport, FactDraft } from './subject-facts';
 import { factChanged, factLimit, factLocked, sealFacts, sendFacts, stageFact } from './subject-facts';
 import { ExactReview, ExcludedFact, FactField } from './subject-facts-view';
+import { FactBatchReviewControls, useFactBatchReview } from './subject-facts-review';
 import { correctionProperty } from './statement-editor';
 import { EditorFailure, PartValue } from './statement-editor-view';
 import { isMangaType, mangaGroups } from './manga-profile';
@@ -87,6 +88,8 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
     () => (read?.public ? { ok: true as const, release: read.release, public: read.public, source: null } : undefined),
     [read],
   );
+  const surface = useRef<HTMLDivElement>(null);
+  const batchReview = useFactBatchReview(drafts, current);
   const retainedClassification = useRef<FactsCurrent | undefined>(undefined);
   const classificationRead = retainClassificationRead(retainedClassification, current);
   const label = subject ? pickText(subject.labels, locale) : undefined;
@@ -100,6 +103,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
     previousReading.current = readingActive;
     running.current = false;
     setBusy(false);
+    batchReview.close();
     setDrafts((previous) =>
       previous.map((draft) =>
         draft.command && !draft.result ? { ...draft, result: { ok: false, reason: 'unavailable' } } : draft,
@@ -120,7 +124,6 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
   // Existing commands keep their original native replay boundary.
   const needsReconciliation = excluded.some((draft) => !draft.command && !draft.result?.ok);
   const draftLabels = useRef(new Map<string, ReturnType<typeof pageText>>());
-  const changed = drafts.filter((draft) => draft.included && factChanged(draft) && !draft.result?.ok);
   // Batch inclusion does not release private assertions. Inspection is pure: no
   // validation, command preparation or sealing belongs in a departure predicate.
   const unresolved = () =>
@@ -141,6 +144,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
       setBusy(false);
       setDrafts([]);
       setReviewing(undefined);
+      batchReview.close();
     },
     undefined,
     undefined,
@@ -173,11 +177,22 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
     );
   }
   async function submit() {
-    if (!active() || !subject || !read || !ports || disabled || running.current || needsReconciliation) return;
+    if (
+      !active() ||
+      !subject ||
+      !read ||
+      !ports ||
+      disabled ||
+      running.current ||
+      needsReconciliation ||
+      !batchReview.canSend()
+    )
+      return;
     const sealed = sealFacts(subject.id, read.release, drafts);
     setDrafts(sealed);
     running.current = true;
     setBusy(true);
+    batchReview.close();
     try {
       await sendFacts(
         sealed,
@@ -200,7 +215,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
   }
   if (!workspace.active()) return null;
   return (
-    <div className="space-y-6">
+    <div ref={surface} className="space-y-6">
       {subject && current && groups && (
         <>
           <header className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-3 rounded-xl border bg-card p-5">
@@ -381,22 +396,18 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
       )}
       {subject && current && groups && (
         <>
-          <ContentItemFrame
-            as="div"
-            className="min-w-0 space-y-3 rounded-xl bg-card p-4 sm:p-5 [overflow-wrap:anywhere]"
-          >
-            <ContentItemHeading level={2} className="text-lg font-semibold">
-              {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
-            </ContentItemHeading>
-            <div className="flex min-w-0 flex-col flex-wrap gap-2 sm:flex-row">
+          <FactBatchReviewControls
+            drafts={drafts}
+            read={current}
+            locale={locale}
+            review={batchReview}
+            surface={surface}
+            busy={busy}
+            disabled={disabled || !ports || needsReconciliation}
+            onSubmit={() => void submit()}
+            actions={
               <Button
-                className="h-auto min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
-                disabled={busy || disabled || !ports || !changed.length || needsReconciliation}
-                onClick={() => void submit()}
-              >
-                {busy ? m.correction_saving({}, o) : m.facts_submit({}, o)}
-              </Button>
-              <Button
+                type="button"
                 className="h-auto min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
                 variant="outline"
                 disabled={busy}
@@ -407,8 +418,8 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
               >
                 {m.correction_reload({}, o)}
               </Button>
-            </div>
-          </ContentItemFrame>
+            }
+          />
           {reviewing && ports && (
             <ExactReview id={subject.id} locale={locale} address={reviewing} review={ports.review} />
           )}

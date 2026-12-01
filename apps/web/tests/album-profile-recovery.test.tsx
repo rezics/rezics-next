@@ -37,6 +37,7 @@ test('Album recovery retires every current surface and retains private drafts an
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { AlbumProfile } = await import('../src/features/catalogue/album-profile-view');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
@@ -131,19 +132,21 @@ test('Album recovery retires every current surface and retains private drafts an
     act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <CandidateReaderBoundary observed={{ state: 'signed-in', subject, csrfToken }} address={albumId}>
-            <AlbumProfile
-              id={albumId}
-              locale="en"
-              session="signed-in"
-              transport={{
-                ...fixture.transport,
-                load: async () => (initial.ok ? Object.assign({}, initial, { actions: inspectionActions }) : initial),
-              }}
-              search={async () => []}
-              editors={editors}
-            />
-          </CandidateReaderBoundary>
+          <PageVisitBinding>
+            <CandidateReaderBoundary observed={{ state: 'signed-in', subject, csrfToken }} address={albumId}>
+              <AlbumProfile
+                id={albumId}
+                locale="en"
+                session="signed-in"
+                transport={{
+                  ...fixture.transport,
+                  load: async () => (initial.ok ? Object.assign({}, initial, { actions: inspectionActions }) : initial),
+                }}
+                search={async () => []}
+                editors={editors}
+              />
+            </CandidateReaderBoundary>
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -176,19 +179,21 @@ test('Album recovery retires every current surface and retains private drafts an
         act(async () =>
           root.render(
             <QueryClientProvider client={client}>
-              <CandidateReaderBoundary
-                observed={{ state: 'signed-in', subject: viewer, csrfToken: scenario }}
-                address={id ?? 'initial-create'}
-              >
-                <AlbumProfile
-                  id={id}
-                  locale="en"
-                  session="signed-in"
-                  transport={initialTransport}
-                  search={async () => []}
-                  editors={fixture.editors}
-                />
-              </CandidateReaderBoundary>
+              <PageVisitBinding>
+                <CandidateReaderBoundary
+                  observed={{ state: 'signed-in', subject: viewer, csrfToken: scenario }}
+                  address={id ?? 'initial-create'}
+                >
+                  <AlbumProfile
+                    id={id}
+                    locale="en"
+                    session="signed-in"
+                    transport={initialTransport}
+                    search={async () => []}
+                    editors={fixture.editors}
+                  />
+                </CandidateReaderBoundary>
+              </PageVisitBinding>
             </QueryClientProvider>,
           ),
         );
@@ -271,6 +276,7 @@ test('Album recovery retires every current surface and retains private drafts an
       });
     }
     await act(async () => user.click(within(field(properties[2]!)).getByRole('checkbox')));
+    await click(m.facts_review());
     await click(m.facts_submit());
     expect(commands).toHaveLength(2);
     const exact = structuredClone(commands[1]!);
@@ -373,28 +379,30 @@ test('Album recovery retires every current surface and retains private drafts an
       act(async () =>
         root.render(
           <QueryClientProvider client={client}>
-            <CandidateReaderBoundary
-              observed={{ state: 'signed-in', subject: 'viewer', csrfToken }}
-              address="album-create"
-              admission={workspaceAdmission}
-            >
-              <Profiler id="album-private-holder" onRender={() => holderCommits++}>
-                <AlbumProfile
-                  locale="en"
-                  session="signed-in"
-                  transport={transport}
-                  search={async () => [
-                    {
-                      id: artistId,
-                      title: 'Private artist',
-                      types: [creation.publicRead.related[artistId]!.type!],
-                      typeLabel: '',
-                      cover: null,
-                    },
-                  ]}
-                />
-              </Profiler>
-            </CandidateReaderBoundary>
+            <PageVisitBinding>
+              <CandidateReaderBoundary
+                observed={{ state: 'signed-in', subject: 'viewer', csrfToken }}
+                address="album-create"
+                admission={workspaceAdmission}
+              >
+                <Profiler id="album-private-holder" onRender={() => holderCommits++}>
+                  <AlbumProfile
+                    locale="en"
+                    session="signed-in"
+                    transport={transport}
+                    search={async () => [
+                      {
+                        id: artistId,
+                        title: 'Private artist',
+                        types: [creation.publicRead.related[artistId]!.type!],
+                        typeLabel: '',
+                        cover: null,
+                      },
+                    ]}
+                  />
+                </Profiler>
+              </CandidateReaderBoundary>
+            </PageVisitBinding>
           </QueryClientProvider>,
         ),
       );
@@ -608,6 +616,7 @@ test('Album create uses current parent eligibility, keeps drafts when observatio
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { AlbumProfile } = await import('../src/features/catalogue/album-profile-view');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
@@ -649,12 +658,14 @@ test('Album create uses current parent eligibility, keeps drafts when observatio
     act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <CandidateReaderBoundary
-            observed={{ state: session, subject: 'viewer', csrfToken: session }}
-            address="album-create"
-          >
-            <AlbumProfile locale="en" session={session} transport={transport} search={async () => []} />
-          </CandidateReaderBoundary>
+          <PageVisitBinding>
+            <CandidateReaderBoundary
+              observed={{ state: session, subject: 'viewer', csrfToken: session }}
+              address="album-create"
+            >
+              <AlbumProfile locale="en" session={session} transport={transport} search={async () => []} />
+            </CandidateReaderBoundary>
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );

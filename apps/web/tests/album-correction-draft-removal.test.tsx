@@ -55,6 +55,7 @@ test('Album draft Cancel preserves mounted assertions; local confirmation keeps 
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { AlbumProfile } = await import('../src/features/catalogue/album-profile-view');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
@@ -107,19 +108,21 @@ test('Album draft Cancel preserves mounted assertions; local confirmation keeps 
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <CandidateReaderBoundary
-            observed={{ state: 'signed-in', subject: 'viewer', csrfToken: 'first' }}
-            address={albumId}
-          >
-            <AlbumProfile
-              id={albumId}
-              locale="en"
-              session="signed-in"
-              transport={{ ...fixture.transport, load: async () => initial }}
-              search={async () => []}
-              editors={editors}
-            />
-          </CandidateReaderBoundary>
+          <PageVisitBinding>
+            <CandidateReaderBoundary
+              observed={{ state: 'signed-in', subject: 'viewer', csrfToken: 'first' }}
+              address={albumId}
+            >
+              <AlbumProfile
+                id={albumId}
+                locale="en"
+                session="signed-in"
+                transport={{ ...fixture.transport, load: async () => initial }}
+                search={async () => []}
+                editors={editors}
+              />
+            </CandidateReaderBoundary>
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -191,6 +194,7 @@ test('Album draft Cancel preserves mounted assertions; local confirmation keeps 
     ).toBe('fr');
     const currentChange = inputChange(within(field(sibling)).getByRole('textbox', { name: m.correction_value() }));
     await click(row(sibling), remove(sibling));
+    await click(host, m.facts_review());
     await click(host, m.facts_submit()); // Sealing retires even an already-open confirmation.
     await act(async () => currentChange({ target: { value: 'Pending overwrite' } }));
     expect(
