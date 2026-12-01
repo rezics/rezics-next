@@ -467,6 +467,27 @@ describe('native holdings and progress history', () => {
         const sessionLink = panel.getByRole('link', { name: 'Open session', exact: true });
         await sessionLink.waitFor({ state: 'visible' });
         expect(await sessionLink.getAttribute('href')).toBe(`/en/library/progress/${sessionId}`);
+        const amountInput = panel.getByRole('textbox');
+        const refresh = panel.getByRole('button', { name: 'Refresh', exact: true });
+        expect(await amountInput.inputValue()).toBe('7');
+        const recordPath = `/v1/progressSessions/${encodeURIComponent(sessionId)}:record`;
+        const writeAmount = async (revision: number, amount: string) => {
+          const written = await nativeJson<{ progressSession: { revision: number; amount: string } }>(
+            await postJson(fixture, recordPath, { revision, amount, measureId: unit }),
+            200,
+          );
+          expect(written.progressSession).toMatchObject({ id: sessionId, revision: revision + 1, amount });
+        };
+        await writeAmount(2, '8');
+        await refresh.click();
+        await panel.locator('input[value="8"]').waitFor({ state: 'visible' });
+        expect(await amountInput.inputValue()).toBe('8');
+
+        await amountInput.fill('4');
+        await writeAmount(3, '9');
+        await refresh.click();
+        await panel.getByText(/^9(?:\s|%|$)/).waitFor({ state: 'visible' });
+        expect(await amountInput.inputValue()).toBe('4');
         await panel.getByRole('button', { name: 'Clear this amount', exact: true }).click();
         await panel.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
         const cleared = await sessionSnapshot(sessionId);
@@ -476,7 +497,7 @@ describe('native holdings and progress history', () => {
           unit: 'percent',
           amount: null,
           state: 'active',
-          revision: 3,
+          revision: 5,
         });
         await alicePage.reload({ waitUntil: 'domcontentloaded' });
         await hydrated(alicePage);

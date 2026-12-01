@@ -1,0 +1,52 @@
+WITH input AS NOT MATERIALIZED (
+  SELECT :prefix::text AS prefix, :generation::bigint AS generation, :uuid::text AS uuid,
+    :allocation::uuid AS allocation, :bootstrap::uuid AS bootstrap
+)
+SELECT r.id AS registration,b.bootstrap::text,d.read_definition::text AS definition,
+  d.release_digest,c.root AS enrollment_root,r.coverage_generation::text AS receiver_generation
+FROM input i
+JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation)=(0,i.prefix,i.generation)
+  AND g.state IN ('reconciling','ready') AND (g.index_uuid,g.incarnation)=(i.uuid,i.allocation)
+JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(0,g.prefix||'discovery-g'||g.generation::text)
+  AND t.incarnation=g.index_uuid AND g.capability->>'physicalTarget'=t.physical_target
+  AND g.capability->>'uuid'=t.incarnation AND g.capability->>'incarnation'=g.incarnation::text
+JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,i.bootstrap)
+  AND b.snapshot_kind='pit' AND b.state='adopted' AND b.coverage_publication IS NULL AND b.publication_job IS NULL
+  AND b.coverage_sealed AND b.account_after=4096 AND b.coverage_after=4096
+JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,b.queried)
+  AND o.state='open' AND o.consumer_bootstrap='0:'||b.bootstrap::text
+JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,o.registration)
+  AND r.state='active' AND r.physical_target=t.physical_target AND r.consumer=b.consumer
+JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
+  AND '["domain","accounts"]'=ANY(d.coverage_keys)
+  AND semantic.discovery_read_domain(d.capture) IS NOT NULL
+JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(0,d.source_id,d.configuration)
+JOIN core.partition p ON p.partition_no=0 AND p.write_state='active' AND p.epoch=b.owner_epoch AND p.epoch=s.owner_epoch
+JOIN LATERAL (
+  SELECT digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1
+) meaning ON meaning.digest=d.release_digest
+JOIN search.public_filter_coverage_preparation c ON (c.partition_no,c.registration,c.bootstrap)=(0,r.id,b.bootstrap)
+  AND (c.generation,c.root,c.definition,c.consumer)=(b.coverage_generation,b.coverage_root,d.read_definition,r.consumer)
+  AND c.population_protocol=1 AND NOT c.ack_retired AND c.after_home=4096
+JOIN LATERAL search.public_filter_original_home(0,r.id,b.bootstrap,4095) tail ON tail.root=c.root
+JOIN LATERAL semantic.public_filter_effective_homes(r.id,b.bootstrap,0,1) home
+  ON home.acknowledged_baseline=b.bootstrap AND home.acknowledged_observation=o.observation
+  AND home.source_epoch=p.epoch AND NOT home.behind
+JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id)=(0,o.observation,home.acknowledged_execution)
+  AND e.repair_settlement IS NOT NULL
+JOIN LATERAL (
+  SELECT semantic.public_filter_native_json(e.repair_settlement::jsonb) AS evidence OFFSET 0
+) settlement ON settlement.evidence->>'id'=home.acknowledged_settlement
+  AND settlement.evidence->>'execution'=e.id AND settlement.evidence->>'bootstrap'=o.consumer_bootstrap
+  AND settlement.evidence->>'closed'='true' AND settlement.evidence->'frontier'='null'::jsonb
+  AND settlement.evidence->'fence'->>'incarnation'=t.incarnation
+  AND settlement.evidence->'fence'->>'allocation'=g.incarnation::text
+  AND settlement.evidence->'fence'->>'sourceEpoch'=p.epoch::text
+  AND settlement.evidence->'fence'->>'writeAlias'=t.physical_target||'-write'
+JOIN semantic.public_filter_repair_step seal ON (seal.partition_no,seal.bootstrap,seal.execution)=(0,b.bootstrap,e.id)
+  AND seal.complete AND seal.verified_root IS NOT NULL AND seal.verified_next IS NULL AND seal.ack_after=4096
+WHERE NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(r.id,b.bootstrap,NULL,1))
+  AND NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(r.id,r.coverage_generation))
+  AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(d.coverage_keys))
+  AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_head WHERE population_fenced)
+LIMIT 1;
