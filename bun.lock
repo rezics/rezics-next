@@ -208,7 +208,7 @@
         "pg": "8.23.1",
         "playwright": "1.65.2",
         "react-docgen": "8.0.4",
-        "reylo": "0.9.0",
+        "reylo": "0.7.0",
         "storybook": "11.0.0",
         "vite": "8.4.0",
         "vitest": "5.1.2",
@@ -258,7 +258,7 @@
         "jose": "6.2.19",
         "openapi-types": "12.1.3",
         "pg": "8.23.1",
-        "reylo": "0.9.0",
+        "reylo": "0.7.0",
         "typebox": "1.4.7",
       },
       "devDependencies": {
@@ -496,7 +496,7 @@
         "@types/pg": "8.23.1",
         "dbmate": "2.38.2",
         "playwright": "1.65.2",
-        "reylo": "0.9.0",
+        "reylo": "0.7.0",
       },
     },
     "services/importer": {
@@ -546,7 +546,7 @@
         "jose": "6.2.19",
         "openapi-types": "12.1.3",
         "pg": "8.23.1",
-        "reylo": "0.9.0",
+        "reylo": "0.7.0",
         "sharp": "0.35.6",
         "spdx-license-ids": "3.0.24",
         "stripe": "23.2.0",
@@ -571,7 +571,7 @@
     "@xmcl/file-transfer@2.0.3": "patches/@xmcl%2Ffile-transfer@2.0.3.patch",
     "typebox@1.4.7": "patches/typebox@1.4.7.patch",
     "react-docgen@8.0.4": "patches/react-docgen@8.0.4.patch",
-    "reylo@0.9.0": "patches/reylo@0.9.0.patch",
+    "reylo@0.7.0": "patches/reylo@0.7.0.patch",
     "@storybook/react@11.0.0": "patches/@storybook%2Freact@11.0.0.patch",
   },
   "overrides": {
@@ -1376,21 +1376,21 @@
 
     "@resvg/resvg-wasm": ["@resvg/resvg-wasm@2.6.2", "", {}, "sha512-FqALmHI8D4o6lk/LRWDnhw95z5eO+eAa6ORjVg09YRR7BkcM6oPHU9uyC0gtQG5vpFLvgpeU4+zEAz2H8APHNw=="],
 
-    "@reylosql/engine-darwin-arm64": ["@reylosql/engine-darwin-arm64@0.9.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-6Mjxduoj3XaX5A51Jpzh83V2dX22dH7mz3kl8kRZiqyjqYqVaS0VNk6kmGulOyiUvfmcdB0frENBAIUJ1nRbZg=="],
+    "@reylosql/engine-darwin-arm64": ["@reylosql/engine-darwin-arm64@0.7.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-Mjnzrd88NwpUCgPhinx2Dl3NcpDQ/O7n/5Vzpc+Z3SXQ+6UDuyu2pX5/Iy3EyIs7GcvbGH71EGRn05drY9iqGg=="],
 
-    "@reylosql/engine-darwin-x64": ["@reylosql/engine-darwin-x64@0.9.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-j+mEZhWDXOyJAJhT2ZomFdDQ4ADuVboFEHN9cv72QQIU5WadoeUoPhzu96FAhNp0VxTvCPwZBymzXl/P4TRKzw=="],
+    "@reylosql/engine-darwin-x64": ["@reylosql/engine-darwin-x64@0.7.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-KViE7mnDL/a9n/0OuwKoktk0Nfs9sr/8kXQBHrq9cNdoBSeeuJ/dMTcokqo4+epXvMd4Q/5ywfn0IAs9YB4rAA=="],
 
-    "@reylosql/engine-linux-arm64": ["@reylosql/engine-linux-arm64@0.9.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-iZ4ex0THluHEjR/I8XHF9fKh2UiD/H8vlmGbof3Ygrh72jDxBl9RzU1JWDnDXqxNYqgn6uQAFIFFuTl4G04cqg=="],
+    "@reylosql/engine-linux-arm64": ["@reylosql/engine-linux-arm64@0.7.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-fy37HBeaGeKffODQRo9ZGE6ZHW4xfSm3XIskYbbuuFVHYrr7loGiLQts1NrVoZR39mnr7nMCl7NSP85pE0toEw=="],
 
-    "@reylosql/engine-linux-arm64-musl": ["@reylosql/engine-linux-arm64-musl@0.9.0", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-lqkjbaoUO4wWMtG73YGx72k3vWo7AJQQi6+1nB8nmXIG5jKmo2Li1XVaR1EbaKtN0+DCzGNSRQvzuCYVjJYwqw=="],
+    "@reylosql/engine-linux-arm64-musl": ["@reylosql/engine-linux-arm64-musl@0.7.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-hgfGCZiK0sQJCj/ghjCqh1jYfNEv2PE7h5ajZkqnjZof0WrXE0uYhyz0HK9thL3jXC5Bc/B+wAUqqE93900rmA=="],
 
-    "@reylosql/engine-linux-x64": ["@reylosql/engine-linux-x64@0.9.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-VOmP50lBDcFOt7qi2VAk//mLKRJL8C/mq1fOAW+5MKerBp0jfa1WyQjbFb7bXJyWW2Nu81RSoJ5kZ7Rp6b+NSw=="],
+    "@reylosql/engine-linux-x64": ["@reylosql/engine-linux-x64@0.7.0", "", { "os": "linux", "cpu": "x64" }, "sha512-blWEtAY/JAmHKNoDLlzjaLqfmBFQIv5jU7fe/YfzrFfmqZ0zq/Fp4Zzew6vrloxRcISrLTlHFbqBe/VrHr3+6A=="],
 
-    "@reylosql/engine-linux-x64-musl": ["@reylosql/engine-linux-x64-musl@0.9.0", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-EhemkpZSISYEjT/GcQcbgHci5qurXtBAWxnVm4P2FsZbJOCvhH39fY6eDtMYC8X/gNPMwERCfE+eRG/5Rn/gww=="],
+    "@reylosql/engine-linux-x64-musl": ["@reylosql/engine-linux-x64-musl@0.7.0", "", { "os": "linux", "cpu": "x64" }, "sha512-rTi5jo69dvvKX7KYz6mScVrB0T3nDdeQOEBsvsFUxjWGk7pon21Ii5ZxcYZZwnp7BrNpHHANMrElrS+PFGhnVA=="],
 
-    "@reylosql/engine-win32-arm64": ["@reylosql/engine-win32-arm64@0.9.0", "", { "os": "win32", "cpu": "arm64" }, "sha512-ONalR79kZGZ93nNDDpDM3Ub1z4dFKltW0jiETQ7nRgjiJXC/B70idMtIFY7H75JJJ4zSnbp4m0tOMAg0c1S4FQ=="],
+    "@reylosql/engine-win32-arm64": ["@reylosql/engine-win32-arm64@0.7.0", "", { "os": "win32", "cpu": "arm64" }, "sha512-MQTBJ0XDip1yYrbMztdaw15wvak8LxMCewBulB9xNnAV6jt9m8Io9ftwwkRlCmMG+J+8EfAJEZpmAWVz5h4NDA=="],
 
-    "@reylosql/engine-win32-x64": ["@reylosql/engine-win32-x64@0.9.0", "", { "os": "win32", "cpu": "x64" }, "sha512-mcWqJQqNXtEyhKgGnacB2SKiSXziyC9qy0OnTQ2IUH0AVvEWqRQDpqULkxS5++Tayu1q3+/f636cd/WVX+ZhAw=="],
+    "@reylosql/engine-win32-x64": ["@reylosql/engine-win32-x64@0.7.0", "", { "os": "win32", "cpu": "x64" }, "sha512-xwUlkMgHO/v0PrBLGb0RUrHXi0HroL4oge42nZxL1l6SMRJmlFNkqz6y6zHqjaWRug5A9mymhf9QtBlEZOjz1w=="],
 
     "@rezics/access": ["@rezics/access@workspace:packages/access"],
 
@@ -2978,7 +2978,7 @@
 
     "reusify": ["reusify@1.1.0", "", {}, "sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw=="],
 
-    "reylo": ["reylo@0.9.0", "", { "optionalDependencies": { "@reylosql/engine-darwin-arm64": "0.9.0", "@reylosql/engine-darwin-x64": "0.9.0", "@reylosql/engine-linux-arm64": "0.9.0", "@reylosql/engine-linux-arm64-musl": "0.9.0", "@reylosql/engine-linux-x64": "0.9.0", "@reylosql/engine-linux-x64-musl": "0.9.0", "@reylosql/engine-win32-arm64": "0.9.0", "@reylosql/engine-win32-x64": "0.9.0" }, "peerDependencies": { "slonik": ">=49.12.0" }, "optionalPeers": ["slonik"], "bin": { "reylo": "src/cli.js" } }, "sha512-0ghvkfAAw5/yEb8oYjfkFN5Hwzo8Qepup0vFPi1MgmDE4bSBBe0b9vtOWV36OUmFoTe8vZD7RdXU4x0CqwP3TA=="],
+    "reylo": ["reylo@0.7.0", "", { "optionalDependencies": { "@reylosql/engine-darwin-arm64": "0.7.0", "@reylosql/engine-darwin-x64": "0.7.0", "@reylosql/engine-linux-arm64": "0.7.0", "@reylosql/engine-linux-arm64-musl": "0.7.0", "@reylosql/engine-linux-x64": "0.7.0", "@reylosql/engine-linux-x64-musl": "0.7.0", "@reylosql/engine-win32-arm64": "0.7.0", "@reylosql/engine-win32-x64": "0.7.0" }, "peerDependencies": { "slonik": ">=49.12.0" }, "optionalPeers": ["slonik"], "bin": { "reylo": "src/cli.js" } }, "sha512-h2w3l24KVs+VnKdw2fPeq5GvJirTKrtz5Vy0Ngt+JvHGQ+gwG7fEF/0vr7l5Hmw9PSIK3tL+FyPo0Kma7n41bg=="],
 
     "rimraf": ["rimraf@6.1.4", "", { "dependencies": { "glob": "^14.0.3", "package-json-from-dist": "^1.0.1" }, "bin": { "rimraf": "dist/esm/bin.mjs" } }, "sha512-Fk3reQDVPZUMbEm7Zwxz03BWQMW3V5buSk9aU8OckTrO8A1nQtbqvYsAantGNermwsIsXcuOBqcoJ3HuMELctw=="],
 

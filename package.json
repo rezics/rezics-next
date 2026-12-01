@@ -23,7 +23,7 @@
     "@dbos-inc/dbos-sdk@5.5.3-preview": "patches/@dbos-inc%2Fdbos-sdk@5.5.3-preview.patch",
     "@better-auth/oauth-provider@1.8.0-beta.3": "patches/@better-auth%2Foauth-provider@1.8.0-beta.3.patch",
     "elysia@2.0.0-rc.6": "patches/elysia@2.0.0-rc.6.patch",
-    "reylo@0.9.0": "patches/reylo@0.9.0.patch",
+    "reylo@0.7.0": "patches/reylo@0.7.0.patch",
     "typebox@1.4.7": "patches/typebox@1.4.7.patch",
     "@xmcl/file-transfer@2.0.3": "patches/@xmcl%2Ffile-transfer@2.0.3.patch"
   },
