@@ -1,38 +1,42 @@
 -- Generated from the current holder/checkpoint and Global head owners by generate.py.
-WITH packet AS MATERIALIZED (
+WITH packet_inputs AS NOT MATERIALIZED (
+  SELECT $1::integer[] AS homes, $3::integer[] AS holder_routes, $4::uuid[] AS holder_ids
+), packet AS MATERIALIZED (
 -- Derive checkpoints from all original homes, independently of holder existence.
 SELECT 0 AS section, c.partition_no, c.epoch, c.position::text,
        NULL::integer AS route, NULL::text AS id, NULL::boolean AS has_present
-FROM core.consumer_checkpoint c
-WHERE c.partition_no=ANY($1::integer[]) AND c.consumer=$2
+FROM core.consumer_checkpoint c CROSS JOIN packet_inputs i
+WHERE c.partition_no=ANY(i.homes) AND c.consumer=$2
 UNION ALL
 SELECT 1, NULL::integer, NULL::integer, NULL::text, h.route, h.id::text,
        COALESCE((SELECT true FROM semantic.outbound_link l
                  WHERE l.route=h.route AND l.subject_id=h.id AND l.present
                  LIMIT 1), false)
-FROM unnest($3::integer[], $4::uuid[]) AS h(route,id)
+FROM packet_inputs i CROSS JOIN LATERAL unnest(i.holder_routes, i.holder_ids) AS h(route,id)
 ), required AS (
-  SELECT route, id FROM unnest($3::integer[], $4::uuid[]) AS r(route,id)
+  SELECT r.route, r.id FROM packet_inputs i CROSS JOIN LATERAL unnest(i.holder_routes, i.holder_ids) AS r(route,id)
 ), gate AS MATERIALIZED (
-  SELECT cardinality($3::integer[]) > 0
-     AND cardinality($3::integer[]) = cardinality($4::uuid[])
+  SELECT cardinality(i.holder_routes) > 0
+     AND cardinality(i.holder_routes) = cardinality(i.holder_ids)
      AND NOT EXISTS (
        SELECT 1 FROM required r
        LEFT JOIN packet p ON p.section=1 AND p.id=r.id::text
        GROUP BY r.route,r.id
        HAVING count(p.id)<>1 OR count(*) FILTER (WHERE p.route=r.route AND p.has_present IS FALSE)<>1
      ) AND NOT EXISTS (
-       SELECT 1 FROM unnest($1::integer[]) needed(home)
+       SELECT 1 FROM unnest(i.homes) needed(home)
        WHERE NOT EXISTS (SELECT 1 FROM packet p WHERE p.section=0 AND p.partition_no=needed.home)
      ) AS complete
+  FROM packet_inputs i
 ), positive AS MATERIALIZED (
   SELECT EXISTS (SELECT FROM packet WHERE section=1 AND has_present)
   AND NOT EXISTS (
     SELECT FROM required r LEFT JOIN packet p ON p.section=1 AND p.id=r.id::text
     GROUP BY r.route,r.id HAVING count(p.id)<>1 OR count(*) FILTER (WHERE p.route=r.route AND p.has_present IS NOT NULL)<>1
   ) AND NOT EXISTS (
-    SELECT FROM unnest($1::int[]) t(home) WHERE NOT EXISTS (SELECT FROM packet p WHERE p.section=0 AND p.partition_no=t.home)
+    SELECT FROM unnest(i.homes) t(home) WHERE NOT EXISTS (SELECT FROM packet p WHERE p.section=0 AND p.partition_no=t.home)
   ) AS usable
+  FROM packet_inputs i
 ), located AS MATERIALIZED (
   SELECT to_jsonb(l)-'sort_target' AS v, l.id::uuid AS id, l.property, l.order_key, l.sort_target, l.candidate::uuid AS candidate FROM (
 -- The native ordered Global relation range supplies only candidate locators.
