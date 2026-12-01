@@ -1277,10 +1277,17 @@ including clear-only owners with an active stage. Selection starts at the unique
 its exact sealed plan and pending job reservation. Retained terminal and superseded plans remain available for
 custody. When staging makes no progress, the sweep runs ordinary repair for that Collection before advancing.
 
-For a nonempty admission with same-home input directories, the ordinary receiver validates one copied sequence
+For a nonempty admission, the ordinary receiver validates one copied sequence
 per turn in the existing Library step's `more` state. The committed cursor binds the admitted input generations,
 checks contiguous pages and the exact final empty receipt for each input, and folds their immutable native copy
 receipts into a digest. Each checkpoint also names the same copy locator as the individual Source stage by digest.
+For a job with foreign input homes, the receiver releases the job home before reading one input's claimed native
+directory and page. The input read refuses moved, released or mismatched custody. The receiver then returns to
+the job home, compares the selected cursor and admission seal, and checks the exact copied disposition and Source
+receipts before committing. The checkpoint retains what the input owner proved at observation time.
+At the last mixed-home page, the receiver reopens the exact terminal receipt of each admitted input and
+compares their job-home copies in the same closing turn. The final checkpoint retains an ordered confirmation
+digest. Earlier seven-field checkpoints remain valid inventory, including those with no closing confirmation.
 The final cursor represents directory inventory. Each ticket still needs its independent native owner and Source
 closure, including foreign Source custody, before the fixed participant can complete.
 

@@ -102,6 +102,7 @@ function VisitBody({
   progressListAdmitted,
   onCopyPage,
   onRefresh,
+  progressRefresh,
 }: {
   visit: ConfiguredLibraryVisit;
   subject: { id: string; type: string; label: string };
@@ -114,6 +115,7 @@ function VisitBody({
   progressListAdmitted: boolean;
   onCopyPage: (cursor: string) => void;
   onRefresh: () => void;
+  progressRefresh?: { pending: boolean; read: () => void };
 }) {
   const [copies, setCopies] = useState(visit.state === 'ready' ? visit.copies.items : []);
   const visitKey = visit.state === 'ready' ? visit.copies.addKey : '';
@@ -223,6 +225,7 @@ function VisitBody({
           credential={credential}
           current={() => current('progress_session.list')}
           onAcknowledged={onRefresh}
+          refresh={progressRefresh}
         />
       )}
       <Exposure operation="library_entry.get">
@@ -320,6 +323,16 @@ export function ConfiguredProfileControls({
         if (supplied || !isCurrent()) return;
         void loaded.refetch();
       }}
+      progressRefresh={
+        supplied
+          ? undefined
+          : {
+              pending: loaded.isFetching,
+              read: () => {
+                if (isCurrent('progress_session.list')) void loaded.refetch();
+              },
+            }
+      }
     />
   );
 }

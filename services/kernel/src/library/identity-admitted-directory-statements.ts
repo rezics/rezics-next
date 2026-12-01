@@ -1,4 +1,5 @@
 import page from './identity-admitted-directory-page.sql';
+import releasedPage from '../semantic/identity-epoch-pending-directory-page.sql';
 
 export const libraryAdmittedDirectoryStep = 'library-prearm-directory';
 
@@ -28,7 +29,36 @@ export const libraryAdmittedDirectorySQL = Object.freeze({
     prearm_sequence::text,prearm_transaction_id::text,prearm_epoch,prearm_position::text
     FROM semantic.identity_epoch_input WHERE (partition_no,job_id)=($1,$2)
     ORDER BY terminal LIMIT 3`,
+  jobSeal: `SELECT j.recorded_transaction_id::text AS transaction_id,j.scope_digest,
+    jsonb_build_object('partition',j.partition_no,'transactionId',c.transaction_id,'epoch',c.epoch,'position',c.position::text) AS seal
+    FROM semantic.identity_epoch_job j
+    JOIN semantic.identity_epoch_native_commit original
+      ON (original.partition_no,original.transaction_id)=(j.partition_no,j.recorded_transaction_id)
+      AND original.purpose='admission'
+    JOIN semantic.identity_epoch_prearm_decision s
+      ON (s.partition_no,s.job_id,s.job_epoch,s.scope_digest,s.stage)=(j.partition_no,j.job_id,j.epoch,j.scope_digest,'sealed')
+    JOIN semantic.identity_epoch_native_commit c
+      ON (c.partition_no,c.transaction_id)=(s.partition_no,s.transaction_id)
+      AND c.transaction_id=j.prearm_transaction_id AND c.xmin=s.xmin AND c.purpose IN ('admission','identity-prearm')
+    JOIN core.partition p ON p.partition_no=j.partition_no AND p.write_state='active' AND p.moved_to IS NULL
+      AND p.epoch=original.epoch AND p.epoch=c.epoch AND p.position>=c.position AND original.position<=c.position
+    WHERE (j.partition_no,j.job_id,j.epoch)=($1,$2,$3) AND j.state='pending' AND j.prearm_phase='claiming'
+      AND j.cancellation_transaction_id IS NULL AND c.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
+    FOR SHARE OF j,s,c,p`,
   page: page.sql,
+  releasedPage: releasedPage.sql,
+  copy: `SELECT c.transaction_id::text AS copy_transaction_id
+    FROM semantic.identity_epoch_prearm_custody c
+    JOIN semantic.identity_epoch_native_commit n
+      ON (n.partition_no,n.transaction_id)=(c.partition_no,c.transaction_id)
+      AND n.xmin=c.xmin AND n.purpose IN ('admission','identity-prearm')
+    JOIN core.partition p ON p.partition_no=c.partition_no AND p.epoch=n.epoch
+      AND p.position>=n.position AND p.write_state='active' AND p.moved_to IS NULL
+    WHERE (c.partition_no,c.job_id,c.generation,c.sequence)=($1,$2,$3,$4)
+      AND (c.directory_partition,c.page_id,c.empty)=($5,$6,$7)
+      AND c.directory_receipt=$8::jsonb AND c.source_receipt IS NOT DISTINCT FROM $9::jsonb
+      AND n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
+    FOR SHARE OF c,n,p`,
   insert: `INSERT INTO semantic.identity_epoch_step
     (partition_no,transaction_id,native_epoch,native_position,job_id,job_epoch,step,version,scope_digest,frontier,state,work)
     SELECT partition_no,transaction_id,epoch,position,$3,$4,'library-private-follow-counts',1,$5,$6,'more',$7
