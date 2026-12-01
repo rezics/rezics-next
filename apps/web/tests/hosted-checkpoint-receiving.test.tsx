@@ -279,6 +279,23 @@ test('compact presentation lists disclosed chapter titles and keeps withheld tar
   expect(visible).toContain('Saved chapter 1');
   expect(visible).toContain(`release=${id(201)}`);
   expect(visible).toContain(`occurrence=${id(301)}`);
+  const sparse = renderToStaticMarkup(
+    <HostedCheckpointBooksView
+      locale="en"
+      bookHref={hostedBookHref}
+      snapshot={{
+        result: { state: 'loaded', items: [], nextCursor: 'sparse-next' },
+        busy: false,
+        cursor: null,
+        previous: false,
+        first: false,
+      }}
+      actions={{ next() {}, previous() {}, first() {}, retry() {}, refresh() {} }}
+    />,
+  );
+  expect(sparse).toContain(m.library_hosted_empty_page({}, { locale: 'en' }));
+  expect(sparse).not.toContain(m.library_hosted_empty({}, { locale: 'en' }));
+  expect(sparse).toContain(m.library_next_page({}, { locale: 'en' }));
   for (const state of ['loading', 'signed-out', 'denied', 'stale', 'unavailable'] as const) {
     const failure = renderToStaticMarkup(
       <HostedCheckpointBooksView

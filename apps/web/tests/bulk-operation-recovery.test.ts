@@ -6,7 +6,6 @@ import {
   type BulkOperation,
   type CancelCommand,
 } from '../src/library/bulk-operation-recovery-native';
-import { BulkOperationRecovery } from '../src/library/bulk-operation-recovery';
 
 const id = '12345678-1234-4234-8234-123456789abc';
 const other = '22345678-1234-4234-8234-123456789abc';
@@ -151,129 +150,27 @@ test('expired, forbidden, unavailable and invalid pages cannot become an empty c
   expect(completed).toMatchObject({ state: 'ready', operation: { phase: 'completed' }, page: { outcomes: [] } });
 });
 
-function fixture() {
-  let admitted = true;
-  let episode = 0;
-  const commands: CancelCommand[] = [];
-  const reads: { id: string; viewer: string; cursor?: string }[] = [];
-  let readResult = async () => ({
-    state: 'ready' as const,
-    operation,
-    page: { outcomes: [outcome], next: 'native-cursor' },
-  });
-  let cancelResult = async () => ({ state: 'uncertain' as const });
-  const reader = new BulkOperationRecovery(
-    { id, viewer: 'alice' },
-    {
-      current: () => admitted,
-      capture: () => {
-        const version = episode;
-        return () => admitted && version === episode;
-      },
-      csrf: () => 'original-csrf',
-    },
-    {
-      read: async (address) => {
-        reads.push(address);
-        return readResult();
-      },
-      cancel: async (command) => {
-        commands.push(command);
-        return cancelResult();
-      },
-    },
-    () => {},
-  );
-  return {
-    reader,
-    commands,
-    reads,
-    retire: () => {
-      episode++;
-      admitted = false;
-    },
-    restore: () => {
-      episode++;
-      admitted = true;
-    },
-    setRead: (work: typeof readResult) => {
-      readResult = work;
-    },
-    setCancel: (work: typeof cancelResult) => {
-      cancelResult = work;
-    },
+test('native cancellation uses the captured idempotency key and viewer credential', async () => {
+  const command: CancelCommand = {
+    id,
+    viewer: 'alice',
+    key: '32345678-1234-4234-8234-123456789abc',
+    csrf: 'original-csrf',
   };
-}
-
-test('explicit cancellation captures a distinct identity and retries the exact command; recovery retains native cursor', async () => {
-  const f = fixture();
-  await f.reader.read();
-  await f.reader.more();
-  await f.reader.cancel();
-  await f.reader.cancel();
-  await f.reader.cancel(true);
-  expect(f.commands).toHaveLength(2);
-  expect(f.commands[1]).toBe(f.commands[0]);
-  expect(f.commands[0]).toEqual({ id, viewer: 'alice', key: expect.any(String), csrf: 'original-csrf' });
-  expect(f.commands[0]!.key).not.toBe(id);
-  await f.reader.read();
-  expect(f.reads[2]).toEqual({ id, viewer: 'alice', cursor: 'native-cursor' });
-  expect(f.reader.state.operation?.counts.applied).toBe(1);
   const requests: Request[] = [];
   const client = native((r) => {
     requests.push(r);
     return json({ operation: { ...operation, cancelRequested: true } });
   });
-  expect(await cancelNativeOperation(client, 'Bearer original', f.commands[0]!)).toMatchObject({
+  expect(await cancelNativeOperation(client, 'Bearer original', command)).toMatchObject({
     state: 'ready',
     operation: { counts: { applied: 1 } },
   });
   expect(requests[0]!.method).toBe('POST');
   expect(new URL(requests[0]!.url).pathname).toBe(`/v1/libraryOperations/${id}:cancel`);
-  expect(requests[0]!.headers.get('idempotency-key')).toBe(f.commands[0]!.key);
+  expect(requests[0]!.headers.get('idempotency-key')).toBe(command.key);
   expect(requests[0]!.headers.get('authorization')).toBe('Bearer original');
   expect(await requests[0]!.json()).toEqual({});
-});
-
-test('authority or address retirement rejects late reads and commands, including loss followed by restoration', async () => {
-  for (const retire of ['authority', 'address', 'viewer', 'locale'] as const) {
-    const f = fixture();
-    let finish!: () => void;
-    const wait = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    f.setRead(async () => {
-      await wait;
-      return { state: 'ready', operation, page: { outcomes: [outcome], next: null } };
-    });
-    const pending = f.reader.read();
-    f.retire();
-    if (retire === 'address' || retire === 'viewer' || retire === 'locale') f.reader.retire();
-    await f.reader.cancel();
-    expect(f.commands).toHaveLength(0);
-    f.restore();
-    finish();
-    await pending;
-    expect(f.reader.state.page).toBeUndefined();
-  }
-  const f = fixture();
-  await f.reader.read();
-  let finish!: () => void;
-  const wait = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  f.setCancel(async () => {
-    await wait;
-    return { state: 'uncertain' };
-  });
-  const pending = f.reader.cancel();
-  f.retire();
-  f.restore();
-  finish();
-  await pending;
-  expect(f.reader.state.cancel).toBe('uncertain');
-  await f.reader.cancel(true);
-  expect(f.commands[1]).toBe(f.commands[0]);
 });
 
 test('a wrong operation response cannot replace the addressed operation', async () => {

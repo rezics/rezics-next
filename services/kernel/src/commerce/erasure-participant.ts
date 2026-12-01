@@ -20,6 +20,7 @@ import purgeAcquisitions from './erasure-acquisition-purge.sql';
 import deleteMoneyObservations from './erasure-money-observation-delete.sql';
 import pageOrders from './erasure-order-page.sql';
 import minimizeOrders from './erasure-order-minimize.sql';
+import purgePrepaidSupport from './erasure-prepaid-author-support.sql';
 import pageRetained from './erasure-retained-page.sql';
 import purgeRetained from './erasure-retained-purge.sql';
 import purgeSales from './erasure-creator-sales.sql';
@@ -79,6 +80,7 @@ type OrderPageRow = {
   id: string;
   hasCheckoutUrl: boolean;
   minimized: boolean;
+  hasPrepaidSupport: boolean;
   fields: SqlTextList;
   purpose: string | null;
   expiresAt: string | null;
@@ -415,6 +417,13 @@ export async function advanceCommerceErasure(pool: Pool, accountId: string): Pro
             value: nextPhase,
             events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
           };
+        }
+
+        const supportOrderIds = orders.filter(({ hasPrepaidSupport }) => hasPrepaidSupport).map(({ id }) => id);
+        if (supportOrderIds.length) {
+          const removed = listed<KeyRow>(await purgePrepaidSupport.run(tx, { ...key, ids: supportOrderIds }));
+          if (removed.length !== supportOrderIds.length)
+            throw new Error('Commerce prepaid support purge was incomplete');
         }
 
         let retainedPolicy = {
