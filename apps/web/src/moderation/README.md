@@ -54,6 +54,11 @@ selectable in disclosure controls. Dangerous action operands remain visible besi
 Unavailable target context does not conceal the retained receipt or its independent appeal status. Queue and History
 return frontiers, focus recovery, original uncertain retries and feature gates keep their existing owners.
 
+Board Appeals and the exact Workbench appeal share named regions for the statement, original decision and current
+target. Each caller supplies current target context from its own admitted read. Workbench queue and Board Decision
+History share the Previous, Refresh and First page controls. The queue shows Next with a continuation and names
+the particular movement available for retry. History keeps Next with its receipt list and retries the current read.
+
 ## Workbench queue and scope
 
 An authorized signed-in moderator enters `/moderation/workbench`. The workbench reads one selected Board, Space,

@@ -174,9 +174,18 @@ test('list and detail share available actor identity while withheld and system l
   expect(list).toContain('Community member');
   expect(list).not.toContain('Former or unavailable account');
   expect(withheldDetail).toContain('Community member');
-  expect(withheldDetail).toContain('Actor details are unavailable.');
+  expect(withheldDetail).toContain(m.inbox_notice_actor_unavailable());
   expect(list).toContain('Moderation team');
   expect(systemDetail).toContain('Moderation team');
+  const exactTime = new Intl.DateTimeFormat('en', {
+    dateStyle: 'full',
+    timeStyle: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(composed[4]!.createdAt));
+  expect(list).toContain(exactTime);
+  expect(systemDetail).toContain(exactTime);
+  expect(list).toContain('data-icon-kind="report_outcome"');
+  expect(systemDetail).toContain('data-icon-kind="report_outcome"');
   expect(list).not.toContain('src="https://');
   const { inboxNoticeActorPresentation } = await import('../src/inbox/inbox-notice-actor');
   expect(

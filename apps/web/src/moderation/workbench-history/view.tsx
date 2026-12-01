@@ -2,6 +2,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId, type MouseEvent } from 'react';
 import type { WorkbenchWindowMove, WorkbenchWindowView } from '../workbench-queue/window-history';
+import { WorkbenchWindowNavigation } from '../workbench-queue/window-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
@@ -161,35 +162,7 @@ export function WorkbenchHistory({
         ) : null}
       </div>
       {windows && page.state !== 'denied' ? (
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            disabled={!windows.previous}
-            onClick={(event) => move('previous', event)}
-          >
-            {m.moderation_workbench_previous()}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            disabled={!windows.refresh}
-            onClick={(event) => move('refresh', event)}
-          >
-            {m.moderation_workbench_refresh_window()}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            disabled={!windows.first}
-            onClick={(event) => move('first', event)}
-          >
-            {m.moderation_workbench_first()}
-          </Button>
-        </div>
+        <WorkbenchWindowNavigation label={m.moderation_workbench_history()} windows={windows} onMove={move} />
       ) : null}
       {page.state !== 'ready' ? (
         <p role={page.state === 'denied' ? 'status' : 'alert'}>{status}</p>
