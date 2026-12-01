@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
-import { AniListAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 function Shell({ children }: { children: ReactNode }) {
@@ -53,9 +53,9 @@ export function AniListCancelledNotice({ onReturn }: { onReturn: () => void }) {
       <p role="status">{m.library_anilist_canceled()}</p>
       <p>{m.library_anilist_stopped()}</p>
       <div className="flex flex-wrap gap-3">
-        <AniListAction type="button" variant="outline" onClick={onReturn}>
+        <ImportAction type="button" variant="outline" onClick={onReturn}>
           {m.library_anilist_return_review()}
-        </AniListAction>
+        </ImportAction>
         <a href={`/${locale}/library`} className={buttonVariants({ variant: 'link' })}>
           {m.library_anilist_return_library()}
         </a>

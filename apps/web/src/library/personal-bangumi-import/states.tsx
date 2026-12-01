@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
-import { BangumiAction } from './controls';
+import { ImportAction } from '../../features/import-review/controls';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 function Shell({ children }: { children: ReactNode }) {
@@ -53,9 +53,9 @@ export function BangumiCancelledNotice({ onReturn }: { onReturn: () => void }) {
       <p role="status">{m.library_bangumi_canceled()}</p>
       <p>{m.library_bangumi_stopped()}</p>
       <div className="flex flex-wrap gap-3">
-        <BangumiAction type="button" variant="outline" onClick={onReturn}>
+        <ImportAction type="button" variant="outline" onClick={onReturn}>
           {m.library_bangumi_return_review()}
-        </BangumiAction>
+        </ImportAction>
         <a href={`/${locale}/library`} className={buttonVariants({ variant: 'link' })}>
           {m.library_bangumi_return_library()}
         </a>

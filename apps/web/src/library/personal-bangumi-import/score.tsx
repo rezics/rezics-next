@@ -7,7 +7,7 @@ import type {
   BangumiRowMeta,
   BangumiVoteReadback,
 } from './contract';
-import { BangumiCheck } from './controls';
+import { ImportCheck } from '../../features/import-review/controls';
 import { bangumiOutcomeLabel } from './meaning';
 import { Input } from '@rezics/ui/shadcn/input';
 
@@ -234,7 +234,7 @@ export function BangumiScoreConfirmation({
         <p className="text-sm text-muted-foreground">{m.library_bangumi_score_choose_preserve()}</p>
       ) : null}
       {selection.action !== 'preserve' ? (
-        <BangumiCheck
+        <ImportCheck
           id={`bangumi-score-consent-${row.ordinal}`}
           checked={row.scoreConsent}
           disabled={disabled}

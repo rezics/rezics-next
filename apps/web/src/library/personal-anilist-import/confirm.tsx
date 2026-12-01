@@ -3,7 +3,7 @@ import { ImportDetails, ImportTarget } from '../personal-list-import/presentatio
 import { m } from '../../paraglide/messages.js';
 import { ImportSourceChecks, ImportSourceEvidence } from '../rich-private-entry/source-confirm';
 import type { AniListRowMeta } from './contract';
-import { AniListCheck } from './controls';
+import { ImportCheck } from '../../features/import-review/controls';
 import { aniListAppliedFields, aniListMatchLabel, aniListMediaLabel, aniListValidityLabel } from './meaning';
 
 export function AniListConfirmPage({
@@ -135,7 +135,7 @@ export function AniListConfirmPage({
                               reason: row.scoreReview.availabilityReason ?? '',
                             })}
                       </p>
-                      <AniListCheck
+                      <ImportCheck
                         id={`anilist-vote-consent-${row.ordinal}`}
                         checked={
                           row.nativeVoteConsent?.reviewId === row.scoreReview.reviewId &&

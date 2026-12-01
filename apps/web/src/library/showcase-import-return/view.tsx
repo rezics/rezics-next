@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { vndbActionClass } from '../personal-list-import/controls';
+import { importActionClass } from '../../features/import-review/controls';
 import type { ShelfLayout, ShelfSize } from '../shelf-params';
 import type { ImportLibraryRead } from './read';
 import type { ImportLibrarySnapshot } from './browser';
@@ -136,7 +136,7 @@ export function ImportLibraryView({
       <ImportLibraryReadState snapshot={snapshot} available={available} returned={returned} />
       <ImportLibraryPageControls snapshot={snapshot} available={available} actions={actions} />
       <div className="flex flex-wrap items-start gap-3">
-        <Link to={href as never} className={buttonVariants({ variant: 'outline', className: vndbActionClass })}>
+        <Link to={href as never} className={buttonVariants({ variant: 'outline', className: importActionClass })}>
           {m.library_vndb_library_open()}
         </Link>
       </div>
