@@ -44,15 +44,11 @@ test('owners move and reorder stable placements, reload exact structure and body
   const originalStructureRevisionId = structureRevisionId;
   const accountDocumentPath = `/v1/accounts/${accountId}/knowledge/notebooks/${notebook.notebookId}/documents/${note.documentId}`;
   const initialRead = await fixture.call('GET', accountDocumentPath);
-  const publication = await fixture.command(
-    `/v1/knowledge/documents/${note.documentId}/publication:select`,
-    {
-      expectedHeadRevisionId: initialRead.value.document.revisionId,
-      expectedPublicationId: initialRead.value.document.publicationId,
-      revisionId: initialRead.value.document.revisionId,
-    },
-    200,
-  );
+  const publication = await fixture.selectKnowledgePublication(notebook.notebookId, note.documentId, {
+    expectedHeadRevisionId: initialRead.value.document.revisionId,
+    expectedPublicationId: initialRead.value.document.publicationId,
+    revisionId: initialRead.value.document.revisionId,
+  });
   const revised = await fixture.command(
     `/v1/knowledge/documents/${note.documentId}/revisions:revise`,
     { ...documentInput('Note v2'), expectedHeadRevisionId: initialRead.value.document.revisionId },

@@ -335,6 +335,8 @@ export declare function readOwnDraftMetadata(dependencies: ContentReadDependenci
 /** Exact Post metadata follows the same native chain and current Access checks as
  * ordinary reads, while keeping canonical revision bytes out of the selected row. */
 export declare function readPostMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, revisionId?: RevisionId, retain?: RetainContentRead<NativePostMetadata>): Promise<Anchored<NativePostMetadata | null>>;
+/** Current metadata under the same ancestry rules as the thread's reply list. */
+export declare function readThreadReplyMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, retain?: RetainContentRead<NativePostMetadata>): Promise<Anchored<NativePostMetadata | null>>;
 /** Retain the exact discussion and the candidate's complete read chain for one answer decision. */
 export declare function prepareDiscussionAnswerChange(dependencies: Pick<ContentReadDependencies, 'pool' | 'access'>, actor: Extract<Actor, {
     kind: 'account';

@@ -189,12 +189,23 @@ test('interruption rolls back reserve, matching allocations and paired settlemen
   await expect(store.match(terms.id, revision)).rejects.toThrow('abandoned transaction');
   expect(value(await store.readBook(terms.id)).revision).toBe(revision);
   expect(value(await store.readOwnOrder(terms.id, 'ask', makerA)).status).toBe('resting');
+  expect(value(await store.readQuote(terms.id))).toMatchObject({
+    revision: revision.toString(),
+    bids: [],
+    asks: [{ price: '90', remainingLots: '1' }],
+  });
   expect(
     await pool.query('SELECT 1 FROM economy.hold_allocation WHERE book_id = $1', [bookId]).then((r) => r.rowCount),
   ).toBe(0);
   await balance(buyer, 'quote', '30000', '123');
   f.interrupt(null);
   const fillId = value(await store.match(terms.id, revision)).fillIds[0]!;
+  expect(value(await store.readQuote(terms.id))).toMatchObject({
+    revision: (revision + 1n).toString(),
+    bids: [],
+    asks: [],
+    latestTrade: null,
+  });
   const { token } = value(await store.claimFill(fillId));
   f.interrupt('UPDATE economy.spot_fill SET settled_at');
   await expect(store.settleFill(fillId, token)).rejects.toThrow('abandoned transaction');

@@ -20,6 +20,7 @@ import {
   isSpotInstrumentId,
   isSpotOrderSequence,
   isSpotTradePosition,
+  SPOT_DEPTH_LEVEL_LIMIT,
   SPOT_DISCOVERY_PAGE_LIMIT,
   SPOT_ORDER_FILL_PAGE_LIMIT,
   SPOT_TRADE_PAGE_LIMIT,
@@ -241,11 +242,21 @@ export function economySpotRoutes(
     closed,
   );
   const tradesSchema = t.Object({ trades: t.Array(tradeSchema, { maxItems: SPOT_TRADE_PAGE_LIMIT }), next }, closed);
+  const depthLevelSchema = t.Object(
+    {
+      price: positive,
+      // Each order's sequence and lots fit in a positive signed 64-bit integer.
+      remainingLots: t.String({ maxLength: 38, pattern: '^[1-9][0-9]*$' }),
+    },
+    closed,
+  );
   const quoteSchema = t.Object(
     {
       revision: unsigned,
       bestBid: t.Union([positive, t.Null()]),
       bestAsk: t.Union([positive, t.Null()]),
+      bids: t.Array(depthLevelSchema, { maxItems: SPOT_DEPTH_LEVEL_LIMIT }),
+      asks: t.Array(depthLevelSchema, { maxItems: SPOT_DEPTH_LEVEL_LIMIT }),
       latestTrade: t.Union([tradeSchema, t.Null()]),
     },
     closed,

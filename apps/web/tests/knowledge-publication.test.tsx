@@ -8,17 +8,25 @@ import {
   knowledgeRevisionId,
   knowledgeSubjectId,
 } from '../src/stories/content/knowledge/knowledge-document-fixtures';
+import { m } from '../src/paraglide/messages.js';
 import type { KnowledgePrivateHead } from '../src/knowledge/private-knowledge';
+import type { KnowledgePublicProvenance } from '../src/knowledge/public-read';
 import type {
   KnowledgePrivateOperations,
   KnowledgePrivatePageAccess,
   KnowledgePrivatePageAddress,
 } from '../src/knowledge/private-page';
-import type { KnowledgePublicationIntent, KnowledgePublicationResult } from '../src/knowledge/publication';
+import type {
+  KnowledgePublicationIntent,
+  KnowledgePublicationPreviewInput,
+  KnowledgePublicationPreviewResult,
+  KnowledgePublicationResult,
+} from '../src/knowledge/publication';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const en = { locale: 'en' } as const;
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const revisionB = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 const publicationA = '0192f3a0-6c1e-7b2a-9d4e-000000000020';
@@ -53,7 +61,35 @@ const initialHead = (): KnowledgePrivateHead => ({
   subjectIds: [knowledgeSubjectId],
   body: knowledgeBody('Only saved A belongs in publication review.'),
 });
-function fixture(select?: KnowledgePrivateOperations['selectPublication']) {
+const previewSha256 = 'b'.repeat(64);
+function previewOf(
+  head: KnowledgePrivateHead,
+  provenance?: KnowledgePublicProvenance,
+): KnowledgePublicationPreviewResult {
+  return {
+    state: 'ready',
+    preview: {
+      previewSha256,
+      document: {
+        documentId: head.documentId,
+        revisionId: head.revisionId,
+        title: head.title,
+        language: head.language,
+        licence: head.licence,
+        subjectIds: head.subjectIds,
+        body: head.body,
+        references: head.references ?? [],
+        sourceSha256: head.sha256 ?? 'a'.repeat(64),
+        subjectId: knowledgeSubjectId,
+        ...(provenance ? { provenance } : {}),
+      },
+    },
+  };
+}
+function fixture(
+  select?: KnowledgePrivateOperations['selectPublication'],
+  preview?: KnowledgePrivateOperations['preview'],
+) {
   let head = initialHead();
   let reads = 0;
   const calls: KnowledgePublicationIntent[] = [];
@@ -66,6 +102,7 @@ function fixture(select?: KnowledgePrivateOperations['selectPublication']) {
       credential: `${credential}-${++reads}`,
       head: structuredClone(head),
     }),
+    preview: preview ?? (async () => previewOf(head)),
     createNotebook: async () => ({ state: 'unavailable', status: 503 }),
     listNotebooks: async () => ({ state: 'unavailable', status: 503 }),
     readOutline: async () => ({ state: 'unavailable', status: 503 }),
@@ -110,29 +147,30 @@ test('review saved A, publish A, save B privately, explicitly update B and withd
     const view = await page.mount(address, source.operations);
     const title = await view.findInput('Document title');
     await view.setInput(title, 'Unsaved B');
-    await view.click(view.button('Review saved version'));
-    view.expectText('This is a private review of the saved version');
+    await view.click(view.button(m.knowledge_publication_review({}, en)));
+    view.expectText(m.knowledge_publication_private_review({}, en));
     view.expectText('Saved version A');
     view.expectText('Only saved A belongs in publication review.');
     expect(source.calls).toHaveLength(0);
-    await view.click(view.button('Publish this exact version'));
-    await view.findText('A separate private read observed the acknowledged publication identity.');
+    await view.click(view.button(m.knowledge_publication_confirm({}, en)));
+    await view.findText(m.knowledge_publication_observed({}, en));
     expect(source.calls[0]).toMatchObject({
       expectedHeadRevisionId: knowledgeRevisionId,
       expectedPublicationId: null,
       revisionId: knowledgeRevisionId,
+      previewSha256,
     });
     expect(title.value).toBe('Unsaved B');
     view.expectLink(exact(knowledgeRevisionId));
     await view.setInput(title, 'Saved B');
-    await view.click(view.button('Save revision'));
-    await view.findText('The current private head matches the acknowledged revision.');
-    view.expectText('The saved private head is newer.');
+    await view.click(view.button(m.knowledge_private_save({}, en)));
+    await view.findText(m.knowledge_private_readback_confirmed({}, en));
+    view.expectText(m.knowledge_publication_new_draft({}, en));
     view.expectLink(exact(knowledgeRevisionId));
     view.expectNoLink(exact(revisionB));
     expect(source.calls).toHaveLength(1);
-    await view.click(view.button('Review saved version'));
-    await view.click(view.button('Publish this exact version'));
+    await view.click(view.button(m.knowledge_publication_review({}, en)));
+    await view.click(view.button(m.knowledge_publication_confirm({}, en)));
     await view.findText(publicationB);
     view.expectLink(exact(revisionB));
     view.expectNoLink(exact(knowledgeRevisionId));
@@ -140,19 +178,106 @@ test('review saved A, publish A, save B privately, explicitly update B and withd
       expectedHeadRevisionId: revisionB,
       expectedPublicationId: publicationA,
       revisionId: revisionB,
+      previewSha256,
     });
-    await view.click(view.button('Review withdrawal'));
+    await view.click(view.button(m.knowledge_publication_withdraw_review({}, en)));
     view.expectText(publicationB);
-    await view.click(view.button('Withdraw this publication'));
-    await view.findText('The native withdrawal command was acknowledged.');
+    await view.click(view.button(m.knowledge_publication_confirm_withdraw({}, en)));
+    await view.findText(m.knowledge_publication_withdrawn({}, en));
     expect(source.calls[2]).toMatchObject({
       expectedHeadRevisionId: revisionB,
       expectedPublicationId: publicationB,
       revisionId: null,
     });
+    expect(source.calls[2]).not.toHaveProperty('previewSha256');
     expect(title.value).toBe('Saved B');
     view.expectNoLink(exact(revisionB));
     expect(JSON.stringify(page.cachedValues())).not.toContain('Only saved A');
+  } finally {
+    await page.close();
+  }
+});
+
+test('publication review awaits an exact projection and retires a preview that replies after a private reread', async () => {
+  const page = await harness();
+  const pending = Promise.withResolvers<KnowledgePublicationPreviewResult>();
+  const attempts: Array<{ input: KnowledgePublicationPreviewInput; expected: { viewer: string; csrfToken: string } }> =
+    [];
+  const projection = previewOf(
+    {
+      ...initialHead(),
+      body: knowledgeBody('Public projection with an unavailable citation.'),
+    },
+    {
+      documentId: publicationB,
+      revisionId: revisionB,
+      publicationId: publicationA,
+      sourceSha256: 'c'.repeat(64),
+    },
+  );
+  const source = fixture(undefined, async (input, expected) => {
+    attempts.push({ input, expected });
+    return attempts.length === 1 ? pending.promise : projection;
+  });
+  source.change({ body: knowledgeBody('Private saved resolver fallback') });
+  try {
+    const view = await page.mount(address, source.operations);
+    await view.findInput('Document title');
+    await view.click(view.button(m.knowledge_publication_review({}, en)));
+    await view.findText(m.knowledge_publication_preview_loading({}, en));
+    expect(attempts).toEqual([
+      {
+        input: {
+          notebookId,
+          documentId: knowledgeDocumentId,
+          revisionId: knowledgeRevisionId,
+          expectedHeadRevisionId: knowledgeRevisionId,
+          expectedPublicationId: null,
+        },
+        expected: { viewer, csrfToken },
+      },
+    ]);
+    view.expectMissingText(m.knowledge_publication_confirm({}, en));
+    expect(source.calls).toHaveLength(0);
+
+    source.change({ publicationId: publicationA });
+    await view.click(view.button(m.knowledge_publication_reread({}, en)));
+    pending.resolve(projection);
+    await page.flush();
+    view.expectMissingText('Public projection with an unavailable citation.');
+    view.expectMissingText(m.knowledge_publication_confirm({}, en));
+
+    await view.click(view.button(m.knowledge_publication_review({}, en)));
+    await view.findText('Public projection with an unavailable citation.');
+    view.expectText(m.knowledge_history_provenance({}, en));
+    expect(attempts[1]?.input.expectedPublicationId).toBe(publicationA);
+    expect(document.querySelector('#knowledge-publication')?.textContent).not.toContain(
+      'Private saved resolver fallback',
+    );
+    expect(source.calls).toHaveLength(0);
+    await view.click(view.button(m.knowledge_publication_confirm({}, en)));
+    expect(source.calls).toHaveLength(1);
+    expect(source.calls[0]).toMatchObject({ expectedPublicationId: publicationA, previewSha256 });
+  } finally {
+    await page.close();
+  }
+});
+
+test('withdrawal retains its current-publication review when public preview admission is denied', async () => {
+  const page = await harness();
+  const source = fixture(undefined, async () => {
+    throw new Error('Withdrawal does not read a public preview');
+  });
+  source.change({ publicationId: publicationA });
+  try {
+    const view = await page.mount(address, source.operations, { ...access, publicationPreview: 'denied' });
+    await view.findInput('Document title');
+    expect(view.button(m.knowledge_publication_review({}, en)).disabled).toBe(true);
+    await view.click(view.button(m.knowledge_publication_withdraw_review({}, en)));
+    await view.click(view.button(m.knowledge_publication_confirm_withdraw({}, en)));
+    expect(source.calls).toHaveLength(1);
+    expect(source.calls[0]).toMatchObject({ expectedPublicationId: publicationA, revisionId: null });
+    expect(source.calls[0]).not.toHaveProperty('previewSha256');
   } finally {
     await page.close();
   }
@@ -165,15 +290,15 @@ test('publication conflict retains draft, requires reread and fresh review with 
     const view = await page.mount(address, source.operations);
     const title = await view.findInput('Document title');
     await view.setInput(title, 'Keep my unsaved draft');
-    await view.click(view.button('Review saved version'));
-    await view.click(view.button('Publish this exact version'));
-    await view.findText('The saved head or publication changed. Your draft is retained.');
-    expect(view.button('Review saved version').disabled).toBe(true);
+    await view.click(view.button(m.knowledge_publication_review({}, en)));
+    await view.click(view.button(m.knowledge_publication_confirm({}, en)));
+    await view.findText(m.knowledge_publication_conflict({}, en));
+    expect(view.button(m.knowledge_publication_review({}, en)).disabled).toBe(true);
     source.change({ publicationId: publicationA });
-    await view.click(view.button('Reread saved head'));
+    await view.click(view.button(m.knowledge_publication_reread({}, en)));
     expect(title.value).toBe('Keep my unsaved draft');
-    await view.click(view.button('Review saved version'));
-    await view.click(view.button('Publish this exact version'));
+    await view.click(view.button(m.knowledge_publication_review({}, en)));
+    await view.click(view.button(m.knowledge_publication_confirm({}, en)));
     expect(source.calls[1]!.expectedPublicationId).toBe(publicationA);
     expect(source.calls[1]!.idempotencyKey).not.toBe(source.calls[0]!.idempotencyKey);
   } finally {
@@ -195,16 +320,16 @@ test('a matching newer private read never settles uncertainty; replay preserves 
   try {
     const view = await page.mount(address, source.operations);
     await view.findInput('Document title');
-    await view.click(view.button('Review saved version'));
-    await view.click(view.button('Publish this exact version'));
-    await view.findText('The publication outcome is unknown.');
+    await view.click(view.button(m.knowledge_publication_review({}, en)));
+    await view.click(view.button(m.knowledge_publication_confirm({}, en)));
+    await view.findText(m.knowledge_publication_uncertain({}, en));
     source.change({ publicationId: publicationA });
-    await view.click(view.button('Reread saved head'));
+    await view.click(view.button(m.knowledge_publication_reread({}, en)));
     view.expectNoLink(exact(knowledgeRevisionId));
-    view.expectText('The publication outcome is unknown.');
-    expect(view.button('Review saved version').disabled).toBe(true);
-    await view.click(view.button('Replay exact publication command'));
-    await view.findText('The native publication command was acknowledged');
+    view.expectText(m.knowledge_publication_uncertain({}, en));
+    expect(view.button(m.knowledge_publication_review({}, en)).disabled).toBe(true);
+    await view.click(view.button(m.knowledge_publication_replay({}, en)));
+    await view.findText(m.knowledge_publication_acknowledged({}, en));
     expect(source.calls[1]).toBe(source.calls[0]);
     expect(source.calls[1]!.binding.credential).toBe(`${credential}-1`);
     expect(Object.isFrozen(source.calls[0])).toBe(true);
@@ -221,10 +346,10 @@ test('a changed saved observation retires confirmation without altering the edit
     const view = await page.mount(address, source.operations);
     const title = await view.findInput('Document title');
     await view.setInput(title, 'Retain this unsaved draft');
-    await view.click(view.button('Review saved version'));
+    await view.click(view.button(m.knowledge_publication_review({}, en)));
     source.change({ publicationId: publicationA });
-    await view.click(view.button('Reread saved head'));
-    expect(document.body.textContent).not.toContain('Publish this exact version');
+    await view.click(view.button(m.knowledge_publication_reread({}, en)));
+    expect(document.body.textContent).not.toContain(m.knowledge_publication_confirm({}, en));
     expect(title.value).toBe('Retain this unsaved draft');
     expect(source.calls).toHaveLength(0);
   } finally {
@@ -243,8 +368,8 @@ test('each session, CSRF, exposure, locale, source and address replacement fence
     try {
       const view = await page.mount(address, source.operations);
       await view.findInput('Document title');
-      await view.click(view.button('Review saved version'));
-      await view.click(view.button('Publish this exact version'));
+      await view.click(view.button(m.knowledge_publication_review({}, en)));
+      await view.click(view.button(m.knowledge_publication_confirm({}, en)));
       const nextAccess =
         replacement === 'viewer'
           ? { ...access, viewer: publicationB }
@@ -292,6 +417,7 @@ async function harness() {
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
+    scrollTo: window.scrollTo.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = new Map(

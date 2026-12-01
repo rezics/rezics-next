@@ -102,11 +102,11 @@ test('one notebook keeps sibling documents private while its exact selected revi
   ).toBe(404);
 
   const selectPath = `/v1/knowledge/documents/${selectedV1.documentId}/publication:select`;
-  const selectInput = {
+  const selectInput = await fixture.reviewKnowledgePublication(notebook.notebookId, selectedV1.documentId, {
     expectedHeadRevisionId: selectedV2.revisionId,
     expectedPublicationId: null,
     revisionId: selectedV1.revisionId,
-  };
+  });
   const selectionKey = crypto.randomUUID();
   const selection = await fixture.call('POST', selectPath, selectInput, { key: selectionKey });
   expect(selection.status).toBe(200);

@@ -202,15 +202,15 @@ export async function readKnowledgePublicDocument(
   return { value, anchors };
 }
 
-/** The private route is same-home only. Full ancestry and account authority are rechecked in the
- * notebook partition snapshot before exact current-head bytes are disclosed. */
-export async function readKnowledgePrivateDocument(
+/** Select an exact same-owner revision under the complete active ancestry and account authority. */
+export async function readKnowledgePrivateRevision(
   deps: KnowledgeDependencies,
   accountId: string,
   notebookId: string,
   documentId: string,
   context: ReadContext,
   revisionId?: string,
+  action: 'account:read' | 'account:update' = 'account:read',
 ) {
   const readContext = { actor: context.actor, deadline: context.deadline };
   const sourceRoute = route(documentId);
@@ -226,7 +226,7 @@ export async function readKnowledgePrivateDocument(
   const check = await accessCheck(
     deps.access,
     readContext.actor,
-    'account:read',
+    action,
     { route: sourceRoute, id: accountId },
     { pool: deps.pool, deadline: readContext.deadline },
   );
@@ -240,6 +240,20 @@ export async function readKnowledgePrivateDocument(
     return row;
   });
   if (!result.value) throw new KnowledgeNotFoundError();
+  return { value: result.value, anchor: result.anchor, check };
+}
+
+/** The private route is same-home only. Full ancestry and account authority are rechecked in the
+ * notebook partition snapshot before exact current-head bytes are disclosed. */
+export async function readKnowledgePrivateDocument(
+  deps: KnowledgeDependencies,
+  accountId: string,
+  notebookId: string,
+  documentId: string,
+  context: ReadContext,
+  revisionId?: string,
+) {
+  const result = await readKnowledgePrivateRevision(deps, accountId, notebookId, documentId, context, revisionId);
   return {
     value: {
       document: {

@@ -57,6 +57,7 @@ export function ImportPageNavigation({
   position,
   hasNext,
   nextLabel,
+  help,
   busy,
   onFirst,
   onPrevious,
@@ -65,6 +66,7 @@ export function ImportPageNavigation({
   position: ImportPagePosition;
   hasNext: boolean;
   nextLabel: string;
+  help?: string;
   busy: boolean;
   onFirst: () => void;
   onPrevious: () => void;
@@ -72,7 +74,7 @@ export function ImportPageNavigation({
 }) {
   return (
     <nav className="space-y-2" aria-label={m.library_import_page_navigation()}>
-      <p className="text-sm text-muted-foreground">{m.library_import_page_navigation_help()}</p>
+      <p className="text-sm text-muted-foreground">{help ?? m.library_import_page_navigation_help()}</p>
       {position.atRetainedEdge ? <p role="status">{m.library_import_page_history_edge()}</p> : null}
       <div className="flex flex-wrap gap-3">
         <Button
