@@ -99,6 +99,7 @@ export type ConfiguredVisitInput = {
   locale: string;
   copyCursor?: string;
   sessionCursor?: string;
+  scope?: 'copies' | 'progress';
 };
 
 function problemBody(error: unknown): unknown {
@@ -235,7 +236,7 @@ function copiesFromPage(page: CopiesPageData, profile: CopyProfile): VisitCopies
 }
 
 /**
- * One exact series/volume visit: current profile, addressed entry, one sessions page and one copies page.
+ * One exact profiled Subject visit: current profile, addressed entry and the requested native pages.
  * Unrelated owner rows are never listed; work is the recorded native calls and the projected page.
  */
 export async function loadConfiguredLibraryVisit(
@@ -275,11 +276,15 @@ export async function loadConfiguredLibraryVisit(
   try {
     const [entryResult, copiesPage, sessionsPage] = await Promise.all([
       readEntry(observed, subjectId, authorization),
-      loadCopiesPage(observed, request, sessionEnv, {
-        subjectId,
-        ...(input.copyCursor ? { cursor: input.copyCursor } : {}),
-      }),
-      readSessions(observed, subjectId, authorization, input.sessionCursor),
+      input.scope === 'progress'
+        ? null
+        : loadCopiesPage(observed, request, sessionEnv, {
+            subjectId,
+            ...(input.copyCursor ? { cursor: input.copyCursor } : {}),
+          }),
+      input.scope === 'copies'
+        ? { sessions: [], next: null }
+        : readSessions(observed, subjectId, authorization, input.sessionCursor),
     ]);
     if (entryResult.status === 'refused') return { state: 'refused', work: workFor({ viewer }) };
     const choices = release ? libraryChoices(release, input.type) : undefined;
@@ -290,8 +295,13 @@ export async function loadConfiguredLibraryVisit(
       choices,
       entryResult.status === 'ok' ? entryResult.entry : null,
     );
-    const progress = presentProgress(capabilities, sessionsPage.sessions);
-    const copies = copiesFromPage(copiesPage, capabilities.copies);
+    const progress =
+      input.scope === 'copies'
+        ? { meaning: 'unsupported' as const }
+        : presentProgress(capabilities, sessionsPage.sessions);
+    const copies = copiesPage
+      ? copiesFromPage(copiesPage, capabilities.copies)
+      : { items: [], next: null, addKey: '', sendKind: false, profile: { kinds: [] }, requestedCursor: null };
     const projection = {
       identity: capabilities.identity,
       entry,

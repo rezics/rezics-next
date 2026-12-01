@@ -21,6 +21,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/session/request', () => ({
   prepareSession: async () => false,
   viewerCredential: (request: Request) => request.headers.get('authorization'),
+  requestCsrfToken: (request: Request) => request.headers.get('x-csrf-token'),
   sessionSubject: () => 'owner-1',
 }));
 mock.module('../src/library/copies-actions', () => ({
@@ -36,12 +37,14 @@ mock.module('../src/library/copies-page', () => ({
 }));
 mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'X-CSRF-Token': 'csrf' }) }));
 mock.module('../src/threads/authoring-departure', () => ({ useAuthoringDeparture() {} }));
+let copyListAllowed = true;
+const allowed = (operation: string) => operation !== 'copy.list' || copyListAllowed;
 mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ children }: { children: ReactNode }) => createElement(Fragment, null, children),
-  useOperation: () => true,
+  useOperation: allowed,
 }));
 mock.module('../src/library/library-workspace-admission', () => ({
-  useLibraryWorkspaceAdmission: () => ({ store: { allowed: () => true } }),
+  useLibraryWorkspaceAdmission: () => ({ store: { allowed } }),
 }));
 
 const startCalls: { data: unknown; headers: unknown }[] = [];
@@ -420,6 +423,43 @@ test('released work profiles keep their exact manual Progress choices', () => {
     state: 'unsupported',
     identity: null,
   });
+});
+
+test('released Subject Progress loads and links the exact session without Copy admission', async () => {
+  const store = populate(0, {
+    copies: [copyRow(1, SERIES)],
+    sessions: [sessionRow(1, SERIES, '12', 'percent')],
+    entryState: 'in_progress',
+  });
+  const type = 'wd:Q689445';
+  const load = (subjectType: string) =>
+    loadConfiguredLibraryVisit(
+      kernel(store),
+      request(),
+      {},
+      { subjectId: SERIES, type: subjectType, locale: 'en', scope: 'progress' },
+      bundledRelease,
+    );
+  const loaded = await load(type);
+  expect(loaded).toMatchObject({
+    state: 'ready',
+    identity: null,
+    entry: { meaning: 'current', state: 'in_progress' },
+    progress: { meaning: 'recorded', session: { id: id(201), unit: 'percent' } },
+    work: { nativeCalls: ['libraryEntries.get', 'progressSessions.get'], nativeCallCount: 2 },
+  });
+  expect(await load('schema:Person')).toMatchObject({ state: 'unsupported', work: { nativeCallCount: 0 } });
+
+  copyListAllowed = false;
+  try {
+    const html = markup(loaded, { id: SERIES, type, label: 'A visual novel' });
+    expect(html).toContain(m.library_configured_progress_heading());
+    expect(html).toContain(`href="/en/library/progress/${id(201)}"`);
+    expect(html).not.toContain(m.library_configured_series());
+    expect(html).not.toContain('data-copy-form');
+  } finally {
+    copyListAllowed = true;
+  }
 });
 
 test('a completed occurrence never receives the next reread value', async () => {

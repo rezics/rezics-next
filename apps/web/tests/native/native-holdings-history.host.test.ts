@@ -444,6 +444,51 @@ describe('native holdings and progress history', () => {
       );
       expect(owned.progressSessions.map((session) => session.id)).toEqual([sessionId]);
 
+      if (unit === 'percent') {
+        const entryPath = `/v1/libraryEntries/${encodeURIComponent(subject.id)}`;
+        const entry = await nativeJson<{ libraryEntry: { state: string; revision: number; incarnationId: string } }>(
+          await stack.kernel(
+            entryPath,
+            {
+              method: 'PUT',
+              headers: { 'content-type': 'application/json', 'idempotency-key': key() },
+              body: JSON.stringify({ state: 'in_progress' }),
+            },
+            'alice',
+          ),
+          201,
+        );
+        expect(entry.libraryEntry.state).toBe('in_progress');
+        expect((await alicePage.goto(await subjectPage({ id: subject.id, type, label })))?.status()).toBe(200);
+        await hydrated(alicePage);
+        const panel = alicePage.locator('section').filter({
+          has: alicePage.getByRole('heading', { name: 'Progress', exact: true }),
+        });
+        const sessionLink = panel.getByRole('link', { name: 'Open session', exact: true });
+        await sessionLink.waitFor({ state: 'visible' });
+        expect(await sessionLink.getAttribute('href')).toBe(`/en/library/progress/${sessionId}`);
+        await panel.getByRole('button', { name: 'Clear this amount', exact: true }).click();
+        await panel.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
+        const cleared = await sessionSnapshot(sessionId);
+        expect(cleared.progressSession).toMatchObject({
+          id: sessionId,
+          subjectId: subject.id,
+          unit: 'percent',
+          amount: null,
+          state: 'active',
+          revision: 3,
+        });
+        await alicePage.reload({ waitUntil: 'domcontentloaded' });
+        await hydrated(alicePage);
+        await panel.getByText('No progress amount is recorded yet.', { exact: true }).waitFor();
+        expect(await sessionLink.getAttribute('href')).toBe(`/en/library/progress/${sessionId}`);
+        const currentEntry = await nativeJson<{ libraryEntry: typeof entry.libraryEntry }>(
+          await stack.kernel(entryPath, {}, 'alice'),
+          200,
+        );
+        expect(currentEntry.libraryEntry).toMatchObject(entry.libraryEntry);
+      }
+
       expect((await stack.kernel(`/v1/progressSessions/${sessionId}?view=FULL`, {}, 'bob')).status).toBe(404);
       const other = await nativeJson<{ progressSessions: unknown[] }>(await stack.kernel(indexPath, {}, 'bob'), 200);
       expect(other.progressSessions).toEqual([]);
