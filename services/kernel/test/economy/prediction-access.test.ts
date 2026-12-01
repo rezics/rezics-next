@@ -9,7 +9,7 @@ import {
 import type { PredictionParticipantPort } from '../../src/economy/prediction/contract.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { assetId, marketId, predictionFixture, sourceId } from './fixtures/prediction-native.ts';
+import { assetId, marketId, observation, ok, predictionFixture, sourceId } from './fixtures/prediction-native.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated Kernel test database');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -161,6 +161,38 @@ test('mounted prediction orders require own authority and keep consent and posit
   });
   expect(viewer.status).toBe(200);
   expect(await viewer.json()).toMatchObject({ marketId, order: null, offer: null, position: null });
+
+  fixture.close();
+  const evidence = observation('1', 'yes');
+  ok(await fixture.prediction.recordObservation(evidence));
+  fixture.endChallenge();
+  const resolution = ok(await fixture.prediction.finalize(marketId));
+  ok(await fixture.prediction.settle(marketId));
+  const nativeReceipt = (await fixture.read(fixture.yes)).position!.result!;
+  const [settled, unrelated] = await Promise.all([request(active, ownerToken), request(active, viewerToken)]);
+  expect(settled.status).toBe(200);
+  expect(await settled.json()).toMatchObject({
+    state: 'resolved',
+    resolution: { ...resolution, outcome: 'yes', reason: 'source_confirmed' },
+    observations: [
+      {
+        observationId: evidence.observationId,
+        sourceReference: evidence.sourceReference,
+        sourceSha256: evidence.sourceSha256,
+      },
+    ],
+    position: {
+      result: {
+        receiptId: `${resolution.id}/yes`,
+        returnedUnits: '17',
+        paidUnits: '23',
+        terminalTransactionId: nativeReceipt.terminalTransactionId,
+        payoutTransactionId: nativeReceipt.payoutTransactionId,
+      },
+    },
+  });
+  expect(unrelated.status).toBe(200);
+  expect(await unrelated.json()).toMatchObject({ state: 'resolved', resolution, order: null, position: null });
 
   await fixture.revoke(fixture.yes);
   const revoked = await request(active, ownerToken);
