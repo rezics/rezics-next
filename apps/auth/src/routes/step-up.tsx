@@ -14,15 +14,7 @@ import { confirmStepUp, confirmStepUpWithPasskey } from '../step-up';
 import { useStepUpAdvice, useStepUpReturnReview, type StepUpHistory } from '../step-up-return';
 import { StepUpReturnView, StepUpHistoryNotice } from '../step-up-return-view';
 import { ErrorAlert } from '../alert';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogTitle,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AuthDepartureDialog } from '../auth-departure-dialog';
 
 const emailId = 'step-up-email';
 const emailErrorId = 'step-up-email-error';
@@ -540,30 +532,17 @@ function StepUpForm({
             </form>
           </>
         )}
-        <AlertDialog
+        <AuthDepartureDialog
           open={blocker.status === 'blocked'}
-          onOpenChange={(open) => {
-            if (!open) stay();
+          title={m.auth_step_up_departure_heading()}
+          description={m.auth_step_up_departure_description()}
+          onStay={stay}
+          onLeave={leave}
+          finalFocus={() => {
+            focusForm();
+            return false;
           }}
-        >
-          <AlertDialogContent
-            finalFocus={() => {
-              focusForm();
-              return false;
-            }}
-          >
-            <AlertDialogTitle>{m.auth_step_up_departure_heading()}</AlertDialogTitle>
-            <AlertDialogDescription>{m.auth_step_up_departure_description()}</AlertDialogDescription>
-            <AlertDialogFooter>
-              <AlertDialogCancel data-stay onClick={stay}>
-                {m.auth_organization_departure_stay()}
-              </AlertDialogCancel>
-              <AlertDialogAction data-leave onClick={leave}>
-                {m.auth_organization_departure_leave()}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        />
       </>
     </AuthPage>
   );
