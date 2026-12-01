@@ -242,6 +242,14 @@ export type DiscoveryKindMetadata = {
     icon: string;
     count?: KindCountEvidence;
 };
+export type DiscoveryKindDirectoryPage = {
+    kinds: {
+        values: Omit<DiscoveryKindMetadata, 'count'>[];
+        next: string | null;
+        omitted?: DiscoveryOmittedKind[];
+    };
+    as_of: string;
+};
 export type DiscoveryPage = {
     accountFollows?: FollowDiscovery;
     collectionFollows?: FollowDiscovery;

@@ -42,6 +42,7 @@ export declare function admitSearchTurn(context?: SearchTurnContext): {
 export declare function runSearchTurn<T>(turn: SearchTurn, work: () => Promise<T>): Promise<T>;
 /** Relays own their lifetime; do not capture a maintenance deadline in their asynchronous scans. */
 export declare function outsideSearchTurn<T>(work: () => T): T;
+export declare function withSearchTurn<T>(context: SearchTurnContext | undefined, work: (turn: SearchTurn) => Promise<T>): Promise<T>;
 /** Check native boundaries without changing the Pool identity or pretending to cancel an unsupported owner. */
 export declare function searchTurnCall<T>(work: () => Promise<T>): Promise<T>;
 /** Long-lived transports use the current turn only while maintenance is actually calling them. */

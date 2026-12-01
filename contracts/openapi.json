@@ -639459,6 +639459,10 @@
                         "maximum": 8,
                         "minimum": 1,
                         "type": "integer"
+                      },
+                      "metadataOnly": {
+                        "const": true,
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -646953,6 +646957,100 @@
                         "hits",
                         "kinds",
                         "next",
+                        "as_of"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "as_of": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "kinds": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "next": {
+                              "maxLength": 4864,
+                              "minLength": 1,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "omitted": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "labels": {
+                                    "patternProperties": {
+                                      "^.*$": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "enum": [
+                                      "preparing",
+                                      "unavailable"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "labels",
+                                  "state"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 3,
+                              "type": "array"
+                            },
+                            "values": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "icon": {
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "labels": {
+                                    "patternProperties": {
+                                      "^.*$": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "labels",
+                                  "icon"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 8,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "values",
+                            "next"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "kinds",
                         "as_of"
                       ],
                       "type": "object"

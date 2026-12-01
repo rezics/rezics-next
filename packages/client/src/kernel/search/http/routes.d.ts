@@ -2,6 +2,7 @@ import type { TextNode } from '@rezics/search-text';
 import type { KeyRing } from '../../tokens/seal.ts';
 export { FactSchema } from './catalogue.ts';
 import type { DiscoverySearch } from '../discovery-service.ts';
+import type { DiscoveryKindDirectoryRead } from '../discovery-kind-directory.ts';
 import type { AccessCheck } from '../../request/access.ts';
 import type { Pool } from 'pg';
 import type { createApp } from '../../http/app.ts';
@@ -14,11 +15,12 @@ export type SearchRouteTransport = ReturnType<typeof createApp>;
 export type SearchService = Omit<SearchServiceImplementation, 'releaseGroups'> & {
     releaseGroups?: SearchServiceImplementation['releaseGroups'];
 };
-export declare function searchRoutes<App>(app: App, { pool, routeKey, search, discovery, access, gateAccess, clock, tokens, }: {
+export declare function searchRoutes<App>(app: App, { pool, routeKey, search, discovery, discoveryKinds, access, gateAccess, clock, tokens, }: {
     pool: Pool;
     routeKey: Uint8Array;
     search?: SearchService;
     discovery?: DiscoverySearch;
+    discoveryKinds?: DiscoveryKindDirectoryRead;
     access?: Access | AccessFactory;
     gateAccess?: () => Access;
     clock?: KernelClock;
@@ -161,6 +163,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                         representation?: "discovery-v1" | "release-groups-v1";
                         kindPage?: {
                             limit: number;
+                            metadataOnly?: true;
                             cursor?: string;
                         };
                         kindCountLeaf?: number;
@@ -1235,6 +1238,21 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                     property: string;
                                 })[];
                             };
+                        } | {
+                            kinds: {
+                                omitted?: {
+                                    id: string;
+                                    labels: Record<string, string>;
+                                    state: "preparing" | "unavailable";
+                                }[];
+                                next: string | null;
+                                values: {
+                                    id: string;
+                                    labels: Record<string, string>;
+                                    icon: string;
+                                }[];
+                            };
+                            as_of: string;
                         } | {
                             subjects: {
                                 id: string;
