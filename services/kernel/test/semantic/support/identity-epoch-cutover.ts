@@ -16,6 +16,7 @@ import { IdentityEpochStoreError } from '../../../src/semantic/contract/index.ts
 import type { WorkClient } from '../../../src/work/client.ts';
 import { WORK_QUEUES } from '../../../src/work/queues.ts';
 import { createIdentityRegistrar } from '../../support/identity-registration.ts';
+import { configureTestReceiptKeys } from '../../support/receipt-keys.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
 import { createRealAccess } from '../real-access.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
@@ -440,6 +441,7 @@ export async function libraryCutoverInput(f: EpochFixture, originals: readonly s
     ),
   });
   const actor = () => access.authenticate(real.bearer('owner'), { pool: f.pool, deadline: Date.now() + 5000 });
+  configureTestReceiptKeys(f.pool);
   const commands = createCollectionCommands({ pool: f.pool, access });
   const follows = createFollowCommands({ pool: f.pool, access });
   const collection = (
