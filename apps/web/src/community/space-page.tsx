@@ -97,7 +97,12 @@ function Published({
   }));
   const ratio = sharedRatio(titled.map((item) => item.cover));
   return (
-    <RealmShelfSection node="publications" title={m.realm_published_heading()} focus={focus} continuation={continuation}>
+    <RealmShelfSection
+      node="publications"
+      title={m.realm_published_heading()}
+      focus={focus}
+      continuation={continuation}
+    >
       <div className="max-w-prose space-y-1 text-sm leading-relaxed text-muted-foreground">
         <p>{m.realm_publication_open_view()}</p>
         <p>{m.realm_catalogue_publications_context()}</p>

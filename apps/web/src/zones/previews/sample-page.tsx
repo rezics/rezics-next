@@ -88,7 +88,9 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
         }}
         trail={[]}
       >
-        <div ref={content} className="zone-sample-content">{page.render(visit)}</div>
+        <div ref={content} className="zone-sample-content">
+          {page.render(visit)}
+        </div>
       </SecondaryNavigation>
     </section>
   );

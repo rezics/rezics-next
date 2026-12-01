@@ -46,8 +46,7 @@ export function realmReadingReturn(value: unknown, locale?: string): string | un
     if (parts[2] !== 'realms' && parts[2] !== 'spaces') return;
     const identity = decodeURIComponent(parts[3]!);
     if (parts[2] === 'realms' ? !uuid.test(identity) : !/^[A-Za-z0-9_-]{1,128}$/u.test(identity)) return;
-    if (url.hash === `#${realmReadingScheduleHeading}`)
-      return url.search ? undefined : `${url.pathname}${url.hash}`;
+    if (url.hash === `#${realmReadingScheduleHeading}`) return url.search ? undefined : `${url.pathname}${url.hash}`;
     const keys = [...url.searchParams.keys()];
     if (keys.some((key) => key !== 'node' && key !== 'cursor') || new Set(keys).size !== keys.length) return;
     const input = Object.fromEntries(url.searchParams);
