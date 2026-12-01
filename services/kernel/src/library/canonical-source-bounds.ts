@@ -86,28 +86,28 @@ const maxScopeRow = jsonBytes([
     revision: maxBigintText,
   },
 ]);
-const maxGenerationRow = jsonBytes([
-  {
-    generation: maxUuid,
-    query_capture_id: maxUuid,
-    query_capture_revision: '9'.repeat(19),
-    basis: {
-      digest: 'f'.repeat(64),
-      incarnation: `${maxUuid}:${'9'.repeat(20)}`,
-      authority: { kind: 'private_builtin', curatorAccountId: maxUuid },
-      sourceFence: 'f'.repeat(64),
-      identity: { digest: 'f'.repeat(64) },
-      meaning: 'f'.repeat(64),
-      originalCoverage: 'owner-facts-v2',
-    },
-    driver: 'member',
-    after_subject: maxUuid,
-    after_fact: maxUuid,
-    source_exhausted: true,
-    state: 'abandoned',
-    version: maxBigintText,
+const maxGeneration = {
+  generation: maxUuid,
+  query_capture_id: maxUuid,
+  query_capture_revision: '9'.repeat(19),
+  basis: {
+    digest: 'f'.repeat(64),
+    incarnation: `${maxUuid}:${'9'.repeat(20)}`,
+    authority: { kind: 'private_builtin', curatorAccountId: maxUuid },
+    sourceFence: 'f'.repeat(64),
+    identity: { digest: 'f'.repeat(64) },
+    meaning: 'f'.repeat(64),
+    originalCoverage: 'owner-facts-v2',
   },
-]);
+  driver: 'member',
+  after_subject: maxUuid,
+  after_fact: maxUuid,
+  source_exhausted: true,
+  state: 'abandoned',
+  version: maxBigintText,
+};
+const maxGenerationRow = jsonBytes([maxGeneration]);
+const maxLockedGenerationRow = jsonBytes([{ ...maxGeneration, identity_held: false }]);
 const maxHeadRow = jsonBytes([{ generation: maxUuid }]);
 const maxSeekRow = jsonBytes([{ subject: maxUuid }]);
 const maxReferenceRow = jsonBytes([{ original: maxUuid, driver: 5, fact: maxUuid }]);
@@ -168,6 +168,14 @@ const statement = (
   return Object.freeze({ name, sql, requestBytes, resultBytes, rows, raw, bound });
 };
 
+const identityGenerationHold = `EXISTS (
+    SELECT 1 FROM library.identity_scope_plan p
+    JOIN semantic.identity_epoch_job j
+      ON (j.partition_no,j.job_id,j.epoch)=((p.route >> 4),p.job_id,p.job_epoch)
+    WHERE (p.route,p.collection_id,p.generation)=(g.route,g.collection_id,g.generation)
+      AND p.state IN ('building','sealed') AND j.state IN ('pending','cancelling')
+  ) AS identity_held`;
+
 export const CANONICAL_SOURCE_SQL = Object.freeze({
   scope: `SELECT identity,frontier,capture_id::text AS capture,committed_revision::text AS revision
   FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND source_fence=$3`,
@@ -180,10 +188,12 @@ export const CANONICAL_SOURCE_SQL = Object.freeze({
   head: 'SELECT generation::text FROM library.canonical_source_head WHERE route=$1 AND collection_id=$2',
   generation: `SELECT query_capture_id::text,query_capture_revision::text,generation::text,basis,driver,after_subject::text,after_fact::text,source_exhausted,state,version::text
   FROM library.canonical_source_generation WHERE route=$1 AND collection_id=$2 AND generation=$3`,
-  workingGeneration: `SELECT generation::text,basis,driver,after_subject::text,after_fact::text,source_exhausted,state,version::text
-  FROM library.canonical_source_generation WHERE route=$1 AND collection_id=$2 AND state='working' FOR UPDATE`,
-  generationLock: `SELECT generation::text,basis,driver,after_subject::text,after_fact::text,source_exhausted,state,version::text
-  FROM library.canonical_source_generation WHERE route=$1 AND collection_id=$2 AND generation=$3 FOR UPDATE`,
+  workingGeneration: `SELECT g.generation::text,g.basis,g.driver,g.after_subject::text,g.after_fact::text,g.source_exhausted,g.state,g.version::text,
+    ${identityGenerationHold}
+  FROM library.canonical_source_generation g WHERE g.route=$1 AND g.collection_id=$2 AND g.state='working' FOR UPDATE OF g`,
+  generationLock: `SELECT g.generation::text,g.basis,g.driver,g.after_subject::text,g.after_fact::text,g.source_exhausted,g.state,g.version::text,
+    ${identityGenerationHold}
+  FROM library.canonical_source_generation g WHERE g.route=$1 AND g.collection_id=$2 AND g.generation=$3 FOR UPDATE OF g`,
   sourceLock: `WITH stored AS MATERIALIZED (SELECT source_generation::text AS generation FROM library.collection
       WHERE route=$1 AND collection_id=$2 AND state='active' AND curator_account_id=$3
         AND collection_id::text || ':' || extract(epoch FROM created_at)::text=$4 FOR UPDATE),
@@ -352,17 +362,17 @@ export function CANONICAL_SOURCE_STATEMENTS() {
         'canonical-source-working-generation',
         CANONICAL_SOURCE_SQL.workingGeneration,
         maxWorkingValues,
-        maxGenerationRow,
+        maxLockedGenerationRow,
         1,
-        point(CANONICAL_SOURCE_SQL.workingGeneration, maxWorkingValues, maxGenerationRow, 1, 8),
+        point(CANONICAL_SOURCE_SQL.workingGeneration, maxWorkingValues, maxLockedGenerationRow, 1, 10, 3),
       ),
       generationLock: statement(
         'canonical-source-generation-lock',
         CANONICAL_SOURCE_SQL.generationLock,
         maxGenerationValues,
-        maxGenerationRow,
+        maxLockedGenerationRow,
         1,
-        point(CANONICAL_SOURCE_SQL.generationLock, maxGenerationValues, maxGenerationRow, 1, 8),
+        point(CANONICAL_SOURCE_SQL.generationLock, maxGenerationValues, maxLockedGenerationRow, 1, 10, 3),
       ),
       sourceLock: statement(
         'canonical-source-collection-lock',

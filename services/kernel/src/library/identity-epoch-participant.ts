@@ -1171,23 +1171,17 @@ export async function advanceLibraryIdentityFollowPage(
 /** Per-call ceiling for one canonical store call. The store opens a fresh ledger per call, so each call is
  * reserved from the prepaid frame at this ceiling before dispatch and settled from the usage it returns.
  */
-function canonicalCallCeiling(): Readonly<{
-  allowance: ReturnType<typeof canonicalSourceCallAllowance>;
-  dimensions: WorkDimensions;
-}> {
+function canonicalCallCeiling(): WorkDimensions {
   const allowance = canonicalSourceCallAllowance(CANONICAL_SOURCE_REPAIR_STEP());
   return Object.freeze({
-    allowance,
-    dimensions: Object.freeze({
-      candidateKeys: allowance.rawKeys,
-      nativeRows: allowance.nativeRows,
-      identityMetadataRows: allowance.identityMetadataRows,
-      emptySeeks: allowance.emptySeeks,
-      nativePoints: allowance.nativePoints,
-      witnessKeys: 0,
-      statements: allowance.statements,
-      bytes: allowance.bytes,
-    }),
+    candidateKeys: allowance.rawKeys,
+    nativeRows: allowance.nativeRows,
+    identityMetadataRows: allowance.identityMetadataRows,
+    emptySeeks: allowance.emptySeeks,
+    nativePoints: allowance.nativePoints,
+    witnessKeys: 0,
+    statements: allowance.statements,
+    bytes: allowance.bytes,
   });
 }
 
@@ -1212,12 +1206,20 @@ async function chargedCanonicalCall<T extends { readonly work: CanonicalWork }>(
   frame: NativeCollectionWork,
   call: (allowance: CanonicalAllowance) => Promise<T>,
 ): Promise<T> {
-  const ceiling = canonicalCallCeiling();
-  const settled = await frame.compose(async (allowance) => {
-    const result = await call({ ...ceiling.allowance, reservationId: allowance.reservationId });
-    const receipt: WorkReceipt = { reservationId: allowance.reservationId, used: canonicalUsage(result.work) };
+  const settled = await frame.compose(async ({ reservationId, remaining }) => {
+    const result = await call({
+      reservationId,
+      rawKeys: remaining.candidateKeys,
+      nativeRows: remaining.nativeRows,
+      identityMetadataRows: remaining.identityMetadataRows,
+      emptySeeks: remaining.emptySeeks,
+      nativePoints: remaining.nativePoints,
+      statements: remaining.statements,
+      bytes: remaining.bytes,
+    });
+    const receipt: WorkReceipt = { reservationId, used: canonicalUsage(result.work) };
     return { result, work: receipt };
-  }, ceiling.dimensions);
+  }, canonicalCallCeiling());
   return settled.result;
 }
 
