@@ -4,7 +4,6 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { isPlatformClosedError } from '../session/reading-policy';
 import { personalRead } from '../session/reading-policy';
-import { requestLocale } from '../kernel/client';
 import { MediaProblem } from '../media/kernel';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
@@ -94,6 +93,25 @@ async function readCount(read: () => Promise<NativeResult>, target?: FollowCount
   }
 }
 
+/** One current incoming count, admitted only by the installed target route. */
+export async function readTargetFollowCount(
+  client: KernelClient,
+  authorization: string,
+  target: FollowCountTarget,
+): Promise<FollowCountState> {
+  if (followCountsSearch(target).invalidContext) return { state: 'unavailable' };
+  return readCount(
+    () =>
+      client
+        .followCounts({ targetType: target.targetType })({ targetId: target.targetId })
+        .get({
+          headers: { authorization },
+          fetch: { cache: 'no-store', redirect: 'manual' },
+        }),
+    target,
+  );
+}
+
 /** One own GET and at most one contextual GET. Native follow_count.target alone decides management authority. */
 export async function readFollowCounts(
   client: KernelClient,
@@ -106,12 +124,7 @@ export async function readFollowCounts(
   const options = { headers: { authorization }, fetch: { cache: 'no-store' as const, redirect: 'manual' as const } };
   const [outgoing, targetCount] = await Promise.all([
     readCount(() => client.followCounts.outgoing.get(options)),
-    target
-      ? readCount(
-          () => client.followCounts({ targetType: target.targetType })({ targetId: target.targetId }).get(options),
-          target,
-        )
-      : null,
+    target ? readTargetFollowCount(client, authorization, target) : null,
   ]);
   return { context, outgoing, target: targetCount };
 }
@@ -122,6 +135,7 @@ export async function loadPrivateFollowCounts(
   env: Partial<SessionEnv>,
   input: FollowCountsSearch,
 ): Promise<FollowCountsPage> {
+  const { requestLocale } = await import('../kernel/client');
   const context = followCountsSearch(input);
   let viewer: FollowCountsViewer | null = null;
   const locale = requestLocale(request) ?? 'en';
