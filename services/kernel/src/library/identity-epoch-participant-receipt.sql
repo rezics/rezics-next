@@ -11,6 +11,9 @@ JOIN core.partition p
   AND p.write_state='active' AND p.moved_to IS NULL
 WHERE s.partition_no=$1 AND s.job_id=$2 AND s.job_epoch=$3
   AND s.step='library-private-follow-counts' AND s.version=1 AND s.state='complete'
-  AND s.frontier->'after'='["directory",16,"admitted-inputs"]'::jsonb
+  AND (s.frontier->'after'='["directory",16,"admitted-inputs"]'::jsonb
+    OR (jsonb_array_length(s.frontier->'after')=8
+      AND (s.frontier->'after'->0,s.frontier->'after'->1,s.frontier->'after'->2,s.frontier->'after'->3)
+        =('"directory"'::jsonb,'16'::jsonb,'"admitted-inputs"'::jsonb,'"foreign-follow"'::jsonb)))
 ORDER BY s.native_position,s.transaction_id
 LIMIT 1;

@@ -1244,6 +1244,7 @@ export type LibraryIdentitySourceProgress = Readonly<{
     | 'canonical-progress'
     | 'canonical-blocked'
     | 'owner-handoff'
+    | 'foreign-follow-candidate'
     | 'closed';
   effectKey: string | null;
   work: ReturnType<NativeCollectionWork['receipt']>;
@@ -1589,7 +1590,11 @@ export async function stepLibraryIdentityEpochWithSource(
   if (canonical === 'blocked') return { state: 'canonical-blocked', effectKey: null, work: work.receipt() };
   if (directory === 'ticket-pending') return { state: 'source-scopes', effectKey: null, work: work.receipt() };
   return {
-    state: status.value.handoffs || mappingFollows === 'foreign-original' ? 'owner-handoff' : 'closed',
+    state: status.value.handoffs
+      ? 'owner-handoff'
+      : mappingFollows === 'foreign-original'
+        ? 'foreign-follow-candidate'
+        : 'closed',
     effectKey: null,
     work: work.receipt(),
   };
@@ -1660,7 +1665,8 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
         advanced.state === 'canonical-progress'
       )
         throw new LibraryIdentityWorkAdvanced(`${sixDriverPending} (${advanced.state})`);
-      if (advanced.state !== 'closed') throw unavailable(`${sixDriverPending} (${advanced.state})`);
+      if (advanced.state !== 'closed' && advanced.state !== 'foreign-follow-candidate')
+        throw unavailable(`${sixDriverPending} (${advanced.state})`);
     } else {
       const pending = await runCommand(pool, { partition: home, deadline }, async (tx) => {
         const result = await tx.query<QueuedEffect>(
@@ -1682,7 +1688,7 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
     }
 
     const roles = await identityErasureRoles(pool, job.jobId);
-    const frontier = { after: ['directory', 16, 'admitted-inputs'], segment: 0 };
+    let frontier: IdentityStepProgress['frontier'] = { after: ['directory', 16, 'admitted-inputs'], segment: 0 };
     const work = { rows: 24, points: 24, statements: 6, bytes: 4096, engineRequests: 0 };
     const key = [home, job.jobId, job.epoch.toString()];
     const sealed = await runCommand<IdentityStepProgress['receipt']['native'] | null>(
@@ -1717,7 +1723,7 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
         bindSemanticProducerRoles(tx, roles);
         recordIdentityEpochNativeCommit(tx, step);
         registerCommandCallback(tx, async (id) => {
-          const inserted = await tx.query(completeSql.sql, [
+          const inserted = await tx.query<{ frontier: IdentityStepProgress['frontier'] }>(completeSql.sql, [
             home,
             id,
             job.jobId,
@@ -1726,8 +1732,9 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
             json(frontier),
             json(work),
           ]);
-          if (inserted.rowCount !== 1)
+          if (inserted.rows.length !== 1)
             throw unavailable('ALL-Library completion lost its native scope or receiving custody');
+          frontier = inserted.rows[0]!.frontier;
         });
         return { value: null, events: [wake(job)] };
       },
