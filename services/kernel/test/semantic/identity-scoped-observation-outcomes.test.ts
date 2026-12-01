@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   createNativeLibrarySourceCustody,
@@ -10,7 +10,6 @@ import { readNativeCollectionMetadata } from '../../src/library/collection-sourc
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { nativeSourceIdentity } from '../../src/library/canonical-source-store.ts';
 import { createLibraryIdentityEpochReceiver } from '../../src/library/module.ts';
-import type { LibraryIdentityOwnerStateCursor } from '../../src/library/identity-owner-readback.ts';
 import { stepOwnerIndex } from '../../src/library/owner-index.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import { runOperationalTransaction } from '../../src/command/operational.ts';
@@ -167,7 +166,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     const plan = async () =>
       (
         await f.pool.query(
-          `SELECT p.state,p.capture_id,p.source_identity,q.exhausted
+          `SELECT p.state,p.capture_id,p.source_identity,q.exhausted,q.owner_readback,p.generation::text
            FROM library.identity_scope_plan p
            LEFT JOIN library.identity_epoch_participant_scope q ON q.partition_no=$1 AND q.job_id=p.job_id
             AND q.job_epoch=p.job_epoch AND (q.source_route,q.source_id,q.plan_key)=(p.route,p.collection_id,p.plan_key)
@@ -193,41 +192,63 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
       await observations.repair({ key, limit: 1, deadline: work().deadline });
       if ((await plan())[0]?.state === 'sealed') break;
     }
-    expect(await plan()).toEqual([
-      { state: 'sealed', capture_id: registered.captureId, source_identity: identity, exhausted: false },
+    expect(await plan()).toMatchObject([
+      {
+        state: 'sealed',
+        capture_id: registered.captureId,
+        source_identity: identity,
+        exhausted: false,
+        owner_readback: { state: 'scanning' },
+      },
     ]);
     const receiver = createLibraryIdentityEpochReceiver({
       pool: f.pool,
       frame: { libraryWork: identitySourceConsumerLibraryWork },
     });
-    const nativeKey = { job, sourceIdentity: identity, scope: key.scopeId };
-    const statePage = (after: LibraryIdentityOwnerStateCursor | null) =>
+    const receive = () =>
       withIdentitySourceConsumerMaintenance(
         { pool: f.pool, env: {}, independentLibraryReceiver: true },
         { deadline: work().deadline },
-        (context) => receiver.readOwnerStatePage(nativeKey, terminal, after, context),
+        (context) => receiver.step(job, context),
       );
-    const first = await statePage(null);
-    if (first.state !== 'original') throw new Error(`Native owner state page returned ${first.state}`);
-    const second = await statePage(first.after);
-    if (second.state !== 'original') throw new Error(`Native owner state page returned ${second.state}`);
-    expect([first.candidate, second.candidate]).toEqual(
-      [
-        { original, sequence: '1', kind: 'clear' },
-        { original: terminal, sequence: '2', kind: 'clear' },
-      ].sort((a, b) => (a.original < b.original ? -1 : 1)),
-    );
-    expect(await statePage({ ...first.after, canonical: original })).toMatchObject({ state: 'unavailable' });
-    expect(await statePage(second.after)).toMatchObject({
-      state: 'exhausted',
-      generation: second.after.generation,
+    // Ignore the first committed owner result to exercise ordinary recovery from its saved cursor.
+    for (let turn = 0; turn < 32; turn++) {
+      await receive();
+      if ((await plan())[0]?.owner_readback.fold) break;
+    }
+    const [first, second] = [original, terminal].sort() as [string, string];
+    const saved = (await plan())[0]!;
+    expect(saved).toMatchObject({
+      exhausted: true,
+      owner_readback: {
+        state: 'scanning',
+        fold: {
+          generation: saved.generation,
+          frontier: { canonical: terminal, original: first },
+          winner: { original: first, sequence: first === terminal ? '2' : '1', kind: 'clear' },
+          digest: null,
+        },
+      },
     });
-    // The ordinary original writer advances Source currentness after the sealed read.
-    await f.pool.query(
-      'UPDATE library.entry_clear SET owner_write_seq=3 WHERE (route,account_id,subject_id)=($1,$2,$3)',
-      [route, account, original],
-    );
-    expect(await statePage(first.after)).toMatchObject({ state: 'unavailable' });
+    expect(await receive()).toMatchObject({ state: 'owner-readback-progress' });
+    expect((await plan())[0]?.owner_readback).toMatchObject({
+      state: 'scanning',
+      fold: {
+        frontier: { canonical: terminal, original: second },
+        winner: { original: terminal, sequence: '2', kind: 'clear' },
+      },
+    });
+    expect(await receive()).toMatchObject({ state: 'owner-readback-progress' });
+    const readback = {
+      state: 'folded',
+      generation: saved.generation,
+      digest: createHash('sha256')
+        .update(JSON.stringify([null, terminal, [terminal, '2', 'clear']]))
+        .digest('hex'),
+    };
+    expect((await plan())[0]?.owner_readback).toEqual(readback);
+    expect(await receive()).toMatchObject({ state: 'owner-readback-blocked' });
+    expect((await plan())[0]?.owner_readback).toEqual(readback);
     expect(
       (await identityEpochStore().readJob(f.pool, job))?.participants['library-private-follow-counts'],
     ).toBeUndefined();

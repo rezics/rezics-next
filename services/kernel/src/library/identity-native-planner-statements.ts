@@ -54,8 +54,9 @@ export const libraryIdentitySQL = Object.freeze({
   effectPage:
     'SELECT effect_key,disposition,original::text FROM library.identity_scope_effect\n         WHERE route=$1 AND collection_id=$2 AND plan_key=$3\n         AND (effect_key,disposition)>($4::text COLLATE "C",$5::text COLLATE "C")\n         ORDER BY effect_key,disposition LIMIT $6',
   receiveScope: `INSERT INTO library.identity_epoch_participant_scope
-        (partition_no,job_id,job_epoch,source_route,source_id,owner_id,plan_key)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+        (partition_no,job_id,job_epoch,source_route,source_id,owner_id,plan_key,owner_readback)
+        VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $8::boolean THEN '{"state":"scanning"}'::jsonb END)
+        ON CONFLICT DO NOTHING`,
   receiveScopeCursor: `SELECT after_effect_key,after_disposition,exhausted
         FROM library.identity_epoch_participant_scope
         WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5
@@ -75,14 +76,30 @@ export const libraryIdentitySQL = Object.freeze({
       FROM pending s JOIN library.identity_scope_plan p
         ON (p.route,p.collection_id,p.plan_key)=(s.source_route,s.source_id,s.plan_key)
        AND p.job_id=$2 AND p.job_epoch=$3 AND p.account_id=s.owner_id AND p.state='sealed'`,
-  ownerStatePage: `WITH next_original AS MATERIALIZED (
-        SELECT r.stored_subject_id AS original
-        FROM library.canonical_source_reference r
-        WHERE (r.route,r.collection_id,r.generation,r.canonical_subject_id)=($1,$2,$3,$4)
-          AND r.stored_subject_id>COALESCE($5::uuid,'00000000-0000-0000-0000-000000000000')
-        ORDER BY r.stored_subject_id,r.driver,r.fact_id LIMIT 1
+  nextOwnerReadback: `WITH pending AS MATERIALIZED (
+        SELECT source_route,source_id,owner_id,plan_key,owner_readback
+        FROM library.identity_epoch_participant_scope
+        WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND exhausted
+          AND owner_readback->>'state' IN ('scanning','folded')
+        ORDER BY (owner_readback->>'state') DESC,source_route,source_id,plan_key LIMIT 1 FOR UPDATE
       )
-      SELECT r.original::text,(e.subject_id IS NOT NULL) AS live,e.owner_write_seq::text AS sequence,
+      SELECT s.plan_key,s.owner_readback,p.source_identity,p.scope
+      FROM pending s JOIN library.identity_scope_plan p
+        ON (p.route,p.collection_id,p.plan_key)=(s.source_route,s.source_id,s.plan_key)
+       AND p.job_id=$2 AND p.job_epoch=$3 AND p.account_id=s.owner_id`,
+  advanceOwnerReadback: `UPDATE library.identity_epoch_participant_scope SET owner_readback=$7::jsonb
+        WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND source_route=$4 AND source_id=$5 AND plan_key=$6
+          AND exhausted AND owner_readback->>'state'='scanning' RETURNING plan_key`,
+  ownerStatePage: `WITH next_original AS MATERIALIZED (
+        SELECT r.canonical_subject_id AS canonical,r.stored_subject_id AS original
+        FROM library.canonical_source_reference r
+        WHERE (r.route,r.collection_id,r.generation)=($1,$2,$3)
+          AND (r.canonical_subject_id,r.stored_subject_id)>
+            (COALESCE($4::uuid,'00000000-0000-0000-0000-000000000000'),
+             COALESCE($5::uuid,'00000000-0000-0000-0000-000000000000'))
+        ORDER BY r.canonical_subject_id,r.stored_subject_id,r.driver,r.fact_id LIMIT 1
+      )
+      SELECT r.canonical::text,r.original::text,(e.subject_id IS NOT NULL) AS live,e.owner_write_seq::text AS sequence,
              (e.library_profile_pin IS NOT NULL) AS pinned,c.owner_write_seq::text AS clear_sequence
       FROM next_original r
       LEFT JOIN library.entry e ON (e.route,e.account_id,e.subject_id)=($1,$6,r.original)

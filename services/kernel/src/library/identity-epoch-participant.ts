@@ -49,6 +49,7 @@ import {
 } from './identity-native-planner.ts';
 import { bindLibraryIdentityPrepaidWork, libraryIdentityFootprint } from './identity-native-planner-work.ts';
 import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
+import { advanceLibraryIdentityOwnerReadback } from './identity-owner-readback.ts';
 import {
   verifyLibraryScopeEffectsSeal,
   readLibraryScopeEffectsPageWithWork,
@@ -428,6 +429,9 @@ export async function advanceLibraryIdentityNativeScope(
       key.sourceIdentity.collectionId,
       accountId,
       planKey,
+      key.scope === 'collection-source' &&
+        key.sourceIdentity.scope === 'private_builtin' &&
+        key.sourceIdentity.incarnation === `${key.sourceIdentity.collectionId}:everything`,
     ]);
     return noEffect(null);
   });
@@ -1008,6 +1012,8 @@ export type LibraryIdentitySourceProgress = Readonly<{
     | 'manifest-progress'
     | 'source-scopes'
     | 'follow-progress'
+    | 'owner-readback-progress'
+    | 'owner-readback-blocked'
     | 'canonical-progress'
     | 'canonical-blocked'
     | 'owner-handoff'
@@ -1335,6 +1341,9 @@ export async function stepLibraryIdentityEpochWithSource(
   // Follow pages run before canonical and handoff reporting: a blocked or foreign item never stops supported work.
   if (await advanceLibraryIdentityFollowPage(pool, job, deadline, source.run))
     return { state: 'follow-progress', effectKey: null, work: work.receipt() };
+  const ownerReadback = await advanceLibraryIdentityOwnerReadback(pool, job, work);
+  if (ownerReadback === 'progress') return { state: 'owner-readback-progress', effectKey: null, work: work.receipt() };
+  if (ownerReadback === 'blocked') return { state: 'owner-readback-blocked', effectKey: null, work: work.receipt() };
   const canonical = await advanceLibraryIdentityCanonicalStage(pool, job, source);
   if (canonical === 'progress') return { state: 'canonical-progress', effectKey: null, work: work.receipt() };
   if (canonical === 'blocked') return { state: 'canonical-blocked', effectKey: null, work: work.receipt() };
@@ -1403,7 +1412,8 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
       if (
         advanced.state === 'manifest-progress' ||
         advanced.state === 'progress' ||
-        advanced.state === 'follow-progress'
+        advanced.state === 'follow-progress' ||
+        advanced.state === 'owner-readback-progress'
       )
         throw new LibraryIdentityWorkAdvanced(`${sixDriverPending} (${advanced.state})`);
       if (advanced.state !== 'closed') throw unavailable(`${sixDriverPending} (${advanced.state})`);

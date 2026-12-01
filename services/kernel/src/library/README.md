@@ -1233,16 +1233,20 @@ Closed statement counts and literal maxima enforce the static operation bound. E
 grant the OWNER presence reads: `library_entry:read`, `progress_session:read` and `copy:read`.
 
 Stage order inside one frame call (`stepLibraryIdentityEpochWithSource`): native receiving effects, then source
-scopes, then one follow page, then one canonical store call, then handoff and closure reporting. A follow
+scopes, then one follow page, then ordinary logical owner readback, then one canonical store call, then handoff and
+closure reporting. A follow
 obligation rides on the FIRST native OLD, NEW or first-apply row per (job, original, disposition); its cursor is the
 row's `follow_partition`/`follow_after`, and it reads its terminals from `identity_scope_effect.operation.change`.
 Each canonical store call is composed under the frame at its declared per-call ceiling and settled from the usage the
 store returns. The step reports `closed` only when every stage closes; a foreign follower is recorded as an
 owner handoff with its target in the locator, and it never blocks supported account-backed follows.
 
-To close an owner proof, page `readLibraryIdentityCandidatePage` with a durable cursor per (job, owner, canonical).
-Fold the highest live `owner_write_seq` across pages, preserve conflicts, and verify labels against live parents
-using `readOwnerOriginalTruth`. Unready presence or a live state without a pin or sequence keeps the proof pending.
+For logical Everything, ordinary maintenance advances one `(canonical, original)` from the sealed generation
+per call. The existing Source scope row retains the current group's highest ordered entry or clear and a digest of
+completed groups. The Source, admitted job and committed seal are checked in the transaction that advances the
+cursor. Unsequenced state, a live winner without a pin and a lost Source fence leave the cursor pending. A folded
+nonempty generation awaits independent canonical publication and readback against the digest. Full owner proof
+also verifies label parent truth through `readOwnerOriginalTruth`.
 
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page

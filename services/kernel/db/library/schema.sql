@@ -5232,10 +5232,12 @@ CREATE TABLE library.identity_epoch_participant_scope (
     after_effect_key text DEFAULT ''::text NOT NULL,
     after_disposition text DEFAULT ''::text NOT NULL,
     exhausted boolean DEFAULT false NOT NULL,
+    owner_readback jsonb,
     CONSTRAINT identity_epoch_participant_scope_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
     CONSTRAINT identity_epoch_participant_scope_check1 CHECK ((source_route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
     CONSTRAINT identity_epoch_participant_scope_check2 CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
     CONSTRAINT identity_epoch_participant_scope_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_participant_scope_owner_readback_check CHECK (((owner_readback IS NULL) OR ((octet_length((owner_readback)::text) <= 1024) AND COALESCE(((owner_readback ->> 'state'::text) = ANY (ARRAY['scanning'::text, 'folded'::text, 'empty'::text])), false)))),
     CONSTRAINT identity_epoch_participant_scope_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT identity_epoch_participant_scope_plan_key_check CHECK ((octet_length(plan_key) = 64)),
     CONSTRAINT identity_epoch_participant_scope_source_route_check CHECK (((source_route >= 0) AND (source_route <= 65535)))
@@ -10104,6 +10106,13 @@ CREATE INDEX identity_epoch_participant_pending ON library.identity_epoch_partic
 --
 
 CREATE INDEX identity_epoch_participant_scope_owner ON library.identity_epoch_participant_scope USING btree (partition_no, owner_id, job_id, job_epoch);
+
+
+--
+-- Name: identity_epoch_participant_scope_owner_readback; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_participant_scope_owner_readback ON library.identity_epoch_participant_scope USING btree (partition_no, job_id, job_epoch, ((owner_readback ->> 'state'::text)) DESC, source_route, source_id, plan_key) WHERE (exhausted AND ((owner_readback ->> 'state'::text) = ANY (ARRAY['scanning'::text, 'folded'::text])));
 
 
 --
