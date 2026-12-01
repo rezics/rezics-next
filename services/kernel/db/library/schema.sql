@@ -5191,6 +5191,33 @@ CREATE TABLE library.hosted_reading_unsupported (
 
 
 --
+-- Name: identity_epoch_foreign_receiving; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_foreign_receiving (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    effect_key text NOT NULL,
+    receiving_partition integer NOT NULL,
+    receiving_epoch integer NOT NULL,
+    receiving_position bigint NOT NULL,
+    receiving_transaction_id uuid CONSTRAINT identity_epoch_foreign_receiv_receiving_transaction_id_not_null NOT NULL,
+    plan_transaction_id uuid NOT NULL,
+    seal_digest text NOT NULL,
+    settled boolean DEFAULT false NOT NULL,
+    CONSTRAINT identity_epoch_foreign_receiving_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_foreign_receiving_check1 CHECK ((receiving_partition <> partition_no)),
+    CONSTRAINT identity_epoch_foreign_receiving_effect_key_check CHECK (((octet_length(effect_key) >= 1) AND (octet_length(effect_key) <= 256))),
+    CONSTRAINT identity_epoch_foreign_receiving_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_receiving_receiving_epoch_check CHECK ((receiving_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_receiving_receiving_partition_check CHECK (((receiving_partition >= 0) AND (receiving_partition <= 4095))),
+    CONSTRAINT identity_epoch_foreign_receiving_receiving_position_check CHECK ((receiving_position > 0)),
+    CONSTRAINT identity_epoch_foreign_receiving_seal_digest_check CHECK ((seal_digest ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
 -- Name: identity_epoch_participant_handoff; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -8304,6 +8331,14 @@ ALTER TABLE ONLY library.hosted_reading_unsupported
 
 
 --
+-- Name: identity_epoch_foreign_receiving identity_epoch_foreign_receiving_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_foreign_receiving
+    ADD CONSTRAINT identity_epoch_foreign_receiving_pkey PRIMARY KEY (partition_no, job_id, job_epoch, effect_key);
+
+
+--
 -- Name: identity_epoch_participant_handoff identity_epoch_participant_handoff_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -10095,6 +10130,13 @@ CREATE INDEX follow_count_terminal_source_pending ON library.follow_count_termin
 --
 
 CREATE INDEX hosted_reading_activity_idx ON library.hosted_reading USING btree (route, account_id, activity_sequence DESC, subject_id) INCLUDE (changed_at, revision, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_revision_id, target_sha256, document_block_id, document_offset);
+
+
+--
+-- Name: identity_epoch_foreign_receiving_pending; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_foreign_receiving_pending ON library.identity_epoch_foreign_receiving USING btree (partition_no, job_id, job_epoch, effect_key) WHERE (NOT settled);
 
 
 --
