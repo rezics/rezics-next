@@ -220,7 +220,9 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
   const uploaded = waitForUploadResponse(authorPage);
   await failedRow.getByRole('button', { name: 'Retry upload', exact: true }).click();
   const reservation = await reserved;
-  expect(reservation.status()).toBe(201);
+  const reservationStatus = reservation.status();
+  sequence.push(`author-reserve-retry:${reservationStatus}`);
+  expect(reservationStatus).toBe(201);
   expect(await reservation.request().headerValue('idempotency-key')).toBe(originalReservationKey);
   expect(reservation.request().postData()).toBe(originalReservation.postData());
   const mediaId = ((await reservation.json()) as { media: NativeAttachment }).media.id;
@@ -318,7 +320,9 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
     buffer: png,
   });
   const replyReservation = await replyReserved;
-  expect(replyReservation.status()).toBe(201);
+  const replacementStatus = replyReservation.status();
+  sequence.push(`replier-reserve-replacement:${replacementStatus}`);
+  expect(replacementStatus).toBe(201);
   const replacementReservationKey = await replyReservation.request().headerValue('idempotency-key');
   expect(replacementReservationKey).toBeTruthy();
   expect(replacementReservationKey).not.toBe(refusedReservationKey);
