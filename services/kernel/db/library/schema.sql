@@ -5249,6 +5249,27 @@ CREATE TABLE library.identity_epoch_admitted_directory_positive (
 
 
 --
+-- Name: identity_epoch_directory_sealed_first_apply; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.identity_epoch_directory_sealed_first_apply (
+    partition_no integer CONSTRAINT identity_epoch_directory_sealed_first_app_partition_no_not_null NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    directory_transaction_id uuid CONSTRAINT identity_epoch_directory_seal_directory_transaction_id_not_null NOT NULL,
+    positive_ticket_transaction_id uuid CONSTRAINT identity_epoch_directory_se_positive_ticket_transactio_not_null NOT NULL,
+    digest text NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_directory_sealed_first_a_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_digest_check CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_sequence_check CHECK ((sequence > 0))
+);
+
+
+--
 -- Name: identity_epoch_foreign_consumed_ticket; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -5495,6 +5516,10 @@ CREATE TABLE library.identity_epoch_mapping_follow_cursor (
     exhausted boolean NOT NULL,
     transaction_id uuid NOT NULL,
     dispatch_after_unit integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_curs_dispatch_after_unit_not_null NOT NULL,
+    foreign_verified_after integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_c_foreign_verified_after_not_null NOT NULL,
+    foreign_verified_count integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_c_foreign_verified_count_not_null NOT NULL,
+    foreign_verified_digest text,
+    foreign_verified_eof boolean DEFAULT false CONSTRAINT identity_epoch_mapping_follow_cur_foreign_verified_eof_not_null NOT NULL,
     CONSTRAINT identity_epoch_mapping_follow_cursor_after_partition_check CHECK (((after_partition >= 0) AND (after_partition <= 4095))),
     CONSTRAINT identity_epoch_mapping_follow_cursor_after_unit_check CHECK ((after_unit >= 0)),
     CONSTRAINT identity_epoch_mapping_follow_cursor_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
@@ -5508,7 +5533,8 @@ CREATE TABLE library.identity_epoch_mapping_follow_cursor (
     CONSTRAINT identity_epoch_mapping_follow_cursor_dispatch_after_unit_check CHECK ((dispatch_after_unit >= 0)),
     CONSTRAINT identity_epoch_mapping_follow_cursor_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
     CONSTRAINT identity_epoch_mapping_follow_cursor_final_unit_check CHECK ((final_unit > 0)),
-    CONSTRAINT identity_epoch_mapping_follow_cursor_job_epoch_check CHECK ((job_epoch > 0))
+    CONSTRAINT identity_epoch_mapping_follow_cursor_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_verification_shape CHECK ((((foreign_verified_count = 0) AND (foreign_verified_after = 0) AND (foreign_verified_digest IS NULL) AND (NOT foreign_verified_eof)) OR (exhausted AND (foreign_verified_count > 0) AND (foreign_verified_count <= foreign_verified_after) AND (foreign_verified_after <= final_unit) AND (foreign_verified_digest IS NOT NULL) AND (foreign_verified_digest ~ '^[0-9a-f]{64}$'::text))))
 );
 
 
@@ -8702,6 +8728,14 @@ ALTER TABLE ONLY library.hosted_reading_unsupported
 
 ALTER TABLE ONLY library.identity_epoch_admitted_directory_positive
     ADD CONSTRAINT identity_epoch_admitted_directory_positive_pkey PRIMARY KEY (partition_no, job_id, job_epoch);
+
+
+--
+-- Name: identity_epoch_directory_sealed_first_apply identity_epoch_directory_sealed_first_apply_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.identity_epoch_directory_sealed_first_apply
+    ADD CONSTRAINT identity_epoch_directory_sealed_first_apply_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation);
 
 
 --

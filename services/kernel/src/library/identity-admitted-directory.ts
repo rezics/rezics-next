@@ -27,6 +27,12 @@ import findPositive from './identity-admitted-directory-positive-find.sql';
 import insertPositive from './identity-admitted-directory-positive-insert.sql';
 import ticketOperands from './identity-epoch-foreign-ticket-operands.sql';
 
+import {
+  librarySealedFirstApplyFootprint,
+  readLibrarySealedFirstApplyPrefix,
+  retainLibrarySealedFirstApplyTicket,
+} from './identity-directory-sealed-first-apply.ts';
+
 type Input = {
   terminal: string;
   generation: string;
@@ -128,6 +134,38 @@ export async function readLibraryAdmittedDirectoryPositive(
   return observedPositive(job, stored);
 }
 
+/** Reopen all sealed first-apply prefixes against the exact positive directory and its terminal tickets. */
+export async function readLibraryAdmittedDirectorySealedFirstApply(tx: Pick<PoolClient, 'query'>, job: IdentityJobRef) {
+  const directory = await readLibraryAdmittedDirectoryPositive(tx, job);
+  if (!directory) return null;
+  const prefixes = [];
+  for (const input of directory.proof.consumed) {
+    if (input.sequence === '0') continue;
+    const head = await readLibrarySealedFirstApplyPrefix(tx, job, input.generation, directory.native.transactionId);
+    if (
+      !head?.proven ||
+      head.sequence !== input.sequence ||
+      head.positive_ticket_transaction_id !== input.native?.transactionId ||
+      !head.transaction_id ||
+      !head.epoch ||
+      !head.position
+    )
+      return null;
+    prefixes.push({
+      generation: input.generation,
+      sequence: head.sequence,
+      digest: head.digest,
+      native: {
+        partition: directory.native.partition,
+        transactionId: head.transaction_id,
+        epoch: head.epoch,
+        position: BigInt(head.position),
+      },
+    });
+  }
+  return prefixes.length ? { directory, prefixes } : null;
+}
+
 type ReleasedSelection = {
   input: Input;
   inputDigest: string;
@@ -137,6 +175,7 @@ type ReleasedSelection = {
   jobTransactionId: string;
   seal: NativeJSON;
 };
+type TicketTurn = { consume: ReleasedSelection; firstApply?: IdentityNativeReceipt };
 type DirectoryPage = {
   empty: boolean;
   disposition_transaction_id: string;
@@ -217,7 +256,7 @@ export async function advanceLibraryAdmittedDirectory(
   const run = <T>(body: Parameters<typeof libraryIdentityCommand<T>>[3]) =>
     libraryIdentityCommand(pool, work, home, body, context ? ticketDirectoryFootprint : undefined);
   const advance = (released?: readonly ReleasedEvidence[]) =>
-    run<DirectoryProgress | ReleasedSelection[] | { consume: ReleasedSelection }>(async (tx) => {
+    run<DirectoryProgress | ReleasedSelection[] | TicketTurn>(async (tx) => {
       const [saved] = (await tx.query<Checkpoint>(libraryAdmittedDirectorySQL.checkpoint, key)).rows;
       if (!saved?.proven) return noEffect('blocked');
       const { rows: inputs } = await tx.query<Input>(libraryAdmittedDirectorySQL.inputs, key.slice(0, 2));
@@ -311,11 +350,38 @@ export async function advanceLibraryAdmittedDirectory(
         const [retained] = (await tx.query<StoredPositive>(findPositive.sql, key)).rows;
         if (retained) {
           const observed = observedPositive(job, retained);
-          return noEffect(
-            observed?.scopeDigest === admission.scope_digest && isDeepStrictEqual(observed.proof, proof)
-              ? 'tickets-closed'
-              : 'ticket-pending',
-          );
+          if (observed?.scopeDigest !== admission.scope_digest || !isDeepStrictEqual(observed.proof, proof))
+            return noEffect('ticket-pending');
+          for (const [index, target] of consumed.entries()) {
+            if (target.sequence === '0') continue;
+            const prefix = await readLibrarySealedFirstApplyPrefix(
+              tx,
+              job,
+              target.generation,
+              observed.native.transactionId,
+            );
+            if (prefix && (!prefix.proven || !decimal(prefix.sequence))) return noEffect('ticket-pending');
+            const seen = BigInt(prefix?.sequence ?? '0');
+            if (seen > BigInt(target.sequence)) return noEffect('ticket-pending');
+            if (seen === BigInt(target.sequence)) {
+              if (prefix?.positive_ticket_transaction_id !== target.native?.transactionId)
+                return noEffect('ticket-pending');
+              continue;
+            }
+            return noEffect({
+              consume: {
+                input: inputs[index]!,
+                inputDigest,
+                previousDigest: current.digest,
+                sequence: (seen + 1n).toString(),
+                scopeDigest: admission.scope_digest,
+                jobTransactionId: admission.transaction_id,
+                seal: admission.seal,
+              },
+              firstApply: observed.native,
+            });
+          }
+          return noEffect('tickets-closed');
         }
         recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
         registerCommandCallback(tx, async (id) => {
@@ -452,7 +518,9 @@ export async function advanceLibraryAdmittedDirectory(
   if (typeof selected === 'string') return selected;
   if (currentReadSnapshot(pool)) return 'blocked';
   if ('consume' in selected)
-    return context ? consumeNextTicket(pool, job, selected.consume, work, context) : 'ticket-pending';
+    return context
+      ? consumeNextTicket(pool, job, selected.consume, work, context, selected.firstApply)
+      : 'ticket-pending';
   // Release the job command and each input snapshot in order. The closing turn
   // reopens at most two EOFs and compares the same cursor and exact copies at the job home.
   const released = await instrumentNativeCollectionWork(
@@ -516,7 +584,7 @@ const ticketCosts = new Map<string, readonly [number, number]>([
 
 function ticketDirectoryFootprint(sql: string, values: readonly unknown[]) {
   const cost = ticketCosts.get(sql);
-  if (!cost) return undefined;
+  if (!cost) return librarySealedFirstApplyFootprint(sql, values);
   const [points, resultBytes] = cost;
   return {
     candidateKeys: 0,
@@ -536,6 +604,7 @@ async function consumeNextTicket(
   selection: ReleasedSelection,
   work: NativeCollectionWork,
   context: IdentitySourceConsumerMaintenanceContext,
+  firstApply?: IdentityNativeReceipt,
 ): Promise<DirectoryProgress> {
   const { input } = selection;
   const home = identityJobPartition(job);
@@ -588,27 +657,26 @@ async function consumeNextTicket(
     transactionId: prepared.transactionId,
     position: BigInt(prepared.position),
   };
-  const consumed = await consumeForeignLibraryAdmissionTicket(
-    pool,
-    {
-      job,
-      sourceIdentity: scope.source.identity,
-      scope: scope.scopeId,
-      registration,
-      captureId,
-      preparation: { pageId: page.page_id, native },
-      generation: input.generation,
-      sequence: selection.sequence,
-      directoryDisposition: {
-        partition: input.control_partition,
-        epoch: page.disposition_epoch,
-        position: BigInt(page.disposition_position),
-        transactionId: page.disposition_transaction_id,
-      },
-      directoryTransactionId: operands.transaction_id,
-      context,
+  const ticket = {
+    job,
+    sourceIdentity: scope.source.identity,
+    scope: scope.scopeId,
+    registration,
+    captureId,
+    preparation: { pageId: page.page_id, native },
+    generation: input.generation,
+    sequence: selection.sequence,
+    directoryDisposition: {
+      partition: input.control_partition,
+      epoch: page.disposition_epoch,
+      position: BigInt(page.disposition_position),
+      transactionId: page.disposition_transaction_id,
     },
-    work,
-  );
+    directoryTransactionId: operands.transaction_id,
+    context,
+  };
+  const consumed = firstApply
+    ? await retainLibrarySealedFirstApplyTicket(pool, ticket, firstApply, work)
+    : await consumeForeignLibraryAdmissionTicket(pool, ticket, work);
   return consumed ? 'ticket-progress' : 'ticket-pending';
 }
