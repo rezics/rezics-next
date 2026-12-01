@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { growthControlCount } from './growth-sql-kind.ts';
 import {
   backgroundPlanBounded,
   costOfPlanEvidence,
@@ -599,7 +600,7 @@ export class GrowthCostFolder {
     );
     return {
       statements: statementCount,
-      controlStatements: foregroundStatements.filter(({ text }) => isControlStatement(text)).length,
+      controlStatements: foregroundStatements.reduce((sum, { text }) => sum + growthControlCount(text), 0),
       catalogStatements,
       plans,
       rows: Math.round(rows),
