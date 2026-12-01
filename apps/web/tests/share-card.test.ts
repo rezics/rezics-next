@@ -40,7 +40,7 @@ function renderer() {
 
 async function prepareRenderer() {
   const [layout, raster, data] = await Promise.all([
-    Bun.file(new URL(import.meta.resolve('satori/yoga.wasm')))
+    Bun.file(new URL(import.meta.resolve('satori/layout.wasm')))
       .arrayBuffer()
       .then(WebAssembly.compile),
     Bun.file(new URL(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm')))
