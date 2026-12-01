@@ -48,7 +48,9 @@ const departureBlockers: Blocker[] = [];
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const routerExports = { ...(await import('@tanstack/react-router')) };
 mock.module('@tanstack/react-router', () => ({
+  ...routerExports,
   useBlocker: ({ shouldBlockFn }: { shouldBlockFn: Blocker }) => {
     departureBlockers.push(shouldBlockFn);
   },
@@ -381,6 +383,10 @@ test('StrictMode replay and healthy rerender keep one caller usable; uncertain r
   expect(changes[1]!.data).toEqual(changes[0]!.data);
   expect(changes[1]!.headers.get('X-CSRF-Token')).toBe(changes[0]!.headers.get('X-CSRF-Token'));
   await settle(changes[1]!, confirmed(changes[1]!.data));
+  const recoveryLink = [...host.querySelectorAll('a')].find(
+    (link) => link.textContent === m.container_lifecycle_recovery_open(),
+  );
+  expect(recoveryLink?.getAttribute('href')).toBe(`/en/my/communities/realm/${realmTarget.id}/recovery`);
   expect(reads).toHaveLength(2);
   await settle(reads[1]!, ready(realmTarget, 'removed', ['restore']));
   expect(reads).toHaveLength(2);
