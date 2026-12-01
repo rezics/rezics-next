@@ -247,22 +247,54 @@ close. A depth release can proceed independently while the auction rules are und
 
 ## Private binary test market
 
-A configured test book admits one paired YES and NO position per market, in one issuance-programme asset and
-within a fixed collateral cap. Both accounts need current direct Economy admission when the owner accepts the
-positions. Acceptance protects both stakes in the ledger. The market freezes its question, rule, source, close
-instant and time zone, and challenge interval. The configured source records bounded, digest-verified evidence
-within the challenge interval. Missing, ambiguous or conflicting evidence leads to a void decision.
+A configured test book admits one paired YES and NO position per market in one transferable issuance-programme
+asset and within a fixed collateral cap. The market freezes its question, rule, source, close instant and time zone,
+and challenge interval. The configured source records bounded, digest-verified evidence within the challenge
+interval. Missing, ambiguous or conflicting evidence leads to a void decision.
 
-The owner commits one final decision after the interval and settles the retained positions under the same identity.
-A winning account receives its original stake back and captures the opposing stake. A void returns both stakes.
-Settlement writes the position receipts and linked journal operations atomically. The owner can retry after a lost
-decision or settlement response. Existing obligations are recoverable after admission changes.
+`POST /v1/economy/prediction/:marketId/orders` requires direct Economy admission and `spot:place`. The bearer
+account consents to its own side and exact stake. The expected opposing stake is a match condition. The first order
+is an immutable offer through the cutoff and holds no funds until matched. A second, different account must accept
+the opposite side with reciprocal amounts. The match takes zero fees. Under the market lock, the owner checks both
+current direct grants, both balances through the ledger, the combined cap and the server cutoff. Both positions,
+their protected stakes and the second consent commit together. Failure leaves the first order waiting without a
+debit. An offer that cannot match remains visible through cutoff. Each market supports one offer through cutoff.
+
+The market and caller identify an order. An exact repeat reads that order's current waiting, matched or expired
+state after checking the caller's grant. Changed terms conflict. A new order cannot enter at the cutoff, and an
+unmatched order expires without a journal movement. The admitted Web view reviews exact cost, zero fees, winner
+payout and void return before submission.
+
+The owner commits one final decision after the challenge interval and settles the retained positions under the same
+identity. A winning account receives its original stake back and captures the opposing stake. A void returns both
+stakes. Settlement writes the position receipts and linked journal operations atomically. The owner can retry after
+a lost decision or settlement response. Existing obligations are recoverable after admission changes.
 
 `GET /v1/economy/prediction/:marketId` requires direct Economy admission and `spot:read`. It shows the frozen
-source terms, bounded observations and decision, and only the requesting account's position and settlement. A
-decision may be visible while settlement is pending. The server only mounts the read in development with a
-`test:` Economy owner book, owner node, `KERNEL_ECONOMY_PREDICTION_MODE=test`,
+terms, bounded observations, decision, anonymous waiting offer terms and the requesting account's own order,
+position and settlement. A decision may be visible while settlement is pending. The server mounts both participant
+operations only in development with a `test:` Economy owner book, owner node, `KERNEL_ECONOMY_PREDICTION_MODE=test`,
 `KERNEL_ECONOMY_PREDICTION_ASSET_ID` and `KERNEL_ECONOMY_PREDICTION_SOURCE_ID`.
+
+With those settings and the local Kernel `DATABASE_URL`, the owner runs
+`NODE_ENV=development bun --no-env-file services/kernel/scripts/economy-prediction.ts` followed by one of these
+commands.
+
+- `provision MARKET < terms.json` installs a market before cutoff. Supply `question`, `resolutionRule`, `sourceUrl`,
+  `closeZone`, `closesAt` as a UTC ISO instant with milliseconds, `challengeSeconds` and decimal `collateralCap`.
+- `observe MARKET < observation.json` binds a configured-source observation during the challenge interval. Supply
+  `observationId`, `sourceReference`, the exact UTF-8 `sourceSnapshot` and `observedOutcome` of `yes`, `no` or
+  `ambiguous`. The command calculates the snapshot digest.
+- `finalize MARKET` and `settle MARKET` record the final decision after the interval and post the retained positions.
+  Repeat the same market command after an uncertain response. Participants can read the decision and their own
+  receipt in the private market view at `/economy/market?panel=prediction&prediction=MARKET`.
+
+P01 supplies the frozen source and decision, P02 supplies the pre-trade review and private readback, and P03 supplies
+the ledger receipt. Manifold validates current balances under lock and Polymarket verifies each account's submitted
+terms at match time. REZICS uses its existing ledger for exact reciprocal stakes and settlement.
+[Manifold order implementation](https://github.com/manifoldmarkets/manifold/blob/6dac48eda1cf2f822f6bfb2dde3f3522958737f5/backend/api/src/place-bet.ts#L139-L225) ·
+[Polymarket match validation](https://github.com/Polymarket/ctf-exchange-v2/blob/ccc0596074f4dfd62c944fbca4de252893b82b4b/src/exchange/mixins/Trading.sol#L39-L97) ·
+[Kalshi lifecycle](https://docs.kalshi.com/getting_started/market_lifecycle)
 
 ## Book reconciliation and restore
 

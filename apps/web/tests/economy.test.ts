@@ -2,7 +2,7 @@ import { createKernelClient } from '@rezics/client';
 import { expect, test } from 'bun:test';
 import { economyHref, marketSearch, walletSearch, walletStatementEntryHref } from '../src/economy/address';
 import { formatEconomyAmount } from '../src/economy/amount';
-import { pendingCommand, type PlaceOrder } from '../src/economy/commands';
+import { pendingCommand, readCommand, type PlaceOrder } from '../src/economy/commands';
 import { readEconomy, runEconomyCommand } from '../src/economy/native';
 import { walletStatementCsv } from '../src/economy/wallet-statement-csv';
 
@@ -292,4 +292,31 @@ test('the binary market read requires the individually admitted native operation
   expect(calls).toEqual(['/v1/viewerActions', '/v1/economy/prediction/fixture-result']);
   const noScope = clientWith(() => actionResponse(subject, ['spot.list_instruments']));
   expect(await readEconomy(noScope, subject, destination)).toEqual({ kind: 'denied' });
+});
+
+test('a prediction order sends only current participant consent and retains exact matching terms on retry', async () => {
+  const market = 'fixture:binary';
+  const terms = { side: 'yes', stake: '9007199254740993', expectedOpposingStake: '23' } as const;
+  const command = readCommand({ kind: 'place-prediction', market, ...terms, accountId: other });
+  expect(command).toEqual({ kind: 'place-prediction', market, ...terms });
+  expect(readCommand({ kind: 'place-prediction', market, ...terms, stake: '9223372036854775808' })).toBeNull();
+  const attempts: unknown[] = [];
+  const client = clientWith(async (request) => {
+    const path = new URL(request.url).pathname;
+    if (path === '/v1/viewerActions')
+      return actionResponse(subject, ['prediction.read_market', 'prediction.place_order']);
+    if (request.method === 'GET') return Response.json({ marketId: market });
+    attempts.push([path, await request.json()]);
+    if (attempts.length === 1) throw new Error('Connection closed after acceptance');
+    return Response.json({ ...terms, status: 'waiting' });
+  });
+  expect(
+    await readEconomy(client, subject, { kind: 'market', search: { panel: 'prediction', prediction: market } }),
+  ).toMatchObject({ kind: 'prediction', admission: { prediction: true, placePrediction: true } });
+  expect(await runEconomyCommand(client, command!)).toEqual({ kind: 'uncertain' });
+  expect(await runEconomyCommand(client, command!)).toEqual({ kind: 'accepted', id: market });
+  expect(attempts).toEqual([
+    [`/v1/economy/prediction/${encodeURIComponent(market)}/orders`, terms],
+    [`/v1/economy/prediction/${encodeURIComponent(market)}/orders`, terms],
+  ]);
 });

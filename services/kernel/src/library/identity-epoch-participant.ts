@@ -1723,7 +1723,10 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
         bindSemanticProducerRoles(tx, roles);
         recordIdentityEpochNativeCommit(tx, step);
         registerCommandCallback(tx, async (id) => {
-          const inserted = await tx.query<{ frontier: IdentityStepProgress['frontier'] }>(completeSql.sql, [
+          const outcome = await tx.query<{
+            frontier: IdentityStepProgress['frontier'] | null;
+            blocker: string | null;
+          }>(completeSql.sql, [
             home,
             id,
             job.jobId,
@@ -1732,9 +1735,10 @@ export const stepLibraryIdentityEpoch: IdentityEpochStep = (pool, job) => {
             json(frontier),
             json(work),
           ]);
-          if (inserted.rows.length !== 1)
-            throw unavailable('ALL-Library completion lost its native scope or receiving custody');
-          frontier = inserted.rows[0]!.frontier;
+          const completed = outcome.rows.length === 1 ? outcome.rows[0] : null;
+          if (!completed?.frontier || completed.blocker !== null)
+            throw unavailable(`ALL-Library completion refused: ${completed?.blocker ?? 'unexpected-result'}`);
+          frontier = completed.frontier;
         });
         return { value: null, events: [wake(job)] };
       },

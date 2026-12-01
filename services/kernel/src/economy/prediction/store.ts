@@ -8,7 +8,9 @@ import {
   type PredictionMarketView,
   type PredictionObservation,
   type PredictionPosition,
-  type PredictionReadPort,
+  type PredictionOrder,
+  type PredictionOrderTerms,
+  type PredictionParticipantPort,
   type PredictionResolution,
   type PredictionResult,
   type PredictionTerms,
@@ -26,6 +28,8 @@ type Binding = Readonly<{
   clock?: (tx: Query) => Promise<Date>;
 }>;
 type Stake = Readonly<{ accountId: string; stake: string }>;
+type OrderRow = PredictionOrderTerms & Readonly<{ accountId: string }>;
+type MatchStake = Stake & Readonly<{ side: PredictionSide }>;
 type Backing = Readonly<{ marketId: string; matchId: string; yes: Stake; no: Stake }>;
 type MarketRow = Omit<PredictionTerms, 'closesAt'> &
   Readonly<{
@@ -145,7 +149,7 @@ async function nativeClock(tx: Query): Promise<Date> {
   return rows[0]!.now;
 }
 
-/** Private test owner. Only readFor belongs in an admitted HTTP composition. */
+/** The admitted HTTP composition exposes only the participant port. */
 export function createPredictionStore(database: EconomyDatabase, binding: Binding) {
   const { bookId, assetId, sourceId, mode, admit, clock = nativeClock } = binding;
   if (
@@ -194,6 +198,27 @@ export function createPredictionStore(database: EconomyDatabase, binding: Bindin
     return rows;
   }
 
+  async function ordersOf(tx: Query, marketId: string): Promise<OrderRow[]> {
+    const { rows } = await tx.query<OrderRow>(
+      `SELECT account_id::text AS "accountId", side, stake::text,
+              expected_opposing_stake::text AS "expectedOpposingStake"
+       FROM economy.prediction_order WHERE book_id = $1 AND market_id = $2`,
+      [bookId, marketId],
+    );
+    return rows;
+  }
+
+  function orderTerms({ side, stake, expectedOpposingStake }: PredictionOrderTerms): PredictionOrderTerms {
+    return { side, stake, expectedOpposingStake };
+  }
+
+  function orderView(order: OrderRow, market: MarketRow, now: Date): PredictionOrder {
+    return {
+      ...orderTerms(order),
+      status: market.matchId !== null ? 'matched' : now >= market.closesAt ? 'expired' : 'waiting',
+    };
+  }
+
   function allocationOf(accountId: string, holdId: string): HoldAllocationKey {
     return { accountId, assetId, holdId, purpose: 'prediction_position', reference: holdId };
   }
@@ -234,11 +259,14 @@ export function createPredictionStore(database: EconomyDatabase, binding: Bindin
       return Promise.resolve(fail('invalid_operation'));
 
     return transaction(async (tx) => {
-      const asset = await tx.query<{ transferable: boolean }>(
-        'SELECT transferable FROM economy.asset WHERE book_id = $1 AND asset_id = $2',
+      const asset = await tx.query<{ transferable: boolean; programme: boolean }>(
+        `SELECT transferable, EXISTS (
+           SELECT 1 FROM economy.asset_program WHERE book_id = $1 AND asset_id = $2
+         ) AS programme
+         FROM economy.asset WHERE book_id = $1 AND asset_id = $2`,
         [bookId, assetId],
       );
-      if (!asset.rows[0]) return fail('asset_missing');
+      if (!asset.rows[0]?.programme) return fail('asset_missing');
       if (!asset.rows[0].transferable) return fail('asset_not_transferable');
 
       const inputs = [
@@ -281,6 +309,49 @@ export function createPredictionStore(database: EconomyDatabase, binding: Bindin
     });
   };
 
+  async function acceptPair(
+    tx: Query,
+    market: MarketRow,
+    matchId: string,
+    pair: readonly [MatchStake, MatchStake],
+    admission: { accountId: string; recipientId: string },
+  ): Promise<PredictionResult<{ matchId: string }>> {
+    const { marketId } = market;
+    const parties = [...pair].sort((first, second) => first.accountId.localeCompare(second.accountId));
+    const ledger = ledgerOn(tx);
+    for (const { accountId, stake, side } of parties) {
+      const holdId = stakeKey(marketId, matchId, side);
+      const reserved = await ledger.reserve({
+        assetId,
+        accountId,
+        holdId,
+        amount: stake,
+        operationId: `${holdId}/reserve`,
+        expiresAt: market.closesAt.toISOString(),
+      });
+      if (reserved.kind !== 'ok') return (await clock(tx)) >= market.closesAt ? fail('market_closed') : reserved;
+      const key = allocationOf(accountId, holdId);
+      const allocation = await ledger.allocate({ ...key, amount: stake, operationId: `${holdId}/protect` });
+      if (allocation.kind !== 'ok') return (await clock(tx)) >= market.closesAt ? fail('market_closed') : allocation;
+      const { allocationId } = await allocationTransaction(tx, key);
+      await tx.query(
+        `INSERT INTO economy.prediction_position
+           (book_id, market_id, asset_id, side, account_id, stake, hold_id, allocation_transaction_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [bookId, marketId, assetId, side, accountId, stake, holdId, allocationId],
+      );
+    }
+    const rechecked = await admit(tx, admission);
+    if (rechecked !== 'allowed') return fail(rechecked);
+    if ((await clock(tx)) >= market.closesAt) return fail('market_closed');
+    await tx.query('UPDATE economy.prediction_market SET match_id = $3 WHERE book_id = $1 AND market_id = $2', [
+      bookId,
+      marketId,
+      matchId,
+    ]);
+    return ok({ matchId });
+  }
+
   const back = (input: Backing): Promise<PredictionResult<{ matchId: string }>> => {
     const { marketId, matchId } = input;
     const yes = { ...input.yes, accountId: input.yes.accountId.toLowerCase(), side: 'yes' } as const;
@@ -298,10 +369,12 @@ export function createPredictionStore(database: EconomyDatabase, binding: Bindin
     if (yesUnits === null || noUnits === null) return Promise.resolve(fail('invalid_amount'));
     const parties = yes.accountId < no.accountId ? [yes, no] : [no, yes];
     return transaction(async (tx) => {
-      const authorized = await admit(tx, { accountId: yes.accountId, recipientId: no.accountId });
-      if (authorized !== 'allowed') return fail(authorized);
       const market = await marketOf(tx, marketId, 'write');
+      const admission = { accountId: yes.accountId, recipientId: no.accountId };
+      const authorized = await admit(tx, admission);
+      if (authorized !== 'allowed') return fail(authorized);
       if (market === undefined) return fail('market_missing');
+      if ((await ordersOf(tx, marketId)).length > 0) return fail('operation_conflict');
       if (market.matchId !== null) {
         if (market.matchId !== matchId) return fail('operation_conflict');
         const positions = await positionsOf(tx, marketId);
@@ -315,39 +388,71 @@ export function createPredictionStore(database: EconomyDatabase, binding: Bindin
           ? ok({ matchId })
           : fail('operation_conflict');
       }
-      if ((await clock(tx)) >= market.closesAt) return fail('market_closed');
+      if ((await clock(tx)) >= market.closesAt || market.resolvedAt !== null) return fail('market_closed');
       if (yesUnits + noUnits > BigInt(market.collateralCap)) return fail('invalid_amount');
 
-      return atomic(tx, async () => {
-        const ledger = ledgerOn(tx);
-        for (const { accountId, stake, side } of parties) {
-          const holdId = stakeKey(marketId, matchId, side);
-          const reserved = await ledger.reserve({
-            assetId,
-            accountId,
-            holdId,
-            amount: stake,
-            operationId: `${holdId}/reserve`,
-            expiresAt: market.closesAt.toISOString(),
-          });
-          if (reserved.kind !== 'ok') return reserved;
-          const key = allocationOf(accountId, holdId);
-          const allocation = await ledger.allocate({ ...key, amount: stake, operationId: `${holdId}/protect` });
-          if (allocation.kind !== 'ok') return allocation;
-          const { allocationId } = await allocationTransaction(tx, key);
-          await tx.query(
-            `INSERT INTO economy.prediction_position
-               (book_id, market_id, asset_id, side, account_id, stake, hold_id, allocation_transaction_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-            [bookId, marketId, assetId, side, accountId, stake, holdId, allocationId],
-          );
+      return atomic(tx, () => acceptPair(tx, market, matchId, [yes, no], admission));
+    });
+  };
+
+  const submit: PredictionParticipantPort['submit'] = (input) => {
+    const { marketId, side, stake, expectedOpposingStake } = input;
+    const accountId = input.accountId.toLowerCase();
+    if (!identifier.test(marketId) || !uuid.test(accountId) || (side !== 'yes' && side !== 'no'))
+      return Promise.resolve(fail('invalid_operation'));
+    const stakeUnits = positiveUnits(stake);
+    const opposingUnits = positiveUnits(expectedOpposingStake);
+    if (stakeUnits === null || opposingUnits === null) return Promise.resolve(fail('invalid_amount'));
+
+    return transaction(async (tx) => {
+      // The market row serializes consent, matching, and the owner transitions.
+      const market = await marketOf(tx, marketId, 'write');
+      const orders = market === undefined ? [] : await ordersOf(tx, marketId);
+      const prior = orders.find((order) => order.accountId === accountId);
+      const offer = orders[0];
+      const reciprocal =
+        prior === undefined &&
+        offer !== undefined &&
+        offer.side !== side &&
+        offer.stake === expectedOpposingStake &&
+        offer.expectedOpposingStake === stake;
+      const admission = {
+        accountId,
+        ...(reciprocal && market?.matchId === null ? { recipientId: offer.accountId } : {}),
+      };
+      const authorized = await admit(tx, admission);
+      if (authorized === 'source_denied' || authorized === 'unavailable') return fail(authorized);
+      if (market === undefined) return fail('market_missing');
+      const now = await clock(tx);
+      if (prior !== undefined) {
+        if (prior.side !== side || prior.stake !== stake || prior.expectedOpposingStake !== expectedOpposingStake)
+          return fail('operation_conflict');
+        return ok(orderView(prior, market, now));
+      }
+      if (now >= market.closesAt || market.resolvedAt !== null) return fail('market_closed');
+      if (market.matchId !== null || (offer !== undefined && !reciprocal) || authorized !== 'allowed')
+        return fail('operation_conflict');
+      if (stakeUnits + opposingUnits > BigInt(market.collateralCap)) return fail('invalid_amount');
+
+      return atomic<PredictionOrder>(tx, async () => {
+        await tx.query(
+          `INSERT INTO economy.prediction_order (book_id, market_id, account_id, side, stake, expected_opposing_stake)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [bookId, marketId, accountId, side, stake, expectedOpposingStake],
+        );
+        const order = { side, stake, expectedOpposingStake };
+        if (offer === undefined) {
+          if ((await clock(tx)) >= market.closesAt) return fail('market_closed');
+          return ok({ ...order, status: 'waiting' });
         }
-        await tx.query('UPDATE economy.prediction_market SET match_id = $3 WHERE book_id = $1 AND market_id = $2', [
-          bookId,
-          marketId,
-          matchId,
-        ]);
-        return ok({ matchId });
+        const matchId = createHash('sha256').update(`prediction-order:${bookId}:${marketId}`).digest('hex');
+        const matched = await acceptPair(tx, market, matchId, [offer, { ...order, accountId }], {
+          accountId,
+          recipientId: offer.accountId,
+        });
+        if (matched.kind === 'insufficient_funds' || matched.kind === 'recipient_denied')
+          return fail('operation_conflict');
+        return matched.kind === 'ok' ? ok({ ...order, status: 'matched' }) : matched;
       });
     });
   };
@@ -476,13 +581,13 @@ export function createPredictionStore(database: EconomyDatabase, binding: Bindin
     });
   };
 
-  const readFor: PredictionReadPort['readFor'] = ({ marketId, accountId: rawAccountId }) => {
+  const readFor: PredictionParticipantPort['readFor'] = ({ marketId, accountId: rawAccountId }) => {
     const accountId = rawAccountId.toLowerCase();
     if (!uuid.test(accountId) || !identifier.test(marketId)) return Promise.resolve(fail('invalid_operation'));
     return transaction<PredictionMarketView>(async (tx) => {
+      const market = await marketOf(tx, marketId, 'read');
       const authorized = await admit(tx, { accountId });
       if (authorized !== 'allowed') return fail(authorized);
-      const market = await marketOf(tx, marketId, 'read');
       if (market === undefined) return fail('market_missing');
       const now = await clock(tx);
       const end = challengeEnd(market);
@@ -495,6 +600,10 @@ export function createPredictionStore(database: EconomyDatabase, binding: Bindin
         [bookId, marketId, accountId],
       );
       const position = rows[0] ? ownPosition(market, rows[0]) : null;
+      const orders = await ordersOf(tx, marketId);
+      const order = orders.find((entry) => entry.accountId === accountId);
+      const acceptingOrders = state === 'open' && market.matchId === null;
+      const offer = acceptingOrders && order === undefined ? orders[0] : undefined;
       return ok({
         marketId,
         question: market.question,
@@ -509,10 +618,13 @@ export function createPredictionStore(database: EconomyDatabase, binding: Bindin
         state,
         resolution,
         position,
+        acceptingOrders,
+        order: order === undefined ? null : orderView(order, market, now),
+        offer: offer === undefined ? null : orderTerms(offer),
         observations: observations.map((row) => ({ ...row, observedAt: row.observedAt.toISOString() })),
       });
     });
   };
 
-  return { provision, back, recordObservation, finalize, settle, readFor };
+  return { provision, back, recordObservation, finalize, settle, readFor, submit };
 }

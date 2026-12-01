@@ -45,6 +45,10 @@ export function isNativeEconomyId(value: unknown): value is string {
   return typeof value === 'string' && nativeId.test(value);
 }
 
+export function isPredictionMarketId(value: unknown): value is string {
+  return isNativeEconomyId(value);
+}
+
 function cursor(value: unknown) {
   return typeof value === 'string' && value.length > 0 && value.length <= 4096;
 }
@@ -66,7 +70,7 @@ export function marketSearch(value: Record<string, unknown>): MarketSearch {
   if (panel === 'prediction')
     return {
       panel,
-      ...(isNativeEconomyId(value.prediction) ? { prediction: value.prediction } : {}),
+      ...(isPredictionMarketId(value.prediction) ? { prediction: value.prediction } : {}),
     };
   const search: MarketSearch = panel === 'items' ? { panel } : {};
   if (isSpotId(instrument)) search.instrument = instrument;

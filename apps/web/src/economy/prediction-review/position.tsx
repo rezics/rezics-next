@@ -1,6 +1,7 @@
 import { m } from '../../paraglide/messages.js';
+import { walletStatementEntryHref } from '../address';
 import { formatEconomyAmount } from '../amount';
-import { EconomyFacts, EconomySection, EconomyTime } from '../frame';
+import { EconomyFacts, EconomyLink, EconomySection, EconomyTime } from '../frame';
 import type { PredictionViewData, SpotViewData } from '../native';
 
 type SpotSelection = NonNullable<SpotViewData['selected']>;
@@ -75,14 +76,22 @@ export function PredictionPositionReview({
   market,
   activity,
   locale,
+  canReadWallet,
 }: {
   market: Pick<PredictionViewData, 'position' | 'assetId' | 'resolution' | 'state'>;
   activity?: PredictionPositionActivity | undefined;
   locale: string;
+  canReadWallet?: boolean | undefined;
 }) {
   const { position } = market;
   const marketUnits = (amount: string) =>
     m.economy_amount_and_asset({ amount: formatEconomyAmount(locale, amount), asset: market.assetId });
+  const transaction = (id: string) =>
+    canReadWallet ? (
+      <EconomyLink href={walletStatementEntryHref(locale, market.assetId, id)}>{id}</EconomyLink>
+    ) : (
+      <code>{id}</code>
+    );
 
   return (
     <div className="min-w-0 space-y-4">
@@ -93,7 +102,7 @@ export function PredictionPositionReview({
               entries={[
                 [m.economy_side(), outcome(position.side)],
                 [m.economy_prediction_stake(), marketUnits(position.stake)],
-                [m.economy_prediction_allocation(), <code>{position.allocationTransactionId}</code>],
+                [m.economy_prediction_allocation(), transaction(position.allocationTransactionId)],
               ]}
             />
             {position.result ? (
@@ -103,6 +112,15 @@ export function PredictionPositionReview({
                   [m.economy_prediction_returned(), marketUnits(position.result.returnedUnits)],
                   [m.economy_prediction_paid(), marketUnits(position.result.paidUnits)],
                   [m.economy_trade_receipt(), <code>{position.result.receiptId}</code>],
+                  [m.economy_prediction_terminal_transaction(), transaction(position.result.terminalTransactionId)],
+                  ...(position.result.payoutTransactionId
+                    ? [
+                        [
+                          m.economy_prediction_payout_transaction(),
+                          transaction(position.result.payoutTransactionId),
+                        ] as const,
+                      ]
+                    : []),
                 ]}
               />
             ) : (

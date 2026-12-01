@@ -4,6 +4,7 @@ import { EconomyFacts, EconomySection, EconomyTime } from './frame';
 import type { PredictionViewData } from './native';
 import { PredictionOrderPreview } from './prediction-review/order-preview';
 import { PredictionPositionReview, type PredictionPositionActivity } from './prediction-review/position';
+import type { SubmitEconomyCommand } from './spot-order-form';
 
 const outcomes = {
   yes: m.economy_yes,
@@ -36,10 +37,18 @@ export function PredictionView({
   market,
   locale,
   activity,
+  subject,
+  submit,
+  refresh,
+  canReadWallet,
 }: {
   market: PredictionViewData;
   locale: string;
   activity?: PredictionPositionActivity;
+  subject?: string | undefined;
+  submit?: SubmitEconomyCommand | undefined;
+  refresh?: (() => void) | undefined;
+  canReadWallet?: boolean | undefined;
 }) {
   const { position, resolution } = market;
   const linkedActivity =
@@ -79,9 +88,14 @@ export function PredictionView({
           ]}
         />
       </EconomySection>
-      {market.state === 'open' && position === null && (
-        <PredictionOrderPreview key={market.marketId} market={market} locale={locale} />
-      )}
+      <PredictionOrderPreview
+        key={`${subject ?? ''}/${market.marketId}`}
+        market={market}
+        locale={locale}
+        subject={subject}
+        submit={submit}
+        refresh={refresh}
+      />
       <EconomySection title={m.economy_resolution()}>
         {resolution ? (
           <EconomyFacts
@@ -122,7 +136,12 @@ export function PredictionView({
           <p className="text-muted-foreground">{m.economy_prediction_no_evidence()}</p>
         )}
       </EconomySection>
-      <PredictionPositionReview market={market} activity={linkedActivity} locale={locale} />
+      <PredictionPositionReview
+        market={market}
+        activity={linkedActivity}
+        locale={locale}
+        canReadWallet={canReadWallet}
+      />
     </div>
   );
 }
