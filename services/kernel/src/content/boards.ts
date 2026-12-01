@@ -80,6 +80,10 @@ type ListedBoardCandidate = {
   rankRefreshedAt?: string;
 };
 
+function boardCandidateRound(limit: number): number {
+  return Math.min(2 * (limit + 1) + 1, 200);
+}
+
 export async function prepareRealmRead(
   dependencies: ContentBoardDependencies,
   actor: Actor,
@@ -313,7 +317,9 @@ async function listBoardThreadsFromSource(
     async (client, partition) => {
       // Pins, revision and the ordinary range share one board-home observation.
       const pinRevision = await readBoardPinRevision(client, boardId);
-      const candidateLimit = openingPage ? limit + 1 : 200;
+      // A public status needs a native Post disclosure. Keep a filtered search to
+      // its first candidate round and leave the rest of the range to its cursor.
+      const candidateLimit = openingPage ? limit + 1 : questionStatus === undefined ? 200 : boardCandidateRound(limit);
       const binding: BoardCursorBinding = {
         boardId,
         query,
@@ -456,9 +462,7 @@ async function listBoardThreadsFromSource(
       if (questionStatus !== undefined && entries.length > limit) break;
     }
   };
-  const firstRoundSize = openingPage
-    ? Math.min(candidates.length, limit)
-    : Math.min(candidates.length, 2 * (limit + 1) + 1, 200);
+  const firstRoundSize = Math.min(candidates.length, openingPage ? limit : boardCandidateRound(limit));
   await readRound(candidates.slice(0, firstRoundSize));
   if (!openingPage && entries.length <= limit && scanned < candidates.length)
     await readRound(candidates.slice(scanned));

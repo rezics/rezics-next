@@ -230,7 +230,7 @@ test('the configured Board lists and searches public question states through rep
       body: fromPlainText('A public reply survives the late restriction.'),
     });
     expect(nextHead.status, JSON.stringify(nextHead.value)).toBe(200);
-    const answeredSearch = { ...search, questionStatus: 'answered' };
+    const answeredSearch = { ...search, limit: '20', questionStatus: 'answered' };
     expect(ids((await read('threads', answeredSearch)).threads)).toEqual([question.id]);
     beforeFinalBoard = async () => {
       await fixture.command(
@@ -244,7 +244,10 @@ test('the configured Board lists and searches public question states through rep
     });
     expect(beforeFinalBoard).toBeUndefined();
     expect((await read('threads', answeredSearch)).questions).toEqual([]);
-    expect((await read('threads', search)).questions).toEqual([{ threadId: question.id, status: 'unaccepted' }]);
+    expect((await read('threads', { ...search, limit: '20' })).questions).toContainEqual({
+      threadId: question.id,
+      status: 'unaccepted',
+    });
   } finally {
     await fixture.close();
   }

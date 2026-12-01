@@ -1982,8 +1982,9 @@ contribute no public witness. Clearing or losing public access to a selection re
 read. The status payload carries the thread ID and status.
 
 The predicate runs inside native Board candidate selection, before an admitted row uses a page slot. It uses the
-same candidate order, text predicate, pin cohort, and raw frontier as the existing lists. A sparse page may carry
-a continuation. Both chronological and ranked cursors bind the selected question status. The producer reads
+same candidate order, text predicate, pin cohort, and raw frontier as the existing lists. A filtered search
+examines one bounded candidate round. A sparse page may carry a continuation. Both chronological and ranked
+cursors bind the selected question status. The producer reads
 indexed reply keys in fixed chunks up to a positive witness or exhaustion under the request deadline and confirms
 the selection, the public Post witnesses, and the thread home's position. A changed source or an unavailable read
 requires a retry. Reply pages and reaction or activity projections supply no status authority.
