@@ -28,6 +28,7 @@ test('Specialist corrections lead with human identity and retain exact optional 
   mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
   mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
   const { createRoot } = await import('react-dom/client');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
   const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
@@ -54,7 +55,13 @@ test('Specialist corrections lead with human identity and retain exact optional 
   const user = userEvent.setup({ document: window.document });
   let client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const render = async (node: ReactNode) => {
-    await act(async () => root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>));
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <PageVisitBinding>{node}</PageVisitBinding>
+        </QueryClientProvider>,
+      ),
+    );
     // Let existing query notifications settle; this is not another read or a timer-based assertion.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
