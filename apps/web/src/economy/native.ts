@@ -12,6 +12,7 @@ export type EconomyAdmission = {
   items: boolean;
   buyItem: boolean;
   prediction: boolean;
+  placePrediction?: boolean;
   place: boolean;
   cancel: boolean;
 };
@@ -46,6 +47,7 @@ async function admission(client: KernelClient, subject: string): Promise<Economy
     items: operations.has('market.read_listings'),
     buyItem: operations.has('market.buy'),
     prediction: operations.has('prediction.read_market'),
+    ...(operations.has('prediction.place_order') ? { placePrediction: true } : {}),
     place: operations.has('spot.place_order'),
     cancel: operations.has('spot.cancel_order'),
   };
@@ -150,8 +152,9 @@ export async function runEconomyCommand(client: KernelClient, command: EconomyCo
   try {
     const result = await sendCommand(client, command);
     if (!result.error && result.data) {
-      const id = 'tradeId' in result.data ? result.data.tradeId : result.data.orderId;
-      return { kind: 'accepted', id };
+      if ('tradeId' in result.data) return { kind: 'accepted', id: result.data.tradeId };
+      if ('orderId' in result.data) return { kind: 'accepted', id: result.data.orderId };
+      if (command.kind === 'place-prediction') return { kind: 'accepted', id: command.market };
     }
     if ([401, 403, 404].includes(result.status)) return { kind: 'denied' };
     if ([409, 422].includes(result.status)) return { kind: 'conflict' };
@@ -170,6 +173,12 @@ function sendCommand(client: KernelClient, command: EconomyCommand) {
         { revision: command.revision },
         { headers: { 'idempotency-key': JSON.stringify(command.key) }, fetch },
       );
+  }
+  if (command.kind === 'place-prediction') {
+    const { market, side, stake, expectedOpposingStake } = command;
+    return client.economy
+      .prediction({ marketId: market })
+      .orders.post({ side, stake, expectedOpposingStake }, { fetch });
   }
   const orders = client.economy.spot({ instrumentId: command.instrument }).orders;
   return command.kind === 'cancel'

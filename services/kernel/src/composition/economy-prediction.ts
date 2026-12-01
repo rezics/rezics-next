@@ -1,8 +1,8 @@
 import type { Pool } from 'pg';
-import { lockNativeEconomyAdmission } from '../access/index.ts';
+import { lockNativeEconomyAdmission } from '../access/gates/economy-admission.ts';
 import { ConfigError } from '../commerce/config.ts';
 import { isEconomyBookId } from '../economy/contract.ts';
-import type { PredictionReadPort } from '../economy/prediction/contract.ts';
+import type { PredictionParticipantPort } from '../economy/prediction/contract.ts';
 import { createPredictionStore } from '../economy/prediction/store.ts';
 import { createNativeEconomyDatabase } from './economy.ts';
 
@@ -27,7 +27,7 @@ export function readEconomyPredictionConfig(env: NodeJS.ProcessEnv) {
   return { mode, assetId, sourceId } as const;
 }
 
-export function createNativeEconomyPrediction(pool: Pool, config: EconomyPredictionBinding): PredictionReadPort {
+function predictionOwner(pool: Pool, config: EconomyPredictionBinding) {
   const { mode, bookId, node, assetId, sourceId } = config;
   const environment = process.env.NODE_ENV;
   if (
@@ -40,14 +40,24 @@ export function createNativeEconomyPrediction(pool: Pool, config: EconomyPredict
   )
     throw new TypeError('Invalid Economy prediction test bindings');
 
+  return (deadline?: number) =>
+    createPredictionStore(createNativeEconomyDatabase(pool, deadline), {
+      mode,
+      bookId,
+      assetId,
+      sourceId,
+      admit: (tx, parties) => lockNativeEconomyAdmission(tx, { node, ...parties }),
+    });
+}
+
+export function createNativeEconomyPredictionOwner(pool: Pool, config: EconomyPredictionBinding) {
+  return predictionOwner(pool, config)();
+}
+
+export function createNativeEconomyPrediction(pool: Pool, config: EconomyPredictionBinding): PredictionParticipantPort {
+  const storeAt = predictionOwner(pool, config);
   return {
-    readFor: (input) =>
-      createPredictionStore(createNativeEconomyDatabase(pool, input.deadline), {
-        mode,
-        bookId,
-        assetId,
-        sourceId,
-        admit: (tx, parties) => lockNativeEconomyAdmission(tx, { node, ...parties }),
-      }).readFor(input),
+    readFor: (input) => storeAt(input.deadline).readFor(input),
+    submit: (input) => storeAt(input.deadline).submit(input),
   };
 }

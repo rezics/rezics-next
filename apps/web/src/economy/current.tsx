@@ -157,7 +157,16 @@ export function EconomyCurrent({ destination, locale }: { destination: EconomyDe
           }}
         />
       )}
-      {data.kind === 'prediction' && <PredictionView market={data.data} locale={locale} />}
+      {data.kind === 'prediction' && (
+        <PredictionView
+          market={data.data}
+          locale={locale}
+          subject={observation.subject}
+          canReadWallet={data.admission.wallet}
+          {...(session.csrfToken && data.admission.placePrediction ? { submit } : {})}
+          refresh={refresh}
+        />
+      )}
       {data.kind === 'items' && destination.kind === 'market' && (
         <ItemView
           data={data.data}

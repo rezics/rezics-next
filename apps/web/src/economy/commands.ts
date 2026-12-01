@@ -1,4 +1,4 @@
-import { isMarketId, isPositiveUnits, isSpotId } from './address';
+import { isMarketId, isPositiveUnits, isPredictionMarketId, isSpotId } from './address';
 
 type OrderSide = 'buy' | 'sell';
 
@@ -12,7 +12,14 @@ export type PlaceOrder = {
 };
 export type CancelOrder = { kind: 'cancel'; instrument: string; order: string };
 export type BuyItem = { kind: 'buy-item'; listing: string; revision: string; key: string };
-export type EconomyCommand = PlaceOrder | CancelOrder | BuyItem;
+type PlacePrediction = {
+  kind: 'place-prediction';
+  market: string;
+  side: 'yes' | 'no';
+  stake: string;
+  expectedOpposingStake: string;
+};
+export type EconomyCommand = PlaceOrder | CancelOrder | BuyItem | PlacePrediction;
 export type CommandOutcome =
   | { kind: 'accepted'; id: string }
   | { kind: 'denied' | 'rejected' | 'conflict' | 'uncertain' };
@@ -32,6 +39,24 @@ export function readCommand(value: unknown): EconomyCommand | null {
     uuid.test(value.key)
   )
     return { kind: 'buy-item', listing: value.listing, revision: value.revision, key: value.key };
+  if (
+    value.kind === 'place-prediction' &&
+    'market' in value &&
+    isPredictionMarketId(value.market) &&
+    'side' in value &&
+    (value.side === 'yes' || value.side === 'no') &&
+    'stake' in value &&
+    isPositiveUnits(value.stake) &&
+    'expectedOpposingStake' in value &&
+    isPositiveUnits(value.expectedOpposingStake)
+  )
+    return {
+      kind: 'place-prediction',
+      market: value.market,
+      side: value.side,
+      stake: value.stake,
+      expectedOpposingStake: value.expectedOpposingStake,
+    };
   if (!('instrument' in value)) return null;
   if (!isSpotId(value.instrument)) return null;
   if (value.kind === 'cancel' && 'order' in value && isSpotId(value.order))

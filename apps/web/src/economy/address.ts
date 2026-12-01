@@ -39,6 +39,10 @@ export function isMarketId(value: unknown): value is string {
   return typeof value === 'string' && marketId.test(value);
 }
 
+export function isPredictionMarketId(value: unknown): value is string {
+  return typeof value === 'string' && assetId.test(value);
+}
+
 function cursor(value: unknown) {
   return typeof value === 'string' && value.length > 0 && value.length <= 4096;
 }
@@ -60,9 +64,7 @@ export function marketSearch(value: Record<string, unknown>): MarketSearch {
   if (panel === 'prediction')
     return {
       panel,
-      ...(typeof value.prediction === 'string' && assetId.test(value.prediction)
-        ? { prediction: value.prediction }
-        : {}),
+      ...(isPredictionMarketId(value.prediction) ? { prediction: value.prediction } : {}),
     };
   const search: MarketSearch = panel === 'items' ? { panel } : {};
   if (isSpotId(instrument)) search.instrument = instrument;
