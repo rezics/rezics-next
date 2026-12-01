@@ -345,6 +345,24 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
              (c.route,c.collection_id,c.curator_account_id) AND serving.state='working'
              AND serving.source_exhausted AND serving.driver='done' AND serving.basis ? 'identityPlan'
          ) OR EXISTS (
+           -- The native writer head stays dirty even after the last positive support disappears.
+           SELECT 1
+           FROM library.canonical_source_head head
+           JOIN library.canonical_source_generation published
+             ON (published.route,published.collection_id,published.generation)=(head.route,head.collection_id,head.generation)
+           JOIN library.canonical_source_scope previous
+             ON (previous.route,previous.collection_id,previous.source_fence)=
+               (head.route,head.collection_id,COALESCE(published.serving_basis,published.basis)->>'sourceFence')
+             AND (previous.capture_id,previous.committed_revision)=(published.query_capture_id,published.query_capture_revision)
+           JOIN library.fact_source_head writer
+             ON (writer.route,writer.account_id)=(head.route,previous.logical_owner_id)
+           WHERE (head.route,head.collection_id)=(c.route,c.collection_id)
+             AND previous.logical_owner_id=c.curator_account_id
+             AND published.logical_owner_id=c.curator_account_id
+             AND published.state='complete' AND published.source_exhausted AND published.driver='done'
+             AND CASE WHEN previous.identity->>'generation' ~ '^(0|[1-9][0-9]{0,18})$'
+               THEN (previous.identity->>'generation')::numeric < writer.generation END
+         ) OR EXISTS (
            SELECT 1 FROM library.owner_member_support support
            WHERE support.route=c.route AND support.account_id=c.curator_account_id))`,
           [afterRoute, input.collection],
