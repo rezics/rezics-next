@@ -269,12 +269,25 @@ test('released music context Types admit sourced identities, facts, exact credit
   expect(
     Object.values(page.body.reads).some((read: any) => read.status === 200 && read.body.subject?.id === event.id),
   ).toBe(true);
+  for (const related of [venue, area, instrument]) {
+    const relatedPage = await send(
+      'POST',
+      '/v1/pages:read',
+      { target: { subject: related.id }, languages: ['en'] },
+      'anonymous',
+    );
+    expect(relatedPage.response.status).toBe(200);
+    expect(relatedPage.body.subject).toBe(related.id);
+    expect(relatedPage.body.catalogue).toMatchObject({ state: 'released', type: related.type, digest: bundledDigest });
+  }
   const anonymous = await send(
     'POST',
     '/v1/pages:read',
     { target: { subject: event.id }, languages: ['en'] },
     'anonymous',
   );
+  expect(anonymous.response.status).toBe(200);
+  expect(anonymous.body.subject).toBe(event.id);
   expect(anonymous.body.viewer).toMatchObject({ state: 'anonymous', actions: { statementPropose: 'denied' } });
   const denied = await send('POST', '/v1/pages:read', { target: { subject: event.id }, languages: ['en'] }, 'outsider');
   expect(denied.body.viewer).toMatchObject({
@@ -302,4 +315,28 @@ test('released music context Types admit sourced identities, facts, exact credit
   expect(eventAfterHide.response.status).toBe(200);
   expect(eventAfterHide.body.relations).toEqual([]);
   expect(JSON.stringify(eventAfterHide.body)).not.toContain(venue.id);
+
+  const withheldPage = await send(
+    'POST',
+    '/v1/pages:read',
+    { target: { subject: event.id }, languages: ['en'] },
+    'anonymous',
+  );
+  expect(withheldPage.response.status).toBe(200);
+  expect(withheldPage.response.headers.get('cache-control')).toBe('private, no-store');
+  expect(Object.values(withheldPage.body.reads)).toContainEqual(
+    expect.objectContaining({
+      status: 200,
+      body: expect.objectContaining({
+        subject: expect.objectContaining({
+          id: event.id,
+          statements: expect.objectContaining({
+            'schema:startDate': eventRead.body.subject.statements['schema:startDate'],
+            'schema:performer': eventRead.body.subject.statements['schema:performer'],
+          }),
+        }),
+      }),
+    }),
+  );
+  expect(JSON.stringify(withheldPage.body)).not.toContain(venue.id);
 });
