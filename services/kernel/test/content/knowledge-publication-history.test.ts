@@ -82,15 +82,11 @@ test('exact citations survive publication updates, close on withdrawal and reope
       200,
     );
   const publish = (head: string, publication: string | null, revision: string | null) =>
-    fixture.command(
-      publicationPath,
-      {
-        expectedHeadRevisionId: head,
-        expectedPublicationId: publication,
-        revisionId: revision,
-      },
-      200,
-    );
+    fixture.selectKnowledgePublication(notebook.notebookId, document.documentId, {
+      expectedHeadRevisionId: head,
+      expectedPublicationId: publication,
+      revisionId: revision,
+    });
   const read = (revision?: string) =>
     fixture.call(
       'GET',
@@ -120,11 +116,11 @@ test('exact citations survive publication updates, close on withdrawal and reope
   // A fresh selection can move the current pointer, while retaining each exact
   // same-generation publication identity and its existing citation binding.
   const reselectionKey = crypto.randomUUID();
-  const reselection = {
+  const reselection = await fixture.reviewKnowledgePublication(notebook.notebookId, document.documentId, {
     expectedHeadRevisionId: revisionB.revisionId,
     expectedPublicationId: publicationB.publicationId,
     revisionId: document.revisionId,
-  };
+  });
   const sameGenerationA = await fixture.call('POST', publicationPath, reselection, { key: reselectionKey });
   expect(sameGenerationA.status).toBe(200);
   expect(sameGenerationA.value.publicationId).toBe(publicationA.publicationId);
@@ -180,15 +176,11 @@ test('exact citations survive publication updates, close on withdrawal and reope
     { ...input('Independent copy'), expectedHeadRevisionId: copy.revisionId },
     200,
   );
-  await fixture.command(
-    '/v1/knowledge/documents/' + copy.documentId + '/publication:select',
-    {
-      expectedHeadRevisionId: copyHead.revisionId,
-      expectedPublicationId: null,
-      revisionId: copyHead.revisionId,
-    },
-    200,
-  );
+  await fixture.selectKnowledgePublication(destination.notebookId, copy.documentId, {
+    expectedHeadRevisionId: copyHead.revisionId,
+    expectedPublicationId: null,
+    revisionId: copyHead.revisionId,
+  });
   const copied = await fixture.call('GET', '/v1/knowledge/documents/' + copy.documentId, undefined, {
     anonymous: true,
   });

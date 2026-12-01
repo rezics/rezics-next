@@ -96,6 +96,56 @@ $$;
 
 
 --
+-- Name: refresh_spot_price_level(); Type: FUNCTION; Schema: economy; Owner: -
+--
+
+CREATE FUNCTION economy.refresh_spot_price_level() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE
+  prior_lots bigint := 0;
+  resting_lots bigint := 0;
+  removed_lots bigint;
+  level_lots numeric(38, 0);
+BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.status = 'resting' THEN
+    prior_lots := OLD.remaining_lots;
+  END IF;
+  IF NEW.status = 'resting' THEN
+    resting_lots := NEW.remaining_lots;
+  END IF;
+
+  IF resting_lots > prior_lots THEN
+    INSERT INTO economy.spot_price_level AS level (book_id, instrument_id, side, price, remaining_lots)
+    VALUES (NEW.book_id, NEW.instrument_id, NEW.side, NEW.price, resting_lots - prior_lots)
+    ON CONFLICT (book_id, instrument_id, side, price)
+    DO UPDATE SET remaining_lots = level.remaining_lots + EXCLUDED.remaining_lots;
+  ELSIF resting_lots < prior_lots THEN
+    removed_lots := prior_lots - resting_lots;
+    SELECT level.remaining_lots INTO level_lots
+    FROM economy.spot_price_level AS level
+    WHERE level.book_id = NEW.book_id AND level.instrument_id = NEW.instrument_id
+      AND level.side = NEW.side AND level.price = NEW.price
+    FOR UPDATE;
+
+    IF level_lots IS NULL OR level_lots < removed_lots THEN
+      RAISE EXCEPTION 'Spot price level does not cover its resting order';
+    ELSIF level_lots = removed_lots THEN
+      DELETE FROM economy.spot_price_level
+      WHERE book_id = NEW.book_id AND instrument_id = NEW.instrument_id AND side = NEW.side AND price = NEW.price;
+    ELSE
+      UPDATE economy.spot_price_level SET remaining_lots = level_lots - removed_lots
+      WHERE book_id = NEW.book_id AND instrument_id = NEW.instrument_id AND side = NEW.side AND price = NEW.price;
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: reject_history_edit(); Type: FUNCTION; Schema: economy; Owner: -
 --
 
@@ -991,6 +1041,22 @@ CREATE TABLE economy.spot_order (
 
 
 --
+-- Name: spot_price_level; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.spot_price_level (
+    book_id text NOT NULL,
+    instrument_id text NOT NULL,
+    side text NOT NULL,
+    price bigint NOT NULL,
+    remaining_lots numeric(38,0) NOT NULL,
+    CONSTRAINT spot_price_level_price_check CHECK ((price > 0)),
+    CONSTRAINT spot_price_level_remaining_lots_check CHECK ((remaining_lots > (0)::numeric)),
+    CONSTRAINT spot_price_level_side_check CHECK ((side = ANY (ARRAY['buy'::text, 'sell'::text])))
+);
+
+
+--
 -- Name: spot_settlement; Type: TABLE; Schema: economy; Owner: -
 --
 
@@ -1545,6 +1611,14 @@ ALTER TABLE ONLY economy.spot_order
 
 
 --
+-- Name: spot_price_level spot_price_level_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.spot_price_level
+    ADD CONSTRAINT spot_price_level_pkey PRIMARY KEY (book_id, instrument_id, side, price);
+
+
+--
 -- Name: spot_settlement spot_settlement_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
 --
 
@@ -1886,6 +1960,13 @@ CREATE TRIGGER spot_instrument_terms_immutable BEFORE DELETE OR UPDATE OF book_i
 --
 
 CREATE TRIGGER spot_match_step_immutable BEFORE DELETE OR UPDATE ON economy.spot_match_step FOR EACH ROW EXECUTE FUNCTION economy.reject_history_edit();
+
+
+--
+-- Name: spot_order spot_order_price_level; Type: TRIGGER; Schema: economy; Owner: -
+--
+
+CREATE TRIGGER spot_order_price_level AFTER INSERT OR UPDATE OF remaining_lots, status ON economy.spot_order FOR EACH ROW EXECUTE FUNCTION economy.refresh_spot_price_level();
 
 
 --
@@ -2300,6 +2381,14 @@ ALTER TABLE ONLY economy.spot_match_step
 
 ALTER TABLE ONLY economy.spot_order
     ADD CONSTRAINT spot_order_book_id_instrument_id_fkey FOREIGN KEY (book_id, instrument_id) REFERENCES economy.spot_instrument(book_id, instrument_id);
+
+
+--
+-- Name: spot_price_level spot_price_level_book_id_instrument_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.spot_price_level
+    ADD CONSTRAINT spot_price_level_book_id_instrument_id_fkey FOREIGN KEY (book_id, instrument_id) REFERENCES economy.spot_instrument(book_id, instrument_id);
 
 
 --

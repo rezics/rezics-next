@@ -23,6 +23,7 @@ import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { readSearchConfig } from '../../src/search/work.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { digest, release } from '../semantic/support/identity-epoch.ts';
+import { reviewKnowledgeSelection } from './support/knowledge-publication.ts';
 import { nativeOperator } from './support/native-system.ts';
 import { openUserCasesSystem, startUserCasesWorker } from './support/user-cases-fixtures.ts';
 
@@ -106,11 +107,12 @@ test('private Knowledge attachments stay on their originals through published me
         parentPlacementId: null,
       });
       const publicPath = `/v1/knowledge/documents/${selected.documentId}`;
-      const publication = await call('POST', `${publicPath}/publication:select`, {
-        expectedHeadRevisionId: selected.revisionId,
-        expectedPublicationId: null,
-        revisionId: selected.revisionId,
-      });
+      const reviewed = await reviewKnowledgeSelection(
+        (path) => call('GET', path),
+        { accountId, notebookId: third.notebookId, documentId: selected.documentId },
+        { expectedHeadRevisionId: selected.revisionId, expectedPublicationId: null, revisionId: selected.revisionId },
+      );
+      const publication = await call('POST', `${publicPath}/publication:select`, reviewed);
       expect(publication.status, JSON.stringify(publication.value)).toBe(200);
       const unselected = await call('POST', `${publicPath}/revisions:revise`, {
         ...selectedBody,
