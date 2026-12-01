@@ -712,41 +712,49 @@ async function advanceNativePlan(
     });
     return result('unavailable');
   }
-  // Independently acquire genuine raw custody; ordinary Source readiness is not a producer dependency.
-  const observedBasis = await libraryIdentityCommand(pool, l, home, async (tx) => {
-    const prior = await readLibraryIdentityPlan(tx, input, true);
-    if (registeredCapture && prior && prior.capture_id !== registeredCapture) return noEffect(null);
-    const captureId = prior?.capture_id ?? registeredCapture;
-    const basis = await readNativeIdentitySourceBasis(
-      tx,
-      s,
-      {
-        allowance: remainingAllowance(l),
-        deadline: input.deadline,
-        ...(captureId ? { captureId } : {}),
-      },
-      l,
-    );
-    if (!foreign && basis.status !== 'current' && prior && prior.state !== 'invalidated') {
-      await tx.query(libraryIdentitySQL.invalidateKey, [s.route, s.collectionId, prior.plan_key]);
-      return { value: { basis, prior: true }, events: [event(input.job)] };
-    }
-    return noEffect({ basis, prior: !!prior });
-  });
-  if (!observedBasis) return result('unavailable');
-  if (observedBasis.basis.status !== 'current') {
-    if (observedBasis.prior || registeredCapture) return result('unavailable');
-    const allowance = remainingAllowance(l);
-    const started = await createNativeLibrarySourceCustodyWithWork(pool, l).capturePage({
-      identity: s,
-      frontier: null,
-      limit: Math.min(input.limit, allowance.remaining.candidateKeys),
-      allowance,
-      deadline: input.deadline,
+  let initialBasis:
+    | Extract<Awaited<ReturnType<typeof readNativeIdentitySourceBasis>>, { status: 'current' }>
+    | undefined;
+  // A foreign ticket already names its retained raw capture. Verify it once under the
+  // Source account lock below, where the same transaction can retain the exact claim.
+  // Only the same-home path can discover or open a capture before that command.
+  if (!foreign) {
+    const observedBasis = await libraryIdentityCommand(pool, l, home, async (tx) => {
+      const prior = await readLibraryIdentityPlan(tx, input, true);
+      if (registeredCapture && prior && prior.capture_id !== registeredCapture) return noEffect(null);
+      const captureId = prior?.capture_id ?? registeredCapture;
+      const basis = await readNativeIdentitySourceBasis(
+        tx,
+        s,
+        {
+          allowance: remainingAllowance(l),
+          deadline: input.deadline,
+          ...(captureId ? { captureId } : {}),
+        },
+        l,
+      );
+      if (basis.status !== 'current' && prior && prior.state !== 'invalidated') {
+        await tx.query(libraryIdentitySQL.invalidateKey, [s.route, s.collectionId, prior.plan_key]);
+        return { value: { basis, prior: true }, events: [event(input.job)] };
+      }
+      return noEffect({ basis, prior: !!prior });
     });
-    return result(started.status === 'pending' ? 'pending' : 'unavailable');
+    if (!observedBasis) return result('unavailable');
+    if (observedBasis.basis.status !== 'current') {
+      if (observedBasis.prior || registeredCapture) return result('unavailable');
+      const allowance = remainingAllowance(l);
+      const started = await createNativeLibrarySourceCustodyWithWork(pool, l).capturePage({
+        identity: s,
+        frontier: null,
+        limit: Math.min(input.limit, allowance.remaining.candidateKeys),
+        allowance,
+        deadline: input.deadline,
+      });
+      return result(started.status === 'pending' ? 'pending' : 'unavailable');
+    }
+    if (registeredCapture && !observedBasis.basis.complete) return result('unavailable');
+    initialBasis = observedBasis.basis;
   }
-  if (registeredCapture && !observedBasis.basis.complete) return result('unavailable');
   let retainedClaim = false;
   let plan = await libraryIdentityCommand(pool, l, home, async (tx) => {
     await shareAccount(tx, s.accountId);
@@ -960,8 +968,8 @@ async function advanceNativePlan(
     return noEffect({ projectLabelAssignments });
   });
   if (!current) {
-    const basis = observedBasis.basis;
-    if (!basis.complete) {
+    const basis = initialBasis;
+    if (basis && !basis.complete) {
       const custody = createNativeLibrarySourceCustodyWithWork(pool, l);
       if (basis.frontier.driver === 'done') {
         const finished = await custody.finishCapture({

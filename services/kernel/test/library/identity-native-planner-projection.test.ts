@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import accountShare from '../../src/access/account-share.sql';
 import fence from '../../src/command/fence.sql';
 import noEffectFence from '../../src/command/no-effect-fence.sql';
 import time from '../../src/command/time.sql';
@@ -39,4 +40,17 @@ test('ordinary Library identity funds only the admitted compiled Core command co
   ).toBeUndefined();
   expect(footprint(eventQuery.text, eventQuery.encode({ ...event, basis: { principal: 'other' } }))).toBeUndefined();
   expect(footprint(eventQuery.text, eventQuery.encode({ ...event, events: [{ type: 'other' }] }))).toBeUndefined();
+});
+
+test('the ordinary planner funds the exact Reylo wire for the Access account lock', () => {
+  const account = accountShare['~standard'].query;
+  const values = account.encode({ route: 0xac10, account_id: '019a1b2c-3d4e-7f00-8a00-ed170e000071' });
+  const footprint = libraryIdentityNativeOperationFootprint;
+  expect(footprint(account.text, values)).toMatchObject({
+    bytes: Buffer.byteLength(account.text) + Buffer.byteLength(JSON.stringify(values)) + 64,
+    statements: 1,
+    emptySeeks: 1,
+    nativePoints: 1,
+  });
+  expect(footprint(account.text.replace('FOR SHARE', 'FOR UPDATE'), values)).toBeUndefined();
 });
