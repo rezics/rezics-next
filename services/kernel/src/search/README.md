@@ -2252,8 +2252,14 @@ registration's lock. The original Home baseline must also match the active owner
 homes. The receipt binds the current Core topology generation, native Source configuration and the target’s
 retained-copy revision. After the receiver lock, publication takes the target’s native copy-admission lock
 and short row-share locks on the topology, definition, Source and target records. A changed receipt must qualify
-the same physical attempt again. Engine-writer authority and effective manifest retention clocks still need
-publication admission before Coverage becomes a requirement for every replacement.
+the same physical attempt again.
+
+A managed replacement uses the candidate’s native physical-generation writer lock during alias transport
+and settlement. Native copy intents and identity receiving reservations must settle first. The retained
+receipt binds the target’s writer revisions, so a later write must qualify the same attempt again. Native
+settlement takes predecessor custody before candidate custody. The first install still uses its original
+activation path. Durable shard verification and applicable manifest retention clocks remain separate
+admission requirements before Coverage becomes mandatory for every replacement.
 
 The installed Semantic Source binding and Source key-page adapters supply the default worker's population,
 completion and current-definition reads. Composition does not certify native readiness or receiving acceptance;

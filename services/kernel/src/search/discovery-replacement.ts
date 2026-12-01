@@ -5,6 +5,7 @@ import type { DiscoveryGeneration } from './generations.ts';
 import { discoveryAlias, discoveryIndexName } from './indices.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import { tryLockPublicationFence } from './publication-admission.ts';
+import { tryLockDiscoveryPhysicalWriter } from './discovery-physical-admission.ts';
 
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type ReplacementAttempt = {
@@ -113,6 +114,24 @@ async function lockDiscoveryPlacementSnapshot(
   return rows.length === 1;
 }
 
+async function lockCurrentDiscoveryPhysicalWriter(
+  client: PoolClient,
+  target: ReplacementCopy,
+  phase: 'before-alias' | 'settle',
+) {
+  const index = discoveryIndexName(target.prefix, target.generation);
+  if (phase === 'settle') {
+    const copy = await client.query<{ locked: boolean }>(tryLockPublicationFence, [index]);
+    if (!copy.rows[0]?.locked) return false;
+  }
+  if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return false;
+  const { rows } = await client.query<{ pending: boolean }>(
+    'SELECT search.discovery_replacement_physical_pending($1,$2,$3) AS pending',
+    [target.prefix, target.generation, index],
+  );
+  return rows[0]?.pending === false;
+}
+
 const discoveryPrivacyRevision = '(SELECT coalesce(sum(revision),0)::text FROM search.discovery_privacy_revision)';
 
 /** The caller owns the alias transaction lock. Read and retain Source evidence in this exact reservation. */
@@ -158,6 +177,7 @@ export async function reserveDiscoveryReplacement(
       return { pending: true } as const;
   }
   const placementLocked = registration && (await lockDiscoveryPlacementSnapshot(client, target, registration));
+  if (!(await lockCurrentDiscoveryPhysicalWriter(client, target, 'settle'))) return { pending: true } as const;
   const proof = registration ? await readDiscoveryCandidateCoverage(client, target, registration) : undefined;
   if (proof && !placementLocked) return { pending: true } as const;
   const inserted = await client.query<{ attempt: string }>(
@@ -196,7 +216,7 @@ export async function currentDiscoveryReplacementCoverage(
   registration: DiscoveryHomeRegistration | undefined,
   phase: 'before-alias' | 'settle',
 ) {
-  if (attempt.release_head === null) return true;
+  if (attempt.release_head === null) return lockCurrentDiscoveryPhysicalWriter(client, target, phase);
   await lockDefinitionActivation(client, 'read');
   // Hold Privacy only around the durable write. Privacy reduction can commit during alias transport.
   if (phase === 'settle' && !(await lockDiscoveryPrivacySnapshot(client))) return false;
@@ -219,6 +239,7 @@ export async function currentDiscoveryReplacementCoverage(
       !(await lockDiscoveryPlacementSnapshot(client, target, named)))
   )
     return false;
+  if (!(await lockCurrentDiscoveryPhysicalWriter(client, target, phase))) return false;
   const proof = await readDiscoveryCandidateCoverage(client, target, named);
   if (!proof || proof.release_head !== current.head || proof.release_digest !== current.digest) return false;
   if (

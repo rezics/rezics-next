@@ -13,7 +13,7 @@ SELECT r.id AS registration,b.bootstrap::text,d.read_definition::text AS definit
   d.release_digest,meaning.head AS release_head,c.root AS enrollment_root,r.coverage_generation::text AS receiver_generation,
   encode(sha256(convert_to(jsonb_build_array(o.observation,e.id,home.acknowledged_settlement,
     seal.verified_root,settlement.evidence,topology.generation,s.source_id,s.configuration,s.owner_epoch,
-    copies.copy_revision)::text,'UTF8')),'hex') AS receiver_receipt
+    copies.copy_revision,writer.revisions)::text,'UTF8')),'hex') AS receiver_receipt
 FROM input i
 JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation)=(0,i.prefix,i.generation)
   AND g.state IN ('reconciling','ready') AND (g.index_uuid,g.incarnation)=(i.uuid,i.allocation)
@@ -35,6 +35,10 @@ JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definiti
   AND '["domain","accounts"]'=ANY(d.coverage_keys)
   AND semantic.discovery_read_domain(d.capture) IS NOT NULL
 JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(0,d.source_id,d.configuration)
+JOIN LATERAL (
+  SELECT jsonb_agg(jsonb_build_array(a.lane,a.revision) ORDER BY a.lane) AS revisions
+  FROM search.public_filter_repair_authority a WHERE a.physical_target=t.physical_target
+) writer ON true
 JOIN core.partition p ON p.partition_no=0 AND p.write_state='active' AND p.epoch=b.owner_epoch AND p.epoch=s.owner_epoch
 JOIN core.partition_coverage topology ON topology.singleton
 JOIN LATERAL (
@@ -62,6 +66,7 @@ JOIN semantic.public_filter_repair_step seal ON (seal.partition_no,seal.bootstra
   AND seal.complete AND seal.verified_root IS NOT NULL AND seal.verified_next IS NULL AND seal.ack_after=4096
 WHERE NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(r.id,b.bootstrap,NULL,1))
   AND NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(r.id,r.coverage_generation))
+  AND NOT search.discovery_replacement_physical_pending(g.prefix,g.generation,t.physical_target)
   AND (SELECT count(*) FROM search.public_filter_coverage_home h
     JOIN core.partition home_owner ON home_owner.partition_no=h.source_home
       AND home_owner.epoch=h.source_epoch AND home_owner.write_state='active' AND home_owner.moved_to IS NULL

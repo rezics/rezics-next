@@ -39,6 +39,7 @@ import {
   parseDiscoveryDocumentKey,
   validateDiscoveryDocument,
 } from './discovery-documents.ts';
+import { lockDiscoveryGenerationTransaction, tryLockDiscoveryPhysicalWriter } from './discovery-physical-admission.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import type { DiscoveryHomeRegistration } from './discovery-candidate-coverage.ts';
 import {
@@ -2215,14 +2216,17 @@ async function completeDiscoveryActivation(
   return withDiscoveryReplacementLock(pool, target.prefix, async (client) => {
     await requireUnclaimedDiscoveryPublication(client, target.prefix);
     const attempt = await readDiscoveryReplacement(client, target.prefix);
-    if (attempt) {
-      requireDiscoveryReplacement(attempt, target, previous);
-      if (!(await currentDiscoveryReplacementCoverage(client, target, attempt, registration, 'settle'))) return false;
+    if (attempt) requireDiscoveryReplacement(attempt, target, previous);
+    if (previous) {
+      const previousIndex = discoveryIndexName(target.prefix, previous.generation);
+      if (attempt) {
+        if (!(await tryLockDiscoveryPhysicalWriter(client, previousIndex))) return false;
+      } else {
+        await client.query(lockDiscoveryGenerationTransaction, [previousIndex]);
+      }
     }
-    if (previous)
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        discoveryIndexName(target.prefix, previous.generation),
-      ]);
+    if (attempt && !(await currentDiscoveryReplacementCoverage(client, target, attempt, registration, 'settle')))
+      return false;
     const ready = await client.query<{ state: string }>(
       `SELECT state FROM search.discovery_generation
          WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND index_uuid=$3 AND incarnation=$4::uuid
@@ -3176,7 +3180,7 @@ async function advanceDiscoveryTurn(
         'Discovery activation could not be established',
       );
     };
-    if (attempt?.hasCoverage) {
+    if (attempt) {
       const token = attempt.token;
       const switched = await withDiscoveryReplacementLock(pool, prefix, async (client) => {
         const retained = await readDiscoveryReplacement(client, prefix);

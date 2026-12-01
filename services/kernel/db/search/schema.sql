@@ -755,6 +755,18 @@ END; $$;
 
 
 --
+-- Name: discovery_replacement_physical_pending(text, bigint, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_replacement_physical_pending(prefix text, generation bigint, physical_target text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $_$
+  SELECT EXISTS (SELECT 1 FROM search.discovery_copy p WHERE (p.prefix,p.generation)=($1,$2) AND NOT p.settled)
+  OR EXISTS (SELECT 1 FROM search.identity_receiving_native_pending p WHERE p.physical_target=$3)
+$_$;
+
+
+--
 -- Name: enroll_retained_copy(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -5133,6 +5145,13 @@ ALTER TABLE ONLY search.type_collection_rank_settlement
 
 CREATE INDEX discovery_copy_generation ON search.discovery_copy USING btree (prefix, generation, route, source_id, kind);
 
+
+
+--
+-- Name: discovery_copy_unsettled; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX discovery_copy_unsettled ON search.discovery_copy USING btree (prefix, generation) WHERE (NOT settled);
 
 --
 -- Name: discovery_generation_live; Type: INDEX; Schema: search; Owner: -
