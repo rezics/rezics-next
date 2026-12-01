@@ -205,7 +205,8 @@ Unknown sessions reserve account-control space with reduced-motion-aware skeleto
 unavailable message rather than an indefinite loading placeholder.
 
 Decision: The phone You destination is a real settings link hidden while script runs; noscript CSS reveals it so
-the fallback never prints markup as text.
+the fallback never prints markup as text. Desktop and standalone readers reach Settings through the script-free
+header while the server-rendered session is unknown.
 
 ## Session and navigation continuity
 
