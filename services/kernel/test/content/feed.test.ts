@@ -14,12 +14,13 @@ import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { CANONICAL_SOURCE_WORKFLOW } from '../../src/library/canonical-source-store.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
 import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
+import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import { discoveryGenerations } from '../../src/search/generations.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import type { FeedItem, FeedPage } from '../../src/content/feed-contract.ts';
 import { createSemanticDriver } from '../semantic/outcome-driver.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
-import { startOutcomeWorkerProcess } from '../search/support/outcome-rpc.ts';
+import { readOutcomeDiscoveryFinalization, startOutcomeWorkerProcess } from '../search/support/outcome-rpc.ts';
 import { createKernel, type KernelDependencies } from '../../src/http/kernel.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import { createFeedActivityStore } from '../../src/content/feed-activity.ts';
@@ -52,21 +53,15 @@ function subjectReactions(item: FeedItem | undefined) {
 }
 
 function reportMixedHomeFinalization(output: string, prefix: string) {
-  const marker = 'Mixed Home finalization ';
   let latest: Record<string, unknown> | undefined;
   let lastOutcome: Record<string, unknown> | undefined;
   let maintenanceFailure: string | undefined;
   for (const line of output.split(/\r?\n/)) {
     if (line.includes('Discovery maintenance failed')) maintenanceFailure = line.slice(0, 300);
-    if (!line.startsWith(marker)) continue;
-    try {
-      const event = JSON.parse(line.slice(marker.length));
-      if (event?.prefix !== prefix) continue;
-      latest = event;
-      if (event.outcome) lastOutcome = event;
-    } catch {
-      // Either edge of the child's retained output may contain a partial line.
-    }
+    const event = readOutcomeDiscoveryFinalization(line, prefix);
+    if (!event) continue;
+    latest = event;
+    if (event.outcome) lastOutcome = event;
   }
   console.info('Mixed Home worker finalization', JSON.stringify({ latest, lastOutcome, maintenanceFailure }));
 }
@@ -75,7 +70,7 @@ async function readMixedDiscoveryProgress(databaseUrl: string, prefix: string) {
   const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 1_500 });
   try {
     return await withBoundedReadOnlyTransaction(pool, Date.now() + 1_500, async (client) => {
-      const result = await client.query(
+      const result = await client.query<{ generation: string }>(
         `SELECT g.generation::text, g.state, g.index_uuid IS NOT NULL AS index_assigned,
                 p.owner, count(p.partition_no)::int AS homes,
                 count(*) FILTER (WHERE p.complete)::int AS scanned,
@@ -90,7 +85,26 @@ async function readMixedDiscoveryProgress(databaseUrl: string, prefix: string) {
          ORDER BY g.generation, p.owner`,
         [prefix],
       );
-      return result.rows;
+      const generations = [...new Set(result.rows.map((row) => row.generation))];
+      if (!generations.length) return result.rows;
+      // Read the exact native replay checkpoints for the same generations as the population snapshot.
+      const replay = await client.query<{ generation: string; behind: number; oldest: Date | null }>(
+        `SELECT wanted.generation, count(*) FILTER (WHERE p.position > coalesce(c.position, 0))::int AS behind,
+                min((SELECT o.recorded_at FROM core.outbox o WHERE o.partition_no=p.partition_no
+                    AND o.position=coalesce(c.position, 0)+1 AND o.event_seq=0))
+                  FILTER (WHERE p.position > coalesce(c.position, 0)) AS oldest
+         FROM unnest($1::text[], $2::text[]) AS wanted(generation, consumer)
+         CROSS JOIN core.partition p LEFT JOIN core.consumer_checkpoint c
+           ON c.partition_no=p.partition_no AND c.consumer=wanted.consumer
+         GROUP BY wanted.generation`,
+        [generations, generations.map((generation) => discoveryConsumer(prefix, Number(generation)))],
+      );
+      const byGeneration = new Map(replay.rows.map((row) => [row.generation, row]));
+      return result.rows.map((row) => ({
+        ...row,
+        replay_behind: byGeneration.get(row.generation)?.behind,
+        replay_oldest: byGeneration.get(row.generation)?.oldest,
+      }));
     });
   } finally {
     await pool.end();

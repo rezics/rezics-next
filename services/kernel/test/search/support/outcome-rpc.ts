@@ -4,6 +4,17 @@ import type { WorkerStats } from './outcome-worker.ts';
 import { systemClock, type KernelClock } from '../../../src/clock.ts';
 
 export const OUTCOME_WORKER_READY_MESSAGE = 'rezics.search.outcome-worker.ready';
+const discoveryFinalizationPrefix = 'Mixed Home finalization ';
+
+export function readOutcomeDiscoveryFinalization(line: string, prefix: string): Record<string, unknown> | undefined {
+  if (!line.startsWith(discoveryFinalizationPrefix)) return;
+  try {
+    const event: unknown = JSON.parse(line.slice(discoveryFinalizationPrefix.length));
+    if (event && typeof event === 'object' && 'prefix' in event && event.prefix === prefix) return event;
+  } catch {
+    // The retained log may start in the middle of a line.
+  }
+}
 
 /** The check owns one private Reylo project; native child imports must read that same analysis snapshot. */
 export function outcomeWorkerProcessEnvironment(
@@ -98,6 +109,8 @@ export function startOutcomeWorkerProcess(
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
   let output = '';
+  const tracePrefix = env.REZICS_MIXED_HOME_TIMING === '1' ? env.KERNEL_SEARCH_PREFIX : undefined;
+  let lastFinalizationOutcome: string | undefined;
   let exited = false;
   let custodyFailure: Error | undefined;
   for (const stream of [child.stdout!, child.stderr!]) {
@@ -107,9 +120,26 @@ export function startOutcomeWorkerProcess(
       output = (output + text).slice(-65_536);
       const lines = `${outputRemainder}${text}`.split(/\r?\n/);
       outputRemainder = lines.pop() ?? '';
-      for (const line of lines)
-        if (line.includes('outcome-worker phase=') || line.startsWith('Mixed Home rejected cuts '))
+      for (const line of lines) {
+        if (line.includes('outcome-worker phase=') || line.startsWith('Mixed Home rejected cuts ')) {
           process.stderr.write(`${line}\n`);
+          continue;
+        }
+        if (!tracePrefix) continue;
+        const event = readOutcomeDiscoveryFinalization(line, tracePrefix);
+        if (!event?.outcome) continue;
+        const key = JSON.stringify([
+          event.generation,
+          event.phase,
+          event.outcome,
+          event.error,
+          event.completedHomes,
+          event.firstFailure,
+        ]);
+        if (key === lastFinalizationOutcome) continue;
+        lastFinalizationOutcome = key;
+        process.stderr.write(`${line}\n`);
+      }
     });
   }
   const exit = new Promise<{ code: number | null; signal: string | null }>((resolve) =>
