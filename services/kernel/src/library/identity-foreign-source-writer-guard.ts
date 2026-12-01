@@ -43,6 +43,66 @@ function guardFootprint(sql: string, values: readonly unknown[]): WorkDimensions
   };
 }
 
+function writerGuardSource(evidence: IdentityScopeCommittedEvidence) {
+  const { key, captureId } = evidence.locator.expected;
+  const { completion, registration } = evidence.locator;
+  if (key.source.kind !== 'library' || completion.kind !== 'repair' || key.scopeId !== 'collection-source') return null;
+  const source = key.source.identity;
+  if (
+    source.scope !== 'private_builtin' ||
+    source.incarnation !== `${source.collectionId}:everything` ||
+    source.collectionId !== builtinCollectionId(source.accountId, { kind: 'everything' })
+  )
+    return null;
+  const accountRoute = routeOf(source.accountId);
+  const home = partitionOf(source.route);
+  const job = completion.receiving.job;
+  if (accountRoute === null || partitionOf(accountRoute) !== home || identityJobPartition(job) === home) return null;
+  return {
+    source,
+    home,
+    job,
+    captureId,
+    registration,
+    proof: digestLibraryIdentityValue(evidence),
+    writerKeys: [source.route, source.collectionId, accountRoute, source.accountId],
+  };
+}
+
+function guardReceipt(row: Row | undefined, evidence: IdentityScopeCommittedEvidence, home: number) {
+  if (
+    !row ||
+    row.epoch !== evidence.native.epoch ||
+    row.partition !== home ||
+    BigInt(row.position) <= evidence.native.position
+  )
+    return null;
+  return { ...row, position: BigInt(row.position) };
+}
+
+/** Reopen the committed guard for the same recently resolved Source receipt. */
+export async function readForeignLibrarySourceWriterGuard(
+  pool: Pool,
+  evidence: IdentityScopeCommittedEvidence,
+  context: IdentitySourceConsumerMaintenanceContext,
+): Promise<IdentityNativeReceipt | null> {
+  const bound = writerGuardSource(evidence);
+  const work = identitySourceConsumerLibraryWork(pool, context.identityConsumerWork, context.deadline);
+  if (!bound || !work || isPrepaidIdentitySourceConsumerMaintenance(pool)) return null;
+  const { home, writerKeys, proof } = bound;
+  bindLibraryIdentityPrepaidWork(pool, work, context.deadline);
+  return libraryIdentityCommand(
+    pool,
+    work,
+    home,
+    async (tx) => {
+      const { rows } = await tx.query<Row>(find.sql, [...writerKeys, proof]);
+      return noEffect(rows.length === 1 ? guardReceipt(rows[0], evidence, home) : null);
+    },
+    guardFootprint,
+  );
+}
+
 /** Prepare exact writer custody on the private logical Everything Source home.
  * A newly retained guard is not a receipt until an independent turn observes its native commit.
  * The coordinator may only call this once it can resolve terminal release for the job and owner.
@@ -53,26 +113,11 @@ export async function prepareForeignLibrarySourceWriterGuard(
   context: IdentitySourceConsumerMaintenanceContext,
 ): Promise<Result | null> {
   const evidence = structuredClone(supplied);
-  const { key, captureId } = evidence.locator.expected;
-  const { completion, registration } = evidence.locator;
-  if (key.source.kind !== 'library' || completion.kind !== 'repair' || key.scopeId !== 'collection-source') return null;
-  const source = key.source.identity;
-  if (
-    source.scope !== 'private_builtin' ||
-    source.incarnation !== `${source.collectionId}:everything` ||
-    source.collectionId !== builtinCollectionId(source.accountId, { kind: 'everything' }) ||
-    isPrepaidIdentitySourceConsumerMaintenance(pool)
-  )
-    return null;
-  const accountRoute = routeOf(source.accountId);
-  const home = partitionOf(source.route);
-  const job = completion.receiving.job;
-  if (accountRoute === null || partitionOf(accountRoute) !== home || identityJobPartition(job) === home) return null;
+  const bound = writerGuardSource(evidence);
   const work = identitySourceConsumerLibraryWork(pool, context.identityConsumerWork, context.deadline);
-  if (!work) return null;
+  if (!bound || !work || isPrepaidIdentitySourceConsumerMaintenance(pool)) return null;
+  const { home, job, captureId, registration, proof, writerKeys } = bound;
   bindLibraryIdentityPrepaidWork(pool, work, context.deadline);
-  const proof = digestLibraryIdentityValue(evidence);
-  const writerKeys = [source.route, source.collectionId, accountRoute, source.accountId];
   try {
     return await libraryIdentityCommand<Result | null>(
       pool,
@@ -84,15 +129,8 @@ export async function prepareForeignLibrarySourceWriterGuard(
         const saved = await tx.query<Row>(find.sql, [...writerKeys, proof]);
         const [prior] = saved.rows;
         if (saved.rows.length !== 0) {
-          if (
-            saved.rows.length !== 1 ||
-            !prior ||
-            prior.epoch !== evidence.native.epoch ||
-            prior.partition !== home ||
-            BigInt(prior.position) <= evidence.native.position
-          )
-            return noEffect(null);
-          return noEffect({ state: 'observed', native: { ...prior, position: BigInt(prior.position) } });
+          const native = saved.rows.length === 1 ? guardReceipt(prior, evidence, home) : null;
+          return noEffect(native ? { state: 'observed', native } : null);
         }
         const transactionId = currentCommand(tx).transactionId;
         const binding = json({
