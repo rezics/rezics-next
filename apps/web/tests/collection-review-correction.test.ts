@@ -13,6 +13,7 @@ import { CollectionSaveReview, type CollectionSaveCurrentBasis } from '../src/li
 import { CollectionMemberList } from '../src/library/collection-editor';
 import { loadEditableCollectionPage } from '../src/library/collection-load';
 import type { SessionEnv } from '../src/session/client';
+import { m } from '../src/paraglide/messages.js';
 import recording from '../src/kernel/recorded/library-collection.json';
 import memberRecording from '../src/kernel/recorded/library-collection-members.json';
 import { subjectOf, type CollectionMember } from '../src/library/reads';
@@ -78,6 +79,45 @@ test('captured review and execution plan keep duplicate occurrences distinct and
   expect(html).toContain('data-member-id="same-subject-b"');
   expect(html).toContain('Keep this note in the removal review');
   expect(html).toContain('data-operation-kind="remove"');
+});
+
+test('save review labels an unavailable Type without changing its captured identity', () => {
+  const unknownType = 'schema:UnreleasedCollectionType';
+  const releasedType = { id: 'schema:Book', label: 'Released book label' };
+  const before = {
+    title: 'Shelf',
+    description: null,
+    visibility: 'private' as const,
+    presentationKind: unknownType,
+    coverMediaId: null,
+  };
+  const render = (after: typeof before) => {
+    const plan = buildCollectionSaveReviewPlan({
+      collectionId,
+      revision: 7,
+      firstPage: true,
+      initial: [],
+      desired: [],
+      before,
+      after,
+    });
+    const html = renderToStaticMarkup(
+      createElement(CollectionSaveReview, { plan, initial: [], desired: [], types: [releasedType] }),
+    );
+    const content = html.replace(/<[^>]*>/g, '');
+    expect(content).toContain(m.collection_choice_type_unavailable());
+    expect(content).not.toContain(unknownType);
+    return plan;
+  };
+
+  const retained = render({ ...before, title: 'Renamed shelf' });
+  expect(retained.after.presentationKind).toBe(unknownType);
+  const replaced = render({ ...before, presentationKind: releasedType.id });
+  expect(replaced.metadataChanges).toContainEqual({
+    field: 'presentationKind',
+    before: unknownType,
+    after: releasedType.id,
+  });
 });
 
 test('partial save reports settled outcomes and retries the original uncertain step without confirmed writes', async () => {
