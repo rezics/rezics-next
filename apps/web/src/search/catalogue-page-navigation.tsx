@@ -28,7 +28,7 @@ export function CataloguePageNavigation({
       : [...new Set([1, Math.max(1, page - 1), page, Math.min(pages, page + 1), pages])];
   return (
     <Pagination aria-label={labels.navigation} className={className}>
-      <PaginationContent className="flex-wrap justify-center">
+      <PaginationContent role="list" className="flex-wrap justify-center">
         {page > 1 && (
           <PaginationItem>
             <PaginationPrevious aria-label={labels.previous} text={labels.previous} href={hrefForPage(page - 1)} />
