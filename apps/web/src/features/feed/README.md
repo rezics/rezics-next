@@ -144,7 +144,9 @@ native branch only after the source schema, disclosure, ordering, and generated-
 
 `FeedActionBar` from `action-bar.tsx` is the Reaction Bar for post, discussion, review and reply cards. Its Storybook
 entry is `Feeds/Items/Reaction Bar` with the existing `patterns-feed-action-bar` story IDs. The installed
-Home renderer supplies it through `HomeFeedActions` in the actual `FeedResults.itemPresentation.actions` slot.
+Home renderer supplies it through `HomeFeedActions` in `home-feed-actions.tsx`, mounted in the
+`FeedResults.itemPresentation.actions` slot. Board, Subject and thread detail import the bar without
+loading Home's follow and Library adapters.
 The original Continue link remains inside that slot. The action bar makes no mount reads, does not reorder rows,
 and does not extend the native feed summary with assumed fields. Installed Realm/Space-scoped Home results use
 the same adapter; unavailable Realm/Space and board carriers retain their owner state.

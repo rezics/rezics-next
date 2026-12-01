@@ -187,7 +187,7 @@ test.serial(
   async () => {
     const { context, page } = await openPage('en', false, true);
     try {
-      const reactions = page.locator('[data-slot="thread-post-actions"] [data-slot="reactions"]');
+      const reactions = page.getByRole('region', { name: 'Thread post' }).locator('[data-slot="reactions"]');
       await reactions.waitFor({ state: 'visible' });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
       const box = (await reactions.boundingBox())!;
@@ -195,14 +195,17 @@ test.serial(
       expect(box.x + box.width).toBeLessThanOrEqual(391);
       expect(await reactions.evaluate((node) => getComputedStyle(node).flexWrap)).toBe('wrap');
       const chips = reactions.locator('[data-slot="reaction-chip"]:visible');
-      expect(await chips.count()).toBe(7);
+      expect(await chips.count()).toBe(5);
       const rows = new Set<number>();
       for (let index = 0; index < (await chips.count()); index += 1) {
         const chip = chips.nth(index);
         await insideViewport(page, chip);
         rows.add(Math.round((await chip.boundingBox())!.y));
       }
-      const react = reactions.locator('a, button').filter({ hasText: 'React' }).first();
+      expect(await reactions.locator('[data-slot="vote-control"] output').textContent()).toBe('1');
+      await insideViewport(page, reactions.getByRole('link', { name: 'Upvote 9', exact: true }));
+      await insideViewport(page, reactions.getByRole('link', { name: 'Downvote 8', exact: true }));
+      const react = reactions.getByRole('link', { name: 'React', exact: true });
       await insideViewport(page, react);
       expect(rows.size).toBeGreaterThan(1);
     } finally {
