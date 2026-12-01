@@ -51,6 +51,7 @@ import {
   type ConnectionReturnWindow,
 } from './subject-visit-navigation';
 import { directedWorkRelations } from './showcase-work/model';
+import { OverviewSection } from './overview-section';
 import { WorkRelation } from './showcase-work/relation';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { CharacterIdentityVisit } from '../catalogue/character-identity-visit/view';
@@ -311,21 +312,22 @@ function ConnectionsReading({
     credits: m.subject_credits({}, o),
   };
   return (
-    <section
+    <OverviewSection
       id="connections"
       ref={region}
       data-slot="subject-connections"
-      aria-labelledby="connections-heading"
-      className="min-w-0 scroll-mt-32 space-y-6"
+      headingId="connections-heading"
+      title={character ? m.character_work_title({}, o) : m.subject_connections_title({}, o)}
+      headingClassName="font-sans"
+      className="scroll-mt-32 space-y-6"
+      action={
+        returnTo && (
+          <a href={returnTo} className={`${actionClass} inline-flex text-primary underline underline-offset-4`}>
+            {m.subject_connections_return({}, o)}
+          </a>
+        )
+      }
     >
-      {returnTo && (
-        <a href={returnTo} className={`${actionClass} inline-flex text-primary underline underline-offset-4`}>
-          {m.subject_connections_return({}, o)}
-        </a>
-      )}
-      <h2 id="connections-heading" className="font-sans text-2xl font-semibold">
-        {character ? m.character_work_title({}, o) : m.subject_connections_title({}, o)}
-      </h2>
       {unavailable ? (
         <p role="alert">
           {m.subject_section_failed({}, o)}{' '}
@@ -668,7 +670,7 @@ function ConnectionsReading({
       >
         {completion}
       </p>
-    </section>
+    </OverviewSection>
   );
 }
 
