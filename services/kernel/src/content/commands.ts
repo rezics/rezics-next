@@ -1263,15 +1263,17 @@ async function writePostRevision(
         throw new InvalidDocumentError('Board mismatch');
       const mediaIds = mediaReferences(revision.mediaIds === undefined ? previous.media_ids : revision.mediaIds, r);
       const isFirstPost = value.itemId === container.current.thread.first_post_id;
-      if (
-        revision.title !== undefined &&
-        (container.current.thread.kind !== 'review' ||
-          !isFirstPost ||
+      if (revision.title !== undefined) {
+        if (!isFirstPost) throw new InvalidDocumentError('Only an opening revision may change the thread title');
+        if (
           typeof revision.title !== 'string' ||
           revision.title.trim().length === 0 ||
-          [...revision.title].length > 1024)
-      )
-        throw new InvalidDocumentError('Only a review opening revision may change its title');
+          [...revision.title].length > 1024
+        )
+          throw new InvalidDocumentError('Invalid thread title');
+        if (container.current.thread.kind === 'discussion' && expectedRevisionId === null)
+          throw new RevisionPreconditionError();
+      }
       if (
         (revision.voteCitation !== undefined || revision.voteCitations !== undefined) &&
         (container.current.thread.kind !== 'review' || !isFirstPost)
@@ -1348,7 +1350,7 @@ async function writePostRevision(
         const title = await tx.query(
           `UPDATE content.thread SET title=$6,security_revision=security_revision+1
            WHERE route=$1 AND thread_id=$2 AND first_post_id=$3 AND author_account_id=$4
-             AND security_revision=$5::bigint AND availability='available' AND kind='review'
+             AND security_revision=$5::bigint AND availability='available' AND kind IN ('discussion','review')
            RETURNING thread_id`,
           [
             r,
