@@ -646,6 +646,11 @@ export function ThreadReading({
                       subjects={provenanceSubjects}
                       currentVote={currentPersonal?.reviewVotes[post.id]}
                       review={firstPost && thread.kind === 'review'}
+                      discussionTitle={
+                        firstPost && thread.kind === 'discussion' && thread.visibility === 'published'
+                          ? (thread.title ?? undefined)
+                          : undefined
+                      }
                     />
                   );
                 }}

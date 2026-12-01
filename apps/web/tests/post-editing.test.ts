@@ -377,7 +377,7 @@ const fake = Bun.serve({
           const stale = posts.posts.find((entry) => entry.id === id(12)) ?? current.thread.firstPost;
           const changed = { ...stale, body: snapshot('Current version on the server'), revisionId: id(333) };
           posts = { ...posts, posts: posts.posts.map((entry) => (entry.id === id(12) ? changed : entry)) };
-          current = { thread: { ...current.thread, firstPost: changed } };
+          current = { thread: { ...current.thread, title: 'Current title on the server', firstPost: changed } };
         }
         const responseBody = {
           type: `https://rezics.com/problems/${failure.code}`,
@@ -393,18 +393,18 @@ const fake = Bun.serve({
           headers: { 'content-type': 'application/problem+json' },
         });
       }
-      const draft = body as { body: Snapshot; mediaIds?: string[]; licence?: string };
+      const draft = body as { body: Snapshot; title?: string; mediaIds?: string[]; licence?: string };
       const updated = {
         ...(posts.posts.find((entry) => entry.id === id(12)) ?? current.thread.firstPost),
         body: draft.body,
         mediaIds: draft.mediaIds ?? [],
         licence: draft.licence ?? licence,
-        revisionId: id(900),
+        revisionId: draft.title === undefined ? id(900) : id(901),
         revisedAt: '2026-05-06T12:34:56.000Z',
       };
       posts = { ...posts, posts: posts.posts.map((entry) => (entry.id === id(12) ? updated : entry)) };
       current = {
-        thread: { ...current.thread, firstPost: updated },
+        thread: { ...current.thread, title: draft.title ?? current.thread.title, firstPost: updated },
       };
       return Response.json({ post: updated });
     }
@@ -666,16 +666,17 @@ async function dismissOverflow(page: Page) {
   await menu.waitFor({ state: 'hidden', timeout: 10_000 });
 }
 
-// The owner can revise the first post through its menu and the reply has the same menu.
 test(
-  'an author edits their post from its more-actions menu and sees the new revision',
+  'an author edits their post and retitles their discussion from its more-actions menu',
   async () => {
     reset();
     posts = {
       posts: [post(12, snapshot('Existing contribution')), { ...post(13, snapshot('A reply')), parentId: id(12) }],
       next: null,
     };
-    const { page, access } = await open(threadPath());
+    const boardReturn = `${boardPath()}?query=reading#board-thread-${id(2)}--ordinary-0`;
+    const oldPath = `${threadPath()}/a-shared-reading?boardReturn=${encodeURIComponent(boardReturn)}`;
+    const { page, access } = await open(oldPath);
     try {
       const slot = postSlot(page);
       await openOverflow(slot);
@@ -694,7 +695,36 @@ test(
       });
       expect(JSON.parse(revision.key!)).toMatch(/^[0-9a-f-]{36}$/i);
       expect(JSON.stringify(revision.body)).toContain('A revised contribution');
-      expect(await postSlot(page, 1).getByRole('button', { name: 'More actions' }).count()).toBe(1);
+      expect(revision.body).not.toHaveProperty('title');
+
+      const title = 'Reading together';
+      await openOverflow(slot);
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      const titleInput = slot.getByRole('textbox', { name: 'Title', exact: true });
+      expect(await titleInput.inputValue()).toBe('A shared reading');
+      await titleInput.fill('   ');
+      expect(await saveEdit(slot).isDisabled()).toBe(true);
+      await titleInput.fill(title);
+      await saveEdit(slot).click();
+      const renamedPath = `${threadPath()}/reading-together`;
+      await page.waitForURL(
+        (url) => url.pathname === renamedPath && url.searchParams.get('boardReturn') === boardReturn,
+      );
+      await page.getByRole('heading', { name: title, exact: true }).waitFor();
+      await slot.getByText('A revised contribution', { exact: true }).waitFor();
+      const retitle = calls.find((call) => call.path === revision.path && call !== revision);
+      expect(retitle).toMatchObject({ ifMatch: `"${id(900)}"`, body: { title } });
+
+      await page.goto(new URL(oldPath, page.url()).href, { waitUntil: 'domcontentloaded' });
+      await page.waitForURL(
+        (url) => url.pathname === renamedPath && url.searchParams.get('boardReturn') === boardReturn,
+      );
+      await page.getByRole('heading', { name: title, exact: true }).waitFor();
+      const reply = postSlot(page, 1);
+      await openOverflow(reply);
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      await inlineEditor(reply).waitFor({ state: 'visible' });
+      expect(await reply.getByRole('textbox', { name: 'Title', exact: true }).count()).toBe(0);
     } finally {
       await page.context().close();
     }
@@ -744,6 +774,8 @@ test(
       await openOverflow(slot);
       await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
       const draft = 'A draft that must remain';
+      const titleInput = slot.getByRole('textbox', { name: 'Title', exact: true });
+      await titleInput.fill('A title that must remain');
       await inlineEditor(slot).fill(draft);
 
       await saveEdit(slot).click();
@@ -755,6 +787,7 @@ test(
       await saveEdit(slot).click();
       await page.getByRole('alert').filter({ hasText: 'changed elsewhere' }).waitFor();
       expect(await inlineEditor(slot).innerText()).toContain(draft);
+      expect(await titleInput.inputValue()).toBe('A title that must remain');
       await slot.getByRole('button', { name: 'Review current version', exact: true }).waitFor();
       expect(new Set(calls.filter((call) => call.path.endsWith('/revisions')).map((call) => call.key)).size).toBe(1);
 
@@ -771,6 +804,7 @@ test(
       await slot.getByRole('button', { name: 'Review current version', exact: true }).click();
       await recovery.getByRole('button', { name: 'Replace draft with current', exact: true }).click();
       expect(await inlineEditor(slot).innerText()).toContain('Current version on the server');
+      expect(await titleInput.inputValue()).toBe('Current title on the server');
     } finally {
       await page.context().close();
     }

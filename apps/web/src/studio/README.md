@@ -10,6 +10,10 @@ The generated `thread.create` operation receives draft visibility and one stable
 use the current exact-resume reader and the conditional revision writer for later edits. The editor retains one
 selection and one working document; it does not add a second body store.
 
+Saving an edited discussion title uses the selected opening Post's revision in `If-Match`. Studio updates the
+draft row and offers publication review with the new title after the current Thread and saved Post revision
+agree with the submitted edit. A title change keeps the Thread ID.
+
 ## Structured initial drafts
 
 Decision: native creation uses the installed shared rich editor and its admitted `DocumentSnapshot` from the first
