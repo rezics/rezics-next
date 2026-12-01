@@ -21,6 +21,7 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
    and has no task branch. If the task worktree has already closed, retry from the primary checkout.
    For manual publication, push `dev` from the same repository after the local merge. Install the optional
    [local pre-push guard](scripts/check-local-dev-push.sh) in the Git hooks directory to reject other dev tips.
+   If the repository already has a pre-push hook, have it run both checks on the same ref updates.
    Goal control-plane releases use the [existing publication procedure](docs/development/delivery.md#checkout-and-landing-discipline).
 5. **Record completion.** Record the published commit, outcome and focused checks. Retire task-owned stashes,
    tags, snapshots and recovery refs after verifying coverage and expected old values. Preserve unfinished work
