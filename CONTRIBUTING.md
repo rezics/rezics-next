@@ -40,10 +40,11 @@ For redundant transport aliases of still-open work, confirm an existing original
 tree and parent histories and keep that source with its owner. Recover any unique outstanding change
 before removing its final source ref.
 
-A stale controller may still record ownership of a checkout that is already gone. Confirm the original record
-verifies remote cleanup and a reaped transport, has no declared returns, and either verifies source or records
-source rejection against verified prepared inputs. Confirm the checkout and Git registration are absent. Retire
-the fully covered Origin source ref through the same procedure and keep the original controller record unchanged.
+A stale controller may still record ownership of a checkout that is already gone. Retire its fully covered
+Origin source ref when the linked checkouts and Git registrations are absent and no publisher journal,
+prepared execution, declared return or live consumer still needs the ref. Retain original controller records,
+including unknown native outcomes and unresolved cleanup. When remote resources or a frozen checkout still
+need closeout, follow the separate check custody protocol using the original host and run.
 
 Before using `git worktree remove` on a reviewed historical checkout, call
 [`prepareCheckGitCacheForWorktreeRemoval`](scripts/check-git.ts) with its absolute path. The helper makes
