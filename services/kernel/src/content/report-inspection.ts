@@ -1,8 +1,10 @@
 import type { Anchored, ReportId } from './model.ts';
 import {
   readModerationReportReference,
+  readRelatedReportCases,
   readReportActionAdvice,
   readReportTargetInspection,
+  type RelatedReportCase,
   type ReportDependencies,
   type ReportReadContext,
   type ReportTargetInspection,
@@ -13,6 +15,7 @@ export type ReportInspection = Readonly<{
   reportedRevision: ReportTargetInspection;
   currentTarget: ReportTargetInspection;
   viewer: Readonly<{ canDismiss: boolean; canTakeDown: boolean }>;
+  relatedCases?: readonly RelatedReportCase[];
 }>;
 
 export type InspectedReport = Readonly<{ report: ReportView; inspection: ReportInspection }>;
@@ -37,11 +40,16 @@ export async function readReportInspection(
   dependencies: ReportDependencies,
   reportId: ReportId,
   context: ReportReadContext,
+  includeRelatedCases = false,
 ): Promise<Anchored<InspectedReport | null>> {
   const selected = await readModerationReportReference(dependencies, reportId, context);
   if (!selected.value) return { ...selected, value: null };
   const target = await readReportTargetInspection(dependencies, selected.value, context);
   const advice = await readReportActionAdvice(dependencies, selected.value, target.current, context);
+  const relatedCases =
+    includeRelatedCases && target.current.state === 'available'
+      ? await readRelatedReportCases(dependencies, reportId, context)
+      : undefined;
   const final = await readModerationReportReference(dependencies, reportId, context);
   if (!final.value || !sameSource(selected.value, final.value)) return { ...final, value: null };
   return {
@@ -52,6 +60,7 @@ export async function readReportInspection(
         reportedRevision: target.reportedRevision,
         currentTarget: target.current,
         viewer: { canDismiss: advice.dismiss, canTakeDown: advice.takeDown },
+        ...(relatedCases == null ? {} : { relatedCases }),
       },
     },
   };

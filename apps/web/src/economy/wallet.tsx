@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
-import { economyHref, type WalletSearch } from './address';
+import { economyHref, walletStatementEntryHref, type WalletSearch } from './address';
 import { formatEconomyAmount } from './amount';
 import { EconomyFacts, EconomyLink, EconomyTime, PageMoves } from './frame';
 import type { WalletViewData } from './native';
@@ -86,7 +86,7 @@ export function WalletView({
   readForExport: ReadStatementForExport;
 }) {
   const { directory, balance, statement } = data;
-  const { before, after, ...selection } = search;
+  const { before, after, transaction, ...selection } = search;
   const statementTitle = balance ? m.economy_statement_asset({ asset: balance.asset.id }) : '';
   const balancesTitle = m.economy_balances();
   const statementOperations = new Set(statement?.entries.map((entry) => entry.operationId));
@@ -104,7 +104,14 @@ export function WalletView({
         actions={
           <PageMoves
             locale={locale}
-            first={after ? { kind: 'wallet', search: { ...selection, ...(before ? { before } : {}) } } : undefined}
+            first={
+              after
+                ? {
+                    kind: 'wallet',
+                    search: { ...selection, ...(before ? { before } : {}), ...(transaction ? { transaction } : {}) },
+                  }
+                : undefined
+            }
             next={directory.next ? { kind: 'wallet', search: { ...search, after: directory.next } } : undefined}
             section={{ id: balancesId, title: balancesTitle }}
           />
@@ -154,11 +161,15 @@ export function WalletView({
             <div className="flex flex-wrap items-start gap-2">
               <PageMoves
                 locale={locale}
-                first={before ? { kind: 'wallet', search: { ...selection, ...(after ? { after } : {}) } } : undefined}
+                first={
+                  before || transaction
+                    ? { kind: 'wallet', search: { ...selection, ...(after ? { after } : {}) } }
+                    : undefined
+                }
                 next={statement.next ? { kind: 'wallet', search: { ...search, before: statement.next } } : undefined}
                 section={{ id: statementId, title: statementTitle }}
               />
-              {statement.entries.length > 0 && (
+              {!transaction && statement.entries.length > 0 && (
                 <WalletStatementDownload
                   key={`${balance.asset.id}/${before ?? ''}/${statement.entries.map((entry) => entry.position).join(',')}`}
                   data={data}
@@ -176,7 +187,7 @@ export function WalletView({
               })}
             </p>
           )}
-          {search.operation && !statementOperations.has(search.operation) && (
+          {!transaction && search.operation && !statementOperations.has(search.operation) && (
             <p className="py-3 wrap-anywhere text-sm text-muted-foreground">
               {m.economy_operation_other_page({ operation: search.operation })}
             </p>
@@ -186,9 +197,7 @@ export function WalletView({
               {statement.entries.map((entry) => {
                 const explain = statementExplanations[entry.kind];
                 const related = entry.relatedOperationId;
-                const relatedBefore =
-                  related && !statementOperations.has(related) ? (statement.next ?? before) : before;
-                const selected = search.operation === entry.operationId;
+                const selected = !!transaction || search.operation === entry.operationId;
                 return (
                   <li
                     key={entry.position}
@@ -214,19 +223,7 @@ export function WalletView({
                           ? ([
                               [
                                 m.economy_related_operation(),
-                                <EconomyLink
-                                  href={
-                                    economyHref(locale, {
-                                      kind: 'wallet',
-                                      search: {
-                                        ...(after ? { after } : {}),
-                                        ...(relatedBefore ? { before: relatedBefore } : {}),
-                                        asset: balance.asset.id,
-                                        operation: related,
-                                      },
-                                    }) + `#${statementId}`
-                                  }
-                                >
+                                <EconomyLink href={walletStatementEntryHref(locale, balance.asset.id, related, after)}>
                                   <code>{related}</code>
                                 </EconomyLink>,
                               ],

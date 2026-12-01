@@ -284,23 +284,31 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
       '/v1/reports/:id',
       {
         params,
+        query: t.Object({ includeRelatedCases: t.Optional(t.Literal('true')) }, { additionalProperties: true }),
         response: { 200: withHeaders(strictContentSchema(ReportResponseSchema), privateHeaders()), ...readFailures() },
         detail: {
           operationId: 'report.get',
           'x-exposure': 'public',
           'x-action': 'account:read',
           description:
-            'A reporter reads their submitted record through account:read. A moderator receives the exact report, separately observed reported revision and current target, and current command advice through moderation:read_reports; advice is not command authority.',
+            'A reporter reads their submitted record through account:read. A moderator receives the exact report, separately observed reported revision and current target, and current command advice through moderation:read_reports. Moderators may request bounded related case summaries for the current readable target. Advice is not command authority.',
           security: [{ bearerAuth: [] }],
         },
       },
-      async ({ params: { id }, actor, admission, job, session, set }) => {
+      async ({ params: { id }, query, request, actor, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         existingId(id);
+        if (new URL(request.url).searchParams.getAll('includeRelatedCases').length > 1)
+          throw new ProblemError('invalid_request');
         return reportOperation(
           () =>
             admission.run('normal', job, async () => {
-              const inspection = await readReportInspection(dependencies, id, { actor, deadline: job.deadline });
+              const inspection = await readReportInspection(
+                dependencies,
+                id,
+                { actor, deadline: job.deadline },
+                query.includeRelatedCases === 'true',
+              );
               if (inspection.value) {
                 session.record(component(inspection.anchor));
                 return {

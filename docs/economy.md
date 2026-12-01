@@ -64,6 +64,11 @@ places keyboard focus on the updated section. Storybook's Wallet, Wallet Sparse,
 Pages use the private route with synthetic responses. The large population contains 241 assets and 257 statement
 entries for the selected asset, including varied denominations, long references and a partial final page.
 
+Spot settlement and related funding links open one exact Wallet receipt, independent of statement pagination.
+`GET /v1/economy/wallets/:assetId/statement/:transactionId` uses the current `wallet:read` admission and returns only
+the transaction's entry for that book, asset and wallet owner. The link carries the journal transaction UUID. The
+receipt retains the operation ID displayed in a normal statement, including any distinct wallet command ID.
+
 Wallet CSV exports the displayed statement page after a fresh read for the same viewer, asset and statement cursor.
 The file contains UTC time, asset ID, scale, signed posted and held minor-unit deltas, and operation ID in statement
 order. Operation IDs beginning with `pct:` in the file recover their exact value by percent-decoding the suffix once.

@@ -70,6 +70,8 @@ export function createNativeEconomyWallet(
     listBalances: (input) => admitted({ accountId: input.accountId }, (ledger) => ledger.listBalances(input)),
     readBalance: (input) => admitted({ accountId: input.accountId }, (ledger) => ledger.readBalance(input)),
     readStatement: (input) => admitted({ accountId: input.accountId }, (ledger) => ledger.readStatement(input)),
+    readStatementEntry: (input) =>
+      admitted({ accountId: input.accountId }, (ledger) => ledger.readStatementEntry(input)),
     transfer: (input) =>
       admitted({ accountId: input.accountId, recipientId: input.recipientId }, (ledger) => ledger.transfer(input)),
   };

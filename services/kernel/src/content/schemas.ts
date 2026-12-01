@@ -25,7 +25,7 @@ import type { FeedReviewContext } from './model.ts';
 import { FeedReviewContextSchema } from './feed-context-schema.ts';
 import { ContributionAttributionSchema } from '../access/contribution-attribution.ts';
 import type { ItemView, PostEntry, ThreadView } from './reads.ts';
-import type { ReporterReportView, ReportReadView, ReportView } from './reports.ts';
+import { RELATED_REPORT_CASE_LIMIT, type ReporterReportView, type ReportReadView, type ReportView } from './reports.ts';
 import type { ReportInspection } from './report-inspection.ts';
 import type { Operation } from './operation-contract.ts';
 import type { DocumentMediaPage } from './media-presentation.ts';
@@ -263,6 +263,20 @@ export const ReportResponseSchema = t.Object(
               closed,
             ),
             viewer: t.Object({ canDismiss: t.Boolean(), canTakeDown: t.Boolean() }, closed),
+            relatedCases: t.Optional(
+              t.Array(
+                t.Object(
+                  {
+                    id: ContentIdSchema,
+                    outcome: ReportOutcomeSchema,
+                    createdAt: t.String({ format: 'date-time' }),
+                    resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
+                  },
+                  closed,
+                ),
+                { maxItems: RELATED_REPORT_CASE_LIMIT },
+              ),
+            ),
           },
           closed,
         ),

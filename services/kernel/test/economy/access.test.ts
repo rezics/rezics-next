@@ -17,6 +17,8 @@ const ordinary = newId(0x6203);
 const missing = newId(0x6204);
 const nativeSender = newId(0x6205);
 const nativeReceiver = newId(0x6206);
+const receiptOwner = newId(0x6207);
+const receiptReader = newId(0x6208);
 const assetId = 'test-credit';
 const walletsPath = '/v1/economy/wallets';
 const walletPath = `${walletsPath}/${assetId}`;
@@ -49,6 +51,10 @@ const economy: EconomyWalletPort = {
     calls.push({ method: 'readStatement', input });
     return { kind: 'ok', value: { entries: [], next: null } };
   },
+  async readStatementEntry(input) {
+    calls.push({ method: 'readStatementEntry', input });
+    return { kind: 'ok', value: null };
+  },
   async transfer(input) {
     calls.push({ method: 'transfer', input });
     return { kind: 'ok', value: { operationId: input.operationId } };
@@ -67,6 +73,9 @@ let ordinaryToken: string;
 let nativeSenderToken: string;
 let nativeReceiverToken: string;
 let nativeTransferOnlyToken: string;
+let receiptOwnerToken: string;
+let receiptReaderToken: string;
+let receiptTransferOnlyToken: string;
 let closeBroadAdmission: (() => Promise<void>) | undefined;
 
 function request(path: string, token?: string, recipientId?: string, kernel = app) {
@@ -115,7 +124,7 @@ beforeAll(async () => {
       .setIssuedAt()
       .setExpirationTime('5m')
       .sign(privateKey);
-  for (const id of [sender, receiver, ordinary, nativeSender, nativeReceiver]) {
+  for (const id of [sender, receiver, ordinary, nativeSender, nativeReceiver, receiptOwner, receiptReader]) {
     await db.admin.query(
       "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','active',$2)",
       [routeOf(id), id],
@@ -130,6 +139,11 @@ beforeAll(async () => {
       sign(nativeReceiver, ['wallet:read']),
       sign(nativeSender, ['wallet:transfer']),
     ]);
+  [receiptOwnerToken, receiptReaderToken, receiptTransferOnlyToken] = await Promise.all([
+    sign(receiptOwner, ['wallet:read']),
+    sign(receiptReader, ['wallet:read']),
+    sign(receiptOwner, ['wallet:transfer']),
+  ]);
   mount = (port?: EconomyWalletPort) =>
     createKernel({
       pool: db.pool,
@@ -502,4 +516,83 @@ test('signed wallet discovery pages native positions and pending-only assets wit
   await expect(nativeWallet.listBalances({ accountId: nativeSender, limit: 20 })).rejects.toMatchObject({
     code: 'platform_closed',
   });
+}, 90_000);
+
+test('a private Wallet opens an old receipt by transaction with current wallet admission', async () => {
+  const asset = 'receipt-credit';
+  const otherAsset = 'other-receipt-credit';
+  const operationId = crypto.randomUUID();
+  await addGrant(receiptOwner, grant);
+  await addGrant(receiptReader, grant);
+  for (const id of [asset, otherAsset])
+    expect(await ledger.provisionAsset({ id, scale: 0, transferable: true })).toMatchObject({ kind: 'ok' });
+  expect(
+    await ledger.issue({ accountId: receiptOwner, assetId: asset, amount: '10', operationId: 'receipt-opening' }),
+  ).toMatchObject({ kind: 'ok' });
+  expect(
+    await ledger.transfer({
+      accountId: receiptOwner,
+      recipientId: nativeReceiver,
+      assetId: asset,
+      amount: '7',
+      operationId,
+    }),
+  ).toMatchObject({ kind: 'ok' });
+  for (const [accountId, assetId] of [
+    [receiptReader, asset],
+    [receiptOwner, otherAsset],
+  ] as const) {
+    expect(await ledger.issue({ accountId, assetId, amount: '3', operationId: `other-${assetId}` })).toMatchObject({
+      kind: 'ok',
+    });
+  }
+
+  const history = `${walletsPath}/${asset}/statement`;
+  const get = (path: string, token: string = receiptOwnerToken) => request(path, token, undefined, nativeApp);
+  const first = await get(history);
+  expect(first.status).toBe(200);
+  const {
+    entries: [original],
+  } = await first.json();
+  expect(original).toMatchObject({ position: '2', operationId, kind: 'transfer', postedDelta: '-7' });
+  for (let index = 0; index < 25; index++) {
+    const bumped = await ledger.issue({
+      accountId: receiptOwner,
+      assetId: asset,
+      amount: '1',
+      operationId: `newer-${index}`,
+    });
+    expect(bumped.kind).toBe('ok');
+  }
+  const latest = await get(`${history}?limit=12`);
+  const { entries, next } = await latest.json();
+  expect(entries).toHaveLength(12);
+  expect(entries.some((entry: { operationId: string }) => entry.operationId === operationId)).toBe(false);
+  expect(next).toEqual('16');
+
+  const {
+    rows: [journal],
+  } = await db.admin.query<{ transactionId: string }>(
+    `SELECT transaction_id::text AS "transactionId" FROM economy.journal
+     WHERE book_id = $1 AND asset_id = $2 AND origin_id = $3 AND operation_id = $4`,
+    [bookId, asset, receiptOwner, operationId],
+  );
+  const transactionId = journal!.transactionId;
+  const href = `${history}/${transactionId}`;
+  const exact = await get(href);
+  expect(exact.status).toBe(200);
+  expect(exact.headers.get('cache-control')).toBe('private, no-store');
+  expect(await exact.json()).toEqual(original);
+  expect((await get(href, receiptReaderToken)).status).toBe(404);
+  expect((await get(`${walletsPath}/${otherAsset}/statement/${transactionId}`)).status).toBe(404);
+  expect((await get(`${history}/${operationId}`)).status).toBe(404);
+  expect((await get(href, receiptTransferOnlyToken)).status).toBe(403);
+  expect((await get(href, ordinaryToken)).status).toBe(403);
+  expect((await request(href, undefined, undefined, nativeApp)).status).toBe(403);
+
+  await db.admin.query(
+    `DELETE FROM access.resource_grant WHERE route = 0 AND resource_id = $1 AND subject_id = $2 AND action = 'gate:economy'`,
+    [GLOBAL_CONTEXT.id, receiptOwner],
+  );
+  expect((await get(href)).status).toBe(403);
 }, 90_000);

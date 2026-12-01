@@ -228,6 +228,23 @@ export function economyRoutes(app: ReturnType<typeof createApp>, deps: { pool: P
         });
       },
     )
+    .get(
+      '/v1/economy/wallets/:assetId/statement/:transactionId',
+      {
+        params: t.Object({ assetId, transactionId: t.String({ format: 'uuid' }) }, closed),
+        response: { 200: entry, ...failures() },
+        detail: detail('wallet.read_statement_entry', 'wallet:read'),
+      },
+      async (ctx) => {
+        ctx.set.headers['cache-control'] = 'private, no-store';
+        const accountId = await requireWalletOwner(deps.pool, ctx);
+        return ctx.admission.run('normal', ctx.job, async () => {
+          const value = valueOf(await port().readStatementEntry({ accountId, ...ctx.params }));
+          if (value === null) throw new ProblemError('not_found');
+          return value;
+        });
+      },
+    )
     .post(
       '/v1/economy/wallets/:assetId/transfers',
       {

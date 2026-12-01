@@ -8700,7 +8700,9 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     params: {
                         id: string;
                     };
-                    query: unknown;
+                    query: {
+                        includeRelatedCases?: "true";
+                    };
                     headers: unknown;
                     response: {
                         200: {
@@ -8712,6 +8714,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     canDismiss: boolean;
                                     canTakeDown: boolean;
                                 }>;
+                                relatedCases?: readonly import("./reports.ts").RelatedReportCase[];
                             }>;
                         };
                         400: Response | {
