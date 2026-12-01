@@ -2,28 +2,21 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { StudioFailure, StudioPort, StudioSelection } from './contract';
 import type { HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
 import { createPostDocumentPort } from './post-document-port';
 import { StudioWorkspace } from './workspace';
+import { workbenchCopy } from './workbench-copy';
 
 type ChapterRead =
   | { kind: 'loading' }
   | { kind: 'failed'; error: StudioFailure }
   | { kind: 'ready'; port: StudioPort; selection: StudioSelection };
 
-/** One observed occurrence authorizes asking the existing private Post port for one chapter head. */
-export function HostedChapterStudio({
-  chapter,
-  outline,
-  owner,
-  source,
-  csrfToken,
-  locale,
-  onBack,
-}: {
+type HostedChapterStudioProps = {
   chapter: EditableHostedChapter;
   outline: HostedDraftPointVisit;
   owner: HostedOwnedBook;
@@ -31,14 +24,37 @@ export function HostedChapterStudio({
   csrfToken: string;
   locale: Locale;
   onBack: () => void;
-}) {
+};
+
+/** One observed occurrence authorizes asking the existing private Post port for one chapter head. */
+export function HostedChapterStudio(props: HostedChapterStudioProps) {
+  return (
+    <AuthoringDepartureBoundary sessionBound={false} navigationMessages={workbenchCopy[props.locale].departure}>
+      <HostedChapterStudioVisit {...props} />
+    </AuthoringDepartureBoundary>
+  );
+}
+
+function HostedChapterStudioVisit({
+  chapter,
+  outline,
+  owner,
+  source,
+  csrfToken,
+  locale,
+  onBack,
+}: HostedChapterStudioProps) {
   const [read, setRead] = useState<ChapterRead>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [atRisk, setAtRisk] = useState(false);
   const back = useRef<HTMLButtonElement>(null);
   const state = useSyncExternalStore(outline.subscribe, outline.snapshot, outline.snapshot);
   const catalogueId = owner.item.catalogueId;
   const target = chapter.item.target;
+  const departure = useAuthoringDeparture(
+    false,
+    false,
+    JSON.stringify([catalogueId, chapter.revisionId, chapter.item.occurrenceId]),
+  );
   const options = { locale };
 
   useEffect(() => {
@@ -98,10 +114,9 @@ export function HostedChapterStudio({
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-4 px-4 py-6">
       <div className="studio-action-row">
-        <Button ref={back} type="button" variant="outline" disabled={atRisk} onClick={onBack}>
+        <Button ref={back} type="button" variant="outline" onClick={() => departure.requestNavigation(onBack)}>
           {m.studio_point_back_draft({}, options)}
         </Button>
-        {atRisk ? <p className="studio-help">{m.studio_workspace_switch_help({}, options)}</p> : null}
       </div>
       {read.kind === 'loading' ? <p role="status">{m.studio_workspace_opening({}, options)}</p> : null}
       {read.kind === 'failed' ? (
@@ -133,7 +148,6 @@ export function HostedChapterStudio({
             canPublish: false,
           }}
           port={read.port}
-          onDepartureRiskChange={setAtRisk}
         />
       ) : null}
     </div>

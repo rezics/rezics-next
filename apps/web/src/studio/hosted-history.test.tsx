@@ -14,15 +14,16 @@ import type {
 import { createHostedBookNative, hostedFailure } from './hosted-native';
 import { HostedHistoryVisit, type HostedHistoryBinding } from './hosted-history';
 import { m } from '../paraglide/messages.js';
-import { getLocale, locales, setLocale } from '../paraglide/runtime.js';
+import { getLocale, locales } from '../paraglide/runtime.js';
 import { installPostReadingDom } from '../../tests/post-reading-dom';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
+const { setAuthoringFixtureLocale } = await import('../../tests/helpers/authoring-mount');
 const { getByRole, queryByRole } = await import('@testing-library/dom');
 const { HostedHistoryDisclosure, HostedHistoryPanel } = await import('./hosted-history-view');
 afterAll(async () => {
-  setLocale('en', { reload: false });
+  setAuthoringFixtureLocale('en');
   await dom.restore();
 });
 
@@ -537,7 +538,7 @@ test.each(locales)(
   '%s: localized history and exact sparse inspection retain focus, addresses and read-only recovery',
   async (locale) => {
     const previous = getLocale();
-    setLocale(locale, { reload: false });
+    setAuthoringFixtureLocale(locale);
     const options = { locale };
     const saved = { ...release, createdAt: '2026-11-13T12:34:56.654321+08:00' };
     const title = m.studio_book_history_release_title({ revision: saved.revisionId }, options);
@@ -578,9 +579,12 @@ test.each(locales)(
     const nextOutline = spyOn(screen.visit, 'nextOutline');
     const retry = spyOn(screen.visit, 'retryOutline');
     const button = (name: string) => getByRole(host, 'button', { name }) as HTMLButtonElement;
-    const click = async (name: string) =>
+    const click = async (name: string, keyboard = true) =>
       act(async () => {
-        button(name).click();
+        const control = button(name);
+        control.focus();
+        if (keyboard) control.click();
+        else control.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, detail: 1 }));
         await Promise.all([inspect, next, nextOutline, retry].map((action) => action.mock.results.at(-1)?.value));
       });
     try {
@@ -591,6 +595,9 @@ test.each(locales)(
       expect(host.textContent).not.toContain(m.studio_book_history_empty({}, options));
       await click(m.studio_book_history_older({}, options));
       expect(historyCursors).toEqual([null, 'history+/=']);
+      expect(document.activeElement).toBe(
+        getByRole(host, 'heading', { name: m.studio_book_history_heading({}, options) }),
+      );
       expect(getByRole(host, 'list', { name: m.studio_book_history_list({}, options) })).toBeTruthy();
       expect(host.textContent).toContain(m.studio_book_history_current_draft({}, options));
       expect(host.textContent).toContain(m.studio_book_history_current_release({}, options));
@@ -635,7 +642,9 @@ test.each(locales)(
       expect(getByRole(host, 'alert').textContent).toContain(m.studio_book_history_outline_unavailable({}, options));
       expect(host.textContent).not.toContain('Raw API explanation');
       expect(host.textContent).not.toContain(label);
+      expect(document.activeElement).toBe(inspector);
       await click(m.studio_book_history_outline_retry({}, options));
+      expect(document.activeElement).toBe(inspector);
       expect(host.textContent).toContain(m.studio_book_history_outline_empty({}, options));
       expect(host.textContent).not.toContain(m.studio_book_history_release_empty({}, options));
       await click(m.studio_book_history_outline_next({}, options));
@@ -647,6 +656,8 @@ test.each(locales)(
       expect(
         queryByRole(host, 'region', { name: m.studio_book_history_inspector_title({ title }, options) }),
       ).toBeNull();
+      await click(m.studio_book_history_inspect_title({ title }, options), false);
+      expect(document.activeElement).toBe(trigger);
       await act(async () => screen.replace());
       expect(getByRole(host, 'alert').textContent).toBe(m.studio_book_history_ended({}, options));
       expect(host.textContent).not.toContain(saved.revisionId);
@@ -654,7 +665,7 @@ test.each(locales)(
       await act(async () => root.unmount());
       host.remove();
       screen.dispose();
-      setLocale(previous, { reload: false });
+      setAuthoringFixtureLocale(previous);
     }
   },
 );
