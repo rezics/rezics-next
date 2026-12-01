@@ -122,8 +122,10 @@ test('a dated external report and authorized replay leave the catalogue unchange
     [route, subject.id, proposed.revision],
   );
   expect(editor.rows).toEqual([{ principal_id: fixture.accounts.person }]);
+  await fixture.drain(subject.id);
   expect((await fixture.read(subject.id)).statements['schema:inLanguage']).toBeUndefined();
   await fixture.select(subject.id, proposed.candidate, 'schema:inLanguage', undefined, 'importer');
+  await fixture.drain(subject.id);
   expect((await fixture.read(subject.id)).statements['schema:inLanguage'][0].value.content).toBe('ja');
 
   await fixture.real.revoke(global, 'editor', 'statement:propose');
