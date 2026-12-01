@@ -333,21 +333,28 @@ describe('Storybook catalogue', () => {
     }
   }, 120_000);
 
-  test('finds Work Shelf by name in the composed catalogue and opens its shared example', async () => {
+  test('finds shared shelves by product name and opens Work Shelf in the composed catalogue', async () => {
     const ui = readIndex(resolve(output, 'ui/index.json')).entries;
     expect(ui['media-cover-card--row']).toMatchObject({ title: 'Media/Cover Card', name: 'Work Shelf' });
+    expect(ui['media-cover-card--fixed-shelf']).toMatchObject({ name: 'Fixed Work Shelf' });
     expect(ui['data-display-section-carousel--reading-shelf']).toMatchObject({
       title: 'Data Display/Work Shelf Carousel',
     });
+    expect(ui['data-display-shelf-table--editable']).toMatchObject({ title: 'Data Display/Shelves/Shelf Table' });
+    expect(ui['data-display-shelf-page--configurable']).toMatchObject({ title: 'Data Display/Shelves/Shelf Toolbar' });
 
     const page = await browser.newPage();
     try {
       await page.goto(`${server.url}index.html?path=/docs/${docsId('Overview')}`);
       const preview = page.frameLocator('#storybook-preview-iframe');
       await preview.getByRole('link', { name: 'Work Shelf', exact: true }).waitFor();
-      await page.getByPlaceholder('Find components').fill('Work Shelf');
+      const search = page.getByPlaceholder('Find components');
+      await search.fill('Shelf Toolbar');
+      await page.getByRole('option').filter({ hasText: 'Shelf Toolbar' }).first().waitFor();
+      await search.fill('Work Shelf');
+      await page.getByRole('option').filter({ hasText: 'Fixed Work Shelf' }).first().waitFor();
       await page.getByRole('option').filter({ hasText: 'Work Shelf Carousel' }).waitFor();
-      await page.getByRole('option').filter({ hasText: 'Cover Card' }).click();
+      await page.getByRole('option').and(page.locator('[data-id="media-cover-card--row"]')).click();
       await preview.getByRole('region', { name: 'Work shelf', exact: true }).waitFor();
     } finally {
       await page.close();

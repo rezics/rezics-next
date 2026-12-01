@@ -7,7 +7,8 @@ import { ShelfList, ShelfListRow } from './shelf-list.tsx';
 
 const entry = shelfEntries[0]!;
 const meta = {
-  title: 'Data Display/Shelves/List Row',
+  title: 'Data Display/Shelves/Shelf List Row',
+  id: 'data-display-shelves-list-row',
   component: ShelfListRow,
   tags: ['autodocs'],
   decorators: [withSurface],

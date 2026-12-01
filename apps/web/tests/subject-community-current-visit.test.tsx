@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
+import { m } from '../src/paraglide/messages.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 
@@ -163,9 +164,7 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
   };
   const retired = () => {
     expect(host.querySelector('[data-slot="community-current-context"]')).toBeNull();
-    expect(
-      host.querySelector('h3, [data-slot="review-citation"], [data-slot="community-reaction-summary"]'),
-    ).toBeNull();
+    expect(host.querySelector('h3, [data-slot="review-citation"], [data-slot="feed-action-bar"]')).toBeNull();
     expect(host.querySelector('[data-slot="community-activity"]')).toBeNull();
     expect(host.querySelector('[data-content-item-slot="actions"]')).toBeNull();
     expect(host.querySelector('[data-slot="retry"]')?.getAttribute('href')).toBe(href);
@@ -255,8 +254,10 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
     source++;
     await show();
     populated();
-    expect(host.querySelector('[data-slot="community-reaction-summary"]')).toBeNull();
     // An unavailable reaction baseline withholds reaction commands, independently of reply/watch advice.
+    expect(host.querySelector('[data-slot="feed-action-bar"] [role="status"]')?.textContent).toBe(
+      m.subject_reactions_unavailable(),
+    );
     expect(host.querySelector('[aria-label="Reactions"]') === null).toBe(true);
     expect(host.querySelector('a[href$="#reply"]') !== null).toBe(true);
     const late = origin;
