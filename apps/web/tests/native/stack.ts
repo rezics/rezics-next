@@ -174,6 +174,8 @@ export type NativeWebStackOptions = {
     webhookSecret: string;
     successUrl: string;
     cancelUrl: string;
+    /** Allow the disposable commerce fixture to advance the HTTP Kernel command clock. */
+    payoutClock?: boolean;
   };
   /** Bind Wallet and Spot reads and commands to this stack's disposable test book. */
   economy?: { bookId: string; node: string };
@@ -271,6 +273,7 @@ export type NativeWebStack = {
   request(url: string, persona?: string, headers?: Record<string, string>): Promise<Response>;
   credentials(persona: string): Promise<NativeCredentials>;
   advanceAuthClock(seconds: number): Promise<void>;
+  setCommercePayoutClock(at: string): Promise<void>;
   /** Flushes kernel requests made by the production Worker into this observer. */
   refreshKernelRequests(): Promise<void>;
   kernelRequests(): readonly NativeKernelRequest[];
@@ -1233,6 +1236,8 @@ async function startStack(): Promise<
         import('../../../../services/kernel/src/work/client.ts'),
       ]);
     const commerce = process.env.NATIVE_WEB_COMMERCE === '1' ? readCommerceConfig(process.env) : null;
+    const useCommercePayoutClock = commerce !== null && process.env.NATIVE_WEB_COMMERCE_PAYOUT_CLOCK === '1';
+    let commercePayoutTime: string | undefined;
     const economyBookId = process.env.NATIVE_WEB_ECONOMY_BOOK_ID;
     const economyNode = process.env.NATIVE_WEB_ECONOMY_NODE;
     const economy =
@@ -1368,6 +1373,10 @@ async function startStack(): Promise<
         composeLibraryDomain(library);
         kernel = createKernel({
           ...observedDependencies,
+          ...(useCommercePayoutClock && {
+            clock: () =>
+              commercePayoutTime === undefined ? (dependencies.clock ?? systemClock)() : new Date(commercePayoutTime),
+          }),
           requestDeadlineMs: 30_000,
           ...(enableContributionTrial && {
             contributionTrialView(deadline: number) {
@@ -1873,6 +1882,14 @@ async function startStack(): Promise<
       async advanceAuthClock(seconds) {
         advanceNativeAuthClock(seconds);
       },
+      async setCommercePayoutClock(at) {
+        if (!useCommercePayoutClock) throw new Error('The native Commerce payout clock is disabled');
+        const time = Date.parse(at);
+        if (!Number.isFinite(time) || new Date(time).toISOString() !== at) {
+          throw new Error('The native Commerce payout clock requires a canonical UTC instant');
+        }
+        commercePayoutTime = at;
+      },
       async enableAccountOperations() {
         const probe = await authHandler(
           new Request(`${auth.issuer}/account-operations/approve`, {
@@ -2078,6 +2095,7 @@ type HostCall = {
     | 'createAutomatedActor'
     | 'routeAuthPages'
     | 'advanceAuthClock'
+    | 'setCommercePayoutClock'
     | 'waitForWebsite'
     | 'restartWeb'
     | 'injectKernelFailureOnce'
@@ -2200,6 +2218,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_OBSERVE_ARCHIVE_PROGRESS: options.observeArchiveProgress ? '1' : undefined,
     WEB_VITE_CACHE_DIR: viteCache?.directory,
     NATIVE_WEB_COMMERCE: options.commerce ? '1' : '0',
+    NATIVE_WEB_COMMERCE_PAYOUT_CLOCK: options.commerce?.payoutClock ? '1' : undefined,
     NATIVE_WEB_ECONOMY_BOOK_ID: options.economy?.bookId,
     NATIVE_WEB_ECONOMY_NODE: options.economy?.node,
     NATIVE_WEB_SEMANTIC_FIRST_PUBLIC_EDITOR: options.semanticFirstPublicEditor ? '1' : '0',
@@ -2523,6 +2542,10 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
         lifecycle.assertOpen('advance native Auth clock');
         return call('advanceAuthClock', String(seconds)).then(() => undefined);
       },
+      async setCommercePayoutClock(at) {
+        lifecycle.assertOpen('set native Commerce payout clock');
+        await call('setCommercePayoutClock', at);
+      },
       async enableAccountOperations() {
         lifecycle.assertOpen('check native account-operation boundary');
         await call('enableAccountOperations');
@@ -2732,6 +2755,7 @@ if (process.env.NATIVE_WEB_STACK_HOST === '1' && process.send) {
           value = await stack.createAutomatedActor(input.operator, input.handle, input.authCookie);
         } else if (method === 'routeAuthPages') value = await stack.routeAuthPages(argument);
         else if (method === 'advanceAuthClock') await stack.advanceAuthClock(Number(argument));
+        else if (method === 'setCommercePayoutClock') await stack.setCommercePayoutClock(argument!);
         else if (method === 'injectKernelFailureOnce')
           stack.injectKernelFailureOnce(JSON.parse(argument!) as NativeKernelFailureInjection);
         else if (method === 'injectCreatedSubjectReadFailureOnce')
