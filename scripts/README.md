@@ -470,6 +470,12 @@ single-parent replay with byte-identical raw Git changes. The replay and the ori
 of the pinned `origin/dev` commit.
 Snapshot retirement preserves the original unknown result and local SSH identity.
 
+The same command can release a cancelled Git packing timeout with reviewed working-source coverage. An executor exit
+of 124 must come with the exact frozen-source notice, recorded packing error and wrapper exit 143, in order, before
+command launch. The controller must already confirm cancellation before command launch and verify remote cleanup.
+Use `reviewed-working` with the published source revision and a published change for every frozen overlay path,
+including captured untracked inputs. Retirement records the executor outcome and preserves the unknown native result.
+
 An artifact-free legacy slot take can use the same command with `sourceCoverage.kind: "reviewed-equivalent"`.
 The original null invocation field must accompany the exact slot watchdog diagnostic and verified physical cleanup.
 The prior caller receipt must match the exact frozen identity with empty declarations and outputs. The worktree must

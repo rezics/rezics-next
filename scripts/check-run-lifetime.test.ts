@@ -1662,8 +1662,7 @@ test('maintenance verifies clean replay with exact Web locale transitions', asyn
     writeFileSync(join(workspace, localePath), `${JSON.stringify(messages)}\n`);
   mkdirSync(join(candidate, 'apps/web/messages'), { recursive: true });
   writeCatalogue(candidate, { changed: 'old', removed: 'retired', independent: 'old context' });
-  for (let index = 0; index < 129; index++)
-    writeFileSync(join(candidate, `stable-${index}.txt`), 'unchanged\n');
+  for (let index = 0; index < 129; index++) writeFileSync(join(candidate, `stable-${index}.txt`), 'unchanged\n');
   git(candidate, ['add', '--all']);
   git(candidate, ['commit', '-m', 'register the catalogue and clean fixture files']);
   const base = git(candidate, ['rev-parse', 'HEAD']);
@@ -1703,7 +1702,8 @@ test('maintenance verifies clean replay with exact Web locale transitions', asyn
   if (observed.disposition !== 'physical-cleanup') throw new Error('expected the bound cleanup of the fixture');
   await acceptCheckRunPhysicalCleanup(invocationId, observed.observation, options);
 
-  const report = (publishedReplayBase: string) => maintainCheckRunSnapshots({ ...options, limit: 1, publishedReplayBase });
+  const report = (publishedReplayBase: string) =>
+    maintainCheckRunSnapshots({ ...options, limit: 1, publishedReplayBase });
   expect((await report(wrong)).items[0]).toMatchObject({
     disposition: 'retained',
     reason: 'check-run: published replay does not match the exact frozen commit sequence',
@@ -1712,7 +1712,10 @@ test('maintenance verifies clean replay with exact Web locale transitions', asyn
   git(published, ['commit', '--amend', '-am', 'replay the exact locale transition']);
   const replay = git(published, ['rev-parse', 'HEAD']);
   git(published, ['update-ref', 'refs/remotes/origin/dev', replay]);
-  expect((await report(replay)).items[0]).toMatchObject({ disposition: 'ready', releaseKind: 'cancelled-before-command' });
+  expect((await report(replay)).items[0]).toMatchObject({
+    disposition: 'ready',
+    releaseKind: 'cancelled-before-command',
+  });
   expect(existsSync(snapshot.workspace)).toBe(true);
 });
 
@@ -1809,6 +1812,7 @@ const historicalTransportScenarios = [
   'interrupted run',
   'interrupted SIGINT',
   'reviewed working',
+  'packing timeout',
   'slot take',
   'slot take with mismatched run',
 ] as const;
@@ -1820,10 +1824,11 @@ test.each(historicalTransportScenarios)(
 
 async function testHistoricalUploadRetirement(step: (typeof historicalTransportScenarios)[number]) {
   const earlierReplay = step === 'earlier replay';
-  const reviewedWorking = step === 'reviewed working';
+  const packingTimeout = step === 'packing timeout';
+  const reviewedWorking = step === 'reviewed working' || packingTimeout;
   const interruptedSigint = step === 'interrupted SIGINT';
   const cancellationSignal = interruptedSigint ? 2 : 15;
-  const cancelledRun = step === 'interrupted run' || interruptedSigint || reviewedWorking;
+  const cancelledRun = step === 'interrupted run' || interruptedSigint || step === 'reviewed working';
   const slotTake = step === 'slot take' || step === 'slot take with mismatched run';
   const root = fixtureRoot();
   const { candidate, sourceRevision: base } = gitCandidate(root);
@@ -1852,12 +1857,13 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
   git(candidate, ['add', 'unrelated.txt']);
   git(candidate, ['commit', '-m', 'unrelated published change']);
   const unrelated = git(candidate, ['rev-parse', 'HEAD']);
-  if ((cancelledRun && !reviewedWorking) || slotTake)
+  if ((cancelledRun && !reviewedWorking) || slotTake || packingTimeout)
     git(candidate, ['merge', '--no-ff', '-m', 'retain the exact frozen source', sourceRevision]);
   else git(candidate, ['cherry-pick', sourceRevision]);
   const commit = git(candidate, ['rev-parse', 'HEAD']);
   expect(commit).not.toBe(sourceRevision);
-  if (earlierReplay) git(candidate, ['merge', '--no-ff', '-m', 'publish original base after exact replay', originalBase]);
+  if (earlierReplay)
+    git(candidate, ['merge', '--no-ff', '-m', 'publish original base after exact replay', originalBase]);
   let wrongAuthoredCommit: string | undefined;
   if (reviewedWorking) {
     writeFileSync(join(candidate, 'source.txt'), 'independent change in the authored file\n');
@@ -1898,17 +1904,19 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     'interrupted run': '',
     'interrupted SIGINT': '',
     'reviewed working': '',
+    'packing timeout': 'check-git: native Git snapshot packing failed',
     'slot take': slotFailure,
     'slot take with mismatched run': slotFailure,
     watchdog: watchdogFailure,
   }[step];
   const prefix =
-    step === 'base lookup'
+    step === 'base lookup' || packingTimeout
       ? 'remote-check: connection 0.823 s on a\n'
       : cancelledRun
         ? 'remote-check: running on a\n'
         : '\r      3,599,248B   1%\r\n';
-  const transcript = `${prefix}check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n`;
+  const wrapperExit = packingTimeout ? 'error: script "test" exited with code 143\n' : '';
+  const transcript = `${prefix}check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${frozen.workspace} source-sha256=${frozen.sourceHash}\n${failure}\n${wrapperExit}`;
   await markCheckRunQueued(invocationId, nonce, options);
   if (cancelledRun) await beginCheckRunAllocation(invocationId, nonce, options);
   await allocateCheckRunPhysical(invocationId, nonce, physical.host, physical.run, options);
@@ -1923,9 +1931,12 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
       options,
       () => transportChild,
     );
-    await cancelCheckRunInvocation(invocationId, nonce, cancellationSignal, options);
   }
-  const before = await setCheckRunUnknown(invocationId, nonce, failure, options);
+  if (cancelledRun || packingTimeout) await cancelCheckRunInvocation(invocationId, nonce, cancellationSignal, options);
+  const before = await setCheckRunUnknown(invocationId, nonce, failure, {
+    ...options,
+    ...(packingTimeout ? { preCommandPhysical: physical } : {}),
+  });
   const observed = reconcileCheckRunPhysicalCleanup(
     physical,
     before,
@@ -1948,12 +1959,12 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
       threadId: randomUUID(),
       turnId: randomUUID(),
       itemId: `exec-${randomUUID()}`,
-      exitCode: interruptedSigint ? 130 : reviewedWorking ? 143 : 75,
+      exitCode: packingTimeout ? 124 : interruptedSigint ? 130 : reviewedWorking ? 143 : 75,
     },
     sourceCoverage: reviewedWorking
       ? {
           kind: 'reviewed-working',
-          commit,
+          commit: packingTimeout ? sourceRevision : commit,
           evidence: 'Authored change and working paths reviewed against published source.',
           working: [{ commit: published, paths: ['source.txt', addedFile] }],
         }
@@ -1996,9 +2007,15 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     );
   }
   expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, commit: unrelated } }).status).not.toBe(0);
-  if (step === 'base lookup' || slotTake) {
+  if (step === 'base lookup' || slotTake || packingTimeout) {
     const afterLaunch = `remote-check: running on a\n${transcript}`;
     expect(retire({ ...decision, uploadTranscriptSha256: digest(afterLaunch) }, afterLaunch).status).not.toBe(0);
+  }
+  if (packingTimeout) {
+    const incorrectHost = transcript.replace('connection 0.823 s on a', 'connection 0.823 s on b');
+    expect(retire({ ...decision, uploadTranscriptSha256: digest(incorrectHost) }, incorrectHost).status).not.toBe(0);
+    const incorrectExit = transcript.replace('exited with code 143', 'exited with code 0');
+    expect(retire({ ...decision, uploadTranscriptSha256: digest(incorrectExit) }, incorrectExit).status).not.toBe(0);
   }
   if (step === 'slot take with mismatched run') {
     const rejected = retire(decision);
@@ -2016,10 +2033,12 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, working: missing } }).stderr).toContain(
       'frozen working paths do not match the exact reviewed coverage',
     );
-    const unlinked = [{ commit: sourceRevision, paths: ['source.txt', addedFile] }];
-    expect(retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, working: unlinked } }).stderr).toContain(
-      'outside published dev history',
-    );
+    if (!packingTimeout) {
+      const unlinked = [{ commit: sourceRevision, paths: ['source.txt', addedFile] }];
+      expect(
+        retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, working: unlinked } }).stderr,
+      ).toContain('outside published dev history');
+    }
     const wrongPaths = [{ commit: unrelated, paths: ['source.txt', addedFile] }];
     expect(
       retire({ ...decision, sourceCoverage: { ...decision.sourceCoverage, working: wrongPaths } }).stderr,
@@ -2047,7 +2066,10 @@ async function testHistoricalUploadRetirement(step: (typeof historicalTransportS
     native: null,
     final: null,
     physicalCleanup: cleaned.physicalCleanup,
-    cancellation: cancelledRun ? { requested: true, signal: cancellationSignal } : { requested: false, signal: null },
+    cancellation:
+      cancelledRun || packingTimeout
+        ? { requested: true, signal: cancellationSignal }
+        : { requested: false, signal: null },
     historicalSnapshotRetirement: decision,
   });
   expect(retire(decision).status).toBe(0);
@@ -2095,7 +2117,10 @@ async function testUnproducedReturns(stage: 'base lookup' | 'pre-command cancell
   }
   const commit = git(published, ['rev-parse', 'HEAD']);
   if (interrupted)
-    writeFileSync(join(published, schema), `CREATE TABLE exact (id integer);\n${baseSchema}-- later published schema\n`);
+    writeFileSync(
+      join(published, schema),
+      `CREATE TABLE exact (id integer);\n${baseSchema}-- later published schema\n`,
+    );
   writeFileSync(join(published, openApi), '{"paths":{}}\n');
   writeFileSync(join(published, declaration), 'export type Current = string;\n');
   git(published, ['commit', '-am', 'publish authoritative generated closure']);
@@ -2129,7 +2154,8 @@ async function testUnproducedReturns(stage: 'base lookup' | 'pre-command cancell
     );
   }
   if (interrupted || cancelled) await cancelCheckRunInvocation(invocationId, nonce, 15, options);
-  const failure = interrupted || cancelled ? '' : 'remote-check: connection to a failed during base lookup before a result';
+  const failure =
+    interrupted || cancelled ? '' : 'remote-check: connection to a failed during base lookup before a result';
   const record = await setCheckRunUnknown(invocationId, nonce, failure, {
     ...options,
     ...(cancelled && { preCommandPhysical: physical }),
@@ -2836,30 +2862,33 @@ test.each([
   ['unknown', 'verified'],
   ['gone-or-replaced', 'changed'],
   ['gone-or-replaced', 'verified'],
-] as const)('exact cleanup with transport %s and source %s gates failed lifetime snapshot discard', async (identity, source) => {
-  const f = await failedSnapshotFixture(124, { remote: 'unknown', source });
-  const physical = f.record.physical!;
-  const receive = precommandCleanup();
-  const remote = { ...receive, ...physical, cleanup: { ...receive.cleanup, ...physical } };
-  const evidence = reconcileCheckRunPhysicalCleanup(physical, f.record, remote, identity);
-  if (evidence.disposition !== 'physical-cleanup') throw new Error('expected exact remote cleanup observation');
-  const observed = await acceptCheckRunPhysicalCleanup(f.record.invocationId, evidence.observation, f.options);
-  expect(observed.phase).toBe('unknown');
-  expect(observed.final).toEqual(f.final);
-  expect(observed.snapshotCustody).toBe('owned');
-  const discard = discardRegisteredCheckRunFailedSnapshot(f.record.invocationId, f.record.nonce, true, f.options);
-  if (identity !== 'gone-or-replaced') {
-    await expect(discard).rejects.toThrow('cleanup is unverified');
-    expect(existsSync(f.snapshot.workspace)).toBe(true);
-  } else {
-    const discarded = await discard;
-    expect(discarded.snapshotCustody).toBe('removed');
-    expect(discarded.phase).toBe('unknown');
-    expect(discarded.final).toEqual(f.final);
-    expect(discarded.native).toEqual(observed.native);
-    expect(existsSync(f.snapshot.workspace)).toBe(false);
-  }
-});
+] as const)(
+  'exact cleanup with transport %s and source %s gates failed lifetime snapshot discard',
+  async (identity, source) => {
+    const f = await failedSnapshotFixture(124, { remote: 'unknown', source });
+    const physical = f.record.physical!;
+    const receive = precommandCleanup();
+    const remote = { ...receive, ...physical, cleanup: { ...receive.cleanup, ...physical } };
+    const evidence = reconcileCheckRunPhysicalCleanup(physical, f.record, remote, identity);
+    if (evidence.disposition !== 'physical-cleanup') throw new Error('expected exact remote cleanup observation');
+    const observed = await acceptCheckRunPhysicalCleanup(f.record.invocationId, evidence.observation, f.options);
+    expect(observed.phase).toBe('unknown');
+    expect(observed.final).toEqual(f.final);
+    expect(observed.snapshotCustody).toBe('owned');
+    const discard = discardRegisteredCheckRunFailedSnapshot(f.record.invocationId, f.record.nonce, true, f.options);
+    if (identity !== 'gone-or-replaced') {
+      await expect(discard).rejects.toThrow('cleanup is unverified');
+      expect(existsSync(f.snapshot.workspace)).toBe(true);
+    } else {
+      const discarded = await discard;
+      expect(discarded.snapshotCustody).toBe('removed');
+      expect(discarded.phase).toBe('unknown');
+      expect(discarded.final).toEqual(f.final);
+      expect(discarded.native).toEqual(observed.native);
+      expect(existsSync(f.snapshot.workspace)).toBe(false);
+    }
+  },
+);
 
 test('failed snapshot removal failure retains exact ownership and can retry ordinary Git cleanup', async () => {
   const f = await failedSnapshotFixture();

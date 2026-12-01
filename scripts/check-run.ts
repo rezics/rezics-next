@@ -1341,21 +1341,24 @@ async function assertReviewedWorkingSnapshot(
     ancestor(commit, published)
       ? singleParent(workspace, commit, sourceReplayGitEnv)
       : undefined;
-  const base = singleParent(workspace, sourceRevision, sourceReplayGitEnv);
-  const reviewedBase = publishedParent(coverage.commit);
-  const originalPatch = base && stableSourcePatchId(workspace, base, sourceRevision);
-  if (
-    !base ||
-    !reviewedBase ||
-    !originalPatch ||
-    originalPatch !== stableSourcePatchId(workspace, reviewedBase, coverage.commit) ||
-    !ancestor(base, reviewedBase) ||
-    !sameSourcePaths(
-      changedSourcePaths(workspace, base, sourceRevision),
-      changedSourcePaths(workspace, reviewedBase, coverage.commit),
+  const exactPublished = coverage.commit === sourceRevision && ancestor(sourceRevision, published);
+  if (!exactPublished) {
+    const base = singleParent(workspace, sourceRevision, sourceReplayGitEnv);
+    const reviewedBase = publishedParent(coverage.commit);
+    const originalPatch = base && stableSourcePatchId(workspace, base, sourceRevision);
+    if (
+      !base ||
+      !reviewedBase ||
+      !originalPatch ||
+      originalPatch !== stableSourcePatchId(workspace, reviewedBase, coverage.commit) ||
+      !ancestor(base, reviewedBase) ||
+      !sameSourcePaths(
+        changedSourcePaths(workspace, base, sourceRevision),
+        changedSourcePaths(workspace, reviewedBase, coverage.commit),
+      )
     )
-  )
-    throw new CheckRunUnavailable('check-run: reviewed published commit does not match the authored patch and paths');
+      throw new CheckRunUnavailable('check-run: reviewed published commit does not match the authored patch and paths');
+  }
   if (
     record.binding.sourceMode === 'committed' ||
     git(workspace, ['rev-parse', `${sourceRevision}^{tree}`], sourceReplayGitEnv) !== indexTree
@@ -1644,7 +1647,9 @@ async function assertUnproducedReturnSnapshot(
           'check-run: selected source successor does not preserve the original authored paths',
         );
     }
-    const changedLocales = locales.filter((path) => !hasPublishedStagedPaths(workspace, sourceRevision, source, [path]));
+    const changedLocales = locales.filter(
+      (path) => !hasPublishedStagedPaths(workspace, sourceRevision, source, [path]),
+    );
     const inheritedSchemas = schemas.filter(
       (path) => nonLocales.includes(path) && !hasPublishedStagedPaths(workspace, sourceRevision, source, [path]),
     );

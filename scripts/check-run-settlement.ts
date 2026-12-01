@@ -281,7 +281,7 @@ export type CheckRunHistoricalSnapshotRetirement = {
   physical: CheckRunPhysicalIdentity;
   bindingSha256: string;
   sourceSha256: string;
-  executor: { threadId: string; turnId: string; itemId: string; exitCode: 75 | 129 | 130 | 143 };
+  executor: { threadId: string; turnId: string; itemId: string; exitCode: 75 | 124 | 129 | 130 | 143 };
   sourceCoverage:
     | {
         kind: 'exact-history' | 'exact-cherry-pick' | 'reviewed-staged' | 'reviewed-return-source';
@@ -556,6 +556,7 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
       ? undefined
       : boundedHash(item.cancelledRunTranscriptSha256, 'historical cancelled run transcript hash');
   const hasUnproducedReturns = item.unproducedReturns !== undefined;
+  const packingTimeout = uploadTranscriptSha256 !== undefined && exitCode === 124 && kind === 'reviewed-working';
   if (
     item.schema !== 1 ||
     typeof item.invocationId !== 'string' ||
@@ -577,11 +578,12 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
           (exitCode === 143 && (kind === 'reviewed-working' || kind === 'reviewed-return-source'))
         )
       : uploadTranscriptSha256
-        ? exitCode !== REMOTE_TRANSPORT_FAILURE ||
-          (kind !== 'exact-history' &&
-            kind !== 'exact-cherry-pick' &&
-            kind !== 'reviewed-return-source' &&
-            !reviewedEquivalent)
+        ? !packingTimeout &&
+          (exitCode !== REMOTE_TRANSPORT_FAILURE ||
+            (kind !== 'exact-history' &&
+              kind !== 'exact-cherry-pick' &&
+              kind !== 'reviewed-return-source' &&
+              !reviewedEquivalent))
         : (exitCode !== 129 &&
             exitCode !== 130 &&
             exitCode !== 143 &&
@@ -3330,6 +3332,7 @@ export function verifyHistoricalSnapshotRetirement(
   )
     throw new Error('check-run-settlement: historical retirement differs from the exact invocation or prior decision');
   const upload = decision.uploadTranscriptSha256 !== undefined;
+  const packingTimeout = upload && decision.executor.exitCode === 124;
   const preCommandCancellation =
     upload && decision.unproducedReturns !== undefined && record.cancelledBeforeCommand === true;
   if (
@@ -3348,11 +3351,13 @@ export function verifyHistoricalSnapshotRetirement(
   const reviewedEquivalent = decision.sourceCoverage.kind === 'reviewed-equivalent';
   const reviewedLegacySlot = reviewedEquivalent && upload;
   const reviewedCancellation = reviewedEquivalent && !reviewedLegacySlot;
-  const cleanupMatches = reviewedCancellation
+  const reviewedPreCommand = reviewedCancellation || packingTimeout;
+  const cleanupMatches = reviewedPreCommand
     ? checkRunSnapshotReleaseKind(record) === 'cancelled-before-command' &&
       cleanup?.remote.status === 'verified' &&
       cancellation.signal !== null &&
-      (decision.executor.exitCode === REMOTE_TRANSPORT_FAILURE ||
+      (packingTimeout ||
+        decision.executor.exitCode === REMOTE_TRANSPORT_FAILURE ||
         decision.executor.exitCode === 128 + cancellation.signal)
     : cancelledRun
       ? cancellation.requested &&
@@ -3376,7 +3381,7 @@ export function verifyHistoricalSnapshotRetirement(
     !record.candidateWorkspace ||
     !cleanupMatches ||
     !cleanup?.reconciliationTransportChildReaped ||
-    Boolean(record.cancelledBeforeCommand) !== (reviewedCancellation || preCommandCancellation) ||
+    Boolean(record.cancelledBeforeCommand) !== (reviewedPreCommand || preCommandCancellation) ||
     record.native ||
     record.final ||
     record.finalCustody ||
@@ -3479,6 +3484,19 @@ function historicalPreCommandTransportFailureMatches(
   const frozen = `check-run: physical terminality or cleanup is unknown; retaining frozen workspace=${record.snapshot.workspace} source-sha256=${decision.sourceSha256}`;
   const lines = output.filter(Boolean);
   const noCommandStart = !lines.some((line) => line.startsWith('remote-check: running on '));
+  if (decision.executor.exitCode === 124) {
+    const connection = /^remote-check: connection [0-9]+(?:\.[0-9]+)? s on (\S+)$/.exec(lines.at(-4) ?? '');
+    const wrapperExit = lines.at(-1) ?? '';
+    return (
+      noCommandStart &&
+      record.cancellation.signal === 15 &&
+      record.failure === 'check-git: native Git snapshot packing failed' &&
+      lines.at(-2) === record.failure &&
+      lines.at(-3) === frozen &&
+      connection?.[1] === decision.physical.host &&
+      /^error: script "[\w:-]+" exited with code 143$/.test(wrapperExit)
+    );
+  }
   if (preCommandCancellation) return record.failure === '' && lines.at(-1) === frozen && noCommandStart;
   const reaped =
     /^remote-check: connection to ([^ ]+) failed during workspace upload before a result; no-progress watchdog stopped and reaped the original local rsync child after [1-9][0-9]* ms without increasing transfer bytes \(last observed byte count: (?:none|[0-9]+)\)$/.exec(
@@ -3734,8 +3752,10 @@ async function main(): Promise<void> {
         'historical snapshot retirement decision',
       );
       const decision = validateHistoricalSnapshotRetirement(parseUniqueJson(bytes.toString('utf8')));
-      if (upload !== (decision.uploadTranscriptSha256 !== undefined) ||
-          cancelledRun !== (decision.cancelledRunTranscriptSha256 !== undefined))
+      if (
+        upload !== (decision.uploadTranscriptSha256 !== undefined) ||
+        cancelledRun !== (decision.cancelledRunTranscriptSha256 !== undefined)
+      )
         throw new Error('check-run-settlement: historical retirement evidence does not match the selected operation');
       const transcript = transcriptFile
         ? readPrivateFile(transcriptFile, CHECK_RUN_SETTLEMENT_MAX_BYTES, 'historical transport transcript')
