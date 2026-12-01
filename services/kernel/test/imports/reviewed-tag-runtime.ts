@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { createImportTransport } from '../../../importer/src/import-client.ts';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
-import { ShowcaseJournal } from '../../../importer/src/showcase-publication.ts';
-import { reviewReviewedTagProperty } from '../../../importer/src/showcase-tags.ts';
+import { createImportTransport } from '../../../importer/src/api/import-client.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
+import { ShowcaseJournal } from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
+import { reviewReviewedTagProperty } from '../../../importer/src/dev-fixtures/showcase/showcase-tags.ts';
 import { createSemanticDriver, type SemanticOutcomeDriver } from '../semantic/outcome-driver.ts';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
 

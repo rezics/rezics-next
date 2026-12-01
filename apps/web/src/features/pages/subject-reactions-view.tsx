@@ -1,5 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { ReadingDomainContext } from './reading-overview';
 import { PublicReactionRecovery } from './public-reaction-recovery';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
@@ -31,6 +33,7 @@ export function SubjectHeaderActions({
   publicRecovery,
   locale = 'en',
   children,
+  bookExtras,
 }: {
   id: string;
   reactions: SubjectReactions | null;
@@ -45,67 +48,84 @@ export function SubjectHeaderActions({
   publicRecovery?: { pending: boolean; retry(): void };
   locale?: string;
   children?: ReactNode;
+  bookExtras?: ReactNode;
 }) {
   const options = { locale: locales.find((item) => item === locale) ?? 'en' };
+  const literary = useContext(ReadingDomainContext) === 'book';
+  const secondary = (
+    <div className={`${actionRowClass} items-start`} data-slot="subject-header-actions">
+      <PublicReactionRecovery
+        key={JSON.stringify([id, locale])}
+        available={reactions !== null}
+        pending={publicRecovery?.pending ?? false}
+        retry={publicRecovery?.retry}
+        labels={{
+          group: m.subject_reaction_counts_group({}, options),
+          pending: m.subject_reaction_counts_pending({}, options),
+          unavailable: m.subject_reactions_unavailable({}, options),
+          retry: m.subject_reaction_counts_retry({}, options),
+        }}
+      >
+        {reactions && (
+          <ThreadReactions
+            counts={reactions.counts}
+            returnTo={returnTo}
+            signedIn={signedIn}
+            target={{ kind: 'subject', id }}
+            value={reactions.value}
+            personalReady={personalReady}
+            {...(reactionOrigin ? { reactionOrigin } : {})}
+            {...(onPersonalChange
+              ? { onMutation: (kind) => onPersonalChange(kind as SubjectReactionKind | null) }
+              : {})}
+          />
+        )}
+      </PublicReactionRecovery>
+      {reactionRecovery && (reactionRecovery.failed || reactionRecovery.pending) ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <p className="text-sm text-muted-foreground" role="status">
+            {reactionRecovery.pending ? m.subject_reaction_recovery_pending() : m.subject_reaction_recovery_failure()}
+          </p>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto min-h-6 whitespace-normal"
+            disabled={reactionRecovery.pending}
+            onClick={reactionRecovery.retry}
+          >
+            {m.subject_reaction_recovery_retry()}
+          </Button>
+        </div>
+      ) : null}
+      <FollowTargetControl targetId={id} />
+      {literary && bookExtras}
+      <div className="min-w-0 max-w-full">
+        <PostActions
+          target={{ kind: 'subject', id }}
+          verification={verification}
+          {...(coverReport && verification.sitekey ? { reportEntry: coverReport } : {})}
+        />
+      </div>
+    </div>
+  );
   return (
     <>
       <div className={`${actionRowClass} items-center`} data-slot="subject-library-actions">
+        {!literary && bookExtras}
         {children}
       </div>
-      <div className={`${actionRowClass} items-start`} data-slot="subject-header-actions">
-        <PublicReactionRecovery
-          key={JSON.stringify([id, locale])}
-          available={reactions !== null}
-          pending={publicRecovery?.pending ?? false}
-          retry={publicRecovery?.retry}
-          labels={{
-            group: m.subject_reaction_counts_group({}, options),
-            pending: m.subject_reaction_counts_pending({}, options),
-            unavailable: m.subject_reactions_unavailable({}, options),
-            retry: m.subject_reaction_counts_retry({}, options),
-          }}
-        >
-          {reactions && (
-            <ThreadReactions
-              counts={reactions.counts}
-              returnTo={returnTo}
-              signedIn={signedIn}
-              target={{ kind: 'subject', id }}
-              value={reactions.value}
-              personalReady={personalReady}
-              {...(reactionOrigin ? { reactionOrigin } : {})}
-              {...(onPersonalChange
-                ? { onMutation: (kind) => onPersonalChange(kind as SubjectReactionKind | null) }
-                : {})}
-            />
-          )}
-        </PublicReactionRecovery>
-        {reactionRecovery && (reactionRecovery.failed || reactionRecovery.pending) ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <p className="text-sm text-muted-foreground" role="status">
-              {reactionRecovery.pending ? m.subject_reaction_recovery_pending() : m.subject_reaction_recovery_failure()}
-            </p>
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="h-auto min-h-6 whitespace-normal"
-              disabled={reactionRecovery.pending}
-              onClick={reactionRecovery.retry}
-            >
-              {m.subject_reaction_recovery_retry()}
-            </Button>
-          </div>
-        ) : null}
-        <FollowTargetControl targetId={id} />
-        <div className="min-w-0 max-w-full">
-          <PostActions
-            target={{ kind: 'subject', id }}
-            verification={verification}
-            {...(coverReport && verification.sitekey ? { reportEntry: coverReport } : {})}
-          />
-        </div>
-      </div>
+      {literary ? (
+        <details className="group min-w-0">
+          <summary className="flex min-h-8 w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            {m.subject_book_more_actions({}, options)}
+            <ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180" />
+          </summary>
+          <div className="pt-2">{secondary}</div>
+        </details>
+      ) : (
+        secondary
+      )}
     </>
   );
 }

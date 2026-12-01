@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
 import type { Subject } from '../../../../specs/semantic-driver.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';

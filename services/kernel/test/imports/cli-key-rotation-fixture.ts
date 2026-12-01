@@ -11,9 +11,9 @@ import {
   createAccountTokenProvider,
   IMPORTER_SCOPES,
   CredentialDeniedError,
-} from '../../../importer/src/credentials.ts';
-import type { Importer } from '../../../importer/src/importer.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
+} from '../../../importer/src/api/credentials.ts';
+import type { Importer } from '../../../importer/src/runtime/importer.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { openApiRuntime } from './api-runtime.ts';

@@ -7,9 +7,9 @@ import { decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import type { BatchCommand, BatchWriteRequest } from '@rezics/definitions/bulk';
 import entity from '../../../../specs/fixtures/imports/wikidata/entity.json';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { IMPORTER_SCOPES } from '../../../importer/src/credentials.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
-import { applyStagingRetirementPlan } from '../../../importer/src/staging-retirement.ts';
+import { IMPORTER_SCOPES } from '../../../importer/src/api/credentials.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
+import { applyStagingRetirementPlan } from '../../../importer/src/ops/retention/staging-retirement.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { identitySupport } from './identity-fixture.ts';
 

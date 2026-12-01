@@ -5,9 +5,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { parsePreviewArgs, runPreviewCli } from '../src/preview-cli.ts';
-import { DumpPreview } from '../src/dump-preview.ts';
-import { readDump } from '../src/dumps.ts';
+import { parsePreviewArgs, runPreviewCli } from '../src/ops/planning/preview-cli.ts';
+import { DumpPreview } from '../src/ops/planning/dump-preview.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
 
 const fixture = (path: string) => new URL(`../../../specs/fixtures/imports/${path}`, import.meta.url);
 const noNetwork = (async () => {

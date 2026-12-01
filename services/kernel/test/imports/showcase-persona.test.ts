@@ -7,13 +7,13 @@ import {
   seedCrossMedia,
   crossMediaAliases,
   type CrossMediaSeedResult,
-} from '../../../importer/src/cross-media-seed.ts';
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import {
   ShowcaseJournal,
   captureShowcaseCommands,
   publishShowcase,
-} from '../../../importer/src/showcase-publication.ts';
-import { createPublicBulkClient, GLOBAL_CONTEXT } from '../../../importer/src/public-bulk-client.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
+import { createPublicBulkClient, GLOBAL_CONTEXT } from '../../../importer/src/api/public-bulk-client.ts';
 import {
   createDevelopmentShowcaseRequest,
   seedDevelopmentShowcase,

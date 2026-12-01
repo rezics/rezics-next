@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { fromPlainText } from '@rezics/document';
-import { createSourceRegistration } from '../../../../services/importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../../services/importer/src/providers/source-registry.ts';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { subjectHref } from '../../src/subject/subject-href.ts';

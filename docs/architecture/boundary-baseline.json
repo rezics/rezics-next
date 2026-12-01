@@ -322,32 +322,6 @@
         }
       ]
     },
-    "importer": {
-      "owner": "imports",
-      "reason": "pre-boundary code",
-      "violations": [
-        {
-          "rule": "rule 2",
-          "file": "services/importer/src/reviewed-catalogue.ts",
-          "edge": "value import \"../../../packages/definitions/src/reviewed-vocabulary.json\" #1 => packages/definitions/src/reviewed-vocabulary.json"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/importer/src/showcase-vndb-releases.ts",
-          "edge": "value import \"../../../packages/definitions/src/reviewed-vocabulary.json\" #1 => packages/definitions/src/reviewed-vocabulary.json"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/importer/src/source-classification.ts",
-          "edge": "value import \"../../kernel/src/rating/source-classification-contract.ts\" #1 => services/kernel/src/rating/source-classification-contract.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/importer/src/source-observation.ts",
-          "edge": "value import \"../../kernel/src/rating/source-provider.ts\" #1 => services/kernel/src/rating/source-provider.ts"
-        }
-      ]
-    },
     "kernel-access": {
       "owner": "accounts",
       "reason": "pre-boundary code",

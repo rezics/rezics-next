@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
-import { CAPTURE_SCAN_WINDOW, CaptureComparison } from '../src/capture-comparison.ts';
-import { RunStore, type Run, type SourceProjection } from '../src/run-store.ts';
+import { CAPTURE_SCAN_WINDOW, CaptureComparison } from '../src/ops/planning/capture-comparison.ts';
+import { RunStore, type Run, type SourceProjection } from '../src/runtime/run-store.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 

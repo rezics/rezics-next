@@ -8,7 +8,10 @@ const meta = {
   parameters: {
     layout: 'fullscreen',
     docs: {
-      description: { component: 'Global Search results for the exact Book type, using an illustrative fixture.' },
+      description: {
+        component:
+          'Global Search results for the exact Book type, with sourced public-domain classics and separate generated stress cases.',
+      },
     },
   },
 } satisfies Meta;

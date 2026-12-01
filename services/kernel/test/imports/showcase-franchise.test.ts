@@ -4,9 +4,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { planCrossMediaSeed, seedCrossMedia, type CrossMediaTables } from '../../../importer/src/cross-media-seed.ts';
-import { relationSlot } from '../../../importer/src/showcase-current-reads.ts';
-import { showcaseFranchiseSelection } from '../../../importer/src/showcase-franchise.ts';
+import {
+  planCrossMediaSeed,
+  seedCrossMedia,
+  type CrossMediaTables,
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { relationSlot } from '../../../importer/src/dev-fixtures/showcase/showcase-current-reads.ts';
+import { showcaseFranchiseSelection } from '../../../importer/src/dev-fixtures/showcase/showcase-franchise.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';

@@ -3,16 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BatchCommand, BatchWriteResult } from '@rezics/definitions/bulk';
-import { crossMediaAliases, type CrossMediaPort } from '../src/cross-media-seed.ts';
-import { createPublicBulkClient } from '../src/public-bulk-client.ts';
-import { showcaseDigest } from '../src/showcase-contract.ts';
-import type { CandidateRead } from '../src/showcase-current-reads.ts';
+import { crossMediaAliases, type CrossMediaPort } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient } from '../src/api/public-bulk-client.ts';
+import { showcaseDigest } from '../src/dev-fixtures/showcase/showcase-contract.ts';
+import type { CandidateRead } from '../src/dev-fixtures/showcase/showcase-current-reads.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
   type ShowcaseReviewPort,
-} from '../src/showcase-publication.ts';
+} from '../src/dev-fixtures/showcase/showcase-publication.ts';
 import { seedVndbPublicationFixture } from './showcase-vndb-publication-fixture.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
@@ -40,24 +40,23 @@ async function recoveryFixture() {
     accept?: (candidate: CandidateRead, body: AcceptBody, key: string) => void | Acceptance;
   } = { fenced: false };
   let publicationPhase: string | undefined;
-  const read = () =>
-    ({
-      subject: {
-        id: subjectId,
-        type: nativeType,
-        labels,
-        statements: Object.fromEntries(
-          [...adopted].map(([property, adoption]) => [
-            property,
-            adoption.selection.map(({ candidate, rank }) => ({
-              ...candidates.get(candidate)!.statement,
-              id: candidate,
-              rank,
-            })),
-          ]),
-        ),
-      },
-    });
+  const read = () => ({
+    subject: {
+      id: subjectId,
+      type: nativeType,
+      labels,
+      statements: Object.fromEntries(
+        [...adopted].map(([property, adoption]) => [
+          property,
+          adoption.selection.map(({ candidate, rank }) => ({
+            ...candidates.get(candidate)!.statement,
+            id: candidate,
+            rank,
+          })),
+        ]),
+      ),
+    },
+  });
   const metadata = sourceRecordMetadataFixture();
   const port = {
     async batch(request: { commands: readonly BatchCommand[] }): Promise<BatchWriteResult> {
@@ -113,8 +112,7 @@ async function recoveryFixture() {
     expect(names).toHaveLength(2);
     const target = names[0]!;
     const sibling = names[1]!;
-    for (const candidate of candidates.values())
-      if (candidate !== target) candidate.decision = 'accepted';
+    for (const candidate of candidates.values()) if (candidate !== target) candidate.decision = 'accepted';
     const editorial: Selection = [];
     const addEditorial = (rank: 'normal' | 'preferred') => {
       const id = randomUUID();
@@ -257,7 +255,9 @@ function expectRecovered(
   selection.sort((left, right) => left.candidate.localeCompare(right.candidate));
   expect(fixture.adopted.get('schema:name')?.selection).toEqual(selection);
   const names = publication.published[0]!.assertions.filter((assertion) => assertion.property === 'schema:name');
-  expect(names.map((assertion) => assertion.candidateId).sort()).toEqual([fixture.sibling.id, fixture.target.id].sort());
+  expect(names.map((assertion) => assertion.candidateId).sort()).toEqual(
+    [fixture.sibling.id, fixture.target.id].sort(),
+  );
   for (const assertion of names) {
     expect(assertion.adoption).toEqual({
       head: fixture.adopted.get('schema:name')!.head,

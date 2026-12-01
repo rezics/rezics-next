@@ -922,7 +922,7 @@ and optional subject-rank population; omitted figures or denominators remain abs
 stay compatible. This is a native encoding version, never a provider revision.
 
 The existing positive body and response accept optional `figures: SourceFigures`, exported by
-[source-figures.ts](source-figures.ts). `createSourceStatisticCommands({pool, routeKey, clock?})` still exports
+[source-figures.ts](source-figures.ts). The [shared observation contract](../../../../packages/definitions/src/source-statistic-observation.ts) owns the wire shape and digest used by Rating and Importer. `createSourceStatisticCommands({pool, routeKey, clock?})` still exports
 `write`, `writeCommand`, `clear`, and `read`; `SourceStatistic` is now an exported additive DTO. The mounted
 GET/PUT/clear routes, registered change event and default Kernel composition remain the same producer. The
 source schemas for existing `rating.source_statistics_get` and `rating.source_statistic_put` operations declare
@@ -1022,8 +1022,8 @@ before serializing. Unavailable tuple homes fail closed, without a stale-fact fa
 Clear checks tuple-home availability before/final publication but remains permitted behind a facts takedown.
 Committed responses concealed later retain `effect_status: not_applicable`, including receipt replay.
 
-The existing VNDB callers are `services/importer/src/import-client.ts` (`writeSourceStatistic`,
-`clearSourceStatistic`), bound by `services/importer/src/importer.ts` and `cli.ts`. Their ordinary newer same-record
+The existing VNDB callers are `services/importer/src/api/import-client.ts` (`writeSourceStatistic`,
+`clearSourceStatistic`), bound by `services/importer/src/runtime/importer.ts` and `cli.ts`. Their ordinary newer same-record
 writes retain wire compatibility; equal-date corrections and record rebinding now require the additive expectation.
 Imports owns that follow-on adapter/refresh integration, credential scope admission and licence decisions. No
 successful Bangumi import is inferred. The real typed client is regenerated through the Kernel compiler database.
@@ -1740,7 +1740,7 @@ before any authority or source lookup and never discovers classifications or ref
 interfaces, closed ingestion schemas, digest helpers and the maximum batch constant are actual exports.
 These producer methods also back the mounted source classification transport below. There is no public fence endpoint or new governed resource.
 
-The finite VNDB profile is defined in [source-classification-contract.ts](source-classification-contract.ts).
+The finite VNDB profile is defined in the [shared classification contract](../../../../packages/definitions/src/source-classification.ts).
 [VNDB's official Kana fields](https://api.vndb.org/kana#vn-fields) define tag confidence as the provider's
 `tags.rating`, greater than zero and at most three, and `tags.lie` as a boolean. Character `traits.lie` is also a
 boolean; character traits do not provide confidence. The admitted record/member pairs are `v…`/`g…` and

@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createImportTransport, ImportTransportError } from '../src/import-client.ts';
-import { createSeedDenialDiagnostics } from '../src/showcase-denial-diagnostics.ts';
+import { createImportTransport, ImportTransportError } from '../src/api/import-client.ts';
+import { createSeedDenialDiagnostics } from '../src/dev-fixtures/showcase/showcase-denial-diagnostics.ts';
 
 test('first native denial preserves exact problem bytes privately and remains a refusal', async () => {
   const root = await mkdtemp(join(tmpdir(), 'seed-denial-'));

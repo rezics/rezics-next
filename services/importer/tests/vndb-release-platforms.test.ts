@@ -11,14 +11,14 @@ import {
   vndbReleasePlatformSchemeUri,
   vndbReleasePlatformTaxonomy,
 } from '@rezics/conversion/support';
-import { CrossMediaDumpFiles } from '../src/cross-media-seed.ts';
+import { CrossMediaDumpFiles } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import {
   planVndbReleaseFidelity,
   readVndbReleaseBindings,
   type VndbReleaseBindingGroup,
-} from '../src/vndb-release-fidelity.ts';
+} from '../src/dev-fixtures/showcase/vndb/vndb-release-fidelity.ts';
 import { vndbReleasePortFixture } from './support/vndb-release.ts';
-import { importVndbReleaseFidelity } from '../src/selected-import.ts';
+import { importVndbReleaseFidelity } from '../src/dev-fixtures/seed/selected-import.ts';
 
 /** Authored COPY rows; they are not observations of a provider record. */
 async function authoredTables(

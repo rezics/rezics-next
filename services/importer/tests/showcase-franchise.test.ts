@@ -3,21 +3,30 @@ import { Database } from 'bun:sqlite';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import type { ReviewedSubjectRead } from '../src/import-client.ts';
-import { CrossMediaGraph, graphEdgeCommandKey, graphEdgeKey, graphEdgeSource } from '../src/cross-media-bindings.ts';
+import type { ReviewedSubjectRead } from '../src/api/import-client.ts';
+import {
+  CrossMediaGraph,
+  graphEdgeCommandKey,
+  graphEdgeKey,
+  graphEdgeSource,
+} from '../src/dev-fixtures/seed/cross-media-bindings.ts';
 import {
   planCrossMediaSeed,
   crossMediaAliases,
   currentWorkRelationEndpoint,
   type CrossMediaReading,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import {
   showcaseFranchiseAssertions,
   showcaseFranchiseFence,
   showcaseFranchiseSelection,
-} from '../src/showcase-franchise.ts';
-import { buildShowcaseManifest, showcaseDigest, type ShowcaseAcknowledgement } from '../src/showcase-manifest.ts';
+} from '../src/dev-fixtures/showcase/showcase-franchise.ts';
+import {
+  buildShowcaseManifest,
+  showcaseDigest,
+  type ShowcaseAcknowledgement,
+} from '../src/dev-fixtures/showcase/showcase-manifest.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const roots = { bangumi: [10380, 84148, 51], vndb: ['v2002', 'v4'], includeReleases: false };

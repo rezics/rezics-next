@@ -37,6 +37,7 @@ export declare const COMMAND_HISTORY_KINDS: Readonly<{
     'subject.batch_propose': 3025;
     'subject.batch_retract': 3026;
     'subject.terms': 3027;
+    'subject.report_source_update': 3028;
     'library.collection.publication.begin': 4001;
     'library.collection.publish-selected': 4002;
     'library.collection.publication.activate': 4003;

@@ -2,9 +2,9 @@ import { sourceObservationFixture, sourceRecordMetadataFixture } from './transpo
 import { expect, test } from 'bun:test';
 import type { SourceRecord } from '@rezics/conversion';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import type { ImportTransport } from '../src/import-contract.ts';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import type { ImportTransport } from '../src/api/import-contract.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 const subject = '00000000-0000-4000-8000-000000000101';
 function row(revision: number): SourceRecord {

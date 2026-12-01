@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/cross-media-entities';
 import { vndbPublicTagConceptUri, vndbPublicTagScheme } from '@rezics/conversion/support';
-import type { CrossMediaPort } from '../src/cross-media-seed.ts';
-import { ImportTransportError } from '../src/import-client.ts';
+import type { CrossMediaPort } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import {
   parseVndbCopyHeader,
@@ -15,9 +15,13 @@ import {
   projectVndbPublicTag,
   projectVndbPublicTagAssociation,
   VNDB_PUBLIC_TAG_COLUMNS,
-} from '../src/vndb-tables.ts';
-import { importVndbPublicTags } from '../src/selected-import.ts';
-import { parseAuthoredVndbCopy, planVndbPublicTags, readVndbPublicTagBindings } from '../src/vndb-public-tags.ts';
+} from '../src/providers/vndb/vndb-tables.ts';
+import { importVndbPublicTags } from '../src/dev-fixtures/seed/selected-import.ts';
+import {
+  parseAuthoredVndbCopy,
+  planVndbPublicTags,
+  readVndbPublicTagBindings,
+} from '../src/dev-fixtures/showcase/vndb/vndb-public-tags.ts';
 
 const tagsHeader = VNDB_PUBLIC_TAG_COLUMNS.tags.join('\t');
 const associationHeader = VNDB_PUBLIC_TAG_COLUMNS.tags_vn.join('\t');

@@ -4,17 +4,21 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { catalogueWalkRouteKey } from '../../../../scripts/walk-stack.ts';
-import { crossMediaAliases, emptyCrossMediaPlan, seedCrossMedia } from '../../../importer/src/cross-media-seed.ts';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
+import {
+  crossMediaAliases,
+  emptyCrossMediaPlan,
+  seedCrossMedia,
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
 import {
   publishReviewedPersonMerge,
   readCombinedPersonCredits,
-} from '../../../importer/src/showcase-person-identity.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-person-identity.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { readPersonMergeContinuation } from '../../scripts/read-person-merge-continuation.ts';

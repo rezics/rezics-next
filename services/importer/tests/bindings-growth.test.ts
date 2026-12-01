@@ -6,7 +6,7 @@ import type { BatchWriteResult } from '@rezics/definitions/bulk';
 import type { MediaImportAccepted, MediaImportRequest, MediaImportStatus } from '@rezics/definitions/media-import';
 import { countedSample, countedViolations, type CountedCheck } from '../../kernel/test/support/growth-counters.ts';
 
-import { RecordBindings, type Owner } from '../src/record-bindings.ts';
+import { RecordBindings, type Owner } from '../src/runtime/record-bindings.ts';
 import { createSqliteProbe, type SqliteEvidence } from './support/sqlite-growth.ts';
 
 type Sample = { scale: number; counted: ReturnType<typeof countedSample> };

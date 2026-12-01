@@ -4,7 +4,7 @@ import type { Dump, Source } from '../../../../specs/imports-api-driver.ts';
 import type { HttpResponse, Statement, Subject } from '../../../../specs/semantic-driver.ts';
 import { openApiRuntime } from './api-runtime.ts';
 import { openApiObserver } from './api-observer.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { createReleasedDiscoveryFixture, type ReleasedDiscoveryFixture } from '../support/released-discovery.ts';
 
 export { createReleasedDiscoveryFixture };

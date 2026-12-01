@@ -7,11 +7,15 @@ import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision as entityRevision } from '@rezics/conversion/cross-media-entities';
 import { vndbLimits } from '@rezics/conversion/vndb';
 import { sourceDigest } from '@rezics/conversion/support';
-import { CrossMediaGraph, graphEdgeIdentity, graphEdgeKey } from '../src/cross-media-bindings.ts';
-import { CrossMediaDumpFiles, crossMediaAliases, planCrossMediaSeed } from '../src/cross-media-seed.ts';
-import { vndbWorkLinkConverterRevision } from '../src/showcase-work-links.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { VNDB_PUBLIC_TAG_COLUMNS } from '../src/vndb-tables.ts';
+import { CrossMediaGraph, graphEdgeIdentity, graphEdgeKey } from '../src/dev-fixtures/seed/cross-media-bindings.ts';
+import {
+  CrossMediaDumpFiles,
+  crossMediaAliases,
+  planCrossMediaSeed,
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { vndbWorkLinkConverterRevision } from '../src/dev-fixtures/showcase/showcase-work-links.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { VNDB_PUBLIC_TAG_COLUMNS } from '../src/providers/vndb/vndb-tables.ts';
 
 const VNDB_DUMP_TABLES = [
   'anime',

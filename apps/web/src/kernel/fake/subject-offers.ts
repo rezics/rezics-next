@@ -1,5 +1,7 @@
 import type { SubjectOffer, SubjectOffersData } from '../../checkout/subject-offers';
 import type { FakeRoute } from '../fake-modules';
+import { isBookShowcase } from '../fixtures/book-showcase';
+import { isClassicBookSubject } from '../fixtures/classic-books';
 import offer from '../recorded/offer.json';
 import { fixedEditionTerms } from './entitlements';
 import { recordedStripeUnit } from './creator-offers';
@@ -54,12 +56,17 @@ export function subjectOffersStoryPage(state: SubjectPurchaseStoryState): Subjec
   };
 }
 
-// Explicit negative transport example: native discovery is delivered, but no current native page is recorded here.
+// The book showcase authors no offers. Other subjects retain the explicit negative transport example.
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: /^\/v1\/subjects\/[^/]+\/offers$/,
-    story: () => ({ status: 503, code: 'dependency_unavailable' }),
+    path: /^\/v1\/subjects\/([^/]+)\/offers$/,
+    story: ({ match, request }) => {
+      if (!isBookShowcase(match?.[1]) && !isClassicBookSubject(match?.[1]))
+        return { status: 503, code: 'dependency_unavailable' };
+      if (new URL(request.url).searchParams.has('cursor')) return { status: 400, code: 'invalid_cursor' };
+      return { status: 200, offers: [], next: null, projectionState: 'ready' };
+    },
     fixture: () => ({ status: 503, code: 'dependency_unavailable' }),
   },
 ];

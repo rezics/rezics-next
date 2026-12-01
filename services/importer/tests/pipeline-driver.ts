@@ -14,10 +14,10 @@ import type {
   PipelineRecord,
   PipelineReport,
 } from '../../../specs/imports-pipeline-driver.ts';
-import { Importer, type ImportMediaResolution, type ImporterOptions } from '../src/importer.ts';
-import { createImportTransport, type ImportTransportOptions } from '../src/import-client.ts';
-import { createMediaResolver } from '../src/media-resolver.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer, type ImportMediaResolution, type ImporterOptions } from '../src/runtime/importer.ts';
+import { createImportTransport, type ImportTransportOptions } from '../src/api/import-client.ts';
+import { createMediaResolver } from '../src/runtime/media-resolver.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 const fixture = JSON.parse(
   readFileSync(join(import.meta.dir, '../../../specs/fixtures/imports/bangumi/subject.json'), 'utf8'),

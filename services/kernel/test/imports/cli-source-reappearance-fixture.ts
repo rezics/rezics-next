@@ -8,8 +8,8 @@ import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { Statement, Subject } from '../../../../specs/semantic-driver.ts';
 import { runImportCli } from '../../../importer/src/cli.ts';
-import { ImportSession } from '../../../importer/src/import-session.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { ImportSession } from '../../../importer/src/runtime/import-session.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { openApiRuntime } from './api-runtime.ts';

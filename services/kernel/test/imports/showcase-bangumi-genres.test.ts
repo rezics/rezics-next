@@ -3,15 +3,19 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchStatement } from '@rezics/definitions/bulk';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
-import { emptyCrossMediaPlan, crossMediaAliases, seedCrossMedia } from '../../../importer/src/cross-media-seed.ts';
-import { createImportTransport } from '../../../importer/src/import-client.ts';
-import { seedReviewedCatalogue } from '../../../importer/src/reviewed-catalogue.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
+import {
+  emptyCrossMediaPlan,
+  crossMediaAliases,
+  seedCrossMedia,
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { createImportTransport } from '../../../importer/src/api/import-client.ts';
+import { seedReviewedCatalogue } from '../../../importer/src/ops/review/reviewed-catalogue.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { createReleasedDiscoveryFixture, type ReleasedDiscoveryFixture } from '../support/released-discovery.ts';
 import { fixtureFetch, valueContent } from './type-helpers.ts';

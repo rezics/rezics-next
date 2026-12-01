@@ -5,25 +5,34 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import type { ReviewedSubjectRead } from '../src/import-client.ts';
+import type { ReviewedSubjectRead } from '../src/api/import-client.ts';
 import {
   creditTypeConceptUri,
   creditTypeSchemeUri,
   vndbStaffCreditConverterRevision,
-} from '../src/vndb-staff-credits.ts';
-import { crossMediaAliases, planCrossMediaSeed, seedCrossMedia, type CrossMediaPort } from '../src/cross-media-seed.ts';
+} from '../src/dev-fixtures/showcase/vndb/vndb-staff-credits.ts';
+import {
+  crossMediaAliases,
+  planCrossMediaSeed,
+  seedCrossMedia,
+  type CrossMediaPort,
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import {
   journalVndbCreditReferences,
   prepareShowcaseVndbCreditVocabulary,
   planShowcaseVndbCredits,
   publishedShowcaseVndbCreditReferences,
-} from '../src/showcase-vndb-credits.ts';
-import { buildShowcaseManifest, showcaseDigest, type ShowcaseVocabularyRequirement } from '../src/showcase-manifest.ts';
+} from '../src/dev-fixtures/showcase/vndb/showcase-vndb-credits.ts';
+import {
+  buildShowcaseManifest,
+  showcaseDigest,
+  type ShowcaseVocabularyRequirement,
+} from '../src/dev-fixtures/showcase/showcase-manifest.ts';
 import {
   captureShowcaseCommands,
   ShowcaseJournal,
   type ShowcasePublicationResult,
-} from '../src/showcase-publication.ts';
+} from '../src/dev-fixtures/showcase/showcase-publication.ts';
 import {
   reviewedStatementFixture,
   reviewedSubjectReadbackFixture,

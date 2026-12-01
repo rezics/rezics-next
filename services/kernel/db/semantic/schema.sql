@@ -2399,6 +2399,24 @@ END; $$;
 
 
 --
+-- Name: capture_source_update_report_basis(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.capture_source_update_report_basis() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE basis_key bigint;
+BEGIN
+  INSERT INTO semantic.erasure_provenance(partition_no, transaction_id)
+  VALUES (NEW.partition_no, NEW.id)
+  RETURNING record_key INTO basis_key;
+  PERFORM semantic.capture_erasure_roles(NEW.partition_no, 'write_basis', basis_key, NEW.id);
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: capture_statement_disclosure_erasure(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -11763,6 +11781,24 @@ CREATE TABLE semantic.source_record (
 
 
 --
+-- Name: source_update_report; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.source_update_report (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    partition_no integer GENERATED ALWAYS AS ((route / 16)) STORED NOT NULL,
+    id uuid NOT NULL,
+    evidence_url text NOT NULL,
+    source_modified_on date NOT NULL,
+    recorded_at timestamp with time zone NOT NULL,
+    CONSTRAINT source_update_report_evidence_url_check CHECK (((char_length(evidence_url) >= 1) AND (char_length(evidence_url) <= 2048))),
+    CONSTRAINT source_update_report_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT source_update_report_source_modified_on_check CHECK (((source_modified_on >= '0001-01-01'::date) AND (source_modified_on <= '9999-12-31'::date)))
+);
+
+
+--
 -- Name: statement_disclosure; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -14206,6 +14242,14 @@ ALTER TABLE ONLY semantic.source_record
 
 
 --
+-- Name: source_update_report source_update_report_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.source_update_report
+    ADD CONSTRAINT source_update_report_pkey PRIMARY KEY (partition_no, id);
+
+
+--
 -- Name: statement_disclosure statement_disclosure_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -16005,6 +16049,13 @@ CREATE INDEX source_candidate_review_discovery_tuple ON semantic.source_candidat
 --
 
 CREATE INDEX source_record_tuple_point ON semantic.source_record USING hash (((((((route)::text || ':'::text) || source) || ':'::text) || external_id)));
+
+
+--
+-- Name: source_update_report_recent; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX source_update_report_recent ON semantic.source_update_report USING btree (route, subject_id, recorded_at DESC, id DESC);
 
 
 --
@@ -18429,6 +18480,13 @@ CREATE CONSTRAINT TRIGGER source_candidate_erasure_capture AFTER INSERT OR UPDAT
 
 
 --
+-- Name: source_update_report source_update_report_basis_capture; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER source_update_report_basis_capture AFTER INSERT ON semantic.source_update_report DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION semantic.capture_source_update_report_basis();
+
+
+--
 -- Name: statement_disclosure statement_disclosure_erasure_capture; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -20260,6 +20318,22 @@ ALTER TABLE ONLY semantic.search_selection_state
 
 ALTER TABLE ONLY semantic.source_candidate
     ADD CONSTRAINT source_candidate_route_subject_id_candidate_id_fkey FOREIGN KEY (route, subject_id, candidate_id) REFERENCES semantic.candidate(route, subject_id, candidate_id);
+
+
+--
+-- Name: source_update_report source_update_report_partition_no_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.source_update_report
+    ADD CONSTRAINT source_update_report_partition_no_id_fkey FOREIGN KEY (partition_no, id) REFERENCES editorial.write_basis(partition_no, transaction_id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: source_update_report source_update_report_route_subject_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.source_update_report
+    ADD CONSTRAINT source_update_report_route_subject_id_fkey FOREIGN KEY (route, subject_id) REFERENCES semantic.subject(route, subject_id) ON DELETE CASCADE;
 
 
 --

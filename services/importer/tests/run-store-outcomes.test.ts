@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { RecordRow } from '../src/record-store.ts';
-import { RunStore, type Run } from '../src/run-store.ts';
+import type { RecordRow } from '../src/runtime/record-store.ts';
+import { RunStore, type Run } from '../src/runtime/run-store.ts';
 
 // Run the entire immutable suite in a child, including its storage evidence tests.
 test('the complete durable run-state outcomes pass with production indexed storage', async () => {

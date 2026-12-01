@@ -42,7 +42,7 @@ export const Index: Story = {
 export const Home: Story = {};
 export const IndexBookReturn: Story = {
   tags: ['!dev', 'interaction'],
-  args: { path: 'works', search: 'q=harbours' },
+  args: { path: 'works', search: 'q=chamber' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const heading = (name: string) =>
@@ -51,22 +51,22 @@ export const IndexBookReturn: Story = {
       link.focus();
       await userEvent.keyboard('{Enter}');
     };
-    const title = 'The Quiet Harbours Atlas';
+    const title = 'Dream of the Red Chamber';
     const zonePath = `/${getLocale()}/zones/preview/books`;
     await heading('All Books');
     const book = canvas.getByRole('link', { name: title });
-    expect(book).toHaveAttribute('href', `${zonePath}/works/book/quiet-harbours?q=harbours`);
+    expect(book).toHaveAttribute('href', `${zonePath}/works/book/dream-of-the-red-chamber?q=chamber`);
     await follow(book);
     await heading(title);
 
     const back = canvas.getByRole('link', { name: 'Back to Books index' });
-    expect(back).toHaveAttribute('href', `${zonePath}/works?q=harbours#entry-work-quiet-harbours`);
+    expect(back).toHaveAttribute('href', `${zonePath}/works?q=chamber#entry-work-dream-of-the-red-chamber`);
     await follow(back);
     await heading('All Books');
-    expect(canvas.getByRole('searchbox', { name: 'Search' })).toHaveValue('harbours');
+    expect(canvas.getByRole('searchbox', { name: 'Search' })).toHaveValue('chamber');
     const returnedBook = canvas.getByRole('link', { name: title });
     const entry = returnedBook.closest('li');
-    expect(entry).toHaveAttribute('id', 'entry-work-quiet-harbours');
+    expect(entry).toHaveAttribute('id', 'entry-work-dream-of-the-red-chamber');
     await waitFor(() => expect(entry).toHaveFocus());
 
     const zone = within(canvas.getByRole('region', { name: 'Books Zone sample' }));
@@ -75,14 +75,14 @@ export const IndexBookReturn: Story = {
   },
 };
 export const SerialUpdates: Story = {
-  ...zonePreviewState('works/updates', 'Serial updates', '', 'Chapter 8 · The Last Ferry'),
+  ...zonePreviewState('works/updates', 'Explore the contents', '', '120 chapters in the Cheng–Jia edition'),
 };
-export const ShortReads: Story = { ...zonePreviewState('works/short', 'Read in one evening') };
+export const ShortReads: Story = { ...zonePreviewState('works/short', 'A chapter at a time') };
 export const ReadingGuide: Story = {
   ...zonePreviewState(
-    'guides/harbour',
-    'Where to start with the harbour stories',
+    'guides/read-classics',
+    'Explore the classics',
     '',
-    'Start with the harbour and its surveyor.',
+    'Follow the Jia household through its family relationships.',
   ),
 };

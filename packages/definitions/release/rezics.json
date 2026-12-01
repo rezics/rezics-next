@@ -776,6 +776,7 @@
         "rezics:summaryOf",
         "schema:abstract",
         "schema:author",
+        "schema:character",
         "schema:contributor",
         "schema:datePublished",
         "schema:genre",

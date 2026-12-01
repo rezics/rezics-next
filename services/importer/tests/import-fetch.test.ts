@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createImportFetch } from '../src/import-fetch.ts';
+import { createImportFetch } from '../src/api/import-fetch.ts';
 const origin = 'https://api.example.test';
 const body = JSON.stringify({
   commands: [{ op: 'create', key: 'stable-command-1', source: { source: 'bangumi', external_id: '1' } }],

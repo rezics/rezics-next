@@ -153,6 +153,22 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Read a literary work
 
+The Book header gives cover, title, creators and the aggregate rating a stable reading order. Library actions
+stay grouped. Sharing, reactions, following, reporting and footprint recording open from More actions.
+Aliases, citation export, synopsis evidence and correction stay available through their reading disclosures.
+The linked review post supplies its licence. The review preview and full list use the review itself for discovery.
+
+Contents shows published volumes and hosted Web catalogues for literary series. Manga uses volumes (collected
+books) and chapters (serialized installments, 話 in Japanese). A plain Book can browse its native parts and
+hosted Web publication. Each volume in an admitted inverse series membership links to its own Subject page.
+Expanding it reads the volume's public hosted catalogue and keeps the reader in the parent Contents view.
+The current released membership statement supplies the relationship, title admission and ordinal.
+
+Hosted Contents uses native discovery and child pages with the current reader. It keeps one 20-row window per
+expanded level and one open sibling per level. Each expansion or continuation loads one branch. Multiple
+available publications require a selection. A chapter link carries the exact occurrence and disclosed native
+Post, revision and digest. Multiple placements can share that chapter Post. Chapter bodies load when opened.
+
 The ordinary Subject page recognizes released `schema:Book`, `schema:BookSeries` and `bf:Instance` identities,
 including delivered descendants. Type names, multilingual terms and property labels come from the current native
 descriptor. A Book's actual directed series membership and supplied position remain attached to that statement;
@@ -167,7 +183,7 @@ Decision: Literary facts include the released work form, tag (`schema:keywords`)
 
 Decision: Generic Recipe and software-release templates have no Statements node; the overview projects those released facts from the current anonymous page so visible copy, sharing metadata and JSON-LD stay the same. Anonymous Game work overviews SSR admitted work facts from that same page; edition destinations stay the existing inverse window. SoftwareApplication pages overlay `schema:sameAs` and `schema:url`; Person and Organization keep their existing overviews. Route pages use that same current catalogue release so home TypeList selectors stay admitted.
 
-Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve the existing mounted route choices and supplied rating populations; absent results stay absent. Tab customization remains the existing Subject-shell TODO.
+Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga navigation gives Overview, Contents and Reviews primary positions when offered. Reach other views from More and their contextual links.
 
 Every supplied membership and Edition window is discoverable in native order within its detailed destination,
 labelled by its released property and direction. Contents retains one membership page; Editions retains one Edition

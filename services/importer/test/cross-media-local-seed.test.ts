@@ -6,7 +6,7 @@ import { developmentShowcaseSelection, runDevelopmentSeed } from '../../../scrip
 import { cacheDumpAsset } from '../../../scripts/datasets/fetch-dumps.ts';
 import * as walkMemory from '../../../scripts/walk-memory.ts';
 import { VNDB_LIMITS } from '../../kernel/src/library/list-import-vndb-parser.ts';
-import { normalizeCrossMediaSeedOrigin } from '../src/cross-media-seed.ts';
+import { normalizeCrossMediaSeedOrigin } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 
 test('downloads a pinned dump once, verifies it, and reuses its cache', async () => {
   const root = resolve(import.meta.dir, '../../..');

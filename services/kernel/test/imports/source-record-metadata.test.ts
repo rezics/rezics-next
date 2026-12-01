@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import type { SubjectRead } from '@rezics/client';
 import type { BatchWriteRequest } from '@rezics/definitions/bulk';
-import { Importer } from '../../../importer/src/importer.ts';
-import type { SourceRegistration } from '../../../importer/src/import-contract.ts';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { Importer } from '../../../importer/src/runtime/importer.ts';
+import type { SourceRegistration } from '../../../importer/src/api/import-contract.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { openProviderCli } from './provider-cli-native-fixture.ts';
 
 // Existing ordinary Auth/Access/CLI fixture, real native selected support and original receipts.
@@ -21,6 +21,7 @@ test('a real ordinary importer fills reviewed SourceRecords after validated inpu
   };
   const importer = new Importer({
     path: cli.state,
+    destination: { origin: cli.api },
     transport: {
       setSourceRecordMetadata: transport.setSourceRecordMetadata,
       readFence: (tuple) =>

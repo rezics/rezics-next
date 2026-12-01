@@ -5,12 +5,12 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BatchCommand, BatchStatement, BatchWriteResult } from '@rezics/definitions/bulk';
-import { ImportTransportError } from '../src/import-client.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { reviewedCatalogueReviewAttemptBound } from '../src/reviewed-catalogue-actions.ts';
-import { createReviewedCatalogueApplication } from '../src/reviewed-catalogue-application.ts';
-import { reviewedCatalogueSlot, type ReviewedCataloguePort } from '../src/reviewed-catalogue-contract.ts';
-import { releasedReviewedVocabulary } from '../src/reviewed-vocabulary-port.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { reviewedCatalogueReviewAttemptBound } from '../src/ops/review/reviewed-catalogue-actions.ts';
+import { createReviewedCatalogueApplication } from '../src/ops/review/reviewed-catalogue-application.ts';
+import { reviewedCatalogueSlot, type ReviewedCataloguePort } from '../src/ops/review/reviewed-catalogue-contract.ts';
+import { releasedReviewedVocabulary } from '../src/ops/review/reviewed-vocabulary-port.ts';
 import { reviewedStatementFixture, reviewedSubjectFixture } from './transport-driver.ts';
 
 type AcceptBody = Parameters<ReviewedCataloguePort['acceptReviewedCandidate']>[2];
@@ -506,9 +506,7 @@ test('a stale adoption followed by a lost response replays the saved normal sele
       async adoptReviewedCandidates(subject, body, key, signal) {
         attempts += 1;
         if (attempts === 1)
-          server.selectCurrent(subject, body.property, [
-            { candidate: body.selection[0]!.candidate, rank: 'normal' },
-          ]);
+          server.selectCurrent(subject, body.property, [{ candidate: body.selection[0]!.candidate, rank: 'normal' }]);
         const receipt = await server.port.adoptReviewedCandidates(subject, body, key, signal);
         if (attempts === 2) throw lost;
         return receipt;
@@ -540,9 +538,7 @@ test('a concurrent different editorial selection is preserved after a known stal
         return server.port.adoptReviewedCandidates(subject, body, key, signal);
       },
     };
-    await expect(application.seed({ path, port })).rejects.toThrow(
-      'Existing editorial selection must not be replaced',
-    );
+    await expect(application.seed({ path, port })).rejects.toThrow('Existing editorial selection must not be replaced');
     expect(server.calls.adopt).toHaveLength(1);
     expect(server.adoptReceipts.size).toBe(0);
     expect(server.candidates.get(editor!)!.rank).toBe('normal');

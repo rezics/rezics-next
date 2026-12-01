@@ -3,7 +3,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { checkBatchWrite, type BatchCommand } from '@rezics/definitions/bulk';
 import type { Release } from '@rezics/definitions';
 import { converter_revision, convertCrossMediaEntity, vndbCharacterQuantity } from '../src/cross-media-entities.ts';
-import { createSourceRegistration } from '../../../services/importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../services/importer/src/providers/source-registry.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000001';
 const centimeter = 'http://www.wikidata.org/entity/Q174728';

@@ -11,18 +11,18 @@ import {
   planCrossMediaSeed,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import {
   parseVndbCharacterProfileReferences,
   prepareShowcaseVndbCharacterProfileVocabulary,
   readShowcaseVndbCharacterProfileVocabulary,
   readVndbCharacterProfileBindings,
   vndbCharacterBloodTypeConceptUri,
-} from '../src/vndb-character-profile.ts';
+} from '../src/dev-fixtures/showcase/vndb/vndb-character-profile.ts';
 
-import { captureShowcaseCommands, ShowcaseJournal } from '../src/showcase-publication.ts';
+import { captureShowcaseCommands, ShowcaseJournal } from '../src/dev-fixtures/showcase/showcase-publication.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { seedShowcaseVndbReleases } from '../src/selected-import.ts';
+import { seedShowcaseVndbReleases } from '../src/dev-fixtures/seed/selected-import.ts';
 
 const charsHeader =
   'id\timage\tbloodt\tcup_size\tsex\tspoil_sex\tgender\tspoil_gender\tmain\tmain_spoil\ts_bust\ts_waist\ts_hip\tbirthday\theight\tweight\tage\tdescription';

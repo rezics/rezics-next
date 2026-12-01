@@ -669,7 +669,8 @@
         "kernel-search",
         "kernel-semantic",
         "kernel-rating-application",
-        "kernel-semantic-contract"
+        "kernel-semantic-contract",
+        "source-rating-contract"
       ],
       "capabilities": ["rating"],
       "postgresPaths": ["services/kernel/src/rating/**"]
@@ -1328,14 +1329,14 @@
       "kind": "adapter",
       "owner": "imports",
       "paths": ["services/importer/src/**"],
-      "publicEntries": [],
+      "publicEntries": ["@rezics/importer/on-demand"],
       "allowedDependencies": [
         "client",
         "conversion",
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
-        "kernel-rating"
+        "source-rating-contract"
       ],
       "capabilities": ["imports"]
     },
@@ -2177,6 +2178,21 @@
       "capabilities": ["search-composition"]
     },
     {
+      "id": "source-rating-contract",
+      "kind": "contract",
+      "owner": "content",
+      "paths": [
+        "packages/definitions/src/source-classification.ts",
+        "packages/definitions/src/source-statistic-observation.ts"
+      ],
+      "publicEntries": [
+        "@rezics/definitions/source-classification",
+        "@rezics/definitions/source-statistic-observation"
+      ],
+      "allowedDependencies": [],
+      "capabilities": ["source-rating-contract"]
+    },
+    {
       "id": "definitions",
       "kind": "contract",
       "owner": "semantic",
@@ -2200,6 +2216,8 @@
         "packages/definitions/src/pattern-safety.ts",
         "packages/definitions/src/extension.ts",
         "packages/definitions/src/import-document.ts",
+        "packages/definitions/src/source-classification.ts",
+        "packages/definitions/src/source-statistic-observation.ts",
         "packages/definitions/src/compiler/application.ts",
         "packages/definitions/src/compiler/catalogue-compile.ts",
         "packages/definitions/src/compiler/catalogue-artifacts.ts",
@@ -2369,6 +2387,7 @@
         "bounds",
         "composition",
         "definitions",
+        "source-rating-contract",
         "definitions-compiler",
         "definitions-compiler-adapter",
         "document",

@@ -17,6 +17,7 @@ import { GLOBAL, QUESTION } from '../../ratings/question-ids';
 import { PUBLIC_RATING_SCALE } from '../../ratings/question-contract';
 import {
   bookReviewMembers,
+  classicCatalogueBooks,
   mediaReviewMembers,
   reviewArchiveBooks,
   reviewBooks,
@@ -212,7 +213,8 @@ type SearchInput = {
 type CatalogueHit = Extract<DiscoveryHit, { summary: { kind: 'subject' } }>;
 function searchEntries(input: SearchInput) {
   const large = activeBookList === 'large' ? reviewArchiveBooks : [];
-  let entries = [...reviewBooks, ...reviewLiterary, ...large].filter((entry) => matches(entry, input.filter));
+  const catalogue = activeBookList === 'ready' ? classicCatalogueBooks : [...reviewBooks, ...reviewLiterary, ...large];
+  let entries = catalogue.filter((entry) => matches(entry, input.filter));
   if (input.text?.trim()) {
     const text = input.text.trim().toLocaleLowerCase();
     entries = entries.filter((entry) =>
@@ -221,7 +223,8 @@ function searchEntries(input: SearchInput) {
       ),
     );
   }
-  if (input.sort === 'rating') entries.sort((a, b) => rating(b).score - rating(a).score || a.id.localeCompare(b.id));
+  if (input.sort === 'rating' && activeBookList !== 'ready')
+    entries.sort((a, b) => rating(b).score - rating(a).score || a.id.localeCompare(b.id));
   return entries;
 }
 function directoryAnswer(input: SearchInput) {
@@ -351,7 +354,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       labels: entry.labels,
       descriptions: entry.description ? { en: entry.description } : {},
       facts: reviewFacts(entry),
-      figure: rating(entry),
+      ...(activeBookList === 'ready' ? {} : { figure: rating(entry) }),
       listPresentation: definitions.release.types[entry.type].listPresentation as NonNullable<
         CatalogueHit['listPresentation']
       >,

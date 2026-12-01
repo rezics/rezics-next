@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { converter_revision, convertCrossMediaEntity } from '@rezics/conversion/cross-media-entities';
 import { VNDB_DUMP_TABLES } from '../../../scripts/datasets/fetch-dumps.ts';
-import { CrossMediaDumpFiles, planCrossMediaSeed, type CrossMediaTables } from '../src/cross-media-seed.ts';
+import {
+  CrossMediaDumpFiles,
+  planCrossMediaSeed,
+  type CrossMediaTables,
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 
 function familyTables(extra: Record<string, Record<string, unknown>[]> = {}): CrossMediaTables {
   const rows: Record<string, Record<string, unknown>[]> = {

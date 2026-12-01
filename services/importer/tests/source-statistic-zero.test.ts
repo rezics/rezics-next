@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import type { SourceRecord } from '@rezics/conversion';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { convertVndb } from '@rezics/conversion/vndb';
-import { Importer } from '../src/importer.ts';
-import { createImportTransport } from '../src/import-client.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createImportTransport } from '../src/api/import-client.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 const subject = '00000000-0000-4000-8000-000000000101';
 const registration = createSourceRegistration('vndb', { sourceSnapshotAsOf: '2026-10-25' });

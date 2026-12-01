@@ -74,14 +74,15 @@ function countPoint(target: object, onCall: (name: string) => void, name: string
     get(target, key, receiver) {
       const value = Reflect.get(target, key, receiver);
       if (typeof value !== 'function') return value;
+      // The generated client interprets properties on callable proxies as route segments.
       if (countedMethods.has(String(key))) {
         return (...args: unknown[]) => {
           onCall(`${name}.${String(key)}`);
-          return value.apply(target, args);
+          return Reflect.apply(value, target, args);
         };
       }
       return (...args: unknown[]) => {
-        const result = value.apply(target, args);
+        const result = Reflect.apply(value, target, args);
         return result && typeof result === 'object' ? countPoint(result as object, onCall, name) : result;
       };
     },

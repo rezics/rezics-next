@@ -13,7 +13,7 @@ import {
   type MediaImportStatus,
 } from '@rezics/definitions/media-import';
 import { convertBangumi } from '../packages/conversion/src/bangumi.ts';
-import { RecordBindings, type Owner } from '../services/importer/src/record-bindings.ts';
+import { RecordBindings, type Owner } from '../services/importer/src/runtime/record-bindings.ts';
 import { createSqliteProbe } from '../services/importer/tests/support/sqlite-growth.ts';
 import { assertGrowth, type GrowthSample } from '../services/kernel/test/support/growth-bound.ts';
 import {

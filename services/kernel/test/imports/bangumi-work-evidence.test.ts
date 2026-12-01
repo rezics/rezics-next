@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { createSourceRegistration } from '../../../importer/src/source-registry.ts';
+import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openProviderCli, type Candidate } from './provider-cli-native-fixture.ts';
 import { valueContent } from './type-helpers.ts';

@@ -6,11 +6,14 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { DEFAULT_DECODED_DUMP_BYTES } from '../src/compressed-dump.ts';
-import { Importer } from '../src/importer.ts';
-import { admitOpenLibraryDumpSet } from '../src/open-library-dump-set.ts';
-import { fingerprintOpenLibraryDumpSet, readOpenLibraryDumpSet } from '../src/open-library-dump-set-records.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { DEFAULT_DECODED_DUMP_BYTES } from '../src/providers/dumps/compressed-dump.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { admitOpenLibraryDumpSet } from '../src/providers/open-library/open-library-dump-set.ts';
+import {
+  fingerprintOpenLibraryDumpSet,
+  readOpenLibraryDumpSet,
+} from '../src/providers/open-library/open-library-dump-set-records.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import {
   STAGING_DECODER_DUMP_SET_ID,
   STAGING_DECODER_GZIP_ID,
@@ -23,7 +26,7 @@ import {
   extendPrefixDigest,
   identitiesMatch,
   resumeStagingInvocation,
-} from '../src/staging-checkpoint.ts';
+} from '../src/runtime/staging-checkpoint.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import workSource from '../../../specs/fixtures/imports/open-library/work.json';
 import editionSource from '../../../specs/fixtures/imports/open-library/edition.json';

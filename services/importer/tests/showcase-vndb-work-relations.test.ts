@@ -4,19 +4,19 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { vndbLimits } from '@rezics/conversion/vndb';
-import type { ReviewedSubjectRead } from '../src/import-client.ts';
+import type { ReviewedSubjectRead } from '../src/api/import-client.ts';
 import {
   buildVndbWorkRelationOutcomes,
   crossMediaAliases,
   planCrossMediaSeed,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import {
   CrossMediaGraph,
   graphEdgeCommandKey,
   graphEdgeSource,
   type GraphEdgeEvidence,
-} from '../src/cross-media-bindings.ts';
+} from '../src/dev-fixtures/seed/cross-media-bindings.ts';
 
 const uuid = (tail: string) => `00000000-0000-4000-8000-${tail.padStart(12, '0')}`;
 const reading = (externalId: string, id: string) => ({

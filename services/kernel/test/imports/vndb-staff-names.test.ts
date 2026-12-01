@@ -4,7 +4,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { converter_revision } from '../../../../packages/conversion/src/cross-media-entities.ts';
-import { planCrossMediaSeed, seedCrossMedia, crossMediaAliases } from '../../../importer/src/cross-media-seed.ts';
+import {
+  planCrossMediaSeed,
+  seedCrossMedia,
+  crossMediaAliases,
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';

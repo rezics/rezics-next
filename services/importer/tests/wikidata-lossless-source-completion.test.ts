@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { converter_revision } from '@rezics/conversion/wikidata';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { checkStatementInput } from '@rezics/definitions/validate';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { readDump } from '../src/dumps.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
 import { birth, height, losslessRecord, claim, zeroDate } from './wikidata-lossless-fixture.ts';
 
 test('production JSONL registration carries complete released values and withholds unsupported neighbours', async () => {

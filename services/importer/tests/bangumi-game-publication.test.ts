@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/bangumi';
-import { Importer } from '../src/importer.ts';
+import { Importer } from '../src/runtime/importer.ts';
 import {
   crossMediaAliases,
   emptyCrossMediaPlan,
   seedCrossMedia,
   type CrossMediaPort,
-} from '../src/cross-media-seed.ts';
-import { createSourceRegistration, crossMediaBangumiRevision } from '../src/source-registry.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { createSourceRegistration, crossMediaBangumiRevision } from '../src/providers/source-registry.ts';
 import { reviewedSubjectReadbackFixture, sourceRecordMetadataFixture } from './transport-driver.ts';
 
 const gregorian = 'http://www.wikidata.org/entity/Q1985727';

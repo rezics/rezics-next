@@ -11,8 +11,8 @@ import {
   seedCrossMedia,
   type CrossMediaPort,
   type CrossMediaTables,
-} from '../src/cross-media-seed.ts';
-import { crossMediaBangumiRevision, createSourceRegistration } from '../src/source-registry.ts';
+} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { crossMediaBangumiRevision, createSourceRegistration } from '../src/providers/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 const gameId = '990321';

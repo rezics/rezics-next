@@ -4,11 +4,11 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
-import { readDump } from '../src/dumps.ts';
-import { IMPORTER_SCOPES } from '../src/credentials.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
+import { IMPORTER_SCOPES } from '../src/api/credentials.ts';
 import { runImportCli } from '../src/cli.ts';
 import { converter_revision as bangumiRevision } from '@rezics/conversion/bangumi';
-import { crossMediaBangumiRevision } from '../src/source-registry.ts';
+import { crossMediaBangumiRevision } from '../src/providers/source-registry.ts';
 
 const origin = 'http://127.0.0.1:43179';
 const auth = 'https://auth.importer.test';
@@ -74,9 +74,14 @@ test.each(['bangumi', 'bangumi_cross_media'])(
               type: id === schemeId ? 'skos:ConceptScheme' : 'skos:Concept',
               statements: {
                 'schema:url': [
-                  { rank: 'normal', value: { type: 'value', content: id === schemeId ? schemeUri : `${schemeUri}/mangaka` } },
+                  {
+                    rank: 'normal',
+                    value: { type: 'value', content: id === schemeId ? schemeUri : `${schemeUri}/mangaka` },
+                  },
                 ],
-                ...(id === schemeId ? {} : { 'skos:inScheme': [{ rank: 'normal', value: { type: 'value', content: schemeId } }] }),
+                ...(id === schemeId
+                  ? {}
+                  : { 'skos:inScheme': [{ rank: 'normal', value: { type: 'value', content: schemeId } }] }),
               },
             },
           });

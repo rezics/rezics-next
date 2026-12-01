@@ -26,8 +26,13 @@ function previewThreads(region: CommunityRegion | undefined) {
 export function ReadingCommunity({
   community,
   queryKey,
+  withoutReviews = false,
   ...navigation
-}: ViewNavigation & { community?: SubjectCommunity | undefined; queryKey?: readonly unknown[] | undefined }) {
+}: ViewNavigation & {
+  community?: SubjectCommunity | undefined;
+  queryKey?: readonly unknown[] | undefined;
+  withoutReviews?: boolean;
+}) {
   const { tabs, labels, locale } = navigation;
   const heading = useId();
   const descriptor = JSON.stringify([navigation.base, navigation.realm, locale, community?.contextId, community?.now]);
@@ -38,6 +43,7 @@ export function ReadingCommunity({
     queryKey: queryKey ?? community?.queryKey,
   });
   const links = destinations.flatMap((destination) => {
+    if (withoutReviews && destination.view === 'reviews') return [];
     const tab = tabs.find(({ view }) => view === destination.view);
     if (!tab) return [];
     const region =

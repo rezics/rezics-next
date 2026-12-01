@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./on-demand": "./src/on-demand/index.ts"
+  },
   "scripts": {
     "check": "bun check --no-script -p tsconfig.json && bun test",
     "typecheck": "bun check --no-script -p tsconfig.json"

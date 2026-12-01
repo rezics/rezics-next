@@ -1,6 +1,6 @@
-import * as production from '../services/importer/src/import-fetch';
+import * as production from '../services/importer/src/api/import-fetch';
 
-/** Adapter signature in services/importer/src/import-fetch.ts.
+/** Adapter signature in services/importer/src/api/import-fetch.ts.
  * All optional limits are safe integers: byte/wait limits >=0, deadline >=1,
  * attempts >=1. Defaults equal the exported hard ceilings below except attempts
  * (default 3). Configuration can only lower a ceiling. Bulk's 64KiB wrapper

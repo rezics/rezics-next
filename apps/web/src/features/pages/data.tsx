@@ -1,4 +1,5 @@
 import { ReadingDomainContext } from './reading-overview';
+import { cn } from '@rezics/ui/utils';
 import { WorkRatingHeadline } from './work-rating-headline';
 import { ReadingDate } from './reading-date';
 import { Members } from './member-list';
@@ -124,6 +125,7 @@ type Options = {
   labels: ValueLabels;
   overview?: boolean;
   naturalDates?: boolean;
+  literaryOverview?: boolean;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
 };
@@ -312,29 +314,50 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     />
   );
   const facts = [options.frame.typeLabel, date].filter(Boolean);
+  const literary = options.literaryOverview && options.subject === subject.id;
   return (
     <div
       id="subject-identity"
       data-slot="subject-header"
-      className="min-w-0 space-y-4 in-data-[density=compact]:space-y-3"
+      className={cn(
+        'min-w-0 space-y-4 in-data-[density=compact]:space-y-3',
+        literary && 'rounded-xl border border-border/70 bg-muted/35 p-4 sm:p-7 lg:p-9',
+      )}
     >
-      <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 sm:gap-x-6">
-        <div className="shrink-0 sm:row-span-2">
+      <div
+        className={cn(
+          'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 sm:gap-x-6',
+          literary && 'gap-y-5 sm:gap-x-8 lg:gap-x-10',
+        )}
+      >
+        <div className={cn('shrink-0 sm:row-span-2', literary && 'sm:pt-1')}>
           <div className="sm:hidden">{cover('sm')}</div>
-          <div className="hidden w-60 sm:block">{cover('lg')}</div>
+          <div className={cn('hidden sm:block', literary ? 'w-36 lg:w-44' : 'w-60')}>{cover('lg')}</div>
         </div>
-        <div data-slot="subject-identity" className="min-w-0 space-y-2 in-data-[density=compact]:space-y-1.5">
+        <div
+          data-slot="subject-identity"
+          className={cn('min-w-0 space-y-2 in-data-[density=compact]:space-y-1.5', literary && 'space-y-3')}
+        >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1
               lang={label.lang}
-              className={`min-w-0 break-words font-sans text-2xl font-semibold tracking-tight text-balance sm:text-4xl in-data-[heading-scale=lg]:sm:text-5xl${label.text ? '' : ' text-muted-foreground'}`}
+              className={cn(
+                'min-w-0 wrap-anywhere text-balance',
+                literary
+                  ? 'font-work-title text-[1.75rem] leading-[1.06] font-semibold tracking-tight sm:text-[2.75rem] lg:text-[3.35rem]'
+                  : 'font-sans text-2xl font-semibold tracking-tight sm:text-4xl in-data-[heading-scale=lg]:sm:text-5xl',
+                !label.text && 'text-muted-foreground',
+              )}
             >
               {title}
             </h1>
-            {label.text && <LanguageTag lang={label.lang} locale={options.locale} />}
+            {label.text && !literary && <LanguageTag lang={label.lang} locale={options.locale} />}
           </div>
           {quiet && (
-            <p lang={quiet.lang} className="break-words text-base text-muted-foreground">
+            <p
+              lang={quiet.lang}
+              className={cn('wrap-anywhere text-muted-foreground', literary ? 'text-sm' : 'text-base')}
+            >
               {quiet.text}
             </p>
           )}
@@ -357,11 +380,14 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         </div>
         <div
           data-slot="subject-primary-actions"
-          className="col-span-full flex min-w-0 flex-col gap-3 sm:col-span-1 sm:col-start-2"
+          className={cn(
+            'col-span-full flex min-w-0 flex-col gap-3 sm:col-span-1 sm:col-start-2',
+            literary && 'items-start border-t border-border/80 pt-4',
+          )}
         >
           {options.headerActions}
         </div>
-        {aliases.length > 0 && (
+        {aliases.length > 0 && !literary && (
           <dl
             data-slot="subject-aliases"
             className="col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,3fr)] gap-x-4 gap-y-1 text-sm sm:col-start-2 sm:col-span-1"
@@ -384,7 +410,10 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
       </div>
       {options.subject === subject.id && (
         <>
-          <SubjectPurchaseSlot context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }} />
+          <SubjectPurchaseSlot
+            context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
+            region={literary ? 'public' : 'both'}
+          />
           <CharacterRelationshipsSlot
             context={{
               subjectId: subject.id,
@@ -491,7 +520,9 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           locale={options.locale}
           link={options.link}
         />
-      ) : presentable(statement);
+      ) : (
+        presentable(statement)
+      );
       if (value === null) return [];
       const gated = spoilerLevel(statement) > reader.spoilerLevel;
       const content = statement.value.type === 'value' ? statement.value.content : undefined;
@@ -907,6 +938,7 @@ export function PageData({
     labels,
     overview: readingView === 'overview',
     naturalDates: readingDomain !== undefined,
+    literaryOverview: readingDomain === 'book',
     ...(headerActions ? { headerActions } : {}),
   };
   const prepared = new Map<string, PreparedRead>();

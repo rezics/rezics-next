@@ -44,7 +44,13 @@ function PreparedPurchaseRegion({
 }
 
 /** One optional purchase/benefit entry, at the end of the subject header. Empty until an owner supplies it. */
-export function SubjectPurchaseSlot({ context }: { context: SubjectPurchaseContext }) {
+export function SubjectPurchaseSlot({
+  context,
+  region = 'both',
+}: {
+  context: SubjectPurchaseContext;
+  region?: 'both' | 'public' | 'private';
+}) {
   const { subjectPurchase } = useFeatureSlots();
   const hydrated = useSyncExternalStore(
     subscribe,
@@ -52,7 +58,8 @@ export function SubjectPurchaseSlot({ context }: { context: SubjectPurchaseConte
     () => false,
   );
   if (!subjectPurchase) return null;
-  const { publicRegion: PublicRegion, privateRegion } = subjectPurchase;
+  const PublicRegion = region === 'private' ? undefined : subjectPurchase.publicRegion;
+  const privateRegion = region === 'public' ? undefined : subjectPurchase.privateRegion;
   if (!PublicRegion && !privateRegion) return null;
   const publicContext = Object.freeze({
     subjectId: context.subjectId,
@@ -61,7 +68,7 @@ export function SubjectPurchaseSlot({ context }: { context: SubjectPurchaseConte
   });
   return (
     <PurchaseContext.Provider value={publicContext}>
-      <div data-slot="subject-purchase" className="min-w-0">
+      <div data-slot="subject-purchase" className="min-w-0 empty:hidden">
         {PublicRegion && <PublicRegion {...publicContext} />}
         {hydrated && privateRegion && <PreparedPurchaseRegion region={privateRegion} context={publicContext} />}
       </div>

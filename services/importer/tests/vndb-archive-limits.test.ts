@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { readFileSync } from 'node:fs';
-import * as api from '../src/vndb-tables.ts';
+import * as api from '../src/providers/vndb/vndb-tables.ts';
 
 const names = ['vn.header', 'vn', 'vn_titles.header', 'vn_titles', 'entry_meta.header', 'entry_meta'];
 const fixtures = names.map((name) => ({

@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import type { SourceRecord } from '@rezics/conversion';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { Importer } from '../src/importer.ts';
-import type { ImportTransport } from '../src/import-contract.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { observationDigest } from '../src/source-observation.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import type { ImportTransport } from '../src/api/import-contract.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { observationDigest } from '../src/runtime/source-observation.ts';
 
 const SCALES = [32, 64, 128] as const;
 const HISTORY = 40;
@@ -77,11 +77,18 @@ test('32/64/128 VNDB observation intents stay O(N+A+R) with indexed pages and fi
         const payload: Record<string, unknown> = { ...fields, sourceAlias: fields.sourceAlias ?? 'vndb' };
         const digest = observationDigest(input.subjectId, payload as never);
         return {
-          state: 'published', digest,
+          state: 'published',
+          digest,
           observation: {
-            digest, payloadVersion: 1, sourceAlias: payload.sourceAlias,
-            sourceRecordId: payload.sourceRecordId, asOf: payload.asOf, nativeOrder: '1', legacy: false,
-            provenance: { kind: 'unversioned', digest }, payload,
+            digest,
+            payloadVersion: 1,
+            sourceAlias: payload.sourceAlias,
+            sourceRecordId: payload.sourceRecordId,
+            asOf: payload.asOf,
+            nativeOrder: '1',
+            legacy: false,
+            provenance: { kind: 'unversioned', digest },
+            payload,
           },
         };
       },

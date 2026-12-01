@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand, BatchStatement, BatchWriteResult } from '@rezics/definitions/bulk';
 import { bangumiPublicTagScheme, reviewedReferenceKey, sourceDigest } from '@rezics/conversion/support';
-import { ImportSession } from '../src/import-session.ts';
-import { createReviewedCatalogueApplication } from '../src/reviewed-catalogue-application.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { createReviewedCatalogueApplication } from '../src/ops/review/reviewed-catalogue-application.ts';
 import {
   reviewedCatalogueEnvelope,
   reviewedCatalogueKey,
@@ -14,8 +14,8 @@ import {
   reviewedCatalogueSlot,
   reviewedCatalogueStatement,
   type ReviewedCataloguePort,
-} from '../src/reviewed-catalogue-contract.ts';
-import { releasedReviewedVocabulary, type ReviewedVocabularyPort } from '../src/reviewed-vocabulary-port.ts';
+} from '../src/ops/review/reviewed-catalogue-contract.ts';
+import { releasedReviewedVocabulary, type ReviewedVocabularyPort } from '../src/ops/review/reviewed-vocabulary-port.ts';
 import { reviewedStatementFixture, reviewedSubjectFixture } from './transport-driver.ts';
 
 type Candidate = {
@@ -114,9 +114,7 @@ function reviewedPort(vocabulary: ReviewedVocabularyPort, paginated: boolean) {
       const hasRejected = rows.some((candidate) => candidate.id === rejectedId);
       const continued = query.cursor === continuation;
       const visible =
-        paginated && hasRejected
-          ? rows.filter((candidate) => (candidate.id === rejectedId) !== continued)
-          : rows;
+        paginated && hasRejected ? rows.filter((candidate) => (candidate.id === rejectedId) !== continued) : rows;
       const head = heads.get(slot(subject, query.property));
       return {
         candidates: visible.map((candidate) => ({

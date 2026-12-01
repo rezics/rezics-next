@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { gzipSync } from 'node:zlib';
-import { createGzipDumpCounters, decodeDumpBytes, gzipHighWaterMark } from '../src/compressed-dump.ts';
-import { readDump } from '../src/dumps.ts';
-import { createDumpCounters, observeDumpRetention } from '../src/dumps-bytes.ts';
+import { createGzipDumpCounters, decodeDumpBytes, gzipHighWaterMark } from '../src/providers/dumps/compressed-dump.ts';
+import { readDump } from '../src/providers/dumps/dumps.ts';
+import { createDumpCounters, observeDumpRetention } from '../src/providers/dumps/dumps-bytes.ts';
 
 const scales = [32, 128, 512] as const;
 const encode = (text: string) => new TextEncoder().encode(text);

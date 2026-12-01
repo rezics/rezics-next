@@ -6,11 +6,11 @@ import { join } from 'node:path';
 import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/bangumi';
 import { converter_revision as entityRevision } from '@rezics/conversion/cross-media-entities';
-import { Importer } from '../src/importer.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
-import { crossMediaAliases } from '../src/cross-media-seed.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
+import { crossMediaAliases } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import type { SourceRegistration } from '../src/import-contract.ts';
+import type { SourceRegistration } from '../src/api/import-contract.ts';
 
 const gameId = 91041;
 const rangeInfobox = '{{Infobox Game\n|中文名=发条观测\n|游玩人数=1-4人\n|website=https://example.invalid/game\n}}';

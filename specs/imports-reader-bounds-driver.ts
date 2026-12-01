@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { DumpRecord, DumpSource } from './imports-dumps-driver.ts';
-import type { DumpCounters } from '../services/importer/src/dumps-bytes.ts';
+import type { DumpCounters } from '../services/importer/src/providers/dumps/dumps-bytes.ts';
 
 export const MISSING_READER_BOUNDS_DRIVER =
   'IMPORT_READER_BOUNDS_DRIVER is required: instrument real dump readers and durable staging';
@@ -80,8 +80,8 @@ export async function loadReaderBounds() {
   try {
     // Direct real module exports: the binding cannot substitute reader behavior.
     const imported = await probe.measure(async () => ({
-      dumps: await import('../services/importer/src/dumps.ts'),
-      bytes: await import('../services/importer/src/dumps-bytes.ts'),
+      dumps: await import('../services/importer/src/providers/dumps/dumps.ts'),
+      bytes: await import('../services/importer/src/providers/dumps/dumps-bytes.ts'),
     }));
     if (Object.values(imported.effects).some((attempts) => attempts.length)) {
       throw new Error('Dump reader module loading attempted external effects');

@@ -7,7 +7,7 @@ import {
   createAccountTokenProvider,
   CredentialDeniedError,
   CredentialServiceError,
-} from '../src/credentials.ts';
+} from '../src/api/credentials.ts';
 
 async function credentials() {
   const dir = await mkdtemp(join(tmpdir(), 'imports-auth-lifetime-'));

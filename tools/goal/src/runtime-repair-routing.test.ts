@@ -223,7 +223,14 @@ test('seed repair uses the fixture producer and skips a cancelled consumer copy'
     expect(producers).toHaveLength(1);
     const producer = h.store.task(producers[0]!.id);
     expect(producer.brief.paths).toContain('scripts/datasets/cross-media-seed.ts');
-    expect(producer.brief.paths).toContain('services/importer/src/showcase-*.ts');
+    expect(producer.brief.paths).toEqual(
+      expect.arrayContaining([
+        'services/importer/src/dev-fixtures/showcase/showcase-*.ts',
+        'services/importer/src/dev-fixtures/showcase/bangumi/showcase-*.ts',
+        'services/importer/src/dev-fixtures/showcase/vndb/showcase-*.ts',
+        'services/importer/src/dev-fixtures/walk/showcase-bangumi-journey.ts',
+      ]),
+    );
     expect(producer.brief.paths.includes(seed.section.files[0]!)).toBe(false);
     expect(producer.brief.riskAreas).toEqual([]);
     expect(producer.brief.markdown).toContain('vn/member/tags');

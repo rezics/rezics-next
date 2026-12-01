@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readDump } from '../src/dumps';
+import { readDump } from '../src/providers/dumps/dumps';
 async function collect(payload: unknown) {
   async function* input() {
     yield new TextEncoder().encode(JSON.stringify(payload) + '\n');

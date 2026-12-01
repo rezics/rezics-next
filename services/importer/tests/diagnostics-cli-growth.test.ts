@@ -6,8 +6,8 @@ import {
   type CountedCheck,
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
-import { ConversionDiagnosticsView } from '../src/conversion-diagnostics.ts';
-import { RUN_TABLES, RunStore, type SourceProjection } from '../src/run-store.ts';
+import { ConversionDiagnosticsView } from '../src/runtime/conversion-diagnostics.ts';
+import { RUN_TABLES, RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
 
 const source = 'openlibrary';

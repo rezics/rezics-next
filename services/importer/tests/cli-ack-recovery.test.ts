@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { Importer } from '../src/importer.ts';
-import { ImportSession } from '../src/import-session.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 // Local protocol proof only. Native CLI/Auth/worker acceptance lives in the kernel journey.
 for (const source of ['bangumi', 'openlibrary'] as const) {

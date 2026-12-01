@@ -6,8 +6,8 @@ import { join, resolve } from 'node:path';
 import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import type { MediaImportAccepted, MediaImportRequest } from '@rezics/definitions/media-import';
 import { runImportCli } from '../src/cli.ts';
-import { RecordBindings, type Owner } from '../src/record-bindings.ts';
-import { RunStore, type SourceProjection } from '../src/run-store.ts';
+import { RecordBindings, type Owner } from '../src/runtime/record-bindings.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 

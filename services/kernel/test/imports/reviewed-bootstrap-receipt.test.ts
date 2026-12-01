@@ -4,8 +4,8 @@ import {
   reviewedCatalogueKey,
   reviewedCatalogueMetadata,
   reviewedCatalogueSeedOwner,
-} from '../../../importer/src/reviewed-catalogue-contract.ts';
-import { releasedReviewedVocabulary } from '../../../importer/src/reviewed-vocabulary-port.ts';
+} from '../../../importer/src/ops/review/reviewed-catalogue-contract.ts';
+import { releasedReviewedVocabulary } from '../../../importer/src/ops/review/reviewed-vocabulary-port.ts';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import { openApiRuntime } from './api-runtime.ts';
 

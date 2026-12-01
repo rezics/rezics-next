@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { converter_revision } from '@rezics/conversion/wikidata';
 import entity from '../../../specs/fixtures/imports/wikidata/entity.json';
 import { runImportCli } from '../src/cli.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 
 const registration = createSourceRegistration('wikidata');
 const input = (record: unknown) => ({ external_id: entity.id, record_revision: String(entity.lastrevid), record });

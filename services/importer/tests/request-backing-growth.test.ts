@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createImportFetch, MAX_IMPORT_ATTEMPTS, MAX_IMPORT_BODY_BYTES } from '../src/import-fetch.ts';
+import { createImportFetch, MAX_IMPORT_ATTEMPTS, MAX_IMPORT_BODY_BYTES } from '../src/api/import-fetch.ts';
 
 const origin = 'https://api.example.test';
 const url = origin + '/v1/subjects:batchWrite?mode=one';

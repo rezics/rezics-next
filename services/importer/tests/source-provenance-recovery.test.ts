@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { converter_revision } from '@rezics/conversion/bangumi';
 import type { BatchCommand, BatchReference, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { Importer } from '../src/importer.ts';
-import type { Candidate } from '../src/record-bindings.ts';
-import { createSourceRegistration } from '../src/source-registry.ts';
+import { Importer } from '../src/runtime/importer.ts';
+import type { Candidate } from '../src/runtime/record-bindings.ts';
+import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 
 test('source provenance refresh preserves acknowledged proposals through partial receipts and response loss on reopen', async () => {

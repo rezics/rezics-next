@@ -6,16 +6,16 @@ import { join } from 'node:path';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/cross-media-entities';
-import type { CrossMediaPort } from '../src/cross-media-seed.ts';
+import type { CrossMediaPort } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { importBangumiEpisodeFidelity } from '../src/selected-import.ts';
+import { importBangumiEpisodeFidelity } from '../src/dev-fixtures/seed/selected-import.ts';
 import {
   bangumiEpisodeDisplayPositions,
   episodeTypeConceptUri,
   episodeTypeSchemeUri,
   planBangumiEpisodeFidelity,
   readEpisodeTypeBindings,
-} from '../src/bangumi-episode-fidelity.ts';
+} from '../src/dev-fixtures/showcase/bangumi/bangumi-episode-fidelity.ts';
 
 function authoredTables() {
   const rows: Record<string, Record<string, unknown>[]> = {

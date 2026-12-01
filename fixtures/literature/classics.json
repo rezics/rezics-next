@@ -1,0 +1,1038 @@
+{
+  "works": [
+    {
+      "key": "dream-of-the-red-chamber",
+      "id": "0193d100-0000-7000-8000-000000000101",
+      "title": {
+        "en": "Dream of the Red Chamber",
+        "zh-Hant": "紅樓夢",
+        "zh-Hans": "红楼梦"
+      },
+      "author": {
+        "id": "0193d100-0000-7000-8000-000000000102",
+        "label": {
+          "en": "Cao Xueqin",
+          "zh-Hant": "曹雪芹",
+          "zh-Hans": "曹雪芹"
+        }
+      },
+      "synopsis": {
+        "en": "Jia Baoyu grows up among the women of the Jia household. Lin Daiyu and Xue Baochai enter from different branches of the family as the household’s prosperity begins to falter."
+      },
+      "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E7%B4%85%E6%A8%93%E5%A4%A2%E7%9B%AE%E9%8C%84",
+      "year": 1791,
+      "language": "zh",
+      "topics": ["family", "society"],
+      "characters": [
+        {
+          "id": "0193d100-0000-7000-8000-000000000110",
+          "label": {
+            "en": "Jia Baoyu",
+            "zh-Hant": "賈寶玉",
+            "zh-Hans": "贾宝玉"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000111",
+          "label": {
+            "en": "Lin Daiyu",
+            "zh-Hant": "林黛玉",
+            "zh-Hans": "林黛玉"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000112",
+          "label": {
+            "en": "Xue Baochai",
+            "zh-Hant": "薛寶釵",
+            "zh-Hans": "薛宝钗"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000113",
+          "label": {
+            "en": "Grandmother Jia",
+            "zh-Hant": "賈母",
+            "zh-Hans": "贾母"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000114",
+          "label": {
+            "en": "Jia Zheng",
+            "zh-Hant": "賈政",
+            "zh-Hans": "贾政"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000115",
+          "label": {
+            "en": "Lady Wang",
+            "zh-Hant": "王夫人",
+            "zh-Hans": "王夫人"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000116",
+          "label": {
+            "en": "Jia She",
+            "zh-Hant": "賈赦",
+            "zh-Hans": "贾赦"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000117",
+          "label": {
+            "en": "Jia Min",
+            "zh-Hant": "賈敏",
+            "zh-Hans": "贾敏"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000118",
+          "label": {
+            "en": "Lin Ruhai",
+            "zh-Hant": "林如海",
+            "zh-Hans": "林如海"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000119",
+          "label": {
+            "en": "Jia Yuanchun",
+            "zh-Hant": "賈元春",
+            "zh-Hans": "贾元春"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000120",
+          "label": {
+            "en": "Jia Zhu",
+            "zh-Hant": "賈珠",
+            "zh-Hans": "贾珠"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000121",
+          "label": {
+            "en": "Li Wan",
+            "zh-Hant": "李紈",
+            "zh-Hans": "李纨"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000122",
+          "label": {
+            "en": "Jia Lan",
+            "zh-Hant": "賈蘭",
+            "zh-Hans": "贾兰"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000123",
+          "label": {
+            "en": "Jia Lian",
+            "zh-Hant": "賈璉",
+            "zh-Hans": "贾琏"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000124",
+          "label": {
+            "en": "Wang Xifeng",
+            "zh-Hant": "王熙鳳",
+            "zh-Hans": "王熙凤"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000125",
+          "label": {
+            "en": "Xue Pan",
+            "zh-Hant": "薛蟠",
+            "zh-Hans": "薛蟠"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000126",
+          "label": {
+            "en": "Aunt Xue",
+            "zh-Hant": "薛姨媽",
+            "zh-Hans": "薛姨妈"
+          }
+        }
+      ],
+      "relations": [
+        {
+          "from": "0193d100-0000-7000-8000-000000000110",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000114",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000110",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000115",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000111",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000118",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000111",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000117",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000117",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000118",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000117",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000113",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%B8%89"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000114",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000113",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000116",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000113",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000114",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000116",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000114",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000117",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%B8%89"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000114",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000115",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000115",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000126",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E5%9B%9B"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000112",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000126",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E5%9B%9B"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000125",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000126",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E5%9B%9B"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000112",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000125",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E5%9B%9B"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000119",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000114",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000119",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000115",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000120",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000114",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000120",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000115",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000120",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000121",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E5%9B%9B"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000122",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000120",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E5%9B%9B"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000122",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000121",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E5%9B%9B"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000123",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000116",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000123",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000124",
+          "source": "https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E4%BA%8C"
+        }
+      ],
+      "cover": {
+        "media": "0193d100-0000-7000-8000-000000000103",
+        "source": "https://commons.wikimedia.org/wiki/File:Illustration_Dream_of_the_red_chamber%2C_Cheng-A_edition_%E7%B4%85%E6%A8%93%E5%A4%A2%E7%A8%8B%E7%94%B2%E6%9C%AC%E6%8F%92%E5%9C%96_Chapter_8_B.png",
+        "credit": {
+          "rightsHolder": "1791 Cheng–Jia edition illustration",
+          "license": "Public domain",
+          "obligations": [],
+          "via": {
+            "name": "Wikimedia Commons",
+            "url": "https://commons.wikimedia.org/wiki/File:Illustration_Dream_of_the_red_chamber%2C_Cheng-A_edition_%E7%B4%85%E6%A8%93%E5%A4%A2%E7%A8%8B%E7%94%B2%E6%9C%AC%E6%8F%92%E5%9C%96_Chapter_8_B.png"
+          }
+        },
+        "width": 640,
+        "height": 896
+      }
+    },
+    {
+      "key": "war-and-peace",
+      "id": "0193d100-0000-7000-8000-000000000201",
+      "title": {
+        "en": "War and Peace",
+        "zh-Hant": "戰爭與和平",
+        "zh-Hans": "战争与和平",
+        "ru": "Война и мир"
+      },
+      "author": {
+        "id": "0193d100-0000-7000-8000-000000000202",
+        "label": {
+          "en": "Leo Tolstoy",
+          "zh-Hant": "列夫・托爾斯泰",
+          "zh-Hans": "列夫·托尔斯泰",
+          "ru": "Лев Толстой"
+        }
+      },
+      "synopsis": {
+        "en": "During the Napoleonic wars, the Rostov and Bolkonsky families and Pierre Bezukhov move between drawing rooms, country estates and battlefields. Their private hopes unfold alongside the invasion of Russia and its aftermath."
+      },
+      "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm",
+      "year": 1869,
+      "language": "ru",
+      "topics": ["war", "family", "society"],
+      "characters": [
+        {
+          "id": "0193d100-0000-7000-8000-000000000210",
+          "label": {
+            "en": "Natasha Rostova"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000211",
+          "label": {
+            "en": "Nikolai Rostov"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000212",
+          "label": {
+            "en": "Petya Rostov"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000213",
+          "label": {
+            "en": "Vera Rostova"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000214",
+          "label": {
+            "en": "Ilya Rostov"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000215",
+          "label": {
+            "en": "Countess Rostova"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000216",
+          "label": {
+            "en": "Andrei Bolkonsky"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000217",
+          "label": {
+            "en": "Marya Bolkonskaya"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000218",
+          "label": {
+            "en": "Prince Nikolai Bolkonsky"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000219",
+          "label": {
+            "en": "Lise Bolkonskaya"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000220",
+          "label": {
+            "en": "Pierre Bezukhov"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000221",
+          "label": {
+            "en": "Hélène Kuragina"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000222",
+          "label": {
+            "en": "Anatole Kuragin"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000223",
+          "label": {
+            "en": "Vasili Kuragin"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000224",
+          "label": {
+            "en": "Hippolyte Kuragin"
+          }
+        }
+      ],
+      "relations": [
+        {
+          "from": "0193d100-0000-7000-8000-000000000210",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000214",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000210",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000215",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000211",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000214",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000211",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000215",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000212",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000214",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000212",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000215",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000213",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000214",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000213",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000215",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000214",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000215",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000210",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000211",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000210",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000212",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000210",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000213",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000216",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000218",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000217",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000218",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000216",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000217",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000216",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000219",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000221",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000223",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000222",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000223",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000224",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000223",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000221",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000222",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000221",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000224",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000220",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000221",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm",
+          "spoiler": true
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000220",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000210",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm",
+          "spoiler": true
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000211",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000217",
+          "source": "https://www.gutenberg.org/files/2600/2600-h/2600-h.htm",
+          "spoiler": true
+        }
+      ],
+      "cover": {
+        "media": "0193d100-0000-7000-8000-000000000203",
+        "source": "https://commons.wikimedia.org/wiki/File:%D0%A2%D0%BE%D0%BB%D1%81%D1%82%D0%BE%D0%B9_%D0%9B._%D0%9D._-_%D0%92%D0%BE%D0%B9%D0%BD%D0%B0_%D0%B8_%D0%9C%D0%B8%D1%80._%D0%A2%D0%B8%D1%82%D1%83%D0%BB.%D0%BB%D0%B8%D1%81%D1%82_%D0%A2._4._%D0%98%D0%B7%D0%B4.1868%D0%B3%281-%D0%B5%29_%D0%93%D0%98%D0%9C.jpg",
+        "credit": {
+          "rightsHolder": "1868 Moscow edition title page, State Historical Museum",
+          "license": "Public domain",
+          "obligations": [],
+          "via": {
+            "name": "Wikimedia Commons",
+            "url": "https://commons.wikimedia.org/wiki/File:%D0%A2%D0%BE%D0%BB%D1%81%D1%82%D0%BE%D0%B9_%D0%9B._%D0%9D._-_%D0%92%D0%BE%D0%B9%D0%BD%D0%B0_%D0%B8_%D0%9C%D0%B8%D1%80._%D0%A2%D0%B8%D1%82%D1%83%D0%BB.%D0%BB%D0%B8%D1%81%D1%82_%D0%A2._4._%D0%98%D0%B7%D0%B4.1868%D0%B3%281-%D0%B5%29_%D0%93%D0%98%D0%9C.jpg"
+          }
+        },
+        "width": 640,
+        "height": 896
+      }
+    },
+    {
+      "key": "les-miserables",
+      "id": "0193d100-0000-7000-8000-000000000301",
+      "title": {
+        "en": "Les Misérables",
+        "zh-Hant": "悲慘世界",
+        "zh-Hans": "悲惨世界"
+      },
+      "author": {
+        "id": "0193d100-0000-7000-8000-000000000302",
+        "label": {
+          "en": "Victor Hugo",
+          "zh-Hant": "維克多・雨果",
+          "zh-Hans": "维克多·雨果"
+        }
+      },
+      "synopsis": {
+        "en": "Jean Valjean tries to build a new life after prison while Inspector Javert pursues him. His promise to Fantine ties his future to her daughter Cosette, whose story carries the novel into the streets and barricades of Paris."
+      },
+      "source": "https://www.gutenberg.org/ebooks/135",
+      "year": 1862,
+      "language": "fr",
+      "topics": ["society", "family", "city"],
+      "characters": [
+        {
+          "id": "0193d100-0000-7000-8000-000000000310",
+          "label": {
+            "en": "Jean Valjean"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000311",
+          "label": {
+            "en": "Fantine"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000312",
+          "label": {
+            "en": "Cosette"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000313",
+          "label": {
+            "en": "Javert"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000314",
+          "label": {
+            "en": "Marius Pontmercy"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000315",
+          "label": {
+            "en": "Georges Pontmercy"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000316",
+          "label": {
+            "en": "Thénardier"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000317",
+          "label": {
+            "en": "Madame Thénardier"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000318",
+          "label": {
+            "en": "Éponine"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000319",
+          "label": {
+            "en": "Azelma"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000320",
+          "label": {
+            "en": "Gavroche"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000321",
+          "label": {
+            "en": "Félix Tholomyès"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000322",
+          "label": {
+            "en": "Bishop Myriel"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000323",
+          "label": {
+            "en": "Baptistine Myriel"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000324",
+          "label": {
+            "en": "Enjolras"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000325",
+          "label": {
+            "en": "Gillenormand"
+          }
+        }
+      ],
+      "relations": [
+        {
+          "from": "0193d100-0000-7000-8000-000000000310",
+          "property": "rezics:characterRival",
+          "to": "0193d100-0000-7000-8000-000000000313",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000312",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000311",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000312",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000321",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000314",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000315",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000314",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000312",
+          "source": "https://www.gutenberg.org/ebooks/135",
+          "spoiler": true
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000316",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000317",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000318",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000316",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000318",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000317",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000319",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000316",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000319",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000317",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000320",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000316",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000320",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000317",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000318",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000319",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000320",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000318",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000320",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000319",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000322",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000323",
+          "source": "https://www.gutenberg.org/ebooks/135"
+        }
+      ],
+      "cover": {
+        "media": "0193d100-0000-7000-8000-000000000303",
+        "source": "https://commons.wikimedia.org/wiki/File:Gustave_Brion%2C_Jean_Valjean%2C_1862_-_Les_Mis%C3%A9rables%2C_G._Routledge_and_Sons.jpg",
+        "credit": {
+          "rightsHolder": "Gustave Brion, Jean Valjean, 1862",
+          "license": "Public domain",
+          "obligations": [],
+          "via": {
+            "name": "Wikimedia Commons",
+            "url": "https://commons.wikimedia.org/wiki/File:Gustave_Brion%2C_Jean_Valjean%2C_1862_-_Les_Mis%C3%A9rables%2C_G._Routledge_and_Sons.jpg"
+          }
+        },
+        "width": 640,
+        "height": 896
+      }
+    },
+    {
+      "key": "ulysses",
+      "id": "0193d100-0000-7000-8000-000000000401",
+      "title": {
+        "en": "Ulysses",
+        "zh-Hant": "尤里西斯",
+        "zh-Hans": "尤利西斯"
+      },
+      "author": {
+        "id": "0193d100-0000-7000-8000-000000000402",
+        "label": {
+          "en": "James Joyce",
+          "zh-Hant": "詹姆斯・喬伊斯",
+          "zh-Hans": "詹姆斯·乔伊斯"
+        }
+      },
+      "synopsis": {
+        "en": "Over a single day in Dublin, Stephen Dedalus and Leopold Bloom follow different routes through the city. Their paths converge before Leopold returns home, where Molly Bloom reflects on her life and marriage."
+      },
+      "source": "https://www.gutenberg.org/ebooks/4300",
+      "year": 1922,
+      "language": "en",
+      "topics": ["city", "family", "society"],
+      "characters": [
+        {
+          "id": "0193d100-0000-7000-8000-000000000410",
+          "label": {
+            "en": "Leopold Bloom"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000411",
+          "label": {
+            "en": "Molly Bloom"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000412",
+          "label": {
+            "en": "Milly Bloom"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000413",
+          "label": {
+            "en": "Rudy Bloom"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000414",
+          "label": {
+            "en": "Stephen Dedalus"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000415",
+          "label": {
+            "en": "Simon Dedalus"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000416",
+          "label": {
+            "en": "May Dedalus"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000417",
+          "label": {
+            "en": "Dilly Dedalus"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000418",
+          "label": {
+            "en": "Buck Mulligan"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000419",
+          "label": {
+            "en": "Blazes Boylan"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000420",
+          "label": {
+            "en": "Rudolph Bloom"
+          }
+        },
+        {
+          "id": "0193d100-0000-7000-8000-000000000421",
+          "label": {
+            "en": "Major Brian Tweedy"
+          }
+        }
+      ],
+      "relations": [
+        {
+          "from": "0193d100-0000-7000-8000-000000000410",
+          "property": "wdt:P26",
+          "to": "0193d100-0000-7000-8000-000000000411",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000410",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000420",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000411",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000421",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000412",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000410",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000412",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000411",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000413",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000410",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000413",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000411",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000412",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000413",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000414",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000415",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000414",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000416",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000417",
+          "property": "wdt:P22",
+          "to": "0193d100-0000-7000-8000-000000000415",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000417",
+          "property": "wdt:P25",
+          "to": "0193d100-0000-7000-8000-000000000416",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        },
+        {
+          "from": "0193d100-0000-7000-8000-000000000417",
+          "property": "wdt:P3373",
+          "to": "0193d100-0000-7000-8000-000000000414",
+          "source": "https://www.gutenberg.org/ebooks/4300"
+        }
+      ],
+      "cover": {
+        "media": "0193d100-0000-7000-8000-000000000403",
+        "source": "https://commons.wikimedia.org/wiki/File:Ulysses22.jpg",
+        "credit": {
+          "rightsHolder": "1922 first-edition cover",
+          "license": "Public domain",
+          "obligations": [],
+          "via": {
+            "name": "Wikimedia Commons",
+            "url": "https://commons.wikimedia.org/wiki/File:Ulysses22.jpg"
+          }
+        },
+        "width": 640,
+        "height": 896
+      }
+    }
+  ]
+}

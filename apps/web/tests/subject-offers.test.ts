@@ -1,6 +1,8 @@
 import { expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { subjectOfferFixture } from '../src/kernel/fake/subject-offers';
+import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
+import { book } from '../src/kernel/fixtures/book-showcase';
 import otherSubject from '../src/kernel/recorded/subject-uncovered.json';
 import type { SubjectOffersInput, SubjectOffersPage } from '../src/checkout/subject-offers';
 
@@ -62,6 +64,18 @@ test('A subject shopper can discover actual current native offers through the de
   } finally {
     fetcher.mockRestore();
   }
+});
+
+test('Book showcase loads a successful empty offer window while Commerce can exercise a real failure', async () => {
+  const client = createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
+  const api = createNativeSubjectOffersApi(client);
+  expect(await loadSubjectOffers(api, reader(), {}, { ...input, subjectId: book.id })).toEqual({
+    kind: 'ready',
+    offers: [],
+    next: null,
+    projectionState: 'ready',
+  });
+  expect(await loadSubjectOffers(api, reader(), {}, input)).toEqual({ kind: 'unavailable' });
 });
 
 test('the bound native directory preserves sparse continuation, preparing positives, refusal and genuine unavailability', async () => {

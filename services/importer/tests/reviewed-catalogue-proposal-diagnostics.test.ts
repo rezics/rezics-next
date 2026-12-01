@@ -3,19 +3,19 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import type { BatchWriteResult } from '@rezics/definitions/bulk';
-import { ImportSession } from '../src/import-session.ts';
-import { ImportTransportError } from '../src/import-client.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import { ImportTransportError } from '../src/api/import-client.ts';
 import {
   formatReviewedCatalogueCommandError,
   formatReviewedCatalogueSeedError,
   reviewedCatalogueProblem,
   ReviewedCatalogueCommandError,
   throwReviewedCatalogueBatchFailure,
-} from '../src/reviewed-catalogue-contract.ts';
-import { writeReviewedCatalogueSeedFailure } from '../src/reviewed-catalogue-cli.ts';
-import { reviewedCatalogueOwner, seedReviewedCatalogue } from '../src/reviewed-catalogue.ts';
-import type { ReviewedCataloguePort } from '../src/reviewed-catalogue.ts';
-import { releasedReviewedVocabulary } from '../src/reviewed-vocabulary-port.ts';
+} from '../src/ops/review/reviewed-catalogue-contract.ts';
+import { writeReviewedCatalogueSeedFailure } from '../src/ops/review/reviewed-catalogue-cli.ts';
+import { reviewedCatalogueOwner, seedReviewedCatalogue } from '../src/ops/review/reviewed-catalogue.ts';
+import type { ReviewedCataloguePort } from '../src/ops/review/reviewed-catalogue.ts';
+import { releasedReviewedVocabulary } from '../src/ops/review/reviewed-vocabulary-port.ts';
 
 const scheme = 'https://rezics.com/schemes/bangumi/public-tags';
 

@@ -8,17 +8,17 @@ import {
   planCrossMediaSeed,
   seedCrossMedia,
   type CrossMediaTables,
-} from '../../../importer/src/cross-media-seed.ts';
-import { createPublicBulkClient } from '../../../importer/src/public-bulk-client.ts';
+} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { createPublicBulkClient } from '../../../importer/src/api/public-bulk-client.ts';
 import {
   captureShowcaseCommands,
   publishShowcase,
   ShowcaseJournal,
-} from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import {
   prepareShowcaseBangumiGameCharacterVocabulary,
   readShowcaseBangumiGameCharacterVocabulary,
-} from '../../../importer/src/showcase-bangumi-game-characters.ts';
+} from '../../../importer/src/dev-fixtures/showcase/bangumi/showcase-bangumi-game-characters.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';

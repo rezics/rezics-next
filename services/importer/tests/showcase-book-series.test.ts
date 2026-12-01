@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { convertBangumi } from '@rezics/conversion/bangumi';
-import type { CrossMediaTables } from '../src/cross-media-seed.ts';
-import { planShowcaseBooks, showcaseBooksToCrossMediaPlan } from '../src/showcase-books.ts';
+import type { CrossMediaTables } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { planShowcaseBooks, showcaseBooksToCrossMediaPlan } from '../src/dev-fixtures/showcase/showcase-books.ts';
 import pinned from '../../kernel/test/imports/showcase-books-source.json';
 
 test('pinned real book source fits bounded scans and retains both actual families', async () => {

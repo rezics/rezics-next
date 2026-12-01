@@ -3,19 +3,19 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { planCrossMediaSeed, type CrossMediaTables } from '../../../importer/src/cross-media-seed.ts';
+import { planCrossMediaSeed, type CrossMediaTables } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import {
   parseVndbCharacterProfileReferences,
   readVndbCharacterProfileBindings,
   vndbCharacterBloodTypeConceptUri,
-} from '../../../importer/src/vndb-character-profile.ts';
+} from '../../../importer/src/dev-fixtures/showcase/vndb/vndb-character-profile.ts';
 
 import { vndbCharacterBloodTypeSchemeUri } from '@rezics/conversion/vndb-vocabulary';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
-import { seedShowcaseVndbReleases } from '../../../importer/src/selected-import.ts';
+import { seedShowcaseVndbReleases } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 const authored = {

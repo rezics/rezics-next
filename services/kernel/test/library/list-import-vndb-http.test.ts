@@ -7,8 +7,8 @@ import {
   readShowcasePersonalProgress,
   reviewShowcasePersonalList,
   seedShowcasePersonalList,
-} from '../../../importer/src/showcase-personal-list.ts';
-import { ShowcaseJournal } from '../../../importer/src/showcase-publication.ts';
+} from '../../../importer/src/dev-fixtures/showcase/showcase-personal-list.ts';
+import { ShowcaseJournal } from '../../../importer/src/dev-fixtures/showcase/showcase-publication.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';

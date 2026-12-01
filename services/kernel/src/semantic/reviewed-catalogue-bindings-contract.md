@@ -2,7 +2,7 @@
 
 Status: **Approved bounded seed and read-only Bangumi consumer implementation**.
 The explicit operator producer is
-[`seedReviewedCatalogue`](../../../importer/src/reviewed-catalogue.ts); the
+[`seedReviewedCatalogue`](../../../importer/src/ops/review/reviewed-catalogue.ts); the
 ordinary Importer/CLI consumes its current native proof through existing
 `identifierLookup`. Runtime seeding remains deliberate authorized operator work.
 Source and local typing are the current delivery boundary; native acceptance is

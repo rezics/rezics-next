@@ -2,10 +2,14 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import { ImportSession } from '../src/import-session.ts';
-import { backupStoppedState, restoreStoppedStateSnapshot, validateStoppedStateSnapshot } from '../src/state-backup.ts';
-import { COPY_BUFFER_BYTES, SNAPSHOT_MANIFEST_NAME } from '../src/state-backup-files.ts';
-import type { SourceProjection } from '../src/run-store.ts';
+import { ImportSession } from '../src/runtime/import-session.ts';
+import {
+  backupStoppedState,
+  restoreStoppedStateSnapshot,
+  validateStoppedStateSnapshot,
+} from '../src/ops/backup/state-backup.ts';
+import { COPY_BUFFER_BYTES, SNAPSHOT_MANIFEST_NAME } from '../src/ops/backup/state-backup-files.ts';
+import type { SourceProjection } from '../src/runtime/run-store.ts';
 
 function command(recordKey: string): BatchCommand {
   return {

@@ -10,7 +10,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Book Library entry opens the application Search, Subject and Library routes in the same preview. Book, Series and Edition results use illustrative responses with original local artwork. The personal shelf uses recorded Library responses.',
+          'The Book Library entry opens the application Search, Subject and Library routes in the same preview. Book results use the shared public-domain classics with sourced artwork. The personal shelf uses recorded Library responses.',
       },
     },
   },

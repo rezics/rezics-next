@@ -5,7 +5,7 @@ import {
   OPEN_LIBRARY_DUMP_SET_MAX_MEMBERS,
   admitOpenLibraryDumpSet,
   OpenLibraryDumpSetError,
-} from '../src/open-library-dump-set.ts';
+} from '../src/providers/open-library/open-library-dump-set.ts';
 import workSource from '../../../specs/fixtures/imports/open-library/work.json';
 import editionSource from '../../../specs/fixtures/imports/open-library/edition.json';
 
