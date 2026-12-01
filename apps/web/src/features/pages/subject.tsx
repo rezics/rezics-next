@@ -1236,6 +1236,11 @@ export function SubjectPage({
       ) : null}
       {overview && read && !page.account && isScreenType(read.subject.type) ? (
         <ScreenProfileOverview
+          contentsHref={
+            viewNavigation?.tabs.some(({ view }) => view === 'contents')
+              ? viewNavigationHref(viewNavigation, 'contents')
+              : undefined
+          }
           compact={readingOverview}
           locale={locale}
           public={composedSubjectRead(read)}
