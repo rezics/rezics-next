@@ -51,8 +51,7 @@ import type {
   PublicFilterSource,
   PublicFilterSourceFactory,
 } from './public-filter-source-contract.ts';
-import readVisibility from './read-visibility.sql';
-import readRelatedStates from './read-subject-related-states.sql';
+import readSearchVisibility from './search-source-visibility.sql';
 import { withReadTransaction } from './read.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { bookCandidateNames } from './search-source-book-names.ts';
@@ -501,22 +500,23 @@ export async function prepareRetainedIdentitySourceProjections(
         return null;
       visibleIds.push(id);
     }
+    // The completed builds prove this same Search floor. A withheld projection
+    // must also use it, including the mask for an erased personal Agent.
+    const publicSubjects = new Map(visibleIds.map((id) => [id, true]));
+    const unproven = checks.filter(({ frontier }) => !frontier);
+    if (unproven.length) {
+      const states = await nativeSourceQuery(tx, readSearchVisibility, {
+        routes: unproven.map(({ route }) => route),
+        subject_ids: unproven.map(({ id }) => id),
+      });
+      for (const { id, visibility } of states)
+        if (id !== null && visibility !== null) publicSubjects.set(id, visibility === 'visible');
+    }
+    const ids = checks.map(({ id }) => id);
+    if (ids.some((id) => !publicSubjects.has(id))) return null;
     let at: Awaited<ReturnType<typeof mintReadTime>> | undefined;
     let decisions: Awaited<ReturnType<NonNullable<typeof batch>['decide']>> | null = null;
     if (batch) {
-      // The completed builds prove the current public visibility floor on this same snapshot.
-      const publicSubjects = new Map(visibleIds.map((id) => [id, true]));
-      const unproven = checks.filter(({ frontier }) => !frontier);
-      if (unproven.length) {
-        const states = await nativeSourceQuery(tx, readRelatedStates, {
-          routes: unproven.map(({ route }) => route),
-          subject_ids: unproven.map(({ id }) => id),
-        });
-        for (const { id, visibility } of states)
-          if (id !== null && visibility !== null) publicSubjects.set(id, visibility === 'visible');
-      }
-      const ids = checks.map(({ id }) => id);
-      if (ids.some((id) => !publicSubjects.has(id))) return null;
       at = commandTime(tx) ?? (await mintReadTime(tx, config.clock, config.pool));
       decisions = await batch.decide(
         tx,
@@ -532,13 +532,13 @@ export async function prepareRetainedIdentitySourceProjections(
       );
     }
     for (const check of checks) {
-      let visible = decisions?.[check.id]?.allowed === true;
-      if (check.authorize) {
-        const state = await nativeSourceQuery(tx, readVisibility, { route: check.route, subject_id: check.id });
-        if (!state) return null;
-        if (state.visibility === 'visible') {
+      let visible = false;
+      if (publicSubjects.get(check.id)) {
+        if (check.authorize) {
           at ??= commandTime(tx) ?? (await mintReadTime(tx, config.clock, config.pool));
           visible = await check.authorize(tx, at);
+        } else {
+          visible = decisions?.[check.id]?.allowed === true;
         }
       }
       if (visible !== Boolean(check.frontier)) return null;
