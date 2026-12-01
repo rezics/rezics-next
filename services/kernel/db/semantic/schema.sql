@@ -4497,6 +4497,30 @@ END; $$;
 
 
 --
+-- Name: preserve_library_pending_scope_claim(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.preserve_library_pending_scope_claim() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND OLD.library_pending_claim_transaction_id IS NOT NULL THEN
+    IF (NEW.library_pending_claim_transaction_id,NEW.library_pending_claim_digest)
+       IS DISTINCT FROM (OLD.library_pending_claim_transaction_id,OLD.library_pending_claim_digest) THEN
+      RAISE EXCEPTION 'identity_scope_pending_claim_immutable' USING ERRCODE='23514';
+    END IF;
+    NEW.library_pending_claim_xid := COALESCE(OLD.library_pending_claim_xid,OLD.xmin);
+  ELSIF NEW.library_pending_claim_transaction_id IS NOT NULL THEN
+    NEW.library_pending_claim_xid := pg_current_xact_id()::xid;
+  ELSE
+    NEW.library_pending_claim_xid := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: prevent_fact_mutation(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -4638,30 +4662,6 @@ CREATE FUNCTION semantic.protect_record_retention_commit() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN RAISE EXCEPTION 'record_retention_commit_is_immutable'; END; $$;
-
-
---
--- Name: preserve_library_pending_scope_claim(); Type: FUNCTION; Schema: semantic; Owner: -
---
-
-CREATE FUNCTION semantic.preserve_library_pending_scope_claim() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF TG_OP='UPDATE' AND OLD.library_pending_claim_transaction_id IS NOT NULL THEN
-    IF (NEW.library_pending_claim_transaction_id,NEW.library_pending_claim_digest)
-       IS DISTINCT FROM (OLD.library_pending_claim_transaction_id,OLD.library_pending_claim_digest) THEN
-      RAISE EXCEPTION 'identity_scope_pending_claim_immutable' USING ERRCODE='23514';
-    END IF;
-    NEW.library_pending_claim_xid := COALESCE(OLD.library_pending_claim_xid,OLD.xmin);
-  ELSIF NEW.library_pending_claim_transaction_id IS NOT NULL THEN
-    NEW.library_pending_claim_xid := pg_current_xact_id()::xid;
-  ELSE
-    NEW.library_pending_claim_xid := NULL;
-  END IF;
-  RETURN NEW;
-END;
-$$;
 
 
 --
@@ -18071,13 +18071,6 @@ CREATE TRIGGER identity_scope_consumer_completion_guard BEFORE INSERT OR DELETE 
 
 
 --
--- Name: identity_scope_completion identity_scope_pending_claim_provenance; Type: TRIGGER; Schema: semantic; Owner: -
---
-
-CREATE TRIGGER identity_scope_pending_claim_provenance BEFORE INSERT OR UPDATE ON semantic.identity_scope_completion FOR EACH ROW EXECUTE FUNCTION semantic.preserve_library_pending_scope_claim();
-
-
---
 -- Name: identity_scope_consumer_fence identity_scope_consumer_fence_immutable; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -18117,6 +18110,13 @@ CREATE TRIGGER identity_scope_consumer_prearm_guard BEFORE INSERT OR DELETE OR U
 --
 
 CREATE TRIGGER identity_scope_consumer_summary_guard BEFORE INSERT OR DELETE OR UPDATE ON semantic.identity_scope_summary FOR EACH ROW EXECUTE FUNCTION semantic.guard_identity_scope_consumer_writer();
+
+
+--
+-- Name: identity_scope_completion identity_scope_pending_claim_provenance; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER identity_scope_pending_claim_provenance BEFORE INSERT OR UPDATE ON semantic.identity_scope_completion FOR EACH ROW EXECUTE FUNCTION semantic.preserve_library_pending_scope_claim();
 
 
 --
