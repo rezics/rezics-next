@@ -26,11 +26,11 @@ Work programme, buyer, price, source identities and revisions, contribution
 amounts, and payment classification. A command must recompute it from current
 native authority before effects. A matching binding is a price precondition.
 
-Native settlement needs a Content-owned canonical chapter binding for the
-purchased benefit across releases and languages, and a current complete
-refund-principal observation from the Commerce payment owner. Existing
-publication programme assignments identify exact delivery locations. They
-carry no canonical purchased-chapter identity across those locations.
+Native settlement requires the current Content-owned canonical binding for the
+purchased benefit across releases and languages, and complete refund principal
+evidence from the Commerce payment owner. Published Content bindings name
+canonical chapters. Native programme assignments separately attest exact
+delivery locations and publisher authority.
 [The Commerce join](work-upgrade-evidence.ts) checks the captured Post/action
 or fixed-edition revision and digest against the current Content membership
 and buyer-home entitlement. Content owns the producer of that membership
@@ -79,6 +79,17 @@ replay. The native command writes no provider attempts, Sessions, cash
 observations or cash movements. Its explicitly installed seller programme
 must authorize the test case where no separate tax is due.
 
-Both compositions require an installed evidence reader. Positive residual
-Checkout uses the loopback provider. Content membership production and
-retention qualification remain dependencies for broader exposure.
+The [private evidence reader](private-work-upgrade-evidence.ts) composes current
+Hosted membership, native Work programme authority, buyer-home orders and
+entitlements, and associated loopback Checkout observations. The quote examines
+at most 32 rows using the buyer-home order index. A larger history makes this
+trial read unavailable because a partial history could miss a duplicate chapter.
+Reconciliation uses the named reserved source orders. The buyer-home snapshot
+releases its connection before foreign Content or provider work. Each provider
+call reads an existing source Session under the request deadline, including
+when the destination is credit-funded. The credit-funded command writes no
+provider attempts, Sessions or cash movements.
+
+The installation remains private. Hosted bindings currently use explicit pilot
+provisioning. Broader exposure requires qualification of ordinary provisioning,
+taxed partial-refund principal and source retention.
