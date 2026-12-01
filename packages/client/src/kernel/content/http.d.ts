@@ -16658,6 +16658,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 limit?: string | number;
                                 sort?: "active" | "hot" | "newest" | "oldest";
                                 query?: string;
+                                questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                             };
                             headers: unknown;
                             response: {
@@ -16724,6 +16725,10 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                     } & Readonly<{
                                         reviewContext?: import("./model.ts").FeedReviewContext;
                                     }>)[];
+                                    questions?: {
+                                        threadId: string;
+                                        status: "answered" | "no-public-replies" | "unaccepted";
+                                    }[];
                                     next: string | null;
                                     rankRefreshedAt: string | null;
                                 };
@@ -16817,6 +16822,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                             query: {
                                 cursor?: string;
                                 sort?: "active" | "hot" | "new";
+                                questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                             };
                             headers: unknown;
                             response: {
@@ -17241,6 +17247,10 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                             react: "allowed" | "denied" | "sign-in" | "unavailable";
                                             share: "available";
                                         };
+                                    }[];
+                                    questions?: {
+                                        threadId: string;
+                                        status: "answered" | "no-public-replies" | "unaccepted";
                                     }[];
                                     next: string | null;
                                     rankRefreshedAt: string | null;

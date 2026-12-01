@@ -16642,6 +16642,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             limit?: string | number;
                             sort?: "active" | "hot" | "newest" | "oldest";
                             query?: string;
+                            questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                         };
                         headers: unknown;
                         response: {
@@ -16708,6 +16709,10 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                 } & Readonly<{
                                     reviewContext?: import("./model.ts").FeedReviewContext;
                                 }>)[];
+                                questions?: {
+                                    threadId: string;
+                                    status: "answered" | "no-public-replies" | "unaccepted";
+                                }[];
                                 next: string | null;
                                 rankRefreshedAt: string | null;
                             };
@@ -16801,6 +16806,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         query: {
                             cursor?: string;
                             sort?: "active" | "hot" | "new";
+                            questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                         };
                         headers: unknown;
                         response: {
@@ -17225,6 +17231,10 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                         react: "allowed" | "denied" | "sign-in" | "unavailable";
                                         share: "available";
                                     };
+                                }[];
+                                questions?: {
+                                    threadId: string;
+                                    status: "answered" | "no-public-replies" | "unaccepted";
                                 }[];
                                 next: string | null;
                                 rankRefreshedAt: string | null;
@@ -39415,6 +39425,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             limit?: string | number;
                             sort?: "active" | "hot" | "newest" | "oldest";
                             query?: string;
+                            questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                         };
                         headers: unknown;
                         response: {
@@ -39481,6 +39492,10 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                 } & Readonly<{
                                     reviewContext?: import("./model.ts").FeedReviewContext;
                                 }>)[];
+                                questions?: {
+                                    threadId: string;
+                                    status: "answered" | "no-public-replies" | "unaccepted";
+                                }[];
                                 next: string | null;
                                 rankRefreshedAt: string | null;
                             };
@@ -39574,6 +39589,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         query: {
                             cursor?: string;
                             sort?: "active" | "hot" | "new";
+                            questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                         };
                         headers: unknown;
                         response: {
@@ -39998,6 +40014,10 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                         react: "allowed" | "denied" | "sign-in" | "unavailable";
                                         share: "available";
                                     };
+                                }[];
+                                questions?: {
+                                    threadId: string;
+                                    status: "answered" | "no-public-replies" | "unaccepted";
                                 }[];
                                 next: string | null;
                                 rankRefreshedAt: string | null;

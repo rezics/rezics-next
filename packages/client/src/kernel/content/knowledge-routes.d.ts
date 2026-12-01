@@ -16641,6 +16641,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                             limit?: string | number;
                             sort?: "active" | "hot" | "newest" | "oldest";
                             query?: string;
+                            questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                         };
                         headers: unknown;
                         response: {
@@ -16707,6 +16708,10 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                 } & Readonly<{
                                     reviewContext?: import("./model.ts").FeedReviewContext;
                                 }>)[];
+                                questions?: {
+                                    threadId: string;
+                                    status: "answered" | "no-public-replies" | "unaccepted";
+                                }[];
                                 next: string | null;
                                 rankRefreshedAt: string | null;
                             };
@@ -16800,6 +16805,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                         query: {
                             cursor?: string;
                             sort?: "active" | "hot" | "new";
+                            questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                         };
                         headers: unknown;
                         response: {
@@ -17224,6 +17230,10 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                         react: "allowed" | "denied" | "sign-in" | "unavailable";
                                         share: "available";
                                     };
+                                }[];
+                                questions?: {
+                                    threadId: string;
+                                    status: "answered" | "no-public-replies" | "unaccepted";
                                 }[];
                                 next: string | null;
                                 rankRefreshedAt: string | null;

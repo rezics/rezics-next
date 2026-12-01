@@ -16,8 +16,7 @@ beforeAll(async () => {
   const work = await fixture.createSubject('schema:Book', title);
   const works = { 'schema:exampleOfWork': [discoveryStatement('schema:exampleOfWork', work.id)] };
   edition = await fixture.createSubject('bf:Instance', title, works);
-  const near = await fixture.createSubject('bf:Instance', `${title} sequel`, works);
-  await fixture.search!.converge([work, edition, near]);
+  await fixture.createSubject('bf:Instance', `${title} sequel`, works);
 }, 120_000);
 
 afterAll(async () => fixture?.close(), 180_000);
@@ -36,9 +35,17 @@ test('reads a literal uploaded title through live Search and offers only the equ
     );
   const before = await snapshot();
 
-  const response = await reader.request('POST', '/v1/libraryImports/goodreads:preview', {
+  const payload = {
     csv: `Title,Author,ISBN,ISBN13,Exclusive Shelf\r\n${label},Avery Ray,,,to-read`,
-  });
+  };
+  const path = '/v1/libraryImports/goodreads:preview';
+  const deadline = Date.now() + 15_000;
+  let response = await reader.request('POST', path, payload);
+  while (response.status === 200 && !(response.body.rows as { candidates: unknown[] }[])[0]?.candidates.length) {
+    if (Date.now() >= deadline) break;
+    await Bun.sleep(100);
+    response = await reader.request('POST', path, payload);
+  }
   expect(response.status, JSON.stringify(response.body)).toBe(200);
   expect(response.headers.get('cache-control')).toBe('private, no-store');
   expect(response.body.rows).toEqual([
