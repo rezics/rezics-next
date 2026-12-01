@@ -59,7 +59,11 @@ function planner(copies: Role[], originalRoles: Role[], nativeRoles: Role[]) {
     },
   } as unknown as PoolClient;
   return {
-    run: () => prepareSearchReceivingCaptures(client, (cost) => reserved.push(cost)),
+    run: (beforeReserve?: Parameters<typeof prepareSearchReceivingCaptures>[1]) =>
+      prepareSearchReceivingCaptures(client, (cost, store, phase) => {
+        beforeReserve?.(cost, store, phase);
+        reserved.push(cost);
+      }),
     reserved,
     armed: () => armed,
     nativeRows: () => nativeRows,
@@ -92,4 +96,15 @@ test('same-origin copies and distinct legal native roles still reach arming', as
   await p.run();
   expect(p.armed()).toBe(1);
   expect(p.nativeRows()).toBe(1);
+});
+
+test('a denied role reservation identifies the capture operation without arming it', async () => {
+  const p = planner([], [], [{ account_id: account, role: 'editor' }]);
+  await expect(
+    p.run((cost, store, phase) => {
+      if (cost.statements === 10) throw new Error(`${store}: ${phase}`);
+    }),
+  ).rejects.toThrow('identity_epoch_effect_receipt: native source role');
+  expect(p.armed()).toBe(0);
+  expect(p.reserved.reduce((sum, cost) => sum + cost.statements, 0)).toBe(9);
 });

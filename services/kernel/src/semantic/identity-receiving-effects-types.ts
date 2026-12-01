@@ -17,6 +17,7 @@ export type LogicalEverythingReceivingProof = Readonly<{
   kind: 'logical-everything-plan';
   role: 'entry' | 'label' | 'session' | 'copy';
   frontierDigest: string;
+  sourceSealDigest?: string;
 }>;
 /** Selects one Source-owned effect. None of these caller keys constitute proof. */
 export type IdentityReceivingSelection = Readonly<{

@@ -30,6 +30,10 @@ WHERE c.partition_no=input.partition_no AND c.transaction_id=input.transaction_i
    WHERE s.partition_no=input.partition_no AND s.job_id=input.job_id AND s.job_epoch=input.job_epoch
      AND s.exhausted AND s.owner_readback->>'state' IN ('scanning','folded'))
  AND NOT EXISTS (
+   SELECT 1 FROM library.identity_epoch_foreign_receiving f
+   WHERE f.partition_no=input.partition_no AND f.job_id=input.job_id AND f.job_epoch=input.job_epoch
+     AND NOT f.settled)
+ AND NOT EXISTS (
    SELECT 1 FROM library.identity_epoch_participant_handoff h
    WHERE h.partition_no=input.partition_no AND h.job_id=input.job_id AND h.job_epoch=input.job_epoch
      AND NOT h.resolved)

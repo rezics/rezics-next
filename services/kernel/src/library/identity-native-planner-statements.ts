@@ -99,6 +99,23 @@ export const libraryIdentitySQL = Object.freeze({
     "UPDATE library.canonical_source_generation SET driver=$4,after_subject=$5,after_fact=$6,\n      source_exhausted=$7,version=version+1 WHERE route=$1 AND collection_id=$2 AND generation=$3 AND state='working' AND version=$8 RETURNING generation",
   advancePlan:
     'UPDATE library.identity_scope_plan SET driver=$4,after_subject=$5,after_fact=$6,version=version+1,frontier=$7::jsonb,phase=$8\n      WHERE route=$1 AND collection_id=$2 AND plan_key=$3',
+  foreignReadback: `SELECT p.foreign_readback FROM library.identity_scope_plan p
+    JOIN library.canonical_source_generation g USING(route,collection_id,generation)
+    WHERE (p.route,p.collection_id,p.plan_key)=($1,$2,$3) AND p.state='building'
+      AND p.phase='raw' AND p.driver='done' AND p.version=g.version
+      AND g.state='working' AND g.source_exhausted AND g.driver='done'
+      AND g.basis->>'identityPlan'=p.plan_key FOR SHARE OF g`,
+  saveForeignReadback: `UPDATE library.identity_scope_plan
+    SET foreign_readback=$5::jsonb
+    WHERE (route,collection_id,plan_key,version)=($1,$2,$3,$4)
+      AND state='building' AND phase='raw' AND driver='done'
+      AND foreign_readback IS NOT DISTINCT FROM $6::jsonb RETURNING plan_key`,
+  readForeignReference: `SELECT 1 FROM library.canonical_source_reference
+    WHERE (route,collection_id,generation,canonical_subject_id,stored_subject_id,driver,fact_id)
+      =($1,$2,$3,$4,$5,$6,$7) FOR SHARE`,
+  readForeignAbsence: `SELECT 1 FROM library.identity_scope_label_absence
+    WHERE (route,collection_id,generation,canonical_subject_id,stored_subject_id,label_id)
+      =($1,$2,$3,$4,$5,$6) FOR SHARE`,
   detachHead:
     'DELETE FROM library.canonical_source_head h\n        WHERE h.route=$1 AND h.collection_id=$2 AND h.generation=$3\n        AND EXISTS(SELECT 1 FROM library.identity_scope_effect e\n          WHERE e.route=$1 AND e.collection_id=$2 AND e.plan_key=$4 LIMIT 1)',
   detachState:
