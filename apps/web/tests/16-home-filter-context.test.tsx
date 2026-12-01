@@ -7,7 +7,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { HomeFeedConsumer } from '../src/features/pages/home-feed';
 import { HomeFeedKindControl } from '../src/features/pages/home-feed-kind-control';
 import { HomeFeedQuestionControl } from '../src/features/pages/home-feed-question-control';
-import { createHomeKindChoices } from '../src/features/pages/home-feed-kinds';
+import { createHomeKindChoices, homeKindChoice } from '../src/features/pages/home-feed-kinds';
 import { createHomeQuestionChoices, type QuestionPointResult } from '../src/features/pages/home-feed-questions';
 import {
   homeFeedHistoryState,
@@ -25,6 +25,7 @@ import { m } from '../src/paraglide/messages.js';
 import { locales, type Locale } from '../src/paraglide/runtime.js';
 import { createReadingHistory, saveReadingEntry } from '../src/shell/reading-history';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { selectTrigger, selectValue } from './support/select';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -50,7 +51,6 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     HTMLElement: browser.HTMLElement,
     HTMLButtonElement: browser.HTMLButtonElement,
     HTMLInputElement: browser.HTMLInputElement,
-    HTMLSelectElement: browser.HTMLSelectElement,
     Element: browser.Element,
     Node: browser.Node,
     Document: browser.Document,
@@ -83,6 +83,7 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
   const root = createRoot(host);
   const calls: FeedInput[] = [];
   const signals: AbortSignal[] = [];
+  let holdNextFeedRead = false;
   let metadata = 0;
   let fail = false;
   let held: ((result: QuestionPointResult) => void) | undefined;
@@ -95,6 +96,12 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     read: async (input: FeedInput, signal: AbortSignal) => {
       calls.push(input);
       signals.push(signal);
+      if (holdNextFeedRead) {
+        holdNextFeedRead = false;
+        return new Promise<HomeFeedResult>((resolve) =>
+          signal.addEventListener('abort', () => resolve(result), { once: true }),
+        );
+      }
       return result;
     },
     readKinds: async () => {
@@ -147,13 +154,20 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
   };
   const panel = () => host.querySelector<HTMLElement>('[data-home-filter-surface]')!;
   const click = async (name: string, within?: ParentNode) => act(async () => button(name, within).click());
-  const select = async (label: string, value: string) =>
-    act(async () => {
-      const section = panel().querySelector(`[aria-label="${label}"]`)!;
-      const node = section.querySelector('select')!;
-      node.value = value;
-      node.dispatchEvent(new browser.Event('change', { bubbles: true }));
-    });
+  const filterSection = (label: string) => panel().querySelector<HTMLElement>(`section[aria-label="${label}"]`)!;
+  const openOptions = async (label: string) => {
+    const trigger = selectTrigger(filterSection(label));
+    trigger.focus();
+    await act(async () => user.keyboard('{ArrowDown}'));
+    const list = browser.document.getElementById(trigger.getAttribute('aria-controls')!);
+    if (!list) throw new Error(`Missing options for ${label}`);
+    return [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+  };
+  const select = async (label: string, value: string) => {
+    const option = (await openOptions(label)).find((item) => item.textContent === value);
+    if (!option) throw new Error(`Missing option ${value} for ${label}`);
+    await act(async () => user.click(option as unknown as HTMLElement));
+  };
   await render();
   return {
     browser,
@@ -164,9 +178,17 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     panel,
     button,
     click,
-    select,
+    filterSection,
+    async optionCount(label: string) {
+      const options = await openOptions(label);
+      await act(async () => user.keyboard('{Escape}'));
+      return options.length;
+    },
     options,
     metadata: () => metadata,
+    holdNextFeedRead() {
+      holdNextFeedRead = true;
+    },
     async open() {
       const opener = host.querySelector<HTMLButtonElement>('button[aria-controls]')!;
       opener.focus();
@@ -175,8 +197,8 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     },
     async chooseAll() {
       await click(m.home_kinds_load({}, options));
-      await select(m.home_kind_label({}, options), kind.id);
-      await act(async () => user.type(panel().querySelector('input')!, homeStorySpace.address));
+      await select(m.home_kind_label({}, options), homeKindChoice(kind, locale).text);
+      await act(async () => user.type(panel().querySelector('form input')!, homeStorySpace.address));
       // Submit the admitted address; React owns the input, lookup and subsequent explicit selection.
       await act(async () =>
         panel()
@@ -185,7 +207,7 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
       );
       await click(m.home_space_select({}, options));
       await click(m.home_questions_load({}, options));
-      await select(m.home_question_label({}, options), question.id);
+      await select(m.home_question_label({}, options), question.label);
     },
     async restore(input: FeedInput) {
       browser.history.replaceState(
@@ -299,17 +321,18 @@ test('phone and desktop retain immediate meaning, keyboard focus and independent
             (node) => node.textContent === bookDescriptions?.en,
           );
           expect(description?.getAttribute('lang')).toBe('en');
-          expect(view.panel().querySelector<HTMLSelectElement>('select')?.value).toBe(kind.id);
+          expect(selectValue(selectTrigger(view.filterSection(m.home_kind_label({}, o))))).toBe(kind.id);
         }
-        const footer = view.panel().lastElementChild!;
-        expect(footer.textContent).toContain(homeStorySpace.title);
-        expect(footer.textContent).toContain(m.home_question_work({}, o));
-        expect(footer.textContent).toContain(m.home_question_help({}, o));
+        const summary = view.panel().querySelector('[data-home-filter-summary]')!;
+        expect(summary.textContent).toContain(homeStorySpace.title);
+        const questionSection = view.filterSection(m.home_question_label({}, o));
+        expect(questionSection.querySelector('details')?.textContent).toContain(m.home_question_work({}, o));
+        expect(questionSection.textContent).toContain(m.home_question_help({}, o));
         const selectedRead = view.calls.length;
         await view.click(m.home_questions_next({}, o)); // Selected choice survives replacement of its directory page.
         expect(view.calls.length).toBe(selectedRead);
-        expect(view.panel().querySelectorAll('select')[1]!.value).toBe(question.id);
-        const remove = footer.querySelector<HTMLButtonElement>('[data-home-filter-remove=space]')!;
+        expect(selectValue(selectTrigger(view.filterSection(m.home_question_label({}, o))))).toBe(question.id);
+        const remove = summary.querySelector<HTMLButtonElement>('[data-home-filter-remove=space]')!;
         remove.focus();
         await act(async () => remove.click());
         expect(view.calls.length).toBe(selectedRead + 1);
@@ -385,8 +408,10 @@ test('clear-all retires pending metadata and replaces once; history, cursor and 
     await view.chooseAll();
     const admitted = { ...view.calls.at(-1)! };
     await view.click(m.search_close_filters(), view.panel());
-    await view.click(m.library_next_page());
-    expect(view.browser.document.activeElement?.getAttribute('role')).toBe('region');
+    const more = view.button(m.library_next_page());
+    more.focus();
+    await act(async () => more.click());
+    expect(view.browser.document.activeElement).toBe(view.host.querySelector('[data-feed-result-state]'));
     expect(view.calls.at(-1)).toEqual({ ...admitted, cursor: 'prepared-next' });
     await view.click(m.home_feed_following());
     await view.open();
@@ -404,14 +429,17 @@ test('clear-all retires pending metadata and replaces once; history, cursor and 
     // Back/Forward use exact descriptors and revalidate metadata, never a cached private page.
     await view.restore({ stream: 'home', kind: admitted.kind!, cursor: 'prepared-next' });
     expect(view.calls.at(-1)).toEqual({ stream: 'home', kind: admitted.kind!, cursor: 'prepared-next' });
+    view.holdNextFeedRead();
     await view.restore({ stream: 'following' });
     expect(view.calls.at(-1)).toEqual({ stream: 'following' });
+    const pending = view.signals.at(-1)!;
+    expect(pending.aborted).toBe(false);
     await view.account('B');
+    expect(pending.aborted).toBe(true);
     expect(view.panel().hidden).toBe(true);
     await view.open();
     await view.account('A-return');
     expect(view.panel().hidden).toBe(true);
-    expect(view.signals.slice(0, -1).every((signal) => signal.aborted)).toBe(true);
   } finally {
     await view.close();
   }
@@ -450,9 +478,8 @@ test('1/10/100 bounded choices project linearly and open/close/clear add no meta
     try {
       const opener = await view.open();
       await view.chooseAll();
-      const counts = view.panel().querySelectorAll('select');
-      expect(counts[0]!.options.length).toBe(size + 1);
-      expect(counts[1]!.options.length).toBe(Math.min(size, 20) + 1);
+      expect(await view.optionCount(m.home_kind_label())).toBe(size + 1);
+      expect(await view.optionCount(m.home_question_label())).toBe(Math.min(size, 20) + 1);
       const before = [view.calls.length, view.metadata()];
       await act(async () => opener.click());
       await view.open();
