@@ -78,14 +78,14 @@ if [ "$#" -eq 5 ]; then
   done
 fi
 
-bun_version=1.4.4-canary.20261031.1
-bun_revision=da867c60bf0bcbf9d6d36994f8ca0efa42075115
+bun_version=1.4.5-canary.20261201.1
+bun_revision=eb0ed8adb7b21d3cdfc5a2953d229d78990519d2
 # The kernel check runs npm-packaged tools (dbmate) whose launcher scripts start with `env node`, and tooling that
 # needs node:sqlite; Debian's own Node is too old for it.
-node_version=26.13.0
+node_version=26.14.0
 # The browser workspaces (apps/auth, apps/web, packages/ui) drive Chromium through Playwright; the version matches the
 # one in their package.json files, and the browser and its system libraries are installed once per version.
-playwright_version=1.64.1
+playwright_version=1.65.2
 loopback=0
 case "${address#*@}" in
   127.0.0.1|::1|localhost) loopback=1 ;;
@@ -149,7 +149,7 @@ fi
 # Dependency preparation uses Linux subreaper custody and pidfds to stop only its owned installer tree.
 python3 -c 'import ctypes, os, signal; assert hasattr(os, "pidfd_open") and hasattr(signal, "pidfd_send_signal"); assert ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0; fd = os.pidfd_open(os.getpid()); os.close(fd)'
 
-# Canary --version omits the prerelease; compare the immutable build revision.
+# Compare the immutable build revision to identify the provisioned runtime.
 if ! /usr/local/bin/bun --eval 'process.exit(Bun.revision === process.argv[1] ? 0 : 1)' "$bun_revision" 2>/dev/null; then
   case "$(uname -m)" in
     x86_64) build=x64; grep -q avx2 /proc/cpuinfo || build=x64-baseline ;;

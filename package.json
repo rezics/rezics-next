@@ -17,29 +17,36 @@
     "lint": "bun lint --no-script --config .oxlintrc.json ."
   },
   "patchedDependencies": {
-    "storybook@11.0.0-rc.1": "patches/storybook@11.0.0-rc.1.patch",
-    "@storybook/react@11.0.0-rc.1": "patches/@storybook%2Freact@11.0.0-rc.1.patch",
+    "storybook@11.0.0": "patches/storybook@11.0.0.patch",
+    "@storybook/react@11.0.0": "patches/@storybook%2Freact@11.0.0.patch",
     "@dbos-inc/dbos-sdk@5.5.3-preview": "patches/@dbos-inc%2Fdbos-sdk@5.5.3-preview.patch",
     "@better-auth/oauth-provider@1.8.0-beta.3": "patches/@better-auth%2Foauth-provider@1.8.0-beta.3.patch",
-    "elysia@2.0.0-rc.1": "patches/elysia@2.0.0-rc.1.patch",
-    "reylo@0.7.0": "patches/reylo@0.7.0.patch",
-    "typebox@1.4.3": "patches/typebox@1.4.3.patch",
+    "elysia@2.0.0-rc.6": "patches/elysia@2.0.0-rc.6.patch",
+    "reylo@0.9.0": "patches/reylo@0.9.0.patch",
+    "typebox@1.4.7": "patches/typebox@1.4.7.patch",
     "@xmcl/file-transfer@2.0.3": "patches/@xmcl%2Ffile-transfer@2.0.3.patch"
   },
+  "overrides": {
+    "get-uri": "8.0.2",
+    "happy-dom": "21.0.4",
+    "tar": "8.0.4",
+    "undici@7.2.3": "7.30.2",
+    "ws": "8.23.1"
+  },
   "devDependencies": {
-    "@go-task/cli": "3.54.0",
+    "@go-task/cli": "3.55.0",
     "@rezics/auth": "workspace:*",
     "@rezics/bounds": "workspace:*",
     "@rezics/client": "workspace:*",
     "@rezics/definitions": "workspace:*",
     "@rezics/document": "workspace:*",
     "@rezics/operations": "workspace:*",
-    "@types/bun": "1.4.4",
-    "bun": "1.4.4-canary.20261031.1",
-    "oxc-parser": "0.154.0",
-    "oxfmt": "0.75.0",
-    "oxlint": "1.90.0",
+    "@types/bun": "1.4.5",
+    "bun": "1.4.5-canary.20261201.1",
+    "oxc-parser": "0.161.0",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
     "typescript": "7.1.0-beta"
   },
-  "packageManager": "bun@1.4.4-canary.20261031.1"
+  "packageManager": "bun@1.4.5-canary.20261201.1"
 }

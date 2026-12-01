@@ -6,14 +6,14 @@ license = "AGPL-3.0-only"
 publish = false
 
 [dependencies]
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1.0.149"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 
 [target.'cfg(all(target_os = "windows", target_arch = "x86_64"))'.dependencies]
-tao = { version = "0.37.3", default-features = false, features = ["rwh_06"] }
+tao = { version = "0.38.0", default-features = false, features = ["rwh_06"] }
 webview2-com = "0.39.1"
-wry = { version = "0.57.3", default-features = false }
-windows-sys = { version = "0.61.2", features = [
+wry = { version = "0.58.2", default-features = false }
+windows-sys = { version = "0.101.0", features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",
   "Win32_System_Threading",

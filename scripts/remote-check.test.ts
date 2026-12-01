@@ -253,6 +253,7 @@ test('a trusted driver without a Bun pin binds a candidate runtime through remot
   const driver = mkdtempSync(join(root, 'no-pin-driver-'));
   mkdirSync(join(driver, 'scripts/check-host'), { recursive: true });
   mkdirSync(join(driver, 'scripts/datasets'), { recursive: true });
+  mkdirSync(join(driver, 'services'), { recursive: true });
   copyFileSync(remoteCheck, join(driver, 'scripts/remote-check.ts'));
   for (const file of [
     'check-ssh.ts',
@@ -260,6 +261,7 @@ test('a trusted driver without a Bun pin binds a candidate runtime through remot
     'check-artifacts.ts',
     'check-output-tree.ts',
     'check-placement.ts',
+    'check-source.ts',
     'check-custody.ts',
     'check-lifecycle-child.ts',
     'cross-media-dump-cache.ts',
@@ -268,6 +270,7 @@ test('a trusted driver without a Bun pin binds a candidate runtime through remot
   ])
     copyFileSync(join(repository, 'scripts', file), join(driver, 'scripts', file));
   copyFileSync(join(repository, 'scripts/check-host/docker'), join(driver, 'scripts/check-host/docker'));
+  symlinkSync(join(repository, 'services/importer'), join(driver, 'services/importer'), 'dir');
   writeFileSync(join(driver, 'package.json'), JSON.stringify({ name: 'driver', private: true }));
   const candidate = mkdtempSync(join(root, 'pinned-candidate-'));
   const pin = { version: '1.2.3', revision: 'a'.repeat(40), pin: 'bun@1.2.3' };
