@@ -27095,6 +27095,211 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                         ":notebookId": {
                             documents: {
                                 ":documentId": {
+                                    "publication-preview": {
+                                        get: {
+                                            body: unknown;
+                                            params: {
+                                                accountId: string;
+                                                notebookId: string;
+                                                documentId: string;
+                                            };
+                                            query: {
+                                                expectedHeadRevisionId: string;
+                                                expectedPublicationId?: string;
+                                                revisionId: string;
+                                            };
+                                            headers: unknown;
+                                            response: {
+                                                200: {
+                                                    document: {
+                                                        documentId: string;
+                                                        revisionId: string;
+                                                        title: string;
+                                                        language: string | null;
+                                                        references: {
+                                                            id: string;
+                                                            role: "about" | "cites" | "explains" | "inspired-by" | "uses";
+                                                            sourceBlockId?: string;
+                                                            target: {
+                                                                kind: "subject";
+                                                                subjectId: string;
+                                                            } | {
+                                                                kind: "document";
+                                                                documentId: string;
+                                                            } | {
+                                                                kind: "revision";
+                                                                documentId: string;
+                                                                revisionId: string;
+                                                                sha256: string;
+                                                                blockId?: string;
+                                                            } | null;
+                                                        }[];
+                                                        provenance: {
+                                                            documentId: string;
+                                                            revisionId: string;
+                                                            sha256: string;
+                                                            representation: "authoring";
+                                                        } | {
+                                                            documentId: string;
+                                                            revisionId: string;
+                                                            sha256: string;
+                                                            representation: "public";
+                                                            publicationId: string;
+                                                            sourceSha256: string;
+                                                        } | null;
+                                                        canonicalBytes: string;
+                                                        sha256: string;
+                                                        licence: string;
+                                                        subjectIds: string[];
+                                                        sourceSha256: string;
+                                                        subjectId: string;
+                                                    };
+                                                    expectedHeadRevisionId: string;
+                                                    expectedPublicationId: string | null;
+                                                    previewSha256: string;
+                                                };
+                                                400: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                };
+                                                401: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                };
+                                                403: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                };
+                                                404: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                };
+                                                409: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                };
+                                                412: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                };
+                                                413: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                };
+                                                422: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                };
+                                                429: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                };
+                                                500: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                };
+                                                503: Response | {
+                                                    type: unknown;
+                                                    title: unknown;
+                                                    status: number;
+                                                    code: unknown;
+                                                    retryable: unknown;
+                                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                                    request_id: string;
+                                                    detail: unknown;
+                                                    errors: unknown;
+                                                };
+                                            };
+                                            error: never;
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        accounts: {
+            ":accountId": {
+                knowledge: {
+                    notebooks: {
+                        ":notebookId": {
+                            documents: {
+                                ":documentId": {
                                     backlinks: {
                                         get: {
                                             body: unknown;
@@ -29128,19 +29333,34 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                 input: {
                     expectedHeadRevisionId: string;
                     expectedPublicationId: string | null;
-                    revisionId: string | null;
+                    revisionId: null;
+                } | {
+                    expectedHeadRevisionId: string;
+                    expectedPublicationId: string | null;
+                    revisionId: string;
+                    previewSha256: string;
                 };
                 output: {
                     expectedHeadRevisionId: string;
                     expectedPublicationId: string | null;
-                    revisionId: string | null;
+                    revisionId: null;
+                } | {
+                    expectedHeadRevisionId: string;
+                    expectedPublicationId: string | null;
+                    revisionId: string;
+                    previewSha256: string;
                 };
             } | undefined;
             validate(value: unknown): {
                 value: {
                     expectedHeadRevisionId: string;
                     expectedPublicationId: string | null;
-                    revisionId: string | null;
+                    revisionId: null;
+                } | {
+                    expectedHeadRevisionId: string;
+                    expectedPublicationId: string | null;
+                    revisionId: string;
+                    previewSha256: string;
                 };
                 issues?: never;
             } | {
@@ -29150,16 +29370,26 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                 }[];
             };
             jsonSchema: {
-                input: () => import("typebox").TObject<{
+                input: () => import("typebox").TUnion<[import("typebox").TObject<{
                     expectedHeadRevisionId: import("typebox").TString;
                     expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                    revisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                }>;
-                output: () => import("typebox").TObject<{
+                    revisionId: import("typebox").TNull;
+                }>, import("typebox").TObject<{
                     expectedHeadRevisionId: import("typebox").TString;
                     expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                    revisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                }>;
+                    revisionId: import("typebox").TString;
+                    previewSha256: import("typebox").TString;
+                }>]>;
+                output: () => import("typebox").TUnion<[import("typebox").TObject<{
+                    expectedHeadRevisionId: import("typebox").TString;
+                    expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                    revisionId: import("typebox").TNull;
+                }>, import("typebox").TObject<{
+                    expectedHeadRevisionId: import("typebox").TString;
+                    expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                    revisionId: import("typebox").TString;
+                    previewSha256: import("typebox").TString;
+                }>]>;
             };
         };
     };
@@ -29677,19 +29907,34 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                     input: {
                         expectedHeadRevisionId: string;
                         expectedPublicationId: string | null;
-                        revisionId: string | null;
+                        revisionId: null;
+                    } | {
+                        expectedHeadRevisionId: string;
+                        expectedPublicationId: string | null;
+                        revisionId: string;
+                        previewSha256: string;
                     };
                     output: {
                         expectedHeadRevisionId: string;
                         expectedPublicationId: string | null;
-                        revisionId: string | null;
+                        revisionId: null;
+                    } | {
+                        expectedHeadRevisionId: string;
+                        expectedPublicationId: string | null;
+                        revisionId: string;
+                        previewSha256: string;
                     };
                 } | undefined;
                 validate(value: unknown): {
                     value: {
                         expectedHeadRevisionId: string;
                         expectedPublicationId: string | null;
-                        revisionId: string | null;
+                        revisionId: null;
+                    } | {
+                        expectedHeadRevisionId: string;
+                        expectedPublicationId: string | null;
+                        revisionId: string;
+                        previewSha256: string;
                     };
                     issues?: never;
                 } | {
@@ -29699,16 +29944,26 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                     }[];
                 };
                 jsonSchema: {
-                    input: () => import("typebox").TObject<{
+                    input: () => import("typebox").TUnion<[import("typebox").TObject<{
                         expectedHeadRevisionId: import("typebox").TString;
                         expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                        revisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                    }>;
-                    output: () => import("typebox").TObject<{
+                        revisionId: import("typebox").TNull;
+                    }>, import("typebox").TObject<{
                         expectedHeadRevisionId: import("typebox").TString;
                         expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                        revisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                    }>;
+                        revisionId: import("typebox").TString;
+                        previewSha256: import("typebox").TString;
+                    }>]>;
+                    output: () => import("typebox").TUnion<[import("typebox").TObject<{
+                        expectedHeadRevisionId: import("typebox").TString;
+                        expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                        revisionId: import("typebox").TNull;
+                    }>, import("typebox").TObject<{
+                        expectedHeadRevisionId: import("typebox").TString;
+                        expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                        revisionId: import("typebox").TString;
+                        previewSha256: import("typebox").TString;
+                    }>]>;
                 };
             };
         };
@@ -29966,7 +30221,12 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
     body: {
         expectedHeadRevisionId: string;
         expectedPublicationId: string | null;
-        revisionId: string | null;
+        revisionId: null;
+    } | {
+        expectedHeadRevisionId: string;
+        expectedPublicationId: string | null;
+        revisionId: string;
+        previewSha256: string;
     };
     query: Record<string, string | undefined>;
     params: {
@@ -30009,19 +30269,34 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                 input: {
                     expectedHeadRevisionId: string;
                     expectedPublicationId: string | null;
-                    revisionId: string | null;
+                    revisionId: null;
+                } | {
+                    expectedHeadRevisionId: string;
+                    expectedPublicationId: string | null;
+                    revisionId: string;
+                    previewSha256: string;
                 };
                 output: {
                     expectedHeadRevisionId: string;
                     expectedPublicationId: string | null;
-                    revisionId: string | null;
+                    revisionId: null;
+                } | {
+                    expectedHeadRevisionId: string;
+                    expectedPublicationId: string | null;
+                    revisionId: string;
+                    previewSha256: string;
                 };
             } | undefined;
             validate(value: unknown): {
                 value: {
                     expectedHeadRevisionId: string;
                     expectedPublicationId: string | null;
-                    revisionId: string | null;
+                    revisionId: null;
+                } | {
+                    expectedHeadRevisionId: string;
+                    expectedPublicationId: string | null;
+                    revisionId: string;
+                    previewSha256: string;
                 };
                 issues?: never;
             } | {
@@ -30031,16 +30306,26 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                 }[];
             };
             jsonSchema: {
-                input: () => import("typebox").TObject<{
+                input: () => import("typebox").TUnion<[import("typebox").TObject<{
                     expectedHeadRevisionId: import("typebox").TString;
                     expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                    revisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                }>;
-                output: () => import("typebox").TObject<{
+                    revisionId: import("typebox").TNull;
+                }>, import("typebox").TObject<{
                     expectedHeadRevisionId: import("typebox").TString;
                     expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                    revisionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-                }>;
+                    revisionId: import("typebox").TString;
+                    previewSha256: import("typebox").TString;
+                }>]>;
+                output: () => import("typebox").TUnion<[import("typebox").TObject<{
+                    expectedHeadRevisionId: import("typebox").TString;
+                    expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                    revisionId: import("typebox").TNull;
+                }>, import("typebox").TObject<{
+                    expectedHeadRevisionId: import("typebox").TString;
+                    expectedPublicationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                    revisionId: import("typebox").TString;
+                    previewSha256: import("typebox").TString;
+                }>]>;
             };
         };
     };

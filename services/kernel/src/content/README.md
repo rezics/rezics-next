@@ -5091,6 +5091,24 @@ workspace declaration publication covers compiler-only query annotations without
 
 ## Native Knowledge first loop
 
+### Publication preview and confirmation
+
+`GET /v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/documents/{documentId}/publication-preview` uses
+current owner authority with `account:update`. The request names the selected revision, observed head and observed
+public pointer. The owner receives the prospective shared public projection and a digest in a private response.
+The digest binds the source identity, lifecycle generation and current projection policy. Previewing never writes
+a public selection, an outbox event or a media retention marker.
+
+Positive `publication:select` requires the preview digest. Replay checks the exact native receipt under the current
+owner fence before re-projecting. Fresh selection runs the same preview checks and compares the locked head, pointer
+and lifecycle generation. Withdrawal uses its existing pointer and head preconditions.
+
+- Touches: the exact owner, notebook path, saved revision, public associations, one-hop references and admitted images.
+- Bound: at most 65 source Subjects, 64 reference entries and 32 managed images per projection. The command adds one
+  exact receipt lookup and rechecks policy once per attempt. No private tree or outgoing target references are loaded.
+- Growth check: the mounted preview, public reading and Media cases use the same fixed source neighborhood. Preview
+  additionally verifies zero changes to publication rows, selection, receipt and outbox, and exact media retention.
+
 `knowledgeRoutes` mounts native account-home notebooks, private documents and immutable canonical revisions.
 Writes use `account:update`, native receipts and structure/head/publication CAS; owner reads use `account:read`.
 Public reads select the current publication, check anonymous Subject authority and recheck the pointer/digest.
