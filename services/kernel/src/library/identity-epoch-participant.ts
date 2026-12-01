@@ -1171,23 +1171,17 @@ export async function advanceLibraryIdentityFollowPage(
 /** Per-call ceiling for one canonical store call. The store opens a fresh ledger per call, so each call is
  * reserved from the prepaid frame at this ceiling before dispatch and settled from the usage it returns.
  */
-function canonicalCallCeiling(): Readonly<{
-  allowance: ReturnType<typeof canonicalSourceCallAllowance>;
-  dimensions: WorkDimensions;
-}> {
+function canonicalCallCeiling(): WorkDimensions {
   const allowance = canonicalSourceCallAllowance(CANONICAL_SOURCE_REPAIR_STEP());
   return Object.freeze({
-    allowance,
-    dimensions: Object.freeze({
-      candidateKeys: allowance.rawKeys,
-      nativeRows: allowance.nativeRows,
-      identityMetadataRows: allowance.identityMetadataRows,
-      emptySeeks: allowance.emptySeeks,
-      nativePoints: allowance.nativePoints,
-      witnessKeys: 0,
-      statements: allowance.statements,
-      bytes: allowance.bytes,
-    }),
+    candidateKeys: allowance.rawKeys,
+    nativeRows: allowance.nativeRows,
+    identityMetadataRows: allowance.identityMetadataRows,
+    emptySeeks: allowance.emptySeeks,
+    nativePoints: allowance.nativePoints,
+    witnessKeys: 0,
+    statements: allowance.statements,
+    bytes: allowance.bytes,
   });
 }
 
@@ -1212,12 +1206,20 @@ async function chargedCanonicalCall<T extends { readonly work: CanonicalWork }>(
   frame: NativeCollectionWork,
   call: (allowance: CanonicalAllowance) => Promise<T>,
 ): Promise<T> {
-  const ceiling = canonicalCallCeiling();
-  const settled = await frame.compose(async (allowance) => {
-    const result = await call({ ...ceiling.allowance, reservationId: allowance.reservationId });
-    const receipt: WorkReceipt = { reservationId: allowance.reservationId, used: canonicalUsage(result.work) };
+  const settled = await frame.compose(async ({ reservationId, remaining }) => {
+    const result = await call({
+      reservationId,
+      rawKeys: remaining.candidateKeys,
+      nativeRows: remaining.nativeRows,
+      identityMetadataRows: remaining.identityMetadataRows,
+      emptySeeks: remaining.emptySeeks,
+      nativePoints: remaining.nativePoints,
+      statements: remaining.statements,
+      bytes: remaining.bytes,
+    });
+    const receipt: WorkReceipt = { reservationId, used: canonicalUsage(result.work) };
     return { result, work: receipt };
-  }, ceiling.dimensions);
+  }, canonicalCallCeiling());
   return settled.result;
 }
 
@@ -1323,7 +1325,7 @@ export async function stepLibraryIdentityEpochWithSource(
       return { state: 'manifest-progress', effectKey: scope.effect?.effectKey ?? null, work: scope.work };
   }
   const status = await source.run(pool, { partition: identityJobPartition(job), deadline }, async (tx) => {
-    const { rows } = await tx.query<{ scopes: boolean; handoffs: boolean; owner_scanning: boolean }>(
+    const { rows } = await tx.query<{ scopes: boolean; handoffs: boolean; owner_readback: boolean }>(
       `SELECT EXISTS (
          SELECT 1 FROM library.identity_epoch_participant_scope
          WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND NOT exhausted
@@ -1333,8 +1335,9 @@ export async function stepLibraryIdentityEpochWithSource(
        ) AS handoffs, CASE WHEN $4::boolean THEN EXISTS (
          SELECT 1 FROM library.identity_epoch_participant_scope
          WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND exhausted
-           AND owner_readback->>'state'='scanning'
-       ) ELSE false END AS owner_scanning`,
+           AND owner_readback->>'state' IN ('scanning','folded')
+           AND owner_readback->'verification'->>'state' IS DISTINCT FROM 'matched'
+       ) ELSE false END AS owner_readback`,
       [identityJobPartition(job), job.jobId, job.epoch.toString(), ordinary],
     );
     return noEffect(rows[0]!);
@@ -1343,7 +1346,7 @@ export async function stepLibraryIdentityEpochWithSource(
   // Follow pages run before canonical and handoff reporting: a blocked or foreign item never stops supported work.
   if (await advanceLibraryIdentityFollowPage(pool, job, deadline, source.run))
     return { state: 'follow-progress', effectKey: null, work: work.receipt() };
-  if (status.value.owner_scanning && (await advanceLibraryIdentityOwnerReadback(pool, job, work)) === 'progress')
+  if (status.value.owner_readback && (await advanceLibraryIdentityOwnerReadback(pool, job, work)) === 'progress')
     return { state: 'owner-readback-progress', effectKey: null, work: work.receipt() };
   const canonical = await advanceLibraryIdentityCanonicalStage(pool, job, source);
   if (canonical === 'progress') return { state: 'canonical-progress', effectKey: null, work: work.receipt() };

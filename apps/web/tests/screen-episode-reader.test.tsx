@@ -173,9 +173,12 @@ test('screen episode windows retain ordered original memberships, disclosures, c
     searchStr: `?realm=${realmId}&screenCursor=opaque-page-two&screenSelection=${seasonMembership}`,
     hash: `#screen-episode-entry-${seasonMembership}`,
   };
+  const contentsHref = `${list}/contents?realm=${realmId}`;
   const html = renderToStaticMarkup(
-    bound(<ScreenEpisodeList locale="en" read={read} release={release} origin={origin} />),
+    bound(<ScreenEpisodeList locale="en" read={read} release={release} origin={origin} contentsHref={contentsHref} />),
   );
+  expect(html).toContain(`href="${contentsHref}"`);
+  expect(html).not.toContain('grid-cols-[repeat(auto-fill');
   expect(html).toContain(`/en/subjects/${seasonId}/season-one`);
   expect(html).toContain(`/en/subjects/${episodeId}/the-special`);
   expect(html).not.toContain('SP 1');
@@ -183,6 +186,11 @@ test('screen episode windows retain ordered original memberships, disclosures, c
   expect(html).toContain(`statement=${seasonMembership}`);
   expect(html).not.toMatch(/type="checkbox"|aria-checked|Mark watched|completed/i);
   expect(html).not.toContain('/library/progress');
+  const seasons = renderToStaticMarkup(
+    bound(<ScreenEpisodeList locale="en" read={{ ...read, entries: read.entries.slice(0, 1) }} origin={origin} />),
+  );
+  expect(seasons).toContain('grid-cols-[repeat(auto-fill');
+  expect(seasons).not.toContain('/contents?');
 
   const specialHref = html.match(/href="([^"]*the-special[^"]*)"/)?.[1];
   if (!specialHref) throw new Error('Expected the exact Episode destination');

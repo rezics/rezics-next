@@ -1237,17 +1237,21 @@ scopes, then one follow page, then ordinary logical owner readback, then one can
 closure reporting. A follow
 obligation rides on the FIRST native OLD, NEW or first-apply row per (job, original, disposition); its cursor is the
 row's `follow_partition`/`follow_after`, and it reads its terminals from `identity_scope_effect.operation.change`.
-Each canonical store call is composed under the frame at its declared per-call ceiling and settled from the usage the
-store returns. The step reports `closed` only when every stage closes; a foreign follower is recorded as an
+Each canonical store call receives the lesser of the frame's remaining allowance and its declared per-call ceiling,
+then settles the usage the store returns. The ordinary Source writer checks blocking identity plan custody while it
+locks the affected generation for reuse, repair, replacement or publication. The step reports `closed` only when
+every stage closes; a foreign follower is recorded as an
 owner handoff with its target in the locator, and it never blocks supported account-backed follows.
 
 For logical Everything, ordinary maintenance advances one `(canonical, original)` from the sealed generation
 per call. The existing Source scope row retains the current group's highest ordered entry or clear and a digest of
 completed groups. The Source, admitted job and committed seal are checked in the transaction that advances the
-cursor. Unsequenced state, a live winner without a pin and a lost Source fence leave the cursor pending. A folded
-nonempty generation holds canonical publication for that Collection until independent readback can compare the
-digest. Other eligible Collections can continue their canonical repairs while the fixed participant remains
-pending. Full owner proof also verifies label parent truth through `readOwnerOriginalTruth`.
+cursor. Unsequenced state, a live winner without a pin and a lost Source fence leave the cursor pending. A second
+bounded pass over the exact sealed references checks each original through `readOwnerOriginalTruth`, including
+current label parents, and recomputes the ordered winner digest with `currentOwnerState`. It records a match under
+the same working generation and native seal. A folded nonempty generation still holds canonical publication for
+that Collection until completeness, receiving custody, and publication proof close. Other eligible Collections
+can continue their canonical repairs while the fixed participant remains pending.
 
 Semantic's prepaid Source schedule must reserve inclusive `WorkDimensions` for each planner, discovery,
 verification and transitive operation, including retry, rollback and receiving/control custody. Each follow page

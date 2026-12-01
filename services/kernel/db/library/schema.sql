@@ -10116,6 +10116,13 @@ CREATE INDEX identity_epoch_participant_scope_owner_readback ON library.identity
 
 
 --
+-- Name: identity_epoch_participant_scope_owner_verification; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX identity_epoch_participant_scope_owner_verification ON library.identity_epoch_participant_scope USING btree (partition_no, job_id, job_epoch, ((owner_readback ->> 'state'::text)) DESC, source_route, source_id, plan_key) WHERE (exhausted AND ((owner_readback ->> 'state'::text) = ANY (ARRAY['scanning'::text, 'folded'::text])) AND (((owner_readback -> 'verification'::text) ->> 'state'::text) IS DISTINCT FROM 'matched'::text));
+
+
+--
 -- Name: identity_epoch_participant_scope_pending; Type: INDEX; Schema: library; Owner: -
 --
 

@@ -248,6 +248,7 @@ type Generation = {
   query_capture_id?: string | null;
   query_capture_revision?: string | null;
 };
+type LockedGeneration = Generation & { identity_held: boolean };
 type Client = Pick<PoolClient, 'query'>;
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -809,10 +810,11 @@ export async function beginCanonicalSourceRepair(pool: Pool, input: CanonicalBou
     const observed = await current(pool, input, l);
     if (!observed) return notReady(l, 'stale');
     const result = await mutate(pool, input, l, observed.metadata, async (tx) => {
-      const [existing] = await query<Generation>(tx, l, CANONICAL_SOURCE_STATEMENTS().workingGeneration, [
+      const [existing] = await query<LockedGeneration>(tx, l, CANONICAL_SOURCE_STATEMENTS().workingGeneration, [
         input.route,
         input.collectionId,
       ]);
+      if (existing?.identity_held) return null;
       if (existing && same(existing.basis, input.basis)) return repair(existing);
       if (existing)
         await query(tx, l, CANONICAL_SOURCE_STATEMENTS().abandon, [
@@ -917,12 +919,12 @@ export async function repairCanonicalSourceStep(
       return { state: 'basis_changed', repair: input.repair, examined: page.rows.map((r) => r.key), work: work(l) };
     const examined = page.rows.map((r) => r.key);
     const result = await mutate(pool, input, l, observed.metadata, async (tx) => {
-      const [locked] = await query<Generation>(tx, l, CANONICAL_SOURCE_STATEMENTS().generationLock, [
+      const [locked] = await query<LockedGeneration>(tx, l, CANONICAL_SOURCE_STATEMENTS().generationLock, [
         input.route,
         input.collectionId,
         row.generation,
       ]);
-      if (!locked || locked.version !== row.version || locked.state !== 'working') return null;
+      if (!locked || locked.identity_held || locked.version !== row.version || locked.state !== 'working') return null;
       for (const item of page.rows) {
         const mapping = mappings[originals.indexOf(item.key.storedSubjectId)];
         if (!mapping || mapping.state !== 'mapped') throw new ProblemError('dependency_unavailable');
@@ -988,13 +990,13 @@ export async function publishCanonicalSourceRepair(
     const observed = await current(pool, input, l);
     if (!observed) return { state: 'basis_changed', work: work(l) };
     const result = await mutate(pool, input, l, observed.metadata, async (tx) => {
-      const [row] = await query<Generation>(tx, l, CANONICAL_SOURCE_STATEMENTS().generationLock, [
+      const [row] = await query<LockedGeneration>(tx, l, CANONICAL_SOURCE_STATEMENTS().generationLock, [
         input.route,
         input.collectionId,
         input.repair.generation,
       ]);
       if (!row || !same(row.basis, input.basis)) return 'basis_changed' as const;
-      if (!row.source_exhausted || row.state === 'abandoned') return 'incomplete' as const;
+      if (row.identity_held || !row.source_exhausted || row.state === 'abandoned') return 'incomplete' as const;
       if (observed.metadata.createdAt === null) {
         // The real Semantic summary stays locked through the query capture and ready-head publication.
         await commitObservedScope(tx, l, observed.metadata, observed.capture, semanticObservations(input));
