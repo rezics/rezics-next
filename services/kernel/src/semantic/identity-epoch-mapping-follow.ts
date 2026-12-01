@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { instrumentNativeCollectionWork, type NativeCollectionWork } from '../library/collection-native-work.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -43,7 +43,6 @@ export async function readIdentityMappingFollowPage(
 ): Promise<IdentityMappingFollowPage | null> {
   if (!Number.isSafeInteger(afterUnit) || afterUnit < 0 || afterUnit > 2147483647 || currentReadSnapshot(pool))
     return null;
-  const home = identityJobPartition(job);
   const row = await instrumentNativeCollectionWork(
     pool,
     work,
@@ -60,22 +59,24 @@ export async function readIdentityMappingFollowPage(
             bytes: statementBytes(original) + Buffer.byteLength(JSON.stringify(values)) + 1024,
           }
         : undefined,
-    () =>
-      withReadTransaction(
-        pool,
-        async (tx) => {
-          const { rows } = await tx.query<OriginalRow>(original.sql, [
-            home,
-            job.jobId,
-            job.epoch.toString(),
-            afterUnit,
-          ]);
-          return rows.length === 1 ? rows[0]! : null;
-        },
-        deadline,
-      ),
+    () => withReadTransaction(pool, (tx) => readIdentityMappingFollowPageAt(tx, job, afterUnit), deadline),
   );
-  if (!row) return null;
+  return row;
+}
+
+/** The ordinary Library consumer can read the same control-home evidence within its
+ * native receiving command. The SQL resolves no original's foreign writer home.
+ */
+export async function readIdentityMappingFollowPageAt(
+  tx: Pick<PoolClient, 'query'>,
+  job: IdentityJobRef,
+  afterUnit: number,
+): Promise<IdentityMappingFollowPage | null> {
+  if (!Number.isSafeInteger(afterUnit) || afterUnit < 0 || afterUnit > 2147483647) return null;
+  const home = identityJobPartition(job);
+  const { rows } = await tx.query<OriginalRow>(original.sql, [home, job.jobId, job.epoch.toString(), afterUnit]);
+  if (rows.length !== 1) return null;
+  const row = rows[0]!;
   const completed = {
     finalUnit: row.complete_unit,
     completion: {

@@ -132,6 +132,8 @@ export async function applyFollowIdentityPage(
     disposition: Disposition;
     after: FollowIdentityCursor;
     limit?: number;
+    /** Mapping's ordinary cursor reads one recipient without borrowing a second raw key. */
+    mappingCursor?: true;
   }>,
 ): Promise<FollowIdentityPage> {
   const limit = input.limit ?? 100;
@@ -143,13 +145,14 @@ export async function applyFollowIdentityPage(
   if (input.previousTerminal === input.terminal && input.disposition !== 'first-apply')
     return { after: input.after, exhausted: true, examined: 0, handoffs: [] };
 
+  const readLimit = limit + (input.mappingCursor ? 0 : 1);
   const rows = await tx.query<{ owner_partition: number; account_id: string }>(identityFollowRecipients.sql, [
     input.original,
     oldRoute,
     input.previousTerminal,
     input.after?.partition ?? null,
     input.after?.accountId ?? null,
-    limit + 1,
+    readLimit,
   ]);
   const selected = rows.rows.slice(0, limit);
   const handoffs: FollowIdentityHandoff[] = [];
@@ -241,22 +244,36 @@ export async function applyFollowIdentityPage(
       eligible: owner.active && following && !destinationFence.rowCount,
     });
     if (!accepted) continue;
-    await tx.query(
-      `DELETE FROM library.follow_count_destination
-       WHERE route=$1 AND account_id=$2 AND target_type='subject' AND original_id=$3`,
-      [accountRoute, accountId, input.original],
-    );
-    await tx.query(
-      `INSERT INTO library.follow_count_destination(route,account_id,target_type,original_id,destination_route,destination_id)
-       VALUES($1,$2,'subject',$3,$4,$5)`,
-      [accountRoute, accountId, input.original, newRoute, input.terminal],
-    );
+    if (input.mappingCursor) {
+      await tx.query(
+        `DELETE FROM library.follow_count_destination
+         WHERE route=$1 AND account_id=$2 AND target_type='subject' AND original_id=$3
+           AND (destination_route,destination_id)=($4,$5)`,
+        [accountRoute, accountId, input.original, oldRoute, input.previousTerminal],
+      );
+      await tx.query(
+        `INSERT INTO library.follow_count_destination(route,account_id,target_type,original_id,destination_route,destination_id)
+         VALUES($1,$2,'subject',$3,$4,$5) ON CONFLICT DO NOTHING`,
+        [accountRoute, accountId, input.original, newRoute, input.terminal],
+      );
+    } else {
+      await tx.query(
+        `DELETE FROM library.follow_count_destination
+         WHERE route=$1 AND account_id=$2 AND target_type='subject' AND original_id=$3`,
+        [accountRoute, accountId, input.original],
+      );
+      await tx.query(
+        `INSERT INTO library.follow_count_destination(route,account_id,target_type,original_id,destination_route,destination_id)
+         VALUES($1,$2,'subject',$3,$4,$5)`,
+        [accountRoute, accountId, input.original, newRoute, input.terminal],
+      );
+    }
   }
 
   const last = selected.at(-1);
   return {
     after: last ? { partition: last.owner_partition, accountId: last.account_id } : input.after,
-    exhausted: rows.rows.length <= limit,
+    exhausted: rows.rows.length < readLimit,
     examined: selected.length,
     handoffs,
   };
