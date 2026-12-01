@@ -27,16 +27,21 @@ const React = await import('react');
 const { act } = React;
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const { createRootRoute, createRoute, createRouter, createMemoryHistory, RouterProvider } =
+const { createRootRouteWithContext, createRouter, createMemoryHistory, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
-const { WorkbenchRoutePage } = await import('../src/moderation/workbench-queue/route-page');
+const { Route } = await import('../src/routes/moderation/workbench');
 const { createWorkbenchLoader } = await import('../src/moderation/workbench-queue/route-loader');
 const { readWorkbenchPage, workbenchSearch } = await import('../src/moderation/workbench-queue/read');
+const { workbenchQueueHref } = await import('../src/moderation/workbench-queue/scope');
 const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
 const { WorkbenchHistoryWindows } = await import('../src/moderation/workbench-history/window-history');
 const { m } = await import('../src/paraglide/messages.js');
+const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
+const { parseSearch, stringifySearch } = await import('../src/router-search');
 const session = { state: 'signed-in', subject: 'moderator', csrfToken: 'original' };
 const readerOrigin = { subject: session.subject, csrfFingerprint: await privateReaderFingerprint(session.csrfToken) };
+const originalQueueCursor = 'queue:/+original=';
+const nextQueueCursor = 'queue:/+next=';
 const entry: HistoryEntry = {
   id: 'exact-decision',
   targetId: 'original-post',
@@ -98,34 +103,37 @@ test('the production route rereads three native windows, retries Previous, close
       expect(url.pathname).toBe('/v1/boards/board-one/reports');
       expect(url.searchParams.get('targetKind')).toBe('post');
       expect(url.searchParams.get('order')).toBe('oldest');
+      expect(url.searchParams.get('status')).toBe('pending');
       const cursor = url.searchParams.get('cursor');
       queueReads++;
-      expect(['queue-original', 'queue-next']).toContain(cursor);
-      return response({ reports: [], next: cursor === 'queue-original' ? 'queue-next' : null });
+      expect([originalQueueCursor, nextQueueCursor]).toContain(cursor);
+      return response({ reports: [], next: cursor === originalQueueCursor ? nextQueueCursor : null });
     }) as typeof fetch,
   });
   const loader = createWorkbenchLoader((search, signal) =>
     readWorkbenchPage(native, search, 'Bearer prepared', readerOrigin, signal),
   );
-  const rootRoute = createRootRoute();
-  const route = createRoute({
+  const rootRoute = createRootRouteWithContext<{ queryClient: typeof cache }>()({ component: Outlet });
+  const route = Route.update({
     getParentRoute: () => rootRoute,
     path: '/moderation/workbench',
-    validateSearch: workbenchSearch,
-    staleTime: 0,
-    gcTime: 0,
-    loaderDeps: ({ search }) => search,
-    loader: (input) => loader({ ...input, context: { queryClient: cache } }),
-    component: () => <WorkbenchRoutePage page={route.useLoaderData()} search={route.useSearch()} />,
-  });
+    beforeLoad: () => {},
+    head: () => ({}),
+    loader,
+  } as never);
   const router = createRouter({
     routeTree: rootRoute.addChildren([route]),
+    context: { queryClient: cache },
     history: createMemoryHistory({
       initialEntries: [
-        '/moderation/workbench?board=board-one&queue=reports&cursor=queue-original&targetKind=post&order=oldest',
+        workbenchQueueHref(
+          workbenchSearch({ board: 'board-one', cursor: originalQueueCursor, targetKind: 'post', order: 'oldest' }),
+        ),
       ],
     }),
-    defaultPendingMs: 0,
+    parseSearch,
+    stringifySearch,
+    rewrite: { input: ({ url }) => deLocalizeUrl(url), output: ({ url }) => localizeUrl(url) },
   });
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -142,16 +150,17 @@ test('the production route rereads three native windows, retries Previous, close
     });
   }
   try {
-    await act(async () => {
-      await router.load();
+    await act(async () =>
       root.render(
         <QueryClientProvider client={cache}>
           <RouterProvider router={router} />
         </QueryClientProvider>,
-      );
-    });
+      ),
+    );
+    await act(() => router.load());
+    expect(host.textContent).toContain(m.moderation_workbench_empty_next());
     await click(m.threads_next_page());
-    expect(router.state.location.search.cursor).toBe('queue-next');
+    expect(router.state.location.search.cursor).toBe(nextQueueCursor);
     await click(m.moderation_workbench_history());
     expect(reads).toEqual([undefined]);
     await click(m.threads_next_page());
@@ -183,13 +192,13 @@ test('the production route rereads three native windows, retries Previous, close
     expect(router.state.location.search.historyCursor).toBeUndefined();
     await click(m.moderation_workbench_history_return());
     expect(queueReads).toBe(3);
-    expect(router.state.location.search.cursor).toBe('queue-next');
+    expect(router.state.location.search.cursor).toBe(nextQueueCursor);
     expect(router.state.location.search.targetKind).toBe('post');
     expect(router.state.location.search.order).toBe('oldest');
     expect(window.document.activeElement?.id).toBe('workbench-queue-reports');
     expect(exactReads).toBe(2);
     await click(m.moderation_workbench_previous());
-    expect(router.state.location.search.cursor).toBe('queue-original');
+    expect(router.state.location.search.cursor).toBe(originalQueueCursor);
     expect(queueReads).toBe(4);
   } finally {
     await act(async () => root.unmount());
