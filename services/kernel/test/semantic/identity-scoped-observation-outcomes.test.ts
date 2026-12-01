@@ -565,7 +565,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     expect(await advancePublication()).toBe(false);
     const pending = await identityEpochStore().readJob(f.pool, job);
     expect(pending?.state).toBe('pending');
-    expect(pending?.participants['library-private-follow-counts']).toBeUndefined();
+    expect(pending?.participants['library-private-follow-counts']).toBeNull();
   } finally {
     await f.close();
   }
@@ -914,7 +914,7 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
     expect(await readLibraryAdmittedDirectorySealedFirstApply(f.pool, job)).toEqual(firstApply);
     const fixed = await identityEpochStore().readJob(f.pool, job);
     expect(fixed?.state).toBe('pending');
-    expect(fixed?.participants['library-private-follow-counts']).toBeUndefined();
+    expect(fixed?.participants['library-private-follow-counts']).toBeNull();
     expect(
       (
         await f.pool.query(
