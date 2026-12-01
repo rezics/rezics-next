@@ -1599,6 +1599,23 @@ END; $$;
 
 
 --
+-- Name: guard_native_identity_source_writer(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.guard_native_identity_source_writer() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF OLD.identity_writer_guard IS NOT NULL THEN
+    RAISE EXCEPTION 'library_identity_source_writer_pending' USING ERRCODE='55P03';
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_native_source_receipt(); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -6180,7 +6197,9 @@ CREATE TABLE library.native_source_fence (
     owner_id uuid NOT NULL,
     generation bigint DEFAULT 0 NOT NULL,
     account_id uuid,
+    identity_writer_guard jsonb,
     CONSTRAINT native_source_fence_generation_check CHECK ((generation >= 0)),
+    CONSTRAINT native_source_fence_identity_writer_guard_check CHECK (((identity_writer_guard IS NULL) OR ((jsonb_typeof(identity_writer_guard) = 'object'::text) AND (octet_length((identity_writer_guard)::text) <= 2048) AND COALESCE(((identity_writer_guard ->> 'proof'::text) ~ '^[0-9a-f]{64}$'::text), false) AND COALESCE(((identity_writer_guard ->> 'transactionId'::text) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'::text), false)))),
     CONSTRAINT native_source_fence_kind_check CHECK ((kind = ANY (ARRAY['collection'::text, 'account'::text]))),
     CONSTRAINT native_source_fence_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
@@ -11680,6 +11699,13 @@ CREATE TRIGGER live_copy_listing_guard BEFORE INSERT OR UPDATE ON library.subjec
 --
 
 CREATE TRIGGER live_copy_listing_version_guard BEFORE INSERT OR UPDATE ON library.subject_collection_version FOR EACH ROW EXECUTE FUNCTION library.guard_live_copy_listing();
+
+
+--
+-- Name: native_source_fence native_identity_source_writer_guard; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER native_identity_source_writer_guard BEFORE DELETE OR UPDATE OF route, kind, owner_id, generation, account_id ON library.native_source_fence FOR EACH ROW EXECUTE FUNCTION library.guard_native_identity_source_writer();
 
 
 --
