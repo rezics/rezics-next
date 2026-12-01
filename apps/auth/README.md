@@ -878,6 +878,10 @@ The page heading has the same space below it as the sections have between them.
 
 ## Delete account
 
+Account and organization deletion share the [typed confirmation field](src/deletion-confirmation-field.tsx).
+Each route supplies its own localized phrase, validation rule and admitted workflow. The field binds the
+error to the same input and leaves focus, pending behavior and exact step-up continuation with the route.
+
 `/account/delete` reads current advice and session-bound identity through
 `POST /account-management/deletion-page`. Ordinary sessions receive authentication-required without private identity
 or deletion preparation. Deletion is permanent, signs out everywhere and has no account restore. Review operated
