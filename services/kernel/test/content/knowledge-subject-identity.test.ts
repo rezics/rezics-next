@@ -21,8 +21,10 @@ import { withReadTransaction } from '../../src/semantic/read.ts';
 import { createSubjectIndex } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { readSearchConfig } from '../../src/search/work.ts';
+import { WORK_QUEUES } from '../../src/work/queues.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { digest, release } from '../semantic/support/identity-epoch.ts';
+import { reviewKnowledgeSelection } from './support/knowledge-publication.ts';
 import { nativeOperator } from './support/native-system.ts';
 import { openUserCasesSystem, startUserCasesWorker } from './support/user-cases-fixtures.ts';
 
@@ -106,11 +108,12 @@ test('private Knowledge attachments stay on their originals through published me
         parentPlacementId: null,
       });
       const publicPath = `/v1/knowledge/documents/${selected.documentId}`;
-      const publication = await call('POST', `${publicPath}/publication:select`, {
-        expectedHeadRevisionId: selected.revisionId,
-        expectedPublicationId: null,
-        revisionId: selected.revisionId,
-      });
+      const reviewed = await reviewKnowledgeSelection(
+        (path) => call('GET', path),
+        { accountId, notebookId: third.notebookId, documentId: selected.documentId },
+        { expectedHeadRevisionId: selected.revisionId, expectedPublicationId: null, revisionId: selected.revisionId },
+      );
+      const publication = await call('POST', `${publicPath}/publication:select`, reviewed);
       expect(publication.status, JSON.stringify(publication.value)).toBe(200);
       const unselected = await call('POST', `${publicPath}/revisions:revise`, {
         ...selectedBody,
@@ -247,7 +250,20 @@ test('private Knowledge attachments stay on their originals through published me
                SELECT j.state,j.prearm_phase,
                (SELECT jsonb_build_object('epoch',c.epoch,'position',c.position::text,'event',e.type,
                    'checkpoint_epoch',ck.epoch,'checkpoint_position',ck.position::text,
-                   'delivery',d.state,'effect',s.status)
+                   'delivery',d.state,'effect',s.status,
+                   'effects_queue',CASE WHEN s.status='ENQUEUED' AND s.queue_name='effects' THEN
+                     jsonb_build_object('partition',s.queue_partition_key,'version',s.application_version,
+                       'worker_limit',$6::int,'pending',(
+                         SELECT coalesce(jsonb_agg(pending ORDER BY pending.started_at,pending.workflow),'[]'::jsonb)
+                         FROM (
+                           SELECT w.workflow_uuid AS workflow,w.queue_partition_key AS partition,
+                             w.application_version AS version,w.executor_id AS executor,
+                             w.started_at_epoch_ms AS started_at
+                           FROM dbos.workflow_status w WHERE w.queue_name='effects' AND w.status='PENDING'
+                           ORDER BY w.started_at_epoch_ms,w.workflow_uuid LIMIT ($6::int + 1)
+                         ) pending
+                       ))
+                   END)
                 FROM semantic.identity_epoch_native_commit c
                 LEFT JOIN core.outbox e ON (e.partition_no,e.epoch,e.position)=(c.partition_no,c.epoch,c.position)
                   AND e.type=$4
@@ -313,7 +329,14 @@ test('private Knowledge attachments stay on their originals through published me
                  LEFT JOIN dbos.workflow_status s USING (workflow_uuid)
                ) w) AS coordinator
                FROM semantic.identity_epoch_job j WHERE j.partition_no=$1 AND j.job_id=$2`,
-              [identityJobPartition(job), job.jobId, workflows, IDENTITY_EPOCH_ADMITTED, locator.epoch],
+              [
+                identityJobPartition(job),
+                job.jobId,
+                workflows,
+                IDENTITY_EPOCH_ADMITTED,
+                locator.epoch,
+                WORK_QUEUES.effects.workerConcurrency,
+              ],
             ),
           ).then(
             ({ rows }) => rows[0] ?? null,

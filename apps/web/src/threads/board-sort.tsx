@@ -2,6 +2,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import { Link } from '@tanstack/react-router';
+import type { BoardQuestionStatus } from './board-question-status';
 
 export type BoardSort = 'active' | 'hot' | 'new';
 export const boardSorts: readonly BoardSort[] = ['active', 'hot', 'new'];
@@ -22,10 +23,12 @@ export function BoardSortNav({
   boardId,
   sort,
   returnTo,
+  questionStatus,
 }: {
   boardId: string;
   sort: BoardSort;
   returnTo?: string | undefined;
+  questionStatus?: BoardQuestionStatus | undefined;
 }) {
   return (
     <nav
@@ -37,7 +40,11 @@ export function BoardSortNav({
           key={option}
           to="/boards/$id"
           params={{ id: boardId }}
-          search={{ ...(option === 'active' ? {} : { sort: option }), ...(returnTo ? { returnTo } : {}) }}
+          search={{
+            ...(option === 'active' ? {} : { sort: option }),
+            ...(returnTo ? { returnTo } : {}),
+            ...(questionStatus ? { questionStatus } : {}),
+          }}
           activeOptions={{ exact: true }}
           aria-current={option === sort ? 'page' : undefined}
           className={cn(

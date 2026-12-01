@@ -144,7 +144,8 @@ test('previews and reviews a private source without writing, then applies only t
   expect(applied.rows).toEqual([{ ordinal: 0, targetId: secondEdition, state: 'completed', outcome: 'applied' }]);
   const after = await f.inspect();
   expect(after.entries).toHaveLength(before.entries.length + 1);
-  expect(after.receipts).toHaveLength(before.receipts.length + 1);
+  const entryReceipt = ({ row }: { row: { command_kind: string } }) => row.command_kind === 'library.entry.put';
+  expect(after.receipts.filter(entryReceipt)).toHaveLength(before.receipts.filter(entryReceipt).length + 1);
   expect(await json<Apply>(await call('apply', request))).toEqual(applied);
   expect(await f.inspect()).toEqual(after);
   const stale = await json<Apply>(await call('apply', { rows: [{ reviewToken: earlierObservation.reviewToken }] }));

@@ -171,15 +171,11 @@ for (const axis of ['private attachments', 'theorem revision history'] as const)
         return saved as Saved;
       }
       async function select(saved: Saved, previous: string | null) {
-        return f.command(
-          `${documentPath(saved)}/publication:select`,
-          {
-            expectedHeadRevisionId: saved.revisionId,
-            expectedPublicationId: previous,
-            revisionId: saved.revisionId,
-          },
-          200,
-        );
+        return f.selectKnowledgePublication(notebook.notebookId, saved.documentId, {
+          expectedHeadRevisionId: saved.revisionId,
+          expectedPublicationId: previous,
+          revisionId: saved.revisionId,
+        });
       }
       async function citation(id: string, target: Saved): Promise<KnowledgeReference> {
         const result = await f.call('GET', exactPath(target), undefined, { anonymous: true });

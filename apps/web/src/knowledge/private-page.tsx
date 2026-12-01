@@ -76,9 +76,12 @@ import {
   createKnowledgePrivateDocumentRequest,
   createKnowledgePrivateNotebookRequest,
   prepareKnowledgePrivateVisit,
+  readKnowledgeBacklinksVisit,
+  readKnowledgeNavigationVisit,
   readKnowledgeOutlineRequest,
   readKnowledgeOwnedNotebooksRequest,
   readKnowledgePrivateVisit,
+  readKnowledgePublicationPreviewVisit,
   readKnowledgeHistoryVisit,
   readKnowledgeHistoryComparisonVisit,
   reviseKnowledgePrivateDocumentRequest,
@@ -101,10 +104,16 @@ import {
 import type { KnowledgeNavigationFailure } from './navigation.ts';
 
 import { KnowledgePublicationPanel } from './publication-panel';
-import type { KnowledgePublicationIntent, KnowledgePublicationResult } from './publication';
+import type {
+  KnowledgePublicationIntent,
+  KnowledgePublicationPreviewInput,
+  KnowledgePublicationPreviewResult,
+  KnowledgePublicationResult,
+} from './publication';
 import { KnowledgeNavigationReturnLink } from './navigation-return-link';
 import { knowledgeNavigationBinding } from './navigation-return';
 import { KnowledgeHistoryPanel } from './history-panel';
+import type { KnowledgeHistoryBacklinks } from './backlinks-panel';
 import type { KnowledgeHistoryOperations, KnowledgeHistoryRevision } from './history';
 import { knowledgeGlossaryCopy } from './glossary-copy';
 
@@ -150,11 +159,13 @@ export type KnowledgePrivatePageAccess =
       createDocument: KnowledgePrivateAdmission;
       revise: KnowledgePrivateAdmission;
       publication: KnowledgePrivateAdmission;
+      publicationPreview?: KnowledgePrivateAdmission;
       lifecycleRead?: KnowledgePrivateAdmission;
       trash?: KnowledgePrivateAdmission;
       restore?: KnowledgePrivateAdmission;
       history?: KnowledgePrivateAdmission;
       compare?: KnowledgePrivateAdmission;
+      backlinks?: KnowledgePrivateAdmission;
     };
 
 type Binding = Readonly<{ viewer: string; csrfToken: string; credential: string }>;
@@ -209,6 +220,7 @@ type LifecycleFocusRequest = {
 export type KnowledgePrivateOperations = Readonly<{
   lifecycle?: KnowledgeLifecycleOperations;
   history?: KnowledgeHistoryOperations;
+  backlinks?: Pick<KnowledgeHistoryBacklinks, 'read' | 'readNotebooks'>;
   inspectReference?: (
     input: Parameters<ReferenceInspector>[0],
     expected: Pick<Binding, 'viewer' | 'csrfToken'>,
@@ -229,6 +241,10 @@ export type KnowledgePrivateOperations = Readonly<{
   ) => Promise<NavigationRead<KnowledgeOutlinePage>>;
   createDocument: (intent: DocumentIntent) => Promise<PrivateOperationResult<KnowledgeDocumentReceipt>>;
   revise: (intent: RevisionIntent) => Promise<PrivateOperationResult<KnowledgeRevisionReceipt>>;
+  preview?: (
+    input: KnowledgePublicationPreviewInput,
+    expected: Pick<Binding, 'viewer' | 'csrfToken'>,
+  ) => Promise<KnowledgePublicationPreviewResult>;
   selectPublication: (intent: KnowledgePublicationIntent) => Promise<KnowledgePublicationResult>;
 }>;
 
@@ -242,6 +258,20 @@ function operationSourceId(operations: KnowledgePrivateOperations): number {
 }
 
 const nativeOperations: KnowledgePrivateOperations = {
+  backlinks: {
+    read(address, request, expected) {
+      return readKnowledgeBacklinksVisit({
+        data: { address, request, expected },
+        headers: { 'X-CSRF-Token': expected.csrfToken },
+      });
+    },
+    readNotebooks(cursor, expected) {
+      return readKnowledgeNavigationVisit({
+        data: { request: { kind: 'owned', ...(cursor === null ? {} : { cursor }) }, expected },
+        headers: { 'X-CSRF-Token': expected.csrfToken },
+      });
+    },
+  },
   inspectReference(input, expected) {
     return inspectKnowledgePrivateReferenceRequest({
       data: { ...input, expected },
@@ -275,6 +305,12 @@ const nativeOperations: KnowledgePrivateOperations = {
         headers: { 'X-CSRF-Token': expected.csrfToken },
       });
     },
+  },
+  preview(input, expected) {
+    return readKnowledgePublicationPreviewVisit({
+      data: { input, expected },
+      headers: { 'X-CSRF-Token': expected.csrfToken },
+    });
   },
   selectPublication(intent) {
     return selectKnowledgePublicationRequest({
@@ -2188,6 +2224,15 @@ function PrivateKnowledgeEditor({
           binding={binding}
           admission={access.history ?? 'unavailable'}
           compareAdmission={access.compare ?? 'unavailable'}
+          {...(operations.backlinks
+            ? {
+                backlinks: {
+                  admission: access.backlinks ?? 'unavailable',
+                  ownedAdmission: access.listNotebooks,
+                  ...operations.backlinks,
+                },
+              }
+            : {})}
           operations={operations.history}
           conflictPair={
             requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId
@@ -2227,6 +2272,7 @@ function PrivateKnowledgeEditor({
           head={reviewHead ?? head}
           binding={binding}
           admission={access.publication}
+          {...(access.publicationPreview === undefined ? {} : { previewAdmission: access.publicationPreview })}
           locale={locale}
           blocked={pending || !!revisionIntent || readBusy || lifecycle.locked}
           operations={operations}
@@ -2475,8 +2521,10 @@ export function KnowledgePrivatePage({
   const createDocument = useOperationAdmission('knowledge_document.create');
   const revise = useOperationAdmission('knowledge_document.revise');
   const publication = useOperationAdmission('knowledge_document.select_publication');
+  const publicationPreview = useOperationAdmission('knowledge_document.publication_preview');
   const history = useOperationAdmission('knowledge_document.history');
   const compare = useOperationAdmission('knowledge_document.compare');
+  const backlinks = useOperationAdmission('knowledge_document.backlinks');
   const lifecycleRead = useOperationAdmission('knowledge_document.lifecycle');
   const trash = useOperationAdmission('knowledge_document.trash');
   const restore = useOperationAdmission('knowledge_document.restore');
@@ -2524,8 +2572,10 @@ export function KnowledgePrivatePage({
         createDocument,
         revise,
         publication,
+        publicationPreview,
         history,
         compare,
+        backlinks,
         lifecycleRead,
         trash,
         restore,
@@ -2538,8 +2588,10 @@ export function KnowledgePrivatePage({
       createDocument,
       revise,
       publication,
+      publicationPreview,
       history,
       compare,
+      backlinks,
       lifecycleRead,
       trash,
       restore,

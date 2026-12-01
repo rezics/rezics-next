@@ -1697,6 +1697,10 @@ export declare function EVENT_TYPES(): Readonly<{
         survivor: Type.TString;
         voters: Type.TInteger;
     }>;
+    readonly "com.rezics.semantic.identity-scope.prearm-received.v1": Type.TObject<{
+        captureId: Type.TString;
+        disposition: Type.TUnion<[Type.TLiteral<"unsafe">, Type.TLiteral<"cancelled">]>;
+    }>;
     readonly "com.rezics.semantic.canonical-generation.committed.v1": Type.TObject<{
         partition: Type.TInteger;
         generation: Type.TString;

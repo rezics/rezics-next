@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@rezics/ui/shadcn/select';
 import { m } from '../paraglide/messages.js';
+import { KnowledgeBacklinksPanel, type KnowledgeHistoryBacklinks } from './backlinks-panel';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import {
   type KnowledgeHistoryBinding,
@@ -43,6 +44,7 @@ export function KnowledgeHistoryPanel({
   admission,
   compareAdmission,
   operations,
+  backlinks,
   conflictPair,
   draft,
   locale,
@@ -56,6 +58,7 @@ export function KnowledgeHistoryPanel({
   admission: Admission;
   compareAdmission: Admission;
   operations: KnowledgeHistoryOperations | undefined;
+  backlinks?: KnowledgeHistoryBacklinks | undefined;
   conflictPair: KnowledgeHistoryPair | null;
   draft: DocumentSnapshot;
   locale: string;
@@ -65,6 +68,7 @@ export function KnowledgeHistoryPanel({
   workingRevisionId?: string;
 }) {
   const options = { locale: locale as never };
+  const expected = { viewer: binding.viewer, csrfToken: binding.csrfToken };
   const id = useId();
   const live = useRef(false);
   const sequence = useRef(0);
@@ -90,6 +94,7 @@ export function KnowledgeHistoryPanel({
   const [pair, setPair] = useState<KnowledgeHistoryPair | null>(null);
   const [comparison, setComparison] = useState<KnowledgeHistoryComparison | null>(null);
   const [compareState, setCompareState] = useState('idle');
+  const [backlinksRevisionId, setBacklinksRevisionId] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     live.current = true;
@@ -109,6 +114,17 @@ export function KnowledgeHistoryPanel({
     if (!current(requested.ticket)) return focus.cancel();
     focus.arrive(requested.target === 'heading' ? heading.current : returnTarget.current);
   }, [focusTick, focus]);
+  useLayoutEffect(() => {
+    setBacklinksRevisionId(null);
+  }, [
+    address.notebookId,
+    address.documentId,
+    binding.viewer,
+    binding.csrfToken,
+    locale,
+    backlinks?.admission,
+    backlinks?.ownedAdmission,
+  ]);
 
   function requestFocus(event: MouseEvent<HTMLElement>, ticket: number) {
     focusTarget.current = null;
@@ -140,6 +156,7 @@ export function KnowledgeHistoryPanel({
     setComparison(null);
     setPageState('idle');
     setCompareState('idle');
+    setBacklinksRevisionId(null);
     returnTarget.current = null;
     editorReturnTarget.current = null;
   }
@@ -160,12 +177,13 @@ export function KnowledgeHistoryPanel({
     setOpen(true);
     setShowComparison(false);
     setPage(null);
+    setBacklinksRevisionId(null);
     setComparison(null);
     setPair(null);
     setAttempt(request);
     setPageState('preparing');
     try {
-      const result = await operations.read(address, request.cursor, binding);
+      const result = await operations.read(address, request.cursor, expected);
       if (!current(ticket)) return;
       if (result.state === 'ready') {
         setPage(result.page);
@@ -200,12 +218,13 @@ export function KnowledgeHistoryPanel({
     setPending(true);
     setOpen(true);
     setShowComparison(true);
+    setBacklinksRevisionId(null);
     setPair(exactPair);
     setComparison(null);
     setCompareState('preparing');
     returnTarget.current = initiator;
     try {
-      const result = await operations.compare(address, exactPair, binding);
+      const result = await operations.compare(address, exactPair, expected);
       if (!current(ticket)) return;
       if (result.state === 'ready') {
         setComparison(result.comparison);
@@ -525,7 +544,12 @@ export function KnowledgeHistoryPanel({
                 <ol className="min-w-0 divide-y divide-border">
                   {page.revisions.map((row) => (
                     <li key={row.revisionId} className="min-w-0 space-y-3 py-5">
-                      <h3 className="min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]">{row.title}</h3>
+                      <h3
+                        id={`${id}-revision-title-${row.revisionId}`}
+                        className="min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]"
+                      >
+                        {row.title}
+                      </h3>
                       <p className="break-all font-mono text-xs text-muted-foreground">{row.revisionId}</p>
                       <time dateTime={row.createdAt} className="block text-sm tabular-nums text-muted-foreground">
                         {formatHistoryDate(row.createdAt)}
@@ -554,6 +578,49 @@ export function KnowledgeHistoryPanel({
                           </div>
                         </dl>
                       </KnowledgeDetails>
+                      {!showComparison && backlinks?.admission === 'available' && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className={control}
+                            disabled={pending}
+                            aria-expanded={backlinksRevisionId === row.revisionId}
+                            aria-controls={
+                              backlinksRevisionId === row.revisionId ? `${id}-backlinks-${row.revisionId}` : undefined
+                            }
+                            aria-describedby={`${id}-revision-title-${row.revisionId}`}
+                            onClick={() => {
+                              if (!live.current || !isCurrent()) return;
+                              setBacklinksRevisionId((current) => (current === row.revisionId ? null : row.revisionId));
+                            }}
+                          >
+                            {m.knowledge_backlinks_heading({}, options)}
+                          </Button>
+                          {backlinksRevisionId === row.revisionId && (
+                            <KnowledgeBacklinksPanel
+                              key={JSON.stringify([
+                                address.notebookId,
+                                address.documentId,
+                                row.revisionId,
+                                row.sha256,
+                                binding.viewer,
+                                binding.csrfToken,
+                                locale,
+                                backlinks.ownedAdmission,
+                              ])}
+                              address={address}
+                              target={row}
+                              binding={binding}
+                              operations={backlinks}
+                              locale={locale}
+                              isCurrent={isCurrent}
+                              onRetire={onRetire}
+                              region={`${id}-backlinks-${row.revisionId}`}
+                            />
+                          )}
+                        </>
+                      )}
                     </li>
                   ))}
                 </ol>

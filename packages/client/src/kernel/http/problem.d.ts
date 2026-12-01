@@ -1,4 +1,5 @@
 export { PROBLEM_TYPE_BASE, PROBLEMS, ProblemError, type ProblemCode, type FieldErrorCode, type FieldError, } from './problem-error.ts';
+export { isImportCatalogueWalk } from '../semantic/import-catalogue-link-trace.ts';
 import type { WalkCommitCause, WalkPostgresFailure } from '@rezics/definitions/bulk';
 export { issuePointers } from '@rezics/definitions/validate';
 export { problemSchema } from './problem-schema.ts';
@@ -21,7 +22,6 @@ export declare function logDeadlineExceeded(context: {
     id: string;
     route?: string | undefined;
 }): void;
-export declare function isImportCatalogueWalk(): boolean;
 export declare function problemResponse(error: unknown, context: {
     method: string;
     id: string;

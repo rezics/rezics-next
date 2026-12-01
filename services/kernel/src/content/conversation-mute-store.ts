@@ -1,6 +1,37 @@
 import type { AccessClient } from '../request/access.ts';
 
 export type ConversationMuteKey = Readonly<{ route: number; accountId: string; threadId: string }>;
+type ConversationMuteOwner = Omit<ConversationMuteKey, 'threadId'>;
+type ActiveMute = Readonly<{ mute_id: string; thread_id: string }>;
+
+export async function pageActiveConversationMutes(
+  client: AccessClient,
+  owner: ConversationMuteOwner,
+  limit: number,
+  after: string | null,
+): Promise<ActiveMute[]> {
+  const result = await client.query<ActiveMute>(
+    `SELECT mute_id, thread_id FROM content.conversation_notice_mute
+     WHERE route=$1 AND account_id=$2 AND unmuted_at IS NULL
+       AND mute_id > COALESCE($3::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+     ORDER BY mute_id LIMIT $4`,
+    [owner.route, owner.accountId, after, limit],
+  );
+  return result.rows;
+}
+
+export async function findActiveConversationMute(
+  client: AccessClient,
+  owner: ConversationMuteOwner,
+  muteId: string,
+): Promise<string | undefined> {
+  const result = await client.query<{ thread_id: string }>(
+    `SELECT thread_id FROM content.conversation_notice_mute
+     WHERE route=$1 AND account_id=$2 AND mute_id=$3 AND unmuted_at IS NULL`,
+    [owner.route, owner.accountId, muteId],
+  );
+  return result.rows[0]?.thread_id;
+}
 
 /** Serialize the private choice with optional send finalization for this exact conversation. */
 export async function lockConversationMute(client: AccessClient, key: ConversationMuteKey): Promise<void> {
@@ -30,20 +61,22 @@ export async function writeConversationMute(
   key: ConversationMuteKey,
   muted: boolean,
   at: Date,
+  expectedMuteId: string | null = null,
 ): Promise<void> {
   if (muted) {
     await client.query(
       `INSERT INTO content.conversation_notice_mute (route, account_id, thread_id)
        VALUES ($1,$2,$3)
-       ON CONFLICT (route, account_id, thread_id) DO UPDATE SET unmuted_at=NULL
+       ON CONFLICT (route, account_id, thread_id) DO UPDATE SET unmuted_at=NULL, mute_id=EXCLUDED.mute_id
        WHERE conversation_notice_mute.unmuted_at IS NOT NULL`,
       [key.route, key.accountId, key.threadId],
     );
   } else {
     await client.query(
       `UPDATE content.conversation_notice_mute SET unmuted_at=$4::timestamptz
-       WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND unmuted_at IS NULL`,
-      [key.route, key.accountId, key.threadId, at.toISOString()],
+       WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND unmuted_at IS NULL
+         AND ($5::uuid IS NULL OR mute_id=$5)`,
+      [key.route, key.accountId, key.threadId, at.toISOString(), expectedMuteId],
     );
   }
 }

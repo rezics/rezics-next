@@ -3579,6 +3579,7 @@ CREATE TABLE library.collection (
     rule_revision bigint DEFAULT 0 NOT NULL,
     partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
     rule_source text,
+    copied_from_collection_id uuid,
     CONSTRAINT collection_active_deletion CHECK (((state <> 'active'::text) OR (deleted_at IS NULL))),
     CONSTRAINT collection_builtin_identity_check CHECK (
 CASE membership_kind
@@ -3594,6 +3595,7 @@ END),
     CONSTRAINT collection_builtin_kind_check CHECK ((builtin_kind = ANY (ARRAY['everything'::text, 'state'::text]))),
     CONSTRAINT collection_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
     CONSTRAINT collection_check1 CHECK ((route = ((get_byte(uuid_send(curator_account_id), 10) * 256) + get_byte(uuid_send(curator_account_id), 11)))),
+    CONSTRAINT collection_copy_source_check CHECK (((copied_from_collection_id IS NULL) OR ((membership_kind = 'curated'::text) AND (curator_account_id IS NOT NULL) AND (copied_from_collection_id <> collection_id)))),
     CONSTRAINT collection_deidentified_public CHECK (((curator_account_id IS NOT NULL) OR ((state = 'active'::text) AND (visibility = 'public'::text)))),
     CONSTRAINT collection_deletion_id_state_check CHECK (((state = 'deleted'::text) = (deletion_id IS NOT NULL))),
     CONSTRAINT collection_deletion_pair CHECK (((deleted_at IS NULL) = (purge_after IS NULL))),

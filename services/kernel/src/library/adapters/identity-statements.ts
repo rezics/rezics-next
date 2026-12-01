@@ -411,7 +411,7 @@ export function createIdentityNativeCatalog(): IdentityNativeCatalog {
       fence: { sql: fence.sql, wireSql: fence['~standard'].query.text },
       noEffectFence: { sql: noEffectFence.sql, wireSql: noEffectFence['~standard'].query.text },
       partition,
-      account,
+      account: { sql: account['~standard'].query.text },
       commit,
       savedJob,
       libraryTransform,

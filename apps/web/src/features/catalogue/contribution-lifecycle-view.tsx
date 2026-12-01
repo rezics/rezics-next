@@ -50,12 +50,16 @@ function ContributionLifecycleLive({
   transport,
   onClear,
   landmarkLabel,
+  restoreOnly = false,
+  onClose,
 }: {
   address: ContributionAddress;
   locale: string;
   transport: ContributionTransport;
   onClear: () => void | Promise<void>;
   landmarkLabel?: string;
+  restoreOnly?: boolean;
+  onClose?: () => void;
 }) {
   const lifetime = useEditorLifetime();
   const resultFocus = useContributionResultFocus();
@@ -69,7 +73,11 @@ function ContributionLifecycleLive({
   const running = useRef(false);
   const session = useRef(address.session);
   const terminal = useRef<'denied' | 'expired' | null>(null);
-  const operation = pending.current?.operation ?? (current ? confirmedContributionOperation(current) : null);
+  function availableOperation(observation: ContributionAvailability) {
+    const admitted = confirmedContributionOperation(observation);
+    return restoreOnly && admitted !== 'restore' ? null : admitted;
+  }
+  const operation = pending.current?.operation ?? (current ? availableOperation(current) : null);
   // Captured controls must consult the latest observation, including a retired confirmation.
   const controls = useRef({ operation, confirmation });
   controls.current = { operation, confirmation };
@@ -104,7 +112,7 @@ function ContributionLifecycleLive({
   function observe(next: ContributionAvailability, effect?: ContributionCommand['operation']) {
     session.current = next.session ?? session.current;
     setCurrent(next);
-    const nextOperation = confirmedContributionOperation(next);
+    const nextOperation = availableOperation(next);
     controls.current.operation = nextOperation;
     clearConfirmation();
     if (!terminal.current) {
@@ -339,6 +347,19 @@ function ContributionLifecycleLive({
                 onClick={() => void refresh()}
               >
                 {m.contribution_refresh({}, o)}
+              </Button>
+            )}
+            {onClose && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || pending.current !== null || confirmation !== null}
+                onClick={() => {
+                  if (lifetime.active() && !running.current && !pending.current && !controls.current.confirmation)
+                    onClose();
+                }}
+              >
+                {m.proposal_recovery_close({}, o)}
               </Button>
             )}
           </div>

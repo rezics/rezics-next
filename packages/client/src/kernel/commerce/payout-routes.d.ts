@@ -2,9 +2,10 @@ import type { Pool } from 'pg';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Access } from '../request/access.ts';
-export declare function payoutRoutes(app: ReturnType<typeof definitionRoutes>, { pool, access, tokens, }: {
+export declare function payoutRoutes(app: ReturnType<typeof definitionRoutes>, { pool, access, clock, tokens, }: {
     pool: Pool;
     access: () => Access;
+    clock?: (() => Date) | undefined;
     tokens?: KeyRing;
 }): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
     typebox: {};
