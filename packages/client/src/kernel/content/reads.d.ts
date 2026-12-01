@@ -289,6 +289,8 @@ export declare function readSubjectReactionCounts(dependencies: Pick<ContentRead
 export declare function readThread(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext & {
     authorRealmId?: string;
 }, retain?: RetainContentRead<ThreadView>): Promise<Anchored<ThreadView | null>>;
+/** Apply the exact Thread and opening checks without reading the document or resolving citations. */
+export declare function readThreadOpeningMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext): Promise<NativePostMetadata | null>;
 /** Subject listings use the same final thread, post, board and Access checks as exact thread reads, then
  * confirm the current subject reference and board's current Global/Realm placement in that snapshot. */
 export declare function readSubjectThread(dependencies: ContentReadDependencies, threadId: ThreadId, subjectId: string, placeId: string, context: ReadContext): Promise<Anchored<ThreadView | null>>;
