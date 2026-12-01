@@ -3977,10 +3977,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     state: RetainedRepairSettlement,
     previous: string | null,
     m: Meter,
+    emptyPage?: { ordinal: number; intent: string },
   ): Promise<string> {
     const next = encodeWork(work);
     if (Buffer.byteLength(next) > 1048576) throw new ConsumerFailure('source_pending');
     const q = work.queried!;
+    if (emptyPage) {
+      // The final UPDATE reports only its own row. Charge the page insert and execution lock before dispatch.
+      m.cost.resultWrites++;
+      m.cost.rows++;
+      m.cost.inputKeys++;
+      m.cost.dependencyPoints++;
+    }
     const saved = await repairSave.run(m.pool, {
       partition_no: work.registration.partition,
       observation: q.snapshot.observation,
@@ -3989,6 +3997,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       execution: work.execution!,
       settlement: encodeNative(state),
       previous: previous ?? '',
+      empty_page_ordinal: emptyPage?.ordinal ?? 0,
+      empty_page_intent: emptyPage?.intent ?? '',
     });
     if (saved.length !== 1) throw new ConsumerFailure('source_pending');
     m.cost.frontierWrites++;
@@ -4130,7 +4140,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           subjectPublication &&
           remainingInputs < PUBLIC_FILTER_REPAIR_INPUT_RESERVE &&
           nextScan !== undefined &&
-          remainingInputs >= nextScan.inputKeys &&
+          remainingInputs > nextScan.inputKeys &&
           // The checkpoint sends both the old and new encoded work.
           m.cost.bytes + nextScan.bytes + 4 * treeByteLength(encoded, 'value') <= PUBLIC_FILTER_PREPARATION_BYTE_LIMIT;
         if (
@@ -4152,8 +4162,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           execution: work.execution,
           ordinal: state.pages,
         };
-        let page = await repairPageSql.run(m.pool, keys);
-        let verifiedIntent: RetainedRepairPage | undefined;
+        const page = await repairPageSql.run(m.pool, keys);
+        let intent: RetainedRepairPage;
+        let emptyPage: { ordinal: number; intent: string } | undefined;
         const charge = (cost?: PublicFilterCost) => {
           if (cost) m.add(cost);
           m.check();
@@ -4181,7 +4192,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             return scanOnly ? progress() : m.unavailable('source_pending');
           // An actual owner successor resolves both nonempty items and the empty final step.
           // Source callbacks/brands/frontier equality do not certify its original retained window.
-          const intent = await verifyPublicFilterRepairSourcePage(
+          intent = await verifyPublicFilterRepairSourcePage(
             binding,
             request,
             {
@@ -4195,25 +4206,24 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           );
           const body = encodeRepairIntent(intent);
           if (Buffer.byteLength(body) > 1048576) return m.unavailable('source_pending');
-          const saved = await repairPageSave.run(m.pool, {
-            ...keys,
-            has_repairs: intent.repairs.length > 0 || intent.account !== undefined || intent.subject !== undefined,
-            intent: body,
-          });
-          page = saved ?? (await repairPageSql.run(m.pool, keys));
-          if (!page || page.intent !== body) return m.unavailable('source_pending');
-          verifiedIntent = intent;
-        }
-        const intent =
-          verifiedIntent ??
-          (await verifyPublicFilterRepairSourcePage(
+          const hasRepairs = intent.repairs.length > 0 || intent.account !== undefined || intent.subject !== undefined;
+          if (subjectPublication && !intent.complete && !hasRepairs && !work.repairPage) {
+            emptyPage = { ordinal: keys.ordinal, intent: body };
+          } else {
+            const saved = await repairPageSave.run(m.pool, { ...keys, has_repairs: hasRepairs, intent: body });
+            const retainedPage = saved ?? (await repairPageSql.run(m.pool, keys));
+            if (retainedPage?.intent !== body) return m.unavailable('source_pending');
+          }
+        } else {
+          intent = await verifyPublicFilterRepairSourcePage(
             binding,
             request,
             decodeNative<RetainedRepairPage>(page.intent),
             context,
             charge,
             offerScan,
-          ));
+          );
+        }
         const emptyPreparationProgress =
           (subjectPublication || config.discoveryPreparation === 'repair') &&
           !intent.complete &&
@@ -4321,7 +4331,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           frontier: intent.frontier,
           closed: complete,
         };
-        encoded = await saveRepair(work, encoded, state, previous, m);
+        encoded = await saveRepair(work, encoded, state, previous, m, emptyPage);
         if (!subjectPublication && !complete && config.discoveryPreparation !== 'repair') return progress();
         previous = encodeNative(state);
         advanced++;
