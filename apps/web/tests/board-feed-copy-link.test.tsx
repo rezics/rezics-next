@@ -18,6 +18,7 @@ const globals = {
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
+  scrollTo: window.scrollTo.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
@@ -77,6 +78,13 @@ async function replace(patch: Partial<Props>) {
   props = { ...props, ...patch };
   await act(async () => update(props));
 }
+function copyStatus() {
+  return host.querySelector('[data-slot="board-thread-actions"] [role="status"]')?.textContent;
+}
+function expectCopyClosed() {
+  expect(host.querySelector('input') === null).toBe(true);
+  expect(copyStatus()).toBeUndefined();
+}
 beforeEach(async () => {
   calls.length = writes.length = 0;
   setLocale('zh-Hant', { reload: false });
@@ -122,19 +130,41 @@ test('denied clipboard offers the exact selected URL on the board; Close and a s
   expect(host.querySelector(`label[for="${input.id}"]`)?.textContent).toBe(m.board_feed_copy_url());
   expect(document.activeElement).toBe(input);
   expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe(url);
-  expect(host.querySelector('[role="status"]')?.textContent).toBe(m.board_feed_copy_failed());
+  expect(copyStatus()).toBe(m.board_feed_copy_failed());
   expect(window.location.href).toBe(location);
   expect(host.querySelectorAll('[data-slot="board-feed-card"]')).toHaveLength(1);
   await act(async () => button(m.board_feed_copy_close()).click());
-  expect(host.querySelector('input, [role="status"]')).toBeNull();
+  expectCopyClosed();
   expect(document.activeElement?.getAttribute('aria-label')).toBe(m.thread_content_more_actions());
   await copy();
   await act(async () => writes[1]!.reject(new Error('Denied again')));
   await copy();
   await act(async () => writes[2]!.resolve());
   expect(host.querySelector('input')).toBeNull();
-  expect(host.querySelector('[role="status"]')?.textContent).toBe(m.board_feed_link_copied());
+  expect(copyStatus()).toBe(m.board_feed_link_copied());
   expect(calls).toEqual([url, url, url]);
+});
+
+test('signed-out feedback uses the exact localized thread and is withheld for an erased row', async () => {
+  const target = threadLocation('zh-Hant', { id: thread.id, title: thread.title });
+  const feedbackLabels = [m.report_action(), m.feed_action_mute(), m.feed_action_hide()];
+  const feedbackLinks = () =>
+    [...document.querySelectorAll<HTMLAnchorElement>('[role="menuitem"][href]')].filter((entry) =>
+      feedbackLabels.includes(entry.textContent ?? ''),
+    );
+
+  await act(async () => button(m.thread_content_more_actions()).click());
+  expect(feedbackLinks().map((entry) => entry.textContent)).toEqual(feedbackLabels);
+  for (const entry of feedbackLinks()) {
+    const href = new URL(entry.href);
+    expect(href.pathname).toBe('/auth/sign-in');
+    expect(href.searchParams.get('return_to')).toBe(target);
+  }
+  expect(calls).toEqual([]);
+
+  await replace({ page: { ...props.page, threads: [{ ...thread, availability: 'erased' }] } });
+  await act(async () => button(m.thread_content_more_actions()).click());
+  expect(feedbackLinks()).toEqual([]);
 });
 
 test('replaced destinations, boards, erased rows and removed rows retire pending copy results and fallback', async () => {
@@ -142,15 +172,15 @@ test('replaced destinations, boards, erased rows and removed rows retire pending
   const changed = { ...thread, title: 'Replacement title' };
   await replace({ page: { ...props.page, threads: [changed] } });
   await act(async () => writes[0]!.reject(new Error('Late denial')));
-  expect(host.querySelector('input, [role="status"]')).toBeNull();
+  expectCopyClosed();
   await copy();
   await replace({ boardId: 'another-board' });
   await act(async () => writes[1]!.resolve());
-  expect(host.querySelector('input, [role="status"]')).toBeNull();
+  expectCopyClosed();
   await copy();
   await replace({ page: { ...props.page, threads: [{ ...changed, availability: 'erased' }] } });
   await act(async () => writes[2]!.reject(new Error('Late denial')));
-  expect(host.querySelector('input, [role="status"]')).toBeNull();
+  expectCopyClosed();
   await copy();
   await act(async () => writes[3]!.reject(new Error('Denied')));
   expect(host.querySelector('input')?.value).toBe(
@@ -158,7 +188,7 @@ test('replaced destinations, boards, erased rows and removed rows retire pending
   );
   expect(host.textContent).not.toContain(changed.title);
   await replace({ page: { ...props.page, threads: [] } });
-  expect(host.querySelector('input, [role="status"]')).toBeNull();
+  expectCopyClosed();
 });
 
 test('a committed Next continuation focuses the empty-page boundary once without stealing later focus', async () => {
