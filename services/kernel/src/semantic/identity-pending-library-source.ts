@@ -266,6 +266,25 @@ export async function recheckPendingLibrarySourceClaim(
   );
 }
 
+export async function recheckPendingLibrarySourceWithWork(
+  pool: Pool,
+  claim: PendingLibrarySourceClaim,
+  input: PendingLibrarySourceLocator & { deadline: number; allowance: WorkAllowance },
+) {
+  const work = bindLibraryIdentityDeadline(new NativeCollectionWork(input.allowance, input.deadline), input.deadline);
+  try {
+    const current = await withLibraryIdentityWork(pool, work, () =>
+      bounded(work, () => recheckPendingLibrarySourceClaim(pool, claim, input)),
+    );
+    return { current, work: work.receipt() };
+  } catch (error) {
+    if (error instanceof ProblemError && error.code === 'dependency_unavailable')
+      return { current: false, work: work.receipt() };
+    if (error instanceof Error) Object.defineProperty(error, 'work', { get: () => work.receipt(), configurable: true });
+    throw error;
+  }
+}
+
 export async function retainPendingLibrarySourceClaim(
   tx: CommandTransaction,
   claim: PendingLibrarySourceClaim,

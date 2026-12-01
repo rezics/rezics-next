@@ -175,22 +175,34 @@ export const foreignIdentityGenerationHoldSQL = `EXISTS (
          ((p.route >> 4),p.job_writer_fence->>'sourceKey',p.scope)
       AND s.registration::text=p.job_writer_fence->>'registration'
       AND s.source=jsonb_build_object('kind','library','identity',p.source_identity)
-      AND s.capture_id=p.capture_id AND s.state='repair' AND s.active>0 AND s.scan_complete
+      AND s.capture_id=p.capture_id AND s.state IN ('repair','ready') AND s.scan_complete
     JOIN semantic.identity_scope_attempt a
       ON (a.partition_no,a.source_key,a.scope_id,a.registration,a.job_id,a.job_epoch)=
-         (s.partition_no,s.source_key,s.scope_id,s.registration,p.job_id,p.job_epoch) AND a.state='active'
+         (s.partition_no,s.source_key,s.scope_id,s.registration,p.job_id,p.job_epoch)
     JOIN semantic.identity_scope_completion c
       ON (c.partition_no,c.source_key,c.scope_id,c.registration,c.job_id,c.job_epoch)=
          (a.partition_no,a.source_key,a.scope_id,a.registration,a.job_id,a.job_epoch)
-      AND c.capture_id=p.capture_id AND c.attempt=a.attempt AND NOT c.complete AND c.seal IS NULL
+      AND c.capture_id=p.capture_id AND c.attempt=a.attempt
       AND c.library_pending_claim_digest=p.job_writer_fence->>'claim'
     JOIN semantic.identity_epoch_native_commit n
       ON (n.partition_no,n.transaction_id)=(c.partition_no,c.library_pending_claim_transaction_id)
-      AND n.xmin=c.xmin AND n.purpose='identity-scope-registration'
+      AND n.xmin=COALESCE(c.library_pending_claim_xid,c.xmin) AND n.purpose='identity-scope-registration'
     JOIN core.partition own ON own.partition_no=n.partition_no AND own.epoch=n.epoch
       AND own.position>=n.position AND own.write_state='active' AND own.moved_to IS NULL
     WHERE (p.route,p.collection_id,p.plan_key)=(g.route,g.collection_id,g.basis->>'identityPlan')
-      AND p.generation=g.generation AND p.state='building'
+      AND p.generation=g.generation AND p.state IN ('building','sealed')
+      AND ((a.state='active' AND s.state='repair' AND s.active>0 AND NOT c.complete)
+        OR (a.state='finished' AND c.complete AND p.state='sealed'
+          AND c.seal->'key'->'sourceIdentity'=p.source_identity
+          AND c.seal->'key'->'job'=jsonb_build_object('jobId',p.job_id::text,'epoch',p.job_epoch::text)
+          AND c.seal->'key'->>'scope'=p.scope AND c.seal->>'generation'=p.generation::text
+          AND c.seal->>'version'=p.version::text AND c.seal->'frontier'=p.frontier
+          AND c.seal->'receipt'->>'transactionId'=p.seal_transaction_id::text
+          AND EXISTS (SELECT 1 FROM semantic.identity_epoch_native_commit finished
+            WHERE (finished.partition_no,finished.transaction_id)=(a.partition_no,a.transaction_id)
+              AND finished.purpose='identity-scope-finish' AND finished.xmin=a.xmin AND finished.xmin=c.xmin
+              AND finished.epoch=own.epoch AND finished.position<=own.position
+          )))
   )`;
 const identityGenerationHold = `CASE WHEN g.basis ? 'identityPlan' THEN ${foreignIdentityGenerationHoldSQL} ELSE EXISTS (
     SELECT 1 FROM library.identity_scope_plan p
@@ -388,7 +400,7 @@ export function CANONICAL_SOURCE_STATEMENTS() {
         maxWorkingValues,
         maxLockedGenerationRow,
         1,
-        point(CANONICAL_SOURCE_SQL.workingGeneration, maxWorkingValues, maxLockedGenerationRow, 1, 10, 7),
+        point(CANONICAL_SOURCE_SQL.workingGeneration, maxWorkingValues, maxLockedGenerationRow, 1, 10, 8),
       ),
       generationLock: statement(
         'canonical-source-generation-lock',
@@ -396,7 +408,7 @@ export function CANONICAL_SOURCE_STATEMENTS() {
         maxGenerationValues,
         maxLockedGenerationRow,
         1,
-        point(CANONICAL_SOURCE_SQL.generationLock, maxGenerationValues, maxLockedGenerationRow, 1, 10, 7),
+        point(CANONICAL_SOURCE_SQL.generationLock, maxGenerationValues, maxLockedGenerationRow, 1, 10, 8),
       ),
       sourceLock: statement(
         'canonical-source-collection-lock',

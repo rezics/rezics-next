@@ -29,6 +29,8 @@ import {
   type IdentityReceivingEffect,
   type IdentityReceivingSelection,
 } from '../semantic/identity-receiving-effects.ts';
+import receivingLookup from '../semantic/identity-epoch-store-receiving-lookup.sql';
+import { receivingStatements } from '../semantic/identity-search-receiving-statements.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
@@ -42,6 +44,7 @@ import {
 } from './owner-identity.ts';
 import {
   currentLibraryIdentityPlan,
+  equalLibraryIdentityValue,
   libraryIdentityCommand,
   libraryIdentityPlanKey,
   readLibraryIdentityEffectOperationWithWork,
@@ -73,6 +76,8 @@ import {
 } from './canonical-source-store.ts';
 import { CANONICAL_SOURCE_REPAIR_STEP, canonicalSourceCallAllowance } from './canonical-source-bounds.ts';
 import type { WorkDimensions, WorkReceipt } from './contract/work-dimensions.ts';
+import registerForeign from './identity-epoch-foreign-receiving-register.sql';
+import settleForeign from './identity-epoch-foreign-receiving-settle.sql';
 import invalidate from './identity-epoch-participant-invalidate.sql';
 import logicalBasis from './identity-epoch-participant-logical-basis.sql';
 import scanSql from './identity-epoch-participant-scan.sql';
@@ -586,6 +591,152 @@ async function registerLibraryIdentityNativeEffect(
       return { value: null, events: [wake(effect.job)] };
     });
   });
+}
+
+const foreignControlPrices = new Map<string, readonly [number, number]>([
+  [receivingLookup.sql, [8, 16_384]],
+  [receivingStatements.lookupGate, [1, 256]],
+  [registerForeign.sql, [12, 8192]],
+  [settleForeign.sql, [9, 1024]],
+]);
+const foreignControlFootprint = (sql: string, values: readonly unknown[]): WorkDimensions | undefined => {
+  const price = foreignControlPrices.get(sql);
+  if (!price) return undefined;
+  const [points, resultBytes] = price;
+  return {
+    candidateKeys: 0,
+    identityMetadataRows: 0,
+    nativeRows: points,
+    nativePoints: points,
+    witnessKeys: 0,
+    statements: 1,
+    bytes: resultBytes + Buffer.byteLength(json(values)),
+    emptySeeks: points,
+  };
+};
+
+function foreignControlKey(effect: IdentityReceivingEffect) {
+  const home = identityJobPartition(effect.job);
+  const receiving = effect.receipt;
+  if (home === receiving.partition || !/^library-native:[0-9a-f]{64}$/.test(effect.effectKey))
+    throw stale('Foreign Library work requires its exact native sealed operation');
+  return [
+    home,
+    effect.job.jobId,
+    effect.job.epoch.toString(),
+    effect.effectKey,
+    receiving.partition,
+    receiving.epoch,
+    receiving.position.toString(),
+    receiving.transactionId,
+  ] as const;
+}
+
+async function retainForeignLibraryIdentityNativeEffect(
+  pool: Pool,
+  effect: IdentityReceivingEffect,
+  source: LiveLibrarySource,
+) {
+  if (isPrepaidIdentitySourceConsumerMaintenance(pool))
+    throw unavailable('Selected Library original cannot fund a foreign receiving turn');
+  const key = foreignControlKey(effect);
+  const record = await libraryIdentityCommand(
+    pool,
+    source.work,
+    effect.receipt.partition,
+    async (tx) => noEffect(await lookupIdentityReceivingEffect(tx, effect)),
+    foreignControlFootprint,
+  );
+  const identity = record?.source.native.identity;
+  const proof = record?.source.native.proof;
+  const ownerRoute = record ? routeOf(record.owner) : null;
+  const seal = proof && 'sourceSealDigest' in proof ? proof.sourceSealDigest : null;
+  if (
+    !record ||
+    !identity ||
+    identity.scope !== 'private_builtin' ||
+    identity.incarnation !== `${identity.collectionId}:everything` ||
+    identity.accountId !== record.owner ||
+    record.source.scope !== 'collection-source' ||
+    record.source.id !== identity.collectionId ||
+    routeOf(record.source.id) !== identity.route ||
+    ownerRoute === null ||
+    partitionOf(ownerRoute) !== effect.receipt.partition ||
+    partitionOf(identity.route) !== effect.receipt.partition ||
+    record.source.home !== effect.receipt.partition ||
+    record.plan.partition !== key[0] ||
+    typeof seal !== 'string' ||
+    !/^[0-9a-f]{64}$/.test(seal)
+  )
+    throw stale('Foreign Library acceptance differs from the sealed Source operation');
+  const { job, original, effectKey, owner, step, version, scopeDigest } = record;
+  const binding = json({ job, original, effectKey, owner, step, version, scopeDigest, source: record.source });
+  await libraryIdentityCommand(
+    pool,
+    source.work,
+    key[0],
+    async (tx) => {
+      const { rows } = await tx.query<{ inserted: boolean }>(registerForeign.sql, [
+        ...key,
+        record.plan.transactionId,
+        record.plan.epoch,
+        record.plan.position.toString(),
+        binding,
+        seal,
+      ]);
+      if (rows.length !== 1) throw stale('Foreign Library operation lost its exact job-home receiving plan');
+      return rows[0]!.inserted ? { value: null, events: [wake(effect.job)] } : noEffect(null);
+    },
+    foreignControlFootprint,
+  );
+  return record.applied?.receipt ?? null;
+}
+
+/** Retain a foreign acceptance at job home, after releasing its Source owner command.
+ * The queue stores only an opaque effect key, native components and a seal digest.
+ */
+export async function registerForeignLibraryIdentityNativeEffect(
+  pool: Pool,
+  effect: IdentityReceivingEffect,
+  source: LiveLibrarySource,
+): Promise<void> {
+  await retainForeignLibraryIdentityNativeEffect(pool, effect, source);
+}
+
+/** Close work only after the real native application, exact control copy, and Source hold release. */
+export async function settleForeignLibraryIdentityNativeEffect(
+  pool: Pool,
+  effect: IdentityReceivingEffect,
+  source: LiveLibrarySource,
+): Promise<void> {
+  const key = foreignControlKey(effect);
+  const applied = await retainForeignLibraryIdentityNativeEffect(pool, effect, source);
+  if (
+    !applied ||
+    applied.partition !== effect.receipt.partition ||
+    applied.epoch !== effect.receipt.epoch ||
+    applied.position <= effect.receipt.position
+  )
+    throw stale('Foreign Library receiving application is outside its accepted native owner component');
+  const reconciled = await reconcileIdentityReceivingEffect(pool, effect);
+  if (!equalLibraryIdentityValue(reconciled, applied))
+    throw stale('Foreign Library receiving application changed during control reconciliation');
+  await libraryIdentityCommand(
+    pool,
+    source.work,
+    key[0],
+    async (tx) => {
+      const { rows } = await tx.query<{ advanced: boolean }>(settleForeign.sql, [
+        ...key,
+        applied.epoch,
+        applied.position.toString(),
+        applied.transactionId,
+      ]);
+      if (rows.length !== 1) throw stale('Foreign Library work has no committed exact receiving custody');
+      return rows[0]!.advanced ? { value: null, events: [wake(effect.job)] } : noEffect(null);
+    },
+    foreignControlFootprint,
+  );
 }
 
 /** One source-local effect. Invalidation retains partial/ready bases, never private fact values.

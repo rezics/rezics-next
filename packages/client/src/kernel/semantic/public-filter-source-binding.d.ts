@@ -56,6 +56,8 @@ export type PublicFilterSourceDefinition = Readonly<{
 export type PublicFilterBindingFailure = Readonly<{
     status: 'unready' | 'unavailable';
     reason: SourceBindingFailureReason;
+    /** Fixed native Book withdrawal diagnostic. It does not affect admission. */
+    withdrawalGate?: string;
     cost: PublicFilterCost;
 }>;
 export type PublicFilterSourceBinding = Readonly<{
