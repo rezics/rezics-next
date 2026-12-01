@@ -12,10 +12,10 @@ import {
   type AuthoringLocation,
 } from '../../threads/authoring-departure';
 import { subjectHref } from '../../subject/subject-href';
-import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FactsCurrent, FactsTransport, FactDraft } from './subject-facts';
 import { factChanged, factLimit, factLocked, sealFacts, sendFacts, stageFact } from './subject-facts';
-import { ExcludedFact, FactField } from './subject-facts-view';
+import { ExactReview, ExcludedFact, FactField } from './subject-facts-view';
 import { correctionProperty } from './statement-editor';
 import { EditorFailure, PartValue } from './statement-editor-view';
 import { isMangaType, mangaGroups } from './manga-profile';
@@ -36,31 +36,6 @@ export type MangaCorrectionPorts = {
   authored: ReactNode;
 };
 type ReviewAddress = { property: string; candidate: string; session?: string | undefined };
-function ExactReview({
-  address,
-  id,
-  locale,
-  review,
-}: {
-  address: ReviewAddress;
-  id: string;
-  locale: string;
-  review: MangaCorrectionPorts['review'];
-}) {
-  const transport = useMemo(
-    () => review(address.property, address.session),
-    [review, address.property, address.session],
-  );
-  return (
-    <CandidateReview
-      id={id}
-      locale={locale}
-      initialProperty={address.property}
-      exactCandidate={address.candidate}
-      transport={transport}
-    />
-  );
-}
 type CorrectionProps = {
   read: MangaReady | undefined;
   locale: string;

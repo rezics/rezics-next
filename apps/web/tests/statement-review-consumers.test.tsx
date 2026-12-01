@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import type { Release } from '@rezics/definitions';
 import type { StatementInput } from '../src/features/catalogue/statement-editor';
+import type { EditCreateTerm } from '../src/features/catalogue/create-terms-review';
 import type { FactsCurrent } from '../src/features/catalogue/subject-facts';
 import recorded from '../src/kernel/recorded/definitions-release.json';
 import * as start from '../.storybook/react-start';
@@ -87,7 +88,8 @@ test('specialist and publication reviews retain reference meaning, group order a
   const jump = (target: string | number) => {
     jumps.push(target);
   };
-  const shared = { item, release, locale: 'ja', stale: false };
+  const editTerm: EditCreateTerm = (language, field) => () => jump(`${language}-${field}`);
+  const shared = { item, release, locale: 'ja', stale: false, editTerm };
   const factId = (property: string, index: number) => `retained-${property}-${index}`;
   async function render(node: ReactNode) {
     jumps.length = 0;
@@ -133,14 +135,13 @@ test('specialist and publication reviews retain reference meaning, group order a
           { id: 'album-first', statement: assertion },
           { id: 'album-second', statement: assertion },
         ]}
-        onJumpTerm={jump}
         onJumpFact={jump}
         onBack={() => jump('back')}
       />,
     );
     evidence(true);
     await clickAll();
-    expect(jumps).toEqual(['en', 'album-first', 'album-second', 'back']);
+    expect(jumps).toEqual(['en-language', 'en-label', 'album-first', 'album-second', 'back']);
 
     await render(
       <CharacterCreateReview
@@ -149,14 +150,13 @@ test('specialist and publication reviews retain reference meaning, group order a
           { id: 71, fact: assertion },
           { id: 19, fact: assertion },
         ]}
-        onJumpTerm={jump}
         onJumpFact={jump}
         onBack={() => jump('back')}
       />,
     );
     evidence(true);
     await clickAll();
-    expect(jumps).toEqual(['en', 71, 19, 'back']);
+    expect(jumps).toEqual(['en-language', 'en-label', 71, 19, 'back']);
 
     await render(
       <PeopleCreateReview
@@ -164,18 +164,25 @@ test('specialist and publication reviews retain reference meaning, group order a
         read={{ ok: true, release, public: null, work: null, profiles: [], credits: [] }}
         locale="ja"
         stale={false}
+        editTerm={editTerm}
         onJump={jump}
       />,
     );
     evidence();
     await clickAll();
-    expect(jumps).toEqual(['create-type', 'create-label-0', 'people-fact-schema:url']);
+    expect(jumps).toEqual(['create-type', 'en-language', 'en-label', 'people-fact-schema:url']);
 
     for (const Review of [LiteraryCreateReview, ScreenCreateReview]) {
       await render(<Review {...shared} onJump={jump} factId={factId} />);
       evidence();
       await clickAll();
-      expect(jumps).toEqual(['create-type', 'create-label-0', 'retained-schema:url-0', 'retained-schema:url-1']);
+      expect(jumps).toEqual([
+        'create-type',
+        'en-language',
+        'en-label',
+        'retained-schema:url-0',
+        'retained-schema:url-1',
+      ]);
     }
     await render(
       <AddonCreateReview
@@ -194,7 +201,8 @@ test('specialist and publication reviews retain reference meaning, group order a
     await clickAll();
     expect(jumps).toEqual([
       'create-type',
-      'create-label-0',
+      'en-language',
+      'en-label',
       'game-initial-second-captured-fact',
       'game-initial-first-captured-fact',
     ]);
@@ -224,7 +232,13 @@ test('specialist and publication reviews retain reference meaning, group order a
     );
     evidence();
     await clickAll();
-    expect(jumps).toEqual(['edition-label-42', 'edition-work-link', 'edition-fact-fact-b', 'edition-fact-fact-a']);
+    expect(jumps).toEqual([
+      'edition-language-42',
+      'edition-label-42',
+      'edition-work-link',
+      'edition-fact-fact-b',
+      'edition-fact-fact-a',
+    ]);
 
     const publicRead = literaryFixture().publicRead();
     const native = (id: string, rank: 'normal' | 'deprecated') => ({

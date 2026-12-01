@@ -43,6 +43,7 @@ import {
 import { CreateAuthorityStatus, IdentityIntakePanel } from './identity-intake-view';
 import { CatalogueFileCreateEntry } from './catalogue-file-create-entry';
 import { createSubjectControls, createSubjectGuidance } from './create-subject-guidance';
+import type { EditCreateTerm } from './create-terms-review';
 import {
   GenericCreateFactsWorkspace,
   GenericCreateReview,
@@ -225,7 +226,7 @@ function CreateSubjectFormLive({
     ) => ReactNode;
     prepare: (item: InitialSubject) => { item: InitialSubject; errors: Violation[] };
     /** Opt-in whole-item review before sealing. Default callers skip this and submit immediately. */
-    review?: (state: { item: InitialSubject; stale: boolean }) => ReactNode;
+    review?: (state: { item: InitialSubject; stale: boolean; editTerm: EditCreateTerm }) => ReactNode;
   };
   locale: string;
   session: Session;
@@ -322,6 +323,7 @@ function CreateSubjectFormLive({
   const [identityRevision, setIdentityRevision] = useState(0);
   const [identityConfirmation, setIdentityConfirmation] = useState<{ key: string; unverified: boolean } | null>(null);
   const rowsRef = useRef(rows);
+  const form = useRef<HTMLFormElement>(null);
   rowsRef.current = rows;
   const typeRows = useRef(new Map<string, TermDraft[]>());
   const [genericFactsByType, setGenericFactsByType] = useState<Record<string, GenericCreateFact[]>>({});
@@ -503,6 +505,15 @@ function CreateSubjectFormLive({
     };
   }, [edit]);
   const termControl = createSubjectControls(rows);
+  const editTerm: EditCreateTerm = (language, field) => {
+    if (draftDisabled || !typeEditable) return undefined;
+    const matchingRows = rows.flatMap((row, index) => (row.language.trim() === language ? [index] : []));
+    if (matchingRows.length !== 1) return undefined;
+    return () => {
+      if (!lifetime.active()) return;
+      form.current?.querySelector<HTMLElement>(`#create-${field}-${matchingRows[0]}:enabled`)?.focus();
+    };
+  };
   function updateGenericFacts(updateFacts: (facts: GenericCreateFact[]) => GenericCreateFact[]) {
     const typeId = directoryType?.id;
     if (!typeId) return;
@@ -899,6 +910,7 @@ function CreateSubjectFormLive({
             (usesDefinitions && definitions.data?.ok && (types.length > 0 || hasDraft)) ||
             (!!profile?.metadata?.ready && (types.length > 0 || hasDraft))) && (
             <form
+              ref={form}
               className="space-y-6"
               noValidate
               onKeyDownCapture={(event: ReactKeyboardEvent<HTMLFormElement>) => {
@@ -1265,6 +1277,7 @@ function CreateSubjectFormLive({
                   factTargets={itemReview.factTargets ?? {}}
                   locale={locale}
                   stale={itemReview.stale}
+                  editTerm={editTerm}
                   onJump={(id) => {
                     const target = document.getElementById(id);
                     if (!target) return;
@@ -1279,7 +1292,7 @@ function CreateSubjectFormLive({
                   }}
                 />
               )}
-              {!directoryMode && itemReview && profile?.review?.(itemReview)}
+              {!directoryMode && itemReview && profile?.review?.({ ...itemReview, editTerm })}
               {failure && (
                 <div
                   ref={outcome}

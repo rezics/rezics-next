@@ -1,3 +1,4 @@
+import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { PartValue, type StatementFieldsRead } from './statement-editor-view';
@@ -13,6 +14,7 @@ export function StoryArcCreateReview({
   release,
   locale,
   stale,
+  editTerm,
   identity,
   onOpen,
 }: {
@@ -20,6 +22,7 @@ export function StoryArcCreateReview({
   release: Release;
   locale: string;
   stale: boolean;
+  editTerm: EditCreateTerm;
   identity?: StoryArcPreparedIdentity;
   onOpen: (id: string) => void;
 }) {
@@ -29,22 +32,6 @@ export function StoryArcCreateReview({
     source: null,
     public: { related: {}, subject: { type: storyArcType } },
   };
-  const aliases = Object.entries(item.aliases ?? {}) as [string, string[]][];
-  const terms: { kind: string; language: string; value: string }[] = [
-    ...Object.entries(item.labels).map(([language, value]) => ({
-      kind: m.catalogue_create_label({}, o),
-      language,
-      value,
-    })),
-    ...Object.entries(item.descriptions ?? {}).map(([language, value]) => ({
-      kind: m.catalogue_create_description({}, o),
-      language,
-      value,
-    })),
-    ...aliases.flatMap(([language, values]) =>
-      values.map((value) => ({ kind: m.catalogue_create_aliases({}, o), language, value })),
-    ),
-  ];
   const facts = Object.entries(item.statements ?? {}).flatMap(([property, statements]) =>
     statements.map((statement, ordinal) => {
       const id = identity?.byProperty[property]?.[ordinal] ?? `${property}-${ordinal}`;
@@ -63,22 +50,12 @@ export function StoryArcCreateReview({
       <h2 className="text-xl font-semibold">{m.story_arc_create_review_title({}, o)}</h2>
       <p className="text-sm text-muted-foreground">{m.story_arc_create_review_intro({}, o)}</p>
       {stale && <p role="alert">{m.story_arc_create_review_stale({}, o)}</p>}
-      <section aria-labelledby="story-arc-create-review-terms" className="space-y-2">
-        <h3 id="story-arc-create-review-terms" className="font-semibold">
-          {m.character_create_review_terms({}, o)}
-        </h3>
-        <ul className="space-y-2">
-          {terms.map((term, index) => (
-            <li key={`${term.kind}-${term.language}-${index}`} className="min-w-0 rounded-md bg-muted/50 p-3">
-              <span className="font-medium">{term.kind}</span>
-              <span className="ms-2 text-muted-foreground">{term.language}</span>
-              <p lang={term.language} className="break-words">
-                {term.value}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <CreateTermsReview
+        terms={item}
+        heading={m.character_create_review_terms({}, o)}
+        locale={locale}
+        editTerm={editTerm}
+      />
       <section aria-labelledby="story-arc-create-review-facts" className="space-y-2">
         <h3 id="story-arc-create-review-facts" className="font-semibold">
           {m.people_profile_initial({}, o)}

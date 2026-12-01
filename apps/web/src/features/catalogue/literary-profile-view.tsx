@@ -848,12 +848,13 @@ function LiteraryProfileLive({
                 locale,
               );
             },
-            review: ({ item, stale }) => (
+            review: ({ item, stale, editTerm }) => (
               <LiteraryCreateReview
                 item={item as LiteraryItem}
                 release={creationMetadata.current?.value.release ?? read.release}
                 locale={locale}
                 stale={stale}
+                editTerm={editTerm}
                 onJump={jump}
                 factId={(property, index) => {
                   const match = (latest.current[item.type] ?? []).filter(

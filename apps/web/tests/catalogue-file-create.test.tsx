@@ -4,6 +4,7 @@ import { act, useMemo, useRef, useState } from 'react';
 import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { CreateResult, CreateType, CreatedReader, InitialSubject } from '../src/features/catalogue/create-subject';
+import type { EditCreateTerm } from '../src/features/catalogue/create-terms-review';
 import type { StatementInput } from '../src/features/catalogue/statement-editor';
 import * as start from '../.storybook/react-start';
 import { withConcreteReleaseDescriptors } from '../src/kernel/fake/release-fidelity';
@@ -155,16 +156,17 @@ test('A contributor reviews a file grain, repairs a nested citation, copies evid
             factsId,
           );
         },
-        review: (state: { item: InitialSubject; stale: boolean }) => {
+        review: ({ item, stale, editTerm }: { item: InitialSubject; stale: boolean; editTerm: EditCreateTerm }) => {
           const snapshot = prepared.current;
           if (!snapshot) return null;
           return (
             <CatalogueFileCreateReview
-              item={state.item as CatalogueFileCreateItem}
+              item={item as CatalogueFileCreateItem}
               holders={snapshot.holders}
               release={snapshot.release}
               locale="en"
-              stale={state.stale}
+              stale={stale}
+              editTerm={editTerm}
               factsId={factsId}
               onJump={(id) => host.querySelector<HTMLElement>(`[id="${id}"]`)?.focus()}
             />
