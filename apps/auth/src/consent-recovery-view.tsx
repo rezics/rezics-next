@@ -1,12 +1,4 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogTitle,
-} from '@rezics/ui/shadcn/alert-dialog';
+import { AuthDepartureDialog } from './auth-departure-dialog';
 import { AuthButton as Button } from './button';
 import { AuthActions, AuthNotice, AuthTaskSection } from './auth-task-view';
 import type { ConsentOutcome } from './consent-request-return';
@@ -49,25 +41,16 @@ export function ConsentDepartureView({
   focus: () => void;
 }) {
   return (
-    <AlertDialog
+    <AuthDepartureDialog
       open={open}
-      onOpenChange={(value) => {
-        if (!value) stay();
+      title={m.auth_consent_departure_heading()}
+      description={m.auth_consent_departure_description()}
+      onStay={stay}
+      onLeave={leave}
+      finalFocus={() => {
+        focus();
+        return false;
       }}
-    >
-      <AlertDialogContent
-        finalFocus={() => {
-          focus();
-          return false;
-        }}
-      >
-        <AlertDialogTitle>{m.auth_consent_departure_heading()}</AlertDialogTitle>
-        <AlertDialogDescription>{m.auth_consent_departure_description()}</AlertDialogDescription>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={stay}>{m.auth_organization_departure_stay()}</AlertDialogCancel>
-          <AlertDialogAction onClick={leave}>{m.auth_organization_departure_leave()}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    />
   );
 }

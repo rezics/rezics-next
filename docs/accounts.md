@@ -196,6 +196,16 @@ its mounted reader retains only eight admitted predecessors and the current coor
 accepted rows and coordinates intact; full inventory refresh resets coordinates only on admission and fences older
 feed responses. Keyboard movement hands focus to its feed heading only while the original activator owns it.
 
+The standalone account directory, account detail and organization management pages use
+[`ManagementIdentityRow`](../apps/web/src/accounts/management/pages.tsx) for memberships, responsibilities and roster
+holders. The shared Content Item provides the list item, heading, public handle metadata and state. The page supplies
+each admitted management link and public profile link independently. A missing identity renders a heading and state
+without a destination. Wrapped management controls keep a 44-pixel touch target and a visible keyboard focus outline.
+The [Account Directory](../apps/web/src/stories/account/managed-accounts/account-directory.stories.tsx),
+[Account Management](../apps/web/src/stories/account/managed-accounts/account-management.stories.tsx) and
+[Organization Management](../apps/web/src/stories/account/organizations/organization-management.stories.tsx) stories
+use those pages and their existing management fixtures.
+
 Settings show supplied name/handle and initials avatar, unnamed if neither exists, Identity unavailable if absent.
 Supplied target/operator/member/responsibility IDs stay selectable in closed detail disclosures. Localized
 back/recovery labels wrap with phone-sized targets. No authority or action-catalogue change.
