@@ -245,29 +245,45 @@ test('native cancellation retains the closed scope attempt against delayed and d
   }
   expect(locator, 'native preparation must retain a delivered Source item before the first claim').not.toBeNull();
   await cancelIdentityEpochAdmission(f.pool, job);
-  let closed: { partition_no: number; epoch: number; position: string; transaction_id: string } | undefined;
+  type NativeRow = { partition_no: number; epoch: number; position: string; transaction_id: string };
+  let retained: NativeRow | undefined;
   for (let step = 0; step < 100; step++) {
-    closed = (
-      await f.admin.query(
+    await stepIdentityEpochAdmission(f.pool, job);
+    retained = (
+      await f.admin.query<NativeRow>(
         `SELECT c.partition_no,c.epoch,c.position::text,c.transaction_id
+        FROM semantic.identity_scope_prearm_receipt r JOIN semantic.identity_epoch_native_commit c
+        ON (c.partition_no,c.transaction_id)=(r.partition_no,r.transaction_id) AND c.xmin=r.xmin
+        WHERE r.job_id=$1 AND r.job_epoch=$2 AND r.page_id=$3 AND r.ordinal=$4
+          AND r.disposition='cancelled' AND c.purpose='identity-scope-cancellation'`,
+        [job.jobId, job.epoch.toString(), locator!.pageId, locator!.ordinal],
+      )
+    ).rows[0];
+    if (retained) break;
+  }
+  expect(retained, 'the worker must close the delivered Source before any direct replay').toBeDefined();
+  const closed = (
+    await f.admin.query<NativeRow>(
+      `SELECT c.partition_no,c.epoch,c.position::text,c.transaction_id
       FROM semantic.identity_epoch_admission_receipt r JOIN semantic.identity_epoch_native_commit c
       ON (c.partition_no,c.transaction_id)=(r.partition_no,r.transaction_id) AND c.xmin=r.xmin
       WHERE r.partition_no=$1 AND r.job_id=$2 AND r.job_epoch=$3 AND r.stage='closed'`,
-        [identityJobPartition(job), job.jobId, job.epoch.toString()],
-      )
-    ).rows[0];
-    if (closed) break;
-    await stepIdentityEpochAdmission(f.pool, job);
-  }
-  expect(closed, 'cancellation requires the actual native closed-home receipt').toBeDefined();
+      [identityJobPartition(job), job.jobId, job.epoch.toString()],
+    )
+  ).rows[0];
+  expect(closed).toBeDefined();
   const cancellation = {
     partition: closed!.partition_no,
     epoch: closed!.epoch,
     position: BigInt(closed!.position),
     transactionId: closed!.transaction_id,
   };
-  const receipt = await cancelIdentityScopePrearm(f.pool, { locator: locator!, cancellation });
-  expect(await cancelIdentityScopePrearm(f.pool, { locator: locator!, cancellation })).toEqual(receipt);
+  expect(await cancelIdentityScopePrearm(f.pool, { locator: locator!, cancellation })).toEqual({
+    partition: retained!.partition_no,
+    epoch: retained!.epoch,
+    position: BigInt(retained!.position),
+    transactionId: retained!.transaction_id,
+  });
   await expect(receiveIdentityScopePrearm(f.pool, locator!)).rejects.toMatchObject({
     code: 'identity_epoch_unavailable',
   });
