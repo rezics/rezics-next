@@ -183,14 +183,16 @@ export const Empty: Story = { render: () => <MemberFixture empty /> };
 
 export const ProfileAndInbox: Story = {
   render: () => {
-    const { key, title, description } = memberRows[0]!;
+    const { key, version, title, description } = memberRows[0]!;
     const badge = { key, title, description, earnedAt };
     return (
       <Fixture>
         <div className="mx-auto grid max-w-3xl gap-6 p-4 sm:p-8">
           <h1 className="sr-only">Achievement display previews</h1>
           <ProfileAchievements badges={[badge]} />
-          <AchievementUnlockNotices notices={[{ ...badge, id: 'example-notice-1' }]} />
+          <AchievementUnlockNotices
+            notices={[{ ...badge, id: 'example-notice-1', version, proofId: 'a'.repeat(64) }]}
+          />
         </div>
       </Fixture>
     );
