@@ -76,6 +76,8 @@ import {
   createKnowledgePrivateDocumentRequest,
   createKnowledgePrivateNotebookRequest,
   prepareKnowledgePrivateVisit,
+  readKnowledgeBacklinksVisit,
+  readKnowledgeNavigationVisit,
   readKnowledgeOutlineRequest,
   readKnowledgeOwnedNotebooksRequest,
   readKnowledgePrivateVisit,
@@ -105,6 +107,7 @@ import type { KnowledgePublicationIntent, KnowledgePublicationResult } from './p
 import { KnowledgeNavigationReturnLink } from './navigation-return-link';
 import { knowledgeNavigationBinding } from './navigation-return';
 import { KnowledgeHistoryPanel } from './history-panel';
+import type { KnowledgeHistoryBacklinks } from './backlinks-panel';
 import type { KnowledgeHistoryOperations, KnowledgeHistoryRevision } from './history';
 import { knowledgeGlossaryCopy } from './glossary-copy';
 
@@ -155,6 +158,7 @@ export type KnowledgePrivatePageAccess =
       restore?: KnowledgePrivateAdmission;
       history?: KnowledgePrivateAdmission;
       compare?: KnowledgePrivateAdmission;
+      backlinks?: KnowledgePrivateAdmission;
     };
 
 type Binding = Readonly<{ viewer: string; csrfToken: string; credential: string }>;
@@ -209,6 +213,7 @@ type LifecycleFocusRequest = {
 export type KnowledgePrivateOperations = Readonly<{
   lifecycle?: KnowledgeLifecycleOperations;
   history?: KnowledgeHistoryOperations;
+  backlinks?: Pick<KnowledgeHistoryBacklinks, 'read' | 'readNotebooks'>;
   inspectReference?: (
     input: Parameters<ReferenceInspector>[0],
     expected: Pick<Binding, 'viewer' | 'csrfToken'>,
@@ -242,6 +247,20 @@ function operationSourceId(operations: KnowledgePrivateOperations): number {
 }
 
 const nativeOperations: KnowledgePrivateOperations = {
+  backlinks: {
+    read(address, request, expected) {
+      return readKnowledgeBacklinksVisit({
+        data: { address, request, expected },
+        headers: { 'X-CSRF-Token': expected.csrfToken },
+      });
+    },
+    readNotebooks(cursor, expected) {
+      return readKnowledgeNavigationVisit({
+        data: { request: { kind: 'owned', ...(cursor === null ? {} : { cursor }) }, expected },
+        headers: { 'X-CSRF-Token': expected.csrfToken },
+      });
+    },
+  },
   inspectReference(input, expected) {
     return inspectKnowledgePrivateReferenceRequest({
       data: { ...input, expected },
@@ -2188,6 +2207,15 @@ function PrivateKnowledgeEditor({
           binding={binding}
           admission={access.history ?? 'unavailable'}
           compareAdmission={access.compare ?? 'unavailable'}
+          {...(operations.backlinks
+            ? {
+                backlinks: {
+                  admission: access.backlinks ?? 'unavailable',
+                  ownedAdmission: access.listNotebooks,
+                  ...operations.backlinks,
+                },
+              }
+            : {})}
           operations={operations.history}
           conflictPair={
             requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId
@@ -2477,6 +2505,7 @@ export function KnowledgePrivatePage({
   const publication = useOperationAdmission('knowledge_document.select_publication');
   const history = useOperationAdmission('knowledge_document.history');
   const compare = useOperationAdmission('knowledge_document.compare');
+  const backlinks = useOperationAdmission('knowledge_document.backlinks');
   const lifecycleRead = useOperationAdmission('knowledge_document.lifecycle');
   const trash = useOperationAdmission('knowledge_document.trash');
   const restore = useOperationAdmission('knowledge_document.restore');
@@ -2526,6 +2555,7 @@ export function KnowledgePrivatePage({
         publication,
         history,
         compare,
+        backlinks,
         lifecycleRead,
         trash,
         restore,
@@ -2540,6 +2570,7 @@ export function KnowledgePrivatePage({
       publication,
       history,
       compare,
+      backlinks,
       lifecycleRead,
       trash,
       restore,

@@ -324,6 +324,17 @@ between them. Public rendering uses only the native source disclosure manifest. 
 manifest64/selected1: at most 64 source entries and one retained inspected target body, no background target reads
 or recursive expansion. Three Reference stories illustrate this behavior; native save/reopen/publish/exact-read and browser/visual proof remain required.
 
+### Backlinks to a saved revision
+
+From private document history, the author can choose an exact saved revision and find its current backlinks in
+one owned source notebook. The current notebook is the default. The author can choose another notebook from
+their authorized notebook list. Results identify currently readable saved source documents that cite or copy the
+selected revision and show the matching source revision. A result opens the source document's current editor.
+
+The page follows the native continuation even when its current window has no visible matches. Retry preserves
+the exact request and a stale continuation requires a restart. Changing the selected revision, source notebook,
+or current visit retires list results. The source editor checks its own permissions when opened.
+
 ## Copy and portable export
 
 Launch export is one selected document, with an optional separately requested Markdown rendering. The primary
