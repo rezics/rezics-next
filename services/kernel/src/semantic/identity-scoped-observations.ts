@@ -37,6 +37,12 @@ import { requireLibraryDomain } from '../library/domain-binding.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { ForeignLibraryPlanClaim } from '../library/identity-native-planner-types.ts';
+import {
+  foreignLibraryDriverManifest,
+  readForeignLibraryDriverManifest,
+  recordForeignLibraryDriverEffect,
+  type ForeignLibraryDriverManifest,
+} from '../library/identity-foreign-driver-manifest.ts';
 import type * as S from './identity-scope-types.ts';
 import type { PublicIdentityOutputCapture } from './identity-public-output-types.ts';
 import {
@@ -67,6 +73,7 @@ import { IDENTITY_SCOPE_RETIREMENT } from './events.ts';
 import receivingSelectionRead from './identity-receiving-selection-read.sql';
 import receivingLookup from './identity-epoch-store-receiving-lookup.sql';
 import receivingPlan from './identity-epoch-store-receiving-plan.sql';
+import foreignRoleReceipt from './identity-scope-foreign-role-receipt.sql';
 import consumerCurrent from './identity-scoped-consumer-current.sql';
 import consumerReceipt from './identity-scoped-consumer-receipt.sql';
 import consumerWork from './identity-scoped-consumer-work.sql';
@@ -907,6 +914,7 @@ type Completion = {
   seal: LibraryScopeEffectSeal | null;
   after_key: LibraryExpectedEffectAfter | null;
   complete: boolean;
+  foreign_driver_manifest: ForeignLibraryDriverManifest | null;
 };
 const attemptParams = (key: S.IdentityScopeKey, row: Head, job: S.IdentityScopeFinishInput['job']) => [
   ...params(key),
@@ -996,8 +1004,8 @@ async function receivingCustody(
   deadline: number,
   measured: Work,
   foreignSealDigest?: string,
-): Promise<boolean> {
-  if (!record.applied || Date.now() >= deadline) return false;
+): Promise<IdentityNativeReceipt | null> {
+  if (!record.applied || Date.now() >= deadline) return null;
   const applied = record.applied.receipt;
   if (
     foreignSealDigest !== undefined &&
@@ -1005,17 +1013,17 @@ async function receivingCustody(
       applied.epoch !== record.receipt.epoch ||
       applied.position <= record.receipt.position)
   )
-    return false;
+    return null;
   // Read committed control and settled queue state at the job home after releasing Source.
   // A matching control receipt alone does not establish that a foreign Source hold was released.
   return withReadTransaction(
     pool,
-    async (tx) =>
-      (
-        await query(
-          tx,
-          measured,
-          `SELECT 1 FROM semantic.identity_epoch_job j
+    async (tx) => {
+      const result = await query(
+        tx,
+        measured,
+        `SELECT c.partition_no,c.epoch,c.position::text,c.transaction_id
+    FROM semantic.identity_epoch_job j
     JOIN core.partition p ON p.partition_no=j.partition_no AND p.write_state='active' AND p.moved_to IS NULL
     JOIN semantic.identity_epoch_receiving_plan r ON r.partition_no=j.partition_no AND r.job_id=j.job_id AND r.job_epoch=j.epoch
     JOIN semantic.identity_epoch_native_commit plan ON (plan.partition_no,plan.transaction_id)=(r.partition_no,r.transaction_id)
@@ -1036,35 +1044,45 @@ async function receivingCustody(
           AND (q.receiving_partition,q.receiving_epoch,q.receiving_position,q.receiving_transaction_id)
              =($9,$14,$15,$16)
       ))`,
-          [
-            identityJobPartition(record.job),
-            record.job.jobId,
-            record.job.epoch.toString(),
-            record.effectKey,
-            record.plan.transactionId,
-            record.plan.epoch,
-            record.plan.position.toString(),
-            digest({
-              job: record.job,
-              original: record.original,
-              effectKey: record.effectKey,
-              owner: record.owner,
-              step: record.step,
-              version: record.version,
-              scopeDigest: record.scopeDigest,
-              source: record.source,
-            }),
-            applied.partition,
-            applied.epoch,
-            applied.position.toString(),
-            applied.transactionId,
-            foreignSealDigest ?? null,
-            record.receipt.epoch,
-            record.receipt.position.toString(),
-            record.receipt.transactionId,
-          ],
-        )
-      ).rowCount === 1,
+        [
+          identityJobPartition(record.job),
+          record.job.jobId,
+          record.job.epoch.toString(),
+          record.effectKey,
+          record.plan.transactionId,
+          record.plan.epoch,
+          record.plan.position.toString(),
+          digest({
+            job: record.job,
+            original: record.original,
+            effectKey: record.effectKey,
+            owner: record.owner,
+            step: record.step,
+            version: record.version,
+            scopeDigest: record.scopeDigest,
+            source: record.source,
+          }),
+          applied.partition,
+          applied.epoch,
+          applied.position.toString(),
+          applied.transactionId,
+          foreignSealDigest ?? null,
+          record.receipt.epoch,
+          record.receipt.position.toString(),
+          record.receipt.transactionId,
+        ],
+      );
+      const row = result.rows.length === 1 ? result.rows[0] : null;
+      return row
+        ? {
+            partition: row.partition_no,
+            epoch: row.epoch,
+            position: BigInt(row.position),
+            transactionId: row.transaction_id,
+          }
+        : null;
+    },
+    deadline,
   );
 }
 function persistedSeal(seal: LibraryScopeEffectSeal): LibraryScopeEffectSeal {
@@ -1073,6 +1091,73 @@ function persistedSeal(seal: LibraryScopeEffectSeal): LibraryScopeEffectSeal {
     ...seal,
     key: { ...seal.key, job: { ...seal.key.job, epoch: BigInt(seal.key.job.epoch) } },
     receipt: { ...seal.receipt, position: BigInt(seal.receipt.position) },
+  };
+}
+
+/** Released Source-local proof of the six roles at this exact verified EOF.
+ * This is one operand for job-home completion, without publication authority.
+ */
+export async function readForeignLibraryRoleClosure(
+  pool: Pool,
+  input: LibraryScopeEffectsKey &
+    Readonly<{
+      registration: string;
+      captureId: string;
+      sealDigest: string;
+      deadline: number;
+    }>,
+): Promise<Readonly<{
+  manifest: ForeignLibraryDriverManifest;
+  finish: IdentityNativeReceipt;
+  version: string;
+}> | null> {
+  const identity = input.sourceIdentity;
+  if (
+    identity.scope !== 'private_builtin' ||
+    identity.incarnation !== `${identity.collectionId}:everything` ||
+    input.scope !== 'collection-source' ||
+    partitionOf(identity.route) === identityJobPartition(input.job) ||
+    Date.now() >= input.deadline
+  )
+    return null;
+  const key: S.IdentityScopeKey = { source: { kind: 'library', identity }, scopeId: input.scope };
+  const row = await withReadTransaction(
+    pool,
+    async (tx) => {
+      const { rows } = await tx.query<{
+        foreign_driver_manifest: unknown;
+        seal: LibraryScopeEffectSeal;
+        version: string;
+        partition_no: number;
+        transaction_id: string;
+        epoch: number;
+        position: string;
+      }>(foreignRoleReceipt.sql, [
+        ...params(key),
+        input.registration,
+        input.job.jobId,
+        input.job.epoch.toString(),
+        input.captureId,
+        identity.generation,
+        json(key.source),
+        input.sealDigest,
+      ]);
+      return rows.length === 1 ? rows[0]! : null;
+    },
+    input.deadline,
+  );
+  if (!row?.seal || digest(persistedSeal(row.seal)) !== input.sealDigest) return null;
+  const manifest = readForeignLibraryDriverManifest(row.foreign_driver_manifest, input.sealDigest);
+  if (!manifest) return null;
+  return {
+    manifest,
+    finish: {
+      partition: row.partition_no,
+      transactionId: row.transaction_id,
+      epoch: row.epoch,
+      position: BigInt(row.position),
+    },
+    version: row.version,
   };
 }
 
@@ -1550,7 +1635,7 @@ export function createIdentityScopedObservations(
             await query(
               tx,
               measured,
-              `SELECT version,source_generation,capture_id,attempt,seal,after_key,complete
+              `SELECT version,source_generation,capture_id,attempt,seal,after_key,complete,foreign_driver_manifest
         FROM semantic.identity_scope_completion WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND job_id=$5 AND job_epoch=$6`,
               attemptParams(input.key, row, input.job),
             )
@@ -1702,6 +1787,7 @@ export function createIdentityScopedObservations(
       (!validProgress ||
         (progress.seal !== null && !same(persistedSeal(progress.seal), page.seal)) ||
         (progress.seal === null && progress.after_key !== null));
+    if (foreignClaim && (sealChanged || (after !== null && !progress?.foreign_driver_manifest))) return pending();
     if (sealChanged) {
       const nativeAssociation7 = prepayIdentityScopeNativeAssociation(pool, input.deadline);
       await withSingleCommandAttempt(() =>
@@ -1718,7 +1804,7 @@ export function createIdentityScopedObservations(
               measured,
               `UPDATE semantic.identity_scope_completion SET seal=NULL,after_key=NULL,complete=false,version=version+1,
             source_generation=$7,capture_id=$8,attempt=$9
-            WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND job_id=$5 AND job_epoch=$6 AND version=$10`,
+            WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND job_id=$5 AND job_epoch=$6 AND version=$10 AND foreign_driver_manifest IS NULL`,
               [
                 ...attemptParams(input.key, row, input.job),
                 identity.generation,
@@ -1740,6 +1826,13 @@ export function createIdentityScopedObservations(
       return pending();
     }
     const foreignSealDigest = foreignClaim ? digest(page.seal) : undefined;
+    let manifest: ForeignLibraryDriverManifest | null = null;
+    if (foreignSealDigest) {
+      manifest = progress?.foreign_driver_manifest
+        ? readForeignLibraryDriverManifest(progress.foreign_driver_manifest, foreignSealDigest)
+        : foreignLibraryDriverManifest(foreignSealDigest);
+      if (!manifest) return pending();
+    }
     for (const selection of page.rows) {
       if (
         !same(selection.job, input.job) ||
@@ -1754,7 +1847,24 @@ export function createIdentityScopedObservations(
           (foreignSealDigest !== undefined && record.source.native.proof?.sourceSealDigest !== foreignSealDigest))
       )
         return pending();
-      if (record && (await receivingCustody(pool, record, input.deadline, measured, foreignSealDigest))) continue;
+      if (record?.applied) {
+        const settled = await receivingCustody(pool, record, input.deadline, measured, foreignSealDigest);
+        if (settled) {
+          if (manifest) {
+            const role = record.source.native.proof?.role;
+            if (!role) return pending();
+            manifest = recordForeignLibraryDriverEffect(manifest, {
+              role,
+              effectKey: record.effectKey,
+              accepted: record.receipt,
+              applied: record.applied.receipt,
+              control: settled,
+            });
+            if (!manifest) return pending();
+          }
+          continue;
+        }
+      }
       if (foreignClaim && advanceLogicalPlan) {
         const { advanceForeignLibraryIdentityReceiving } = await import('../library/identity-epoch-participant.ts');
         const foreignSource = { claim: foreignClaim, seal: page.seal };
@@ -1841,14 +1951,31 @@ export function createIdentityScopedObservations(
                 ],
               };
             }
-            await query(
+            const stored = await query(
               tx,
               measured,
               `INSERT INTO semantic.identity_scope_completion
-        (partition_no,source_key,scope_id,registration,job_id,job_epoch,source_generation,capture_id,attempt,seal,after_key,complete)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        (partition_no,source_key,scope_id,registration,job_id,job_epoch,source_generation,capture_id,attempt,seal,after_key,complete,foreign_driver_manifest)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
         ON CONFLICT(partition_no,source_key,scope_id,registration,job_id,job_epoch) DO UPDATE
-        SET seal=excluded.seal,after_key=excluded.after_key,complete=excluded.complete,version=semantic.identity_scope_completion.version+1`,
+        SET seal=excluded.seal,after_key=excluded.after_key,complete=excluded.complete,
+            foreign_driver_manifest=excluded.foreign_driver_manifest,version=semantic.identity_scope_completion.version+1
+        WHERE semantic.identity_scope_completion.foreign_driver_manifest IS NULL OR (
+          NOT semantic.identity_scope_completion.complete
+          AND semantic.identity_scope_completion.foreign_driver_manifest->>'seal'=excluded.foreign_driver_manifest->>'seal'
+          AND NOT EXISTS (
+            SELECT 1 FROM generate_series(0,5) AS driver(index)
+            CROSS JOIN LATERAL (SELECT
+              semantic.identity_scope_completion.foreign_driver_manifest->'drivers'->driver.index AS before,
+              excluded.foreign_driver_manifest->'drivers'->driver.index AS after) AS lane
+            WHERE (lane.before->>'driver',lane.before->>'applicable')
+                IS DISTINCT FROM (lane.after->>'driver',lane.after->>'applicable')
+              OR (lane.after->>'effects')::numeric < (lane.before->>'effects')::numeric
+              OR (lane.after->>'effects' = lane.before->>'effects'
+                  AND lane.after->>'digest' IS DISTINCT FROM lane.before->>'digest')
+          )
+        )
+        RETURNING version`,
               [
                 ...attemptParams(input.key, locked, input.job),
                 identity.generation,
@@ -1857,8 +1984,10 @@ export function createIdentityScopedObservations(
                 json(page.seal),
                 page.after ? json(page.after) : null,
                 page.exhausted,
+                manifest ? json(manifest) : null,
               ],
             );
+            if (stored.rowCount !== 1) return noEffect(pending());
             if (!page.exhausted)
               return {
                 value: pending(),
