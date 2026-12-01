@@ -314,6 +314,25 @@ test.serial(
           await page.waitForFunction(() => document.activeElement?.id === 'main-content');
           if (surface !== 'drawer') expect(await home.getAttribute('aria-current')).toBe('page');
 
+          if (surface === 'drawer' && entry === '/en/books') {
+            const navigationOpener = () =>
+              page.waitForFunction(() => document.activeElement?.hasAttribute('data-open-navigation'));
+            const historyLength = await page.evaluate(() => history.length);
+            await openSheet(page, own.shell_open_navigation!);
+            expect(await home.getAttribute('aria-current')).toBe('page');
+            await home.focus();
+            await page.keyboard.press('Enter');
+            await page.getByRole('dialog').waitFor({ state: 'hidden' });
+            await navigationOpener();
+            expect(page.url()).toBe(`${origin}/en`);
+            expect(await page.evaluate(() => history.length)).toBe(historyLength);
+            expect(await page.locator('html').getAttribute('data-shell-navigation-witness')).toBe('initial');
+
+            await openSheet(page, own.shell_open_navigation!);
+            await closeSheet(page);
+            await navigationOpener();
+          }
+
           await page.goBack();
           await page.waitForURL(`${origin}${entry}`);
           await page.getByRole('heading', { level: 1, name: heading }).waitFor();
