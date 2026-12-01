@@ -79,7 +79,10 @@ export const PublicHome: Story = {
   play: async (context) => {
     const { canvas, locale } = await directory(context);
     const book = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, locale).text;
-    await expect(await canvas.findByRole('article', { name: book })).toBeVisible();
+    const tile = await canvas.findByRole('article', { name: book });
+    await expect(tile).toBeVisible();
+    await expect(tile).toHaveAttribute('data-discovery-card', 'tile');
+    await expect(within(tile).getByRole('link', { name: `${m.zone_directory_open()} ${book}` })).toBeVisible();
   },
 };
 

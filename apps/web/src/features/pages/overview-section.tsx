@@ -1,4 +1,5 @@
-import { useContext, type ReactNode } from 'react';
+import { useContext, type ComponentProps, type ReactNode } from 'react';
+import { cn } from '@rezics/ui/utils';
 import type { OverviewValue, Section } from './overview';
 import { OverviewContext } from './overview-context';
 import { PageReadState } from './page-read-state';
@@ -13,6 +14,55 @@ const anchorClass = 'scroll-mt-32';
 const sectionTitleClass = `${headingClass} min-w-0 max-w-full [overflow-wrap:anywhere]`;
 const sectionActionClass = `${linkClass} ${linkColor} inline-flex max-w-full items-center text-sm font-medium whitespace-normal [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`;
 
+/** A subject section names its region from one visible heading, with space for counts and actions to wrap. */
+export function OverviewSection({
+  headingId,
+  title,
+  titleLang,
+  headingClassName,
+  headingProps,
+  count,
+  action,
+  className,
+  children,
+  ...section
+}: ComponentProps<'section'> & {
+  headingId: string;
+  title: string;
+  titleLang?: string | undefined;
+  headingClassName?: string | undefined;
+  headingProps?: Pick<ComponentProps<'h2'>, 'ref' | 'tabIndex'>;
+  count?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <section {...section} aria-labelledby={headingId} className={cn(sectionClass, className)}>
+      <div
+        data-slot="subject-section-heading"
+        className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-4"
+      >
+        <div className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-3 gap-y-1 sm:flex-[1_1_12rem]">
+          <h2 {...headingProps} id={headingId} lang={titleLang} className={cn(sectionTitleClass, headingClassName)}>
+            {title}
+          </h2>
+          {count}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function OverviewSectionCount({ count, locale }: { count?: Count | undefined; locale: string }) {
+  if (count === undefined) return null;
+  return (
+    <span data-slot="count" className="max-w-full text-sm text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+      {formatCount(count, locale)}
+    </span>
+  );
+}
+
 export function useOverview(id: unknown): { value: OverviewValue; section: Section | undefined } | null {
   const value = useContext(OverviewContext);
   if (!value) return null;
@@ -21,7 +71,7 @@ export function useOverview(id: unknown): { value: OverviewValue; section: Secti
 
 export { viewHref } from './overview-context';
 
-/** A preview section: a heading with its count, then the body, then a link to the full view when there is more. */
+/** A preview shows its count and links to the full view when there is more. */
 export function Preview({
   slot,
   id,
@@ -44,29 +94,25 @@ export function Preview({
   children: ReactNode;
 }) {
   return (
-    <section id={id} data-slot={slot} aria-labelledby={`${id}-title`} className={`${sectionClass} ${anchorClass}`}>
-      <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-4">
-        <div className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-3 gap-y-1 sm:flex-1">
-          <h2 id={`${id}-title`} lang={titleLang} className={sectionTitleClass}>
-            {title}
-          </h2>
-          {count && (
-            <span
-              data-slot="count"
-              className="max-w-full text-sm text-muted-foreground tabular-nums [overflow-wrap:anywhere]"
-            >
-              {formatCount(count, locale)}
-            </span>
-          )}
-        </div>
-        {more && href && (
+    <OverviewSection
+      id={id}
+      data-slot={slot}
+      headingId={`${id}-title`}
+      title={title}
+      titleLang={titleLang}
+      count={<OverviewSectionCount count={count} locale={locale} />}
+      action={
+        more &&
+        href && (
           <a data-slot="see-all" href={href} aria-describedby={`${id}-title`} className={sectionActionClass}>
             {m.subject_view_all({ label: title }, { locale: locale as never })}
           </a>
-        )}
-      </div>
+        )
+      }
+      className={anchorClass}
+    >
       {children}
-    </section>
+    </OverviewSection>
   );
 }
 
@@ -88,17 +134,16 @@ export function Failed({
   const section = value?.sections.get(id);
   const failure = section && !section.ok ? section : {};
   return (
-    <section
+    <OverviewSection
       id={id}
       data-slot={slot}
       data-state="failed"
-      aria-labelledby={`${id}-title`}
-      className={`${sectionClass} ${anchorClass}`}
+      headingId={`${id}-title`}
+      title={title}
+      titleLang={titleLang}
+      className={anchorClass}
     >
-      <h2 id={`${id}-title`} lang={titleLang} className={sectionTitleClass}>
-        {title}
-      </h2>
       <PageReadState key={JSON.stringify(failure)} failure={failure} locale={locale} describedBy={`${id}-title`} />
-    </section>
+    </OverviewSection>
   );
 }

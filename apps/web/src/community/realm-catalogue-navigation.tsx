@@ -13,11 +13,13 @@ const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:justify-sta
 /** Entry only: Search owns results, supported populations, preparation, facets and ranking. */
 export function RealmCatalogueNavigation({
   realm,
+  headingId,
   locale,
   hostHref,
   isCurrent,
 }: {
   realm: { id: string; name: string } | null;
+  headingId?: string;
   locale: Locale;
   hostHref: string;
   isCurrent: () => boolean;
@@ -27,7 +29,7 @@ export function RealmCatalogueNavigation({
   const entry = realmCatalogueEntry(realm?.id, locale);
   const browseHref = entry ? searchOverlayHref(hostHref, new URLSearchParams({ filter: entry.filter })) : undefined;
   const options = { locale };
-  const heading = `${id}-heading`;
+  const heading = headingId ?? `${id}-heading`;
   const context = `${id}-context`;
   const ratings = `${id}-ratings`;
   const guard = (event: SyntheticEvent) => {
@@ -56,7 +58,11 @@ export function RealmCatalogueNavigation({
       data-slot="realm-catalogue-navigation"
     >
       <header className="min-w-0 space-y-2">
-        <h2 id={heading} className="text-2xl font-semibold">
+        <h2
+          id={heading}
+          tabIndex={headingId ? -1 : undefined}
+          className="scroll-mt-6 text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        >
           {m.realm_catalogue_heading({}, options)}
         </h2>
         <p id={context} className="max-w-prose text-sm leading-relaxed text-muted-foreground">
