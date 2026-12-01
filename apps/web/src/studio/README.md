@@ -224,11 +224,14 @@ same writing canvas. Opening history requests its first bounded metadata page on
 keeps the admitted page, inspected version and copy confirmation; explicit First/Previous/Next and retry keep their
 existing controller semantics. Closing retires history readers, inspectors and pending keyboard focus, while the
 bounded metadata and confirmation stay local. History does not silently copy or reload a draft. Copying a saved
-version still requires its separate current confirmation and is the deliberate editor replacement.
+version still requires its separate current confirmation and is the deliberate editor replacement. Locale
+replacement retires the list, inspected body, copy review and page coordinates together. Reads that finish after
+the URL locale changes are ignored even before the replacement view renders.
 
 One selected editor stays mounted across preview and history, preserving working text, undo, upload ownership and
-authoring selection. Closing Preview or history restores the last title selection or body caret;
-a deliberate saved-version copy starts the replacement editor without restoring a detached caret. Keyboard opening
+authoring selection. Closing Preview or history restores the last title selection or body caret, with a single
+selection update preserving the anchor and focus order. A deliberate saved-version copy starts the replacement
+editor without restoring a detached caret. Keyboard opening
 orients to the history heading; pointer opening keeps the initiating control. Draft selection uses the existing
 save/discard/keep-editing guard and current command permissions. The supplied rich working preview and first-save
 composer retain their existing snapshot and native command owners.

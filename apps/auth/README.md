@@ -63,11 +63,15 @@ sign-in page with synthetic signed-out advice. `tests/shadcn-pages.test.ts` exer
 password recovery pages at phone and desktop widths with fake native responses. The mounted departure tests
 cover credential drafts, exact continuation, unknown results and late completion separately.
 
-The first migrations use the existing Alert Dialog primitive. Security's in-tree modal restores inert state
-and body scroll on pagehide. Automated account creation and operator transfer validate the caller before
-blocking, and the organization roster shares a pending decision with local roster actions. These four prompts
-need dedicated browser checks for focus, pagehide or local action settlement before changing their modal lifecycle.
-See the corresponding Security, Automated account creation, Organization membership and Operator transfer sections.
+Automated account creation, operator transfer and organization membership use the same native departure dialog.
+Creation and transfer share the router adapter that validates the current caller before blocking, checks for remaining
+work and delegates retirement to the route. Membership supplies one pending decision for route changes and local
+roster actions. Security uses the same title, description and action layout in its in-tree modal. It releases inert
+state and the scroll lock synchronously on pagehide. Each page provides its own focus destination.
+
+The [Create Operated Actor departure choice](src/stories/account/managed-accounts/create-operated-actor.stories.tsx)
+uses the mounted route with synthetic advice. The existing Security Departure story uses the mounted Security view.
+The four departure suites cover native cancel, exact focus return, authority replacement and local roster settlement.
 
 ## Mounted operation lifetime
 

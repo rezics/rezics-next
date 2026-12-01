@@ -1,4 +1,4 @@
-import { useRef, type ComponentProps, type ReactNode } from 'react';
+import { useRef, type ComponentProps } from 'react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,21 +8,17 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
+import {
+  authDepartureActionClass,
+  authDepartureActionsClass,
+  authDeparturePanelClass,
+  type DepartureChoiceProps,
+} from './auth-departure-content';
 import { m } from './paraglide/messages.js';
 
 type PopupProps = Pick<ComponentProps<typeof AlertDialogContent>, 'finalFocus' | 'onKeyDownCapture' | 'ref'>;
 
-type Props = PopupProps & {
-  open: boolean;
-  title: ReactNode;
-  description: ReactNode;
-  onStay: () => void;
-  onLeave: () => void;
-  stayLabel?: string;
-  leaveLabel?: string;
-};
-
-const actionClass = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere';
+type Props = PopupProps & DepartureChoiceProps & { open: boolean };
 
 /** The caller owns the navigation decision, attempt lifetime, and focus destination. */
 export function AuthDepartureDialog({
@@ -44,20 +40,16 @@ export function AuthDepartureDialog({
         if (!nextOpen) onStay();
       }}
     >
-      <AlertDialogContent
-        {...popupProps}
-        initialFocus={stay}
-        className="w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain wrap-anywhere"
-      >
+      <AlertDialogContent {...popupProps} initialFocus={stay} className={authDeparturePanelClass}>
         <div className="grid min-w-0 gap-2">
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </div>
-        <AlertDialogFooter className="min-w-0 sm:flex-wrap">
-          <AlertDialogCancel ref={stay} data-stay className={actionClass}>
+        <AlertDialogFooter className={authDepartureActionsClass}>
+          <AlertDialogCancel ref={stay} data-stay className={authDepartureActionClass}>
             {stayLabel}
           </AlertDialogCancel>
-          <AlertDialogAction data-leave className={actionClass} onClick={onLeave}>
+          <AlertDialogAction data-leave className={authDepartureActionClass} onClick={onLeave}>
             {leaveLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
