@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { CircleHelp } from 'lucide-react';
+import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { DiscoveryCard } from '../../discovery/discovery-card';
@@ -90,9 +91,12 @@ export function RealmDiscoverySection({
               ))}
             </ul>
           ) : (
-            <p role="status" className="text-sm text-muted-foreground">
-              {state.next === null ? terminalEmpty({}, options) : m.realm_discovery_page_empty({}, options)}
-            </p>
+            <EmptyState
+              density="compact"
+              headingLevel={3}
+              role="status"
+              title={state.next === null ? terminalEmpty({}, options) : m.realm_discovery_page_empty({}, options)}
+            />
           )}
           {state.next !== null && onNext && !retry ? (
             <Button data-realm-page-action variant="outline" disabled={pending} onClick={onNext}>
