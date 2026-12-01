@@ -82,3 +82,32 @@ test('a control prefix cannot stand for a multi-command wire message', () => {
   expect(isControlStatement('BEGIN /* nested /* ; */ still */')).toBe(true);
   expect(classifyGrowthSql('SELECT $tag$ BEGIN; SELECT 1 $tag$')).toBe('statement');
 });
+
+test('a batched transaction opening charges each local setting and rejects any intervening data operation', () => {
+  const setup = "BEGIN READ ONLY; SET LOCAL statement_timeout='100ms'; /* ; */ SET LOCAL application_name='a;b'";
+  const observed = captured([setup, 'SELECT 1', 'COMMIT']);
+  expect(costOf(observed).controlStatements).toBe(4);
+  expect(costOf(observed).statements).toBe(1);
+  expect(readAttemptLedger(observed)).toEqual([
+    { backend: 71, outcome: 'committed', statements: 1, occurrences: [0, 1, 2] },
+  ]);
+  for (const extra of ['SELECT 1', 'COMMIT', 'SAVEPOINT s', 'SET TRANSACTION READ ONLY']) {
+    expect(() => classifyGrowthSql(`${setup}; ${extra}; SET LOCAL statement_timeout = 1`)).toThrow(/leading control/);
+  }
+});
+
+test('local settings sent together in an open transaction each count as a control', () => {
+  const settings = 'SET LOCAL enable_seqscan=off; SET LOCAL enable_bitmapscan=off';
+  const observed = captured(['BEGIN', settings, 'SELECT 1', 'COMMIT']);
+  expect(costOf(observed).controlStatements).toBe(4);
+  expect(costOf(observed).statements).toBe(1);
+  expect(readAttemptLedger(observed)).toEqual([
+    { backend: 71, outcome: 'committed', statements: 1, occurrences: [0, 1, 2, 3] },
+  ]);
+  for (const extra of ['SELECT 1', 'COMMIT', 'SAVEPOINT s', 'SET TRANSACTION READ ONLY']) {
+    expect(() => classifyGrowthSql(`${settings}; ${extra}`)).toThrow(/leading control/);
+  }
+  for (const extra of ['COMMIT', 'SAVEPOINT s', 'SET TRANSACTION READ ONLY']) {
+    expect(() => classifyGrowthSql(`${extra}; ${settings}`)).toThrow(/leading control/);
+  }
+});

@@ -104,10 +104,10 @@ function skipCommand(sql: string, start: number): number {
   return index;
 }
 
-function hasFurtherExecutableCommand(sql: string, index: number): boolean {
+function nextCommand(sql: string, index: number): number {
   index = skipTrivia(sql, index);
   while (index < sql.length && sql[index] === ';') index = skipTrivia(sql, index + 1);
-  return index < sql.length;
+  return index;
 }
 
 function leadingWords(sql: string): string[] {
@@ -280,11 +280,29 @@ export function executableSqlOffsets(sql: string): readonly GrowthSqlOffset[] {
   return offsets;
 }
 
-/** Classify only leading SQL tokens; comments and quoted or identifier lookalikes are not commands. */
-export function classifyGrowthSql(sql: string): GrowthSqlKind {
+function growthSqlShape(sql: string) {
   const [first, second, third] = leadingWords(sql);
   const kind = kindFromLeadingWords(first, second, third);
-  if (kind !== 'statement' && hasFurtherExecutableCommand(sql, skipCommand(sql, skipTrivia(sql, 0))))
-    throw new TypeError(MULTI_COMMAND_CONTROL);
-  return kind;
+  if (kind === 'statement') return { kind, controls: 0 };
+  const allowsLocalSettings = kind === 'begin' || (first === 'SET' && second === 'LOCAL');
+  let controls = 1;
+  let start = nextCommand(sql, skipCommand(sql, 0));
+  while (start < sql.length) {
+    const end = skipCommand(sql, start);
+    const [verb, modifier] = leadingWords(sql.slice(start, end));
+    // A native reader can configure a transaction at opening or in a later wire message.
+    if (!allowsLocalSettings || verb !== 'SET' || modifier !== 'LOCAL') throw new TypeError(MULTI_COMMAND_CONTROL);
+    controls++;
+    start = nextCommand(sql, end);
+  }
+  return { kind, controls };
+}
+
+export function classifyGrowthSql(sql: string): GrowthSqlKind {
+  return growthSqlShape(sql).kind;
+}
+
+/** Counts commands within a verified snapshot setup while preserving its single wire occurrence. */
+export function growthControlCount(sql: string): number {
+  return growthSqlShape(sql).controls;
 }
