@@ -86,6 +86,8 @@ export function PaymentReferenceDraftNavigation({
   const approvedDocumentDeparture = useRef(false);
   const router = useRouter({ warn: false });
   const departure = useContext(DepartureContext);
+  const navigation = useRef({ router, departure });
+  navigation.current = { router, departure };
   const protectedNow = () => live.current.active && live.current.isCurrent();
 
   function choose(discard: boolean) {
@@ -122,7 +124,6 @@ export function PaymentReferenceDraftNavigation({
   );
 
   useEffect(() => {
-    if (!active && !departure) return;
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (approvedDocumentDeparture.current) {
         approvedDocumentDeparture.current = false;
@@ -132,37 +133,49 @@ export function PaymentReferenceDraftNavigation({
       event.preventDefault();
       event.returnValue = '';
     };
-    const documentLink = (event: MouseEvent) => {
-      const target = event.target;
-      const anchor = target instanceof Element ? target.closest<HTMLAnchorElement>('a[href]') : null;
-      if (!anchor || (!protectedNow() && !departure)) return;
+    const documentLink = (event: MouseEvent, capture: boolean) => {
+      const protectedClick = protectedNow();
+      const { router, departure } = navigation.current;
+      if (protectedClick !== capture || (!protectedClick && !departure)) return;
+      const node = (event.composedPath()[0] ?? event.target) as Node | null;
+      const element = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+      const anchor = element?.closest<HTMLAnchorElement>('a[href]');
+      if (!anchor || anchor.namespaceURI !== 'http://www.w3.org/1999/xhtml') return;
+      if (protectedClick && anchor.hasAttribute('data-statement-router-link')) return;
       const destination = sameOriginDocumentDestination(anchor, event, window.location.href);
       if (!destination) return;
+      event.preventDefault();
+      // Claim the admitted click before native or router handlers can leave with this draft.
+      if (protectedClick) event.stopImmediatePropagation();
       if (
-        !protectedNow() &&
+        !protectedClick &&
         departure &&
         router &&
         (new URL(destination).pathname !== window.location.pathname ||
           new URL(destination).search !== window.location.search)
       ) {
-        event.preventDefault();
         void router.navigate({ href: destination });
         return;
       }
-      event.preventDefault();
-      void (protectedNow() ? confirmRef.current() : Promise.resolve(true)).then((discard) => {
+      void (protectedClick ? confirmRef.current() : Promise.resolve(true)).then((discard) => {
         if (!discard || (departure && !departure.beforeLeave(destination))) return;
         approvedDocumentDeparture.current = true;
         window.location.assign(destination);
       });
     };
+    const captureLink = (event: MouseEvent) => documentLink(event, true);
+    const bubbleLink = (event: MouseEvent) => documentLink(event, false);
     window.addEventListener('beforeunload', beforeUnload);
-    window.addEventListener('click', documentLink);
+    window.addEventListener('click', captureLink, true);
+    document.addEventListener('click', captureLink, true);
+    window.addEventListener('click', bubbleLink);
     return () => {
       window.removeEventListener('beforeunload', beforeUnload);
-      window.removeEventListener('click', documentLink);
+      window.removeEventListener('click', captureLink, true);
+      document.removeEventListener('click', captureLink, true);
+      window.removeEventListener('click', bubbleLink);
     };
-  }, [active, departure]);
+  }, []);
 
   return (
     <>

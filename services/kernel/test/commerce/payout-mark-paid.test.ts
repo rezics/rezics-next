@@ -38,6 +38,8 @@ let authPool: Pool;
 let app: ReturnType<typeof createKernel>;
 let statementId: string;
 let openStatementId: string;
+const commandTime = new Date();
+const moneyUnit = JSON.stringify({ system: 'stripe-api', exponent: 2, factsVersion: 'stripe-money-v1' });
 
 async function authenticate(id: string) {
   const signedIn = await auth.handler(
@@ -138,13 +140,15 @@ beforeAll(async () => {
   }
   statementId = newId(routeOf(creator)!);
   await reader.query(
-    "INSERT INTO commerce.payout_statement(route,statement_id,creator_account_id,period,currency) VALUES ($1,$2,$3,'2025-12','usd')",
-    [routeOf(creator), statementId, creator],
+    `INSERT INTO commerce.payout_statement(route,statement_id,creator_account_id,period,currency,money_unit)
+     VALUES ($1,$2,$3,'2025-12','usd',$4::jsonb)`,
+    [routeOf(creator), statementId, creator, moneyUnit],
   );
   openStatementId = newId(routeOf(creator)!);
   await reader.query(
-    "INSERT INTO commerce.payout_statement(route,statement_id,creator_account_id,period,currency) VALUES ($1,$2,$3,$4,'usd')",
-    [routeOf(creator), openStatementId, creator, new Date().toISOString().slice(0, 7)],
+    `INSERT INTO commerce.payout_statement(route,statement_id,creator_account_id,period,currency,money_unit)
+     VALUES ($1,$2,$3,$4,'usd',$5::jsonb)`,
+    [routeOf(creator), openStatementId, creator, commandTime.toISOString().slice(0, 7), moneyUnit],
   );
   const child = bootstrap(operator);
   const [code, stdout, stderr] = await Promise.all([
@@ -155,6 +159,7 @@ beforeAll(async () => {
   expect({ code, stdout, stderr }).toEqual({ code: 0, stdout: '', stderr: '' });
   app = createKernel({
     pool,
+    clock: () => commandTime,
     routeKey: new Uint8Array(32),
     writeRate: {
       async spend() {
@@ -224,7 +229,7 @@ test('the platform operator pays once; replay needs current authority before rea
   expect(first.status).toBe(200);
   const paid = await first.json();
   expect(paid.statement).toMatchObject({ id: statementId, state: 'paid', paidReference: 'bank:ended', revision: 2 });
-  expect(Number.isFinite(Date.parse(paid.statement.paidAt))).toBe(true);
+  expect(paid.statement.paidAt).toBe(commandTime.toISOString());
   const replay = await request(statementId, operator, 'bank:ended', key);
   expect(replay.status).toBe(200);
   expect(await replay.json()).toEqual(paid);

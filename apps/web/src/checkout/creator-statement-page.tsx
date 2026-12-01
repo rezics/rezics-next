@@ -17,7 +17,6 @@ import {
   StatementTime,
   statementHref,
   statementMonth,
-  statementsHref,
 } from './creator-statements-page';
 
 function lineKind(kind: CreatorStatementLine['kind']): string {
@@ -81,6 +80,7 @@ export function CreatorStatementPage({
   return (
     <section className="max-w-4xl min-w-0 space-y-6 text-foreground" aria-labelledby="statement-heading">
       <Link
+        data-statement-router-link=""
         preload={false}
         to="/creator/statements"
         search={from ? { cursor: from } : {}}
@@ -322,6 +322,7 @@ function StatementLinePagination({
     <nav aria-label={m.statements_line_pagination()} className="flex min-w-0 flex-wrap gap-3">
       {hasPrevious && (
         <Link
+          data-statement-router-link=""
           className={buttonVariants({
             variant: 'outline',
             className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
@@ -337,6 +338,7 @@ function StatementLinePagination({
       )}
       {restart && (
         <Link
+          data-statement-router-link=""
           className={buttonVariants({
             variant: 'outline',
             className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
@@ -352,6 +354,7 @@ function StatementLinePagination({
       )}
       {next && (
         <Link
+          data-statement-router-link=""
           className={buttonVariants({
             variant: 'outline',
             className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',

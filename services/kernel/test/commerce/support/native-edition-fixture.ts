@@ -1,6 +1,6 @@
 import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
-import { GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { GLOBAL_CONTEXT } from '../../../src/semantic/contract/global-context.ts';
 
 export type NativeEditionRequest = (
   method: 'DELETE' | 'GET' | 'POST' | 'PUT',

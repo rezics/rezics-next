@@ -93,7 +93,9 @@ test('unsent references warn on departure, Stay preserves text and focus, and di
         <button type="button" onClick={refresh}>
           Refresh evidence
         </button>
-        <Link to="/next">Next page</Link>
+        <Link to="/next" data-statement-router-link="">
+          Next page
+        </Link>
         <PaymentReferenceDraftNavigation
           active={hasUnsentPaymentReference(reference, captured)}
           isCurrent={() => current}
