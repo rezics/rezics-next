@@ -137,6 +137,16 @@ The item home accepts intake only with a published exact Launcher package and re
 commit and license, and a matching custody decision. The source snapshot follows the copy through ownership
 generations. Launcher withdrawal prevents new intake once the exact release ceases to be published. An accepted
 trade completes from its retained custody decision and ledger reservations. Free release installation uses Launcher.
+
+In the private Web Item Market, a seller enters the exact custody item ID. Under `market:read`,
+`GET /v1/economy/market/items/:itemId` returns the current holder's generation, marketability, and reservation state.
+It includes the active reservation's listing when it binds that holder and generation in the configured market.
+The read checks current direct Economy admission. Missing items and items held by another account have the same result.
+The seller submits the current generation, payment asset ID and exact integer price under `market:list`. To cancel
+an open listing, the seller submits its exact listing ID and revision under `market:cancel`. The market checks
+the current custody and listing state on each command. A retry retains the original command key and operands.
+The seller's trade receipt remains available through the private trade views after ownership transfers.
+
 Under `market:read`, `GET /v1/economy/market/listings` lists open, unexpired published offers in the configured book
 and item home. Return the terms a buyer can see on the individual listing, ordered by earliest expiry with a stable
 listing-ID tie break. Bind the bounded continuation to the requesting account and market. A purchase rechecks the
@@ -171,6 +181,16 @@ settled. Once the ledger posts the fill, include its settlement time and the bas
 in the caller's wallet statements. Page in stable native fill order and bind
 the opaque continuation to the account, book, instrument and order. Keep counterparty and reservation identities
 private. Pending fills stay out of the shared trade feed.
+
+### Read one owned market item
+
+- Touches: The direct account grant, the custody item keyed by home and item ID, at most one active reservation for
+  that item, and the exact listing when its reservation belongs to the configured market.
+- Bound: One item and one current reservation checked through the custody primary key and active-reservation
+  unique index, plus at most one exact listing lookup.
+- Growth check: Hold the target item, holder, reservation and listing fixed while growing unrelated custody items
+  and closed reservations. The indexed probes must keep examining the same target neighborhood. Repeat for a
+  missing ID and a different admitted account.
 
 ## Private binary test market
 

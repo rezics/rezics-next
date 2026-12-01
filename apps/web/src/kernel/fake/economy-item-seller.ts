@@ -1,0 +1,184 @@
+import type { ItemViewData } from '../../economy/native';
+import type { FakeRoute } from '../fake-modules';
+import { storyViewerId } from './identities';
+
+type Listing = ItemViewData['listings']['listings'][number];
+type Trade = ItemViewData['trades']['trades'][number];
+type SellerState = 'available' | 'sold' | 'denied';
+
+export const sellerItemId = 'fixture-private-release-with-a-long-identifier';
+export const missingSellerItemId = 'fixture-unowned-item';
+export const sellerListingId = 'a'.repeat(64);
+export const sellerTradeId = 'b'.repeat(64);
+export const sellerAssetId = 'TEST-CREDIT';
+export const sellerPrice = '500';
+export const sellerProceeds = '475';
+const generation = '7';
+
+const listingTerms = {
+  listingId: sellerListingId,
+  itemId: sellerItemId,
+  generation,
+  assetId: sellerAssetId,
+  amount: sellerPrice,
+  expiresAt: String(Date.UTC(2026, 11, 2)),
+};
+const completedTrade = {
+  tradeId: sellerTradeId,
+  listingId: sellerListingId,
+  assetId: sellerAssetId,
+  amount: sellerPrice,
+  fee: '25',
+  sellerNet: sellerProceeds,
+  status: 'completed',
+} as const;
+const sellerActions = [
+  {
+    action: 'market:read',
+    operations: [
+      'market.read_owned_item',
+      'market.read_listing',
+      'market.read_listings',
+      'market.read_trade',
+      'market.read_trades',
+    ],
+  },
+  { action: 'market:list', operations: ['market.list'] },
+  { action: 'market:cancel', operations: ['market.cancel'] },
+];
+
+type SellerFixture = { state: SellerState; listing: Listing | null; trades: Trade[]; listingKey: string | null };
+let active: SellerFixture | undefined;
+
+/** Synthetic test units and one exact custody item for the mounted private route. */
+export function prepareItemSellerFixture(state: SellerState) {
+  return () => {
+    const fixture: SellerFixture = {
+      state,
+      listing: null,
+      listingKey: null,
+      trades: state === 'sold' ? [{ ...completedTrade, startedAt: String(Date.UTC(2026, 11, 1)) }] : [],
+    };
+    active = fixture;
+    return () => {
+      if (active === fixture) active = undefined;
+    };
+  };
+}
+
+function authorized(request: Request) {
+  return active && request.headers.has('authorization') ? active : undefined;
+}
+
+function admitted(request: Request) {
+  const fixture = authorized(request);
+  return fixture?.state !== 'denied' ? fixture : undefined;
+}
+
+function commandKey(request: Request) {
+  const key = request.headers.get('idempotency-key');
+  return /^"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}"$/.test(key ?? '') ? key : null;
+}
+
+export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      const fixture = authorized(request);
+      if (!fixture) return;
+      const { resources } = (await request.json()) as { resources: { type: string; id: string }[] };
+      const resource = resources[0];
+      if (resources.length !== 1 || resource?.type !== 'access.account' || resource.id !== storyViewerId) return;
+      const viewerActions = fixture.state === 'denied' ? [] : sellerActions;
+      return { status: 200, resources: [{ ...resource, viewerActions }] };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/economy\/market\/items\/([^/]+)$/,
+    story: ({ request, match }) => {
+      const fixture = admitted(request);
+      if (!fixture) return;
+      if (fixture.state !== 'available' || match?.[1] !== sellerItemId) return { status: 404, code: 'not_found' };
+      const listing = fixture.listing?.status === 'open' ? fixture.listing : null;
+      return { status: 200, itemId: sellerItemId, generation, marketable: true, reserved: listing !== null, listing };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/economy/market/listings',
+    story: ({ request }) => {
+      const fixture = admitted(request);
+      if (!fixture) return;
+      return { status: 200, listings: fixture.listing?.status === 'open' ? [fixture.listing] : [], next: null };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/economy/market/listings/${sellerListingId}`,
+    story: ({ request }) => {
+      const fixture = admitted(request);
+      if (!fixture) return;
+      return fixture.listing ? { status: 200, __responseBody: fixture.listing } : { status: 404, code: 'not_found' };
+    },
+  },
+  {
+    method: 'POST',
+    path: '/v1/economy/market/listings',
+    story: async ({ request }) => {
+      const fixture = admitted(request);
+      if (!fixture) return;
+      const { itemId, generation: suppliedGeneration, assetId, amount } = await request.json();
+      const key = commandKey(request);
+      if (
+        !key ||
+        itemId !== sellerItemId ||
+        suppliedGeneration !== generation ||
+        assetId !== sellerAssetId ||
+        amount !== sellerPrice
+      )
+        return { status: 400, code: 'invalid_request' };
+      if (fixture.listingKey === key) return { status: 200, listingId: sellerListingId };
+      if (fixture.listing) return { status: 409, code: 'conflict' };
+      fixture.listingKey = key;
+      fixture.listing = { ...listingTerms, status: 'open', revision: '1' };
+      // Store the accepted listing before withholding its acknowledgement.
+      return { status: 503, code: 'dependency_unavailable' };
+    },
+  },
+  {
+    method: 'POST',
+    path: `/v1/economy/market/listings/${sellerListingId}/cancel`,
+    story: async ({ request }) => {
+      const fixture = admitted(request);
+      if (!fixture) return;
+      const { revision } = await request.json();
+      if (!commandKey(request)) return { status: 400, code: 'invalid_request' };
+      if (fixture.listing?.status !== 'open' || revision !== fixture.listing.revision)
+        return { status: 409, code: 'conflict' };
+      fixture.listing = { ...fixture.listing, status: 'cancelled', revision: '2' };
+      return { status: 200, listingId: sellerListingId };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/economy/market/trades',
+    story: ({ request }) => {
+      const fixture = admitted(request);
+      if (!fixture) return;
+      return { status: 200, trades: fixture.trades, next: null };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/economy/market/trades/${sellerTradeId}`,
+    story: ({ request }) => {
+      const fixture = admitted(request);
+      if (!fixture) return;
+      return fixture.state === 'sold'
+        ? { status: 200, __responseBody: completedTrade }
+        : { status: 404, code: 'not_found' };
+    },
+  },
+];

@@ -74,6 +74,7 @@ export function ItemView({
   locale,
   subject,
   canBuy,
+  ownedListingId,
   submit,
   readAccepted,
 }: {
@@ -82,6 +83,7 @@ export function ItemView({
   locale: string;
   subject: string;
   canBuy: boolean;
+  ownedListingId?: string | null;
   submit: SubmitEconomyCommand;
   readAccepted: (receipt: string) => void;
 }) {
@@ -150,6 +152,7 @@ export function ItemView({
                   ]}
                 />
                 {canBuy &&
+                  listing.listingId !== ownedListingId &&
                   !pending &&
                   (selected === listing.listingId ? (
                     <div className="space-y-2">

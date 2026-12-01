@@ -19,6 +19,13 @@ at `pages-books-catalogue--anonymous-browse`.
 - `/editions`, `/editions/new` and `/editions/$id` have the routed examples `apps/web/src/stories/content/editions/creator-editions.stories.tsx#Editions`, `apps/web/src/stories/content/editions/edition-publication.stories.tsx#Selection` and `apps/web/src/stories/content/editions/content-edition.stories.tsx#Published`.
 - The notebook and document routes are connected in `apps/web/src/stories/content/knowledge/knowledge-workspace.stories.tsx#Writing` and `apps/web/src/stories/content/knowledge/knowledge-workspace.stories.tsx#PublicReading`.
 
+## Private fixed-price seller
+
+`apps/web/src/stories/commerce/economy/item-seller.stories.tsx` mounts the Item Market at `/economy/market?panel=items`.
+`SellerLifecycle` covers lookup, listing retry and cancellation. `SellerReceipt` opens a sale receipt.
+`SellerDenied` and `SellerItemMissing` cover an account without admission and an admitted account without the item.
+All four use test fixtures and run in the phone and desktop story projects.
+
 See [Storybook for web and UI](storybook.md) for review catalogue rules and the meaning of ledger statuses.
 
 Every route has page stories on recorded or fake API responses for every state a user can meet: populated, empty, long content, preparing or unavailable, error; for each viewer that applies: anonymous, member, owner or curator, suspended; on desktop and phone. Complex surfaces cover every control state. Every interface brief lists the stories it adds. Primitive component stories (shadcn wrappers) are not required.

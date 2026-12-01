@@ -326,7 +326,11 @@ export function createItemCustody(database: MarketStoreDatabase, homeId: string,
         : Promise.resolve(null);
     },
 
-    readHeldItemListingState(input: { itemId: string; holderId: string; bookId: string }): Promise<HeldItemListingState | null> {
+    readHeldItemListingState(input: {
+      itemId: string;
+      holderId: string;
+      bookId: string;
+    }): Promise<HeldItemListingState | null> {
       if (!custodyKey.test(input.itemId) || !custodyKey.test(input.holderId) || !isEconomyBookId(input.bookId))
         return Promise.resolve(null);
       return database.read(async (client) => {
