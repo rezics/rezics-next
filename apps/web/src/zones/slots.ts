@@ -88,15 +88,15 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
       : undefined;
   const routeVisit =
     visit.target.kind === 'route' ? visit : { ...visit, target: { kind: 'route' as const, route: '' } };
+  const currentHref = zoneVisitHref(visit);
   return {
-    currentHref: zoneVisitHref(visit),
+    currentHref,
     listHref: (node, cursor) => {
       if (visit.target.kind !== 'route') return undefined;
-      // A routed TypeList is already open. Its next window needs the owner's cursor;
-      // an authored Section can separately link to another disclosed directory page.
+      // A routed TypeList is already open. A failed window retries the current route address.
       const key = plan.nodes[node];
-      if (cursor === undefined && key && plan.reads[key]?.kind === 'search' && reads[key]?.status === 200)
-        return undefined;
+      if (cursor === undefined && key && plan.reads[key]?.kind === 'search')
+        return reads[key]?.status === 200 ? undefined : currentHref;
       return zoneListHref(routeVisit, cursor);
     },
     memberHref: (subject) => {
