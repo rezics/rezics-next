@@ -14,16 +14,22 @@ export type ReportQueueTarget = CommunityReportTarget | { kind: 'board'; id: str
 const queueAdviceTimeout = 10_000;
 const queueResourceType = { board: 'content.board', space: 'community.space', realm: 'community.realm' } as const;
 
-export async function readReportQueueTargets<Target extends ReportQueueTarget>(
+export type CommunityModerationAdvice<Target extends ReportQueueTarget = CommunityReportTarget> = {
+  targets: Target[];
+  banRealmId: string | null;
+};
+
+export async function readCommunityModerationAdvice<Target extends ReportQueueTarget>(
   client: KernelClient,
   authorization: string,
   targets: readonly Target[],
   signal?: AbortSignal,
-): Promise<Target[]> {
+): Promise<CommunityModerationAdvice<Target>> {
   const resources = targets.map((target) => ({
     type: queueResourceType[target.kind],
     id: target.id,
   }));
+  const admitted: CommunityModerationAdvice<Target> = { targets: [], banRealmId: null };
   try {
     const result = await readWithin(
       (requestSignal) =>
@@ -35,28 +41,47 @@ export async function readReportQueueTargets<Target extends ReportQueueTarget>(
       queueAdviceTimeout,
     );
     const advice = result.data?.resources;
-    if (result.status !== 200 || result.error || !Array.isArray(advice) || advice.length !== targets.length) return [];
-    return targets.filter((target) => {
+    if (result.status !== 200 || result.error || !Array.isArray(advice) || advice.length !== targets.length)
+      return admitted;
+    for (const target of targets) {
       const matches = advice.filter(
         (resource) => resource?.type === queueResourceType[target.kind] && resource.id === target.id,
       );
-      if (matches.length !== 1) return false;
+      if (matches.length !== 1) continue;
       const resource = matches[0]!;
-      return (
-        'viewerActions' in resource &&
-        Array.isArray(resource.viewerActions) &&
+      if (!('viewerActions' in resource) || !Array.isArray(resource.viewerActions)) continue;
+      if (
         resource.viewerActions.some(
           (entry) =>
             entry?.action === 'moderation:read_reports' &&
             Array.isArray(entry.operations) &&
             entry.operations.includes(`${target.kind}.reports`),
         )
-      );
-    });
+      )
+        admitted.targets.push(target);
+      if (
+        target.kind === 'realm' &&
+        resource.viewerActions.some(
+          (entry) =>
+            entry?.action === 'realm:ban' && Array.isArray(entry.operations) && entry.operations.includes('realm.bans'),
+        )
+      )
+        admitted.banRealmId = target.id;
+    }
+    return admitted;
   } catch (error) {
     if (signal?.aborted) throw error;
-    return [];
+    return { targets: [], banRealmId: null };
   }
+}
+
+export async function readReportQueueTargets<Target extends ReportQueueTarget>(
+  client: KernelClient,
+  authorization: string,
+  targets: readonly Target[],
+  signal?: AbortSignal,
+): Promise<Target[]> {
+  return (await readCommunityModerationAdvice(client, authorization, targets, signal)).targets;
 }
 
 export const loadCommunityQueueTargets = createServerFn({ method: 'GET' })
@@ -73,7 +98,7 @@ export const loadCommunityQueueTargets = createServerFn({ method: 'GET' })
     await prepareSession(request, env as Partial<SessionEnv>);
     const authorization = viewerCredential(request);
     const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
-    if (!authorization || !readerOrigin) return { readerOrigin: null, targets: [] };
-    const targets = await readReportQueueTargets(kernelClient(), authorization, data, request.signal);
-    return { readerOrigin, targets };
+    if (!authorization || !readerOrigin) return { readerOrigin: null, targets: [], banRealmId: null };
+    const advice = await readCommunityModerationAdvice(kernelClient(), authorization, data, request.signal);
+    return { readerOrigin, ...advice };
   });
