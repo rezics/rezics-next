@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import type { HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
+import { HOSTED_PUBLICATION_STAGING_BATCH_LIMIT } from '../../src/content/hosted-publication-staging-model.ts';
 import { newId, ROUTES, routeOf } from '../../src/route/route.ts';
 
 setDefaultTimeout(240_000);
@@ -1386,7 +1387,7 @@ test('mounted boundary rejects malformed batches and non-authors; cancel and sta
   expect(denied.status).toBe(403);
   const malformed = await f.native.call('POST', `${cancelledPath}:appendSelectionBatch`, {
     batchId: book.newId(),
-    occurrenceIds: Array.from({ length: 513 }, () => book.newId()),
+    occurrenceIds: Array.from({ length: HOSTED_PUBLICATION_STAGING_BATCH_LIMIT + 1 }, () => book.newId()),
   });
   expect(malformed.status).toBe(400);
   const cancelled = await f.native.call('POST', `${cancelledPath}:cancel`, {});
@@ -1449,6 +1450,17 @@ test('mounted boundary rejects malformed batches and non-authors; cancel and sta
     key: epochBoundKey,
   });
   expect(wrongEpochReplay.status).toBe(404);
+  const epochBoundPath = prepPath(book.path, epochBoundStartBody.stageId);
+  const eventsBeforeWrongEpochAdvance = await preparationEventCount(book.catalogueId);
+  const wrongEpochAdvance = await f.native.call('POST', `${epochBoundPath}:advance`, { stepId: book.newId() });
+  expect(wrongEpochAdvance.status).toBe(404);
+  const unchanged = await f.native.pool.query<{ candidate_count: string; status: string }>(
+    `SELECT candidate_count::text AS candidate_count,status FROM content.hosted_publication_staging
+     WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
+    [routeOf(book.catalogueId), book.catalogueId, epochBoundStartBody.stageId],
+  );
+  expect(unchanged.rows[0]).toEqual({ candidate_count: '0', status: 'building' });
+  expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeWrongEpochAdvance);
   expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
 });
 

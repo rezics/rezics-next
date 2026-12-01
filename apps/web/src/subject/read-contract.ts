@@ -24,6 +24,8 @@ export type RelationDefinition = {
   /** Inert reader presentation; semantic property labels and identities retain their own meaning. */
   readerLabel?: string;
   forwardReaderLabel?: string;
+  /** The current release's optional native relation slot qualifier. */
+  slotKey?: string;
   group: RelationGroup;
   symmetric: boolean;
 };

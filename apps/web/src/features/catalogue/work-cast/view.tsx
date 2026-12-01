@@ -1,7 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { CoverList } from '../../pages/cover-list';
 import type { Item, RowValue } from '../../pages/overview';
 import { SpoilerGate } from '../../pages/values';
@@ -189,12 +189,14 @@ export function WorkCastWindow({
   creditVisit,
   label,
   navigation,
+  itemVisit,
 }: {
   items: Item[];
   value: WorkCastValue;
   creditVisit?: CreditVisit | undefined;
   label: string;
   navigation?: WorkCastNavigation | undefined;
+  itemVisit?: ComponentProps<typeof CoverList>['itemVisit'];
 }) {
   const locationHash = typeof window === 'undefined' ? undefined : window.location.hash;
   const initialReturn = useMemo(
@@ -397,7 +399,13 @@ export function WorkCastWindow({
     const returnTo = returnAddress(value, navigation, presentation, focus);
     const content = (
       <>
-        <CoverList items={[visibleItem]} value={valueFor(focus)} label={rowLabel} creditVisit={creditVisit} />
+        <CoverList
+          items={[visibleItem]}
+          value={valueFor(focus)}
+          label={rowLabel}
+          creditVisit={creditVisit}
+          {...(itemVisit ? { itemVisit } : {})}
+        />
         <div className="ps-1">
           <OriginalCredit item={item} value={value} returnTo={returnTo} />
         </div>
@@ -523,6 +531,7 @@ export function WorkCastWindow({
                           value={valueFor(focus)}
                           label={m.work_cast_performer({}, options)}
                           creditVisit={creditVisit}
+                          {...(itemVisit ? { itemVisit } : {})}
                         />
                         <div className="ps-1">
                           <OriginalCredit
