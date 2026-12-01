@@ -5228,12 +5228,14 @@ CREATE TABLE library.identity_epoch_foreign_consumed_ticket (
     seal_digest text NOT NULL,
     driver_manifest_digest text CONSTRAINT identity_epoch_foreign_consumed_driver_manifest_digest_not_null NOT NULL,
     transaction_id uuid NOT NULL,
+    source_ready jsonb NOT NULL,
     CONSTRAINT identity_epoch_foreign_consumed_ti_driver_manifest_digest_check CHECK ((driver_manifest_digest ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT identity_epoch_foreign_consumed_ticket_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
     CONSTRAINT identity_epoch_foreign_consumed_ticket_job_epoch_check CHECK ((job_epoch > 0)),
     CONSTRAINT identity_epoch_foreign_consumed_ticket_seal_digest_check CHECK ((seal_digest ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT identity_epoch_foreign_consumed_ticket_sequence_check CHECK ((sequence > 0)),
-    CONSTRAINT identity_epoch_foreign_consumed_ticket_source_finish_check CHECK ((octet_length((source_finish)::text) <= 256))
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_source_finish_check CHECK ((octet_length((source_finish)::text) <= 256)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_source_ready_check CHECK ((octet_length((source_ready)::text) <= 256))
 );
 
 
