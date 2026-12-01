@@ -50,6 +50,13 @@ workspace typecheck requirement takes precedence over the earlier typing deferra
 its generation prerequisites. Existing protocol, challenges, continuation and mounted-lifetime regression assertions
 remain unchanged.
 
+### Entering an existing password
+
+Sign-in, step-up, automated account creation, operator transfer and organization membership use
+[`PasswordSignInFields`](src/password-sign-in-fields.tsx) for email and current-password entry. Callers keep their
+field IDs, autocomplete conditions, focus targets, read-only or disabled state and validation messages. The
+route still chooses allowed methods, submits authentication and owns the current attempt and continuation.
+
 ### Leaving an in-progress task
 
 `src/auth-departure-dialog.tsx` presents the Stay or Leave decision for sign-in, sign-up, recovery, step-up,
