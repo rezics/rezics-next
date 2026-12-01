@@ -24,6 +24,7 @@ import {
 } from './identity-native-planner.ts';
 import { deadlineOf, libraryIdentityFootprint } from './identity-native-planner-work.ts';
 import type { ForeignLibraryAdmissionTicket } from './identity-foreign-consumed-ticket.ts';
+import type { OwnerWinnerSeal } from './identity-owner-winner-seal.ts';
 import copy from './identity-epoch-foreign-consumed-copy.sql';
 import positiveTicket from './identity-epoch-foreign-consumed-ticket-find.sql';
 import prefix from './identity-directory-sealed-first-apply-prefix.sql';
@@ -32,6 +33,7 @@ import advance from './identity-directory-sealed-first-apply-advance.sql';
 type Prefix = Readonly<{
   sequence: string;
   digest: string;
+  owner_winner_digest: string | null;
   positive_ticket_transaction_id: string;
   transaction_id: string | null;
   epoch: number | null;
@@ -41,8 +43,12 @@ type Prefix = Readonly<{
 type Positive = Readonly<{
   copy_transaction_id: string;
   source_finish: Omit<IdentityNativeReceipt, 'position'> & { position: string };
+  source_ready: Omit<IdentityNativeReceipt, 'position'> & { position: string };
   seal_digest: string;
   driver_manifest_digest: string;
+  owner_winner: OwnerWinnerSeal | null;
+  epoch: number | null;
+  position: string | null;
   transaction_id: string | null;
   proven: boolean;
 }>;
@@ -52,9 +58,9 @@ const lock = `SELECT 1 FROM semantic.identity_epoch_job
 const costs = new Map<string, readonly [number, number]>([
   [lock, [1, 128]],
   [copy.sql, [4, 256]],
-  [positiveTicket.sql, [5, 1024]],
+  [positiveTicket.sql, [5, 1280]],
   [roleReceipt.sql, [8, 7168]],
-  [prefix.sql, [3, 512]],
+  [prefix.sql, [3, 640]],
   [advance.sql, [11, 256]],
 ]);
 export function librarySealedFirstApplyFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
@@ -148,6 +154,8 @@ export async function retainLibrarySealedFirstApplyTicket(
       if (
         !positive?.proven ||
         !positive.transaction_id ||
+        positive.epoch === null ||
+        !positive.position ||
         positive.copy_transaction_id !== actualCopy.transaction_id ||
         positive.seal_digest !== closure.manifest.seal ||
         positive.driver_manifest_digest !== digestLibraryIdentityValue(closure.manifest) ||
@@ -172,6 +180,24 @@ export async function retainLibrarySealedFirstApplyTicket(
           digest: firstApplyDigest,
         })),
       });
+      // This separate chain preserves the earlier sealed first-apply digest. A legacy
+      // ticket can still advance it, but no later v1 ticket can qualify that prefix.
+      const previousWinner = prior?.owner_winner_digest ?? null;
+      const ownerWinner =
+        positive.owner_winner && (!prior || previousWinner)
+          ? digestLibraryIdentityValue({
+              previous: previousWinner,
+              firstApply: digest,
+              sourceReady: positive.source_ready,
+              ticket: {
+                partition: home,
+                transactionId: positive.transaction_id,
+                epoch: positive.epoch,
+                position: positive.position,
+              },
+              winner: positive.owner_winner,
+            })
+          : null;
       recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
       registerCommandCallback(tx, async (id) => {
         const recorded = await tx.query(advance.sql, [
@@ -183,6 +209,8 @@ export async function retainLibrarySealedFirstApplyTicket(
           prior?.digest ?? null,
           digest,
           id,
+          previousWinner,
+          ownerWinner,
         ]);
         if (recorded.rowCount !== 1) throw new Error('Sealed Library first-apply prefix changed before commit');
       });

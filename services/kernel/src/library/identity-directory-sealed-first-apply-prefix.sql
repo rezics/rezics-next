@@ -1,7 +1,7 @@
 WITH input AS MATERIALIZED (
   SELECT $1::integer home,$2::uuid job,$3::bigint epoch,$4::uuid generation,$5::uuid directory_tx
 )
-SELECT r.sequence::text,r.digest,r.positive_ticket_transaction_id::text,
+SELECT r.sequence::text,r.digest,r.owner_winner_digest,r.positive_ticket_transaction_id::text,
        n.transaction_id::text,n.epoch,n.position::text,
        n.transaction_id IS NOT NULL AS proven
 FROM input i JOIN library.identity_epoch_directory_sealed_first_apply r
