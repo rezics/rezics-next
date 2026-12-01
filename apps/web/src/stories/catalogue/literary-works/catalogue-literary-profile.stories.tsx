@@ -137,6 +137,33 @@ export const CreateOriginalLanguageWork: Story = {
     expect(canvas.queryByRole('button', { name: m.catalogue_create_submit() })).toBeNull();
   },
 };
+export const ReviewInitialTerms: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await enterWork(canvasElement);
+    const description = canvas.getByRole('textbox', { name: m.catalogue_create_description() });
+    await userEvent.type(description, '初版用の説明');
+    const publish = canvas.getByRole('button', { name: m.catalogue_create_submit() });
+    await userEvent.click(publish);
+    const review = within(await canvas.findByRole('region', { name: m.literary_review_terms() }));
+    await expect(review.getByText('初版用の説明')).toHaveAttribute('lang', 'ja');
+    const edit = review.getByRole('button', {
+      name: `${m.facts_review_open_field()} · ${m.catalogue_create_description()}`,
+    });
+    await userEvent.click(edit);
+    await expect(description).toHaveFocus();
+    await userEvent.clear(description);
+    await userEvent.type(description, '訂正した説明');
+    await expect(canvas.getByText(m.literary_review_stale())).toBeVisible();
+    await userEvent.click(publish);
+    await expect(review.getByText('訂正した説明')).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
+    await userEvent.click(publish);
+    await expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(literaryWorkId),
+    );
+  },
+};
 export const CreateBookSeries: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await enterWork(canvasElement, 'schema:BookSeries');

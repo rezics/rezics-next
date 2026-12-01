@@ -143,8 +143,8 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
     await user.click(submit());
     const review = await canvas().findByRole('region', { name: m.catalogue_create_review_title() });
     expect(review.textContent).toContain('https://food.example/item');
-    const openButtons = within(review).getAllByRole('button', { name: m.people_profile_review_open() });
-    await user.click(openButtons[2]!);
+    const openButtons = within(review).getAllByRole('button', { name: m.people_profile_review_open(), exact: true });
+    await user.click(openButtons[1]!);
     expect((window.document.activeElement as Element).closest('fieldset')?.id).toBe(urlFact.id);
     const itemUrl = within(urlFact).getAllByRole('textbox', { name: m.correction_url() })[0]!;
     await user.clear(itemUrl);
