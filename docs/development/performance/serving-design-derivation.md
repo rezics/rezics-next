@@ -95,6 +95,49 @@ ordinary title request, a quick 503, and a low call count on one hit supply no e
 Once the fixture passes, price the complete path under concurrent ordinary publication. The historical
 `750/150/100` mix remains a separate capacity result.
 
+### Reader availability through rebuild and catch-up
+
+The current physical alias and the native serving proof can change at different times. The alias write precedes
+the database state change. Request admission checks the alias, and exact Source coverage joins the copy to a global
+`active` row. When the alias moves first, the intact predecessor fails the first check. Once the database retires
+it, the predecessor fails the second check as well. A source-only control changed only the alias destination.
+The physical UUID, allocation incarnation and mapping of the old copy still matched, and the same check used by
+the reader rejected it. The control makes no statement about the reason generation 1 retired in the original C run.
+[Alias admission and activation](../../../services/kernel/src/search/generations.ts) ·
+[Runtime reader](../../../services/kernel/src/search/public-runtime.ts) ·
+[Exact Source coverage](../../../services/kernel/db/semantic/migrations/20261122170645_share_mixed_term_population.sql) ·
+[Local alias control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/alias-reader-gap.ts)
+
+In a separate signed A run, an active Discovery allocation already had a physical population, yet six probes
+stopped at `population-repair`. The installed source records this result when it cannot attach usable published
+coverage and finds an adopted repair with an open observation and an incomplete receiver seal. The physical
+population and that repair have different completion conditions. The adjacent SQL cuts joined the request by
+generation number. The receipts do not identify which coverage criterion made attachment fail. The ordinary
+title cohort separately measured 109 PostgreSQL submissions for one successful warm hit. Pricing all nine
+submissions affected by a proposed candidate-read optimization left 199.39 ms on a 214.86 ms original with
+all other wall time held fixed. Fixing availability therefore has its own acceptance, distinct from the native
+work needed on a successful request. [Physical population and warm path receipts](relationship-search.md)
+
+Start with a Book serving view backed by the compatible mixed corpus. Its durable identity binds the family,
+physical index name and UUID, allocation incarnation, release head and digest, and the exact Source registration
+and receiver cut. The reader opens that target, and the same family identity governs capture, continuation, FINAL
+and retirement. While Home or a replacement copy prepares, continue serving the prior Book view only while its
+own writer and current source and authority proofs still cover the query. Admission, Source and retirement must
+validate that same family binding. Retaining an old physical index by itself cannot
+preserve service. With no admissible predecessor, complete bootstrap ahead of traffic admission or preserve the
+typed readiness response. An exact mixed score view still needs its complete ranking corpus.
+
+Use two physical copies and the existing six-Book input as the acceptance control. Keep G1 writable and fully
+proved for Book while G2 is physically visible but lacks Book evidence. Exercise first page and continuation
+with Home independently preparing. The candidate must serve the exact G1 results, then switch new traversals to
+G2 after the Book proof is committed. A lost cutover reply must recover the same admitted copy. Change release or
+incarnation and withdraw a visible Book before FINAL. Exercise a newly eligible predecessor and show it through
+a fresh traversal. Reject the family design if it omits the predecessor, emits a withdrawn result, silently
+changes the snapshot under a cursor, or only serves under an idle publisher. For the smallest source check,
+inject the two proof and alias orders into actual selection and open before adding a database or load run.
+Carry the same positive and negative assertions into native HTTP acceptance. [Atomic OpenSearch aliases](https://docs.opensearch.org/latest/im-plugin/index-alias/) ·
+[OpenSearch point in time](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/)
+
 ### Durable Create and publication
 
 The current birth gate serializes `home % 64` before the request has completed native preparation and commit.
@@ -124,6 +167,20 @@ about 7.4 times the exclusive budget. Preserve per-item exact-ID visibility, pro
 during lost acknowledgement, and measure which leases, physical sends and settlement work actually disappear.
 Two homes, two births per home, target rotation and a lost partial bulk acknowledgement give a bounded control.
 [Relay evidence and custody](indexing-and-relays.md)
+
+The foreground symptom also needs a separate discriminator. In one historical mixed window all 32 normal
+permits were occupied while about half the sampled host CPU time was idle. Sampled PostgreSQL data pools had
+zero waiters. A two-permit local control reproduced one path to this symptom with the installed admission and
+command gate. One command held the gate, a same-home waiter held the second permit and an unrelated read queued.
+Yielding during the pre-checkout gate wait allowed the unrelated read to complete while the first command was
+still paused. This establishes interference without attributing its duration in the historical mixed run.
+Before changing the command path, prove gate cleanup if permit reacquisition is refused and progress when a
+competing caller holds a permit while waiting on the same gate. Compare per-original permit time, gate wait,
+database lease/query residence and listener runnable time in the smallest matched worker-on observation. Shorten
+the actual bottleneck if CPU, I/O or a database holder accounts for most of the lost service. Protecting ordinary
+reads from queued commands is a separate property from reducing the command's durable work or making publication
+drain. [Mixed saturation evidence](capacity.md#why-the-later-full-mixed-window-refused-work) ·
+[Create and worker controls](transactions-and-web.md#how-much-database-occupancy-is-inside-the-scoring-window)
 
 ### Ten billion logical records on A
 
