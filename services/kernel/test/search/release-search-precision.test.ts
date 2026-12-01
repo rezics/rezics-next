@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { normalizeSourceStatement } from '../../src/semantic/scope-leaf-selection.ts';
+import { admitWikidataValue } from '../../src/semantic/wikidata-value-admission.ts';
 import { documentActions, validateIndexObservation } from '../../src/search/document.ts';
 import { pendingFacts } from '../../src/search/hits.ts';
 import { validateRequestSourceSnapshot } from '../../src/search/request-source-snapshot.ts';
@@ -61,9 +62,31 @@ test('unknown and invalid native time never acquires a guessed filterable year',
   for (const body of [native('+2023-02-29T00:00:00Z', 11), native('+2024-01-01T00:00:00Z', 9)]) {
     const statement = normalizeSourceStatement(property, body, bundledRelease.properties);
     expect(statement?.value).toBe(body.value.content.time);
-    expect(statement?.facet).toBeUndefined();
+    expect(statement?.facet).toEqual({ kind: 'time-unproven' });
   }
   expect(normalizeSourceStatement(property, { value: { type: 'somevalue' } }, bundledRelease.properties)).toBeNull();
+});
+
+test('an admitted Julian date stays unproven through a negated Gregorian range', () => {
+  const content = {
+    ...native('+2024-02-29T00:00:00Z', 11).value.content,
+    calendarmodel: 'http://www.wikidata.org/entity/Q1985786',
+  };
+  const admitted = admitWikidataValue({ datatype: 'time', value: content }, bundledRelease.properties[property]!);
+  if (admitted.state !== 'admitted') throw new Error('Expected an admitted Julian value');
+  const statement = normalizeSourceStatement(property, { value: admitted.value }, bundledRelease.properties)!;
+  expect(admitted.value).toEqual({ type: 'value', content });
+  expect(statement).toEqual({ property, value: content.time, facet: { kind: 'time-unproven' } });
+  for (const range of [{ type: 'time' as const, gte: '2024-02-29' }, { gte: 2024 }]) {
+    const filter = { statement: { property, range } };
+    const positive = compileCurrentFilter(filter);
+    const negated = compileCurrentFilter({ not: filter });
+    const clause = positive.leaves[0]!;
+    if (clause.facet !== 'statement') throw new Error('Expected statement evidence');
+    const match = holdsCurrentStatements([statement], clause);
+    expect(positive.evaluate([match])).toBe('not_proven');
+    expect(negated.evaluate([match])).toBe('not_proven');
+  }
 });
 
 test('the native BCE statement stays lexical and matches an astronomical range', () => {

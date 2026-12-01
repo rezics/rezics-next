@@ -1,7 +1,7 @@
 import { statementBytes } from '../database/statement-bytes.ts';
 /** Private Source selection and bounded native IO; not a matcher or permission resolver. */
 import type { IndexedStatement } from '../search/source.ts';
-import { hasNativeCalendarAdjustment, readNativeCalendarDate, readNativeSpoilerLevel } from '@rezics/filter';
+import { readNativeCalendarDate, readNativeSpoilerLevel } from '@rezics/filter';
 import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { ACCESS_WORK_AXES, AccessWorkAccounting, EMPTY_ACCESS_WORK, type AccessWork } from '../access/work.ts';
@@ -531,8 +531,7 @@ export function normalizeSourceStatement(
   else if (definition?.datatype === 'time') {
     const content = sourceObject(body.value) && sourceObject(body.value.content) ? body.value.content : undefined;
     const date = readNativeCalendarDate(content);
-    if (date) statement.facet = { kind: 'time', ...date };
-    else if (hasNativeCalendarAdjustment(content)) statement.facet = { kind: 'time-unproven' };
+    statement.facet = date ? { kind: 'time', ...date } : { kind: 'time-unproven' };
   } else if (definition?.datatype === 'quantity') {
     const content = sourceObject(body.value) && sourceObject(body.value.content) ? body.value.content : undefined;
     if (content && typeof content.amount === 'string' && typeof content.unit === 'string')

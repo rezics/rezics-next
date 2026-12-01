@@ -17,8 +17,10 @@ declare Gregorian calendar and precision 9, 10 or 11 with the corresponding zero
 malformed or unsafe-integer years retain their raw statement text but have no filterable date projection.
 Missing values and unknown snaks do not acquire a date.
 
-Native timezone offsets and before/after uncertainty remain on the stored value. A nonzero adjustment leaves
-both date-range and year-range comparisons unproven and supplies no indexed or displayed calendar coordinates.
+Native timezone offsets and before/after uncertainty remain on the stored value. Concrete times that lack a
+supported Gregorian projection leave both date-range and year-range comparisons unproven under either polarity.
+This includes admitted Julian dates, nonzero adjustments and values outside the supported coordinate range.
+They supply no indexed or displayed calendar coordinates.
 
 Semantic stores the original Wikibase historical year. Search converts BCE to astronomical numbering before
 Gregorian validation, so the stored year `-0001` projects as `0`. A zero year in native time content is
