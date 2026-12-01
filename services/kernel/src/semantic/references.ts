@@ -4,6 +4,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { SubjectRedirectError } from './contract/subject-errors.ts';
 import { withReadTransaction } from './read.ts';
 import readReference from './read-subject-reference.sql';
+import readVisibility from './read-visibility.sql';
 import type { SubjectComponent } from './subject.ts';
 
 /** Authorize the source identity in its snapshot; callers reanchor redirects independently. */
@@ -30,4 +31,14 @@ export async function readSubjectReference(
     },
     requestDeadline,
   );
+}
+
+/** Read the accepting type and security revision on the already authorized reference snapshot. */
+export async function readSubjectReferenceVersion(client: Pick<PoolClient, 'query'>, id: string) {
+  const route = routeOf(id);
+  if (route === null) return null;
+  const state = await readVisibility.run(client, { route, subject_id: id });
+  return state?.visibility === 'visible' && typeof state.type === 'string' && typeof state.securityRevision === 'string'
+    ? { acceptingType: state.type, securityRevision: state.securityRevision }
+    : null;
 }

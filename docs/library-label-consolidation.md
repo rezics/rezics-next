@@ -24,7 +24,9 @@ enumeration, stored review, receipt, workflow, repair, event or background work.
 
 Response: `{selection,sourceLabel,targetLabel,items,next}`. Both labels contain `{id,name,revision}`, including on
 the final page. Each item contains the exact `selected` triple, `source` and `target` observations (null or
-`{id,revision,effective}`), and one outcome:
+`{id,revision,effective}`), and a `subjectBinding` for movable or already-on-target items. That binding is an opaque,
+owner- and selection-bound proof of the exact Subject identity epoch, accepting type and security revision. The
+other outcomes carry a null binding:
 
 | Outcome             | Meaning                                                                                                                            |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -49,14 +51,17 @@ The existing native assignment readers reopen both labels; review changes neithe
 ## Installed confirmation and movement
 
 `POST /v1/libraryLabels/{id}:confirmConsolidation` accepts the complete review evidence across all pages. It checks
-the exact source and target identities/revisions, every selected source and target assignment observation, current
-Subject exposure and current native capacity before storing immutable bindings. A selection digest alone cannot
-confirm a move. The typed client declaration exposes review, confirmation, apply, retry, cancel and result, including
+the exact source and target identities/revisions, every selected source and target assignment observation, each
+Subject binding against a current authorized observation, and current native capacity before storing immutable
+bindings. Fresh confirmation requires every item binding. A previous unbound payload can replay its accepted
+receipt. The typed client declaration exposes review, confirmation, apply, retry, cancel and result, including
 the retained result wire type.
 
 `POST /v1/libraryLabels/{id}:applyConsolidation` advances one selected item. It calls native target assign at the
 confirmed target revision, then native source unassign at the confirmed source revision and assignment identity.
-Native target assignment also compares the confirmed target assignment observation under the Subject guard. Before
+Both fresh assignment effects compare the confirmed Subject binding and current authority before running their
+native commands. Existing native receipts replay under their original operands. Native target assignment also
+compares the confirmed target assignment observation under the Subject guard. Before
 source removal, native unassign checks the exact accepted target incarnation and revision is still effective.
 Each stored item has original target and source receipt keys. `retryConsolidation` resumes only an item already in
 progress and replays those same receipts after an unknown outcome. `cancelConsolidation` prevents new items and
@@ -144,8 +149,8 @@ cancellation, finite undo and terminal erasure/expiry cleanup. Complete-caller s
 effects at native64/512/4096 remain deferred to integration. Native setup failure stays failed/unmeasured.
 
 The landing entry point `test/library/label-consolidation.test.ts` reuses the installed native outcome scenarios.
-Current Subject admission is repeated before effects. Closure must also bind authority and exposure changes
-that leave the Subject readable; retained evidence still lacks the immutable Subject security revision.
+Current Subject admission is repeated before effects. The accepting type and security revision come from the same
+authorized Subject read snapshot. A stale binding requires a fresh review even when the Subject remains readable.
 Use the [generated Kernel client](../services/kernel/README.md#client-declaration-output-placement) for the mounted
 journey and measure the full caller at the native scales above.
 

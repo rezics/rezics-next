@@ -80,15 +80,15 @@ test('all six label consolidation routes retain typed requests and results', () 
     const options = { headers: { 'idempotency-key': '"consolidate"' } };
     const review = await label.$reviewConsolidation.post({ targetLabelId: ID, items: [selected], limit: 4 });
     if (review.error) throw review.error;
-    const confirmation = await label.$confirmConsolidation.post(
-      {
-        selection: review.data.selection,
-        sourceLabel: review.data.sourceLabel,
-        targetLabel: review.data.targetLabel,
-        items: [{ selected, source: { id: ID, revision: 1, effective: true }, target: null, outcome: 'movable' }],
-      },
-      options,
-    );
+    const confirmationInput = {
+      selection: review.data.selection,
+      sourceLabel: review.data.sourceLabel,
+      targetLabel: review.data.targetLabel,
+      items: [
+        { selected, source: { id: ID, revision: 1, effective: true }, target: null, outcome: 'movable' as const },
+      ],
+    };
+    const confirmation = await label.$confirmConsolidation.post(confirmationInput, options);
     if (confirmation.error) throw confirmation.error;
     expectTypeOf(review.data.selection).toEqualTypeOf<string>();
     expectTypeOf(review.data.next).toEqualTypeOf<string | null>();
@@ -109,10 +109,16 @@ test('all six label consolidation routes retain typed requests and results', () 
       expectTypeOf(result.data.items[0]?.item).toEqualTypeOf<number | undefined>();
       expectTypeOf(result.data.items[0]?.selected?.revision).toEqualTypeOf<number | undefined>();
     }
+    // @ts-expect-error confirmation requires an idempotency key
+    await label.$confirmConsolidation.post(confirmationInput);
     // @ts-expect-error retry requires the selected item index
     await label.$retryConsolidation.post(body, options);
     // @ts-expect-error apply requires an idempotency key
     await label.$applyConsolidation.post(body);
+    // @ts-expect-error retry requires an idempotency key
+    await label.$retryConsolidation.post({ ...body, item: 0 });
+    // @ts-expect-error cancel requires an idempotency key
+    await label.$cancelConsolidation.post(body);
     // @ts-expect-error review requires a numeric assignment revision
     await label.$reviewConsolidation.post({ targetLabelId: ID, items: [{ ...selected, revision: '1' }] });
   };

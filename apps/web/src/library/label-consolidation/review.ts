@@ -110,6 +110,7 @@ export class ConsolidationReview {
       for (const item of page.items) {
         if (
           (item.outcome !== 'movable' && item.outcome !== 'already_on_target') ||
+          typeof item.subjectBinding !== 'string' ||
           item.source === null ||
           !item.source.effective
         )

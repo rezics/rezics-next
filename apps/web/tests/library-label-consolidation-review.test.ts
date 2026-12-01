@@ -16,6 +16,7 @@ function page(items: SelectedAssignment[], next: string | null = null): ReviewPa
     next,
     items: items.map((item) => ({
       selected: item,
+      subjectBinding: '1'.repeat(66),
       source: { id: item.assignmentId, revision: 3, effective: true },
       target: null,
       outcome: 'movable',
@@ -39,8 +40,17 @@ describe('selected native consolidation review', () => {
     const confirmation = review.confirmation()!;
     expect(confirmation.items).toHaveLength(5);
     expect(confirmation.items[0]!.target).toBeNull();
+    expect(confirmation.items[0]!.subjectBinding).toBe('1'.repeat(66));
     confirmation.items[0]!.selected.revision = 99;
     expect(review.confirmation()!.items[0]!.selected.revision).toBe(3);
+  });
+
+  test('a movable item without a Subject binding cannot be confirmed', () => {
+    const review = new ConsolidationReview('source', 'target', selected(1));
+    const value = page(selected(1));
+    value.items[0]!.subjectBinding = null;
+    expect(review.request(() => true).accept(value)).toBe(true);
+    expect(review.confirmation()).toBeNull();
   });
 
   test.each(['changed', 'missing', 'inaccessible', 'capacity_limited'] as const)(

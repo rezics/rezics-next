@@ -366082,6 +366082,10 @@
                           ],
                           "type": "object"
                         },
+                        "subjectBinding": {
+                          "pattern": "^[0-9a-f]{66}$",
+                          "type": "string"
+                        },
                         "target": {
                           "additionalProperties": false,
                           "properties": {
@@ -369745,6 +369749,13 @@
                               "null"
                             ]
                           },
+                          "subjectBinding": {
+                            "pattern": "^[0-9a-f]{66}$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "target": {
                             "additionalProperties": false,
                             "properties": {
@@ -369774,6 +369785,7 @@
                         },
                         "required": [
                           "selected",
+                          "subjectBinding",
                           "source",
                           "target",
                           "outcome"

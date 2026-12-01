@@ -28,6 +28,11 @@ import reservations from './label-assignment-reservations.sql';
 import parents from './label-consolidation-parents.sql';
 import { createLabelAssignmentCommands } from './label-assignment-commands.ts';
 import { labelConsolidationSelectionDigest } from './label-consolidation-review.ts';
+import {
+  LABEL_CONSOLIDATION_SUBJECT_BINDING,
+  matchesLabelConsolidationSubject,
+  readLabelConsolidationSubject,
+} from './label-consolidation-subject.ts';
 import { readPersonalLabel } from './label-store.ts';
 import { resolveSubject } from './subject-anchor.ts';
 
@@ -46,6 +51,7 @@ type LabelSnapshot = { id: string; name: string; revision: number };
 type AssignmentSnapshot = { id: string; revision: number; effective: boolean };
 type EvidenceItem = {
   selected: LabelConsolidationSelection;
+  subjectBinding?: string;
   source: AssignmentSnapshot;
   target: AssignmentSnapshot | null;
   outcome: 'movable' | 'already_on_target';
@@ -180,7 +186,7 @@ function evidence(value: unknown, sourceLabelId: string): Evidence {
   )
     throw invalid();
   const items = input.items.map((value): EvidenceItem => {
-    const item = object(value, ['selected', 'source', 'target', 'outcome']);
+    const item = object(value, ['selected', 'source', 'target', 'outcome', 'subjectBinding']);
     const selected = selection(item.selected),
       source = assignment(item.source) as AssignmentSnapshot,
       target = assignment(item.target, true);
@@ -188,12 +194,21 @@ function evidence(value: unknown, sourceLabelId: string): Evidence {
       source.id !== selected.assignmentId ||
       source.revision !== selected.revision ||
       !source.effective ||
+      (item.subjectBinding !== undefined &&
+        (typeof item.subjectBinding !== 'string' || !LABEL_CONSOLIDATION_SUBJECT_BINDING.test(item.subjectBinding))) ||
       (item.outcome !== 'movable' && item.outcome !== 'already_on_target') ||
       (item.outcome === 'movable' && target?.effective === true) ||
       (item.outcome === 'already_on_target' && target?.effective !== true)
     )
       throw invalid();
-    return { selected, source, target, outcome: item.outcome };
+    return {
+      selected,
+      source,
+      target,
+      outcome: item.outcome,
+      // Keep the original canonical input for an already accepted pre-binding receipt.
+      ...(typeof item.subjectBinding === 'string' ? { subjectBinding: item.subjectBinding } : {}),
+    };
   });
   if (new Set(items.map((item) => item.selected.subjectId)).size !== items.length) throw invalid();
   const result = { selection: input.selection, sourceLabel, targetLabel, items };
@@ -339,18 +354,31 @@ export function createLabelConsolidationCommands(deps: {
 
   async function resolveSelection(
     owner: AccountActor,
-    items: EvidenceItem[],
+    evidence: Evidence,
     time: Awaited<ReturnType<typeof currentTime>>,
     deadline: number,
   ) {
     await boundedReadWindow(
-      items,
+      evidence.items,
       4,
       async (item) => {
-        const resolved = await withRequestDeadline(deadline, () =>
-          resolveSubject(deps, owner, item.selected.subjectId, time, { pool, deadline }),
+        const version = await readLabelConsolidationSubject(
+          { ...deps, actor: owner, at: time, deadline },
+          item.selected.subjectId,
         );
-        if (resolved?.subjectId !== item.selected.subjectId) throw new LibraryConflictError();
+        if (
+          !version ||
+          !matchesLabelConsolidationSubject(
+            deps.tokens,
+            owner.accountId,
+            {
+              selection: evidence.selection,
+              subjectBinding: item.subjectBinding,
+            },
+            version,
+          )
+        )
+          throw new LibraryConflictError();
       },
       () => requireAccessDeadline(deadline),
     );
@@ -443,7 +471,7 @@ export function createLabelConsolidationCommands(deps: {
         deadline,
         async prepare(attempt) {
           try {
-            await resolveSelection(owner, evidenceValue.items, attempt.time, commandAttemptDeadline(attempt));
+            await resolveSelection(owner, evidenceValue, attempt.time, commandAttemptDeadline(attempt));
             return null;
           } catch (error) {
             return { error };
@@ -761,6 +789,10 @@ export function createLabelConsolidationCommands(deps: {
     let item: PlanItem = initialItem;
     if (item.status !== 'applying') return;
     const currentPlan = initial.plan;
+    const subjectBinding = {
+      selection: currentPlan.selectionDigest,
+      subjectBinding: currentPlan.reviewEvidence.items[item.itemNo]?.subjectBinding,
+    };
 
     if (item.stage === 'target_pending') {
       const time = await currentTime(owner, deadline);
@@ -796,6 +828,7 @@ export function createLabelConsolidationCommands(deps: {
             ? null
             : { id: item.targetAssignmentId, revision: item.targetRevision!, effective: item.targetEffective! },
           item.targetRequestKey,
+          subjectBinding,
         );
         assigned = {
           id: outcome.value.assignment.id,
@@ -944,6 +977,7 @@ export function createLabelConsolidationCommands(deps: {
             revision: item.targetResultRevision!,
             labelRevision: currentPlan.targetLabelRevision,
           },
+          subjectBinding,
         );
         await finishItem(
           owner,
